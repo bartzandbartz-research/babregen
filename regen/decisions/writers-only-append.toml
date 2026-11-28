@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "The writers only create a file or append one block, and take their prose as options"
+date = 2026-11-28
+status = "active"
+driver = """
+Findings F1, F2, F6 and F7 of the HMI report: authors type ids and names twice and a typo
+gives findings that the tool does not connect, there is no draft of a decision, and nobody
+knows what to write. A writer that rewrote a record would need a TOML writer that keeps
+comments, which the standard library lacks, and a command that asks questions stalls an
+agent or a CI job."""
+decision = """
+A command that writes a record either creates a file, exclusively, or appends one complete
+[[...]] block to the end of a record, and never rewrites existing text, so comments, layout
+and line endings stay byte for byte. Before it writes it parses the old and the new text,
+requires the new value to be the old value with exactly one item appended, and loads the
+result with the strict loader; it writes to a temporary file in the same directory and
+replaces the record with os.replace. If any step fails, nothing is written. Every writer
+has --dry-run, which prints exactly the text that would be created or appended, and no
+writer prompts. add-intent and new-decision take their prose as required options. They
+write no placeholder: the loader rejects an empty required string, so a placeholder would
+stop every command, and a non-empty placeholder would pass in silence."""
+approved_by = "maintainer (2026-11-28, ADR 0001, decision 8)"
+evidence = [
+    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md",
+    "file:src/babregen/write.py",
+]
+assumes = [
+    "intent items and consumers stay arrays of tables, to which TOML lets a block be appended",
+    "the standard library has no TOML writer that keeps comments and layout",
+    "an author or an agent can give the prose of an item as an option",
+]
+review_after = 2027-05-28
+
+[[alternatives]]
+option = "a TOML writer or a formatter that rewrites the record"
+rejected_because = "it needs a dependency or a writer of our own, and it loses the comments and the layout that authors keep in a record"
+
+[[alternatives]]
+option = "interactive prompts for the prose that is missing"
+rejected_because = "agents and CI stall on a prompt, and a prompt gives no record of what was asked"
+
+[[alternatives]]
+option = "a placeholder for the prose that the check rejects"
+rejected_because = "the loader rejects an empty required string, so the placeholder would stop every command until it is replaced, and a non-empty placeholder would pass in silence"
+
+[[alternatives]]
+option = "a fix that edits inside an existing block"
+rejected_because = "a misspelled name and a missing test look the same to the tool, and only a change with one correct result may be applied without a person"

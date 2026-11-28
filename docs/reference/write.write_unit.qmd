@@ -1,13 +1,14 @@
-# scaffold.write_unit { #babregen.scaffold.write_unit }
+# write.write_unit { #babregen.write.write_unit }
 
 ```python
-scaffold.write_unit(spec, module, pace)
+write.write_unit(spec, module, pace)
 ```
 
 Write the draft of `scaffold_unit` to disk, reload it and check it.
 
 This is the sequence behind ``babregen new-unit`` without ``--dry-run``: draft the
-record, write it to ``regen/units/``, load the file that now exists and run the unit
+record, load the draft with the strict loader, create the file in ``regen/units/``
+without overwriting one that exists, load the file that now exists and run the unit
 check on it, so the caller sees at once what is still open.
 
 ## Parameters {.doc-section .doc-section-parameters}
@@ -26,10 +27,10 @@ check on it, so the caller sees at once what is still open.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                     | Description                                                                                   |
-|--------|------------------------------------------|-----------------------------------------------------------------------------------------------|
-|        | [SpecError](`babregen.spec.SpecError`)   | If the module already has a unit record, `pace` is unknown or the written file does not load. |
-|        | [FileNotFoundError](`FileNotFoundError`) | If the module has no file below the source directory.                                         |
+| Name   | Type                                     | Description                                                                                                        |
+|--------|------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`)   | If the module already has a unit record, `pace` is unknown, the draft does not load or the file cannot be written. |
+|        | [FileNotFoundError](`FileNotFoundError`) | If the module has no file below the source directory.                                                              |
 
 ## Examples {.doc-section .doc-section-examples}
 

@@ -37,7 +37,6 @@ from babregen.reports import (
     deletion_test,
 )
 from babregen.sample import make_sample_repo
-from babregen.scaffold import scaffold_unit, write_unit
 from babregen.scan import find_importers
 from babregen.spec import (
     Alternative,
@@ -51,6 +50,14 @@ from babregen.spec import (
     find_repo_root,
     load_spec,
     resolve_unit,
+)
+from babregen.write import (
+    Written,
+    add_consumer,
+    add_intent,
+    new_decision,
+    scaffold_unit,
+    write_unit,
 )
 
 try:
@@ -70,7 +77,10 @@ __all__ = [
     "SpecError",
     "Unit",
     "UnitMeasures",
+    "Written",
     "__version__",
+    "add_consumer",
+    "add_intent",
     "build_context",
     "check_architecture",
     "check_decisions",
@@ -83,6 +93,7 @@ __all__ = [
     "make_sample_repo",
     "measure_units",
     "measures_table",
+    "new_decision",
     "public_contract",
     "resolve_unit",
     "run_checks",

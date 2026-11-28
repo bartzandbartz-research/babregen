@@ -60,6 +60,9 @@ line is not a finding and is ignored.
 The snippets work in TOML files. Type `intent`, `consumer`, `decision` or `alternative` and
 press Tab. A snippet fills the key names and the parts that every record has; it does not
 put a placeholder into the record, because the loader rejects an empty required string.
+The same blocks can be written from the command line, with the text as options and the names
+checked before anything is written: `babregen add-intent`, `babregen add-consumer` and
+`babregen new-decision` (see [Commands](commands.qmd)).
 
 ## Checking the schemas without an editor
 

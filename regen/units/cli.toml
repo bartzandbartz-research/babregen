@@ -19,8 +19,8 @@ depends_on = [
     "babregen.measures",
     "babregen.mutation",
     "babregen.reports",
-    "babregen.scaffold",
     "babregen.spec",
+    "babregen.write",
 ]
 evaluations = ["tests/test_regen_eval_cli.py"]
 unit_tests = ["tests/test_cli.py"]
@@ -168,3 +168,25 @@ note = "asserts on `main`"
 ref = "tests/test_spec.py"
 kind = "test"
 note = "asserts on `main`"
+
+[[intent]]
+id = "CLI-6"
+scope = "main, babregen new-decision, babregen add-intent, babregen add-consumer"
+invariant = """
+The three writers take their text as options and never prompt. Each prints `wrote PATH`, the
+findings of the check for the record and one `next:` line, and exits 0; with --dry-run each
+prints exactly the text that would be created or appended and writes nothing. Every refusal (an
+unknown or declared name, an existing file, a value that would not load) is `babregen:
+<message>` on stderr with exit code 2, and unequal --alternative and --rejected-because are such
+a refusal. A missing option is an argument error."""
+reason = """
+An agent or a CI job stalls on a prompt, and a command that exits 0 after a refusal would let a
+script go on with a record that was never written."""
+evaluations = [
+    "test_the_three_writers_print_wrote_the_findings_and_next",
+    "test_a_writer_dry_run_prints_the_text_and_writes_nothing",
+    "test_a_refusal_of_a_writer_exits_2_with_the_message_on_stderr",
+    "test_unequal_alternatives_and_reasons_exit_2",
+    "test_no_writer_reads_standard_input",
+]
+decisions = ["writers-only-append"]

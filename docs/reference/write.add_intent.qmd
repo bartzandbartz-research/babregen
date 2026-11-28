@@ -1,0 +1,71 @@
+# write.add_intent { #babregen.write.add_intent }
+
+```python
+write.add_intent(
+    spec,
+    unit,
+    *,
+    scope,
+    invariant,
+    reason,
+    item_id=None,
+    evaluations=(),
+    decisions=(),
+    dry_run=False,
+)
+```
+
+Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add-intent``.
+
+The prose is given, never drafted: the loader rejects an empty required string, and a
+placeholder that passed it would pass in silence. Every evaluation must be defined in
+an evaluation file of the unit and every decision must exist; all wrong names are
+reported at once, each with a similar name when there is one.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                   | Description                                                                                                                                                                                           | Default    |
+|-------------|--------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec        | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.                                                                                                                                                                                      | _required_ |
+| unit        | [str](`str`)                                           | A unit name or a unique suffix of it, as ``resolve_unit`` takes.                                                                                                                                      | _required_ |
+| scope       | [str](`str`)                                           | Where the requirement applies (prose).                                                                                                                                                                | _required_ |
+| invariant   | [str](`str`)                                           | What must remain true, whatever the implementation (prose).                                                                                                                                           | _required_ |
+| reason      | [str](`str`)                                           | Why the invariant matters (prose).                                                                                                                                                                    | _required_ |
+| item_id     | [str](`str`) \| None                                   | The id of the item. By default the dominant ``PREFIX-`` of the existing ids plus the highest number plus one; with no such item, the first three letters of the module name in upper case and ``-1``. | `None`     |
+| evaluations | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Test functions in the evaluation files of the unit.                                                                                                                                                   | `()`       |
+| decisions   | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Ids of decision records.                                                                                                                                                                              | `()`       |
+| dry_run     | [bool](`bool`)                                         | Check everything and return the text, but write nothing.                                                                                                                                              | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name    | Type                                | Description                                                              |
+|---------|-------------------------------------|--------------------------------------------------------------------------|
+| Written | [Written](`babregen.write.Written`) | The record, the appended text and the findings of ``check_unit`` for it. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                                                                                                                                                                     |
+|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the unit or an evaluation or a decision is unknown, the id exists, the record keeps its intent as an inline array, a prose value holds a blank line, a name holds a line break or the result would not load. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import add_intent, load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    done = add_intent(
+        load_spec(root),
+        "core.calc",
+        scope="add",
+        invariant="add(0, x) == x",
+        reason="zero is the identity",
+        evaluations=["test_add"],
+        dry_run=True,
+    )
+    print(done.text)
+```

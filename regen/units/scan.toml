@@ -155,7 +155,7 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-8"
 scope = "module_name, parse_file, imports_with_lines, imports_of, top_level_names, public_names, is_literal, evaluation_lines, is_regen_marked, spec_importers"
 invariant = """
-The helpers shared with checks, context, reports and scaffold keep their names,
+The helpers shared with checks, context, reports and write keep their names,
 signatures and results: module_name gives the dotted name below the source directory
 (an `__init__.py` names its package); parse_file gives the module or None for a file
 that does not parse or decode; imports_with_lines gives an absolute (module, names,
@@ -282,6 +282,6 @@ kind = "code"
 note = "the deletion test lists spec_importers as the blast radius"
 
 [[consumers]]
-ref = "src/babregen/scaffold.py"
+ref = "src/babregen/write.py"
 kind = "code"
-note = "new-unit drafts depends_on with imports_of and the consumers with find_importers"
+note = "new-unit drafts depends_on with imports_of, public with public_names and the consumers with find_importers; add-intent refuses an evaluation that defined_evaluations does not list"

@@ -63,6 +63,8 @@ website:
     contents:
       - text: "Home"
         file: index.qmd
+      - text: "Commands"
+        file: docs/commands.qmd
       - text: "Schema and check IDs"
         file: docs/schema.qmd
       - text: "Editor support"
@@ -180,9 +182,17 @@ website:
               - text: "compaction_summary"
                 file: docs/reference/compact.compaction_summary.qmd
               - text: "scaffold_unit"
-                file: docs/reference/scaffold.scaffold_unit.qmd
+                file: docs/reference/write.scaffold_unit.qmd
               - text: "write_unit"
-                file: docs/reference/scaffold.write_unit.qmd
+                file: docs/reference/write.write_unit.qmd
+              - text: "new_decision"
+                file: docs/reference/write.new_decision.qmd
+              - text: "add_intent"
+                file: docs/reference/write.add_intent.qmd
+              - text: "add_consumer"
+                file: docs/reference/write.add_consumer.qmd
+              - text: "Written"
+                file: docs/reference/write.Written.qmd
           - section: "Judge"
             contents:
               - text: "score"
@@ -312,7 +322,8 @@ quartodoc:
         - scan.find_importers
     - title: "Reports and drafts"
       desc: |
-        Markdown reports, the regeneration bundle, compaction candidates and unit drafts.
+        Markdown reports, the regeneration bundle, compaction candidates, unit drafts and the
+        writers of records.
       contents:
         - reports.deletion_test
         - reports.DeletionResult
@@ -320,8 +331,12 @@ quartodoc:
         - context.build_context
         - compact.compaction_report
         - compact.compaction_summary
-        - scaffold.scaffold_unit
-        - scaffold.write_unit
+        - write.scaffold_unit
+        - write.write_unit
+        - write.new_decision
+        - write.add_intent
+        - write.add_consumer
+        - write.Written
     - title: "Measures"
       desc: |
         Intent coverage and specification size (read from the files), and the mutation

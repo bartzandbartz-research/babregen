@@ -34,6 +34,7 @@ from babregen.scan import (
     used_names,
 )
 from babregen.spec import (
+    EVIDENCE_PREFIXES,
     FIELDS,
     PACES,
     Decision,
@@ -1092,7 +1093,7 @@ def check_decisions(spec: RegenSpec, today: date | None = None) -> list[Finding]
                             "evidence",
                         )
                     )
-            elif kind not in ("KB", "url"):
+            elif kind not in EVIDENCE_PREFIXES:
                 findings.append(
                     at(
                         "PROV05",

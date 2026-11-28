@@ -51,7 +51,8 @@ The static check: architecture, units and decisions against the source tree.
 
 ## Reports and drafts
 
-Markdown reports, the regeneration bundle, compaction candidates and unit drafts.
+Markdown reports, the regeneration bundle, compaction candidates, unit drafts and the
+writers of records.
 
 
 | | |
@@ -62,8 +63,12 @@ Markdown reports, the regeneration bundle, compaction candidates and unit drafts
 | [context.build_context](context.build_context.qmd#babregen.context.build_context) | The regeneration bundle of one unit, as Markdown. |
 | [compact.compaction_report](compact.compaction_report.qmd#babregen.compact.compaction_report) | The sediment of the spec: what could be removed, merged or has to be re-examined. |
 | [compact.compaction_summary](compact.compaction_summary.qmd#babregen.compact.compaction_summary) | The summary line of ``babregen compact``. |
-| [scaffold.scaffold_unit](scaffold.scaffold_unit.qmd#babregen.scaffold.scaffold_unit) | Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet. |
-| [scaffold.write_unit](scaffold.write_unit.qmd#babregen.scaffold.write_unit) | Write the draft of `scaffold_unit` to disk, reload it and check it. |
+| [write.scaffold_unit](write.scaffold_unit.qmd#babregen.write.scaffold_unit) | Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet. |
+| [write.write_unit](write.write_unit.qmd#babregen.write.write_unit) | Write the draft of `scaffold_unit` to disk, reload it and check it. |
+| [write.new_decision](write.new_decision.qmd#babregen.write.new_decision) | Create ``regen/decisions/<id>.toml``: the writer behind ``babregen new-decision``. |
+| [write.add_intent](write.add_intent.qmd#babregen.write.add_intent) | Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add-intent``. |
+| [write.add_consumer](write.add_consumer.qmd#babregen.write.add_consumer) | Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add-consumer``. |
+| [write.Written](write.Written.qmd#babregen.write.Written) | What a writer did: the record, the text and, after a write, what is still open. |
 
 ## Measures
 

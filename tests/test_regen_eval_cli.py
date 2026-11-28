@@ -306,3 +306,193 @@ def test_the_example_command_prints_the_record_without_a_tree(
     with pytest.raises(SystemExit) as raised:
         main(["example", "nothing"])
     assert raised.value.code == 2
+
+
+def run_writer(repo, capsys, *args):
+    code = main(["--root", str(repo), *args])
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def test_the_three_writers_print_wrote_the_findings_and_next(tmp_path, capsys):
+    repo = make_sample_repo(tmp_path / "repo")
+    (repo / "scripts").mkdir()
+    (repo / "scripts/use_it.py").write_text("from samplepkg.core import calc\n")
+    code, out, err = run_writer(
+        repo,
+        capsys,
+        "new-decision",
+        "why-sub",
+        "--title",
+        "Subtraction",
+        "--driver",
+        "asked",
+        "--decision",
+        "provide sub",
+        "--approved-by",
+        "maintainer",
+        "--date",
+        "2026-02-03",
+        "--alternative",
+        "none",
+        "--rejected-because",
+        "users",
+    )
+    lines = out.splitlines()
+    assert (code, err) == (0, "")
+    assert lines[0] == "wrote regen/decisions/why-sub.toml"
+    assert "COMPACT06" in lines[1] and lines[-1].startswith("next: ")
+    code, out, _ = run_writer(
+        repo,
+        capsys,
+        "add-intent",
+        "core.calc",
+        "--scope",
+        "add",
+        "--invariant",
+        "add(0, x) == x",
+        "--reason",
+        "zero",
+        "--evaluation",
+        "test_add",
+        "--decision",
+        "why-sub",
+    )
+    assert code == 0 and out.splitlines()[0] == "wrote regen/units/core.calc.toml"
+    code, out, _ = run_writer(
+        repo,
+        capsys,
+        "add-consumer",
+        "core.calc",
+        "scripts/use_it.py",
+        "--note",
+        "runs add",
+    )
+    assert code == 0 and out.splitlines()[-1] == "next: run babregen check"
+    assert main(["--root", str(repo), "check", "--strict"]) == 0
+
+
+def test_a_writer_dry_run_prints_the_text_and_writes_nothing(tmp_path, capsys):
+    repo = make_sample_repo(tmp_path / "repo")
+    before = {p: p.read_bytes() for p in repo.rglob("*.toml")}
+    code, out, _ = run_writer(
+        repo,
+        capsys,
+        "add-intent",
+        "core.calc",
+        "--scope",
+        "s",
+        "--invariant",
+        "i",
+        "--reason",
+        "r",
+        "--dry-run",
+    )
+    assert code == 0 and out.startswith('\n[[intent]]\nid = "C-2"\n')
+    code, out, _ = run_writer(
+        repo,
+        capsys,
+        "new-decision",
+        "why-sub",
+        "--title",
+        "t",
+        "--driver",
+        "d",
+        "--decision",
+        "x",
+        "--approved-by",
+        "me",
+        "--dry-run",
+    )
+    assert code == 0 and out.startswith("title = ") and "wrote" not in out
+    code, out, _ = run_writer(
+        repo, capsys, "add-consumer", "core.calc", "README.md", "--dry-run"
+    )
+    assert code == 2  # README.md does not exist in the sample repository
+    assert {p: p.read_bytes() for p in repo.rglob("*.toml")} == before
+    assert not (repo / "regen/decisions/why-sub.toml").exists()
+
+
+def test_a_refusal_of_a_writer_exits_2_with_the_message_on_stderr(tmp_path, capsys):
+    repo = make_sample_repo(tmp_path / "repo")
+    code, out, err = run_writer(
+        repo,
+        capsys,
+        "add-intent",
+        "core.calc",
+        "--scope",
+        "s",
+        "--invariant",
+        "i",
+        "--reason",
+        "r",
+        "--evaluation",
+        "test_ad",
+    )
+    assert (code, out) == (2, "")
+    assert err.startswith("babregen: evaluation 'test_ad' is not defined")
+    assert err.rstrip().endswith("a similar name exists: 'test_add'")
+    code, _, err = run_writer(
+        repo, capsys, "add-consumer", "core.calc", "docs/guide.qmd"
+    )
+    assert code == 2 and "already declared" in err
+    with pytest.raises(SystemExit) as raised:  # an argument error, as everywhere
+        main(["--root", str(repo), "new-decision", "why-sub", "--date", "yesterday"])
+    assert raised.value.code == 2
+
+
+def test_unequal_alternatives_and_reasons_exit_2(tmp_path, capsys):
+    repo = make_sample_repo(tmp_path / "repo")
+    code, out, err = run_writer(
+        repo,
+        capsys,
+        "new-decision",
+        "why-sub",
+        "--title",
+        "t",
+        "--driver",
+        "d",
+        "--decision",
+        "x",
+        "--approved-by",
+        "me",
+        "--alternative",
+        "a",
+        "--alternative",
+        "b",
+        "--rejected-because",
+        "only one reason",
+    )
+    assert (code, out) == (2, "")
+    assert "2 --alternative but 1 --rejected-because" in err
+    assert not (repo / "regen/decisions/why-sub.toml").exists()
+
+
+def test_no_writer_reads_standard_input(tmp_path, capsys, monkeypatch):
+    class Closed:
+        def read(self, *args):
+            raise AssertionError("a writer read standard input")
+
+        readline = readlines = __iter__ = read
+
+    monkeypatch.setattr("sys.stdin", Closed())
+    repo = make_sample_repo(tmp_path / "repo")
+    with pytest.raises(
+        SystemExit
+    ) as raised:  # a missing option is an error, not a prompt
+        main(["--root", str(repo), "add-intent", "core.calc", "--scope", "s"])
+    assert raised.value.code == 2
+    capsys.readouterr()
+    code, _, _ = run_writer(
+        repo,
+        capsys,
+        "add-intent",
+        "core.calc",
+        "--scope",
+        "s",
+        "--invariant",
+        "i",
+        "--reason",
+        "r",
+    )
+    assert code == 0

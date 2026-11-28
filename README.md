@@ -9,7 +9,9 @@ checks it against the source tree.
 * Standard library only: zero runtime dependencies, Python 3.13 or later.
 * It never imports the modules it describes; it reads the source with `ast`.
 * A deterministic static check (`babregen check`) for `make guard`, plus reports
-  (`deletion-test`, `context`, `compact`, `new-unit`), three measures (`measures` for the
+  (`deletion-test`, `context`, `compact`), writers that create or append a record without
+  rewriting it (`new-unit`, `new-decision`, `add-intent`, `add-consumer`), `explain` and
+  `example` that teach the format, three measures (`measures` for the
   pace, the intent coverage and the specification size of every unit, `mutate` for the
   mutation score of one unit), `score` to judge a candidate module by the acceptance rule
   `accept/1`, and one non-deterministic driver (`local`) that regenerates a unit with a
@@ -47,6 +49,11 @@ babregen compact                     # compaction candidates
 babregen measures                    # pace, intent coverage and specification size
 babregen mutate UNIT [--out FILE]    # mutation score: planted mutants
 babregen new-unit MODULE --pace P [--dry-run]
+babregen new-decision ID --title T --driver T --decision T --approved-by NAME [--dry-run]
+babregen add-intent UNIT --scope T --invariant T --reason T [--evaluation NAME]... [--dry-run]
+babregen add-consumer UNIT REF [--kind K] [--note T] [--dry-run]
+babregen explain ID                  # what a check means: a wrong and a right fragment, the fix
+babregen example KIND                # one complete, commented record of a kind
 babregen schema KIND [-o FILE]       # JSON Schema of architecture, unit or decision, for editors
 babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, unit tests, dependents
 babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID [...]
@@ -62,6 +69,11 @@ carries:
 * `regen/units/<stem>.toml`: one regenerable unit with intent, evaluations and
   consumers. The unit is `<package>.<stem>` and the module path follows from the name.
 * `regen/decisions/<id>.toml`: provenance records.
+
+A command that writes a record only creates a file or appends one complete block; it never
+rewrites existing text, checks the result with the strict loader first, prompts for nothing and
+has `--dry-run`. Every command, with one example each, is on the page
+[docs/commands.qmd](docs/commands.qmd).
 
 The loaders are strict: a key outside the schema stops the tool with exit code 2.
 The schema, the prose folding and the stability contract are described in

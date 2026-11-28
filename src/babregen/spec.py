@@ -31,6 +31,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 __all__ = [
     "CONSUMER_KINDS",
     "DECISION_STATUSES",
+    "EVIDENCE_PREFIXES",
     "FIELDS",
     "PACES",
     "Alternative",
@@ -63,6 +64,7 @@ __all__ = [
 PACES = ("fast", "medium", "slow")
 CONSUMER_KINDS = ("code", "test", "doc", "external")
 DECISION_STATUSES = ("active", "superseded", "expired")
+EVIDENCE_PREFIXES = ("file", "commit", "KB", "url")
 
 
 def similar(word: str, candidates: Iterable[str]) -> str | None:

@@ -1,7 +1,7 @@
-# scaffold.scaffold_unit { #babregen.scaffold.scaffold_unit }
+# write.scaffold_unit { #babregen.write.scaffold_unit }
 
 ```python
-scaffold.scaffold_unit(spec, module, pace)
+write.scaffold_unit(spec, module, pace)
 ```
 
 Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet.

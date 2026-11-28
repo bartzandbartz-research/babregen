@@ -1,0 +1,12 @@
+{
+  "hash": "5955ee5cb43d47bfc5bdb054bbd13a13",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: explain.explain_text\n---\n\n\n\n```python\nexplain.explain_text(check_id)\n```\n\nThe explanation of one check ID, as ``babregen explain`` prints it.\n\nThe text names the level and the condition of the check, a fragment that triggers it, the\ncorrected fragment and the usual fix. The ID is accepted in lower case.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type         | Description                           | Default    |\n|----------|--------------|---------------------------------------|------------|\n| check_id | [str](`str`) | A check ID, for example ``\"EVAL03\"``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                      |\n|--------|--------------|----------------------------------|\n| str    | [str](`str`) | The text, ending in a line feed. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                   | Description                                                                                         |\n|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------|\n|        | [SpecError](`babregen.spec.SpecError`) | If the ID is not one of `babregen.checks.CHECKS`; the error carries a similar ID when there is one. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#e48ec32b .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.explain import explain_text\n\nprint(explain_text(\"eval03\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nEVAL03 (error): an evaluation named by an intent item is not defined in the unit's evaluation files\n\nWrong, in regen/units/core.calc.toml:\n\n    evaluations = [\"test_ad\"]\n\nRight:\n\n    evaluations = [\"test_add\"]\n\nFix: Correct the name: the finding names a similar one when it exists. When no test has that name, the evaluation is missing: write the test, then name it.\n\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "explain.explain_text_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

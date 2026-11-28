@@ -1,0 +1,79 @@
+# write.new_decision { #babregen.write.new_decision }
+
+```python
+write.new_decision(
+    spec,
+    decision_id,
+    *,
+    title,
+    driver,
+    decision,
+    approved_by,
+    decided_on=None,
+    status='active',
+    review_after=None,
+    evidence=(),
+    assumes=(),
+    alternatives=(),
+    dry_run=False,
+)
+```
+
+Create ``regen/decisions/<id>.toml``: the writer behind ``babregen new-decision``.
+
+The file is created and never overwritten. The text is the SPDX header of the
+architecture, the keys that were given in the order of the schema, and one
+``[[alternatives]]`` block per rejected option. Nothing is made up: a key that has no
+value is left out, and the loader rejects a required value that is empty.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name         | Type                                                                                     | Description                                                                                                    | Default    |
+|--------------|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|------------|
+| spec         | [RegenSpec](`babregen.spec.RegenSpec`)                                                   | The loaded spec.                                                                                               | _required_ |
+| decision_id  | [str](`str`)                                                                             | The id, which is the file name without ``.toml``: letters and digits, with ``.``, ``-`` or ``_`` between them. | _required_ |
+| title        | [str](`str`)                                                                             | What was decided, in one line (prose).                                                                         | _required_ |
+| driver       | [str](`str`)                                                                             | What forced the decision (prose).                                                                              | _required_ |
+| decision     | [str](`str`)                                                                             | What was decided, and what it protects (prose).                                                                | _required_ |
+| approved_by  | [str](`str`)                                                                             | Who stands behind the decision.                                                                                | _required_ |
+| decided_on   | [date](`datetime.date`) \| None                                                          | The date of the decision; today (UTC) by default.                                                              | `None`     |
+| status       | [str](`str`)                                                                             | ``active`` (default), ``superseded`` or ``expired``.                                                           | `'active'` |
+| review_after | [date](`datetime.date`) \| None                                                          | Date after which the check reports the record as due for review.                                               | `None`     |
+| evidence     | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                                   | References: ``file:<path>`` (which must exist), ``commit:<sha>``, ``KB:<entry>`` or ``url:<url>``.             | `()`       |
+| assumes      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                                   | Conditions the decision rests on (prose).                                                                      | `()`       |
+| alternatives | [Sequence](`collections.abc.Sequence`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\]\] | Pairs of a rejected option and why it lost (prose).                                                            | `()`       |
+| dry_run      | [bool](`bool`)                                                                           | Check everything and return the text, but write nothing.                                                       | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name    | Type                                | Description                                                    |
+|---------|-------------------------------------|----------------------------------------------------------------|
+| Written | [Written](`babregen.write.Written`) | The new file, its text and the findings of the check about it. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                                                                                                                                                                          |
+|--------|----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the id is not valid, the file exists, the status or an evidence prefix is unknown, a ``file:`` evidence does not exist, a prose value holds a blank line, a name holds a line break or the result would not load. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, new_decision
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    done = new_decision(
+        load_spec(root),
+        "why-sub",
+        title="Subtraction is provided",
+        driver="A user asked for it.",
+        decision="Provide sub next to add.",
+        approved_by="maintainer",
+        dry_run=True,
+    )
+    print(done.text)
+```

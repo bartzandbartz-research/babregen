@@ -169,11 +169,18 @@ def test_the_first_example_of_the_quickstart_gives_the_output_it_shows(tmp_path:
     assert (done.stdout, done.returncode) == (planted, 1)
     # The fixes of step 3, as the page gives them.
     (root / "src/samplepkg/core/bad.py").unlink()
-    with (root / "regen/units/core.calc.toml").open("a", encoding="utf-8") as record:
-        record.write(
-            '\n[[consumers]]\nref = "scripts/use_it.py"\nkind = "code"\n'
-            'note = "example script"\n'
-        )
+    written = next(
+        b for b in blocks if b.startswith("wrote regen/units/core.calc.toml")
+    )
+    done = run(
+        root,
+        "add-consumer",
+        "core.calc",
+        "scripts/use_it.py",
+        "--note",
+        "example script",
+    )
+    assert (done.stdout, done.returncode) == (written, 0)
     (root / "docs/guide.qmd").write_text(
         "# Guide\n\nUse `samplepkg.core.calc` to add numbers.\n", encoding="utf-8"
     )
@@ -182,3 +189,15 @@ def test_the_first_example_of_the_quickstart_gives_the_output_it_shows(tmp_path:
     assert done.stdout + f"exit {done.returncode}\n" == fixed
     verdict = run(root, "deletion-test", "samplepkg.core.calc")
     assert verdict.returncode == 0 and "Verdict: regenerable" in verdict.stdout
+
+
+def test_the_commands_page_documents_every_command_with_an_example():
+    page = text("docs/commands.qmd")
+    commands = subcommands()
+    for name in commands:
+        assert f"## {name} {{#{name}}}" in page, name
+    called = set(re.findall(r'^babregen\(\s*"([a-z-]+)"', page, re.MULTILINE))
+    assert called == set(commands)
+    # The table lists each command once, and no other.
+    listed = re.findall(r"^\| \[`([a-z-]+)`\]", page, re.MULTILINE)
+    assert sorted(listed) == sorted(commands)

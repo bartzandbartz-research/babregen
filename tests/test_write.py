@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Tests of scaffold.py: the unit record drafted from the tree."""
+"""Tests of write.py: the unit record drafted from the tree."""
 
 from __future__ import annotations
 
@@ -177,7 +177,7 @@ def test_write_unit_never_overwrites_a_file_that_appeared_meanwhile(repo, monkey
     target = repo / "regen/units/app.main.toml"
     target.write_text("mine", encoding="utf-8")
     monkeypatch.setattr(
-        "babregen.scaffold.scaffold_unit", lambda *a: (target, "new text\n")
+        "babregen.write.scaffold_unit", lambda *a: (target, "new text\n")
     )
     with pytest.raises(SpecError, match="already exists"):
         write_unit(spec, "app.main", "fast")

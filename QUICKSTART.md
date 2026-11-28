@@ -73,16 +73,23 @@ rm /tmp/babregen-demo/src/samplepkg/core/bad.py
 
 DELETE01 says that `scripts/use_it.py` uses the unit without being declared. A consumer that
 the unit record does not know is a gap in the blast radius: if the unit were regenerated,
-nobody would know to re-run the script. Declare it by appending a consumer to the unit
-record `regen/units/core.calc.toml`:
+nobody would know to re-run the script. Declare it with `add-consumer`, which appends
+one `[[consumers]]` block to the unit record `regen/units/core.calc.toml`, infers the kind
+from the path, and prints what the check says about the record afterwards:
 
-```toml
-
-[[consumers]]
-ref = "scripts/use_it.py"
-kind = "code"
-note = "example script"
+```bash
+babregen --root /tmp/babregen-demo add-consumer core.calc scripts/use_it.py --note "example script"
 ```
+
+```
+wrote regen/units/core.calc.toml
+regen/units/core.calc.toml:21: warning COMPACT07 consumer docs/guide.qmd no longer references the unit
+next: run babregen check
+```
+
+The command never rewrites what is in the record, checks that the file exists and that it is not
+declared yet, and has `--dry-run` to show the block first. `babregen explain DELETE01` says what
+the finding meant.
 
 COMPACT07 is the opposite case: `docs/guide.qmd` is declared as a consumer, but the page no
 longer mentions the unit. Either the declaration is stale and goes, or the page lost a
@@ -147,8 +154,10 @@ The job takes about a second on the sample. Both survivors sit in the private fu
 `babregen compact` lists compaction candidates (the stale consumer of step 3 showed up
 there before the fix), `babregen measures` shows pace, intent coverage and specification
 size per unit, slow units first,
-`babregen new-unit` drafts a record for a module without one, `babregen score` judges a
-candidate module, and `babregen local` regenerates a unit with a model that LM Studio
+`babregen new-unit` drafts a record for a module without one, `babregen add-intent` and
+`babregen new-decision` write an intent item and a decision record from the text you give
+them, `babregen explain ID` and `babregen example KIND` teach the format, `babregen score`
+judges a candidate module, and `babregen local` regenerates a unit with a model that LM Studio
 serves on this machine. `local` starts from a clean working tree, needs the options
 `--model-sha256`, `--context-length` and `--protocol` (an active decision record), and
 archives the run under `regen/runs/`; every archived candidate can be scored again with

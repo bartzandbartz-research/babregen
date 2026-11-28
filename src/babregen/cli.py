@@ -49,7 +49,6 @@ from babregen.jsonout import check_document, error_document
 from babregen.judge import score
 from babregen.measures import measures_table
 from babregen.reports import deletion_test
-from babregen.scaffold import scaffold_unit, write_unit
 from babregen.spec import (
     PACES,
     RegenSpec,
@@ -58,6 +57,7 @@ from babregen.spec import (
     load_spec,
     resolve_unit,
 )
+from babregen.write import scaffold_unit, write_unit
 
 if TYPE_CHECKING:
     from babregen.mutation import MutantResult

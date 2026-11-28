@@ -40,8 +40,8 @@ medium = "tests, golden files and docstring examples (make test)"
 slow = "durable evaluations (pytest -m regen), golden tests, and a decision record"
 
 # Subpackage -> subpackages it may import. `spec` imports nothing; the checks, scan,
-# reports, context, compact and scaffold modules build on spec and scan (reports,
-# compact and scaffold also use the findings of checks; checks hashes the bundle of
+# reports, context, compact and write modules build on spec and scan (reports,
+# compact and write also use the findings of checks; checks hashes the bundle of
 # context to compare it with archived runs); measures reads spec and scan; judge (spotregen ADR 0003)
 # judges a candidate module and writes run.toml, and mutation runs pytest through it;
 # neither imports a driver. cli registers every command and is the only module that
@@ -50,7 +50,7 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
 [allowed]
-"__init__" = ["checks", "compact", "context", "measures", "reports", "sample", "scaffold", "scan", "spec"]
+"__init__" = ["checks", "compact", "context", "measures", "reports", "sample", "scan", "spec", "write"]
 "__main__" = ["cli"]
 _tools = []
 _pytest_runner = []
@@ -64,10 +64,10 @@ measures = ["scan", "spec"]
 judge = ["__init__", "_tools", "context", "spec"]
 mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
-scaffold = ["checks", "scan", "spec"]
+write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
-cli = ["_tools", "checks", "commands", "compact", "context", "drivers", "judge", "jsonout", "measures", "mutation", "reports", "scaffold", "spec"]
-commands = ["explain", "schema", "spec"]
+cli = ["_tools", "checks", "commands", "compact", "context", "drivers", "judge", "jsonout", "measures", "mutation", "reports", "spec", "write"]
+commands = ["explain", "schema", "spec", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_pytest_runner", "_tools", "judge", "spec"]

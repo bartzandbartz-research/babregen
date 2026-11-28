@@ -384,14 +384,14 @@ kind = "code"
 note = "the deletion test lists the errors of check_unit as gaps, by ID"
 
 [[consumers]]
-ref = "src/babregen/scaffold.py"
+ref = "src/babregen/write.py"
 kind = "code"
-note = "write_unit returns the findings of check_unit on the record it has just written"
+note = "after a write, returns the findings of check_unit for the unit record and of check_decisions for the new decision record, and prints them as Finding.format"
 
 [[consumers]]
-ref = "tests/test_scaffold.py"
+ref = "tests/test_write.py"
 kind = "test"
-note = "asserts that a scaffolded draft fails only with INTENT01"
+note = "asserts that a scaffolded draft fails only with INTENT01 and that the findings of a writer are those of check_unit"
 
 [[consumers]]
 ref = "docs/schema.qmd"
@@ -431,3 +431,10 @@ note = "reads CHECKS for the level and the condition of an ID instead of copying
 ref = "tests/test_regen_eval_explain.py"
 kind = "test"
 note = "asserts that EXPLANATIONS has exactly the IDs of CHECKS, that CHECKS stays a tuple of triples that json.dumps accepts, and that run_checks reports the ID of each wrong fragment"
+
+[[consumers]]
+ref = "tests/test_regen_eval_write.py"
+kind = "test"
+note = """
+asserts that the findings a writer reports are those of check_unit and check_decisions for the
+record, and that a draft fails only with INTENT01"""

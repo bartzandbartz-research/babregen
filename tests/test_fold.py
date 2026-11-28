@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 from babregen import build_context, load_spec, make_sample_repo
-from babregen.scaffold import scaffold_unit
 from babregen.spec import FIELDS, SpecError, load_unit
+from babregen.write import scaffold_unit
 
 pytestmark = pytest.mark.regen
 

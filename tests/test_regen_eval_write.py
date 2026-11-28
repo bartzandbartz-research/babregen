@@ -1,0 +1,816 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the unit babregen.write (regen/units/write.toml).
+
+The writers are judged against the loader and the check: every record that a writer
+produces must load, the old text of a record must survive an append byte for byte, a failed
+step must leave the file as it was, and the hostile inputs (quotes, backslashes, triple
+quotes, control characters, a record without a final line break, CRLF, an inline array)
+must be refused or written faithfully, never written wrongly.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tomllib
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import pytest
+from conftest import UNIT_FILE, UNIT_NAME, ids, write
+
+from babregen import (
+    SpecError,
+    Written,
+    add_consumer,
+    add_intent,
+    check_unit,
+    load_spec,
+    new_decision,
+    scaffold_unit,
+    write_unit,
+)
+from babregen.spec import fold, load_decision, load_unit
+
+pytestmark = pytest.mark.regen
+
+DECISION_ARGS = {
+    "title": "Subtraction is provided",
+    "driver": "A user asked for it.",
+    "decision": "Provide sub next to add.",
+    "approved_by": "maintainer",
+}
+INTENT_ARGS = {
+    "scope": "add",
+    "invariant": "add(0, x) == x",
+    "reason": "zero is the identity",
+}
+
+
+def unit_item(repo: Path, item: str) -> object:
+    """The intent item `item` of the sample unit, loaded."""
+    unit = load_spec(repo).units[UNIT_NAME]
+    return next(i for i in unit.intent if i.id == item)
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    """Every file below `root` with its bytes."""
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and "__pycache__" not in p.parts
+    }
+
+
+def add_items(repo: Path, *item_ids: str) -> None:
+    """Append intent items with the given ids to the sample unit, by hand."""
+    path = repo / UNIT_FILE
+    text = path.read_text(encoding="utf-8")
+    for item_id in item_ids:
+        text += (
+            f'\n[[intent]]\nid = "{item_id}"\nscope = "add"\n'
+            'invariant = "x"\nreason = "y"\nevaluations = ["test_add"]\n'
+        )
+    path.write_text(text, encoding="utf-8")
+
+
+# --- WRT-1: the draft of a module -----------------------------------------------------------
+
+
+def test_the_draft_of_a_module_loads_and_fails_only_with_intent01(repo):
+    (repo / UNIT_FILE).unlink()
+    write(repo, "tests/test_calc.py", "from samplepkg.core.calc import add\n")
+    spec = load_spec(repo)
+    target, text = scaffold_unit(spec, "core.calc", "slow")
+    target.write_text(text, encoding="utf-8")
+    unit = load_unit(target, spec.architecture)
+    assert ids(check_unit(spec, unit)) == ["INTENT01"]
+    assert unit.pace == "slow"
+
+
+def test_the_draft_names_what_the_tree_shows(repo):
+    (repo / UNIT_FILE).unlink()
+    write(repo, "tests/test_calc.py", "from samplepkg.core.calc import add\n")
+    write(repo, "tests/helper.py", "from samplepkg.core.calc import add\n")
+    write(repo, "scripts/use_it.py", "from samplepkg.core import calc\n")
+    spec = load_spec(repo)
+    target, text = scaffold_unit(spec, "core.calc", "fast")
+    target.write_text(text, encoding="utf-8")
+    unit = load_unit(target, spec.architecture)
+    assert unit.summary == "Calculator."
+    assert unit.public == ("add",)
+    assert unit.unit_tests == ("tests/test_calc.py",)
+    kinds = {c.ref: c.kind for c in unit.consumers}
+    assert kinds["src/samplepkg/app/main.py"] == "code"
+    assert kinds["scripts/use_it.py"] == "code"
+    assert kinds["tests/helper.py"] == kinds["tests/test_regen_eval_calc.py"] == "test"
+    assert kinds["docs/guide.qmd"] == "doc"
+    assert not re.search(r"^(unit|path|risk) =", text, re.MULTILINE)
+
+
+def test_the_draft_refuses_what_cannot_be_drafted(repo):
+    spec = load_spec(repo)
+    with pytest.raises(SpecError, match="already defined"):
+        scaffold_unit(spec, "core.calc", "fast")
+    with pytest.raises(SpecError, match="pace"):
+        scaffold_unit(spec, "app.main", "glacial")
+    with pytest.raises(FileNotFoundError):
+        scaffold_unit(spec, "core.nope", "fast")
+    write(repo, "src/samplepkg/core/broken.py", "def broken(:\n")
+    with pytest.raises(SpecError, match="does not parse"):
+        scaffold_unit(spec, "core.broken", "fast")
+    write(repo, "regen/units/app.main.toml", "mine")  # a file without a loaded unit
+    with pytest.raises(SpecError, match="already exists"):
+        scaffold_unit(spec, "app.main", "fast")
+
+
+# --- WRT-2: create ---------------------------------------------------------------------------
+
+
+def test_write_unit_creates_the_draft_and_returns_the_findings(repo):
+    (repo / UNIT_FILE).unlink()
+    spec = load_spec(repo)
+    expected, text = scaffold_unit(spec, "core.calc", "slow")
+    target, findings = write_unit(spec, "core.calc", "slow")
+    assert target == expected == repo / UNIT_FILE
+    assert target.read_text(encoding="utf-8") == text
+    assert ids(findings) == ["INTENT01"]
+
+
+def test_a_create_never_overwrites_an_existing_file(repo, monkeypatch):
+    spec = load_spec(repo)
+    path = repo / "regen/decisions/why-add.toml"
+    before = path.read_bytes()
+    with pytest.raises(SpecError, match="already exists"):
+        new_decision(spec, "why-add", **DECISION_ARGS)
+    assert path.read_bytes() == before
+    # A file that appears between the draft and the write is not overwritten either.
+    target = repo / "regen/units/app.main.toml"
+    target.write_text("mine", encoding="utf-8")
+    monkeypatch.setattr(
+        "babregen.write.scaffold_unit", lambda *a: (target, "summary = 'x'\n")
+    )
+    with pytest.raises(SpecError, match="already exists"):
+        write_unit(spec, "app.main", "fast")
+    assert target.read_text(encoding="utf-8") == "mine"
+
+
+def test_no_temporary_file_is_left_behind(repo):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    add_intent(spec, "core.calc", **INTENT_ARGS, evaluations=["test_add"])
+    new_decision(spec, "why-sub", **DECISION_ARGS)
+    after = snapshot(repo)
+    assert set(after) - set(before) == {"regen/decisions/why-sub.toml"}
+    with pytest.raises(SpecError):
+        add_intent(spec, "core.calc", scope="x", invariant="y", reason="")
+    assert snapshot(repo) == after
+    assert not [p for p in repo.rglob("*") if p.name.endswith(".tmp")]
+
+
+# --- WRT-3: append ---------------------------------------------------------------------------
+
+
+def test_an_append_leaves_the_old_text_byte_identical(repo):
+    path = repo / UNIT_FILE
+    old = (
+        "# a comment on top\n\n"
+        + path.read_text(encoding="utf-8").replace(
+            'pace = "fast"', 'pace   =   "fast"   # trailing\t comment'
+        )
+    ) + "\n\n\n# a last comment\n"
+    path.write_bytes(old.encode())
+    spec = load_spec(repo)
+    first = add_intent(spec, "core.calc", **INTENT_ARGS, evaluations=["test_add"])
+    after_first = path.read_bytes()
+    assert after_first.startswith(old.encode())
+    assert after_first == old.encode() + first.text.encode()
+    write(repo, "scripts/use_it.py", "from samplepkg.core import calc\n")
+    add_consumer(load_spec(repo), "core.calc", "scripts/use_it.py", note="runs add")
+    assert path.read_bytes().startswith(after_first)
+
+
+def test_a_record_without_a_final_newline_gets_one_before_the_blank_line(repo):
+    path = repo / UNIT_FILE
+    old = path.read_text(encoding="utf-8").rstrip("\n")
+    path.write_bytes(old.encode())
+    done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert done.text.startswith("\n\n[[intent]]\n")
+    assert path.read_bytes().startswith(old.encode() + b"\n\n[[intent]]\n")
+    assert unit_item(repo, "C-2").scope == "add"
+
+
+def test_a_record_that_ends_inside_a_comment_keeps_the_comment(repo):
+    path = repo / UNIT_FILE
+    old = path.read_text(encoding="utf-8") + "# the last words, no line break"
+    path.write_bytes(old.encode())
+    add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    new = path.read_bytes()
+    assert new.startswith(old.encode() + b"\n\n[[intent]]\n")
+    assert new.count(b"# the last words, no line break") == 1
+    assert unit_item(repo, "C-2").id == "C-2"
+
+
+def test_a_crlf_record_gets_a_crlf_block(repo):
+    path = repo / UNIT_FILE
+    old = path.read_text(encoding="utf-8").replace("\n", "\r\n").encode()
+    path.write_bytes(old)
+    done = add_intent(
+        load_spec(repo), "core.calc", scope="add", invariant="x " * 80, reason="y"
+    )
+    new = path.read_bytes()
+    assert new.startswith(old)
+    appended = new[len(old) :]
+    assert appended.startswith(b"\r\n[[intent]]\r\n")
+    assert b"\n" not in appended.replace(b"\r\n", b"")
+    assert done.text.encode() == appended
+    assert unit_item(repo, "C-2").invariant == ("x " * 80).strip()
+
+
+def test_an_append_adds_exactly_one_item_to_the_parsed_value(repo):
+    path = repo / UNIT_FILE
+    old = tomllib.loads(path.read_text(encoding="utf-8"))
+    add_intent(load_spec(repo), "core.calc", **INTENT_ARGS, decisions=["why-add"])
+    new = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert new["intent"][:-1] == old["intent"]
+    assert new["intent"][-1] == {**INTENT_ARGS, "id": "C-2", "decisions": ["why-add"]}
+    assert {k: v for k, v in new.items() if k != "intent"} == {
+        k: v for k, v in old.items() if k != "intent"
+    }
+    old = new
+    write(repo, "scripts/use_it.py", "from samplepkg.core import calc\n")
+    add_consumer(load_spec(repo), "core.calc", "scripts/use_it.py")
+    new = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert new["consumers"][:-1] == old["consumers"]
+    assert new["consumers"][-1] == {"ref": "scripts/use_it.py", "kind": "code"}
+    assert new["intent"] == old["intent"]
+
+
+def test_an_inline_array_cannot_take_a_block(repo):
+    path = repo / UNIT_FILE
+    text = path.read_text(encoding="utf-8")
+    head, _, tail = text.partition("[[intent]]")
+    _, _, consumers = tail.partition("[[consumers]]")
+    inline = (
+        'intent = [{id = "C-1", scope = "add", invariant = "x", reason = "y", '
+        'evaluations = ["test_add"], decisions = ["why-add"]}]\n'
+    )
+    path.write_text(head + inline + "\n[[consumers]]" + consumers, encoding="utf-8")
+    before = path.read_bytes()
+    assert load_spec(repo).units[UNIT_NAME].intent[0].id == "C-1"
+    with pytest.raises(SpecError, match="inline array"):
+        add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert path.read_bytes() == before
+
+
+# --- WRT-4: nothing is written when a step fails; dry run ------------------------------------
+
+
+def test_a_failed_load_leaves_the_file_byte_identical(repo):
+    path = repo / UNIT_FILE
+    before = path.read_bytes()
+    spec = load_spec(repo)
+    for args in (
+        {**INTENT_ARGS, "reason": ""},  # an empty required string
+        {**INTENT_ARGS, "item_id": "C\n9"},  # a line break in a name
+        {**INTENT_ARGS, "reason": "   "},
+    ):
+        with pytest.raises(SpecError):
+            add_intent(spec, "core.calc", **args)
+        assert path.read_bytes() == before
+    with pytest.raises(SpecError):
+        add_consumer(spec, "core.calc", "docs/guide.qmd" + "\n", kind="external")
+    assert path.read_bytes() == before
+
+
+def test_a_read_only_directory_writes_nothing_and_is_an_error(repo):
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("root can write to a read-only directory")
+    spec = load_spec(repo)
+    units, decisions = repo / "regen/units", repo / "regen/decisions"
+    before = snapshot(repo)
+    units.chmod(0o555)
+    decisions.chmod(0o555)
+    try:
+        with pytest.raises(SpecError, match="cannot write"):
+            add_intent(spec, "core.calc", **INTENT_ARGS)
+        with pytest.raises(SpecError, match="cannot write"):
+            new_decision(spec, "why-sub", **DECISION_ARGS)
+        assert snapshot(repo) == before
+    finally:
+        units.chmod(0o755)
+        decisions.chmod(0o755)
+
+
+def test_a_dry_run_writes_nothing_and_returns_the_text_of_the_real_write(repo):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    dry = add_intent(spec, "core.calc", **INTENT_ARGS, dry_run=True)
+    assert (dry.written, dry.findings) == (False, ())
+    assert snapshot(repo) == before
+    real = add_intent(spec, "core.calc", **INTENT_ARGS)
+    assert real.written and real.text == dry.text
+    # A decision: the file and, in a repository without the directory, the directory too.
+    for child in (repo / "regen/decisions").iterdir():
+        child.unlink()
+    (repo / "regen/decisions").rmdir()
+    spec = load_spec(repo)
+    dry = new_decision(spec, "why-sub", **DECISION_ARGS, dry_run=True)
+    assert not (repo / "regen/decisions").exists() and dry.created
+    real = new_decision(spec, "why-sub", **DECISION_ARGS)
+    assert real.text == dry.text
+    assert (repo / "regen/decisions/why-sub.toml").read_text(
+        encoding="utf-8"
+    ) == dry.text
+
+
+def test_a_dry_run_still_refuses_what_a_write_refuses(repo):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="already exists"):
+        new_decision(spec, "why-add", **DECISION_ARGS, dry_run=True)
+    with pytest.raises(SpecError, match="test_ad"):
+        add_intent(
+            spec, "core.calc", **INTENT_ARGS, evaluations=["test_ad"], dry_run=True
+        )
+    with pytest.raises(SpecError, match="already declared"):
+        add_consumer(spec, "core.calc", "docs/guide.qmd", dry_run=True)
+    with pytest.raises(SpecError, match="would not load"):
+        add_intent(spec, "core.calc", scope="x", invariant="y", reason="", dry_run=True)
+    assert snapshot(repo) == before
+
+
+# --- WRT-5: prose and values -----------------------------------------------------------------
+
+
+def test_hostile_text_loads_back_as_given(repo):
+    values = {
+        "scope": 'He said "hi", then \\ and """ and \'\'\' and a final quote"',
+        "invariant": 'back\\slash at the end\\ and a tab\there, "quoted", and '
+        + "x" * 100,
+        "reason": "Größe — 日本語 😀 and a bell \x07 and a DEL \x7f and C:\\path\\",
+    }
+    done = add_intent(load_spec(repo), "core.calc", **values)
+    assert done.written
+    item = unit_item(repo, "C-2")
+    assert item.scope == values["scope"]
+    assert item.invariant == re.sub(r"[ \t]+", " ", values["invariant"])
+    assert item.reason == values["reason"]
+    assert not any(
+        line.endswith("\\") and not line.endswith("\\\\")
+        for line in done.text.splitlines()
+    )
+    # The same values in a decision (a list of prose, a name).
+    new_decision(
+        load_spec(repo),
+        "why-hostile",
+        title=values["scope"],
+        driver=values["reason"],
+        decision=values["invariant"],
+        approved_by='O"Brien \\ "quoted"',
+        assumes=[values["scope"], "y" * 150 + ' "z"'],
+        alternatives=[(values["reason"], values["scope"])],
+    )
+    decision = load_decision(repo / "regen/decisions/why-hostile.toml")
+    assert decision.approved_by == 'O"Brien \\ "quoted"'
+    assert decision.assumes == (values["scope"], "y" * 150 + ' "z"')
+    assert decision.alternatives[0].option == values["reason"]
+
+
+def test_long_prose_is_wrapped_without_a_backslash_or_a_broken_word(repo):
+    long_word = "w" * 130
+    prose = (
+        "A state-of-the-art, non-trivial, well-known invariant that holds for every "
+        "implementation of this unit, now and in the future, with "
+        + long_word
+        + " inside it, "
+        "and another sentence of ordinary words to make the paragraph run over several lines."
+    )
+    done = add_intent(
+        load_spec(repo), "core.calc", scope="add", invariant=prose, reason="r"
+    )
+    lines = done.text.splitlines()
+    assert 'invariant = """' in lines
+    assert not any(line.endswith("\\") for line in lines)
+    assert "state-of-the-art," in done.text and long_word in done.text
+    assert all(
+        len(line.removesuffix('"""')) <= 96 for line in lines if long_word not in line
+    )
+    assert unit_item(repo, "C-2").invariant == prose
+
+
+def test_a_line_break_in_a_name_is_an_error_and_in_prose_is_folded(repo):
+    spec = load_spec(repo)
+    with pytest.raises(SpecError, match="line break"):
+        add_intent(spec, "core.calc", **INTENT_ARGS, item_id="C\n9")
+    with pytest.raises(SpecError, match="line break"):
+        new_decision(spec, "why-sub", **{**DECISION_ARGS, "approved_by": "a\nb"})
+    add_intent(
+        spec,
+        "core.calc",
+        scope="one\ntwo",
+        invariant="three\r\nfour  \n   five",
+        reason="six",
+    )
+    item = unit_item(repo, "C-2")
+    assert (item.scope, item.invariant) == ("one two", "three four five")
+
+
+def test_a_blank_line_in_prose_is_an_error(repo):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="blank line"):
+        add_intent(spec, "core.calc", scope="a\n\nb", invariant="i", reason="r")
+    with pytest.raises(SpecError, match="blank line"):
+        new_decision(spec, "why-sub", **DECISION_ARGS, assumes=["a\n \nb"])
+    assert snapshot(repo) == before
+    assert fold("a\nb") == "a b"
+
+
+# --- WRT-6: new_decision ---------------------------------------------------------------------
+
+
+def test_a_new_decision_is_created_and_loads(repo):
+    arch = repo / "regen/architecture.toml"
+    arch.write_text(
+        "# SPDX-FileCopyrightText: 2026 x\n# SPDX-License-Identifier: MIT\n\n"
+        + arch.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    done = new_decision(
+        load_spec(repo),
+        "why-sub",
+        **DECISION_ARGS,
+        evidence=["file:src/samplepkg/core/calc.py", "url:https://example.org/adr"],
+        assumes=["integers only"],
+        review_after=date(2099, 1, 1),
+    )
+    path = repo / "regen/decisions/why-sub.toml"
+    assert (done.path, done.created, done.written) == (path, True, True)
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith(
+        "# SPDX-FileCopyrightText: 2026 x\n# SPDX-License-Identifier: MIT\n\n"
+    )
+    assert text.index("title") < text.index("evidence") < text.index("review_after")
+    decision = load_decision(path)
+    assert decision.id == "why-sub" and decision.status == "active"
+    assert decision.title == DECISION_ARGS["title"]
+    assert decision.evidence == (
+        "file:src/samplepkg/core/calc.py",
+        "url:https://example.org/adr",
+    )
+    assert decision.review_after == date(2099, 1, 1)
+    assert "[[alternatives]]" not in text  # nothing was made up
+
+
+def test_a_decision_id_must_be_a_plain_file_name(repo):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    for bad in (
+        "",
+        "a/b",
+        "../x",
+        "a b",
+        ".hidden",
+        "x.",
+        "a--b",
+        "-a",
+        "é",
+        "a\nb",
+        "a.toml/",
+    ):
+        with pytest.raises(SpecError, match="not a decision id"):
+            new_decision(spec, bad, **DECISION_ARGS)
+    assert snapshot(repo) == before
+    for good in ("pilot-gaps-0.13", "ADR_0001", "x", "2026-11-28-local-make-workflow"):
+        new_decision(spec, good, **DECISION_ARGS)
+        assert load_decision(repo / f"regen/decisions/{good}.toml").id == good
+
+
+def test_a_decision_refuses_an_existing_file_an_unknown_evidence_prefix_and_a_missing_file(
+    repo,
+):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="already exists"):
+        new_decision(spec, "why-add", **DECISION_ARGS)
+    with pytest.raises(SpecError, match="unknown prefix") as raised:
+        new_decision(spec, "why-sub", **DECISION_ARGS, evidence=["fil:src/x.py"])
+    assert "file:" in str(raised.value)
+    with pytest.raises(SpecError, match="does not exist") as raised:
+        new_decision(
+            spec,
+            "why-sub",
+            **DECISION_ARGS,
+            evidence=["file:src/samplepkg/core/calcs.py"],
+        )
+    assert raised.value.suggestion == "file:src/samplepkg/core/calc.py"
+    with pytest.raises(SpecError, match="2 problems"):
+        new_decision(
+            spec, "why-sub", **DECISION_ARGS, evidence=["foo:bar", "file:nowhere.py"]
+        )
+    with pytest.raises(SpecError, match="given twice"):
+        new_decision(spec, "why-sub", **DECISION_ARGS, evidence=["url:a", "url:a"])
+    with pytest.raises(SpecError, match="status"):
+        new_decision(spec, "why-sub", **DECISION_ARGS, status="dead")
+    assert snapshot(repo) == before
+
+
+def test_a_decision_without_a_required_text_is_an_error_and_nothing_is_written(repo):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    for key in DECISION_ARGS:
+        with pytest.raises(SpecError, match="would not load"):
+            new_decision(spec, "why-sub", **{**DECISION_ARGS, key: "  "})
+    assert snapshot(repo) == before
+
+
+def test_a_decision_takes_the_date_and_the_status_it_is_given_and_today_by_default(
+    repo,
+):
+    spec = load_spec(repo)
+    start = datetime.now(UTC).date()
+    new_decision(spec, "why-today", **DECISION_ARGS)
+    assert load_decision(repo / "regen/decisions/why-today.toml").date in {
+        start,
+        datetime.now(UTC).date(),
+    }
+    new_decision(
+        spec,
+        "why-then",
+        **DECISION_ARGS,
+        decided_on=date(2025, 3, 4),
+        status="superseded",
+    )
+    decision = load_decision(repo / "regen/decisions/why-then.toml")
+    assert (decision.date, decision.status) == (date(2025, 3, 4), "superseded")
+
+
+def test_alternatives_are_written_in_pairs(repo):
+    new_decision(
+        load_spec(repo),
+        "why-sub",
+        **DECISION_ARGS,
+        alternatives=[("keep a copy", "it drifts"), ("use numpy", "a dependency")],
+    )
+    decision = load_decision(repo / "regen/decisions/why-sub.toml")
+    assert [(a.option, a.rejected_because) for a in decision.alternatives] == [
+        ("keep a copy", "it drifts"),
+        ("use numpy", "a dependency"),
+    ]
+
+
+# --- WRT-7: add_intent -----------------------------------------------------------------------
+
+
+def test_the_default_intent_id_is_the_dominant_prefix_plus_the_highest_number(repo):
+    add_items(repo, "CLI-1", "CLI-4", "CLI-2", "X-9")
+    # C-1 (sample), CLI-1, CLI-4, CLI-2, X-9: CLI is the dominant prefix.
+    done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert 'id = "CLI-5"' in done.text
+    (repo / UNIT_FILE).write_text(
+        (repo / UNIT_FILE)
+        .read_text(encoding="utf-8")
+        .split('\n[[intent]]\nid = "CLI-1"')[0],
+        encoding="utf-8",
+    )
+    add_items(repo, "CAL-007", "CAL-3", "B-1")
+    assert (
+        'id = "CAL-008"' in add_intent(load_spec(repo), "core.calc", **INTENT_ARGS).text
+    )
+
+
+def test_a_prefix_that_is_a_prefix_of_another_is_not_confused_with_it(repo):
+    path = repo / UNIT_FILE
+    base = path.read_text(encoding="utf-8")
+    add_items(repo, "CAL-1", "CAL-2", "CALC-7")
+    assert (
+        'id = "CAL-3"'
+        in add_intent(load_spec(repo), "core.calc", **INTENT_ARGS, dry_run=True).text
+    )
+    path.write_text(base, encoding="utf-8")
+    add_items(repo, "CALC-1", "CALC-2", "CAL-8")
+    assert (
+        'id = "CALC-3"'
+        in add_intent(load_spec(repo), "core.calc", **INTENT_ARGS, dry_run=True).text
+    )
+    # No dominant prefix: the first one seen wins, the sample's C-.
+    path.write_text(base, encoding="utf-8")
+    add_items(repo, "D-1")
+    assert (
+        'id = "C-2"'
+        in add_intent(load_spec(repo), "core.calc", **INTENT_ARGS, dry_run=True).text
+    )
+
+
+def test_the_first_item_gets_the_prefix_of_new_unit(repo):
+    path = repo / UNIT_FILE
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.split("[[intent]]")[0]
+        + "[[consumers]]"
+        + text.split("[[consumers]]", 1)[1],
+        encoding="utf-8",
+    )
+    assert not load_spec(repo).units[UNIT_NAME].intent
+    done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert (
+        'id = "CAL-1"' in done.text
+    )  # the first three letters of the module, as new-unit
+    assert unit_item(repo, "CAL-1").scope == "add"
+
+
+def test_a_given_id_that_exists_is_an_error(repo):
+    before = (repo / UNIT_FILE).read_bytes()
+    with pytest.raises(SpecError, match="'C-1' already exists"):
+        add_intent(load_spec(repo), "core.calc", **INTENT_ARGS, item_id="C-1")
+    assert (repo / UNIT_FILE).read_bytes() == before
+    done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS, item_id="OWN-1")
+    assert 'id = "OWN-1"' in done.text
+
+
+def test_evaluations_and_decisions_must_exist_and_all_wrong_names_are_reported_with_suggestions(
+    repo,
+):
+    spec = load_spec(repo)
+    before = (repo / UNIT_FILE).read_bytes()
+    with pytest.raises(SpecError) as one:
+        add_intent(spec, "core.calc", **INTENT_ARGS, evaluations=["test_ad"])
+    assert one.value.suggestion == "test_add"
+    assert str(one.value).endswith("; a similar name exists: 'test_add'")
+    with pytest.raises(SpecError) as two:
+        add_intent(spec, "core.calc", **INTENT_ARGS, decisions=["why-ad"])
+    assert two.value.suggestion == "why-add"
+    with pytest.raises(SpecError) as many:
+        add_intent(
+            spec,
+            "core.calc",
+            **INTENT_ARGS,
+            evaluations=["test_ad", "test_nothing_like_it", "test_add"],
+            decisions=["why-ad"],
+        )
+    message = str(many.value)
+    assert "3 problems" in message
+    assert "'test_ad'" in message and "similar name exists: 'test_add'" in message
+    assert "'test_nothing_like_it'" in message and "'why-ad'" in message
+    assert "similar name exists: 'why-add'" in message
+    with pytest.raises(SpecError, match="given twice"):
+        add_intent(
+            spec, "core.calc", **INTENT_ARGS, evaluations=["test_add", "test_add"]
+        )
+    with pytest.raises(SpecError, match="unknown unit"):
+        add_intent(spec, "core.cal", **INTENT_ARGS)
+    assert (repo / UNIT_FILE).read_bytes() == before
+
+
+def test_an_added_item_has_the_keys_it_was_given_and_nothing_else(repo):
+    spec = load_spec(repo)
+    bare = add_intent(spec, "core.calc", **INTENT_ARGS)
+    assert "evaluations" not in bare.text and "decisions" not in bare.text
+    assert "evaluation" in bare.next and "INTENT02" in {f.id for f in bare.findings}
+    half = add_intent(
+        load_spec(repo), "core.calc", **INTENT_ARGS, evaluations=["test_add"]
+    )
+    assert 'evaluations = ["test_add"]' in half.text and "decisions" not in half.text
+    assert "decision" in half.next
+    full = add_intent(
+        load_spec(repo),
+        "core.calc",
+        **INTENT_ARGS,
+        evaluations=["test_add"],
+        decisions=["why-add"],
+    )
+    assert full.next == "run babregen check"
+    item = unit_item(repo, "C-4")
+    assert (item.evaluations, item.decisions) == (("test_add",), ("why-add",))
+
+
+# --- WRT-8: add_consumer ---------------------------------------------------------------------
+
+
+def test_a_consumer_gets_the_kind_that_new_unit_infers(repo):
+    for ref in (
+        "scripts/use_it.py",
+        "tests/test_extra.py",
+        "README.md",
+        "src/samplepkg/app/__init__.py",
+        "tools/build.py",
+        "docs/extra.qmd",
+    ):
+        write(repo, ref, "")
+    kinds = {
+        ref: re.search(
+            r'kind = "(\w+)"',
+            add_consumer(load_spec(repo), "core.calc", ref, dry_run=True).text,
+        )[1]
+        for ref in (
+            "scripts/use_it.py",
+            "tests/test_extra.py",
+            "README.md",
+            "src/samplepkg/app/__init__.py",
+            "tools/build.py",
+            "docs/extra.qmd",
+        )
+    }
+    assert kinds == {
+        "scripts/use_it.py": "code",
+        "tests/test_extra.py": "test",
+        "README.md": "doc",
+        "src/samplepkg/app/__init__.py": "code",
+        "tools/build.py": "code",
+        "docs/extra.qmd": "doc",
+    }
+    done = add_consumer(load_spec(repo), "core.calc", "scripts/use_it.py", kind="test")
+    assert 'kind = "test"' in done.text
+
+
+def test_an_external_consumer_is_free_text(repo):
+    done = add_consumer(
+        load_spec(repo),
+        "core.calc",
+        "spotforecast2-safe:regen/runs/",
+        kind="external",
+        note="archived runs name the unit",
+    )
+    consumer = load_spec(repo).units[UNIT_NAME].consumers[-1]
+    assert (consumer.ref, consumer.kind) == (
+        "spotforecast2-safe:regen/runs/",
+        "external",
+    )
+    assert done.findings == () or ids(done.findings) == []
+    with pytest.raises(SpecError, match="already declared"):
+        add_consumer(
+            load_spec(repo),
+            "core.calc",
+            "spotforecast2-safe:regen/runs/",
+            kind="external",
+        )
+
+
+def test_a_declared_or_missing_ref_is_an_error_with_a_similar_path(repo):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="already declared as a consumer"):
+        add_consumer(spec, "core.calc", "docs/guide.qmd")
+    with pytest.raises(SpecError, match="already declared as an evaluation file"):
+        add_consumer(spec, "core.calc", "tests/test_regen_eval_calc.py")
+    with pytest.raises(SpecError, match="does not exist") as raised:
+        add_consumer(spec, "core.calc", "docs/guid.qmd")
+    assert raised.value.suggestion == "docs/guide.qmd"
+    assert str(raised.value).endswith("a similar name exists: 'docs/guide.qmd'")
+    with pytest.raises(SpecError, match="does not exist") as raised:
+        add_consumer(spec, "core.calc", "nowhere/at_all.py")
+    assert raised.value.suggestion is None
+    for bad in ("../outside.py", "/etc/passwd", "./docs/guide.qmd", "docs//guide.qmd"):
+        with pytest.raises(SpecError, match="plain form"):
+            add_consumer(spec, "core.calc", bad)
+    assert snapshot(repo) == before
+
+
+def test_a_consumer_without_a_note_has_none_and_says_so_in_next(repo):
+    write(repo, "scripts/use_it.py", "from samplepkg.core import calc\n")
+    done = add_consumer(load_spec(repo), "core.calc", "scripts/use_it.py")
+    assert "note" not in done.text and "`note`" in done.next
+    write(repo, "scripts/other.py", "from samplepkg.core import calc\n")
+    done = add_consumer(
+        load_spec(repo), "core.calc", "scripts/other.py", note="runs add on every call"
+    )
+    assert 'note = "runs add on every call"' in done.text
+    assert done.next == "run babregen check"
+
+
+# --- WRT-9: the report -----------------------------------------------------------------------
+
+
+def test_the_report_is_wrote_then_the_findings_then_next(repo):
+    write(repo, "scripts/use_it.py", "from samplepkg.core import calc\n")
+    spec = load_spec(repo)
+    done = add_intent(spec, "core.calc", **INTENT_ARGS)
+    assert isinstance(done, Written)
+    lines = done.report(repo).splitlines()
+    fresh = load_spec(repo)
+    expected = [f.format() for f in check_unit(fresh, fresh.units[UNIT_NAME])]
+    assert lines[0] == "wrote regen/units/core.calc.toml"
+    assert lines[1:-1] == expected and expected  # DELETE01 and INTENT02 are open
+    assert lines[-1] == f"next: {done.next}"
+    decision = new_decision(load_spec(repo), "why-sub", **DECISION_ARGS)
+    lines = decision.report(repo).splitlines()
+    assert lines[0] == "wrote regen/decisions/why-sub.toml"
+    assert [line.split()[1] for line in lines[1:-1]] == ["warning"]
+    assert "COMPACT06" in lines[1] and lines[-1].startswith("next: cite it")
+
+
+def test_a_new_file_has_the_permissions_of_an_ordinary_file_and_a_replaced_one_keeps_its_own(
+    repo,
+):
+    umask = os.umask(0)
+    os.umask(umask)
+    new_decision(load_spec(repo), "why-sub", **DECISION_ARGS)
+    created = repo / "regen/decisions/why-sub.toml"
+    assert created.stat().st_mode & 0o777 == 0o666 & ~umask
+    record = repo / UNIT_FILE
+    record.chmod(0o640)
+    add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert record.stat().st_mode & 0o777 == 0o640

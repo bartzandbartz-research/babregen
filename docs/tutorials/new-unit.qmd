@@ -83,22 +83,30 @@ a scaffold never passes unreviewed.
 
 Ask what a competent stranger would get wrong, state it with its reason, and name the
 evaluation that checks it and the decision record behind it. Here the sample already has an
-evaluation, `test_add`, and a decision, `why-add`.
+evaluation, `test_add`, and a decision, `why-add`. The draft lists no evaluation file yet, so
+name it first; then `add-intent` appends the item. It takes the prose as options, checks that
+the evaluation and the decision exist before it writes, and prints what the check says about the
+record afterwards. A misspelled name is refused with the name it probably meant.
 
 ```{python}
 unit = root / "regen" / "units" / "core.calc.toml"
-text = unit.read_text()
-text = text.replace("evaluations = []", 'evaluations = ["tests/test_regen_eval_calc.py"]', 1)
-text += '''
-[[intent]]
-id = "CAL-1"
-scope = "add"
-invariant = "add(a, b) == a + b"
-reason = "Callers rely on plain arithmetic."
-evaluations = ["test_add"]
-decisions = ["why-add"]
-'''
-unit.write_text(text)
+unit.write_text(
+    unit.read_text().replace(
+        "evaluations = []", 'evaluations = ["tests/test_regen_eval_calc.py"]', 1
+    )
+)
+babregen(
+    "add-intent", "core.calc",
+    "--scope", "add", "--invariant", "add(a, b) == a + b",
+    "--reason", "Callers rely on plain arithmetic.",
+    "--evaluation", "test_ad", "--decision", "why-add",
+)
+babregen(
+    "add-intent", "core.calc",
+    "--scope", "add", "--invariant", "add(a, b) == a + b",
+    "--reason", "Callers rely on plain arithmetic.",
+    "--evaluation", "test_add", "--decision", "why-add",
+)
 babregen("check")
 ```
 

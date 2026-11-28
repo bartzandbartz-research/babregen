@@ -2,7 +2,7 @@
   "babregen intent item": {
     "scope": "toml",
     "prefix": "intent",
-    "description": "An [[intent]] item of a unit record; the prose may be wrapped, no backslash",
+    "description": "An [[intent]] item of a unit record; the prose may be wrapped, no backslash (babregen add-intent appends one)",
     "body": [
       "[[intent]]",
       "id = \"${1:ABC-1}\"",
@@ -18,7 +18,7 @@
   "babregen consumer": {
     "scope": "toml",
     "prefix": "consumer",
-    "description": "A [[consumers]] entry of a unit record",
+    "description": "A [[consumers]] entry of a unit record (babregen add-consumer appends one)",
     "body": [
       "[[consumers]]",
       "ref = \"${1:src/pkg/module.py}\"",
@@ -29,7 +29,7 @@
   "babregen decision record": {
     "scope": "toml",
     "prefix": "decision",
-    "description": "A decision record, regen/decisions/<id>.toml; the prose may be wrapped, no backslash",
+    "description": "A decision record, regen/decisions/<id>.toml; the prose may be wrapped, no backslash (babregen new-decision creates one)",
     "body": [
       "title = \"${1:What was decided}\"",
       "date = ${2:2026-01-01}",

@@ -1,0 +1,62 @@
+# write.Written { #babregen.write.Written }
+
+```python
+write.Written(path, text, created, written, findings, next)
+```
+
+What a writer did: the record, the text and, after a write, what is still open.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name     | Type                                                          | Description                                                                                                                                          |
+|----------|---------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| path     | [Path](`pathlib.Path`)                                        | The record that was created or appended to.                                                                                                          |
+| text     | [str](`str`)                                                  | Exactly the text that was created (a new file) or appended (a blank line and one block), or, in a dry run, the text that would be.                   |
+| created  | [bool](`bool`)                                                | Whether the record is a new file.                                                                                                                    |
+| written  | [bool](`bool`)                                                | Whether the file was written; False in a dry run.                                                                                                    |
+| findings | [tuple](`tuple`)\[[Finding](`babregen.checks.Finding`), ...\] | The findings of the check for the record after the write: ``check_unit`` for a unit, the findings about the file for a decision. Empty in a dry run. |
+| next     | [str](`str`)                                                  | One sentence that says what remains to be done.                                                                                                      |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import add_consumer, load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    (root / "scripts").mkdir()
+    (root / "scripts/use_it.py").write_text("from samplepkg.core import calc\n")
+    done = add_consumer(
+        load_spec(root), "core.calc", "scripts/use_it.py", note="runs add"
+    )
+    print(done.report(root))
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [report](#babregen.write.Written.report) | The lines a command prints after a write: ``wrote PATH``, the findings, ``next:``. |
+
+### report { #babregen.write.Written.report }
+
+```python
+write.Written.report(root)
+```
+
+The lines a command prints after a write: ``wrote PATH``, the findings, ``next:``.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                               | Default    |
+|--------|------------------------|-----------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | The repository root, which the path is shown relative to. | _required_ |
+
+#### Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                              |
+|--------|--------------|------------------------------------------|
+| str    | [str](`str`) | The lines, without a trailing line feed. |

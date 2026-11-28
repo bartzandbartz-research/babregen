@@ -29,7 +29,7 @@ MODULES = [
     "babregen.reports",
     "babregen.context",
     "babregen.compact",
-    "babregen.scaffold",
+    "babregen.write",
     "babregen.cli",
     "babregen.commands",
     "babregen.schema",

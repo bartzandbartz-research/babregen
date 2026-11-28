@@ -1,0 +1,245 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+Every command that writes a record: new-unit drafts a unit record from the tree, and
+new-decision, add-intent and add-consumer create a decision record or append one block to a
+unit record. All of them share one write protocol that only creates a file or appends one
+complete block and never rewrites existing text."""
+pace = "slow"
+public = ["Written", "add_consumer", "add_intent", "new_decision", "scaffold_unit", "write_unit"]
+depends_on = [
+    "babregen.checks.Finding",
+    "babregen.checks.check_decisions",
+    "babregen.checks.check_unit",
+    "babregen.scan.defined_evaluations",
+    "babregen.scan.find_importers",
+    "babregen.scan.imports_of",
+    "babregen.scan.parse_file",
+    "babregen.scan.public_names",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_write.py"]
+unit_tests = ["tests/test_write.py"]
+
+[[intent]]
+id = "WRT-1"
+scope = "scaffold_unit"
+invariant = """
+The draft of a module is filled in from the tree: the first paragraph of the module
+docstring as summary, public_names as public, the package imports as depends_on, and every
+file that references the module as a consumer of the kind that add-consumer infers (test
+files named after the module are unit_tests). It names neither the unit nor its path, loads
+with the strict loader and fails the check only with INTENT01, so that a scaffold never
+passes unreviewed. The package itself is drafted as __init__.toml. A module that has a
+record, a pace outside the three, no file or a file that does not parse is refused."""
+reason = """
+The draft is the first record of a unit, and what the tree can tell must not be typed
+again. What only a person can supply stays open and is reported, so a draft cannot be taken
+for a finished record."""
+evaluations = [
+    "test_the_draft_of_a_module_loads_and_fails_only_with_intent01",
+    "test_the_draft_names_what_the_tree_shows",
+    "test_the_draft_refuses_what_cannot_be_drafted",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "WRT-2"
+scope = "write_unit, the write protocol"
+invariant = """
+A writer either creates a file or appends one complete [[...]] block. A new file is made
+exclusively: a file that exists, or that appeared since the check, is never overwritten and
+stays as it is. The text is loaded with the strict loader before it is written, the file
+that results is reloaded, and write_unit returns the findings of check_unit on the new
+record. No temporary file is left behind, whatever happens."""
+reason = """
+A record is hand-written knowledge. A writer that can overwrite one, or leave a half-written
+file, costs more than the typing it saves."""
+evaluations = [
+    "test_write_unit_creates_the_draft_and_returns_the_findings",
+    "test_a_create_never_overwrites_an_existing_file",
+    "test_no_temporary_file_is_left_behind",
+    "test_a_new_file_has_the_permissions_of_an_ordinary_file_and_a_replaced_one_keeps_its_own",
+]
+decisions = ["writers-only-append"]
+
+[[intent]]
+id = "WRT-3"
+scope = "add_intent, add_consumer, the write protocol"
+invariant = """
+An append leaves the old text of the record byte for byte as it was: comments, layout,
+CRLF line endings, a last line without a line break, a record that ends inside a comment.
+The appended text is a line break if the record lacked one, a blank line and the block, in
+the line ending of the record. The new text parses to the old value with exactly one item
+appended to the array, and loads with the strict loader. When the record keeps the array
+as an inline array, so that no block can be appended, the command refuses and says so."""
+reason = """
+The append is only safe because it cannot touch what is there. Comparing the values before
+and after is what turns "valid TOML" into "the record I had, plus one item"."""
+evaluations = [
+    "test_an_append_leaves_the_old_text_byte_identical",
+    "test_a_record_without_a_final_newline_gets_one_before_the_blank_line",
+    "test_a_record_that_ends_inside_a_comment_keeps_the_comment",
+    "test_a_crlf_record_gets_a_crlf_block",
+    "test_an_append_adds_exactly_one_item_to_the_parsed_value",
+    "test_an_inline_array_cannot_take_a_block",
+]
+decisions = ["writers-only-append"]
+
+[[intent]]
+id = "WRT-4"
+scope = "the write protocol"
+invariant = """
+When any step of the protocol fails, nothing is written: a record that would not load with
+the new block, a block that fails the loader, a directory that cannot be written (a
+read-only directory is an error with exit code 2, not a traceback) leave the file byte for
+byte as it was. With dry_run the same steps run, nothing is created or changed, and the
+text that is returned is exactly the text that the real write creates or appends."""
+reason = """
+A command that fails half way has to be safe to run again, and a preview that differs from
+the write would teach nobody anything."""
+evaluations = [
+    "test_a_failed_load_leaves_the_file_byte_identical",
+    "test_a_read_only_directory_writes_nothing_and_is_an_error",
+    "test_a_dry_run_writes_nothing_and_returns_the_text_of_the_real_write",
+    "test_a_dry_run_still_refuses_what_a_write_refuses",
+]
+decisions = ["writers-only-append"]
+
+[[intent]]
+id = "WRT-5"
+scope = "the prose and the values of a writer"
+invariant = """
+A prose value is folded as the loader folds it, wrapped at 96 columns without a backslash
+at a line end and without a break at a hyphen or inside a word, and loads back to the
+folded value that was given (blanks and tabs inside it collapse to one blank). Every value
+is escaped, so that triple quotes, backslashes, quotes, tabs, control characters and
+non-ASCII text load back as given. A line break in a name field is an error, a blank line in
+a prose field is an error, and a prose value with one line break is folded."""
+reason = """
+The folded prose is the reason the author no longer types backslashes. A value that the
+writer escapes wrongly would load as something else, and the record would change meaning
+without a message."""
+evaluations = [
+    "test_hostile_text_loads_back_as_given",
+    "test_long_prose_is_wrapped_without_a_backslash_or_a_broken_word",
+    "test_a_line_break_in_a_name_is_an_error_and_in_prose_is_folded",
+    "test_a_blank_line_in_prose_is_an_error",
+]
+decisions = ["prose-is-folded", "writers-only-append"]
+
+[[intent]]
+id = "WRT-6"
+scope = "new_decision"
+invariant = """
+A decision is created as regen/decisions/ID.toml with the SPDX header of the architecture,
+the keys that were given in the order of the schema and one [[alternatives]] block per
+rejected option; the date is today in UTC unless given. The id is letters and digits joined
+by a dot, hyphen or underscore. A file that exists, an unknown evidence prefix, a file:
+evidence that does not exist (with a similar path as suggestion) and a status outside the
+vocabulary are refused. A required text that is empty is refused by the loader and nothing
+is written; the writer makes up no value, and writes no key for an empty list."""
+reason = """
+The id is the file name that intent items cite, so a rule for it prevents the unknown
+decision that PROV01 reports. A placeholder for a missing text would pass the check in
+silence."""
+evaluations = [
+    "test_a_new_decision_is_created_and_loads",
+    "test_a_decision_id_must_be_a_plain_file_name",
+    "test_a_decision_refuses_an_existing_file_an_unknown_evidence_prefix_and_a_missing_file",
+    "test_a_decision_without_a_required_text_is_an_error_and_nothing_is_written",
+    "test_a_decision_takes_the_date_and_the_status_it_is_given_and_today_by_default",
+    "test_alternatives_are_written_in_pairs",
+]
+decisions = ["writers-only-append"]
+
+[[intent]]
+id = "WRT-7"
+scope = "add_intent"
+invariant = """
+The default id of a new intent item is the dominant PREFIX- of the existing ids with the
+highest number of that prefix plus one, with the zeros of the highest; a prefix that is the
+beginning of another prefix is not the same prefix; with no such item the prefix is the
+first three letters of the module name in upper case, as new-unit suggests. An id that
+exists, an evaluation that no evaluation file of the unit defines and a decision that does
+not exist are refused, all wrong names at once, each with a similar name when there is one.
+The item has the keys that were given and nothing else."""
+reason = """
+The typed names are where F1 and F2 start. A writer that checks them before it writes
+removes the finding instead of reporting it afterwards."""
+evaluations = [
+    "test_the_default_intent_id_is_the_dominant_prefix_plus_the_highest_number",
+    "test_a_prefix_that_is_a_prefix_of_another_is_not_confused_with_it",
+    "test_the_first_item_gets_the_prefix_of_new_unit",
+    "test_a_given_id_that_exists_is_an_error",
+    "test_evaluations_and_decisions_must_exist_and_all_wrong_names_are_reported_with_suggestions",
+    "test_an_added_item_has_the_keys_it_was_given_and_nothing_else",
+]
+decisions = ["writers-only-append"]
+
+[[intent]]
+id = "WRT-8"
+scope = "add_consumer"
+invariant = """
+A consumer gets the kind that new-unit infers (a file that is not Python is a doc, Python
+below the source directory is code, below tests a test, any other code) unless a kind is
+given; an external consumer is free text. A ref that is already declared (as a consumer, an
+evaluation file or a unit test) is refused, and so is a ref that is not external and does
+not exist, with a similar path from its directory as suggestion. Without a note the block
+has no note, and the next step says to write one."""
+reason = """
+A consumer that is not declared is outside the blast radius of a regeneration, and one that
+is declared twice or does not exist is a finding of its own."""
+evaluations = [
+    "test_a_consumer_gets_the_kind_that_new_unit_infers",
+    "test_an_external_consumer_is_free_text",
+    "test_a_declared_or_missing_ref_is_an_error_with_a_similar_path",
+    "test_a_consumer_without_a_note_has_none_and_says_so_in_next",
+]
+decisions = ["writers-only-append"]
+
+[[intent]]
+id = "WRT-9"
+scope = "Written.report"
+invariant = """
+After a write a writer reports `wrote PATH` (relative to the root), the findings of the
+check for that record (check_unit for a unit record, the findings of the file for a
+decision record), and one `next:` line. The findings are those that the check reports for
+the file that now exists, not a second check."""
+reason = """
+The author should see at once what is still open, with the same words that check uses."""
+evaluations = ["test_the_report_is_wrote_then_the_findings_then_next"]
+decisions = ["writers-only-append"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "the new-unit command prints scaffold_unit(...)[1] for --dry-run, and for a write the path and the findings that write_unit returns"
+
+[[consumers]]
+ref = "src/babregen/commands/new_decision.py"
+kind = "code"
+note = "calls new_decision with the options it parsed, prints the text for --dry-run and Written.report after a write, and relies on SpecError for every refusal"
+
+[[consumers]]
+ref = "src/babregen/commands/add_intent.py"
+kind = "code"
+note = "calls add_intent with the options it parsed, prints the text for --dry-run and Written.report after a write, and relies on SpecError for every refusal"
+
+[[consumers]]
+ref = "src/babregen/commands/add_consumer.py"
+kind = "code"
+note = "calls add_consumer with the options it parsed, prints the text for --dry-run and Written.report after a write, and relies on SpecError for every refusal"
+
+[[consumers]]
+ref = "tests/test_fold.py"
+kind = "test"
+note = "takes the draft text of scaffold_unit and asserts that its summary has no backslash and loads to the paragraph it was made from"
+
+[[consumers]]
+ref = "src/babregen/__init__.py"
+kind = "code"
+note = """
+re-exports Written, add_consumer, add_intent, new_decision, scaffold_unit and write_unit under
+the same names; it is the documented way to import them"""

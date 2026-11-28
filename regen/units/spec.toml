@@ -14,6 +14,7 @@ public = [
     "Consumer",
     "DECISION_STATUSES",
     "Decision",
+    "EVIDENCE_PREFIXES",
     "FIELDS",
     "Field",
     "IntentItem",
@@ -282,9 +283,9 @@ kind = "code"
 note = "calls or imports `RegenSpec`, `SpecError`, `load_spec`, `resolve_unit`"
 
 [[consumers]]
-ref = "src/babregen/scaffold.py"
+ref = "src/babregen/write.py"
 kind = "code"
-note = "calls or imports `PACES`, `RegenSpec`, `SpecError`, `load_spec`, `load_unit` and more"
+note = "renders each record from FIELDS (kinds, prose flags, order), folds prose with fold, escapes with toml_string, validates a new decision id and its evidence with EVIDENCE_PREFIXES, loads every new text with load_unit and load_decision, and raises SpecError for each refusal"
 
 [[consumers]]
 ref = "src/babregen/scan.py"
@@ -362,9 +363,9 @@ kind = "test"
 note = "asserts on `SpecError`, `load_spec`"
 
 [[consumers]]
-ref = "tests/test_scaffold.py"
+ref = "tests/test_write.py"
 kind = "test"
-note = "asserts on `SpecError`, `load_spec`, `load_unit`"
+note = "asserts that a draft loads with load_unit and that the writers raise SpecError"
 
 [[consumers]]
 ref = "tests/test_scan.py"
@@ -435,3 +436,33 @@ note = "declares the command with needs_spec False and takes its choices from EX
 ref = "tests/test_regen_eval_explain.py"
 kind = "test"
 note = "loads the examples and the right fragments with load_architecture, load_unit, load_decision and load_spec, and expects a SpecError with its suggestion for an unknown ID"
+
+[[consumers]]
+ref = "tests/test_regen_eval_write.py"
+kind = "test"
+note = """
+loads every record a writer produced with load_unit and load_decision, expects SpecError for
+each refusal and its suggestion, and folds expected prose with fold"""
+
+[[consumers]]
+ref = "src/babregen/commands/add_consumer.py"
+kind = "code"
+note = """
+takes the choices of --kind from CONSUMER_KINDS and relies on SpecError for every refusal"""
+
+[[consumers]]
+ref = "src/babregen/commands/add_intent.py"
+kind = "code"
+note = "relies on SpecError for every refusal, which main maps to exit code 2"
+
+[[consumers]]
+ref = "src/babregen/commands/new_decision.py"
+kind = "code"
+note = """
+takes the choices of --status from DECISION_STATUSES and raises SpecError for unequal
+--alternative and --rejected-because"""
+
+[[consumers]]
+ref = "docs/commands.qmd"
+kind = "doc"
+note = "names babregen.spec.FIELDS as the source of the schema that the schema command prints"

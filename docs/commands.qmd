@@ -1,0 +1,259 @@
+---
+title: "Commands"
+---
+
+Every command of `babregen`, with one example that runs against the sample repository when
+this page is rendered. `--root DIR` selects the repository; without it, `babregen` searches
+upwards from the current directory for `regen/architecture.toml`. The exit codes are the same
+everywhere: 0 for success, 1 when a check finds an error (or a warning with `--strict`), a
+deletion test finds a gap, a mutant survives or a candidate is not accepted, and 2 for an
+error of the input (an unknown unit or name, a record that does not load, an option that is
+refused).
+
+| command | what it does | needs `regen/` | writes |
+|:--|:--|:--|:--|
+| [`check`](#check) | validate `regen/` against the source tree | yes | no |
+| [`deletion-test`](#deletion-test) | blast radius and knowledge gaps of one unit | yes | no |
+| [`context`](#context) | the regeneration bundle of one unit | yes | with `-o` |
+| [`compact`](#compact) | compaction candidates | yes | no |
+| [`measures`](#measures) | pace, coverage and specification size | yes | no |
+| [`mutate`](#mutate) | mutation score of one unit | yes | with `--out` |
+| [`score`](#score) | judge a candidate module by `accept/1` | yes | a run directory |
+| [`new-unit`](#new-unit) | draft the record of a module | yes | a new record |
+| [`schema`](#schema) | the JSON Schema of a record kind | no | with `-o` |
+| [`explain`](#explain) | what a check ID means | no | no |
+| [`example`](#example) | one complete, commented record | no | no |
+| [`new-decision`](#new-decision) | create a decision record | yes | a new record |
+| [`add-intent`](#add-intent) | append an intent item to a unit record | yes | the record |
+| [`add-consumer`](#add-consumer) | append a consumer to a unit record | yes | the record |
+| [`local`](#local) | regenerate a unit with a local model | yes | a run directory |
+
+: The commands. {#tbl-commands}
+
+```{python}
+#| label: setup
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from babregen import make_sample_repo
+
+tmp = tempfile.TemporaryDirectory()
+root = make_sample_repo(Path(tmp.name) / "demo")
+(root / "scripts").mkdir()
+(root / "scripts/use_it.py").write_text("from samplepkg.core import calc\n")
+candidate = Path(tmp.name) / "candidate.py"
+candidate.write_text((root / "src/samplepkg/core/calc.py").read_text())
+
+
+def git(*args):
+    subprocess.run(
+        ["git", "-c", "user.name=demo", "-c", "user.email=demo@example.org", *args],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+
+
+git("init", "-q")
+git("add", ".")
+git("commit", "-q", "-m", "demo")
+
+
+def babregen(*args, keep=None, head=None, rooted=True):
+    """Run `babregen` on the sample repository; show the call, the output and the exit code."""
+    command = [sys.executable, "-m", "babregen", *(["--root", str(root)] if rooted else []), *args]
+    done = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
+    shown = [a if a != str(candidate) else "candidate.py" for a in args]
+    print("$ babregen", *shown)
+    lines = (done.stdout + done.stderr).splitlines()
+    lines = [x.replace(str(root), "<root>").replace(tmp.name, "<tmp>") for x in lines]
+    if keep:
+        lines = [x for x in lines if keep(x)]
+    if head:
+        lines = lines[:head] + (["..."] if len(lines) > head else [])
+    print("\n".join(lines))
+    print(f"[exit {done.returncode}]")
+```
+
+## check {#check}
+
+`babregen check [--strict] [--format {text,json}]` compares the records with the source tree
+and prints one line per finding, `{path}:{line}: {level} {id} {message}`, and a summary.
+`--strict` also fails on warnings. `--format json` prints one document instead (see [JSON
+output](schema.qmd#sec-json)). The IDs are explained by [`explain`](#explain).
+
+```{python}
+babregen("check")
+```
+
+## deletion-test {#deletion-test}
+
+`babregen deletion-test UNIT` lists everything that depends on the unit (its blast radius)
+and everything that a regeneration would need that lives outside the implementation. The
+exit code is 0 when the unit is regenerable.
+
+```{python}
+babregen("deletion-test", "core.calc")
+```
+
+## context {#context}
+
+`babregen context UNIT [-o FILE]` prints the bundle that a model would receive to write the
+unit again: the records and the stubs of its dependencies, never the bodies.
+
+```{python}
+babregen("context", "core.calc", head=14)
+```
+
+## compact {#compact}
+
+`babregen compact` lists what the records carry that nothing needs any more: unused edges,
+stale cycles, tests that no intent item names.
+
+```{python}
+babregen("compact")
+```
+
+## measures {#measures}
+
+`babregen measures` shows, for every unit, the pace, the intent coverage and the size of the
+specification against the code.
+
+```{python}
+babregen("measures")
+```
+
+## mutate {#mutate}
+
+`babregen mutate UNIT [--max N] [--timeout S] [--out FILE]` plants mutants in the module and
+runs the evaluations against each. It needs a git repository with a commit. The exit code is 1
+when a mutant survives. The progress is on stderr.
+
+```{python}
+babregen("mutate", "core.calc", "--max", "2")
+```
+
+## score {#score}
+
+`babregen score UNIT FILE [--base REV] [--out DIR]` judges a candidate module by the
+acceptance rule `accept/1`: the unit's evaluations, its unit tests and its dependents must
+pass. It prints the run record and exits 0 when the candidate is accepted.
+
+```{python}
+babregen("score", "core.calc", str(candidate), keep=lambda x: x.startswith(("accepted", "rule", "[final]", "dependents", "evaluations")) , head=8)
+```
+
+## new-unit {#new-unit}
+
+`babregen new-unit MODULE --pace P [--dry-run]` drafts `regen/units/<unit>.toml` from the
+tree. See [Draft a unit](tutorials/new-unit.qmd).
+
+```{python}
+babregen("new-unit", "app.main", "--pace", "fast", "--dry-run", keep=lambda x: not x.startswith("# Drafted"), head=12)
+```
+
+## schema {#schema}
+
+`babregen schema {architecture,unit,decision} [-o FILE]` prints the JSON Schema of a record
+kind, derived from `babregen.spec.FIELDS`. It needs no `regen/` tree. See
+[Editor support](editor.qmd).
+
+```{python}
+babregen("schema", "decision", head=10, rooted=False)
+```
+
+## explain {#explain}
+
+`babregen explain ID` prints, for a check ID, its level and condition, a wrong and a corrected
+fragment of a record and the usual fix. The ID may be in lower case; an unknown ID exits 2
+with a suggestion. It needs no `regen/` tree.
+
+```{python}
+babregen("explain", "eval03", rooted=False)
+babregen("explain", "eval3", rooted=False)
+```
+
+## example {#example}
+
+`babregen example {architecture,unit,decision}` prints one complete, valid, commented record
+that uses the names of the sample repository, with folded prose. It needs no `regen/` tree.
+
+```{python}
+babregen("example", "decision", head=14, rooted=False)
+```
+
+## new-decision {#new-decision}
+
+`babregen new-decision ID --title T --driver T --decision T --approved-by NAME [options]`
+creates `regen/decisions/ID.toml` and never overwrites a file. The id is the file name
+without `.toml`. `--evidence file:PATH` must name an existing file; `--alternative` and
+`--rejected-because` are given in pairs. `--date` defaults to today (UTC). The command checks
+everything before it writes, and `--dry-run` prints the text that would be created.
+
+```{python}
+babregen(
+    "new-decision", "why-sub",
+    "--title", "Subtraction is provided",
+    "--driver", "A user asked for it.",
+    "--decision", "Provide sub next to add.",
+    "--approved-by", "maintainer",
+    "--evidence", "file:src/samplepkg/core/calc.py",
+    "--date", "2026-11-28",
+    "--dry-run",
+)
+babregen(
+    "new-decision", "why-sub",
+    "--title", "Subtraction is provided",
+    "--driver", "A user asked for it.",
+    "--decision", "Provide sub next to add.",
+    "--approved-by", "maintainer",
+    "--evidence", "file:src/samplepkg/core/calc.py",
+)
+```
+
+## add-intent {#add-intent}
+
+`babregen add-intent UNIT --scope T --invariant T --reason T [--id ID] [--evaluation NAME]...
+[--decision ID]...` appends one `[[intent]]` block to the record of the unit. The prose is
+given, never drafted. Every evaluation must be defined in an evaluation file of the unit and
+every decision must exist; all wrong names are reported at once, each with a similar name.
+The default id is the dominant `PREFIX-` of the unit with the next number.
+
+```{python}
+babregen(
+    "add-intent", "core.calc",
+    "--scope", "add", "--invariant", "add(0, x) == x", "--reason", "zero is the identity",
+    "--evaluation", "test_ad", "--decision", "why-sub",
+)
+babregen(
+    "add-intent", "core.calc",
+    "--scope", "add", "--invariant", "add(0, x) == x", "--reason", "zero is the identity",
+    "--evaluation", "test_add", "--decision", "why-sub",
+)
+```
+
+## add-consumer {#add-consumer}
+
+`babregen add-consumer UNIT REF [--kind {code,test,doc,external}] [--note T]` appends one
+`[[consumers]]` block. Without `--kind` the kind is inferred as `new-unit` does: a file that
+is not Python is a `doc`, Python below the source directory is `code`, below `tests` a `test`,
+any other `code`. `REF` must be a plain repository path that exists, unless the kind is
+`external`; one that is already declared is refused.
+
+```{python}
+babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "runs add on its argument")
+babregen("check", "--strict")
+```
+
+## local {#local}
+
+`babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID` regenerates
+a unit with a model that LM Studio serves on this machine, from a clean working tree, and
+archives the run under `regen/runs/`. It is not deterministic and needs a model server, so
+this page shows only its options; see [Scoring and regeneration](drivers.qmd).
+
+```{python}
+babregen("local", "--help", head=8)
+```

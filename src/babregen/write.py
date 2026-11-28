@@ -1,0 +1,1078 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Every command that writes a record: ``new-unit``, ``new-decision``, ``add-intent``, ``add-consumer``.
+
+A writer either creates a file or appends one complete ``[[...]]`` block to a record; it
+never rewrites existing text, so comments, layout and line endings stay as they are. All
+of them share one protocol:
+
+1. The old text is read, and the new text is the old text (plus a line break if it does not
+   end in one), a blank line and the block.
+2. Old and new text are parsed with `tomllib`, and the new value must equal the old value
+   with exactly one item appended.
+3. The new text is loaded with the strict loader of `babregen.spec`.
+4. The text is written to a temporary file in the same directory, which then replaces the
+   record (``os.replace``), or is linked to the new name when the file is created, so that
+   a file that appeared meanwhile is never overwritten.
+
+When a step fails nothing is written, and the error is a `SpecError` (exit code 2). With
+``dry_run`` the steps 1 to 3 run and the text that would be created or appended is
+returned; nothing is written. No writer asks a question. The prose that a writer is given
+is folded as the loader folds it (blanks and tabs also collapse to one blank) and written
+wrapped at the width of the project, without a backslash; every value is escaped, so that
+it loads back as it was given.
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+import os
+import re
+import shutil
+import tempfile
+import textwrap
+import tomllib
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path, PurePosixPath
+
+from babregen.checks import Finding, check_decisions, check_unit
+from babregen.scan import (
+    defined_evaluations,
+    find_importers,
+    imports_of,
+    parse_file,
+    public_names,
+)
+from babregen.spec import (
+    DECISION_STATUSES,
+    EVIDENCE_PREFIXES,
+    FIELDS,
+    PACES,
+    Field,
+    RegenSpec,
+    SpecError,
+    Unit,
+    fold,
+    hint,
+    load_decision,
+    load_spec,
+    load_unit,
+    module_path,
+    resolve_unit,
+    similar,
+    toml_string,
+)
+
+__all__ = [
+    "Written",
+    "add_consumer",
+    "add_intent",
+    "new_decision",
+    "scaffold_unit",
+    "write_unit",
+]
+
+_WIDTH = 96
+_DECISION_ID = re.compile(r"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*")
+_ITEM_ID = re.compile(r"(?P<prefix>.*-)(?P<number>\d+)")
+
+
+@dataclass(frozen=True)
+class Written:
+    """What a writer did: the record, the text and, after a write, what is still open.
+
+    Attributes:
+        path: The record that was created or appended to.
+        text: Exactly the text that was created (a new file) or appended (a blank line and
+            one block), or, in a dry run, the text that would be.
+        created: Whether the record is a new file.
+        written: Whether the file was written; False in a dry run.
+        findings: The findings of the check for the record after the write: ``check_unit``
+            for a unit, the findings about the file for a decision. Empty in a dry run.
+        next: One sentence that says what remains to be done.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import add_consumer, load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "scripts").mkdir()
+            (root / "scripts/use_it.py").write_text("from samplepkg.core import calc\\n")
+            done = add_consumer(
+                load_spec(root), "core.calc", "scripts/use_it.py", note="runs add"
+            )
+            print(done.report(root))
+        ```
+    """
+
+    path: Path
+    text: str
+    created: bool
+    written: bool
+    findings: tuple[Finding, ...]
+    next: str
+
+    def report(self, root: Path) -> str:
+        """The lines a command prints after a write: ``wrote PATH``, the findings, ``next:``.
+
+        Args:
+            root: The repository root, which the path is shown relative to.
+
+        Returns:
+            str: The lines, without a trailing line feed.
+        """
+        lines = [f"wrote {self.path.relative_to(root).as_posix()}"]
+        lines += [finding.format() for finding in self.findings]
+        lines.append(f"next: {self.next}")
+        return "\n".join(lines)
+
+
+# --- rendering: values to TOML text ---------------------------------------------------------
+
+
+def _toml_list(key: str, values: Sequence[str]) -> str:
+    """``key = [...]`` of names, on one line if it fits the width, else one name per line."""
+    line = f"{key} = [" + ", ".join(toml_string(v) for v in values) + "]"
+    if len(line) <= _WIDTH:
+        return line
+    return "\n".join(
+        [f"{key} = ["] + [f"    {toml_string(v)}," for v in values] + ["]"]
+    )
+
+
+def _canon(value: str, key: str) -> str:
+    """The prose as the writer keeps it: folded as the loader folds it, blanks collapsed."""
+    try:
+        return re.sub(r"[ \t]+", " ", fold(value))
+    except ValueError as exc:
+        raise SpecError(f"'{key}' {exc}") from exc
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    """The lines of `text` wrapped at `width`, each escaped for the inside of ``\"\"\"``."""
+    lines = textwrap.wrap(
+        text, width, break_on_hyphens=False, break_long_words=False
+    ) or [""]
+    return [toml_string(line)[1:-1] for line in lines]
+
+
+def _prose(key: str, value: str) -> str:
+    """``key = "..."`` of a prose value; wrapped into a multi-line string when it is long."""
+    text = _canon(value, key)
+    single = f"{key} = {toml_string(text)}"
+    if len(single) <= _WIDTH:
+        return single
+    lines = _wrap(text, _WIDTH)
+    return "\n".join([f'{key} = """', *lines[:-1], f'{lines[-1]}"""'])
+
+
+def _prose_list(key: str, values: Sequence[str]) -> str:
+    """``key = [...]`` of prose values: one per line, a long one as a wrapped string."""
+    texts = [_canon(v, key) for v in values]
+    one = f"{key} = [" + ", ".join(toml_string(t) for t in texts) + "]"
+    if len(one) <= _WIDTH:
+        return one
+    lines = [f"{key} = ["]
+    for text in texts:
+        short = f"    {toml_string(text)},"
+        if len(short) <= _WIDTH:
+            lines.append(short)
+            continue
+        wrapped = [f"    {line}" for line in _wrap(text, _WIDTH - 4)]
+        lines += ['    """', *wrapped[:-1], f'{wrapped[-1]}""",']
+    lines.append("]")
+    return "\n".join(lines)
+
+
+def _render(fields: tuple[Field, ...], values: Mapping[str, object]) -> list[str]:
+    """The lines of a table or of a record: the keys `values` has, in the order of FIELDS.
+
+    An array of tables is rendered as one ``[[key]]`` block per item, after the plain keys.
+    """
+    lines: list[str] = []
+    blocks: list[str] = []
+    for entry in fields:
+        if entry.key not in values:
+            continue
+        value = values[entry.key]
+        match entry.kind:
+            case "text":
+                assert isinstance(value, str)
+                lines.append(
+                    _prose(entry.key, value)
+                    if entry.prose
+                    else f"{entry.key} = {toml_string(value)}"
+                )
+            case "texts":
+                assert isinstance(value, Sequence)
+                lines.append(
+                    _prose_list(entry.key, value)
+                    if entry.prose
+                    else _toml_list(entry.key, value)
+                )
+            case "date":
+                assert isinstance(value, date)
+                lines.append(f"{entry.key} = {value.isoformat()}")
+            case "tables":
+                assert isinstance(value, Sequence)
+                for item in value:
+                    blocks.append(
+                        "\n".join([f"[[{entry.key}]]", *_render(entry.items, item)])
+                    )
+            case _:  # pragma: no cover - the writers use no other kind
+                raise ValueError(f"cannot write a field of kind {entry.kind!r}")
+    return lines + [part for block in blocks for part in ("", block)]
+
+
+def _normal(
+    fields: tuple[Field, ...],
+    values: Mapping[str, object],
+    prose: Callable[[str, str], str],
+) -> dict:
+    """`values` as the loader would hold them: prose passed through `prose`, lists as tuples."""
+    found: dict[str, object] = {}
+    for entry in fields:
+        if entry.key not in values:
+            continue
+        value = values[entry.key]
+        match entry.kind:
+            case "text" if entry.prose:
+                assert isinstance(value, str)
+                found[entry.key] = prose(value, entry.key)
+            case "texts":
+                assert isinstance(value, (list, tuple))
+                found[entry.key] = tuple(
+                    prose(v, entry.key) if entry.prose else v for v in value
+                )
+            case "tables":
+                assert isinstance(value, (list, tuple))
+                found[entry.key] = tuple(
+                    _normal(entry.items, item, prose) for item in value
+                )
+            case _:
+                found[entry.key] = value
+    return found
+
+
+def _holds(
+    fields: tuple[Field, ...], parsed: Mapping[str, object], given: Mapping[str, object]
+) -> None:
+    """Refuse a text that does not load back as the values that were given.
+
+    The parsed values are folded; the given ones are folded and have their blanks
+    collapsed, which is what the writer wrote.
+    """
+    found = _normal(fields, parsed, lambda value, key: fold(value))
+    wanted = _normal(fields, given, _canon)
+    if found != wanted:
+        raise SpecError(
+            f"the text would not load back as it was given: {found} != {wanted}"
+        )
+
+
+# --- the write protocol ---------------------------------------------------------------------
+
+
+def _relative(spec: RegenSpec, path: Path) -> str:
+    return path.relative_to(spec.root).as_posix()
+
+
+def _parse(text: str, path: Path, what: str) -> dict:
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise SpecError(f"{what} does not parse ({exc})", path=path) from exc
+
+
+def _header(spec: RegenSpec) -> list[str]:
+    """The SPDX lines of ``architecture.toml``, which a new record carries as well."""
+    return [
+        line
+        for line in spec.architecture.source.read_text(encoding="utf-8").splitlines()
+        if line.startswith("# SPDX-")
+    ]
+
+
+def _load_copy(
+    path: Path, text: str, layout: str, load: Callable[[Path], object]
+) -> None:
+    """Run the strict loader on `text` as if it were the file `path`.
+
+    The loaders read a file and take the unit or decision name from its name, so the text
+    is put in a scratch directory under the relative name `layout`; an error is reported
+    against the real path.
+    """
+    with tempfile.TemporaryDirectory(prefix="babregen-") as scratch:
+        copy_path = Path(scratch) / layout
+        copy_path.parent.mkdir(parents=True, exist_ok=True)
+        copy_path.write_bytes(text.encode("utf-8"))
+        try:
+            load(copy_path)
+        except SpecError as exc:
+            raise SpecError(
+                f"the record would not load: {exc.detail}",
+                path=path,
+                line=exc.line,
+                suggestion=exc.suggestion,
+            ) from exc
+
+
+def _commit(path: Path, data: bytes, old: bytes | None) -> None:
+    """Write `data` to a temporary file next to `path`, then replace or link it into place.
+
+    `old` is the content that was read (None for a new file). A file that changed since is
+    not replaced, and a new file is never written over one that exists.
+    """
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, name = tempfile.mkstemp(
+            dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+        )
+    except OSError as exc:
+        raise SpecError(f"cannot write {path}: {exc.strerror}") from exc
+    scratch = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if old is None:
+            umask = os.umask(0)
+            os.umask(umask)
+            os.chmod(scratch, 0o666 & ~umask)  # mkstemp makes a private file
+            try:
+                os.link(scratch, path)
+            except FileExistsError:
+                raise SpecError(f"{path} already exists") from None
+            except OSError:  # no hard links on this file system: still exclusive
+                try:
+                    with path.open("xb") as target:
+                        target.write(data)
+                except FileExistsError:
+                    raise SpecError(f"{path} already exists") from None
+        else:
+            if path.read_bytes() != old:
+                raise SpecError(f"{path} changed while it was being written")
+            shutil.copymode(path, scratch)
+            os.replace(scratch, path)
+    except OSError as exc:
+        raise SpecError(f"cannot write {path}: {exc.strerror}") from exc
+    finally:
+        scratch.unlink(missing_ok=True)
+
+
+def _create(
+    path: Path,
+    text: str,
+    layout: str,
+    load: Callable[[Path], object],
+    dry_run: bool,
+) -> tuple[str, bool]:
+    """Create `path` with `text`; returns the text and whether the file was written."""
+    if path.exists():
+        raise SpecError(f"{path} already exists")
+    _parse(text, path, "the new record")
+    _load_copy(path, text, layout, load)
+    if dry_run:
+        return text, False
+    _commit(path, text.encode("utf-8"), None)
+    return text, True
+
+
+def _append(
+    spec: RegenSpec,
+    path: Path,
+    block: str,
+    array: str,
+    layout: str,
+    load: Callable[[Path], object],
+    dry_run: bool,
+) -> tuple[str, bool]:
+    """Append `block`, one ``[[array]]`` item, to `path`; returns the appended text and
+    whether the file was written."""
+    rel = _relative(spec, path)
+    try:
+        old = path.read_bytes()
+        old_text = old.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SpecError(f"{rel} is not UTF-8 text ({exc})") from exc
+    old_data = _parse(old_text, path, "the record")
+    eol = "\r\n" if "\r\n" in old_text else "\n"
+    appended = ("" if old_text.endswith("\n") else eol) + eol + block.replace("\n", eol)
+    item = _parse(block, path, "the new block")
+    if list(item) != [array] or len(item[array]) != 1:  # pragma: no cover - ours
+        raise SpecError(f"the new block is not one [[{array}]] item")
+    try:
+        new_data = tomllib.loads(old_text + appended)
+    except tomllib.TOMLDecodeError as exc:
+        if array in old_data:
+            raise SpecError(
+                f"cannot append [[{array}]] to {rel}: it keeps '{array}' in a form that "
+                f"takes no new table (an inline array); write [[{array}]] tables by hand",
+                path=path,
+            ) from exc
+        raise SpecError(
+            f"the record with the new block does not parse ({exc})", path=path
+        ) from exc
+    expected = copy.deepcopy(old_data)
+    expected.setdefault(array, []).append(item[array][0])
+    if new_data != expected:  # pragma: no cover - a block that changes old values
+        raise SpecError(
+            f"the new block would change more than one item of {rel}", path=path
+        )
+    _load_copy(path, old_text + appended, layout, load)
+    if dry_run:
+        return appended, False
+    _commit(path, old + appended.encode("utf-8"), old)
+    return appended, True
+
+
+def _result(
+    spec: RegenSpec,
+    path: Path,
+    done: tuple[str, bool],
+    created: bool,
+    findings: Callable[[RegenSpec], list[Finding]],
+    next_: str,
+) -> Written:
+    text, written = done
+    return Written(
+        path=path,
+        text=text,
+        created=created,
+        written=written,
+        findings=tuple(findings(load_spec(spec.root)) if written else ()),
+        next=next_,
+    )
+
+
+def _problems(problems: list[tuple[str, str | None]]) -> None:
+    """Raise one `SpecError` for all problems; with one, its suggestion is the error's."""
+    if len(problems) == 1:
+        raise SpecError(problems[0][0], suggestion=problems[0][1])
+    if problems:
+        raise SpecError(
+            f"{len(problems)} problems:\n"
+            + "\n".join(f"  {text}{hint(close)}" for text, close in problems)
+        )
+
+
+def _no_duplicates(option: str, values: Sequence[str]) -> None:
+    for value in values:
+        if values.count(value) > 1:
+            raise SpecError(f"{option} '{value}' is given twice")
+
+
+# --- new-unit -------------------------------------------------------------------------------
+
+
+def _kind_of(ref: str, source_dir: str) -> str:
+    """The kind of a consumer file: the rule of ``new-unit`` and of ``add-consumer``.
+
+    A file that is not Python is a ``doc``, a Python file below the source directory is
+    ``code``, one below ``tests`` is a ``test``, any other is ``code``.
+    """
+    top = ref.split("/", 1)[0]
+    if not ref.endswith(".py"):
+        return "doc"
+    if top == source_dir:
+        return "code"
+    return "test" if top == "tests" else "code"
+
+
+def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
+    """Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet.
+
+    Everything that can be read from the tree is filled in: the first paragraph of the
+    module docstring as summary, the public names (``__all__``, else public defs,
+    classes and upper-case constants), the package imports as ``depends_on``, and every
+    file that references the module as a consumer (test files named after the module as
+    ``unit_tests``). The record names neither the unit nor its path: both follow from the
+    file name. What only a person can supply is left open: the intent items, the
+    evaluations, the decisions and the external consumers. The
+    draft therefore fails ``check`` with ``INTENT01`` until at least one intent item is
+    written, so a scaffold can never pass the check unreviewed.
+
+    Args:
+        spec: The loaded spec.
+        module: Dotted module name, with or without the package prefix.
+        pace: ``fast``, ``medium`` or ``slow``.
+
+    Returns:
+        tuple[Path, str]: Target path of the record and its TOML text.
+
+    Raises:
+        SpecError: If the module already has a unit record or `pace` is unknown.
+        FileNotFoundError: If the module has no file below the source directory.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo, scaffold_unit
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "regen/units/core.calc.toml").unlink()
+            target, text = scaffold_unit(load_spec(root), "core.calc", "slow")
+            print(target.relative_to(root))
+            print([line for line in text.splitlines() if line.startswith(("pace", "public"))])
+        ```
+    """
+    arch = spec.architecture
+    name = (
+        module if module.split(".")[0] == arch.package else f"{arch.package}.{module}"
+    )
+    stem = name.split(".", 1)[1] if "." in name else "__init__"
+    target = spec.root / "regen" / "units" / f"{stem}.toml"
+    if name in spec.units:
+        raise SpecError(
+            f"unit '{name}' is already defined in {spec.units[name].source}"
+        )
+    if target.exists():
+        raise SpecError(f"{target} already exists")
+    if pace not in PACES:
+        raise SpecError(f"pace {pace!r} is not one of {', '.join(PACES)}")
+    rel = module_path(spec.root, arch.source_dir, arch.package, name)
+    impl = spec.root / rel
+    if not impl.is_file():
+        raise FileNotFoundError(f"module '{name}' has no file {rel}")
+    tree = parse_file(impl)
+    if tree is None:
+        raise SpecError(f"{rel} does not parse")
+    doc = (ast.get_docstring(tree) or "").split("\n\n")[0]
+    summary = " ".join(doc.split()) or f"TODO: what {name} is for."
+    public = public_names(tree)
+    depends_on = sorted(
+        {
+            t
+            for t, _ in imports_of(tree, name, impl.name == "__init__.py")
+            if t.split(".")[0] == arch.package and t != name
+        }
+    )
+    leaf = name.rpartition(".")[2]
+    unit_tests: list[str] = []
+    consumers: list[tuple[str, str]] = []
+    importers = find_importers(
+        spec.root,
+        name,
+        public,
+        source_dir=arch.source_dir,
+        scan_dirs=arch.scan_dirs,
+        doc_globs=arch.doc_globs,
+    )
+    for ref in importers:
+        if (
+            ref.endswith(".py")
+            and ref.split("/", 1)[0] == "tests"
+            and Path(ref).stem.startswith(f"test_{leaf}")
+        ):
+            unit_tests.append(ref)
+        else:
+            consumers.append((ref, _kind_of(ref, arch.source_dir)))
+
+    body = "\n".join(_wrap(_canon(summary, "summary"), _WIDTH))
+    lines = _header(spec) + [
+        "",
+        f"# Drafted by `babregen new-unit` on {datetime.now(UTC).date().isoformat()}. Review every field;",
+        "# `babregen check` fails with INTENT01 until the first [[intent]] item is written.",
+        "",
+        f'summary = """\n{body}\n"""',
+        f"pace = {toml_string(pace)}",
+        _toml_list("public", public),
+        _toml_list("depends_on", depends_on),
+        f"evaluations = []  # e.g. tests/test_regen_eval_{leaf}.py, marked pytest.mark.regen",
+        _toml_list("unit_tests", unit_tests),
+        "",
+        '# Intent: what must stay true for any implementation, and why. Ask "what would a',
+        '# competent stranger get wrong?" and turn every incident that touched the module into',
+        "# an item with an evaluation and a decision record. `babregen add-intent` appends one.",
+        "#",
+        "# [[intent]]",
+        f'# id = "{leaf[:3].upper()}-1"',
+        '# scope = ""  # where the requirement applies',
+        '# invariant = ""  # what must remain true',
+        '# reason = ""  # why the invariant matters',
+        "# evaluations = []  # test functions in the evaluation files above",
+        "# decisions = []  # ids of regen/decisions/<id>.toml",
+    ]
+    for ref, kind in consumers:
+        lines += [
+            "",
+            "[[consumers]]",
+            f"ref = {toml_string(ref)}",
+            f'kind = "{kind}"',
+            'note = ""',
+        ]
+    lines += [
+        "",
+        '# Add what the tree cannot show as kind = "external": downstream files',
+        '# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).',
+        "# `babregen add-consumer` appends a consumer; say in its note what it relies on.",
+    ]
+    return target, "\n".join(lines) + "\n"
+
+
+def write_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, list[Finding]]:
+    """Write the draft of `scaffold_unit` to disk, reload it and check it.
+
+    This is the sequence behind ``babregen new-unit`` without ``--dry-run``: draft the
+    record, load the draft with the strict loader, create the file in ``regen/units/``
+    without overwriting one that exists, load the file that now exists and run the unit
+    check on it, so the caller sees at once what is still open.
+
+    Args:
+        spec: The loaded spec.
+        module: Dotted module name, with or without the package prefix.
+        pace: ``fast``, ``medium`` or ``slow``.
+
+    Returns:
+        tuple[Path, list[Finding]]: The path of the new record and the findings of
+            `babregen.check_unit` on it. A fresh draft always has ``INTENT01``.
+
+    Raises:
+        SpecError: If the module already has a unit record, `pace` is unknown, the draft
+            does not load or the file cannot be written.
+        FileNotFoundError: If the module has no file below the source directory.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo, write_unit
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "regen/units/core.calc.toml").unlink()
+            target, findings = write_unit(load_spec(root), "core.calc", "slow")
+            print(target.relative_to(root))
+            print([f.id for f in findings])
+        ```
+    """
+    target, text = scaffold_unit(spec, module, pace)
+    _create(
+        target,
+        text,
+        f"regen/units/{target.name}",
+        lambda path: load_unit(path, spec.architecture),
+        dry_run=False,
+    )
+    fresh = load_spec(spec.root)
+    unit = load_unit(target, fresh.architecture)
+    return target, check_unit(fresh, fresh.units[unit.name])
+
+
+# --- new-decision ---------------------------------------------------------------------------
+
+
+def _repository_path(spec: RegenSpec, ref: str, what: str) -> None:
+    """Require `ref` to be an existing, plain, repository-relative path; else a `SpecError`.
+
+    A similar name from the directory of `ref` is the suggestion of the error.
+    """
+    path = PurePosixPath(ref)
+    if path.is_absolute() or ".." in path.parts or path.as_posix() != ref:
+        raise SpecError(
+            f"{what} '{ref}' is not a repository-relative path in its plain form "
+            "(no leading ./, no .., no trailing /)"
+        )
+    target = spec.root / ref
+    if target.exists():
+        return
+    siblings = (
+        sorted(p.name for p in target.parent.iterdir())
+        if target.parent.is_dir()
+        else []
+    )
+    close = similar(path.name, siblings)
+    raise SpecError(
+        f"{what} '{ref}' does not exist",
+        suggestion=str(path.with_name(close)) if close else None,
+    )
+
+
+def new_decision(
+    spec: RegenSpec,
+    decision_id: str,
+    *,
+    title: str,
+    driver: str,
+    decision: str,
+    approved_by: str,
+    decided_on: date | None = None,
+    status: str = "active",
+    review_after: date | None = None,
+    evidence: Sequence[str] = (),
+    assumes: Sequence[str] = (),
+    alternatives: Sequence[tuple[str, str]] = (),
+    dry_run: bool = False,
+) -> Written:
+    """Create ``regen/decisions/<id>.toml``: the writer behind ``babregen new-decision``.
+
+    The file is created and never overwritten. The text is the SPDX header of the
+    architecture, the keys that were given in the order of the schema, and one
+    ``[[alternatives]]`` block per rejected option. Nothing is made up: a key that has no
+    value is left out, and the loader rejects a required value that is empty.
+
+    Args:
+        spec: The loaded spec.
+        decision_id: The id, which is the file name without ``.toml``: letters and digits,
+            with ``.``, ``-`` or ``_`` between them.
+        title: What was decided, in one line (prose).
+        driver: What forced the decision (prose).
+        decision: What was decided, and what it protects (prose).
+        approved_by: Who stands behind the decision.
+        decided_on: The date of the decision; today (UTC) by default.
+        status: ``active`` (default), ``superseded`` or ``expired``.
+        review_after: Date after which the check reports the record as due for review.
+        evidence: References: ``file:<path>`` (which must exist), ``commit:<sha>``,
+            ``KB:<entry>`` or ``url:<url>``.
+        assumes: Conditions the decision rests on (prose).
+        alternatives: Pairs of a rejected option and why it lost (prose).
+        dry_run: Check everything and return the text, but write nothing.
+
+    Returns:
+        Written: The new file, its text and the findings of the check about it.
+
+    Raises:
+        SpecError: If the id is not valid, the file exists, the status or an evidence
+            prefix is unknown, a ``file:`` evidence does not exist, a prose value holds a
+            blank line, a name holds a line break or the result would not load.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo, new_decision
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            done = new_decision(
+                load_spec(root),
+                "why-sub",
+                title="Subtraction is provided",
+                driver="A user asked for it.",
+                decision="Provide sub next to add.",
+                approved_by="maintainer",
+                dry_run=True,
+            )
+            print(done.text)
+        ```
+    """
+    if not _DECISION_ID.fullmatch(decision_id):
+        raise SpecError(
+            f"'{decision_id}' is not a decision id: letters and digits, with ., - or _ "
+            "between them (it is the file name without .toml)"
+        )
+    if status not in DECISION_STATUSES:
+        raise SpecError(
+            f"status {status!r} is not one of {', '.join(DECISION_STATUSES)}"
+        )
+    _no_duplicates("evidence", evidence)
+    problems: list[tuple[str, str | None]] = []
+    for ref in evidence:
+        kind, _, value = ref.partition(":")
+        if kind not in EVIDENCE_PREFIXES:
+            known = ", ".join(f"{p}:" for p in EVIDENCE_PREFIXES)
+            problems.append(
+                (f"evidence '{ref}' has an unknown prefix; use one of {known}", None)
+            )
+        elif kind == "file":
+            try:
+                _repository_path(spec, value, "evidence file")
+            except SpecError as exc:
+                close = f"file:{exc.suggestion}" if exc.suggestion else None
+                problems.append((exc.detail, close))
+    _problems(problems)
+    values: dict[str, object] = {
+        "title": title,
+        "date": decided_on or datetime.now(UTC).date(),
+        "status": status,
+        "driver": driver,
+        "decision": decision,
+        "approved_by": approved_by,
+    }
+    if evidence:
+        values["evidence"] = list(evidence)
+    if assumes:
+        values["assumes"] = list(assumes)
+    if review_after:
+        values["review_after"] = review_after
+    if alternatives:
+        values["alternatives"] = [
+            {"option": option, "rejected_because": why} for option, why in alternatives
+        ]
+    fields = FIELDS["decision"]
+    header = [*_header(spec), ""] if _header(spec) else []
+    block = "\n".join([*header, *_render(fields, values)]) + "\n"
+    path = spec.root / "regen" / "decisions" / f"{decision_id}.toml"
+    _holds(fields, _parse(block, path, "the new record"), values)
+    done = _create(path, block, path.name, load_decision, dry_run)
+    return _result(
+        spec,
+        path,
+        done,
+        True,
+        lambda fresh: [
+            f for f in check_decisions(fresh) if f.path == _relative(spec, path)
+        ],
+        "cite it from an intent item (babregen add-intent UNIT --decision "
+        f"{decision_id}) or from `decisions` of architecture.toml, then run babregen check",
+    )
+
+
+# --- add-intent and add-consumer ------------------------------------------------------------
+
+
+def _next_intent_id(unit: Unit) -> str:
+    """The id of the next intent item: the dominant ``PREFIX-`` of the items plus the next number.
+
+    The prefix is what stands before the last hyphen and the digits after it, so
+    ``CAL-`` and ``CALC-`` are two prefixes. The dominant one is the most common (the first
+    seen on a tie); its number is the highest of its items plus one, with the zeros that the
+    highest one had. With no item that has such an id, the prefix is the first three letters
+    of the module name in upper case, as ``new-unit`` suggests.
+    """
+    counts: Counter[str] = Counter()
+    highest: dict[str, str] = {}
+    for item in unit.intent:
+        found = _ITEM_ID.fullmatch(item.id)
+        if found is None:
+            continue
+        prefix, number = found["prefix"], found["number"]
+        counts[prefix] += 1
+        if prefix not in highest or int(number) > int(highest[prefix]):
+            highest[prefix] = number
+    if counts:
+        top = max(counts.values())
+        prefix = next(p for p in counts if counts[p] == top)
+        number = highest[prefix]
+        width = len(number) if number.startswith("0") else 0
+        n = int(number) + 1
+    else:
+        prefix, width, n = f"{unit.name.rpartition('.')[2][:3].upper()}-", 0, 1
+    taken = {item.id for item in unit.intent}
+    while f"{prefix}{str(n).zfill(width)}" in taken:
+        n += 1
+    return f"{prefix}{str(n).zfill(width)}"
+
+
+def _append_to_unit(
+    spec: RegenSpec,
+    unit: Unit,
+    array: str,
+    item: Mapping[str, object],
+    next_: str,
+    dry_run: bool,
+) -> Written:
+    """Append one ``[[array]]`` item to the record of `unit` by the write protocol."""
+    items = next(f.items for f in FIELDS["unit"] if f.key == array)
+    block = "\n".join([f"[[{array}]]", *_render(items, item)]) + "\n"
+    _holds(items, _parse(block, unit.source, "the new block")[array][0], item)
+    done = _append(
+        spec,
+        unit.source,
+        block,
+        array,
+        f"regen/units/{unit.source.name}",
+        lambda path: load_unit(path, spec.architecture),
+        dry_run,
+    )
+    return _result(
+        spec,
+        unit.source,
+        done,
+        False,
+        lambda fresh: check_unit(fresh, fresh.units[unit.name]),
+        next_,
+    )
+
+
+def add_intent(
+    spec: RegenSpec,
+    unit: str,
+    *,
+    scope: str,
+    invariant: str,
+    reason: str,
+    item_id: str | None = None,
+    evaluations: Sequence[str] = (),
+    decisions: Sequence[str] = (),
+    dry_run: bool = False,
+) -> Written:
+    """Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add-intent``.
+
+    The prose is given, never drafted: the loader rejects an empty required string, and a
+    placeholder that passed it would pass in silence. Every evaluation must be defined in
+    an evaluation file of the unit and every decision must exist; all wrong names are
+    reported at once, each with a similar name when there is one.
+
+    Args:
+        spec: The loaded spec.
+        unit: A unit name or a unique suffix of it, as ``resolve_unit`` takes.
+        scope: Where the requirement applies (prose).
+        invariant: What must remain true, whatever the implementation (prose).
+        reason: Why the invariant matters (prose).
+        item_id: The id of the item. By default the dominant ``PREFIX-`` of the existing
+            ids plus the highest number plus one; with no such item, the first three
+            letters of the module name in upper case and ``-1``.
+        evaluations: Test functions in the evaluation files of the unit.
+        decisions: Ids of decision records.
+        dry_run: Check everything and return the text, but write nothing.
+
+    Returns:
+        Written: The record, the appended text and the findings of ``check_unit`` for it.
+
+    Raises:
+        SpecError: If the unit or an evaluation or a decision is unknown, the id exists,
+            the record keeps its intent as an inline array, a prose value holds a blank
+            line, a name holds a line break or the result would not load.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import add_intent, load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            done = add_intent(
+                load_spec(root),
+                "core.calc",
+                scope="add",
+                invariant="add(0, x) == x",
+                reason="zero is the identity",
+                evaluations=["test_add"],
+                dry_run=True,
+            )
+            print(done.text)
+        ```
+    """
+    target = resolve_unit(spec, unit)
+    item_id = item_id or _next_intent_id(target)
+    if item_id in {item.id for item in target.intent}:
+        raise SpecError(
+            f"intent id '{item_id}' already exists in {_relative(spec, target.source)}"
+        )
+    _no_duplicates("evaluation", evaluations)
+    _no_duplicates("decision", decisions)
+    available = defined_evaluations(spec.root, target)
+    problems: list[tuple[str, str | None]] = []
+    for name in evaluations:
+        if name not in available:
+            where = f"the evaluation files of {target.name}"
+            problems.append(
+                (
+                    f"evaluation '{name}' is not defined in {where}",
+                    similar(name, available),
+                )
+            )
+    for name in decisions:
+        if name not in spec.decisions:
+            problems.append(
+                (f"unknown decision '{name}'", similar(name, spec.decisions))
+            )
+    _problems(problems)
+    item: dict[str, object] = {
+        "id": item_id,
+        "scope": scope,
+        "invariant": invariant,
+        "reason": reason,
+    }
+    if evaluations:
+        item["evaluations"] = list(evaluations)
+    if decisions:
+        item["decisions"] = list(decisions)
+    if not evaluations:
+        next_ = "write the evaluation and name it in `evaluations` of the item, then run babregen check"
+    elif not decisions:
+        next_ = "write the decision record behind the item (babregen new-decision), then run babregen check"
+    else:
+        next_ = "run babregen check"
+    return _append_to_unit(spec, target, "intent", item, next_, dry_run)
+
+
+def add_consumer(
+    spec: RegenSpec,
+    unit: str,
+    ref: str,
+    *,
+    kind: str | None = None,
+    note: str = "",
+    dry_run: bool = False,
+) -> Written:
+    """Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add-consumer``.
+
+    Args:
+        spec: The loaded spec.
+        unit: A unit name or a unique suffix of it.
+        ref: A repository-relative path in its plain form, or, for kind ``external``, free
+            text such as ``<repo>:<path>``.
+        kind: ``code``, ``test``, ``doc`` or ``external``. By default the rule of
+            ``new-unit``: a file that is not Python is a ``doc``, a Python file below the
+            source directory is ``code``, one below ``tests`` is a ``test``, any other
+            is ``code``.
+        note: What the consumer relies on (prose). Without it the block has no ``note``.
+        dry_run: Check everything and return the text, but write nothing.
+
+    Returns:
+        Written: The record, the appended text and the findings of ``check_unit`` for it.
+
+    Raises:
+        SpecError: If the unit is unknown, `ref` is already declared (as a consumer, an
+            evaluation file or a unit test), a ref that is not external does not exist
+            (a similar path is suggested when its directory holds one), the record keeps
+            its consumers as an inline array or the result would not load.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import add_consumer, load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "scripts").mkdir()
+            (root / "scripts/use_it.py").write_text("from samplepkg.core import calc\\n")
+            done = add_consumer(
+                load_spec(root), "core.calc", "scripts/use_it.py", dry_run=True
+            )
+            print(done.text)
+        ```
+    """
+    target = resolve_unit(spec, unit)
+    declared = {
+        **{c.ref: "a consumer" for c in target.consumers},
+        **{r: "an evaluation file" for r in target.evaluations},
+        **{r: "a unit test" for r in target.unit_tests},
+    }
+    if ref in declared:
+        raise SpecError(
+            f"'{ref}' is already declared as {declared[ref]} of {target.name}"
+        )
+    if kind != "external":
+        _repository_path(spec, ref, "consumer")
+    kind = kind or _kind_of(ref, spec.architecture.source_dir)
+    item: dict[str, object] = {"ref": ref, "kind": kind}
+    if note:
+        item["note"] = note
+    next_ = (
+        "run babregen check"
+        if note
+        else f"add a `note` that says what {ref} relies on, then run babregen check"
+    )
+    return _append_to_unit(spec, target, "consumers", item, next_, dry_run)
