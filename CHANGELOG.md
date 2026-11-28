@@ -35,8 +35,11 @@ babregen 0.0.1 starts from spotregen 0.15.0, the last release of its predecessor
 of spotregen is not carried over; the history of babregen starts after the baseline tag
 `v0.0.0`. New against spotregen 0.15.0: the schema as one table (`spec.FIELDS`) and
 `babregen schema` with the editor files (`regen/schemas/`, `.taplo.toml`, `.vscode/`, the page
-`docs/editor.qmd`); suggestions for a name that matches nothing; `check --format json`; the
-conversion script `scripts/convert_spotregen_0_15.py`; one registration function per command.
+`docs/editor.qmd`); suggestions for a name that matches nothing; `check --format json`;
+`explain ID` and `example KIND`, which need no `regen/` tree; the writers `new-decision`,
+`add-intent` and `add-consumer` (and `new-unit`), which only create a file or append one block
+and have `--dry-run`; the page `docs/commands.qmd`; the conversion script
+`scripts/convert_spotregen_0_15.py`; one registration function per command.
 Breaking against spotregen 0.15.0:
 
 * the name: the package, the command, the environment variables and the key
@@ -49,4 +52,7 @@ Breaking against spotregen 0.15.0:
   `YYYY-MM-DDTHH:MM:SSZ`), and the migration of 0.12 records is gone;
 * `EVAL03` and `PROV01` report the line of the wrong name, `Finding` has a sixth field
   `suggestion`, and `SpecError` has the attributes `detail` and `suggestion`;
-* the archived runs of spotregen are not carried over.
+* the archived runs of spotregen are not carried over;
+* the module `babregen.scaffold` is `babregen.write` (`scaffold_unit` and `write_unit` keep their
+  names and are importable from `babregen`), and the drafts of `new-unit` carry two more comment
+  lines; the writers have a stability clause: they only create or append.

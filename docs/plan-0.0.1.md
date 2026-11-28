@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Plan for babregen 0.0.1
 
-Status: phase 1 finished on 2026-11-28, waiting for approval at gate 1. The decisions are
-in [ADR 0001](adr/0001-babregen-package.md). This file is the working plan and is deleted
+Status: phases 1 to 4 finished on 2026-11-28. The decisions are in
+[ADR 0001](adr/0001-babregen-package.md). This file is the working plan and is deleted
 when 0.0.1 is released.
 
 ## Inventory of spotregen 0.15.0
@@ -66,9 +66,9 @@ the same records.
 | # | content | agent | effort |
 |--:|:--|:--|:--|
 | 1 | inventory, this plan, ADR 0001 | dependency-scanner, software-architect | done |
-| 2 | S1 import and rename, S2 `FIELDS`, S3 folding, S4 conversion of the own records, S5 schema, S6 suggestions, S7 JSON output | code-writer, then code-reviewer per step; S5 and S6 in parallel worktrees | 6.5 days |
-| 3 | S8 `explain` and `example`, S9 the three writers, S10 editor files | code-writer in three worktrees, code-reviewer | 5.5 days |
-| 4 | S11 the carried commands, checked against everything the tutorial and the article execute | code-writer, code-reviewer | 1.5 days |
+| 2 | S1 import and rename, S2 `FIELDS`, S3 folding, S4 conversion of the own records, S5 schema, S6 suggestions, S7 JSON output | code-writer, then code-reviewer per step; S5 and S6 in parallel worktrees | done |
+| 3 | S8 `explain` and `example`, S9 the three writers, S10 editor files | code-writer in three worktrees, code-reviewer | done |
+| 4 | S11 the carried commands, checked against everything the tutorial and the article execute | code-writer, code-reviewer | done |
 | 5 | babregen-examples: converted `mathregen`, Makefile, CI job; removal of the two old copies | code-writer | 1 day |
 | 6 | documentation of the package | quartodoc-docs, scientific-writing | 3 days |
 | 7 | release 0.0.1: TestPyPI, then PyPI, tag `babregen-v0.0.1` in the examples | python-qc | 1 day |
@@ -80,6 +80,16 @@ the same records.
 The efforts are the architect's estimates for a person; agents shorten the calendar time,
 not the review at the gates. Uploading to PyPI, archiving spotregen and anything sent to
 arXiv wait for an explicit word at their gate.
+
+## Done
+
+- Phase 2: the import and rename, `FIELDS`, folded prose, the conversion of the records,
+  `babregen schema`, suggestions and `check --format json`.
+- Phase 3: `explain` and `example` (S8), the three writers in `babregen.write` and the page
+  `docs/commands.qmd` (S9), the editor files (S10).
+- Phase 4: `tests/test_downstream_surface.py` pins what the tutorial and the report execute; the
+  tutorial's cells and the converted `mathregen` run unchanged apart from the tool's name, the
+  version, the `next:` line of `new-unit` and the line of a wrong name.
 
 ## Risks
 
