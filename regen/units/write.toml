@@ -243,3 +243,17 @@ kind = "code"
 note = """
 re-exports Written, add_consumer, add_intent, new_decision, scaffold_unit and write_unit under
 the same names; it is the documented way to import them"""
+
+[[consumers]]
+ref = "CHANGELOG.md"
+kind = "doc"
+note = """
+names babregen.write as the module that replaces babregen.scaffold, in the list of breaking
+changes against spotregen 0.15.0"""
+
+[[consumers]]
+ref = "docs/plan-0.0.1.md"
+kind = "doc"
+note = """
+says in the inventory that scaffold becomes write and, under Done, that the three writers live
+in babregen.write"""
