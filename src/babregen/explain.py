@@ -312,7 +312,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         'bundle_sha256 = "<sha256 of the current bundle>"',
         "The records changed after the newest archived run. Its verdict is evidence of "
         "its day only: regenerate the unit (`babregen local`) or score a candidate "
-        "(`babregen score`) to get a run that judged the current bundle.",
+        "(`babregen score`) to get a run that judged the current bundle. Only a "
+        'record with status = "completed", a unit that is the record stem of a '
+        "unit and a hash under [inputs] is read; any other record that parses is "
+        "ignored, and a started that is not YYYY-MM-DDTHH:MM:SSZ ranks it oldest.",
         setup=(_RUN_RECORD,),
     ),
     "PROV09": Explanation(
@@ -320,7 +323,10 @@ EXPLANATIONS: dict[str, Explanation] = {
         'module_sha256 = "sha256 of the module of an earlier day"',
         'module_sha256 = "<sha256 of the current module>"',
         "The module changed after the newest archived run replaced it. Run the "
-        "regeneration or the scoring again.",
+        "regeneration or the scoring again. Only a record with status = "
+        '"completed", a unit that is the record stem of a unit and a hash under '
+        "[inputs] is read; any other record that parses is ignored, and a started "
+        "that is not YYYY-MM-DDTHH:MM:SSZ ranks it oldest.",
         setup=(_RUN_RECORD,),
     ),
     "PROV10": Explanation(
