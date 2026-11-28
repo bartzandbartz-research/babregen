@@ -63,6 +63,8 @@ carries:
 * `regen/decisions/<id>.toml`: provenance records.
 
 The loaders are strict: a key outside the schema stops the tool with exit code 2.
+The schema, the prose folding and the stability contract are described in
+[docs/schema.qmd](docs/schema.qmd#sec-stability).
 
 The schema, the check IDs and the tutorials are in the documentation,
 <https://advm1.gm.fh-koeln.de/~bartz/babregen/>. A minimal repository for trying

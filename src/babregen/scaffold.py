@@ -135,7 +135,12 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
         for line in arch.source.read_text(encoding="utf-8").splitlines()
         if line.startswith("# SPDX-")
     ]
-    body = textwrap.fill(summary.replace("\\", "\\\\").replace('"""', '\\"""'), _WIDTH)
+    body = textwrap.fill(
+        summary.replace("\\", "\\\\").replace('"""', '\\"""'),
+        _WIDTH,
+        break_on_hyphens=False,
+        break_long_words=False,
+    )
     lines = header + [
         "",
         f"# Drafted by `babregen new-unit` on {datetime.now(UTC).date().isoformat()}. Review every field;",

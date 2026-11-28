@@ -72,6 +72,36 @@ strings (not a bare string, not a table), a key of type str holds a string, a da
 TOML date or an ISO string. A value of another type stops the tool with exit code 2; the
 message names the file, the key, the line, the type expected and what was found.
 
+### Prose fields are folded {#sec-prose}
+
+A prose field is one paragraph. The loader strips the value and turns every line break,
+with the blanks and tabs around it, into one space; all other whitespace is kept. So a
+paragraph can be wrapped over several lines in a multi-line string (`"""`) with no
+backslash at the line ends, with or without one, whatever the indentation and with LF or
+CRLF line ends. A blank line inside a prose field is an error at the line of the key,
+because a prose field holds one paragraph. Every other text (a name, an id, a reference, a
+path, an evaluation, a public name) must hold no line break; one that does is an error at
+the line of the key. A required field is checked after stripping. The table is
+`babregen.spec.FIELDS`:
+
+```{python}
+#| label: tbl-prose
+#| tbl-cap: "The prose fields, read from `babregen.spec.FIELDS`."
+from babregen import spec
+
+for kind, fields in spec.FIELDS.items():
+    names = []
+    for entry in fields:
+        if entry.prose:
+            names.append(entry.key + ("[]" if entry.kind == "texts" else ""))
+        names += [
+            f"{entry.key}.{item.key}" + ("[]" if item.kind == "texts" else "")
+            for item in entry.items
+            if item.prose
+        ]
+    print(f"{kind:13s}", ", ".join(names))
+```
+
 ### `architecture.toml` {#sec-architecture}
 
 | key | required | type / default |
@@ -339,19 +369,27 @@ and `pytest` (the versions of the interpreter that ran the evaluations),
 mutant with `id`, `line`, `operator`, `original`, `mutated`, `killed` and `detail`.
 `mutate` needs a git repository with a commit, because it records the base.
 
-## Stability contract
+## Stability contract {#sec-stability}
 
-Pinned by the test suite and treated as MAJOR-relevant even in 0.x (ADR 0001, decision 10). These change only through a breaking commit with a changelog entry:
+This section states the contract once (ADR 0001, decision 10). It binds from 0.0.1 and is
+pinned by the test suite. A change to anything listed here needs a breaking commit, a
+CHANGELOG entry and a new minor version:
 
 * the check IDs and their levels;
-* the line format and the summary lines;
+* the line format `{path}:{line}: {level} {id} {message}` and the summary lines, and the
+  JSON format of `check`, which carries a `format` number;
 * the exit codes;
-* the schema of `regen/`: the keys and types above, and the rule that an unknown key or a
-  value of the wrong type is an error;
-* the acceptance rule `accept/1`;
-* the Markdown of `deletion-test` and `measures`;
+* `babregen.spec.FIELDS`, the schema of `regen/` (keys, kinds, required keys, vocabularies,
+  prose fields), with the folding rule of [Prose fields are folded](#sec-prose), and the
+  rule that an unknown key or a value of the wrong type is an error;
 * the bytes of the context bundle for given records, module, evaluation files and
   dependency modules: archived runs record the SHA-256 of the bundle they were given
-  (`bundle_sha256`).
+  (`bundle_sha256`);
+* the acceptance rule `accept/1`;
+* the Markdown of `deletion-test` and `measures`;
+* the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`;
+* the rule that a command that writes records only creates a file or appends one complete
+  `[[...]]` block, and never rewrites existing text.
 
-A new key needs a release of its own, because the schema is strict.
+Not part of the contract: message texts, the texts of `explain` and `example`, and line
+numbers. A new key needs a release of its own, because the schema is strict.

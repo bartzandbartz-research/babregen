@@ -32,7 +32,7 @@ public = [
     "toml_string",
 ]
 depends_on = []
-evaluations = ["tests/test_regen_eval_spec.py"]
+evaluations = ["tests/test_regen_eval_spec.py", "tests/test_fold.py"]
 unit_tests = ["tests/test_spec.py", "tests/test_locate.py"]
 
 [[intent]]
@@ -58,6 +58,87 @@ evaluations = [
     "test_the_vocabularies_of_fields_are_the_vocabularies_of_the_loaders",
 ]
 decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "SPC-2"
+scope = "load_architecture, load_unit, load_decision"
+invariant = """
+A prose field is folded when it is loaded: the value is stripped, and every line break
+with the blanks and tabs around it becomes one space; every other whitespace is kept. The
+prose fields are the entries of FIELDS with prose set: in the architecture conventions,
+open_choices and the three policies of [pace]; in a unit summary and, of an intent item,
+scope, invariant and reason, and the note of a consumer; in a decision title, driver,
+decision, assumes and, of an alternative, option and rejected_because. A paragraph that is
+wrapped over several lines therefore loads as one line, with or without a backslash at the
+line ends, whatever the indentation of the continuation lines and with LF or CRLF line
+ends. A required prose field is checked after stripping."""
+reason = """
+Without folding an author must end every wrapped line with a backslash, and a forgotten
+backslash was the one input error that the loader accepted in silence: the paragraph
+loaded with line breaks inside and changed the bytes of the bundle without a message."""
+evaluations = [
+    "test_a_wrapped_paragraph_without_backslashes_loads_as_one_line",
+    "test_a_wrapped_paragraph_with_backslashes_loads_to_the_same_value",
+    "test_the_indentation_of_the_continuation_lines_does_not_matter",
+    "test_crlf_line_ends_fold_like_lf",
+    "test_the_value_is_stripped_and_other_whitespace_is_kept",
+    "test_a_required_prose_field_is_checked_after_stripping",
+    "test_the_prose_fields_are_those_of_the_decision_of_the_record",
+    "test_every_prose_field_folds",
+    "test_the_bundle_of_the_sample_repository_does_not_depend_on_the_wrapping",
+]
+decisions = ["prose-is-folded"]
+
+[[intent]]
+id = "SPC-3"
+scope = "load_architecture, load_unit, load_decision"
+invariant = """
+A blank line inside a prose field is a SpecError at the line of the key; the message says
+that a prose field holds one paragraph. A line that holds only blanks or tabs is a blank
+line. The same holds for each entry of a list of prose fields."""
+reason = """
+A blank line is a paragraph break in prose. The bundle shows the prose fields as list
+items and has no place for a second paragraph, so folding it would change the meaning
+silently, and keeping it would put a line break into a one-line item."""
+evaluations = [
+    "test_a_blank_line_in_a_prose_field_is_an_error_at_the_line_of_the_key",
+    "test_a_line_of_blanks_is_a_blank_line",
+    "test_a_blank_line_in_a_list_of_prose_fields_is_an_error",
+]
+decisions = ["prose-is-folded"]
+
+[[intent]]
+id = "SPC-4"
+scope = "load_architecture, load_unit, load_decision"
+invariant = """
+A text that is not a prose field (a name, an id, a reference, a path, an evaluation, a
+public name, a date string) must not contain a line break, also not inside an array of
+names or a pair; one that does is a SpecError at the line of the key."""
+reason = """
+A name with a line break never matches a name in the tree. The finding that it would give
+later names the wrong place, and the folded value would hide the typo."""
+evaluations = [
+    "test_a_line_break_in_an_evaluation_name_is_an_error",
+    "test_a_line_break_in_a_name_field_is_an_error",
+    "test_a_line_break_in_a_subpackage_list_is_an_error",
+]
+decisions = ["prose-is-folded"]
+
+[[intent]]
+id = "SPC-5"
+scope = "scaffold_unit"
+invariant = """
+The draft that `babregen new-unit` writes holds its summary wrapped over lines without a
+backslash at a line end, never breaks a word at a hyphen or inside a word, and loads to
+the paragraph it was made from."""
+reason = """
+The draft is the first record an author sees. A backslash that has to be maintained, or a
+blank inside a hyphenated word after folding, would teach the wrong habit."""
+evaluations = [
+    "test_the_draft_of_a_long_summary_has_no_line_end_backslash_and_loads_to_the_summary",
+    "test_the_draft_never_breaks_a_hyphenated_word",
+]
+decisions = ["prose-is-folded"]
 
 [[consumers]]
 ref = "docs/schema.qmd"

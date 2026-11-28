@@ -51,10 +51,9 @@ The target refuses unless `VERSION` is `X.Y.Z`, the tree is clean, you are on
 writes the version into `pyproject.toml` (`scripts/update_version.py --set`) and
 prepends a generated section to `CHANGELOG.md`. It stops there without committing.
 Review the section and edit it by hand where a commit message reads poorly. The
-stability contract of ADR 0001, decision 10 (check IDs and levels, line format and
-summary lines, exit codes, the schema, the rule `accept/1`, the Markdown of
-`deletion-test` and `measures`, the bytes of the context bundle) is treated as
-MAJOR-relevant even in 0.x: a change to it needs a `!` commit and a CHANGELOG note.
+stability contract, stated once in [docs/schema.qmd](docs/schema.qmd#sec-stability), is
+treated as MAJOR-relevant even in 0.x: a change to it needs a `!` commit, a CHANGELOG note
+and a new minor version.
 
 ## Step 3: `make ship VERSION=X.Y.Z`
 

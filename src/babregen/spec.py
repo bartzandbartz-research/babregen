@@ -404,16 +404,20 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         Field("package", "text", required=True),
         Field("source_dir", "text", required=True, empty=True),
         Field("allowed", "map", required=True),
-        Field("pace", "table", items=tuple(Field(pace, "text") for pace in PACES)),
+        Field(
+            "pace",
+            "table",
+            items=tuple(Field(pace, "text", prose=True) for pace in PACES),
+        ),
         Field("known_cycles", "pairs"),
         Field("scan_dirs", "texts"),
         Field("doc_globs", "texts"),
-        Field("conventions", "texts"),
-        Field("open_choices", "texts"),
+        Field("conventions", "texts", prose=True),
+        Field("open_choices", "texts", prose=True),
         Field("decisions", "texts"),
     ),
     "unit": (
-        Field("summary", "text", required=True),
+        Field("summary", "text", required=True, prose=True),
         Field("pace", "text"),
         Field("public", "texts"),
         Field("depends_on", "texts"),
@@ -425,9 +429,9 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             label="id",
             items=(
                 Field("id", "text", required=True, unique=True),
-                Field("scope", "text", required=True),
-                Field("invariant", "text", required=True),
-                Field("reason", "text", required=True),
+                Field("scope", "text", required=True, prose=True),
+                Field("invariant", "text", required=True, prose=True),
+                Field("reason", "text", required=True, prose=True),
                 Field("evaluations", "texts"),
                 Field("decisions", "texts"),
             ),
@@ -439,27 +443,27 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             items=(
                 Field("ref", "text", required=True),
                 Field("kind", "text", required=True, choices=CONSUMER_KINDS),
-                Field("note", "text"),
+                Field("note", "text", prose=True),
             ),
         ),
     ),
     "decision": (
-        Field("title", "text", required=True),
+        Field("title", "text", required=True, prose=True),
         Field("date", "date", required=True),
         Field("status", "text", choices=DECISION_STATUSES, default="active"),
-        Field("driver", "text", required=True),
-        Field("decision", "text", required=True),
+        Field("driver", "text", required=True, prose=True),
+        Field("decision", "text", required=True, prose=True),
         Field("approved_by", "text", required=True),
         Field("evidence", "texts"),
-        Field("assumes", "texts"),
+        Field("assumes", "texts", prose=True),
         Field("review_after", "date"),
         Field(
             "alternatives",
             "tables",
             label="option",
             items=(
-                Field("option", "text", required=True),
-                Field("rejected_because", "text"),
+                Field("option", "text", required=True, prose=True),
+                Field("rejected_because", "text", prose=True),
             ),
         ),
     ),
@@ -663,12 +667,41 @@ def _read(path: Path) -> dict:
         raise SpecError(f"{path}: not UTF-8 text ({exc})", path=path) from exc
 
 
+_BLANK_LINE = re.compile(r"\r?\n[ \t]*\r?\n")
+_LINE_BREAK = re.compile(r"[ \t]*\r?\n[ \t]*")
+
+
+def _fold(table: _Table, key: str, value: str, prose: bool) -> str:
+    """Fold a prose value into one line, or refuse a line break in a name.
+
+    A prose value is stripped and every line break with the blanks around it becomes one
+    space; other whitespace is kept, and a blank line is an error. A name must hold no
+    line break.
+    """
+    if not prose:
+        if "\n" in value or "\r" in value:
+            raise table.error(
+                f"key '{key}' in {table.where} contains a line break; "
+                "only a prose field may be wrapped",
+                key,
+            )
+        return value
+    value = value.strip()
+    if _BLANK_LINE.search(value):
+        raise table.error(
+            f"key '{key}' in {table.where} contains a blank line; "
+            "a prose field holds one paragraph",
+            key,
+        )
+    return _LINE_BREAK.sub(" ", value)
+
+
 def _missing(table: _Table, key: str) -> SpecError:
     return table.error(f"missing required key '{key}' in {table.where}")
 
 
 def _read_text(table: _Table, entry: Field) -> str:
-    """A ``text`` entry: required, non-empty, in its vocabulary, as the entry says."""
+    """A ``text`` field: folded or checked, required, in its vocabulary, as `entry` says."""
     key = entry.key
     if key not in table.data:
         if entry.choices and entry.default is not None:
@@ -676,18 +709,17 @@ def _read_text(table: _Table, entry: Field) -> str:
         if entry.required:
             raise _missing(table, key)
         return ""
+    value = _fold(table, key, table.text(key), entry.prose)
     if entry.choices:
-        value = table.text(key)
         if value not in entry.choices:
             raise table.error(
                 f"key '{key}' in {table.where} is {value!r}, "
                 f"expected one of {entry.choices}",
                 key,
             )
-        return value
-    if entry.required and not entry.empty and table.data[key] == "":
+    elif entry.required and not entry.empty and value == "":
         raise _missing(table, key)
-    return table.text(key)
+    return value
 
 
 def _read_table(table: _Table, entry: Field, root: str) -> dict:
@@ -704,7 +736,10 @@ def _read_table(table: _Table, entry: Field, root: str) -> dict:
         raise table.wrong(key, "a table")
     if entry.kind == "map":
         inner = _Table(raw, table.source, f"[{key}]", key)
-        return {name: inner.strings(name) for name in raw}
+        return {
+            name: tuple(_fold(inner, name, v, False) for v in inner.strings(name))
+            for name in raw
+        }
     inner = _Table(raw, table.source, f"[{key}] of {_WHERE[root]}", key)
     values = _read_fields(inner, entry.items, root)
     return {name: values[name] for name in raw}
@@ -735,9 +770,15 @@ def _read_fields(table: _Table, fields: tuple[Field, ...], root: str) -> dict:
             case "text":
                 values[entry.key] = _read_text(table, entry)
             case "texts":
-                values[entry.key] = table.strings(entry.key)
+                values[entry.key] = tuple(
+                    _fold(table, entry.key, v, entry.prose)
+                    for v in table.strings(entry.key)
+                )
             case "pairs":
-                values[entry.key] = table.pairs(entry.key)
+                values[entry.key] = tuple(
+                    tuple(_fold(table, entry.key, s, False) for s in pair)
+                    for pair in table.pairs(entry.key)
+                )
             case "date":
                 value = table.when(entry.key)
                 if value is None and entry.required:

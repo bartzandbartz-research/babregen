@@ -272,6 +272,11 @@ kind = "test"
 note = "CHK-8 binds a run to the hash of the current bundle"
 
 [[consumers]]
+ref = "tests/test_fold.py"
+kind = "test"
+note = "asserts that the bundle of the sample repository does not depend on how a prose field is wrapped"
+
+[[consumers]]
 ref = "spotforecast2-safe:regen/runs/"
 kind = "external"
 note = "archived run.toml files record bundle_sha256; PROV08 compares them with the bundle built here"

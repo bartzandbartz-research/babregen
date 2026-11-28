@@ -17,11 +17,9 @@ make test-fast       # tests without the slow end-to-end tests
   fails otherwise. Development tools go into `[dependency-groups] dev` with lower
   bounds only, never an upper cap.
 * The tool never imports the modules it describes.
-* The behaviour-stability contract (ADR 0001, decision 10: the check IDs and levels,
-  the line format and the summary lines, the exit codes, the schema, the rule
-  `accept/1`, the Markdown of `deletion-test` and `measures`, the bytes of the context
-  bundle) is pinned by tests. Change it only deliberately, with a `!` commit and a
-  CHANGELOG entry.
+* The stability contract is stated once, in [docs/schema.qmd](docs/schema.qmd#sec-stability)
+  (ADR 0001, decision 10), and is pinned by tests. Change it only deliberately, with a `!`
+  commit, a CHANGELOG entry and a new minor version.
 * Every new file carries the SPDX header (`uv run reuse lint` must pass).
 * Public symbols carry Google-style docstrings with a live `{python}` Examples
   block on `make_sample_repo`, and appear in `_quarto.yml`

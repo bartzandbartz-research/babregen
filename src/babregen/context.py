@@ -356,7 +356,7 @@ def build_context(spec: RegenSpec, name: str) -> str:
         "",
         "## Purpose",
         "",
-        unit.summary.strip(),
+        unit.summary,
         "",
         pace_line,
         "",

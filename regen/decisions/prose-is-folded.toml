@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "A prose field is folded when it is loaded"
+date = 2026-11-28
+status = "active"
+driver = """
+Finding F3 of the HMI report: the records are mostly prose, 135 wrapped paragraphs needed
+752 backslashes at line ends, and a forgotten backslash was the only input error that the
+loader accepted in silence. The paragraph loaded with line breaks inside, and the bundle
+changed without a message."""
+decision = """
+In a prose field a line break and the blanks around it load as one space, and the value is
+stripped. A blank line inside a prose field is an error, because a prose field is one
+paragraph. A name field that contains a line break is an error. The prose fields are
+listed in FIELDS (the entries with prose set) and in the stability contract of
+docs/schema.qmd. The rule protects the bytes of the bundle: a value without an inner line
+break loads as before."""
+approved_by = "maintainer (2026-11-28, ADR 0001, decision 5)"
+evidence = [
+    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md",
+    "file:src/babregen/spec.py",
+]
+assumes = [
+    "no record needs a second paragraph inside one prose field",
+    "the records stay TOML and are read with tomllib",
+]
+review_after = 2027-05-28
+
+[[alternatives]]
+option = "keep the backslash and add a check for a line break inside a prose field"
+rejected_because = "the author still types 752 backslashes, and the check would only report the error that folding removes"
+
+[[alternatives]]
+option = "YAML folded blocks"
+rejected_because = "a dependency or a vendored parser, silent errors of its own and a migration of all records"
+
+[[alternatives]]
+option = "a blank line as a paragraph break"
+rejected_because = "no record needs one today and the bundle shows these fields as list items; allowing it later is an additive change"
