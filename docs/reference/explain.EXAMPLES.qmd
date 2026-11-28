@@ -3,3 +3,6 @@
 `explain.EXAMPLES`
 
 One complete, commented, valid record for each record kind.
+
+The keys are ``architecture``, ``unit`` and ``decision``; ``babregen example KIND`` prints
+the entry. Each loads with the strict loader.

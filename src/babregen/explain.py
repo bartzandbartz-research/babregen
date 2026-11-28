@@ -442,7 +442,11 @@ EXPLANATIONS: dict[str, Explanation] = {
         "the reference if the file lost it by mistake.",
     ),
 }
-"""One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table."""
+"""One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table.
+
+The key is the ID, for example ``EVAL03``; ``babregen explain ID`` prints the entry. Every ID
+of the table has an entry, and a test pins that.
+"""
 
 
 def _indent(text: str) -> str:
@@ -612,7 +616,11 @@ rejected_because = """
 the copies drift, and a fix would have to be made three times."""
 ''',
 }
-"""One complete, commented, valid record for each record kind."""
+"""One complete, commented, valid record for each record kind.
+
+The keys are ``architecture``, ``unit`` and ``decision``; ``babregen example KIND`` prints
+the entry. Each loads with the strict loader.
+"""
 
 
 def example_text(kind: str) -> str:
