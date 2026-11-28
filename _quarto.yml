@@ -221,6 +221,10 @@ website:
                 file: docs/reference/cli.build_parser.qmd
               - text: "USER_ERRORS"
                 file: docs/reference/cli.USER_ERRORS.qmd
+              - text: "check_document"
+                file: docs/reference/jsonout.check_document.qmd
+              - text: "error_document"
+                file: docs/reference/jsonout.error_document.qmd
               - text: "add_command"
                 file: docs/reference/commands.add_command.qmd
               - text: "registrars"
@@ -339,6 +343,8 @@ quartodoc:
         - cli.main
         - cli.build_parser
         - cli.USER_ERRORS
+        - jsonout.check_document
+        - jsonout.error_document
         - commands.add_command
         - commands.registrars
         - schema.json_schema

@@ -409,3 +409,13 @@ note = "the table of the primitives in README.md and docs/schema.qmd is compared
 ref = "tests/test_regen_eval_schema.py"
 kind = "test"
 note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "src/babregen/jsonout.py"
+kind = "code"
+note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "tests/test_regen_eval_jsonout.py"
+kind = "test"
+note = "uses the public names of the unit"

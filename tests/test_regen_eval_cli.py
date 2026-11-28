@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -87,3 +88,130 @@ def test_a_command_with_a_tree_still_gets_its_records(tmp_path, capsys):
     root = make_sample_repo(tmp_path / "demo")
     assert main(["--root", str(root), "check"]) == 0
     assert os.path.isdir(root / "regen")
+
+
+def run_main(root, capsys, *argv):
+    code = main(["--root", str(root), *argv])
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def faulty(tmp_path: Path) -> Path:
+    root = make_sample_repo(tmp_path / "demo")
+    unit = root / "regen/units/core.calc.toml"
+    unit.write_text(
+        unit.read_text(encoding="utf-8").replace(
+            'evaluations = ["test_add"]',
+            'evaluations = [\n    "test_add",\n    "test_ad",\n]',
+        ),
+        encoding="utf-8",
+    )
+    return root
+
+
+def test_the_text_format_is_the_default_and_is_unchanged(tmp_path, capsys):
+    root = faulty(tmp_path)
+    default = run_main(root, capsys, "check")
+    explicit = run_main(root, capsys, "check", "--format", "text")
+    assert default == explicit and default[0] == 1 and default[2] == ""
+    lines = default[1].splitlines()
+    assert lines[-1] == "regen check: 1 units, 1 errors, 0 warnings"
+    assert lines[0].endswith(
+        "error EVAL03 intent C-1: evaluation 'test_ad' not found; "
+        "a similar name exists: 'test_add'"
+    )
+
+
+def test_the_json_format_prints_one_document_and_the_exit_code_of_the_text_format(
+    tmp_path, capsys
+):
+    root = faulty(tmp_path)
+    code, out, err = run_main(root, capsys, "check", "--format", "json")
+    document = json.loads(out)  # the whole of stdout is one document
+    assert code == 1 and err == "" and out.endswith("}\n")
+    assert list(document) == ["format", "summary", "findings"]
+    assert document["summary"] == {"units": 1, "errors": 1, "warnings": 0}
+    clean = make_sample_repo(tmp_path / "clean")
+    code, out, _ = run_main(clean, capsys, "check", "--format", "json", "--strict")
+    assert code == 0 and json.loads(out)["findings"] == []
+
+
+def test_the_json_findings_are_those_of_the_text_output_in_the_same_order(
+    tmp_path, capsys
+):
+    root = faulty(tmp_path)
+    (root / "regen/decisions/why-add.toml").write_text(
+        (root / "regen/decisions/why-add.toml")
+        .read_text(encoding="utf-8")
+        .replace("2099-01-01", "2000-01-01"),
+        encoding="utf-8",
+    )
+    _, text, _ = run_main(root, capsys, "check")
+    _, out, _ = run_main(root, capsys, "check", "--format", "json")
+    listed = json.loads(out)["findings"]
+    assert len(listed) >= 2
+    rebuilt = []
+    for item in listed:
+        where = (
+            item["path"] if item["line"] is None else f"{item['path']}:{item['line']}"
+        )
+        hint = (
+            f"; a similar name exists: '{item['suggestion']}'"
+            if item["suggestion"]
+            else ""
+        )
+        rebuilt.append(f"{where}: {item['level']} {item['id']} {item['message']}{hint}")
+    assert rebuilt == text.splitlines()[:-1]
+
+
+def test_a_suggestion_is_a_field_of_the_json_finding(tmp_path, capsys):
+    root = faulty(tmp_path)
+    _, out, _ = run_main(root, capsys, "check", "--format", "json")
+    (item,) = json.loads(out)["findings"]
+    assert item == {
+        "path": "regen/units/core.calc.toml",
+        "line": 14,
+        "level": "error",
+        "id": "EVAL03",
+        "message": "intent C-1: evaluation 'test_ad' not found",
+        "suggestion": "test_add",
+    }
+
+
+def test_unloadable_records_with_json_give_the_error_document_and_nothing_on_stderr(
+    tmp_path, capsys
+):
+    root = make_sample_repo(tmp_path / "demo")
+    unit = root / "regen/units/core.calc.toml"
+    unit.write_text(
+        unit.read_text(encoding="utf-8").replace('pace = "fast"', 'pase = "fast"'),
+        encoding="utf-8",
+    )
+    code, out, err = run_main(root, capsys, "check", "--format", "json")
+    assert code == 2 and err == ""
+    assert json.loads(out) == {
+        "format": 1,
+        "error": {
+            "path": "regen/units/core.calc.toml",
+            "line": 2,
+            "message": "unknown key 'pase' in a unit record",
+            "suggestion": "pace",
+        },
+    }
+    code, out, err = run_main(root, capsys, "check")  # the text format is as before
+    assert code == 2 and out == ""
+    assert err.startswith("babregen: ") and err.endswith(
+        "; a similar name exists: 'pace'\n"
+    )
+
+
+def test_a_missing_tree_with_json_gives_an_error_document_without_a_path(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    assert main(["check", "--format", "json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    error = json.loads(captured.out)["error"]
+    assert error["path"] is None and error["line"] is None
+    assert error["message"].startswith("no regen/architecture.toml above")

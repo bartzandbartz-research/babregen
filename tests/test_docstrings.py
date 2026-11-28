@@ -33,6 +33,7 @@ MODULES = [
     "babregen.cli",
     "babregen.commands",
     "babregen.schema",
+    "babregen.jsonout",
     "babregen._tools",
     "babregen.judge",
     "babregen.drivers.local",

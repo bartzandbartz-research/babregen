@@ -14,6 +14,7 @@ depends_on = [
     "babregen.compact",
     "babregen.context",
     "babregen.drivers.local",
+    "babregen.jsonout",
     "babregen.judge",
     "babregen.measures",
     "babregen.mutation",
@@ -118,3 +119,27 @@ note = "uses the public names of the unit"
 ref = "tests/test_spec.py"
 kind = "test"
 note = "uses the public names of the unit"
+
+[[intent]]
+id = "CLI-4"
+scope = "main, babregen check"
+invariant = """
+`babregen check [--strict] --format {text,json}`: text is the default and prints what it
+always printed. With json the command prints one JSON document on stdout, the document of
+check_document with its indent of 2 and a trailing newline, and nothing else; the exit
+code is the one of the text format. When the records do not load, the exit code is 2 and
+stdout holds the document of error_document and stderr is empty; the text format prints
+`babregen: <message>` on stderr as before."""
+reason = """
+A tool that parses the output must not have to tell a document from a message by its first
+character, and the exit code must not depend on the format."""
+evaluations = [
+    "test_the_text_format_is_the_default_and_is_unchanged",
+    "test_the_json_format_prints_one_document_and_the_exit_code_of_the_text_format",
+    "test_the_json_findings_are_those_of_the_text_output_in_the_same_order",
+    "test_a_suggestion_is_a_field_of_the_json_finding",
+    "test_unloadable_records_with_json_give_the_error_document_and_nothing_on_stderr",
+    "test_a_missing_tree_with_json_gives_an_error_document_without_a_path",
+]
+decisions = ["regen-tool-babregen"]
+

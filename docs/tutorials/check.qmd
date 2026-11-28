@@ -117,6 +117,16 @@ babregen("check", "--strict")
 
 :::
 
+## For tools: JSON output
+
+`--format json` prints the same findings as one JSON document, with a suggestion and the line
+as fields of their own (see [JSON output](../schema.qmd#sec-json)). The exit code is the
+same.
+
+```{python}
+babregen("check", "--format", "json")
+```
+
 ::: {.callout-tip}
 ## Exit codes
 

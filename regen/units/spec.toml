@@ -346,3 +346,13 @@ note = "uses the public names of the unit"
 ref = "docs/editor.qmd"
 kind = "doc"
 note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "src/babregen/jsonout.py"
+kind = "code"
+note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "tests/test_regen_eval_jsonout.py"
+kind = "test"
+note = "uses the public names of the unit"

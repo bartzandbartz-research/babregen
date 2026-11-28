@@ -30,6 +30,7 @@ judges one candidate: they are deterministic but slow, and do not belong in
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
@@ -41,6 +42,7 @@ from babregen.checks import exit_code, run_checks, summary_line
 from babregen.commands import add_command, registrars
 from babregen.compact import compaction_report, compaction_summary
 from babregen.context import build_context
+from babregen.jsonout import check_document, error_document
 from babregen.judge import score
 from babregen.measures import measures_table
 from babregen.reports import deletion_test
@@ -233,13 +235,22 @@ def _register_check(sub: argparse._SubParsersAction) -> None:
         sub, "check", _check, help="validate regen/ against the source tree"
     )
     check.add_argument("--strict", action="store_true", help="fail on warnings as well")
+    check.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="text (default) prints one line per finding; json prints one document",
+    )
 
 
 def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
     findings = run_checks(spec)
-    for finding in findings:
-        print(finding.format())
-    print(summary_line(spec, findings))
+    if args.format == "json":
+        print(json.dumps(check_document(spec, findings), indent=2, ensure_ascii=False))
+    else:
+        for finding in findings:
+            print(finding.format())
+        print(summary_line(spec, findings))
     return exit_code(findings, args.strict)
 
 
@@ -483,5 +494,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         spec = load_spec(args.root or find_repo_root()) if args.needs_spec else None
         return args.handler(args, spec)
     except USER_ERRORS as exc:
-        print(f"babregen: {exc}", file=sys.stderr)
+        if getattr(args, "format", "text") == "json":
+            root = args.root or Path.cwd()
+            document = error_document(exc, root)
+            print(json.dumps(document, indent=2, ensure_ascii=False))
+        else:
+            print(f"babregen: {exc}", file=sys.stderr)
         return 2

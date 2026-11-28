@@ -288,6 +288,55 @@ missing as well.
 `babregen compact` prints exactly the `COMPACT` findings of `babregen check`, so
 compaction loses nothing by being a filter.
 
+## JSON output {#sec-json}
+
+`babregen check --format json` prints one JSON document on stdout, with an indent of 2 and a
+trailing newline, and nothing else. The exit codes are those of the text format. The text
+format is the default and is unchanged. The document has the keys `format`, `summary` and
+`findings`, in this order:
+
+```json
+{
+  "format": 1,
+  "summary": {"units": 2, "errors": 1, "warnings": 0},
+  "findings": [
+    {
+      "path": "regen/units/core.calc.toml",
+      "line": 14,
+      "level": "error",
+      "id": "EVAL03",
+      "message": "intent C-1: evaluation 'test_ad' not found",
+      "suggestion": "test_add"
+    }
+  ]
+}
+```
+
+* `format` is the integer 1. It changes only with the stability contract.
+* `summary` holds the three integers of the summary line.
+* `findings` lists the findings in the order of the text output. Each has the six keys
+  `path`, `line`, `level`, `id`, `message` and `suggestion`, in this order. `line` is null
+  when the check cannot tell the line, `suggestion` is null when no similar name exists, and
+  `message` does not repeat the suggestion.
+
+When the records do not load, the exit code is 2 and the document is
+
+```json
+{
+  "format": 1,
+  "error": {
+    "path": "regen/units/core.calc.toml",
+    "line": 2,
+    "message": "unknown key 'pase' in a unit record",
+    "suggestion": "pace"
+  }
+}
+```
+
+with `path` relative to the root where it lies below it, `path` and `line` null for an error
+that names no file or line (no `regen/architecture.toml`, an unknown unit), and nothing on
+stderr. The message is the text of the error without its path, line and suggestion.
+
 ## Exit codes and summary lines
 
 | command | exit 0 | exit 1 | exit 2 |
@@ -380,8 +429,10 @@ pinned by the test suite. A change to anything listed here needs a breaking comm
 CHANGELOG entry and a new minor version:
 
 * the check IDs and their levels;
-* the line format `{path}:{line}: {level} {id} {message}` and the summary lines, and the
-  JSON format of `check`, which carries a `format` number;
+* the line format `{path}:{line}: {level} {id} {message}` (with `; a similar name exists:
+  'X'` at the end when there is a suggestion) and the summary lines, and the JSON format of
+  `check` and of its error (`format` 1; the keys, their order and their meaning as in
+  [JSON output](#sec-json));
 * the exit codes;
 * `babregen.spec.FIELDS`, the schema of `regen/` (keys, kinds, required keys, vocabularies,
   prose fields), with the folding rule of [Prose fields are folded](#sec-prose), and the

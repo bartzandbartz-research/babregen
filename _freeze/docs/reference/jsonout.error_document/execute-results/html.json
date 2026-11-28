@@ -1,0 +1,12 @@
+{
+  "hash": "0d379b6735e87cbadbadb202c26ca29b",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: jsonout.error_document\n---\n\n\n\n```python\njsonout.error_document(exc, root)\n```\n\nThe document of records that do not load: the format number and the error.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                     | Description                                                               | Default    |\n|--------|--------------------------|---------------------------------------------------------------------------|------------|\n| exc    | [Exception](`Exception`) | The error that stopped the command (a `SpecError` or another user error). | _required_ |\n| root   | [Path](`pathlib.Path`)   | The repository root; a path below it is given relative to it.             | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                                                                                                                                                                                                     |\n|--------|----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n| dict   | [dict](`dict`) | ``format`` and ``error`` with ``path``, ``line``, ``message`` and ``suggestion``. The message is the text of the error without its path, line and suggestion; ``path`` is None for an error that names no file. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ffd0031e .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.jsonout import error_document\nfrom babregen.spec import SpecError\n\nprint(error_document(SpecError(\"unknown unit 'u'\"), Path(\".\"))[\"error\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{'path': None, 'line': None, 'message': \"unknown unit 'u'\", 'suggestion': None}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "jsonout.error_document_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

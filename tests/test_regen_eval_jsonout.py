@@ -1,0 +1,126 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the unit babregen.jsonout (regen/units/jsonout.toml)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from babregen import Finding, load_spec, make_sample_repo, run_checks
+from babregen.checks import summary_line
+from babregen.jsonout import FORMAT, check_document, error_document
+from babregen.spec import SpecError
+
+pytestmark = pytest.mark.regen
+
+KEYS = ["path", "line", "level", "id", "message", "suggestion"]
+
+
+@pytest.fixture()
+def root(tmp_path: Path) -> Path:
+    return make_sample_repo(tmp_path / "demo")
+
+
+def broken(root: Path):
+    unit = root / "regen/units/core.calc.toml"
+    text = unit.read_text(encoding="utf-8")
+    unit.write_text(
+        text.replace('evaluations = ["test_add"]', 'evaluations = ["test_ad"]'),
+        encoding="utf-8",
+    )
+    spec = load_spec(root)
+    return spec, run_checks(spec)
+
+
+def test_the_document_of_a_clean_repository_has_the_three_keys_in_order(root: Path):
+    spec = load_spec(root)
+    document = check_document(spec, run_checks(spec))
+    assert FORMAT == 1
+    assert list(document) == ["format", "summary", "findings"]
+    assert document["format"] == 1 and document["findings"] == []
+    assert document["summary"] == {"units": 1, "errors": 0, "warnings": 0}
+
+
+def test_the_summary_counts_are_those_of_the_summary_line(root: Path):
+    spec, findings = broken(root)
+    summary = check_document(spec, findings)["summary"]
+    assert list(summary) == ["units", "errors", "warnings"]
+    assert summary_line(spec, findings) == (
+        f"regen check: {summary['units']} units, {summary['errors']} errors, "
+        f"{summary['warnings']} warnings"
+    )
+    assert summary["errors"] >= 1
+
+
+def test_the_findings_keep_the_order_of_the_text_output_and_their_six_keys(root: Path):
+    spec, findings = broken(root)
+    listed = check_document(spec, findings)["findings"]
+    assert [list(item) for item in listed] == [KEYS] * len(findings)
+    assert [(i["path"], i["id"]) for i in listed] == [(f.path, f.id) for f in findings]
+    assert [i["level"] for i in listed] == [f.level for f in findings]
+
+
+def test_line_and_suggestion_are_null_when_there_are_none(root: Path):
+    spec = load_spec(root)
+    document = check_document(
+        spec, [Finding("warning", "COMPACT04", "regen/units/u.toml", None, "unused")]
+    )
+    (item,) = document["findings"]
+    assert item["line"] is None and item["suggestion"] is None
+    assert json.loads(json.dumps(document)) == document
+
+
+def test_the_message_does_not_repeat_the_suggestion(root: Path):
+    spec, findings = broken(root)
+    (item,) = [
+        i for i in check_document(spec, findings)["findings"] if i["id"] == "EVAL03"
+    ]
+    assert item["suggestion"] == "test_add"
+    assert item["message"] == "intent C-1: evaluation 'test_ad' not found"
+    assert isinstance(item["line"], int)
+
+
+def test_the_error_document_has_the_path_line_message_and_suggestion(root: Path):
+    unit = root / "regen/units/core.calc.toml"
+    unit.write_text(
+        unit.read_text(encoding="utf-8").replace('pace = "fast"', 'pase = "fast"'),
+        encoding="utf-8",
+    )
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    document = error_document(caught.value, root)
+    assert list(document) == ["format", "error"]
+    assert document["format"] == 1
+    error = document["error"]
+    assert list(error) == ["path", "line", "message", "suggestion"]
+    assert error["path"] == "regen/units/core.calc.toml" and error["line"] == 2
+    assert error["suggestion"] == "pace"
+    assert error["message"] == "unknown key 'pase' in a unit record"
+
+
+def test_an_error_without_a_file_has_a_null_path(tmp_path: Path):
+    error = error_document(
+        FileNotFoundError("no regen/architecture.toml above /x"), tmp_path
+    )
+    assert error["error"] == {
+        "path": None,
+        "line": None,
+        "message": "no regen/architecture.toml above /x",
+        "suggestion": None,
+    }
+    plain = error_document(SpecError("unknown unit 'u'"), tmp_path)["error"]
+    assert plain["path"] is None and plain["message"] == "unknown unit 'u'"
+
+
+def test_the_path_is_relative_to_the_root_when_it_lies_below_it(tmp_path: Path):
+    inside = SpecError(f"{tmp_path}/a/b.toml: boom", path=tmp_path / "a/b.toml")
+    assert error_document(inside, tmp_path)["error"]["path"] == "a/b.toml"
+    assert error_document(inside, tmp_path)["error"]["message"] == "boom"
+    outside = SpecError("/else/c.toml:3: boom", path=Path("/else/c.toml"), line=3)
+    error = error_document(outside, tmp_path)["error"]
+    assert error["path"] == "/else/c.toml" and error["line"] == 3
+    assert error["message"] == "boom"

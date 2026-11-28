@@ -1,0 +1,31 @@
+# jsonout.error_document { #babregen.jsonout.error_document }
+
+```python
+jsonout.error_document(exc, root)
+```
+
+The document of records that do not load: the format number and the error.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                     | Description                                                               | Default    |
+|--------|--------------------------|---------------------------------------------------------------------------|------------|
+| exc    | [Exception](`Exception`) | The error that stopped the command (a `SpecError` or another user error). | _required_ |
+| root   | [Path](`pathlib.Path`)   | The repository root; a path below it is given relative to it.             | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                                                                                                                                                                                     |
+|--------|----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| dict   | [dict](`dict`) | ``format`` and ``error`` with ``path``, ``line``, ``message`` and ``suggestion``. The message is the text of the error without its path, line and suggestion; ``path`` is None for an error that names no file. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.jsonout import error_document
+from babregen.spec import SpecError
+
+print(error_document(SpecError("unknown unit 'u'"), Path("."))["error"])
+```

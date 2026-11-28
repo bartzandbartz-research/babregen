@@ -40,7 +40,7 @@ uv add --dev babregen
 ## Use
 
 ```bash
-babregen check [--strict]            # the static check: exit 1 on errors
+babregen check [--strict] [--format json]  # the static check: exit 1 on errors
 babregen deletion-test UNIT          # blast radius and knowledge gaps
 babregen context UNIT [-o FILE]      # regeneration bundle, no bodies
 babregen compact                     # compaction candidates
