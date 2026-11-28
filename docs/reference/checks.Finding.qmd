@@ -1,0 +1,59 @@
+# checks.Finding { #babregen.checks.Finding }
+
+```python
+checks.Finding(level, id, path, line, message)
+```
+
+One result of a check.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                 | Description                                                                                                                   |
+|---------|----------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| level   | [str](`str`)         | ``"error"`` (fails the check) or ``"warning"``.                                                                               |
+| id      | [str](`str`)         | Stable ID, named after a primitive, for example ``"COMPILE02"``. The levels and conditions are in `babregen.checks.CHECKS`.   |
+| path    | [str](`str`)         | Repository-relative POSIX path of the file the finding is about: a record, a source file, an evaluation file or a run record. |
+| line    | [int](`int`) \| None | 1-based line in `path`, or None when the check cannot tell.                                                                   |
+| message | [str](`str`)         | What is wrong and, where possible, how to fix it. It names the unit where `path` does not.                                    |
+
+All five fields take part in equality.
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen import Finding
+
+finding = Finding(
+    "error", "COMPILE02", "src/samplepkg/core/bad.py", 1, "forbidden import"
+)
+print(finding.format())
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [format](#babregen.checks.Finding.format) | Render the finding as one line for a terminal. |
+
+### format { #babregen.checks.Finding.format }
+
+```python
+checks.Finding.format()
+```
+
+Render the finding as one line for a terminal.
+
+#### Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                                                          |
+|--------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | ``{path}:{line}: {level} {id} {message}``, or ``{path}: {level} {id} {message}`` when `line` is None. The level is lower case and nothing is padded. |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen import Finding
+
+print(Finding("warning", "COMPACT04", "regen/units/u.toml", 3, "unused").format())
+print(Finding("warning", "COMPACT04", "regen/units/u.toml", None, "unused").format())
+```

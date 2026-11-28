@@ -1,0 +1,48 @@
+# scaffold.write_unit { #babregen.scaffold.write_unit }
+
+```python
+scaffold.write_unit(spec, module, pace)
+```
+
+Write the draft of `scaffold_unit` to disk, reload it and check it.
+
+This is the sequence behind ``babregen new-unit`` without ``--dry-run``: draft the
+record, write it to ``regen/units/``, load the file that now exists and run the unit
+check on it, so the caller sees at once what is still open.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                             | Default    |
+|--------|----------------------------------------|---------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                        | _required_ |
+| module | [str](`str`)                           | Dotted module name, with or without the package prefix. | _required_ |
+| pace   | [str](`str`)                           | ``fast``, ``medium`` or ``slow``.                       | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                               | Description                                                                                                                                    |
+|--------|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Path](`pathlib.Path`), [list](`list`)\[[Finding](`babregen.checks.Finding`)\]\] | tuple[Path, list[Finding]]: The path of the new record and the findings of `babregen.check_unit` on it. A fresh draft always has ``INTENT01``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                     | Description                                                                                   |
+|--------|------------------------------------------|-----------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`)   | If the module already has a unit record, `pace` is unknown or the written file does not load. |
+|        | [FileNotFoundError](`FileNotFoundError`) | If the module has no file below the source directory.                                         |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, write_unit
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    (root / "regen/units/core.calc.toml").unlink()
+    target, findings = write_unit(load_spec(root), "core.calc", "slow")
+    print(target.relative_to(root))
+    print([f.id for f in findings])
+```

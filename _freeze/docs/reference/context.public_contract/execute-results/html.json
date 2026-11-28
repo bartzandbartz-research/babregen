@@ -1,0 +1,12 @@
+{
+  "hash": "f6d10944d77b2ea36a359d5dc6b7017f",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: context.public_contract\n---\n\n\n\n```python\ncontext.public_contract(spec, name)\n```\n\nThe public contract of a unit: module docstring, signatures and docstrings, no bodies.\n\nEvery expression other than a parameter, an annotation, a default value, a decorator,\na base class or a docstring is replaced by ``...``; a class-level assignment keeps its\ntargets and annotation and has ``...`` for its value. A name of ``public`` that a\ntop-level assignment binds is shown as ``NAME = <value>`` when the value is a literal\n(``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;\nthat value is contract because the name is declared public. A name has one stub or\nnone: a name that is bound more than once is ``NAME = ...`` at its first binding, a\ntype alias is shown as written, and a name that only an import or a statement inside\n``if`` or ``try`` binds has no stub.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description                               | Default    |\n|--------|----------------------------------------|-------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |\n| name   | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                          |\n|--------|--------------|--------------------------------------|\n| str    | [str](`str`) | Python source of the contract stubs. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#366c1565 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo, public_contract\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print(public_contract(spec, \"core.calc\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n\"\"\"Calculator.\"\"\"\n\n\ndef add(a: int, b: int) -> int:\n    \"\"\"Add two numbers.\"\"\"\n    ...\n\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "context.public_contract_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

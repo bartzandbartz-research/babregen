@@ -1,0 +1,5 @@
+src/samplepkg/core/bad.py:1: error COMPILE02 'core' imports 'samplepkg.app', but architecture.toml allows only []
+regen/architecture.toml:12: error COMPILE04 new import cycle between 'app' and 'core' (not in known_cycles)
+regen/units/core.calc.toml:1: error DELETE01 scripts/use_it.py depends on the unit but is not a declared consumer
+regen/units/core.calc.toml:21: warning COMPACT07 consumer docs/guide.qmd no longer references the unit
+regen check: 1 units, 3 errors, 1 warnings

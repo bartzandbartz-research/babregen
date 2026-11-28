@@ -1,0 +1,51 @@
+# spec.Decision { #babregen.spec.Decision }
+
+```python
+spec.Decision(
+    id,
+    title,
+    date,
+    status,
+    driver,
+    decision,
+    approved_by,
+    alternatives,
+    evidence,
+    assumes,
+    review_after,
+    source,
+)
+```
+
+A provenance record: why the system has a particular shape.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name         | Type                                                                | Description                                                                          |
+|--------------|---------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| id           | [str](`str`)                                                        | File stem in ``regen/decisions/``.                                                   |
+| title        | [str](`str`)                                                        | One line.                                                                            |
+| date         | [date](`babregen.spec.Decision.date`)                               | When the decision was taken.                                                         |
+| status       | [str](`str`)                                                        | ``active``, ``superseded`` or ``expired``.                                           |
+| driver       | [str](`str`)                                                        | What forced the decision (incident, requirement, measurement).                       |
+| decision     | [str](`str`)                                                        | What was decided, and what it protects.                                              |
+| approved_by  | [str](`str`)                                                        | Who stands behind it.                                                                |
+| alternatives | [tuple](`tuple`)\[[Alternative](`babregen.spec.Alternative`), ...\] | Rejected options.                                                                    |
+| evidence     | [tuple](`tuple`)\[[str](`str`), ...\]                               | References, each ``KB:<entry>``, ``commit:<sha>``, ``file:<path>`` or ``url:<url>``. |
+| assumes      | [tuple](`tuple`)\[[str](`str`), ...\]                               | Conditions the decision rests on. When one of them changes the record is suspect.    |
+| review_after | [date](`babregen.spec.Decision.date`) \| None                       | Date after which `check` reports the record as due for review.                       |
+| source       | [Path](`pathlib.Path`)                                              | Path of the TOML file.                                                               |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    decision = spec.decisions["why-add"]
+    print(decision.id, decision.status, decision.date)
+```

@@ -1,0 +1,33 @@
+# mutation.score_markdown { #babregen.mutation.score_markdown }
+
+```python
+mutation.score_markdown(report)
+```
+
+The surviving mutants and the mutation score, as Markdown.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                           | Description                     | Default    |
+|--------|------------------------------------------------|---------------------------------|------------|
+| report | [ScoreReport](`babregen.mutation.ScoreReport`) | The result of `mutation_score`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                                                                                                                             |
+|--------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | A heading, the base commit and whether the working tree was dirty, the versions of Python and pytest, one table row per surviving mutant (the killed ones are only counted) and the line ``Mutation score: K/N (P %).`` |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.mutation import (
+    MutantResult, ScoreReport, generate_mutants, score_markdown,
+)
+
+mutants = generate_mutants("def f(x):\n    return x + 1\n")
+results = (MutantResult(mutants[0], True, "1 failed"),
+           MutantResult(mutants[1], False, "survived"))
+facts = ("0" * 40, False, "3.14.0", "9.0.0", "0" * 64, 120.0)
+print(score_markdown(ScoreReport("pkg.f", ("t.py",), 1, results, *facts)))
+```

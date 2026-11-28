@@ -1,0 +1,12 @@
+{
+  "hash": "9643b9a67b768709555b67a490ff5108",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: measures.measure_units\n---\n\n\n\n```python\nmeasures.measure_units(spec)\n```\n\nThe measures of every unit, the rows of ``babregen measures``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description      | Default    |\n|--------|----------------------------------------|------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                               | Description                                                                                                                            |\n|--------|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[UnitMeasures](`babregen.measures.UnitMeasures`)\\] | list[UnitMeasures]: One entry per unit, ordered by pace from slow to fast, then units without a valid pace, and by name within a pace. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#0fd176dd .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo, measure_units\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print([m.unit for m in measure_units(spec)])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['samplepkg.core.calc']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "measures.measure_units_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

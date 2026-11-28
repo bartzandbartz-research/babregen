@@ -1,0 +1,36 @@
+# judge.run_keys { #babregen.judge.run_keys }
+
+```python
+judge.run_keys(protocol, *conditions)
+```
+
+The keys that a ``run.toml`` of `protocol` has when the `conditions` hold.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type         | Description                                                                                                                                                 | Default    |
+|-------------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| protocol    | [str](`str`) | ``"regeneration"``, ``"canary"`` or ``"score"``.                                                                                                            | _required_ |
+| *conditions | [str](`str`) | Which of ``"aborted"``, ``"completed"``, ``"final"``, ``"report_error"``, ``"wrote"`` and ``"unwritten"`` hold. The keys that are always written need none. | `()`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                  | Description                                                                                                                                      |
+|--------|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [tuple](`tuple`)\[[str](`str`), ...\]\] | dict[str, tuple[str, ...]]: Table name (``"run"`` for the top level) to its keys, in the order of `RUN_KEYS`; tables without a key are left out. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                       | Description                            |
+|--------|----------------------------|----------------------------------------|
+|        | [ValueError](`ValueError`) | If `protocol` is not one of the three. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import run_keys
+
+keys = run_keys("score", "completed", "final", "wrote")
+print(list(keys))
+print(keys["run"])
+```

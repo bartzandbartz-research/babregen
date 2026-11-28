@@ -1,0 +1,12 @@
+{
+  "hash": "c473f9f0c57b7eb89e0bbc474b5340da",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: mutation.generate_mutants\n---\n\n\n\n```python\nmutation.generate_mutants(source)\n```\n\nAll mutants of a module, in source order.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description               | Default    |\n|--------|--------------|---------------------------|------------|\n| source | [str](`str`) | The module's source code. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                   | Description                                                                                                             |\n|--------|--------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[Mutant](`babregen.mutation.Mutant`)\\] | list[Mutant]: One mutant per mutable node and operator. Mutations that leave the unparsed module unchanged are dropped. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                         | Description                 |\n|--------|------------------------------|-----------------------------|\n|        | [SyntaxError](`SyntaxError`) | If `source` does not parse. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#38e2b4dd .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.mutation import generate_mutants\n\nsource = \"def check(x):\\n    if x < 0 and x != -1:\\n        raise ValueError(x)\\n\"\nfor m in generate_mutants(source):\n    print(m.id, m.line, m.operator, m.original, \"->\", m.mutated)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nM001 2 condition if x < 0 and x != -1 -> if not (x < 0 and x != -1)\nM002 2 boolean x < 0 and x != -1 -> x < 0 or x != -1\nM003 2 compare x < 0 -> x <= 0\nM004 2 constant 0 -> 1\nM005 2 compare x != -1 -> x == -1\nM006 2 constant 1 -> 2\nM007 3 raise raise ValueError(x) -> pass\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "mutation.generate_mutants_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

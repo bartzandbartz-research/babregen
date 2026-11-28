@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# git-cliff configuration - generates the CHANGELOG.md section for a release
+# from Conventional Commits. Invoked by `make release`; see RELEASING.md.
+#
+# Independent copy of the spotforecast2-safe configuration (spotregen ADR 0001, section 10).
+
+[changelog]
+# `make release` calls git-cliff with --prepend, which omits this header and
+# writes only the new section at the top of the existing CHANGELOG.md.
+header = ""
+
+body = """
+{% set base_url = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen" -%}
+{% if version -%}
+{% if previous.version -%}
+## [{{ version | trim_start_matches(pat="v") }}]({{ base_url }}/-/compare/{{ previous.version }}...{{ version }}) ({{ timestamp | date(format="%Y-%m-%d") }})
+{% else -%}
+## {{ version | trim_start_matches(pat="v") }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% endif -%}
+{% else -%}
+## Unreleased
+{% endif -%}
+{% for group, commits in commits | group_by(attribute="group") %}
+
+### {{ group }}
+{% for commit in commits %}
+* {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message }} ([{{ commit.id | truncate(length=7, end="") }}]({{ base_url }}/-/commit/{{ commit.id }})){% endfor %}
+{% endfor %}
+"""
+
+trim = false
+
+[git]
+conventional_commits = true
+# Non-conventional commits carry no release meaning here; leaving them out keeps
+# the generated section reviewable rather than exhaustive.
+filter_unconventional = true
+filter_commits = true
+split_commits = false
+protect_breaking_commits = true
+tag_pattern = "v[0-9]*"
+topo_order = false
+sort_commits = "oldest"
+
+commit_parsers = [
+    # The release bump commits must never appear in the changelog.
+    { message = "^chore\\(release\\)", skip = true },
+
+    { message = "^feat", group = "Features" },
+    { message = "^fix", group = "Bug Fixes" },
+    { message = "^perf", group = "Performance Improvements" },
+    { message = "^revert", group = "Reverts" },
+    { message = "^refactor", group = "Code Refactoring" },
+    { message = "^docs", group = "Documentation" },
+
+    # Hidden from the changelog.
+    { message = "^style", skip = true },
+    { message = "^chore", skip = true },
+    { message = "^test", skip = true },
+    { message = "^build", skip = true },
+    { message = "^ci", skip = true },
+]

@@ -1,0 +1,35 @@
+# mutation.score_toml { #babregen.mutation.score_toml }
+
+```python
+mutation.score_toml(report)
+```
+
+The full result as TOML, one ``[[mutant]]`` table per mutant, for archiving.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                           | Description                     | Default    |
+|--------|------------------------------------------------|---------------------------------|------------|
+| report | [ScoreReport](`babregen.mutation.ScoreReport`) | The result of `mutation_score`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                                                                                                                                   |
+|--------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | TOML text with ``unit``, ``babregen_version``, ``base`` (the full SHA), ``dirty``, ``python``, ``pytest``, ``packages_sha256``, ``timeout_s``, ``evaluations``, ``baseline_passed``, ``planted``, ``killed`` and the mutants. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import tomllib
+
+from babregen.mutation import (
+    MutantResult, ScoreReport, generate_mutants, score_toml,
+)
+
+mutants = generate_mutants("X = 1\n")
+results = (MutantResult(mutants[0], True, "1 failed"),)
+facts = ("0" * 40, False, "3.14.0", "9.0.0", "0" * 64, 120.0)
+report = ScoreReport("pkg.x", ("t.py",), 1, results, *facts)
+print(tomllib.loads(score_toml(report))["killed"])
+```

@@ -1,0 +1,24 @@
+# mutation.MutantResult { #babregen.mutation.MutantResult }
+
+```python
+mutation.MutantResult(mutant, killed, detail)
+```
+
+The outcome of running the evaluations against one mutant.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                                 | Description                                                    |
+|--------|--------------------------------------|----------------------------------------------------------------|
+| mutant | [Mutant](`babregen.mutation.Mutant`) | The mutant.                                                    |
+| killed | [bool](`bool`)                       | True if an evaluation failed or errored, or the run timed out. |
+| detail | [str](`str`)                         | ``"3 failed"``, ``"error"``, ``"timeout"`` or ``"survived"``.  |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.mutation import MutantResult, generate_mutants
+
+mutant = generate_mutants("X = 1\n")[0]
+print(MutantResult(mutant, True, "1 failed").killed)
+```

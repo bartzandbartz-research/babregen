@@ -1,0 +1,12 @@
+{
+  "hash": "166d1d5c61111b2698dbd5bfe0d95fb7",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.BaseInputs\n---\n\n\n\n```python\njudge.BaseInputs(unit, bundle, original, module_sha256, source_dir)\n```\n\nWhat the repository recorded about a unit at a commit.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name          | Type                         | Description                                                                  |\n|---------------|------------------------------|------------------------------------------------------------------------------|\n| unit          | [Unit](`babregen.spec.Unit`) | The unit as loaded at the commit: its evaluations, unit tests and consumers. |\n| bundle        | [str](`str`)                 | The regeneration bundle built from the commit.                               |\n| original      | [str](`str`)                 | The text of the unit's module at the commit.                                 |\n| module_sha256 | [str](`str`)                 | The SHA-256 of that module, as bytes.                                        |\n| source_dir    | [str](`str`)                 | The ``source_dir`` of the architecture at the commit.                        |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#c0da6b90 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.judge import BaseInputs\n\nprint([field for field in BaseInputs.__dataclass_fields__])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['unit', 'bundle', 'original', 'module_sha256', 'source_dir']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.BaseInputs_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

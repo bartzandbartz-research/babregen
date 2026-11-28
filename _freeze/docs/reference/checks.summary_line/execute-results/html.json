@@ -1,0 +1,12 @@
+{
+  "hash": "abf01999a44fd56ebb3b16086f44fd85",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: checks.summary_line\n---\n\n\n\n```python\nchecks.summary_line(spec, findings)\n```\n\nThe last line of ``babregen check``: units, errors and warnings.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                                                   | Description                   | Default    |\n|----------|--------------------------------------------------------|-------------------------------|------------|\n| spec     | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.              | _required_ |\n| findings | [list](`list`)\\[[Finding](`babregen.checks.Finding`)\\] | The findings of `run_checks`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                     |\n|--------|--------------|-------------------------------------------------|\n| str    | [str](`str`) | ``regen check: N units, E errors, W warnings``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#1cce4b6d .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo, run_checks\nfrom babregen.checks import summary_line\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print(summary_line(spec, run_checks(spec)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nregen check: 1 units, 0 errors, 0 warnings\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "checks.summary_line_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

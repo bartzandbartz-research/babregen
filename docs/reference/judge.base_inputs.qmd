@@ -1,0 +1,55 @@
+# judge.base_inputs { #babregen.judge.base_inputs }
+
+```python
+judge.base_inputs(root, commit, name)
+```
+
+Read a unit, its bundle and its module from `commit`, not from the working tree.
+
+A scratch worktree of `commit` is loaded with `babregen.load_spec`, so a verdict
+can be reproduced from the commit alone. The worktree is removed again.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                                  | Default    |
+|--------|------------------------|--------------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | Repository root.                                             | _required_ |
+| commit | [str](`str`)           | A commit of the repository (a full SHA, from `base_commit`). | _required_ |
+| name   | [str](`str`)           | The unit, as a dotted module name or its unique suffix.      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name       | Type                                      | Description                                                       |
+|------------|-------------------------------------------|-------------------------------------------------------------------|
+| BaseInputs | [BaseInputs](`babregen.judge.BaseInputs`) | The unit, bundle, module text and hash, and the source directory. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                              |
+|--------|----------------------------------------|--------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If `name` matches no unit at `commit`, or the records there do not load. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.judge import base_inputs
+
+def git(root, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+        cwd=root, check=True, capture_output=True,
+    )
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "init")
+    found = base_inputs(root, "HEAD", "core.calc")
+    print(found.unit.name, found.bundle.splitlines()[0])
+```

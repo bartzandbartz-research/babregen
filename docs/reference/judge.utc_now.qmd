@@ -1,0 +1,21 @@
+# judge.utc_now { #babregen.judge.utc_now }
+
+```python
+judge.utc_now()
+```
+
+The current UTC time as ``YYYY-MM-DDTHH:MM:SSZ``.
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description    |
+|--------|--------------|----------------|
+| str    | [str](`str`) | The timestamp. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import utc_now
+
+print(len(utc_now()), utc_now().endswith("Z"))
+```

@@ -1,0 +1,12 @@
+{
+  "hash": "380e3106ad9d445073c47d2987136ecc",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.sha256\n---\n\n\n\n```python\njudge.sha256(path)\n```\n\nHex SHA-256 of a file.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description   | Default    |\n|--------|------------------------|---------------|------------|\n| path   | [Path](`pathlib.Path`) | The file.     | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description              |\n|--------|--------------|--------------------------|\n| str    | [str](`str`) | The 64-character digest. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#8a79c45a .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.judge import sha256\n\nwith TemporaryDirectory() as tmp:\n    path = Path(tmp) / \"x.txt\"\n    path.write_text(\"abc\")\n    print(sha256(path)[:16])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nba7816bf8f01cfea\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.sha256_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

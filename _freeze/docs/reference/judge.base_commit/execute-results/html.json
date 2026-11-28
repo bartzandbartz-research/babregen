@@ -1,0 +1,12 @@
+{
+  "hash": "49081440df38653d1dcbef1ca6f18462",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.base_commit\n---\n\n\n\n```python\njudge.base_commit(root)\n```\n\nThe full SHA of ``HEAD``, if the working tree is clean.\n\nUntracked files below ``regen/runs/`` (earlier runs) do not make the tree dirty.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description      | Default    |\n|--------|------------------------|------------------|------------|\n| root   | [Path](`pathlib.Path`) | Repository root. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                 |\n|--------|--------------|-----------------------------|\n| str    | [str](`str`) | The 40-hex SHA of ``HEAD``. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                                                                                                                         |\n|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a tracked file has a change, or an untracked file lies outside ``regen/runs/``, or `root` is not a git repository with a commit. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#e6976f31 .cell execution_count=1}\n``` {.python .cell-code}\nimport subprocess\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.judge import base_commit\n\nwith TemporaryDirectory() as tmp:\n    root = Path(tmp)\n    for args in ([\"init\", \"-q\"], [\"commit\", \"-q\", \"--allow-empty\", \"-m\", \"i\"]):\n        subprocess.run(\n            [\"git\", \"-c\", \"user.name=t\", \"-c\", \"user.email=t@example.org\", *args],\n            cwd=root, check=True, capture_output=True,\n        )\n    print(len(base_commit(root)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n40\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.base_commit_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

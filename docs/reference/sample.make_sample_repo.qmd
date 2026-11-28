@@ -1,0 +1,39 @@
+# sample.make_sample_repo { #babregen.sample.make_sample_repo }
+
+```python
+sample.make_sample_repo(root)
+```
+
+Write a minimal, consistent repository below `root`.
+
+The repository holds the package ``samplepkg`` (subpackages ``core`` and ``app``),
+the unit ``samplepkg.core.calc`` with one intent item, one decision, the marked
+evaluation file ``tests/test_regen_eval_calc.py``, ``pytest.ini`` with the marker
+``regen`` and the page ``docs/guide.qmd``. Every dependent of the unit is declared, so
+``babregen check`` is clean. Existing files with the same names are overwritten.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                                        | Default    |
+|--------|----------------------------------------|--------------------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) \| [str](`str`) | Target directory. Created, with its parents, if it does not exist. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                   | Description                                                   |
+|--------|------------------------|---------------------------------------------------------------|
+| Path   | [Path](`pathlib.Path`) | The resolved repository root, ready for `babregen.load_spec`. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, run_checks
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    print(sorted(p.name for p in (root / "regen").iterdir()))
+    print(run_checks(load_spec(root)))
+```

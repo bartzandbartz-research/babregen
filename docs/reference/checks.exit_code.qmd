@@ -1,0 +1,32 @@
+# checks.exit_code { #babregen.checks.exit_code }
+
+```python
+checks.exit_code(findings, strict=False)
+```
+
+The exit code of ``babregen check`` for a list of findings.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                   | Description                   | Default    |
+|----------|--------------------------------------------------------|-------------------------------|------------|
+| findings | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | The findings of `run_checks`. | _required_ |
+| strict   | [bool](`bool`)                                         | Also fail on warnings.        | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                       |
+|--------|--------------|-------------------------------------------------------------------|
+| int    | [int](`int`) | 1 if there is an error, or a warning and `strict` is set, else 0. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen import Finding
+from babregen.checks import exit_code
+
+warning = Finding(
+    "warning", "COMPACT07", "regen/units/core.calc.toml", 12, "no longer referenced"
+)
+print(exit_code([warning]), exit_code([warning], strict=True))
+```

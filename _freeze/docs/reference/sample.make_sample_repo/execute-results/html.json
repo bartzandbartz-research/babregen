@@ -1,0 +1,12 @@
+{
+  "hash": "3f0ccd858ba56940d850a2dcc3923d0f",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: sample.make_sample_repo\n---\n\n\n\n```python\nsample.make_sample_repo(root)\n```\n\nWrite a minimal, consistent repository below `root`.\n\nThe repository holds the package ``samplepkg`` (subpackages ``core`` and ``app``),\nthe unit ``samplepkg.core.calc`` with one intent item, one decision, the marked\nevaluation file ``tests/test_regen_eval_calc.py``, ``pytest.ini`` with the marker\n``regen`` and the page ``docs/guide.qmd``. Every dependent of the unit is declared, so\n``babregen check`` is clean. Existing files with the same names are overwritten.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description                                                        | Default    |\n|--------|----------------------------------------|--------------------------------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`) \\| [str](`str`) | Target directory. Created, with its parents, if it does not exist. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                   | Description                                                   |\n|--------|------------------------|---------------------------------------------------------------|\n| Path   | [Path](`pathlib.Path`) | The resolved repository root, ready for `babregen.load_spec`. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b2e02e8c .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo, run_checks\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    print(sorted(p.name for p in (root / \"regen\").iterdir()))\n    print(run_checks(load_spec(root)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['architecture.toml', 'decisions', 'units']\n[]\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "sample.make_sample_repo_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

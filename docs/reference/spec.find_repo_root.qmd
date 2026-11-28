@@ -1,0 +1,38 @@
+# spec.find_repo_root { #babregen.spec.find_repo_root }
+
+```python
+spec.find_repo_root(start=None)
+```
+
+Walk up from `start` to the first directory that holds ``regen/architecture.toml``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                           | Description                                                         | Default   |
+|--------|------------------------------------------------|---------------------------------------------------------------------|-----------|
+| start  | [Path](`pathlib.Path`) \| [str](`str`) \| None | Directory to start from. Defaults to the current working directory. | `None`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                   | Description          |
+|--------|------------------------|----------------------|
+| Path   | [Path](`pathlib.Path`) | The repository root. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                     | Description                                               |
+|--------|------------------------------------------|-----------------------------------------------------------|
+|        | [FileNotFoundError](`FileNotFoundError`) | If no parent directory holds ``regen/architecture.toml``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import find_repo_root, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    print(find_repo_root(root / "src" / "samplepkg").name)
+```

@@ -1,0 +1,67 @@
+# Regeneration bundle: samplepkg.core.calc
+
+Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+
+## Purpose
+
+Adds numbers.
+
+Pace: fast (evals).
+
+## Architecture (compilation target)
+
+- `core` may import from: nothing inside the package
+- this unit may import: nothing inside the package
+- convention: be nice
+- open choice: helper names
+
+## Intent
+
+### C-1
+
+- scope: add
+- invariant: add(a, b) == a + b
+- reason: arithmetic
+- checked by: test_add
+
+## Provenance
+
+### why-add: Addition is needed
+
+- status: active, date 2026-01-01, approved by tester
+- driver: a user asked
+- decision: provide add
+- evidence: file:src/samplepkg/core/calc.py
+- assumes: integers only
+
+## Public contract (signatures and docstrings, no bodies)
+
+```python
+"""Calculator."""
+
+
+def add(a: int, b: int) -> int:
+    """Add two numbers."""
+    ...
+```
+
+## Durable evaluations
+
+`tests/test_regen_eval_calc.py`
+
+```python
+import pytest
+
+from samplepkg.core.calc import add
+
+pytestmark = pytest.mark.regen
+
+
+def test_add():
+    assert add(2, 3) == 5
+```
+
+## Consumers (must keep working)
+
+- `src/samplepkg/app/main.py` (code): sums values with add
+- `docs/guide.qmd` (doc): teaches add

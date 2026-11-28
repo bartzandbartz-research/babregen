@@ -1,0 +1,38 @@
+# judge.evaluate { #babregen.judge.evaluate }
+
+```python
+judge.evaluate(worktree, tests, python, source_dir, timeout)
+```
+
+Run `tests` like `run_pytest`, counting a timeout as one error.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                                                   | Description                                                | Default    |
+|------------|--------------------------------------------------------|------------------------------------------------------------|------------|
+| worktree   | [Path](`pathlib.Path`)                                 | Directory to run in.                                       | _required_ |
+| tests      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Test paths relative to `worktree`.                         | _required_ |
+| python     | [Path](`pathlib.Path`)                                 | Interpreter to run pytest with.                            | _required_ |
+| source_dir | [str](`str`)                                           | Directory (relative to `worktree`) that holds the package. | _required_ |
+| timeout    | [float](`float`)                                       | Seconds the run may take. There is no default.             | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                              | Description                                                                                                                                              |
+|--------|-------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Tally](`babregen.judge.Tally`), [str](`str`)\] | tuple[Tally, str]: As `run_pytest`. A run that exceeds `timeout` is killed and gives ``Tally(0, 0, 1)`` and an output that begins ``timeout after S s``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.judge import evaluate
+
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "test_a.py").write_text("def test_a():\n    while True:\n        pass\n")
+    tally, out = evaluate(Path(tmp), ["test_a.py"], Path(sys.executable), "src", 1)
+    print(tally, out.splitlines()[0])
+```

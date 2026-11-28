@@ -1,0 +1,19 @@
+# Deletion test: samplepkg.core.calc
+
+File `src/samplepkg/core/calc.py`, pace fast.
+
+## Blast radius
+
+| consumer | kind | declared | note |
+|---|---|---|---|
+| `docs/guide.qmd` | doc | yes | teaches add |
+| `src/samplepkg/app/main.py` | code | yes | sums values with add |
+| `tests/test_regen_eval_calc.py` | test | yes | evaluation |
+
+## Knowledge outside the implementation
+
+| intent | evaluations | decisions |
+|---|---|---|
+| C-1 | 1 | why-add |
+
+Verdict: regenerable. 1 intent items, all evaluated; 3 dependents, all declared.

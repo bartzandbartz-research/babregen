@@ -1,0 +1,81 @@
+[project]
+name = "babregen"
+version = "0.0.1"
+description = "Regenerative Software tooling, the successor of spotregen: check intent, evaluations and provenance of regenerable units, and drive regeneration"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSES/*"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
+authors = [
+    { name = "bartzbeielstein", email = "32470350+bartzbeielstein@users.noreply.github.com" }
+]
+requires-python = ">=3.13"
+# Zero runtime dependencies is a contract (ADR 0001): `make guard` fails if this
+# list is ever non-empty. The tool uses the standard library only.
+dependencies = []
+
+[project.urls]
+Documentation = "https://advm1.gm.fh-koeln.de/~bartz/babregen/"
+Repository = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
+Issues = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/issues"
+
+[project.scripts]
+babregen = "babregen.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.18"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    # Testing
+    "pytest>=9.0.2",
+    "pytest-cov>=6.0.0",
+    # Linting / formatting / types / licences
+    "black>=24.1.0",
+    "isort>=5.13.0",
+    "ruff>=0.3.0",
+    "ty>=0.0.29",
+    "reuse>=5.0.0",
+    "pre-commit>=4.0.0",
+    # Documentation (Quarto + quartodoc)
+    "quartodoc>=0.9.1",
+    "ipykernel>=7.1.0",
+    "jupyter>=1.1.1",
+    "nbformat>=5.10.4",
+    "pyyaml>=6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers = [
+    "slow: end-to-end tests with a fake endpoint and scoring in git worktrees (deselect with -m 'not slow')",
+    "regen: durable evaluations of a regenerable unit (regen/units/*.toml); they must survive a rewrite of the implementation",
+]
+
+[tool.black]
+target-version = ["py313"]
+
+[tool.isort]
+profile = "black"
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.coverage.run]
+branch = true
+source = ["src/babregen"]
+
+[tool.coverage.report]
+fail_under = 85
+
+[tool.ty.environment]
+python-version = "3.13"

@@ -1,0 +1,133 @@
+---
+title: "Check a repository"
+---
+
+This tutorial runs the static check on a sample repository and breaks it in three ways. Every
+cell is live: it builds the repository in a temporary directory and calls the
+`babregen` command line.
+
+```{python}
+#| label: setup
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from babregen import make_sample_repo
+
+tmp = tempfile.TemporaryDirectory()
+root = make_sample_repo(Path(tmp.name) / "demo")
+
+
+def babregen(*args, drop=None):
+    """Run `babregen` in the sample repository; show the call and its output."""
+    done = subprocess.run(
+        [sys.executable, "-m", "babregen", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    print("$ babregen", *args)
+    lines = (done.stdout + done.stderr).splitlines()
+    print("\n".join(x for x in lines if not (drop and drop in x)))
+    print(f"[exit {done.returncode}]")
+```
+
+::: {#def-static-check}
+
+## The static check
+
+`babregen check` loads the whole `regen/` tree, runs every check (architecture, each
+unit, each decision), prints one line per finding and a summary, and exits 1 if an
+error was found. It is deterministic and cheap, so it is the first step of `make guard`.
+
+:::
+
+## A clean repository
+
+::: {#exm-clean}
+
+## No findings
+
+```{python}
+babregen("check")
+```
+
+The summary line is stable. A consistent repository prints nothing but the summary.
+
+:::
+
+## A hidden consumer
+
+::: {#exm-hidden-consumer}
+
+## DELETE01: a file depends on the unit without being declared
+
+A script imports the unit. Nothing in `regen/units/core.calc.toml` says so, so a
+regeneration of the unit could break it unnoticed.
+
+```{python}
+(root / "scripts").mkdir()
+(root / "scripts" / "use_it.py").write_text("from samplepkg.core import calc\n")
+babregen("check")
+```
+
+A finding line is `{path}:{line}: {level} {id} {message}`. The fix is to declare the script as a
+consumer of the unit (`[[consumers]]` with `kind = "code"`) or to remove the import.
+
+:::
+
+```{python}
+with (root / "regen" / "units" / "core.calc.toml").open("a") as unit:
+    unit.write('\n[[consumers]]\nref = "scripts/use_it.py"\nkind = "code"\nnote = "demo"\n')
+babregen("check")
+```
+
+## A forbidden import
+
+::: {#exm-forbidden-import}
+
+## COMPILE02 and COMPILE04: the architecture is violated
+
+`regen/architecture.toml` allows `app` to import `core` and nothing else. A new module in
+`core` that imports `app` breaks the rule, and closes an import cycle as well.
+
+```{python}
+(root / "src" / "samplepkg" / "core" / "bad.py").write_text("from samplepkg.app import main\n")
+babregen("check")
+```
+
+:::
+
+## Warnings and `--strict`
+
+::: {#exm-strict}
+
+## COMPACT07: a consumer that no longer references the unit
+
+Warnings ask for attention. They fail the check only with `--strict`.
+
+```{python}
+(root / "src" / "samplepkg" / "core" / "bad.py").unlink()
+(root / "docs" / "guide.qmd").write_text("The guide no longer mentions the unit.\n")
+babregen("check")
+babregen("check", "--strict")
+```
+
+:::
+
+::: {.callout-tip}
+## Exit codes
+
+0 means no error (no finding at all with `--strict`), 1 means errors, 2 means that the
+spec itself is malformed: invalid TOML, a value outside a vocabulary or a missing
+`regen/architecture.toml`. See the [schema page](../schema.qmd#sec-codes) for every ID.
+:::
+
+```{python}
+(root / "regen" / "units" / "core.calc.toml").write_text("unit = [")
+babregen("check")
+```
+
+Next: [the deletion test](deletion-test.qmd).

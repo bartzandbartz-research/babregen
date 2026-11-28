@@ -1,0 +1,47 @@
+# judge.run_pytest { #babregen.judge.run_pytest }
+
+```python
+judge.run_pytest(worktree, tests, python, source_dir, timeout)
+```
+
+Run `tests` in `worktree` against its source directory.
+
+The environment is fixed: ``PYTHONPATH`` (the architecture's ``source_dir``), a
+fixed ``PATH``, ``PYTHONDONTWRITEBYTECODE``, ``PYTHONHASHSEED`` and
+``PYTEST_DISABLE_PLUGIN_AUTOLOAD`` (no plugin of the environment is loaded).
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                                                   | Description                                                | Default    |
+|------------|--------------------------------------------------------|------------------------------------------------------------|------------|
+| worktree   | [Path](`pathlib.Path`)                                 | Directory to run in.                                       | _required_ |
+| tests      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Test paths relative to `worktree`.                         | _required_ |
+| python     | [Path](`pathlib.Path`)                                 | Interpreter to run pytest with.                            | _required_ |
+| source_dir | [str](`str`)                                           | Directory (relative to `worktree`) that holds the package. | _required_ |
+| timeout    | [float](`float`)                                       | Seconds the run may take. There is no default.             | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                              | Description                                                                                                                                                                                                                                                            |
+|--------|-------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Tally](`babregen.judge.Tally`), [str](`str`)\] | tuple[Tally, str]: The counts and the combined output, which depends only on the run: the path of `worktree` is shown as ``<worktree>`` and the duration in pytest's summary as ``<time>``. With no `tests`, returns ``Tally(0, 0, 0)`` and ``"no tests declared\n"``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                                     | Description                             |
+|--------|--------------------------------------------------------------------------|-----------------------------------------|
+|        | [subprocess](`subprocess`).[TimeoutExpired](`subprocess.TimeoutExpired`) | If the run takes longer than `timeout`. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.judge import run_pytest
+
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "test_a.py").write_text("def test_a():\n    assert True\n")
+    print(run_pytest(Path(tmp), ["test_a.py"], Path(sys.executable), "src", 60)[0])
+```

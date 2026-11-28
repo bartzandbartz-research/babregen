@@ -1,0 +1,35 @@
+# mutation.generate_mutants { #babregen.mutation.generate_mutants }
+
+```python
+mutation.generate_mutants(source)
+```
+
+All mutants of a module, in source order.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description               | Default    |
+|--------|--------------|---------------------------|------------|
+| source | [str](`str`) | The module's source code. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                   | Description                                                                                                             |
+|--------|--------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[Mutant](`babregen.mutation.Mutant`)\] | list[Mutant]: One mutant per mutable node and operator. Mutations that leave the unparsed module unchanged are dropped. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                         | Description                 |
+|--------|------------------------------|-----------------------------|
+|        | [SyntaxError](`SyntaxError`) | If `source` does not parse. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.mutation import generate_mutants
+
+source = "def check(x):\n    if x < 0 and x != -1:\n        raise ValueError(x)\n"
+for m in generate_mutants(source):
+    print(m.id, m.line, m.operator, m.original, "->", m.mutated)
+```

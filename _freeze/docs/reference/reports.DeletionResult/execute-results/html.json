@@ -1,0 +1,12 @@
+{
+  "hash": "da7c2b4643369eb9bcc41113d6454f35",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: reports.DeletionResult\n---\n\n\n\n```python\nreports.DeletionResult(markdown, regenerable, gaps=())\n```\n\nThe outcome of the deletion test of one unit.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name        | Type                                                          | Description                                                                                                                                 |\n|-------------|---------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|\n| markdown    | [str](`str`)                                                  | The report, exactly what ``babregen deletion-test`` prints.                                                                                 |\n| regenerable | [bool](`bool`)                                                | True if the verdict is \"regenerable\": every intent item has an evaluation, every dependent is declared and the unit check reports no error. |\n| gaps        | [tuple](`tuple`)\\[[Finding](`babregen.checks.Finding`), ...\\] | The error findings of the unit check that stop the unit from being regenerable; empty exactly when `regenerable` is True.                   |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#367c4276 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import deletion_test, load_spec, make_sample_repo\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    result = deletion_test(spec, \"core.calc\")\n    print(result.regenerable, len(result.gaps))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue 0\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "reports.DeletionResult_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

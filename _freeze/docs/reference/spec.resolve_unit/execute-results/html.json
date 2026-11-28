@@ -1,0 +1,12 @@
+{
+  "hash": "cdfd537696bfd0efb5d594e6a238a37c",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.resolve_unit\n---\n\n\n\n```python\nspec.resolve_unit(spec, name)\n```\n\nFind a unit by its dotted name or by a unique suffix of it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description                                                                                                                 | Default    |\n|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                            | _required_ |\n| name   | [str](`str`)                           | Dotted module name (``\"samplepkg.core.calc\"``), or a suffix that identifies exactly one unit (``\"core.calc\"``, ``\"calc\"``). | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                         | Description        |\n|--------|------------------------------|--------------------|\n| Unit   | [Unit](`babregen.spec.Unit`) | The matching unit. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                   | Description                                 |\n|--------|----------------------------------------|---------------------------------------------|\n|        | [SpecError](`babregen.spec.SpecError`) | If `name` matches no unit or more than one. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ddd23336 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import SpecError, load_spec, make_sample_repo, resolve_unit\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print(resolve_unit(spec, \"core.calc\").name)\n    try:\n        resolve_unit(spec, \"nope\")\n    except SpecError as exc:\n        print(\"SpecError:\", exc)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nsamplepkg.core.calc\nSpecError: unknown unit 'nope'; known: ['samplepkg.core.calc']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.resolve_unit_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

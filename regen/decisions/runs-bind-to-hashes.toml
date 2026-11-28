@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "An archived run is bound to the hashes of the bundle and the module it judged, and the check reports a run that has aged"
+date = 2026-10-15
+status = "active"
+driver = """
+The report on spotforecast2-safe found that every archived rebuild which passed on its day \
+fails an evaluation added afterwards, so a verdict holds for the specification of its day \
+only. Fowler's ACM TechTalk of 2026-10-15 (slide 26, "evidence has a shelf life") and the \
+Phoenix prototype, which binds every evidence record to the artifact hash of the code it \
+was run against, make the same point. spotregen recorded the bundle hash of a run since \
+0.7.0 but nothing read it: a run could stay green in regen/runs/ for ever while the \
+records and the module moved on."""
+decision = """
+The drivers record module_sha256, the SHA-256 of the module they replace, next to \
+bundle_sha256 in the [inputs] table of run.toml. check_unit reads the newest run.toml \
+under regen/runs/ for the unit (by its started field) and reports PROV08, a warning, when \
+the recorded bundle hash differs from the current one, and PROV09 when the recorded module \
+hash does. Runs without a hash, aborted runs, canaries and units without runs stay silent, \
+so a repository without archived runs sees no change. A run.toml that does not parse is \
+PROV10, reported once, never skipped. The warnings are provenance findings of check, not \
+compaction candidates: an aged run is evidence that has expired, not sediment of the \
+record. checks gains the architecture edge to context, which builds the bundle \
+whose hash is compared. The decision protects this: an archived verdict that no longer \
+matches the current bundle or module is reported before a release and never cited silently."""
+approved_by = "Thomas Bartz-Beielstein, 2026-10-15"
+evidence = [
+    "file:src/babregen/checks.py",
+    "file:src/babregen/judge.py",
+    "file:docs/schema.qmd",
+    "file:tests/test_regen_eval_checks.py",
+]
+assumes = [
+    "runs are archived under regen/runs/ with a run.toml that names the unit and its start, as the drivers write them",
+    "the bundle of a unit changes its bytes only with a release that says so (intent item CTX-2, decision pilot-gaps-0.13); an old bundle_sha256 then differs from the current one and PROV08 reports it",
+]
+review_after = 2027-10-15
+
+[[alternatives]]
+option = "report the aged run as an error"
+rejected_because = "the evaluations and the records may be correct while the run is merely old; a warning asks for a new run or a review, an error would stop every release after any edit of a record"
+
+[[alternatives]]
+option = "a new family RUN of IDs instead of PROV08 to PROV10"
+rejected_because = "a run's verdict is provenance in Fowler's sense (what evaluations validated the component, on what evidence); three more PROV IDs need no new family and no new table in the consumers' documentation"
+
+[[alternatives]]
+option = "compare the hash of the evaluation files only, without building the bundle"
+rejected_because = "a changed intent item or decision changes what a rebuild must satisfy as much as a changed evaluation does; the bundle hash covers all of them and is what the runs already record"

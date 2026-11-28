@@ -1,0 +1,36 @@
+# spec.SpecError { #babregen.spec.SpecError }
+
+```python
+spec.SpecError(message, *, path=None, line=None)
+```
+
+A file under ``regen/`` is missing a field or holds a value outside its vocabulary.
+
+The message is the text the command line prints. `path` and `line` are the
+location of the error: the file, and the line when the error has one.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type   | Description                                                                                                                                |
+|--------|--------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| path   |        | The file the error is about, or None.                                                                                                      |
+| line   |        | The 1-based line of the error, or None. An unknown key carries the line of the key, a TOML syntax error its line on Python 3.14 and later. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import SpecError, load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    unit = root / "regen" / "units" / "core.calc.toml"
+    unit.write_text(unit.read_text().replace('"fast"', '"warp"'))
+    try:
+        load_spec(root)
+    except SpecError as exc:
+        print(str(exc).replace(tmp, "<tmp>"))
+        print(exc.path.name, exc.line)
+```

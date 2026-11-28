@@ -1,0 +1,29 @@
+# spec.RegenSpec { #babregen.spec.RegenSpec }
+
+```python
+spec.RegenSpec(root, architecture, units=dict(), decisions=dict())
+```
+
+Everything under ``regen/``: the architecture, the units and the decisions.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name         | Type                                                                 | Description                  |
+|--------------|----------------------------------------------------------------------|------------------------------|
+| root         | [Path](`pathlib.Path`)                                               | Repository root.             |
+| architecture | [Architecture](`babregen.spec.Architecture`)                         | The compilation target.      |
+| units        | [dict](`dict`)\[[str](`str`), [Unit](`babregen.spec.Unit`)\]         | Units by dotted module name. |
+| decisions    | [dict](`dict`)\[[str](`str`), [Decision](`babregen.spec.Decision`)\] | Decisions by id.             |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(sorted(spec.units), sorted(spec.decisions))
+```

@@ -1,0 +1,184 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Tests that the documentation names what the tree has.
+
+The table of the seven primitives in README.md and docs/schema.qmd is compared with the ID
+families of ``checks.CHECKS``; every command and option in a shell example is one that
+``cli.build_parser`` defines; every check ID the pages name exists; a removed command is
+named only where a page says that it is removed; and the first example of QUICKSTART.md
+gives the output that the page shows.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from babregen.checks import CHECKS
+from babregen.cli import build_parser
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGES = [
+    "README.md",
+    "QUICKSTART.md",
+    "CONTRIBUTING.md",
+    "RELEASING.md",
+    "index.qmd",
+    *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").glob("*.qmd")),
+    *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs/tutorials").glob("*.qmd")),
+]
+FAMILIES = ["INTENT", "COMPILE", "EVAL", "PROV", "PACE", "DELETE", "COMPACT"]
+SHELL_PAGES = [
+    "README.md",
+    "QUICKSTART.md",
+    "docs/drivers.qmd",
+]
+
+
+def text(page: str) -> str:
+    return (ROOT / page).read_text(encoding="utf-8")
+
+
+def subcommands() -> dict[str, argparse.ArgumentParser]:
+    for action in build_parser()._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            return dict(action.choices)
+    raise AssertionError("no subcommands")
+
+
+def table(page: str, header: str) -> list[list[str]]:
+    """The rows of the Markdown table whose header line starts with `header`."""
+    lines = text(page).splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(header))
+    rows = []
+    for line in lines[start + 2 :]:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip() for cell in line.strip().strip("|").split("|")])
+    return rows
+
+
+def id_range(family: str) -> str:
+    ids = [i for i, _, _ in CHECKS if re.fullmatch(rf"{family}\d\d", i)]
+    return f"`{ids[0]}`–`{ids[-1]}`"
+
+
+def test_the_primitive_tables_agree_with_each_other_and_with_the_checks():
+    readme = table("README.md", "| primitive |")
+    schema = table("docs/schema.qmd", "| primitive |")
+    assert readme == schema
+    assert [row[0] for row in readme] == [
+        "intent",
+        "compilation",
+        "evaluation",
+        "provenance",
+        "pace",
+        "deletion",
+        "compaction",
+    ]
+    assert [row[2] for row in readme] == [id_range(f) for f in FAMILIES]
+    # No ID of the table belongs to no row, and every family is a row.
+    families = {re.sub(r"\d+$", "", i) for i, _, _ in CHECKS}
+    assert families == set(FAMILIES)
+
+
+def test_every_command_of_the_primitive_table_exists():
+    commands = subcommands()
+    for row in table("README.md", "| primitive |"):
+        for name in re.findall(r"`([a-z-]+)`", row[3]):
+            assert name in commands, (row[0], name)
+
+
+def shell_lines(page: str) -> list[str]:
+    """The logical command lines that start with `babregen` in the bash blocks of a page."""
+    found = []
+    for block in re.findall(r"```bash\n(.*?)```", text(page), re.DOTALL):
+        joined = re.sub(r"\\\n\s*", " ", block)
+        for line in joined.splitlines():
+            line = line.strip()
+            if re.match(r"(uv run )?babregen\b", line):
+                found.append(re.sub(r"\s+#.*$", "", line))
+    return found
+
+
+@pytest.mark.parametrize("page", SHELL_PAGES)
+def test_every_babregen_command_and_option_in_a_shell_example_exists(page: str):
+    commands = subcommands()
+    lines = shell_lines(page)
+    assert lines
+    for line in lines:
+        tokens = line.replace("uv run ", "", 1).split()[1:]
+        while tokens and (tokens[0] in ("--root",) or tokens[0].startswith("-")):
+            tokens = tokens[2:] if tokens[0] == "--root" else tokens[1:]
+        if not tokens:  # `babregen --version`
+            assert "--version" in line, line
+            continue
+        name = tokens[0].rstrip(";")
+        assert name in commands, line
+        known = set(commands[name]._option_string_actions)
+        for option in re.findall(r"(?<![\w-])--[a-z][a-z0-9-]*", " ".join(tokens)):
+            assert option in known, (line, option)
+
+
+def test_every_check_id_a_page_names_exists():
+    known = {i for i, _, _ in CHECKS}
+    pattern = re.compile(rf"\b(?:{'|'.join(FAMILIES)})\d\d\b")
+    for page in PAGES:
+        for name in pattern.findall(text(page)):
+            assert name in known, (page, name)
+
+
+def test_a_removed_command_is_named_by_no_page():
+    removed = re.compile(r"babregen(?:-gui|\s+(?:status|claude|gui)\b)")
+    for page in PAGES:
+        assert not removed.search(text(page)), page
+
+
+def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "babregen", "--root", str(root), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_first_example_of_the_quickstart_gives_the_output_it_shows(tmp_path: Path):
+    page = text("QUICKSTART.md")
+    script = re.search(r"cat > /tmp/demo.py <<'EOF'\n(.*?)\nEOF", page, re.DOTALL)
+    assert script is not None
+    root = tmp_path / "babregen-demo"
+    demo = tmp_path / "demo.py"
+    demo.write_text(script.group(1).replace("/tmp/babregen-demo", str(root)))
+    subprocess.run([sys.executable, str(demo)], check=True, capture_output=True)
+    blocks = [
+        body
+        for language, body in re.findall(
+            r"^```(\w*)\n(.*?)^```$", page, re.DOTALL | re.MULTILINE
+        )
+        if not language
+    ]
+    planted = next(b for b in blocks if b.startswith("src/samplepkg/core/bad.py"))
+    done = run(root, "check")
+    assert (done.stdout, done.returncode) == (planted, 1)
+    # The fixes of step 3, as the page gives them.
+    (root / "src/samplepkg/core/bad.py").unlink()
+    with (root / "regen/units/core.calc.toml").open("a", encoding="utf-8") as record:
+        record.write(
+            '\n[[consumers]]\nref = "scripts/use_it.py"\nkind = "code"\n'
+            'note = "example script"\n'
+        )
+    (root / "docs/guide.qmd").write_text(
+        "# Guide\n\nUse `samplepkg.core.calc` to add numbers.\n", encoding="utf-8"
+    )
+    fixed = next(b for b in blocks if b.startswith("regen check: 1 units, 0 errors"))
+    done = run(root, "check")
+    assert done.stdout + f"exit {done.returncode}\n" == fixed
+    verdict = run(root, "deletion-test", "samplepkg.core.calc")
+    assert verdict.returncode == 0 and "Verdict: regenerable" in verdict.stdout

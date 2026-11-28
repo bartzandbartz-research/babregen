@@ -1,0 +1,39 @@
+# spec.load_spec { #babregen.spec.load_spec }
+
+```python
+spec.load_spec(root)
+```
+
+Read the whole ``regen/`` tree below `root`.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                            | Default    |
+|--------|----------------------------------------|--------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) \| [str](`str`) | Repository root (the directory that holds ``regen/``). | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name      | Type                                   | Description                        |
+|-----------|----------------------------------------|------------------------------------|
+| RegenSpec | [RegenSpec](`babregen.spec.RegenSpec`) | Architecture, units and decisions. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                     | Description                                                 |
+|--------|------------------------------------------|-------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`)   | If any file is malformed or holds a key outside the schema. |
+|        | [FileNotFoundError](`FileNotFoundError`) | If ``regen/architecture.toml`` does not exist.              |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(len(spec.units), "unit,", len(spec.decisions), "decision")
+```

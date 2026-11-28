@@ -1,0 +1,12 @@
+{
+  "hash": "1b85842175cf359a3c7648e31ecacb47",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: compact.compaction_report\n---\n\n\n\n```python\ncompact.compaction_report(spec)\n```\n\nThe sediment of the spec: what could be removed, merged or has to be re-examined.\n\nCompaction is a filter of the checks, not a second check: it returns exactly the\nfindings of `run_checks` whose ID starts with ``COMPACT``, in their order. They are an\nallowed subpackage or edge that nothing uses (``COMPACT01``, ``COMPACT02``), a known\ncycle that is gone (``COMPACT03``), a ``depends_on`` entry the module does not import\n(``COMPACT04``), an evaluation no intent item names (``COMPACT05``), an active\ndecision nobody cites (``COMPACT06``) and a consumer that no longer references its\nunit (``COMPACT07``).\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description      | Default    |\n|--------|----------------------------------------|------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                   | Description                                                           |\n|--------|--------------------------------------------------------|-----------------------------------------------------------------------|\n|        | [list](`list`)\\[[Finding](`babregen.checks.Finding`)\\] | list[Finding]: Warnings only. An empty list means nothing to compact. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ddba9b92 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import compaction_report, load_spec, make_sample_repo\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    print(compaction_report(load_spec(root)))\n    (root / \"src/samplepkg/app/main.py\").write_text(\"print(3)\\n\")\n    for finding in compaction_report(load_spec(root)):\n        print(finding.format())\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n[]\nregen/architecture.toml:12: warning COMPACT02 allowed edge app -> core is unused\nregen/units/core.calc.toml:16: warning COMPACT07 consumer src/samplepkg/app/main.py no longer references the unit\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "compact.compaction_report_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

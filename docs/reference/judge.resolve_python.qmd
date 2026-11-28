@@ -1,0 +1,39 @@
+# judge.resolve_python { #babregen.judge.resolve_python }
+
+```python
+judge.resolve_python(root, python)
+```
+
+The interpreter that scores candidates.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                           | Description                       | Default    |
+|--------|--------------------------------|-----------------------------------|------------|
+| root   | [Path](`pathlib.Path`)         | Repository root.                  | _required_ |
+| python | [Path](`pathlib.Path`) \| None | The ``--python`` option, or None. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                   | Description                                                                                                                                                                                                                                                                                                                                                                          |
+|--------|------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Path   | [Path](`pathlib.Path`) | The absolute path of `python` if given, else of ``<root>/.venv/bin/python`` if it exists, else of the interpreter running babregen. The path is made absolute with `os.path.abspath`, which does not follow symbolic links, so that the interpreter of a virtual environment keeps its environment. Scoring processes run in the worktree, where a relative path would not be found. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                             |
+|--------|------------------------------------------------------------|---------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the interpreter does not exist or is not executable. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.judge import resolve_python
+
+with TemporaryDirectory() as tmp:
+    print(resolve_python(Path(tmp), None) == Path(sys.executable))
+```

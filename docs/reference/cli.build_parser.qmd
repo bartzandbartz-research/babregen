@@ -1,0 +1,25 @@
+# cli.build_parser { #babregen.cli.build_parser }
+
+```python
+cli.build_parser()
+```
+
+Build the argument parser of the ``babregen`` command line.
+
+The parser is the single description of every command, option, default and help
+text, those of ``local`` included. Building it imports no driver.
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                               | Description                                                           |
+|--------|--------------------------------------------------------------------|-----------------------------------------------------------------------|
+|        | [argparse](`argparse`).[ArgumentParser](`argparse.ArgumentParser`) | argparse.ArgumentParser: The parser, with the command in ``command``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.cli import build_parser
+
+args = build_parser().parse_args(["--root", "demo", "check", "--strict"])
+print(args.command, args.strict, args.root)
+```

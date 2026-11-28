@@ -1,0 +1,29 @@
+# reports.DeletionResult { #babregen.reports.DeletionResult }
+
+```python
+reports.DeletionResult(markdown, regenerable, gaps=())
+```
+
+The outcome of the deletion test of one unit.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name        | Type                                                          | Description                                                                                                                                 |
+|-------------|---------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| markdown    | [str](`str`)                                                  | The report, exactly what ``babregen deletion-test`` prints.                                                                                 |
+| regenerable | [bool](`bool`)                                                | True if the verdict is "regenerable": every intent item has an evaluation, every dependent is declared and the unit check reports no error. |
+| gaps        | [tuple](`tuple`)\[[Finding](`babregen.checks.Finding`), ...\] | The error findings of the unit check that stop the unit from being regenerable; empty exactly when `regenerable` is True.                   |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import deletion_test, load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    result = deletion_test(spec, "core.calc")
+    print(result.regenerable, len(result.gaps))
+```

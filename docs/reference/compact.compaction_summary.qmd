@@ -1,0 +1,33 @@
+# compact.compaction_summary { #babregen.compact.compaction_summary }
+
+```python
+compact.compaction_summary(findings)
+```
+
+The summary line of ``babregen compact``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                           | Description                        | Default    |
+|----------|--------------------------------------------------------------------------------|------------------------------------|------------|
+| findings | [Sequence](`collections.abc.Sequence`)\[[Finding](`babregen.checks.Finding`)\] | The result of `compaction_report`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                      |
+|--------|--------------|----------------------------------|
+| str    | [str](`str`) | ``regen compact: N candidates``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import compaction_report, load_spec, make_sample_repo
+from babregen.compact import compaction_summary
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(compaction_summary(compaction_report(spec)))
+```

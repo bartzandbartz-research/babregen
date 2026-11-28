@@ -1,0 +1,12 @@
+{
+  "hash": "6be24b2eb46f34e0a6c38371eb2e1e40",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: mutation.score_toml\n---\n\n\n\n```python\nmutation.score_toml(report)\n```\n\nThe full result as TOML, one ``[[mutant]]`` table per mutant, for archiving.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                           | Description                     | Default    |\n|--------|------------------------------------------------|---------------------------------|------------|\n| report | [ScoreReport](`babregen.mutation.ScoreReport`) | The result of `mutation_score`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                                                                                                                                                                   |\n|--------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n| str    | [str](`str`) | TOML text with ``unit``, ``babregen_version``, ``base`` (the full SHA), ``dirty``, ``python``, ``pytest``, ``packages_sha256``, ``timeout_s``, ``evaluations``, ``baseline_passed``, ``planted``, ``killed`` and the mutants. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d6a19313 .cell execution_count=1}\n``` {.python .cell-code}\nimport tomllib\n\nfrom babregen.mutation import (\n    MutantResult, ScoreReport, generate_mutants, score_toml,\n)\n\nmutants = generate_mutants(\"X = 1\\n\")\nresults = (MutantResult(mutants[0], True, \"1 failed\"),)\nfacts = (\"0\" * 40, False, \"3.14.0\", \"9.0.0\", \"0\" * 64, 120.0)\nreport = ScoreReport(\"pkg.x\", (\"t.py\",), 1, results, *facts)\nprint(tomllib.loads(score_toml(report))[\"killed\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n1\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "mutation.score_toml_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

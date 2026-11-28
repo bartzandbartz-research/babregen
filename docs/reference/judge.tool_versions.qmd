@@ -1,0 +1,46 @@
+# judge.tool_versions { #babregen.judge.tool_versions }
+
+```python
+judge.tool_versions(python, source_dir, timeout)
+```
+
+The Python and pytest versions and the installed distributions of the scorer.
+
+The probe runs in the scoring environment in a neutral temporary directory, not in
+the caller's (``python -c`` puts the working directory first on ``sys.path``). The
+third value is the SHA-256 of the sorted lines ``name==version`` of every
+distribution the interpreter finds (the name in lower case, each run of ``-``,
+``_`` and ``.`` as one ``-``), joined by newlines. A virtual environment is mutable;
+this is what shows that two runs scored in the same one.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                   | Description                                           | Default    |
+|------------|------------------------|-------------------------------------------------------|------------|
+| python     | [Path](`pathlib.Path`) | The interpreter that scores.                          | _required_ |
+| source_dir | [str](`str`)           | Directory that holds the package, for ``PYTHONPATH``. | _required_ |
+| timeout    | [float](`float`)       | Seconds the probe may take.                           | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                         | Description                                                                |
+|--------|--------------------------------------------------------------|----------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), [str](`str`), [str](`str`)\] | tuple[str, str, str]: ``(python version, pytest version, packages hash)``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                     | Description                                                                                                                                                                                                     |
+|--------|----------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`) | If the probe cannot be run, fails (pytest is not installed), times out or prints something else. There is no ``"unknown"``: a verdict from an environment nobody can name would be a verdict about the machine. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from pathlib import Path
+
+from babregen.judge import tool_versions
+
+python, pytest_version, packages = tool_versions(Path(sys.executable), "src", 60)
+print(python == sys.version.split()[0], len(packages))
+```

@@ -1,0 +1,39 @@
+# measures.unit_measures { #babregen.measures.unit_measures }
+
+```python
+measures.unit_measures(spec, name)
+```
+
+Measure the intent coverage and the specification size of one unit.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                         | Description                                                                                  | Default    |
+|--------|----------------------------------------------|----------------------------------------------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)       | The loaded spec.                                                                             | _required_ |
+| name   | [str](`str`) \| [Unit](`babregen.spec.Unit`) | The unit, as a dotted module name, its unique suffix (``"core.calc"``) or a `babregen.Unit`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name         | Type                                             | Description                                                                                                           |
+|--------------|--------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| UnitMeasures | [UnitMeasures](`babregen.measures.UnitMeasures`) | The counts. Files that do not exist count zero lines; the check reports them (``COMPILE05``, ``EVAL01``, ``PROV01``). |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                 |
+|--------|----------------------------------------|---------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If `name` matches no unit or more than one. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, unit_measures
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(unit_measures(spec, "core.calc"))
+```

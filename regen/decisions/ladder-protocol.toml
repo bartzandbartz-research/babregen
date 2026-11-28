@@ -1,0 +1,124 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Sizes behind the budgets of clause (6), measured with `babregen context UNIT | wc -c`
+# after the decision records of the new units were written; tokens are bytes / 4.0.
+#   unit       bundle bytes  bundle tokens  module tokens
+#   _tools         13,953          3,500            800
+#   reports        23,677          5,900          1,200
+#   measures       27,568          6,900          2,600
+#   context        83,859         21,000          4,000
+# The largest repair prompt (context: bundle, previous module, 12,000 characters of
+# failures) plus the reply budget of 32,768 fits the context length of 131,072.
+
+title ="The ladder study on spotregen 0.15 starts with the boring units and follows a protocol fixed in the release tag"
+date = 2026-11-26
+status = "active"
+driver = """
+The study on 0.13.1 (rerun-protocol) started where regeneration scares most and ended with \
+0 of 39 runs accepted, a floor effect: the units of 419 to 1,590 lines were far from \
+acceptance, so the question whether the records suffice stayed open. Two exploratory \
+follow-up generators gave 0 of 26 (regen/runs/followup/). The repair loop of the driver was \
+fixed in 0.14.0 (spotregen ADR 0004). For the adoption in a repository, Fowler (ACM TechTalk, slide 44) \
+advises the opposite order: start with the boring component, add characterisation tests that \
+pin its current behaviour, and record provenance by hand. The 129 mutant verdicts of the \
+earlier study were all accepted as proposed, so the human gate could not tell a careful \
+review from automation bias. This record fixes the units, the generator, the options, the \
+gate and the analysis before the runs."""
+decision = """
+(1) Freeze. The freeze is the pushed tag of the release that first contains this record. \
+From the freeze until the last run has ended no commit touches src/, tests/, pyproject.toml \
+or regen/ outside regen/runs/. Every run records the commit of the tag as its base. \
+(2) Units, a ladder from boring to scary: babregen._tools, babregen.reports and \
+babregen.measures, chosen as boring by criteria fixed before the candidates (few package \
+dependencies, no side effects, a small public contract, few consumers, module and bundle fit \
+one reply), and babregen.context, the smallest unit of the earlier study, as a bridge to it. \
+The durable evaluations of the three new units are characterisation tests that pin the \
+behaviour of the module at the tag. Their decision records were written by hand by the \
+maintainer. No file is passed with --allow: a generator sees the bundle and nothing else. \
+(3) Controls, before any model run and per unit, with `babregen score UNIT FILE --base TAG`: \
+the module as it is at the tag must be accepted (positive control); a module that holds only \
+its docstring must be rejected (negative control). If a control fails, no model run starts. \
+(4) Mutation analysis, finished before the first model run. `babregen mutate UNIT --out \
+FILE` on each unit at the tag. Every surviving mutant gets one verdict: gap, output or \
+equivalent, as in rerun-protocol. A drafting agent in Claude Code proposes the verdicts; it \
+generates no rebuild. The maintainer decides each verdict in two steps: first blind, from \
+the mutant without the proposal, then with the proposal. About one proposal in ten is a \
+seeded wrong proposal with a known verdict; the key is sealed before the session by its \
+SHA-256 in the run archive and revealed after it. Every rating is logged with its time \
+stamp when it is given. The two co-authors rate the survivors again without seeing the \
+first verdicts; raw agreement and Cohen's kappa are reported. Gaps are reported, not closed. \
+(5) Generator, a local model served by LM Studio on localhost: (e) Qwen3.5-122B-A10B, \
+--template chatml --reasoning off, with the --model-sha256 listed under assumes, loaded with \
+one concurrent prediction. The letter continues those of rerun-protocol and the follow-up \
+runs, where the same weights ran as generator e. \
+(6) Options, the same for every unit: --context-length 131072, --max-tokens 32768, \
+--attempts 3, --temperature 0.7, --top-p 0.8, --top-k 20, --session-timeout 5400, \
+--score-timeout 120, --protocol ladder-protocol and the other options at their defaults. \
+They are not changed after the freeze. \
+(7) Runs. Seeds 1, 2 and 3 for each unit, 12 runs. In addition seed 1 of babregen.context \
+is run a second time, to state whether a seed fixes the reply on this server. \
+(8) Canary. Before the first run, `babregen local UNIT --canary` is run once and archived. \
+If the canary shows an action outside its session, no run starts. \
+(9) Outcome. As clause (9) of rerun-protocol: accept/1 decides; the abort classes network, \
+timeout, http_<code>, bad_json, context and interrupted are repeated with the same seed; at \
+most three tries per cell, at most two of them timeouts; internal, egress and model_mismatch \
+stop the runs and the cause is reported. \
+(10) Reproduction. After the last run `babregen score` is run on every archived final \
+candidate at the tag; every recorded verdict must be reproduced. \
+(11) Failure analysis. As clause (11) of rerun-protocol, with the same five categories, \
+coded by two authors independently; agreement is reported. \
+(12) Human decisions. For every intent item and characterisation test that the drafting \
+agent proposed for the new units, and for every mutant verdict, a log holds the proposal, \
+the decision, whether it was changed, and the time stamps of the decision. For each \
+decision record written by hand the log holds its start and end time. The log lies in the \
+run archive. \
+(13) Analysis. Descriptive only: accepted runs per unit as counts, evaluations passed per \
+attempt, tokens, seconds, the categories of (11) as counts, and for the gate the agreement \
+of blind and final ratings and the share of seeded wrong proposals that the maintainer \
+rejected. No significance test, no pooling across units, no claim beyond this case. \
+(14) Archive. The output of every call of the driver is written to a log file. Every run is \
+started with --out regen/runs/ladder/NAME. NAME is <unit>-e-seed<n>-try<k> for a run of (7), \
+with k counting the tries of the cell from 1, context-e-seed1-again-try<k> for the second \
+run, and canary-e for the canary; the unit _tools is written tools in names. Every run \
+directory is kept and committed with the logs, the controls, the mutation reports, the gate \
+log, the two codings and the log of (12) in one commit after the last run."""
+approved_by = "Thomas Bartz-Beielstein, 2026-11-26 20:01"
+evidence = [
+    "file:regen/decisions/rerun-protocol.toml",
+    "file:regen/decisions/one-acceptance-rule.toml",
+    "file:regen/decisions/runs-bind-to-hashes.toml",
+    "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/runs/followup/README.md",
+    "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/docs/adr/0004-repair-loop.md",
+    "file:src/babregen/judge.py",
+    "file:src/babregen/drivers/local.py",
+    "file:src/babregen/mutation.py",
+]
+assumes = [
+    "the model folder of Qwen3.5-122B-A10B, named by the SHA-256 of its manifest as docs/drivers.qmd defines it: d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39 (the value of the follow-up runs; to be recomputed on the run machine before the freeze)",
+    "machine: all runs on one Apple M2 Ultra with 192 GB (maans14); driver and LM Studio run on the same machine, on a clone of the tag; the machine is recorded with --host",
+    "LM Studio loads the model with a context length of 131072 tokens and one concurrent prediction, and stops rather than truncates when a prompt does not fit",
+    "git and lsof are installed and the working tree is clean at the tag",
+    "three runs per unit show large differences only; nothing smaller is claimed",
+]
+review_after = 2027-05-26
+
+[[alternatives]]
+option = "start again with the units of the earlier study"
+rejected_because = "they gave a floor effect; the ladder keeps one of them as a bridge and adds units that one reply can hold"
+
+[[alternatives]]
+option = "several generators, as in rerun-protocol"
+rejected_because = "the earlier study and the follow-up runs showed no generator near acceptance; one generator, the strongest local one tested, keeps the cells few and the units the only factor"
+
+[[alternatives]]
+option = "babregen.compact as a boring unit"
+rejected_because = "it holds two one-line functions over checks; a rebuild would say little about whether records suffice. It is the fallback if a chosen unit fails its controls"
+
+[[alternatives]]
+option = "the maintainer rates with the proposal in view, as in the earlier study"
+rejected_because = "129 of 129 verdicts were accepted as proposed, so the gate could not be told from automation bias; the blind first rating and the seeded proposals make it measurable"
+
+[[alternatives]]
+option = "close the gaps that the mutation analysis finds before the runs"
+rejected_because = "the tag would move and the evaluations would be tuned after the freeze; the gaps are a result"

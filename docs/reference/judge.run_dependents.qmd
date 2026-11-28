@@ -1,0 +1,47 @@
+# judge.run_dependents { #babregen.judge.run_dependents }
+
+```python
+judge.run_dependents(worktree, unit, python, original, source_dir, timeout)
+```
+
+Run the unit's dependents against the module in `worktree`.
+
+Two kinds of dependents run, each in a fresh interpreter with the environment of
+`run_pytest`: every declared consumer of kind ``code`` below `source_dir` is
+imported, and every live docstring example of the unit's public names in the
+*original* module is executed, so the documentation is checked against the
+replacement.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                         | Description                                                                                               | Default    |
+|------------|------------------------------|-----------------------------------------------------------------------------------------------------------|------------|
+| worktree   | [Path](`pathlib.Path`)       | Directory to run in; the candidate is already in place.                                                   | _required_ |
+| unit       | [Unit](`babregen.spec.Unit`) | The unit.                                                                                                 | _required_ |
+| python     | [Path](`pathlib.Path`)       | Interpreter to run with.                                                                                  | _required_ |
+| original   | [str](`str`)                 | Text of the original module at the base commit.                                                           | _required_ |
+| source_dir | [str](`str`)                 | Directory (relative to `worktree`) that holds the package.                                                | _required_ |
+| timeout    | [float](`float`)             | Seconds each dependent may take; one that exceeds it is killed and counts as failed. There is no default. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                              | Description                                                                                                                                                                             |
+|--------|-------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Tally](`babregen.judge.Tally`), [str](`str`)\] | tuple[Tally, str]: Passed and failed dependents (``errors`` is always 0) and a log with one ``PASS``/``FAIL`` line per dependent, followed by the end of the error output of a failure. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.judge import run_dependents
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    unit = load_spec(root).units["samplepkg.core.calc"]
+    original = (root / unit.path).read_text()
+    print(run_dependents(root, unit, Path(sys.executable), original, "src", 60)[0])
+```

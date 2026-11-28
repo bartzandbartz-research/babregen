@@ -1,0 +1,12 @@
+{
+  "hash": "31841b81b3a3d9a4592c6b72151d5aad",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.load_spec\n---\n\n\n\n```python\nspec.load_spec(root)\n```\n\nRead the whole ``regen/`` tree below `root`.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description                                            | Default    |\n|--------|----------------------------------------|--------------------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`) \\| [str](`str`) | Repository root (the directory that holds ``regen/``). | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name      | Type                                   | Description                        |\n|-----------|----------------------------------------|------------------------------------|\n| RegenSpec | [RegenSpec](`babregen.spec.RegenSpec`) | Architecture, units and decisions. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                     | Description                                                 |\n|--------|------------------------------------------|-------------------------------------------------------------|\n|        | [SpecError](`babregen.spec.SpecError`)   | If any file is malformed or holds a key outside the schema. |\n|        | [FileNotFoundError](`FileNotFoundError`) | If ``regen/architecture.toml`` does not exist.              |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#518a85e1 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print(len(spec.units), \"unit,\", len(spec.decisions), \"decision\")\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n1 unit, 1 decision\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.load_spec_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

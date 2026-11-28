@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Provenance of the unit babregen.measures, written BY HAND by the maintainer (gate G2 of
+# regen/decisions/ladder-protocol.toml). No agent drafts driver or decision. Replace both
+# texts below: driver = where the module came from and which incidents shaped it; decision
+# = why it looks as it does and what must not change. Then set date and approved_by.
+
+title = "Provenance of babregen.measures"
+date = 2026-11-26
+status = "active"
+driver = """
+Developed during the babregen implementation."""
+decision = """
+Measure should not change."""
+approved_by = "Thomas Bartz-Beielstein, 2026-11-26"
+evidence = ["file:src/babregen/measures.py"]

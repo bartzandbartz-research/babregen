@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "An intent item has Fowler's three parts: scope, invariant, reason; the field kind is removed"
+date = 2026-10-01
+status = "active"
+driver = """
+Fowler, Regenerative Software, ch. 3, gives intent three parts: scope, invariant and reason. \
+spotregen called the second part `statement` and added a field `kind` whose values included \
+`invariant`, so the report on spotforecast2-safe used "invariant" in two meanings. Fowler has \
+no classification of intent items, no check read `kind`, and the pilot records classified \
+the same property (inputs are not mutated) as invariant in one unit and nonfunctional in \
+two others."""
+decision = """
+The intent field `statement` is renamed to `invariant`, and the field `kind` is removed. \
+Both old fields are rejected with exit code 2 as unknown keys; since 0.13 no key gets a \
+migration hint. The context bundle prints `- invariant:` for intent items; a decision record \
+has no invariant key and prints `- decision:`. The deletion report heads its table `consumer`. Released as spotregen 0.2.0, a breaking change. The decision protects this: the record \
+schema uses Fowler's term for each part of an intent item and has no field without a check \
+or a reader."""
+approved_by = "Thomas Bartz-Beielstein, 2026-10-01"
+evidence = ["file:src/babregen/spec.py", "file:docs/schema.qmd", "file:tests/test_spec.py"]
+assumes = [
+    "the three repositories with regen/ trees (spotregen, spotforecast2-safe, macl2l) migrate in the same release cycle",
+    "archived runs keep their bundles, which are valid at their recorded base",
+]
+review_after = 2027-10-01
+
+[[alternatives]]
+option = "keep `statement` and explain the difference to Fowler in the report"
+rejected_because = "the records would keep a term the source does not use"
+
+[[alternatives]]
+option = "keep `kind` without the value `invariant`"
+rejected_because = "Fowler has no such classification, no check reads it, and the pilot applied it inconsistently"
+
+[[alternatives]]
+option = "read `statement` as an alias for one more version"
+rejected_because = "three repositories migrate at once; an alias would be code to remove later"

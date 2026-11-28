@@ -1,0 +1,12 @@
+{
+  "hash": "93f59133eb8c669c70d6ddde9004a526",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.Tally\n---\n\n\n\n```python\njudge.Tally(passed, failed, errors)\n```\n\nCounts of one pytest run, or of the dependents of a unit.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type         | Description                                                                                     |\n|--------|--------------|-------------------------------------------------------------------------------------------------|\n| passed | [int](`int`) | Tests (or dependents) that passed.                                                              |\n| failed | [int](`int`) | Tests (or dependents) that failed.                                                              |\n| errors | [int](`int`) | Errors outside a test: a collection error, a fixture error, a timeout. Always 0 for dependents. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#aaedee74 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.judge import Tally\n\nprint(Tally(passed=3, failed=0, errors=0))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTally(passed=3, failed=0, errors=0)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.Tally_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

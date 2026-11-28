@@ -1,0 +1,129 @@
+# Function reference {.doc .doc-index}
+
+## Reading the spec
+
+Parse the `regen/` tree of a repository into frozen dataclasses.
+
+
+| | |
+| --- | --- |
+| [spec.load_spec](spec.load_spec.qmd#babregen.spec.load_spec) | Read the whole ``regen/`` tree below `root`. |
+| [spec.load_architecture](spec.load_architecture.qmd#babregen.spec.load_architecture) | Read ``regen/architecture.toml``. |
+| [spec.load_unit](spec.load_unit.qmd#babregen.spec.load_unit) | Read one ``regen/units/<stem>.toml`` file. |
+| [spec.load_decision](spec.load_decision.qmd#babregen.spec.load_decision) | Read one ``regen/decisions/<id>.toml`` provenance record. |
+| [spec.find_repo_root](spec.find_repo_root.qmd#babregen.spec.find_repo_root) | Walk up from `start` to the first directory that holds ``regen/architecture.toml``. |
+| [spec.resolve_unit](spec.resolve_unit.qmd#babregen.spec.resolve_unit) | Find a unit by its dotted name or by a unique suffix of it. |
+| [spec.RegenSpec](spec.RegenSpec.qmd#babregen.spec.RegenSpec) | Everything under ``regen/``: the architecture, the units and the decisions. |
+| [spec.Architecture](spec.Architecture.qmd#babregen.spec.Architecture) | The compilation target every regenerated module must fit into. |
+| [spec.Unit](spec.Unit.qmd#babregen.spec.Unit) | A regenerable unit: one module plus the knowledge needed to rebuild it. |
+| [spec.IntentItem](spec.IntentItem.qmd#babregen.spec.IntentItem) | One intent item of a unit, in the three parts of Fowler, *Regenerative Software*, ch. 3. |
+| [spec.Consumer](spec.Consumer.qmd#babregen.spec.Consumer) | Something that depends on a unit and would notice its deletion. |
+| [spec.Decision](spec.Decision.qmd#babregen.spec.Decision) | A provenance record: why the system has a particular shape. |
+| [spec.Alternative](spec.Alternative.qmd#babregen.spec.Alternative) | A rejected option of a decision, kept because negative knowledge is the most fragile. |
+| [spec.SpecError](spec.SpecError.qmd#babregen.spec.SpecError) | A file under ``regen/`` is missing a field or holds a value outside its vocabulary. |
+| [spec.locate](spec.locate.qmd#babregen.spec.locate) | Find the line of a TOML key such as ``id = "C-1"``, or of a table header, in a file. |
+
+## Checks
+
+The static check: architecture, units and decisions against the source tree.
+
+
+| | |
+| --- | --- |
+| [checks.run_checks](checks.run_checks.qmd#babregen.checks.run_checks) | Run every check: architecture, all units, all decisions, all archived runs. |
+| [checks.check_architecture](checks.check_architecture.qmd#babregen.checks.check_architecture) | Check every package import under the source directory against the allowed dependencies. |
+| [checks.check_unit](checks.check_unit.qmd#babregen.checks.check_unit) | Check one unit against its implementation, its evaluations and its consumers. |
+| [checks.check_decisions](checks.check_decisions.qmd#babregen.checks.check_decisions) | Check every provenance record: evidence resolves, review dates, orphans. |
+| [checks.Finding](checks.Finding.qmd#babregen.checks.Finding) | One result of a check. |
+| [checks.exit_code](checks.exit_code.qmd#babregen.checks.exit_code) | The exit code of ``babregen check`` for a list of findings. |
+| [checks.summary_line](checks.summary_line.qmd#babregen.checks.summary_line) | The last line of ``babregen check``: units, errors and warnings. |
+| [scan.find_importers](scan.find_importers.qmd#babregen.scan.find_importers) | Every file below `root` that depends on the module `unit`. |
+
+## Reports and drafts
+
+Markdown reports, the regeneration bundle, compaction candidates and unit drafts.
+
+
+| | |
+| --- | --- |
+| [reports.deletion_test](reports.deletion_test.qmd#babregen.reports.deletion_test) | Fowler's deletion test for one unit: the report and the verdict. |
+| [reports.DeletionResult](reports.DeletionResult.qmd#babregen.reports.DeletionResult) | The outcome of the deletion test of one unit. |
+| [context.public_contract](context.public_contract.qmd#babregen.context.public_contract) | The public contract of a unit: module docstring, signatures and docstrings, no bodies. |
+| [context.build_context](context.build_context.qmd#babregen.context.build_context) | The regeneration bundle of one unit, as Markdown. |
+| [compact.compaction_report](compact.compaction_report.qmd#babregen.compact.compaction_report) | The sediment of the spec: what could be removed, merged or has to be re-examined. |
+| [compact.compaction_summary](compact.compaction_summary.qmd#babregen.compact.compaction_summary) | The summary line of ``babregen compact``. |
+| [scaffold.scaffold_unit](scaffold.scaffold_unit.qmd#babregen.scaffold.scaffold_unit) | Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet. |
+| [scaffold.write_unit](scaffold.write_unit.qmd#babregen.scaffold.write_unit) | Write the draft of `scaffold_unit` to disk, reload it and check it. |
+
+## Measures
+
+Intent coverage and specification size (read from the files), and the mutation
+score (planted mutants; runs the evaluations, never part of `make guard`).
+
+
+| | |
+| --- | --- |
+| [measures.unit_measures](measures.unit_measures.qmd#babregen.measures.unit_measures) | Measure the intent coverage and the specification size of one unit. |
+| [measures.measures_table](measures.measures_table.qmd#babregen.measures.measures_table) | Pace, intent coverage and specification size of every unit, as a Markdown table. |
+| [measures.measure_units](measures.measure_units.qmd#babregen.measures.measure_units) | The measures of every unit, the rows of ``babregen measures``. |
+| [measures.UnitMeasures](measures.UnitMeasures.qmd#babregen.measures.UnitMeasures) | The pace, the coverage and the size of the specification of one unit. |
+| [mutation.mutation_score](mutation.mutation_score.qmd#babregen.mutation.mutation_score) | Run the unit's evaluations against every mutant of its module. |
+| [mutation.generate_mutants](mutation.generate_mutants.qmd#babregen.mutation.generate_mutants) | All mutants of a module, in source order. |
+| [mutation.score_markdown](mutation.score_markdown.qmd#babregen.mutation.score_markdown) | The surviving mutants and the mutation score, as Markdown. |
+| [mutation.score_toml](mutation.score_toml.qmd#babregen.mutation.score_toml) | The full result as TOML, one ``[[mutant]]`` table per mutant, for archiving. |
+| [mutation.ScoreReport](mutation.ScoreReport.qmd#babregen.mutation.ScoreReport) | Mutation score of one unit. |
+| [mutation.MutantResult](mutation.MutantResult.qmd#babregen.mutation.MutantResult) | The outcome of running the evaluations against one mutant. |
+| [mutation.Mutant](mutation.Mutant.qmd#babregen.mutation.Mutant) | One planted change of a module. |
+
+## Judge
+
+Judge a candidate module by the acceptance rule `accept/1` and record the run
+(`babregen score`; calls no model).
+
+
+| | |
+| --- | --- |
+| [judge.score](judge.score.qmd#babregen.judge.score) | Judge a candidate module for `unit` against a base commit (``babregen score``). |
+| [judge.accept](judge.accept.qmd#babregen.judge.accept) | The acceptance rule ``accept/1``. |
+| [judge.Tally](judge.Tally.qmd#babregen.judge.Tally) | Counts of one pytest run, or of the dependents of a unit. |
+| [judge.evaluate](judge.evaluate.qmd#babregen.judge.evaluate) | Run `tests` like `run_pytest`, counting a timeout as one error. |
+| [judge.run_pytest](judge.run_pytest.qmd#babregen.judge.run_pytest) | Run `tests` in `worktree` against its source directory. |
+| [judge.run_dependents](judge.run_dependents.qmd#babregen.judge.run_dependents) | Run the unit's dependents against the module in `worktree`. |
+| [judge.scratch_worktree](judge.scratch_worktree.qmd#babregen.judge.scratch_worktree) | A detached worktree of `rev` in which the unit's module is deleted or replaced. |
+| [judge.base_commit](judge.base_commit.qmd#babregen.judge.base_commit) | The full SHA of ``HEAD``, if the working tree is clean. |
+| [judge.head_state](judge.head_state.qmd#babregen.judge.head_state) | The full SHA of ``HEAD`` and whether the working tree differs from it. |
+| [judge.base_inputs](judge.base_inputs.qmd#babregen.judge.base_inputs) | Read a unit, its bundle and its module from `commit`, not from the working tree. |
+| [judge.BaseInputs](judge.BaseInputs.qmd#babregen.judge.BaseInputs) | What the repository recorded about a unit at a commit. |
+| [judge.tool_versions](judge.tool_versions.qmd#babregen.judge.tool_versions) | The Python and pytest versions and the installed distributions of the scorer. |
+| [judge.run_keys](judge.run_keys.qmd#babregen.judge.run_keys) | The keys that a ``run.toml`` of `protocol` has when the `conditions` hold. |
+| [judge.final_table](judge.final_table.qmd#babregen.judge.final_table) | The ``[final]`` table of a ``run.toml``. |
+| [judge.resolve_python](judge.resolve_python.qmd#babregen.judge.resolve_python) | The interpreter that scores candidates. |
+| [judge.sha256](judge.sha256.qmd#babregen.judge.sha256) | Hex SHA-256 of a file. |
+| [judge.utc_now](judge.utc_now.qmd#babregen.judge.utc_now) | The current UTC time as ``YYYY-MM-DDTHH:MM:SSZ``. |
+| [judge.write_run_toml](judge.write_run_toml.qmd#babregen.judge.write_run_toml) | Write ``run.toml`` into `out` and return its text. |
+
+## Sample repository
+
+A minimal consistent repository for tests, examples and tutorials.
+
+
+| | |
+| --- | --- |
+| [sample.make_sample_repo](sample.make_sample_repo.qmd#babregen.sample.make_sample_repo) | Write a minimal, consistent repository below `root`. |
+
+## Command line
+
+| | |
+| --- | --- |
+| [cli.main](cli.main.qmd#babregen.cli.main) | Run the ``babregen`` command line. |
+| [cli.build_parser](cli.build_parser.qmd#babregen.cli.build_parser) | Build the argument parser of the ``babregen`` command line. |
+| [cli.USER_ERRORS](cli.USER_ERRORS.qmd#babregen.cli.USER_ERRORS) | Exceptions that report a problem of the input, not of the tool: `main` prints them |
+
+## Drivers
+
+Regeneration with a local model. Non-deterministic: never part of `make guard`.
+
+
+| | |
+| --- | --- |
+| [drivers.local](drivers.local.qmd#babregen.drivers.local) | Regeneration with a local model in short sessions (``babregen local``). |

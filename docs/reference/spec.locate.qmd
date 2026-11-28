@@ -1,0 +1,49 @@
+# spec.locate { #babregen.spec.locate }
+
+```python
+spec.locate(path, key, value=None, top_level=False)
+```
+
+Find the line of a TOML key such as ``id = "C-1"``, or of a table header, in a file.
+
+``tomllib`` keeps no positions, so this is a line-oriented text search. It looks for
+a line that holds the key, an equals sign and the quoted value, for example
+``module = "core"``. The key may be bare or quoted. Without `value` any line with
+the key matches, and so does the header ``[key]`` or ``[[key]]`` of a table of that
+name. A key that appears on several lines is ambiguous, so the search
+then returns None rather than a possibly wrong line. With `top_level` only the lines
+before the first table header (``[x]`` or ``[[x]]``) are searched, so a unit-level key
+such as ``evaluations`` is not confused with the same key of an ``[[intent]]`` item.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                                                      | Default    |
+|-----------|----------------------------------------|------------------------------------------------------------------|------------|
+| path      | [Path](`pathlib.Path`) \| [str](`str`) | The TOML file.                                                   | _required_ |
+| key       | [str](`str`)                           | The key, for example ``"id"`` or ``"summary"``, or a table name. | _required_ |
+| value     | [str](`str`) \| None                   | The string value, without quotes. None matches the key alone.    | `None`     |
+| top_level | [bool](`bool`)                         | Search only the part of the file before the first table header.  | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                 | Description                                                                                                        |
+|--------|----------------------|--------------------------------------------------------------------------------------------------------------------|
+|        | [int](`int`) \| None | int \| None: The 1-based line number, or None if the file cannot be read, the line is missing or it is not unique. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.spec import locate
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    unit = root / "regen" / "units" / "core.calc.toml"
+    print(locate(unit, "summary", "Adds numbers."))
+    print(locate(unit, "summary", "No such summary."))
+    print(locate(unit, "evaluations"), locate(unit, "evaluations", top_level=True))
+    print(locate(unit, "consumers"))
+```

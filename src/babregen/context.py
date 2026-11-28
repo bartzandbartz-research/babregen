@@ -1,0 +1,419 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The regeneration bundle of one unit: everything a generator needs, no bodies.
+
+The bundle is deterministic Markdown. Archived runs record its SHA-256 as
+``bundle_sha256``, so its bytes are a stability contract.
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+from collections import Counter
+from collections.abc import Collection
+from pathlib import Path
+
+from babregen.scan import is_literal, public_names
+from babregen.spec import (
+    PACES,
+    Decision,
+    RegenSpec,
+    SpecError,
+    module_path,
+    resolve_unit,
+)
+
+__all__ = ["build_context", "public_contract"]
+
+
+_ELLIPSIS = ast.Constant(Ellipsis)
+
+
+def _parse(spec: RegenSpec, rel: str) -> ast.Module:
+    """The syntax tree of a file of the repository.
+
+    Raises:
+        SyntaxError: If the file does not parse; the message is ``<file>:<line>: <reason>``.
+    """
+    path = spec.root / rel
+    try:
+        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except SyntaxError as exc:
+        raise SyntaxError(f"{rel}:{exc.lineno}: {exc.msg}") from None
+    except UnicodeDecodeError as exc:
+        raise SyntaxError(f"{rel}: not valid UTF-8 ({exc.reason})") from None
+
+
+def _is_docstring(node: ast.stmt) -> bool:
+    return (
+        isinstance(node, ast.Expr)
+        and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str)
+    )
+
+
+def _without_value(node: ast.Assign | ast.AnnAssign) -> ast.stmt | None:
+    """The assignment with its value replaced by ``...``, or None for a target that is no name.
+
+    The targets and the annotation are the contract; the value is implementation, and
+    so is a target such as ``registry[key]`` or ``self.x``, which holds an expression.
+    """
+    if isinstance(node, ast.Assign):
+        if not all(isinstance(t, ast.Name) for t in node.targets):
+            return None
+        return ast.copy_location(ast.Assign(node.targets, _ELLIPSIS), node)
+    if not isinstance(node.target, ast.Name):
+        return None
+    value = None if node.value is None else _ELLIPSIS
+    return ast.copy_location(
+        ast.AnnAssign(node.target, node.annotation, value, node.simple), node
+    )
+
+
+def _contract_stub(node: ast.AST) -> ast.AST:
+    """Copy of a def or class with every body reduced to its docstring and ``...``.
+
+    In a class, an assignment to plain names keeps its targets and annotation and its
+    value becomes ``...``: an expression survives in the stub only in the signature
+    (parameters, annotations, defaults, decorators, bases) and in docstrings.
+    """
+    node = copy.deepcopy(node)
+
+    def strip(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        doc = ast.get_docstring(fn, clean=False)
+        body: list[ast.stmt] = [ast.Expr(ast.Constant(doc))] if doc else []
+        fn.body = body + [ast.Expr(_ELLIPSIS)]
+
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        strip(node)
+    elif isinstance(node, ast.ClassDef):
+        kept: list[ast.stmt] = []
+        for index, child in enumerate(node.body):
+            if index == 0 and _is_docstring(child):
+                kept.append(child)
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if (
+                    not child.name.startswith("_")
+                    or child.name == "__init__"
+                    or child.name.startswith("__")
+                ):
+                    strip(child)
+                    kept.append(child)
+            elif isinstance(child, (ast.AnnAssign, ast.Assign)):
+                stub = _without_value(child)
+                if stub is not None:
+                    kept.append(stub)
+        node.body = kept or [ast.Expr(_ELLIPSIS)]
+    return node
+
+
+def _bound(node: ast.stmt) -> list[str]:
+    """The plain names that a top-level assignment, augmented assignment or alias binds."""
+    if isinstance(node, ast.Assign):
+        return [t.id for t in node.targets if isinstance(t, ast.Name)]
+    if isinstance(node, (ast.AnnAssign, ast.AugAssign)) and isinstance(
+        node.target, ast.Name
+    ):
+        return [node.target.id]
+    if isinstance(node, ast.TypeAlias):
+        return [node.name.id]
+    return []
+
+
+def _assigned_stub(
+    node: ast.stmt, names: Collection[str], many: Collection[str]
+) -> ast.stmt | None:
+    """Stub of a top-level assignment that binds a name of `names`, else None.
+
+    Only the targets in `names` are shown. A name of `many` is bound more than once, and
+    an augmented assignment has no value of its own: both give ``NAME = ...``. Otherwise
+    the value stays when it is a literal (the name is declared public, so its value is
+    contract) and is ``...`` when it is not; an annotation without a value stays without
+    one, and a type alias stays as written.
+    """
+    bound = [n for n in _bound(node) if n in names]
+    if not bound:
+        return None
+    if isinstance(node, ast.AugAssign) or any(n in many for n in bound):
+        targets = [ast.Name(n, ast.Store()) for n in bound]
+        return ast.copy_location(ast.Assign(targets, _ELLIPSIS), node)
+    if isinstance(node, ast.TypeAlias):
+        return node
+    if isinstance(node, ast.AnnAssign):
+        keep = node.value is None or is_literal(node.value)
+        value = node.value if keep else _ELLIPSIS
+        return ast.copy_location(
+            ast.AnnAssign(node.target, node.annotation, value, node.simple), node
+        )
+    assert isinstance(node, ast.Assign)  # `bound` is empty for any other statement
+    value = node.value if is_literal(node.value) else _ELLIPSIS
+    return ast.copy_location(
+        ast.Assign(
+            [t for t in node.targets if isinstance(t, ast.Name) and t.id in names],
+            value,
+        ),
+        node,
+    )
+
+
+def _stubs(tree: ast.Module, names: Collection[str]) -> list[tuple[str, bool]]:
+    """The contract stubs of the top-level names `names` of a module, in module order.
+
+    Each stub is ``(source, is_assignment)``: a def or class (reduced by `_contract_stub`)
+    or an assignment that binds one of the names (`_assigned_stub`). A name has at most
+    one assignment stub, at its first binding, and none when a def or class binds it.
+    """
+    body = tree.body
+    wanted = set(names) - {
+        n.name
+        for n in body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+    }
+    count = Counter(n for node in body for n in _bound(node) if n in wanted)
+    many = {n for n, c in count.items() if c > 1}
+    blocks: list[tuple[str, bool]] = []
+    for node in body:
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and node.name in names
+        ):
+            blocks.append((ast.unparse(_contract_stub(node)), False))
+        elif (stub := _assigned_stub(node, wanted, many)) is not None:
+            blocks.append((ast.unparse(stub), True))
+            wanted.difference_update(_bound(node))
+    return blocks
+
+
+def _join(blocks: list[tuple[str, bool]]) -> str:
+    """Join stubs: assignments that follow each other by a newline, all else by two blank lines."""
+    text = ""
+    previous = False
+    for index, (source, assigned) in enumerate(blocks):
+        if index:
+            text += "\n" if assigned and previous else "\n\n\n"
+        text += source
+        previous = assigned
+    return text + "\n"
+
+
+def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+    """The contract stubs of one ``depends_on`` entry.
+
+    A ``module.name`` entry gives the one name; a module that is a unit gives its
+    ``public``; any other module or package gives its ``__all__`` or else its public
+    top-level functions and classes. The module docstring is not part of it.
+
+    Raises:
+        FileNotFoundError: If the entry names no module of the package; the message says
+            that the module does not exist.
+        SyntaxError: If the module does not parse.
+        SpecError: If a ``module.name`` entry names something the module does not define;
+            ``check`` reports both errors as ``COMPILE08``.
+    """
+    arch = spec.architecture
+
+    def module_file(name: str) -> Path | None:
+        path = spec.root / module_path(spec.root, arch.source_dir, arch.package, name)
+        return path if path.is_file() else None
+
+    path, module, name = module_file(entry), entry, None
+    if path is None and "." in entry:
+        module, _, name = entry.rpartition(".")
+        path = module_file(module)
+        if path is None:
+            raise FileNotFoundError(
+                f"depends_on entry '{entry}': module '{entry}' does not exist, "
+                f"and neither does module '{module}'"
+            )
+    if path is None:
+        raise FileNotFoundError(
+            f"depends_on entry '{entry}': module '{entry}' does not exist"
+        )
+    tree = _parse(spec, path.relative_to(spec.root).as_posix())
+    if name is not None:
+        names = {name}
+    elif entry in spec.units:
+        names = set(spec.units[entry].public)
+    else:
+        names = set(public_names(tree))
+    blocks = _stubs(tree, names)
+    if name is not None and not blocks:
+        raise SpecError(
+            f"depends_on entry '{entry}': no module '{entry}' exists, and "
+            f"'{module}' defines no top-level '{name}'"
+        )
+    return blocks
+
+
+def public_contract(spec: RegenSpec, name: str) -> str:
+    """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+
+    Every expression other than a parameter, an annotation, a default value, a decorator,
+    a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+    targets and annotation and has ``...`` for its value. A name of ``public`` that a
+    top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+    (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+    that value is contract because the name is declared public. A name has one stub or
+    none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+    type alias is shown as written, and a name that only an import or a statement inside
+    ``if`` or ``try`` binds has no stub.
+
+    Args:
+        spec: The loaded spec.
+        name: Dotted module name, or its unique suffix.
+
+    Returns:
+        str: Python source of the contract stubs.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo, public_contract
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            print(public_contract(spec, "core.calc"))
+        ```
+    """
+    unit = resolve_unit(spec, name)
+    tree = _parse(spec, unit.path)
+    blocks: list[tuple[str, bool]] = []
+    doc = ast.get_docstring(tree, clean=False)
+    if doc:
+        blocks.append((f'"""{doc}"""', False))
+    blocks += _stubs(tree, unit.public)
+    return _join(blocks)
+
+
+def _decision_markdown(decision: Decision) -> list[str]:
+    lines = [f"### {decision.id}: {decision.title}", ""]
+    lines.append(
+        f"- status: {decision.status}, date {decision.date.isoformat()}, approved by {decision.approved_by}"
+    )
+    lines.append(f"- driver: {decision.driver}")
+    lines.append(f"- decision: {decision.decision}")
+    for alt in decision.alternatives:
+        lines.append(f"- rejected: {alt.option} ({alt.rejected_because})")
+    for ref in decision.evidence:
+        lines.append(f"- evidence: {ref}")
+    for assumption in decision.assumes:
+        lines.append(f"- assumes: {assumption}")
+    return lines + [""]
+
+
+def build_context(spec: RegenSpec, name: str) -> str:
+    """The regeneration bundle of one unit, as Markdown.
+
+    The bundle is everything a generator needs and nothing it must not copy: the
+    architecture (allowed dependencies, conventions, open choices), the unit's purpose
+    with its pace and the policy of that pace, its intent, the decisions behind it, the
+    public contract without implementation bodies, the contracts of the modules it may
+    import (``depends_on``), the source of its durable evaluations and the list of its
+    consumers. Whether a regenerated file is accepted is decided by the rule ``accept/1``,
+    `babregen.judge.accept`, and by nothing else.
+
+    Args:
+        spec: The loaded spec.
+        name: Dotted module name, or its unique suffix.
+
+    Returns:
+        str: The Markdown bundle.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import build_context, load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            bundle = build_context(spec, "core.calc")
+            print(bundle.splitlines()[0])
+            print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+        ```
+    """
+    unit = resolve_unit(spec, name)
+    arch = spec.architecture
+    sub = unit.name.split(".")[1] if unit.name.count(".") else "__init__"
+    if not unit.pace:
+        pace_line = "Pace: none declared."
+    elif unit.pace not in PACES:
+        pace_line = f"Pace: {unit.pace} (not a valid pace)."
+    else:
+        pace_line = f"Pace: {unit.pace} ({arch.pace_policy.get(unit.pace, '')})."
+    lines = [f"# Regeneration bundle: {unit.name}", ""]
+    lines += [
+        (
+            f"Write `{unit.path}` from scratch. You do not get the current implementation. "
+            "Keep every public name and signature of the contract below, satisfy every "
+            "intent item, and import nothing outside `depends_on`."
+        ),
+        "",
+        "## Purpose",
+        "",
+        unit.summary.strip(),
+        "",
+        pace_line,
+        "",
+        "## Architecture (compilation target)",
+        "",
+        f"- `{sub}` may import from: {', '.join(arch.allowed.get(sub, ())) or 'nothing inside the package'}",
+        f"- this unit may import: {', '.join(unit.depends_on) or 'nothing inside the package'}",
+    ]
+    lines += [f"- convention: {c}" for c in arch.conventions]
+    lines += [f"- open choice: {c}" for c in arch.open_choices]
+    lines += ["", "## Intent", ""]
+    for item in unit.intent:
+        lines += [
+            f"### {item.id}",
+            "",
+            f"- scope: {item.scope}",
+            f"- invariant: {item.invariant}",
+            f"- reason: {item.reason}",
+            f"- checked by: {', '.join(item.evaluations)}",
+            "",
+        ]
+    decisions = sorted({d for item in unit.intent for d in item.decisions})
+    if decisions:
+        lines += ["## Provenance", ""]
+        for key in decisions:
+            if key in spec.decisions:
+                lines += _decision_markdown(spec.decisions[key])
+    lines += [
+        "## Public contract (signatures and docstrings, no bodies)",
+        "",
+        "```python",
+    ]
+    lines += [public_contract(spec, unit.name).rstrip(), "```", ""]
+    if unit.depends_on:
+        lines += ["## Contracts of dependencies", ""]
+        for entry in dict.fromkeys(unit.depends_on):
+            lines += [f"### {entry}", ""]
+            stubs = dependency_stubs(spec, entry)
+            if stubs:
+                lines += ["```python", _join(stubs).rstrip(), "```", ""]
+            else:
+                lines += ["No public name.", ""]
+    lines += ["## Durable evaluations", ""]
+    for rel in unit.evaluations:
+        path = spec.root / rel
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"unit {unit.name}: evaluation file {rel} does not exist"
+            )
+        lines += [
+            f"`{rel}`",
+            "",
+            "```python",
+            path.read_text(encoding="utf-8").rstrip(),
+            "```",
+            "",
+        ]
+    lines += ["## Consumers (must keep working)", ""]
+    lines += [f"- `{c.ref}` ({c.kind}): {c.note}" for c in unit.consumers]
+    return "\n".join(lines) + "\n"

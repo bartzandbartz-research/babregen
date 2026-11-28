@@ -1,0 +1,45 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[codz]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Packaging
+build/
+dist/
+*.egg-info/
+
+# Environments
+.venv
+
+# Coverage / test output
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+junit.xml
+
+# Quarto / quartodoc (docs/reference is generated and committed, see make docs-stubs)
+/_site/
+/.quarto/
+/_freeze/site_libs/
+/_inv/
+/objects.json
+/_variables.yml
+/.release-notes.md
+# Nested pi guide (docs/pi-documentation): rendered by make pi-doc
+/docs/pi-documentation/_book/
+/docs/pi-documentation/.quarto/
+/docs/pi-documentation/*_files/
+
+# Secrets and local files
+.pypirc
+.env
+.DS_Store
+.vscode/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+**/*.quarto_ipynb

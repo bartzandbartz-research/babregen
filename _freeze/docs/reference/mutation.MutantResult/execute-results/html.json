@@ -1,0 +1,12 @@
+{
+  "hash": "1e3e9f680cb984030433bbc465bb9d17",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: mutation.MutantResult\n---\n\n\n\n```python\nmutation.MutantResult(mutant, killed, detail)\n```\n\nThe outcome of running the evaluations against one mutant.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type                                 | Description                                                    |\n|--------|--------------------------------------|----------------------------------------------------------------|\n| mutant | [Mutant](`babregen.mutation.Mutant`) | The mutant.                                                    |\n| killed | [bool](`bool`)                       | True if an evaluation failed or errored, or the run timed out. |\n| detail | [str](`str`)                         | ``\"3 failed\"``, ``\"error\"``, ``\"timeout\"`` or ``\"survived\"``.  |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#32a20152 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.mutation import MutantResult, generate_mutants\n\nmutant = generate_mutants(\"X = 1\\n\")[0]\nprint(MutantResult(mutant, True, \"1 failed\").killed)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "mutation.MutantResult_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

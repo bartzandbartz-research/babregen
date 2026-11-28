@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+Fowler's deletion test of one unit, as a Markdown report and a verdict. The report \
+lists the blast radius (declared consumers and every file that references the unit), \
+the intent items with their evaluation and decision counts, and a verdict. \
+`babregen deletion-test` prints the report and exits 1 unless the verdict is \
+regenerable, so the Markdown is a stability contract."""
+pace = "slow"
+public = ["DeletionResult", "deletion_test"]
+depends_on = [
+    "babregen.checks.Finding",
+    "babregen.checks.check_unit",
+    "babregen.scan.spec_importers",
+    "babregen.spec.RegenSpec",
+    "babregen.spec.resolve_unit",
+]
+evaluations = ["tests/test_regen_eval_reports.py"]
+unit_tests = ["tests/test_reports.py"]
+
+[[intent]]
+id = "RPT-1"
+scope = "deletion_test"
+invariant = """
+The Markdown of the report has a fixed layout: the heading `# Deletion test: <unit>`, \
+the line ``File `<path>`, pace <pace>.`` (`none declared` without a pace), the sections \
+`## Blast radius` (a table with the columns consumer, kind, declared and note) and \
+`## Knowledge outside the implementation` (a table with the columns intent, evaluations \
+and decisions), an optional `## Gaps` section and the verdict line. Rows of the blast \
+radius are sorted by reference. The text has no trailing newline and is identical for \
+identical input."""
+reason = """
+Documentation, the golden files and downstream tools read the report as text, and \
+`babregen deletion-test` prints it unchanged. A changed layout is a breaking change."""
+evaluations = [
+    "test_the_unmodified_sample_repository_gives_the_golden_report",
+    "test_a_repository_with_a_hidden_consumer_gives_the_golden_report",
+    "test_the_report_has_no_trailing_newline_and_is_repeatable",
+    "test_a_declared_external_consumer_is_listed_and_does_not_block",
+]
+decisions = ["reports-provenance"]
+
+[[intent]]
+id = "RPT-2"
+scope = "deletion_test"
+invariant = """
+The blast radius is the union of the declared consumers and the files that import the \
+unit. A declared consumer is listed even when it no longer imports the unit. An \
+undeclared importer is listed with kind `test` below `tests/` and `code` elsewhere and \
+with declared `NO`, unless it is an evaluation or a unit test of the unit. The \
+evaluations of the unit carry the note `evaluation`."""
+reason = """
+The blast radius shows what breaks when the unit is deleted and regenerated. A missed \
+or mislabelled dependent hides the real size of the change."""
+evaluations = [
+    "test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number",
+    "test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no",
+    "test_a_declared_consumer_that_no_longer_imports_the_unit_still_counts",
+]
+decisions = ["reports-provenance"]
+
+[[intent]]
+id = "RPT-3"
+scope = "deletion_test"
+invariant = """
+The verdict is regenerable exactly when the unit check reports no finding of level \
+error. The gaps are those error findings, in the order of the unit check, and the \
+`## Gaps` section lists them as `- <id>: <message>`. The verdict line is `Verdict: \
+regenerable. <n> intent items, all evaluated; <m> dependents, all declared.` without \
+gaps and `Verdict: NOT regenerable yet (<k> gaps).` with them. Findings of lower levels \
+do not change the verdict."""
+reason = """
+`babregen deletion-test` takes its exit code from the verdict, and the release is \
+gated on it. A verdict that disagrees with the unit check lets an incomplete unit pass."""
+evaluations = [
+    "test_the_verdict_line_of_a_regenerable_unit_counts_intent_and_dependents",
+    "test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number",
+    "test_a_missing_pace_is_a_gap_and_is_named_in_the_header",
+    "test_an_intent_item_without_evaluation_shows_zero_and_is_a_gap",
+    "test_the_gaps_section_lists_exactly_the_gaps_of_the_result",
+]
+decisions = ["reports-provenance"]
+
+[[intent]]
+id = "RPT-4"
+scope = "DeletionResult, deletion_test"
+invariant = """
+`deletion_test` returns a frozen `DeletionResult` with the fields `markdown` (the \
+report), `regenerable` (a bool) and `gaps` (a tuple of `Finding`, empty exactly when \
+`regenerable` is True). The unit is resolved with `resolve_unit`: the full dotted name \
+or its unique suffix gives the same result, and an unknown unit raises `SpecError`."""
+reason = """
+Callers read the verdict and the gaps from the result instead of parsing the Markdown, \
+and the command line maps an unknown unit to its own exit code."""
+evaluations = [
+    "test_the_result_of_a_regenerable_unit_has_its_three_fields",
+    "test_the_result_is_frozen",
+    "test_the_unit_is_found_by_its_unique_suffix",
+    "test_an_unknown_unit_raises_a_spec_error_naming_it",
+]
+decisions = ["reports-provenance"]
+
+[[intent]]
+id = "RPT-5"
+scope = "deletion_test"
+invariant = """
+The table of intent items has one row per item in record order, with the number of its \
+evaluations and its decision ids joined by `, `, or `-` when it has none."""
+reason = """
+The table shows which knowledge outside the implementation backs every requirement, and \
+a zero or a dash is the visible sign of a missing evaluation or provenance."""
+evaluations = [
+    "test_an_intent_item_without_evaluation_shows_zero_and_is_a_gap",
+    "test_an_intent_item_without_decisions_shows_a_dash",
+]
+decisions = ["reports-provenance"]
+
+[[consumers]]
+ref = "src/babregen/__init__.py"
+kind = "code"
+note = "re-exports DeletionResult and deletion_test"
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "the deletion-test command prints the report and exits by the verdict"
+
+[[consumers]]
+ref = "tests/test_regen_eval_checks.py"
+kind = "test"
+note = "uses deletion_test"

@@ -1,0 +1,33 @@
+# spec.IntentItem { #babregen.spec.IntentItem }
+
+```python
+spec.IntentItem(id, scope, invariant, reason, evaluations=(), decisions=())
+```
+
+One intent item of a unit, in the three parts of Fowler, *Regenerative Software*, ch. 3.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name        | Type                                  | Description                                                                                         |
+|-------------|---------------------------------------|-----------------------------------------------------------------------------------------------------|
+| id          | [str](`str`)                          | Stable identifier, for example ``"LVL-1"``.                                                         |
+| scope       | [str](`str`)                          | Where the requirement applies.                                                                      |
+| invariant   | [str](`str`)                          | What must remain true, independent of any implementation.                                           |
+| reason      | [str](`str`)                          | Why the invariant matters. Mandatory, because intent without a reason cannot be revisited honestly. |
+| evaluations | [tuple](`tuple`)\[[str](`str`), ...\] | Names of test functions in the unit's evaluation files that check the invariant.                    |
+| decisions   | [tuple](`tuple`)\[[str](`str`), ...\] | Ids of decision records in ``regen/decisions/`` behind the invariant.                               |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen import IntentItem
+
+item = IntentItem(
+    id="C-1",
+    scope="add",
+    invariant="add(a, b) == a + b",
+    reason="Callers rely on plain arithmetic.",
+    evaluations=("test_add",),
+)
+print(item.id, item.invariant, item.evaluations)
+```

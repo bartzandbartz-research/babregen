@@ -1,0 +1,49 @@
+# spec.Unit { #babregen.spec.Unit }
+
+```python
+spec.Unit(
+    name,
+    path,
+    summary,
+    pace,
+    public,
+    depends_on,
+    evaluations,
+    unit_tests,
+    intent,
+    consumers,
+    source,
+)
+```
+
+A regenerable unit: one module plus the knowledge needed to rebuild it.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name        | Type                                                              | Description                                                                                                                                                                                                                                                         |
+|-------------|-------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| name        | [str](`str`)                                                      | Dotted module name, ``<package>.<stem of the record>`` (the stem ``__init__`` names the package itself; a dotted stem is a nested module), for example ``"samplepkg.core.calc"``.                                                                                   |
+| path        | [str](`str`)                                                      | Repository-relative POSIX path of the implementation, derived from `name` and normalised: ``<source_dir>/<package>/<a>/<b>/__init__.py`` if that file exists (a package directory wins over a module of the same name), else ``<source_dir>/<package>/<a>/<b>.py``. |
+| summary     | [str](`str`)                                                      | One-paragraph purpose of the unit.                                                                                                                                                                                                                                  |
+| pace        | [str](`str`)                                                      | ``fast``, ``medium`` or ``slow``, see ``[pace]`` in ``architecture.toml``. The loader does not check it: it is empty when the record declares none and holds the value as written when that is not a pace, and ``check`` reports both (``PACE01``, ``PACE02``).     |
+| public      | [tuple](`tuple`)\[[str](`str`), ...\]                             | Public names the unit must define (its contract).                                                                                                                                                                                                                   |
+| depends_on  | [tuple](`tuple`)\[[str](`str`), ...\]                             | Modules of the package the unit may import.                                                                                                                                                                                                                         |
+| evaluations | [tuple](`tuple`)\[[str](`str`), ...\]                             | Repository-relative paths of the durable evaluation files.                                                                                                                                                                                                          |
+| unit_tests  | [tuple](`tuple`)\[[str](`str`), ...\]                             | Repository-relative paths of the implementation-coupled tests (the ephemeral layer, regenerated with the code).                                                                                                                                                     |
+| intent      | [tuple](`tuple`)\[[IntentItem](`babregen.spec.IntentItem`), ...\] | The intent items.                                                                                                                                                                                                                                                   |
+| consumers   | [tuple](`tuple`)\[[Consumer](`babregen.spec.Consumer`), ...\]     | Known dependents.                                                                                                                                                                                                                                                   |
+| source      | [Path](`pathlib.Path`)                                            | Path of the TOML file the unit was read from.                                                                                                                                                                                                                       |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    unit = spec.units["samplepkg.core.calc"]
+    print(unit.name, unit.path, unit.pace, unit.public)
+```

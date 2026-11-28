@@ -1,0 +1,12 @@
+{
+  "hash": "daba762710e80dce72aa40ee5e05f163",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.accept\n---\n\n\n\n```python\njudge.accept(evaluations, dependents)\n```\n\nThe acceptance rule ``accept/1``.\n\nA candidate is accepted if and only if its evaluations have no failure, no error and\nat least one pass, and no dependent fails. Unit tests are not an argument: they\nnever affect acceptance. That a final module exists is the caller's condition.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name        | Type                            | Description                                                                  | Default    |\n|-------------|---------------------------------|------------------------------------------------------------------------------|------------|\n| evaluations | [Tally](`babregen.judge.Tally`) | The counts of the evaluations of the attempt that produced the final module. | _required_ |\n| dependents  | [Tally](`babregen.judge.Tally`) | The counts of the dependents of that module.                                 | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                        |\n|--------|----------------|------------------------------------|\n| bool   | [bool](`bool`) | Whether the candidate is accepted. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#87d2c8ba .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.judge import Tally, accept\n\nprint(accept(Tally(2, 0, 0), Tally(1, 0, 0)))\nprint(accept(Tally(2, 0, 0), Tally(0, 1, 0)))\nprint(accept(Tally(0, 0, 0), Tally(0, 0, 0)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\nFalse\nFalse\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.accept_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

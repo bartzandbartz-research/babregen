@@ -1,0 +1,69 @@
+# mutation.mutation_score { #babregen.mutation.mutation_score }
+
+```python
+mutation.mutation_score(
+    spec,
+    name,
+    *,
+    python=None,
+    max_mutants=None,
+    timeout,
+    progress=None,
+)
+```
+
+Run the unit's evaluations against every mutant of its module.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                                                                         | Description                                                                                                                                                          | Default    |
+|-------------|--------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec        | [RegenSpec](`babregen.spec.RegenSpec`)                                                                       | The loaded spec.                                                                                                                                                     | _required_ |
+| name        | [str](`str`) \| [Unit](`babregen.spec.Unit`)                                                                 | The unit, as a dotted module name, its unique suffix or a `babregen.Unit`.                                                                                           | _required_ |
+| python      | [Path](`pathlib.Path`) \| None                                                                               | Interpreter for pytest. Defaults to ``<root>/.venv/bin/python`` if it exists, else the running interpreter.                                                          | `None`     |
+| max_mutants | [int](`int`) \| None                                                                                         | Run only the first `max_mutants` mutants (in source order). Defaults to all.                                                                                         | `None`     |
+| timeout     | [float](`float`)                                                                                             | Seconds one evaluation run may take; a slower mutant counts as killed. Positive and finite; there is no default (``--timeout`` of the command line defaults to 120). | _required_ |
+| progress    | [Callable](`collections.abc.Callable`)\[\[[MutantResult](`babregen.mutation.MutantResult`)\], None\] \| None | Called with each result as soon as it is known.                                                                                                                      | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name        | Type                                           | Description                   |
+|-------------|------------------------------------------------|-------------------------------|
+| ScoreReport | [ScoreReport](`babregen.mutation.ScoreReport`) | The results, in source order. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                                                                                                                |
+|--------|------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`)                     | If `name` matches no unit or more than one.                                                                                                                                                |
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the unit declares no evaluation file, the evaluations do not all pass on the unchanged module, or `spec` is not in a git repository with a commit (the report records the base commit). |
+|        | [ExternalToolError](`ExternalToolError`)                   | If ``git`` is not installed.                                                                                                                                                               |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.mutation import mutation_score
+
+def git(root, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+        cwd=root, check=True, capture_output=True,
+    )
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "init")
+    spec = load_spec(root)
+    report = mutation_score(spec, "core.calc", python=Path(sys.executable), timeout=60)
+    for r in report.results:
+        print(r.mutant.id, r.mutant.original, "->", r.mutant.mutated, r.detail)
+    print(f"{report.killed}/{report.planted}")
+```

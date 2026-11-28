@@ -1,0 +1,23 @@
+# spec.Alternative { #babregen.spec.Alternative }
+
+```python
+spec.Alternative(option, rejected_because)
+```
+
+A rejected option of a decision, kept because negative knowledge is the most fragile.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name             | Type         | Description          |
+|------------------|--------------|----------------------|
+| option           | [str](`str`) | What was considered. |
+| rejected_because | [str](`str`) | Why it lost.         |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen import Alternative
+
+alternative = Alternative(option="use floats", rejected_because="rounding surprises")
+print(alternative.option)
+```

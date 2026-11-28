@@ -1,0 +1,12 @@
+{
+  "hash": "9b9472b440b2e92cf170b5c287946cc5",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.Consumer\n---\n\n\n\n```python\nspec.Consumer(ref, kind, note='')\n```\n\nSomething that depends on a unit and would notice its deletion.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type         | Description                                                                                                                                                                                 |\n|--------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n| ref    | [str](`str`) | A repository-relative path, or for ``external`` a free text (written ``<repo>:<path>`` for a file of a downstream repository).                                                              |\n| kind   | [str](`str`) | ``code``, ``test`` or ``doc`` (a file of this repository) or ``external`` (anything else: a downstream file, a scheduled run, a person). Only the first three are checked against the tree. |\n| note   | [str](`str`) | What the consumer relies on.                                                                                                                                                                |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#dc331bed .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen import Consumer\n\nconsumer = Consumer(ref=\"src/samplepkg/app/main.py\", kind=\"code\", note=\"sums values\")\nprint(consumer.ref, consumer.kind)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nsrc/samplepkg/app/main.py code\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.Consumer_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

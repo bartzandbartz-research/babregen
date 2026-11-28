@@ -1,0 +1,12 @@
+{
+  "hash": "625cbc12f3f3cec28bb51ee256546a1d",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.Alternative\n---\n\n\n\n```python\nspec.Alternative(option, rejected_because)\n```\n\nA rejected option of a decision, kept because negative knowledge is the most fragile.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name             | Type         | Description          |\n|------------------|--------------|----------------------|\n| option           | [str](`str`) | What was considered. |\n| rejected_because | [str](`str`) | Why it lost.         |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#3a733d4a .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen import Alternative\n\nalternative = Alternative(option=\"use floats\", rejected_because=\"rounding surprises\")\nprint(alternative.option)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nuse floats\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.Alternative_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "hash": "2c404928b67cd219882994c100dccad9",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.SpecError\n---\n\n\n\n```python\nspec.SpecError(message, *, path=None, line=None)\n```\n\nA file under ``regen/`` is missing a field or holds a value outside its vocabulary.\n\nThe message is the text the command line prints. `path` and `line` are the\nlocation of the error: the file, and the line when the error has one.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type   | Description                                                                                                                                |\n|--------|--------|--------------------------------------------------------------------------------------------------------------------------------------------|\n| path   |        | The file the error is about, or None.                                                                                                      |\n| line   |        | The 1-based line of the error, or None. An unknown key carries the line of the key, a TOML syntax error its line on Python 3.14 and later. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#e6af1f06 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import SpecError, load_spec, make_sample_repo\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    unit = root / \"regen\" / \"units\" / \"core.calc.toml\"\n    unit.write_text(unit.read_text().replace('\"fast\"', '\"warp\"'))\n    try:\n        load_spec(root)\n    except SpecError as exc:\n        print(str(exc).replace(tmp, \"<tmp>\"))\n        print(exc.path.name, exc.line)\n```\n:::\n\n\n",
+    "supporting": [
+      "spec.SpecError_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

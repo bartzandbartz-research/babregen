@@ -1,0 +1,34 @@
+# checks.summary_line { #babregen.checks.summary_line }
+
+```python
+checks.summary_line(spec, findings)
+```
+
+The last line of ``babregen check``: units, errors and warnings.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                   | Description                   | Default    |
+|----------|--------------------------------------------------------|-------------------------------|------------|
+| spec     | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.              | _required_ |
+| findings | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | The findings of `run_checks`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                     |
+|--------|--------------|-------------------------------------------------|
+| str    | [str](`str`) | ``regen check: N units, E errors, W warnings``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, run_checks
+from babregen.checks import summary_line
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(summary_line(spec, run_checks(spec)))
+```

@@ -1,0 +1,12 @@
+{
+  "hash": "038f8d152214e3b32043ab59cd6c3472",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.IntentItem\n---\n\n\n\n```python\nspec.IntentItem(id, scope, invariant, reason, evaluations=(), decisions=())\n```\n\nOne intent item of a unit, in the three parts of Fowler, *Regenerative Software*, ch. 3.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name        | Type                                  | Description                                                                                         |\n|-------------|---------------------------------------|-----------------------------------------------------------------------------------------------------|\n| id          | [str](`str`)                          | Stable identifier, for example ``\"LVL-1\"``.                                                         |\n| scope       | [str](`str`)                          | Where the requirement applies.                                                                      |\n| invariant   | [str](`str`)                          | What must remain true, independent of any implementation.                                           |\n| reason      | [str](`str`)                          | Why the invariant matters. Mandatory, because intent without a reason cannot be revisited honestly. |\n| evaluations | [tuple](`tuple`)\\[[str](`str`), ...\\] | Names of test functions in the unit's evaluation files that check the invariant.                    |\n| decisions   | [tuple](`tuple`)\\[[str](`str`), ...\\] | Ids of decision records in ``regen/decisions/`` behind the invariant.                               |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#3873d58f .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen import IntentItem\n\nitem = IntentItem(\n    id=\"C-1\",\n    scope=\"add\",\n    invariant=\"add(a, b) == a + b\",\n    reason=\"Callers rely on plain arithmetic.\",\n    evaluations=(\"test_add\",),\n)\nprint(item.id, item.invariant, item.evaluations)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nC-1 add(a, b) == a + b ('test_add',)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.IntentItem_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

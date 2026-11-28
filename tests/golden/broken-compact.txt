@@ -1,0 +1,2 @@
+regen/units/core.calc.toml:21: warning COMPACT07 consumer docs/guide.qmd no longer references the unit
+regen compact: 1 candidates

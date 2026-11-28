@@ -1,0 +1,47 @@
+# reports.deletion_test { #babregen.reports.deletion_test }
+
+```python
+reports.deletion_test(spec, name)
+```
+
+Fowler's deletion test for one unit: the report and the verdict.
+
+The report lists the blast radius (declared consumers plus every file that
+references the unit, operational and human dependents included), the intent items
+with their evaluation and provenance coverage, and a verdict. The verdict is
+"regenerable" only if every intent item has an evaluation, every dependent is
+declared and the unit check reports no error.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                                         | Default    |
+|--------|----------------------------------------|---------------------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                    | _required_ |
+| name   | [str](`str`)                           | Dotted module name, or its unique suffix (``"forecasting.level"``). | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name           | Type                                                | Description                                                        |
+|----------------|-----------------------------------------------------|--------------------------------------------------------------------|
+| DeletionResult | [DeletionResult](`babregen.reports.DeletionResult`) | The Markdown report, the verdict as a bool and the gaps behind it. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                 |
+|--------|----------------------------------------|---------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If `name` matches no unit or more than one. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import deletion_test, load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    result = deletion_test(spec, "core.calc")
+    print(result.markdown)
+    print(result.regenerable, result.gaps)
+```

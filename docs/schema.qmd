@@ -1,0 +1,357 @@
+---
+title: "Schema and check IDs"
+---
+
+Everything `babregen` knows about a repository comes from three kinds of TOML files
+below `regen/`. This page describes them and every check ID the static check can report.
+It starts with the seven primitives that the records and the IDs are organised by.
+
+## The seven primitives {#sec-primitives}
+
+Fowler's *Regenerative Software* names seven primitives. Each has a record artefact, a
+family of check IDs whose prefix is its name, and a command that a reader can run. A test
+compares the ID column with the families of the table of checks below, and the same table
+stands at the top of the README:
+
+| primitive | record artefact | IDs | command |
+|:--|:--|:--|:--|
+| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `context` (section Intent) |
+| compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
+| evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
+| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `context` (section Provenance), `check` |
+| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `measures` (column pace), `context` (the policy of the pace) |
+| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `local` |
+| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `compact` |
+
+: The seven primitives. {#tbl-primitives}
+
+```{python}
+#| echo: false
+from babregen import spec
+```
+
+## The three file kinds
+
+::: {#def-architecture}
+
+## Architecture
+
+`regen/architecture.toml` is the compilation target: the shape every regenerated module
+must fit into. There is exactly one.
+
+:::
+
+::: {#def-unit}
+
+## Unit
+
+`regen/units/<stem>.toml` describes one regenerable module: what it promises (intent),
+which tests judge it (evaluations) and who depends on it (consumers). The record does not
+name the module: the unit is `<package>.<stem>` (the stem `__init__` is the package
+itself), so `core.calc.toml` describes `samplepkg.core.calc`, and the module path follows
+from that name.
+
+:::
+
+::: {#def-decision}
+
+## Decision
+
+`regen/decisions/<id>.toml` is a provenance record: the driver, the decision, the
+rejected alternatives, the evidence, the assumptions and a review date. The file stem
+is the decision id.
+
+:::
+
+Loading is strict. A key that is not listed below, at any level (a unit record, an
+`[[intent]]` item, a `[[consumers]]` entry, a decision record, an `[[alternatives]]`
+entry, `architecture.toml` and its `[pace]` table), stops the tool with exit code 2; the
+message names the file, the key and its line. No key gets a hint on how to migrate.
+The type of every value is checked as well: a key of type list of str holds an array of
+strings (not a bare string, not a table), a key of type str holds a string, a date holds a
+TOML date or an ISO string. A value of another type stops the tool with exit code 2; the
+message names the file, the key, the line, the type expected and what was found.
+
+### `architecture.toml` {#sec-architecture}
+
+| key | required | type / default |
+|:--|:-:|:--|
+| `package` | yes | str: the top-level package name |
+| `source_dir` | yes | str: directory (relative to the root, inside the repository: not empty, not absolute, no `..`) that holds the package, for example `src`; stored normalised, so `src/` is `src` |
+| `[allowed]` | yes | non-empty table: subpackage or top-level module to the list of subpackages it may import; `"__init__"` is the package's `__init__.py` |
+| `[pace]` | no for the loader; yes as soon as a unit declares a pace | table: `fast`, `medium`, `slow` to the verification a change at that pace needs (str); `PACE03` is an error for every declared pace that has no policy here |
+| `known_cycles` | no | list of two-element lists, the accepted import cycles; default `[]` |
+| `scan_dirs` | no | list of str: directories whose Python files count as consumers; default `["src", "tests", "scripts"]` |
+| `doc_globs` | no | list of str: glob patterns of documents whose text counts as a consumer; default `[]` |
+| `conventions` | no | list of str: rules every implementation follows |
+| `open_choices` | no | list of str: choices left to the generator |
+| `decisions` | no | list of decision ids behind the architecture itself |
+
+: Keys of `regen/architecture.toml`. {#tbl-architecture-keys}
+
+### `units/<stem>.toml` {#sec-unit}
+
+The unit name is `<package>.<stem>`. The stem is a dotted module name below the package:
+`core.sub.mod.toml` is the unit `<package>.core.sub.mod`. Each part is a Python identifier
+and none is `__init__`; the record of a package is named after its directory (`core.toml`,
+not `core.__init__.toml`). Any other stem (a dash, an empty part) is an error that names
+the file. The module path is derived from the name:
+`<source_dir>/<package>/<a>/<b>/__init__.py` if that file exists, else
+`<source_dir>/<package>/<a>/<b>.py`, so a package directory wins over a module of the same
+name. A module outside `<source_dir>/<package>/` cannot be a unit. `Unit.name` and
+`Unit.path` are attributes of the loaded unit, not keys.
+
+| key | required | type / default |
+|:--|:-:|:--|
+| `summary` | yes | str: one paragraph of purpose |
+| `pace` | no for the loader | str: `fast`, `medium` or `slow`; a missing or other value loads and the check reports it (`PACE01`, `PACE02`) |
+| `public` | no | list of str: public names the unit must define (its contract); default `[]` |
+| `depends_on` | no | list of str: modules of the package the unit may import (`module` or `module.name`) |
+| `evaluations` | no | list of repository-relative paths of the durable evaluation files |
+| `unit_tests` | no | list of repository-relative paths of the implementation-coupled tests, regenerated with the code |
+| `[[intent]]` | no\* | `id`, `scope`, `invariant`, `reason` (all required str); `evaluations`, `decisions` (optional lists of str) |
+| `[[consumers]]` | no | `ref` (required str), `kind` (required, one of `code`, `test`, `doc`, `external`), `note` (optional str) |
+
+: Keys of a unit file. \*A unit without an intent item fails the check (`INTENT01`). {#tbl-unit-keys}
+
+An intent item has the three parts of Fowler, *Regenerative Software*, ch. 3: the
+scope (where the requirement applies), the invariant (what must remain true) and the
+reason (why the invariant matters).
+
+### `decisions/<id>.toml` {#sec-decision}
+
+| key | required | type / default |
+|:--|:-:|:--|
+| `title`, `driver`, `decision`, `approved_by` | yes | str |
+| `date` | yes | TOML date or ISO string |
+| `status` | no | `active` (default), `superseded` or `expired` |
+| `evidence` | no | list of `file:`, `commit:`, `KB:` and `url:` entries |
+| `assumes` | no | list of str: conditions the decision rests on |
+| `review_after` | no | date |
+| `[[alternatives]]` | no | `option` (required str), `rejected_because` (optional str) |
+
+: Keys of a decision record. {#tbl-decision-keys}
+
+The file stem is the decision id. Evidence entries start with `file:` (must exist in
+the repository), `commit:` (must be a commit of it), `KB:` (a knowledge-base entry) or
+`url:`. `KB:` and `url:` entries are recorded, never resolved: the check does not look at
+the machine it runs on.
+
+### Vocabularies {#sec-vocabularies}
+
+The values below are read from `babregen.spec`, so this page cannot drift from the
+loader. A consumer kind or a decision status outside its vocabulary stops the tool with
+exit code 2, as does a key of the `[pace]` table that is not a pace. A `pace` of a unit
+outside its vocabulary is the finding `PACE02`, an error, so `check` exits with 1.
+
+```{python}
+from babregen import spec
+
+for name, values in [
+    ("pace", spec.PACES),
+    ("consumer kind", spec.CONSUMER_KINDS),
+    ("decision status", spec.DECISION_STATUSES),
+]:
+    print(f"{name:16s}", ", ".join(values))
+```
+
+Only the consumer kinds `code`, `test` and `doc` (files in this repository) are checked
+against the tree. A consumer of kind `external` has a free-text `ref` (`<repo>:<path>` for
+a file of a downstream repository; a scheduled run or a person is written as plain text)
+and is not checked, so keep it current when a contract changes.
+
+## What counts as a consumer
+
+A Python file under `scan_dirs` is a consumer of a unit when an `import` statement names
+the module, or imports one of its public names through a package that re-exports it. The
+re-exports are followed to a fixpoint: a package that re-exports a public name from a
+package that re-exports it from the unit makes its importers consumers too, through any
+number of packages, and a cycle of re-exports ends the search. A document matched by
+`doc_globs` is a consumer when its text names the module, imports its leaf from the parent
+package or imports a re-exported public name. Attribute access through an imported package
+(`import pkg; pkg.add`) and a reference by a string (`importlib.import_module`) are not
+detected.
+
+::: {.callout-note}
+## Fixed conventions
+
+These are part of the schema and shared between repositories that use the tool:
+
+* An evaluation file must be marked `pytest.mark.regen`: a module-level `pytestmark` that
+  is, or is a list or tuple that contains, the marker, or the marker as a decorator on
+  every test (there must be a test). The match is syntactic on the name `pytest`
+  (`import pytest as pt` and `from pytest import mark` are not recognised), and a
+  `pytestmark` assigned inside an `if` is not seen (`EVAL04`). It must import only names
+  listed in the unit's `public` (`EVAL05`).
+* A consumer other than the unit's own `unit_tests` and `evaluations` may use only names
+  listed in the unit's `public`: `from <unit> import X` and `<alias>.X` for an alias
+  bound by `import <unit> [as alias]` or `from <parent> import <leaf> [as alias]`
+  (`DELETE03`). An alias that a function or comprehension binds again (a parameter, an
+  assignment target and so on) is not the unit inside it. Dunder names, submodules of the
+  unit and `import *` are ignored, and so are documents. The scan does not see
+  `getattr(unit, "_x")`, a string annotation, `import pkg; pkg.sub.unit._x`, an import
+  from a private submodule of a package unit (`from pkg.unit.internal import secret`) or
+  an alias rebound at module or class level, so none of these is reported.
+* Files under `tests/` are shown as kind `test` in the deletion report, everything else
+  in Python as `code`.
+* The directories `.venv`, `__pycache__`, `_site`, `_freeze` and `reference` (the
+  quartodoc output) are never scanned for consumers.
+* The name of a unit and the path of its module are derived (see the unit table), so no
+  record can disagree with the file it describes, and a stem that names no module (a part
+  `__init__`, a dash) is refused, so two records cannot name one module.
+:::
+
+## Check IDs {#sec-codes}
+
+A finding is rendered as one line, `{path}:{line}: {level} {id} {message}`, or
+`{path}: {level} {id} {message}` when the check cannot tell the line. The level is lower
+case and nothing is padded. The path is repository-relative and never empty: a finding
+about a unit record names the record and the line of the key it is about, a finding about
+code, an evaluation or a consumer names that file, and a finding about a run record names
+its `run.toml`. Errors fail the check; warnings ask for attention and fail it only with
+`--strict`. The IDs, their levels and the line format are a stability contract. Each ID
+has one condition and one level, and the findings come errors first, then in the order
+architecture, units by name, decisions, run records.
+
+```{python}
+#| label: tbl-codes
+#| tbl-cap: "Every check ID, its level and the one condition that reports it, grouped by primitive. The table is `babregen.checks.CHECKS`, the same table that the evaluations and the architecture decision record pin."
+import re
+
+from IPython.display import Markdown
+
+from babregen.checks import CHECKS
+
+FAMILIES = {
+    "INTENT": "intent",
+    "COMPILE": "compilation",
+    "EVAL": "evaluation",
+    "PROV": "provenance",
+    "PACE": "pace",
+    "DELETE": "deletion",
+    "COMPACT": "compaction",
+}
+rows = ["| ID | level | reported when |", "|:--|:--|:--|"]
+for family, primitive in FAMILIES.items():
+    rows.append(f"| **{primitive}** | | |")
+    rows += [
+        f"| {i} | {level} | {condition} |"
+        for i, level, condition in CHECKS
+        if re.fullmatch(rf"{family}\d\d", i)
+    ]
+assert sum(row.startswith("| **") for row in rows) == len(FAMILIES)
+assert len(rows) == 2 + len(FAMILIES) + len(CHECKS)
+Markdown("\n".join(rows))
+```
+
+`PROV08` and `PROV09` need the run records of the unit; `PROV10` belongs to no unit.
+`INTENT02` and `EVAL03` use the definition of coverage that `babregen measures` shows: an
+intent item is covered if and only if it names at least one evaluation and every
+evaluation it names is defined in an evaluation file of the unit (a top-level `test*`
+function, or a `test*` method of a `Test*` class, named `TestK::test_k`). So the covered
+items are exactly the items without `INTENT02` or `EVAL03`, for a unit whose module is
+missing as well.
+`babregen compact` prints exactly the `COMPACT` findings of `babregen check`, so
+compaction loses nothing by being a filter.
+
+## Exit codes and summary lines
+
+| command | exit 0 | exit 1 | exit 2 |
+|:--|:--|:--|:--|
+| `check` | no error (with `--strict`: no finding) | an error, or a warning with `--strict` | spec or argument error |
+| `deletion-test` | the report says `Verdict: regenerable` | any other verdict | spec, unit or argument error |
+| `context`, `compact`, `measures`, `new-unit` | success | | spec, unit or argument error |
+| `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
+| `score`, `local` | `accept/1` accepts the candidate: its evaluations pass (at least one, none failed or errored) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
+
+: Exit codes. Exit 2 covers a malformed record (including invalid TOML), an unknown unit, a missing `regen/architecture.toml` and argparse errors. {#tbl-exit}
+
+The summary lines `regen check: N units, E errors, W warnings` and
+`regen compact: N candidates` keep their `regen` prefix. Messages on standard error
+start with `babregen:`.
+
+## Run records
+
+`babregen score` and `babregen local` write a `run.toml` per run, into a run directory
+below `regen/runs/` (see [Scoring and regeneration](drivers.qmd) for the files of the
+directory). Its field `protocol` names the procedure that produced the run: `score` for
+`babregen score`, `regeneration` for `babregen local` and `canary` for
+`babregen local --canary`. The decision record that fixes the protocol of a
+regeneration or canary is `protocol_record`. Archived runs written by spotregen 0.12 and earlier
+carry the values `regeneration-local-sessions`, `regeneration` (from the removed
+Claude driver), `blind-regeneration` and `blind-regeneration-local-sessions`, a
+`base` that is a string and no `status`; `babregen check` reads them as completed runs.
+
+```{python}
+#| label: tbl-run-keys
+#| tbl-cap: "Every key of a `run.toml`, by table, for the protocols that write it. The table is `babregen.judge.RUN_KEYS`, the same table that the tests of the writers and the architecture decision record pin. `run` is the top level; `session` and `attempt` are arrays of tables."
+from IPython.display import Markdown
+
+from babregen.judge import RUN_KEYS
+
+rows = ["| table | key | protocols | when | meaning |", "|:--|:--|:--|:--|:--|"]
+rows += [
+    f"| {table} | `{key}` | {', '.join(protocols)} | {when} | {meaning} |"
+    for table, key, protocols, when, meaning in RUN_KEYS
+]
+Markdown("\n".join(rows))
+```
+
+The column *when* says which runs have the key: `always` (every run of the protocol),
+`aborted` or `completed` (by `status`), `final` (a completed run that has a final module),
+`report_error` (the gap report failed) and, for an attempt, `wrote` or `unwritten` (it wrote a module, or the reply held none).
+A run that was aborted before its first session has no `[[session]]` and no
+`[[attempt]]`. Every value is a string, an integer, a float, a boolean, a list of these or
+a table; TOML has no null, so the driver records `finish_reason` as `""` when a model
+server sends null.
+
+A run that was judged records `accepted` and the acceptance rule `rule` (`accept/1`), one
+`[[attempt]]` per try with `evaluations_passed`, `evaluations_failed` and
+`evaluations_errors` (a timeout is one error), and a `[final]` table for the final module
+(the first attempt whose evaluations pass, else the last attempt that wrote a module):
+`attempt`, `sha256`, the unit-test counts and the dependent counts. Unit-test results are
+recorded for review and never affect `accepted`. `babregen score UNIT <candidate> --base
+<base.commit>` of an archived candidate gives the same counts and the same `accepted`.
+
+The `[inputs]` table binds the run to what it judged: `bundle_sha256` is the SHA-256 of
+the bundle that the generator received and `module_sha256` that of the module it
+replaced, both as they are at `[base] commit`. `babregen check` parses every `run.toml`
+under `regen/runs/` once, at any depth. A run belongs to the unit whose record stem equals
+its `unit` value. For every unit the newest run is compared (by its `started` field, read as
+a point in time: an ISO string or a TOML datetime; a run without a readable `started` is
+the oldest, and equal times go by path): `PROV08` when its `bundle_sha256` differs from
+the current bundle and `PROV09` when its `module_sha256` differs from the current module.
+The verdict of such a run is evidence of its day only. Runs with `status = "aborted"`,
+runs that record no hash and units without runs are not reported. A `run.toml` that
+cannot be parsed is `PROV10`, once, at its own path, whatever it names, with the line of
+the TOML error where there is one: it is never skipped silently. `run.toml` is written by
+one function that refuses an absent value. All three are warnings, and they are
+provenance findings, not compaction candidates.
+
+### `score.toml` {#sec-score-toml}
+
+`babregen mutate UNIT --out FILE` writes the result of the mutation analysis. Its keys
+are `unit`, `babregen_version`, `base` (the full SHA of `HEAD`), `dirty` (whether the
+working tree, which is what `mutate` copies and mutates, differed from `base`), `python`
+and `pytest` (the versions of the interpreter that ran the evaluations),
+`packages_sha256` (the hash of its installed distributions, computed as for `[tool]` of
+`run.toml`), `timeout_s`, `evaluations`, `baseline_passed`, `planted` and `killed`, and one `[[mutant]]` table per
+mutant with `id`, `line`, `operator`, `original`, `mutated`, `killed` and `detail`.
+`mutate` needs a git repository with a commit, because it records the base.
+
+## Stability contract
+
+Pinned by the test suite and treated as MAJOR-relevant even in 0.x (ADR 0001, decision 10). These change only through a breaking commit with a changelog entry:
+
+* the check IDs and their levels;
+* the line format and the summary lines;
+* the exit codes;
+* the schema of `regen/`: the keys and types above, and the rule that an unknown key or a
+  value of the wrong type is an error;
+* the acceptance rule `accept/1`;
+* the Markdown of `deletion-test` and `measures`;
+* the bytes of the context bundle for given records, module, evaluation files and
+  dependency modules: archived runs record the SHA-256 of the bundle they were given
+  (`bundle_sha256`).
+
+A new key needs a release of its own, because the schema is strict.

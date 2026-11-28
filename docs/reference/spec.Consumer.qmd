@@ -1,0 +1,24 @@
+# spec.Consumer { #babregen.spec.Consumer }
+
+```python
+spec.Consumer(ref, kind, note='')
+```
+
+Something that depends on a unit and would notice its deletion.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                                                                                                                                                                                 |
+|--------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ref    | [str](`str`) | A repository-relative path, or for ``external`` a free text (written ``<repo>:<path>`` for a file of a downstream repository).                                                              |
+| kind   | [str](`str`) | ``code``, ``test`` or ``doc`` (a file of this repository) or ``external`` (anything else: a downstream file, a scheduled run, a person). Only the first three are checked against the tree. |
+| note   | [str](`str`) | What the consumer relies on.                                                                                                                                                                |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen import Consumer
+
+consumer = Consumer(ref="src/samplepkg/app/main.py", kind="code", note="sums values")
+print(consumer.ref, consumer.kind)
+```

@@ -1,0 +1,12 @@
+{
+  "hash": "0c19398c361523d7237e38a59e539a2b",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.find_repo_root\n---\n\n\n\n```python\nspec.find_repo_root(start=None)\n```\n\nWalk up from `start` to the first directory that holds ``regen/architecture.toml``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                           | Description                                                         | Default   |\n|--------|------------------------------------------------|---------------------------------------------------------------------|-----------|\n| start  | [Path](`pathlib.Path`) \\| [str](`str`) \\| None | Directory to start from. Defaults to the current working directory. | `None`    |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                   | Description          |\n|--------|------------------------|----------------------|\n| Path   | [Path](`pathlib.Path`) | The repository root. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                     | Description                                               |\n|--------|------------------------------------------|-----------------------------------------------------------|\n|        | [FileNotFoundError](`FileNotFoundError`) | If no parent directory holds ``regen/architecture.toml``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#0ea3e92c .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import find_repo_root, make_sample_repo\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    print(find_repo_root(root / \"src\" / \"samplepkg\").name)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ndemo\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.find_repo_root_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

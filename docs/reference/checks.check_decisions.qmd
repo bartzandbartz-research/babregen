@@ -1,0 +1,40 @@
+# checks.check_decisions { #babregen.checks.check_decisions }
+
+```python
+checks.check_decisions(spec, today=None)
+```
+
+Check every provenance record: evidence resolves, review dates, orphans.
+
+Evidence prefixes: ``file:`` must exist in the repository, ``commit:`` must be a
+commit of the repository, ``KB:`` and ``url:`` entries are recorded and never
+resolved.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                             | Default    |
+|--------|----------------------------------------|---------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                        | _required_ |
+| today  | [date](`datetime.date`) \| None        | Reference date for review deadlines. Defaults to today. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                        |
+|--------|--------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | list[Finding]: ``PROV02`` errors for decisions the architecture cites and that do not exist, ``PROV03`` to ``PROV05`` errors for evidence that does not resolve (a missing file, a commit that is not in the repository, an unknown prefix), ``PROV06`` warnings for active records past ``review_after`` and ``COMPACT06`` warnings for active records neither a unit nor the architecture cites. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import check_decisions, load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(check_decisions(spec, today=date(2026, 10, 1)))
+    for finding in check_decisions(spec, today=date(2100, 1, 1)):
+        print(finding.format())
+```

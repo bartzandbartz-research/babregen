@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Install once per clone:
+#   uv run pre-commit install --hook-type pre-commit --hook-type pre-push
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-toml
+      - id: check-yaml
+  - repo: local
+    hooks:
+      - id: forbid-tabs
+        name: forbid tabs
+        language: pygrep
+        entry: "\\t"
+        types: [text]
+        exclude: ^(Makefile|LICENSES/.*)$
+      - id: fast-tests
+        name: fast test suite (pre-push)
+        language: system
+        entry: uv run pytest tests/ -q -m "not slow"
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

@@ -1,0 +1,7 @@
+# cli.USER_ERRORS { #babregen.cli.USER_ERRORS }
+
+`cli.USER_ERRORS`
+
+Exceptions that report a problem of the input, not of the tool: `main` prints them
+as ``babregen: <message>`` and exits with code 2. Any other exception is a bug and
+propagates with its traceback.

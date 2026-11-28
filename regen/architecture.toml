@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Compilation target of babregen itself (dogfooding, spotregen ADR 0001 section 9).
+# `babregen check` enforces [allowed] and known_cycles on the whole src/ tree: a new
+# cross-subpackage import or a new import cycle is a deliberate architecture change.
+# Edit this file and record why in regen/decisions/.
+
+package = "babregen"
+source_dir = "src"
+
+# Provenance of this file.
+decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "rerun-protocol", "ladder-protocol"]
+
+# Where consumers are searched (Deletion). docs/reference/ (generated quartodoc stubs),
+# _site/ and _freeze/ are skipped automatically.
+scan_dirs = ["src", "tests", "scripts"]
+doc_globs = ["docs/**/*.qmd", "*.qmd", "*.md", "docs/*.md"]
+
+conventions = [
+    "Python >= 3.13, uv only, black/isort/ruff blocking and ty reported, SPDX header AGPL-3.0-or-later",
+    "standard library only: [project].dependencies stays empty (make guard, no-runtime-deps)",
+    "the tool never imports the modules it describes; it reads source with ast",
+    "the behaviour-stability contract of ADR 0001 decision 10 (check IDs and levels, line format and summary lines, exit codes, schema, the rule accept/1, the Markdown of deletion-test and measures, the bytes of the context bundle) changes only deliberately, with a breaking-change commit and a CHANGELOG entry",
+    "Google-style docstrings, every public symbol has a live ```{python} Examples block on make_sample_repo (quartodoc)",
+    "the local driver is non-deterministic and never runs in make guard; babregen score and mutate are deterministic but slow",
+]
+
+open_choices = [
+    "internal helper decomposition and private names",
+    "wording of docstrings and of messages that no test pins",
+]
+
+# No import cycle is accepted: known_cycles stays empty.
+known_cycles = []
+
+[pace]
+fast = "ordinary tests (make test-fast) and a clean babregen check"
+medium = "tests, golden files and docstring examples (make test)"
+slow = "durable evaluations (pytest -m regen), golden tests, and a decision record"
+
+# Subpackage -> subpackages it may import. `spec` imports nothing; the checks, scan,
+# reports, context, compact and scaffold modules build on spec and scan (reports,
+# compact and scaffold also use the findings of checks; checks hashes the bundle of
+# context to compare it with archived runs); measures reads spec and scan; judge (spotregen ADR 0003)
+# judges a candidate module and writes run.toml, and mutation runs pytest through it;
+# neither imports a driver. cli defines every command and option and is the only module
+# that imports mutation and the drivers (the driver inside the `local` command, never to
+# build the parser).
+[allowed]
+"__init__" = ["checks", "compact", "context", "measures", "reports", "sample", "scaffold", "scan", "spec"]
+"__main__" = ["cli"]
+_tools = []
+_pytest_runner = []
+spec = []
+sample = []
+scan = ["spec"]
+checks = ["context", "scan", "spec"]
+context = ["scan", "spec"]
+compact = ["checks", "spec"]
+measures = ["scan", "spec"]
+judge = ["__init__", "_tools", "context", "spec"]
+mutation = ["__init__", "_tools", "judge", "spec"]
+reports = ["checks", "scan", "spec"]
+scaffold = ["checks", "scan", "spec"]
+cli = ["_tools", "checks", "compact", "context", "drivers", "judge", "measures", "mutation", "reports", "scaffold", "spec"]
+drivers = ["__init__", "_pytest_runner", "_tools", "judge", "spec"]

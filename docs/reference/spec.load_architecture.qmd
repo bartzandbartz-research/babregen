@@ -1,0 +1,40 @@
+# spec.load_architecture { #babregen.spec.load_architecture }
+
+```python
+spec.load_architecture(path)
+```
+
+Read ``regen/architecture.toml``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description       | Default    |
+|--------|------------------------|-------------------|------------|
+| path   | [Path](`pathlib.Path`) | Path of the file. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name         | Type                                         | Description                    |
+|--------------|----------------------------------------------|--------------------------------|
+| Architecture | [Architecture](`babregen.spec.Architecture`) | The parsed compilation target. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                                                          |
+|--------|----------------------------------------|------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If a required field is missing, a key of the schema is unknown or a key of ``[pace]`` is not a pace. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.spec import load_architecture
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    arch = load_architecture(root / "regen" / "architecture.toml")
+    print(arch.package, sorted(arch.allowed))
+```

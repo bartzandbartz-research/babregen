@@ -1,0 +1,57 @@
+# scan.find_importers { #babregen.scan.find_importers }
+
+```python
+scan.find_importers(
+    root,
+    unit,
+    public=(),
+    *,
+    source_dir='src',
+    scan_dirs=('src', 'tests', 'scripts'),
+    doc_globs=(),
+)
+```
+
+Every file below `root` that depends on the module `unit`.
+
+Python files under `scan_dirs` count when an import statement names the module, or
+imports one of its `public` names through a package that re-exports it
+(``from samplepkg.core import add``), also when that package re-exports it from
+another package that re-exports it, through any number of packages (a cycle of
+re-exports ends the search). Documents matched by
+`doc_globs` count when their text names the module, imports its leaf from the parent
+package or imports a re-exported public name. Attribute access through an imported
+package (``samplepkg.core.add``) is not detected.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                                                   | Description                                                  | Default                       |
+|------------|--------------------------------------------------------|--------------------------------------------------------------|-------------------------------|
+| root       | [Path](`pathlib.Path`) \| [str](`str`)                 | Repository root.                                             | _required_                    |
+| unit       | [str](`str`)                                           | Dotted module name.                                          | _required_                    |
+| public     | [Iterable](`collections.abc.Iterable`)\[[str](`str`)\] | Public names of the unit, used to follow package re-exports. | `()`                          |
+| source_dir | [str](`str`)                                           | Directory (relative to `root`) that holds the package.       | `'src'`                       |
+| scan_dirs  | [Iterable](`collections.abc.Iterable`)\[[str](`str`)\] | Directories whose Python files are scanned.                  | `('src', 'tests', 'scripts')` |
+| doc_globs  | [Iterable](`collections.abc.Iterable`)\[[str](`str`)\] | Glob patterns of documents whose text is scanned.            | `()`                          |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                                                              |
+|--------|--------------------------------|------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: Repository-relative paths, Python files first, excluding the unit's own file. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import find_importers, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    hits = find_importers(
+        root, "samplepkg.core.calc", ["add"], doc_globs=["docs/*.qmd"]
+    )
+    print(hits)
+```

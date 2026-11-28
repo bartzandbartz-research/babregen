@@ -1,0 +1,12 @@
+{
+  "hash": "6c89cd11be783070aa734f19244e0db5",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.final_table\n---\n\n\n\n```python\njudge.final_table(attempt, digest, unit_tests, dependents)\n```\n\nThe ``[final]`` table of a ``run.toml``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name       | Type                            | Description                                 | Default    |\n|------------|---------------------------------|---------------------------------------------|------------|\n| attempt    | [int](`int`)                    | The attempt that produced the final module. | _required_ |\n| digest     | [str](`str`)                    | SHA-256 of the final module.                | _required_ |\n| unit_tests | [Tally](`babregen.judge.Tally`) | The counts of its unit tests.               | _required_ |\n| dependents | [Tally](`babregen.judge.Tally`) | The counts of its dependents.               | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                                                                 |\n|--------|----------------------------------------------------|-----------------------------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [object](`object`)\\] | dict[str, object]: Exactly the keys of ``run_keys(..., \"final\")[\"final\"]``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#45dffc7c .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.judge import Tally, final_table\n\nprint(final_table(1, \"0\" * 64, Tally(2, 0, 0), Tally(1, 0, 0)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{'attempt': 1, 'sha256': '0000000000000000000000000000000000000000000000000000000000000000', 'unit_tests_passed': 2, 'unit_tests_failed': 0, 'unit_tests_errors': 0, 'dependents_passed': 1, 'dependents_failed': 0}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.final_table_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

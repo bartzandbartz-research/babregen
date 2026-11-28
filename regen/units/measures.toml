@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+Two measures of a unit's specification: intent coverage (the share of intent items that \
+name evaluations the unit defines) and specification size (the lines of the unit record, \
+of the decision records its intent cites and of its evaluation files, against the lines \
+of the implementation). It reads files and runs nothing. The Markdown table of \
+`babregen measures` is a contract, because reports and golden files compare it."""
+pace = "slow"
+public = ["UnitMeasures", "measure_units", "measures_table", "unit_measures"]
+depends_on = [
+    "babregen.scan.defined_evaluations",
+    "babregen.spec.PACES",
+    "babregen.spec.RegenSpec",
+    "babregen.spec.Unit",
+    "babregen.spec.resolve_unit",
+]
+evaluations = ["tests/test_regen_eval_measures.py"]
+unit_tests = ["tests/test_measures.py"]
+
+[[intent]]
+id = "MSR-1"
+scope = "unit_measures, UnitMeasures.intent_coverage"
+invariant = """
+An intent item is covered if and only if it names at least one evaluation and every \
+evaluation it names is defined in an evaluation file of the unit. The coverage is the \
+covered items over all items, and 1.0 for a unit without items. A unit is found by its \
+dotted name, by a unique suffix or as a `Unit`, and an unknown or ambiguous name raises \
+`SpecError`."""
+reason = """
+Coverage must agree with the check: an item counts as covered exactly when it has no \
+INTENT02 or EVAL03 finding. A looser rule would report a specification as tested when a \
+named evaluation does not exist."""
+evaluations = [
+    "test_the_sample_unit_has_exact_counts",
+    "test_an_item_without_evaluations_is_not_covered",
+    "test_an_item_naming_an_undefined_evaluation_is_not_covered",
+    "test_one_undefined_evaluation_among_defined_ones_uncovers_the_item",
+    "test_coverage_is_the_share_of_covered_items",
+    "test_a_unit_without_intent_items_has_coverage_one",
+    "test_a_unit_is_found_by_a_unique_suffix_or_by_the_unit_object",
+    "test_an_unknown_unit_raises_spec_error",
+]
+decisions = ["measures-provenance", "intent-follows-fowler"]
+
+[[intent]]
+id = "MSR-2"
+scope = "unit_measures, UnitMeasures.specification_lines, UnitMeasures.ratio"
+invariant = """
+The specification lines are the lines of the unit record, of the decision records cited \
+by the intent items, each counted once, and of the evaluation files. A file that does \
+not exist counts zero lines and a cited decision without a record counts zero. The ratio \
+is the specification lines per line of implementation, rounded to one decimal, and 0.0 \
+for an implementation of no lines."""
+reason = """
+The size is the evidence that knowledge lives outside the implementation. Counting a \
+shared decision twice, or failing on a missing file instead of reporting zero, would \
+distort the figure that the report compares across units."""
+evaluations = [
+    "test_the_sample_unit_has_exact_counts",
+    "test_a_decision_cited_twice_counts_once_and_its_lines_once",
+    "test_an_item_without_a_decision_adds_no_decision_lines",
+    "test_a_missing_implementation_counts_zero_lines_and_ratio_zero",
+    "test_the_ratio_is_rounded_to_one_decimal",
+]
+decisions = ["measures-provenance"]
+
+[[intent]]
+id = "MSR-3"
+scope = "measure_units"
+invariant = """
+There is one row per unit, ordered slow, medium, fast, then units without a valid pace, \
+and by name within a pace."""
+reason = """
+Slow units carry the most risk, so they come first in every report, and a stable order \
+keeps the golden tables comparable between runs."""
+evaluations = ["test_rows_run_slow_then_medium_then_fast_and_by_name"]
+decisions = ["measures-provenance"]
+
+[[intent]]
+id = "MSR-4"
+scope = "measures_table"
+invariant = """
+The table is Markdown with the columns unit, pace, coverage, decisions, consumers, code, \
+record, decision lines, evaluation lines, spec and ratio, right-aligned except unit and \
+pace, one row per unit and a last row `total`. Coverage is `covered/items`, the ratio has \
+one decimal and the total row holds the sums of the counts, so its coverage and ratio are \
+the shares of the sums, not the mean of the shares. The text has no trailing newline."""
+reason = """
+The table is the contract that reports and golden files compare byte for byte. A changed \
+column, alignment or rounding silently invalidates every archived report."""
+evaluations = [
+    "test_the_table_of_the_sample_repository_is_exact",
+    "test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums",
+    "test_the_ratio_is_rounded_to_one_decimal",
+    "test_an_item_without_evaluations_is_not_covered",
+]
+decisions = ["measures-provenance"]
+
+[[consumers]]
+ref = "src/babregen/__init__.py"
+kind = "code"
+note = "re-exports the four public names"
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "the command `babregen measures` prints the table"
+
+[[consumers]]
+ref = "tests/test_regen_eval_checks.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_reports.py"
+kind = "test"
+note = "golden tables of the clean and the broken repository"

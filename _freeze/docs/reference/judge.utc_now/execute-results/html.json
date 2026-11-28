@@ -1,0 +1,12 @@
+{
+  "hash": "281f33e0cec8e18a86d5f043a8dbb4df",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.utc_now\n---\n\n\n\n```python\njudge.utc_now()\n```\n\nThe current UTC time as ``YYYY-MM-DDTHH:MM:SSZ``.\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description    |\n|--------|--------------|----------------|\n| str    | [str](`str`) | The timestamp. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#80ea457a .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.judge import utc_now\n\nprint(len(utc_now()), utc_now().endswith(\"Z\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n20 True\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.utc_now_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,32 @@
+# measures.measure_units { #babregen.measures.measure_units }
+
+```python
+measures.measure_units(spec)
+```
+
+The measures of every unit, the rows of ``babregen measures``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description      | Default    |
+|--------|----------------------------------------|------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                               | Description                                                                                                                            |
+|--------|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[UnitMeasures](`babregen.measures.UnitMeasures`)\] | list[UnitMeasures]: One entry per unit, ordered by pace from slow to fast, then units without a valid pace, and by name within a pace. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, measure_units
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print([m.unit for m in measure_units(spec)])
+```

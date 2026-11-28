@@ -1,0 +1,12 @@
+{
+  "hash": "159f47f7b615ede51364b83921bda314",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: checks.exit_code\n---\n\n\n\n```python\nchecks.exit_code(findings, strict=False)\n```\n\nThe exit code of ``babregen check`` for a list of findings.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                                                   | Description                   | Default    |\n|----------|--------------------------------------------------------|-------------------------------|------------|\n| findings | [list](`list`)\\[[Finding](`babregen.checks.Finding`)\\] | The findings of `run_checks`. | _required_ |\n| strict   | [bool](`bool`)                                         | Also fail on warnings.        | `False`    |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                       |\n|--------|--------------|-------------------------------------------------------------------|\n| int    | [int](`int`) | 1 if there is an error, or a warning and `strict` is set, else 0. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#410e3bc5 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen import Finding\nfrom babregen.checks import exit_code\n\nwarning = Finding(\n    \"warning\", \"COMPACT07\", \"regen/units/core.calc.toml\", 12, \"no longer referenced\"\n)\nprint(exit_code([warning]), exit_code([warning], strict=True))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n0 1\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "checks.exit_code_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

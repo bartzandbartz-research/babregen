@@ -1,0 +1,115 @@
+---
+title: "Draft a unit"
+---
+
+```{python}
+#| label: setup
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from babregen import make_sample_repo
+
+tmp = tempfile.TemporaryDirectory()
+root = make_sample_repo(Path(tmp.name) / "demo")
+
+
+def babregen(*args, drop=None):
+    """Run `babregen` in the sample repository; show the call and its output."""
+    done = subprocess.run(
+        [sys.executable, "-m", "babregen", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    print("$ babregen", *args)
+    lines = (done.stdout + done.stderr).splitlines()
+    print("\n".join(x for x in lines if not (drop and drop in x)))
+    print(f"[exit {done.returncode}]")
+```
+
+::: {#def-scaffold}
+
+## The scaffold
+
+`babregen new-unit MODULE --pace P` drafts `regen/units/<stem>.toml` for a module that
+has no record yet; the file name is the unit name without the package. Everything the
+tree can tell is filled in: the first docstring paragraph as summary, the public names (`__all__`, else public
+definitions and constants), the package imports as `depends_on`, and every file that
+references the module as a consumer. What only a person can supply is left open: the
+intent items, the evaluations, the decisions and the external consumers.
+
+:::
+
+First remove the record of the sample unit, so that the module is unrecorded:
+
+```{python}
+(root / "regen" / "units" / "core.calc.toml").unlink()
+babregen("check")
+```
+
+::: {#exm-dry-run}
+
+## Look at the draft
+
+`--dry-run` prints the draft instead of writing it. The header line carries today's
+date, so it is left out here.
+
+```{python}
+babregen("new-unit", "core.calc", "--pace", "slow", "--dry-run", drop="Drafted by")
+```
+
+:::
+
+::: {#exm-write}
+
+## Write it and see the check fail
+
+```{python}
+babregen("new-unit", "core.calc", "--pace", "slow")
+babregen("check")
+```
+
+The draft deliberately fails the check (`INTENT01`) until the first intent item is written, so
+a scaffold never passes unreviewed.
+
+:::
+
+::: {#exm-intent}
+
+## Write the first intent item
+
+Ask what a competent stranger would get wrong, state it with its reason, and name the
+evaluation that checks it and the decision record behind it. Here the sample already has an
+evaluation, `test_add`, and a decision, `why-add`.
+
+```{python}
+unit = root / "regen" / "units" / "core.calc.toml"
+text = unit.read_text()
+text = text.replace("evaluations = []", 'evaluations = ["tests/test_regen_eval_calc.py"]', 1)
+text += '''
+[[intent]]
+id = "CAL-1"
+scope = "add"
+invariant = "add(a, b) == a + b"
+reason = "Callers rely on plain arithmetic."
+evaluations = ["test_add"]
+decisions = ["why-add"]
+'''
+unit.write_text(text)
+babregen("check")
+```
+
+:::
+
+::: {.callout-tip}
+## What the tool cannot see
+
+Downstream repositories, scheduled runs and people depend on a unit too. Declare them as
+`[[consumers]]` of kind `external` (`ref = "<repo>:<path>"` for a file, free text for a
+scheduled run or a person).
+:::
+
+The unit is now regenerable; see [the bundle](context.qmd) and [scoring and regeneration](../drivers.qmd).

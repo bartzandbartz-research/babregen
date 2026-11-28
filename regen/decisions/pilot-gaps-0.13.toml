@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "Four gaps of the units context and scan, found by inspecting the bundle, are closed before the rerun"
+date = 2026-11-24
+status = "active"
+driver = """
+The study on release 0.12 inspected the bundle that a model receives, and the scan that \
+finds the consumers, without running a model, and found four gaps that no intent item \
+stated. (1) The stub printer copied the values of class-level assignments verbatim, so \
+text of the implementation could reach the bundle through a place that is not a body. \
+(2) A name in `public` that is bound by an assignment (a constant, a tuple of exceptions) \
+was missing from the contract. (3) The bundle named the modules that a unit may import \
+and carried none of their contracts, so a model had to guess the signatures, and the \
+protocol had to hand the source of those modules over with --allow. (4) The scan followed \
+a re-export through one package only, so a consumer behind two packages was invisible to \
+the deletion test. The first gap is the failure mode that the record of context names; the \
+fourth is the one that the record of scan names. The rerun of the study would otherwise \
+measure a bundle that is known to be incomplete."""
+decision = """
+Four specification-first changes, each as an intent item with an evaluation that fails on \
+the old code, then the code. (1) In a contract stub every expression other than the \
+parameters, annotations, default values, decorators and docstrings is replaced by `...`; \
+a class-level assignment keeps its target and annotation and its value becomes `...`. (2) \
+A name in `public` that a top-level assignment binds is rendered as `NAME = <value>` if \
+ast.literal_eval accepts the value, else as `NAME = ...`, with its annotation. A literal \
+value of a public name is contract, not implementation: the maintainer declared the name \
+public, and the value of a constant is what a caller relies on. The rule of change 1 \
+concerns the places that are not named: class bodies, and every other statement. (3) A new \
+bundle section, Contracts of dependencies, follows the public contract and shows, for \
+every `depends_on` entry in the order of the record, the contract stubs of the one name of \
+a `module.name` entry, of `public` for a module that is a unit, else of `__all__`, else of \
+the public top-level functions and classes, under the rules of changes 1 and 2. (4) \
+Re-exports are followed to a fixpoint, with a guard against cycles. Each change alters the \
+bytes of the bundle of the units it touches, so the commits are breaking, and archived \
+verdicts of those units are reported stale by PROV08. The decision protects this: no \
+implementation text reaches a generator through a place that a stub copies, every public \
+name is in the contract, a generator never has to guess the signature of a dependency, \
+and the deletion test never reports a smaller blast radius than the one that re-exports \
+make."""
+approved_by = "Thomas Bartz-Beielstein, 2026-11-24"
+evidence = [
+    "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/docs/adr/0003-simplification.md",
+    "file:regen/units/context.toml",
+    "file:regen/units/scan.toml",
+]
+assumes = [
+    "the models of the rerun have a context window that fits the bundle with the contracts of the dependencies; where it does not, the maintainer narrows `depends_on` or `public`, which is a record change, not a tool option",
+]
+review_after = 2027-11-24
+
+[[alternatives]]
+option = "keep the values of class-level assignments when they are literals, as for public names"
+rejected_because = "a class body is not named in `public`, so the maintainer has declared none of its values a contract; one rule without an exception (no value outside a default or a decorator) is the one that a test can state and a reader can check. The cost is that the default of a dataclass field, the value of an Enum member and the default of a NamedTuple field show as `...`; the remedy is a public module-level constant or to accept it"
+[[alternatives]]
+option = "replace default values and decorators by `...` as well"
+rejected_because = "a default value and a decorator are part of the signature that a caller sees, and a generator that does not know the default would change the behaviour of every call that omits the argument"
+[[alternatives]]
+option = "render every top-level assignment of the module, or only the name of a public one without its value"
+rejected_because = "the first leaks the private constants and tables of the implementation; the second hides a value (RULE = \"accept/1\") that a caller relies on and that no generator can guess"
+[[alternatives]]
+option = "hand the source files of the dependencies over with --allow, as the protocol of the pilot does"
+rejected_because = "the source is the implementation of the dependency, not its contract, it is a per-run option outside the bundle, and the bundle would no longer be the whole of what a model receives"
+[[alternatives]]
+option = "follow a re-export through a fixed number of packages"
+rejected_because = "a number is arbitrary, and a fixpoint of a monotone set of names is no more code and always ends, also for a cycle of re-exports"

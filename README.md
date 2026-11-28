@@ -1,93 +1,86 @@
 # babregen
 
+Tooling for **Regenerative Software** in the sense of Chad Fowler: code is
+disposable, the knowledge around it is the asset. A module is safely replaceable
+when it can be deleted and rebuilt from knowledge that lives outside its
+implementation. `babregen` reads that knowledge from a tracked `regen/` tree and
+checks it against the source tree.
 
+* Standard library only: zero runtime dependencies, Python 3.13 or later.
+* It never imports the modules it describes; it reads the source with `ast`.
+* A deterministic static check (`babregen check`) for `make guard`, plus reports
+  (`deletion-test`, `context`, `compact`, `new-unit`), three measures (`measures` for the
+  pace, the intent coverage and the specification size of every unit, `mutate` for the
+  mutation score of one unit), `score` to judge a candidate module by the acceptance rule
+  `accept/1`, and one non-deterministic driver (`local`) that regenerates a unit with a
+  local model from a clean working tree and archives the run under `regen/runs/`.
 
-## Getting started
+## The seven primitives
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+The tool presents Fowler's seven primitives. Each has a record artefact, a family of check
+IDs named after it, and a command that a reader can run. A test reads the IDs from the
+table of checks, so this table cannot go stale.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+| primitive | record artefact | IDs | command |
+|:--|:--|:--|:--|
+| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `context` (section Intent) |
+| compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
+| evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
+| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `context` (section Provenance), `check` |
+| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `measures` (column pace), `context` (the policy of the pace) |
+| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `local` |
+| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `compact` |
 
-## Add your files
+## Install
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```bash
+uv add --dev babregen
 ```
-cd existing_repo
-git remote add origin https://gitlab.git.nrw/thomas.bartz-beielstein/babregen.git
-git branch -M main
-git push -uf origin main
+
+## Use
+
+```bash
+babregen check [--strict]            # the static check: exit 1 on errors
+babregen deletion-test UNIT          # blast radius and knowledge gaps
+babregen context UNIT [-o FILE]      # regeneration bundle, no bodies
+babregen compact                     # compaction candidates
+babregen measures                    # pace, intent coverage and specification size
+babregen mutate UNIT [--out FILE]    # mutation score: planted mutants
+babregen new-unit MODULE --pace P [--dry-run]
+babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, unit tests, dependents
+babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID [...]
+                                      # regenerate with a local LM Studio model
 ```
 
-## Integrate with your tools
+`--root DIR` selects the repository (default: search upwards for
+`regen/architecture.toml`); `python -m babregen` works as well. A repository
+carries:
 
-* [Set up project integrations](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/settings/integrations)
+* `regen/architecture.toml`: the compilation target (allowed imports, accepted
+  cycles, pace policy, conventions, scan directories).
+* `regen/units/<stem>.toml`: one regenerable unit with intent, evaluations and
+  consumers. The unit is `<package>.<stem>` and the module path follows from the name.
+* `regen/decisions/<id>.toml`: provenance records.
 
-## Collaborate with your team
+The loaders are strict: a key outside the schema stops the tool with exit code 2.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+The schema, the check IDs and the tutorials are in the documentation,
+<https://advm1.gm.fh-koeln.de/~bartz/babregen/>. A minimal repository for trying
+it out is built by `babregen.make_sample_repo`.
 
-## Test and Deploy
+## Develop
 
-Use the built-in continuous integration in GitLab.
+```bash
+make sync && make test-fast     # environment and fast tests
+make verify                     # guard + lint + test + doc, the pre-release verification
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [RELEASING.md](RELEASING.md). The design
+is recorded in [ADR 0001](docs/adr/0001-babregen-package.md) and, for what it
+carries over, in the ADRs of spotregen 0.15.0
+(<https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/tree/v0.15.0/docs/adr>); [QUICKSTART.md](QUICKSTART.md) walks
+through an example on the sample repository.
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+AGPL-3.0-or-later.

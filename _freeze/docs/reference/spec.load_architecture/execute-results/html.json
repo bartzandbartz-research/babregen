@@ -1,0 +1,12 @@
+{
+  "hash": "3671d8fc3504d39f476421ced7e126f4",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.load_architecture\n---\n\n\n\n```python\nspec.load_architecture(path)\n```\n\nRead ``regen/architecture.toml``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description       | Default    |\n|--------|------------------------|-------------------|------------|\n| path   | [Path](`pathlib.Path`) | Path of the file. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name         | Type                                         | Description                    |\n|--------------|----------------------------------------------|--------------------------------|\n| Architecture | [Architecture](`babregen.spec.Architecture`) | The parsed compilation target. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                   | Description                                                                                          |\n|--------|----------------------------------------|------------------------------------------------------------------------------------------------------|\n|        | [SpecError](`babregen.spec.SpecError`) | If a required field is missing, a key of the schema is unknown or a key of ``[pace]`` is not a pace. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#97d486d7 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import make_sample_repo\nfrom babregen.spec import load_architecture\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    arch = load_architecture(root / \"regen\" / \"architecture.toml\")\n    print(arch.package, sorted(arch.allowed))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nsamplepkg ['__init__', 'app', 'core']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.load_architecture_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

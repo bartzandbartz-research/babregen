@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "The Regenerative Software tooling is a released package, babregen"
+date = 2026-10-01
+status = "active"
+driver = """
+The tooling existed as three scripts in spotforecast2-safe/scripts/ and a drifting copy \
+in macl2l. There were three consumers, every fix landed in up to three copies, and the \
+report described a tool with no version, docs or release."""
+decision = """
+One versioned, documented, stdlib-only package with one command line, released to PyPI \
+and consumed as a dev dependency that is pinned in uv.lock. The core commands are \
+deterministic; the driver local is a subcommand that is imported lazily and never runs in make \
+guard; score and mutate are deterministic but slow. The release flow is the make-only flow, with no CI release job. The decision protects the \
+behaviour-stability contract of ADR 0001, decision 10: the check IDs and levels, the \
+line format and the summary lines, the exit codes, the TOML schema, the acceptance rule \
+accept/1, the Markdown of deletion-test and measures, and the bytes of the context \
+bundle for given records, module, evaluation files and dependency modules."""
+approved_by = "maintainer (2026-10-01, spotregen ADR 0001, section 13)"
+evidence = [
+    "file:docs/adr/0001-babregen-package.md",
+    "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/docs/adr/0001-spotregen-package.md",
+]
+assumes = [
+    "the consumers pin babregen in uv.lock and upgrade on their own schedule",
+    "babregen stays a development dependency of every consumer and is never imported by their src/ trees",
+    "the tool needs the standard library only",
+]
+review_after = 2027-04-01
+
+[[alternatives]]
+option = "Keep the tool as an out-of-wheel script in spotforecast2-safe (decision 2 of 2026-09-29)"
+rejected_because = "three copies drift, and the report describes a tool nobody can install or cite"
+
+[[alternatives]]
+option = "Ship the tool inside the spotforecast2-safe wheel or as a runtime dependency"
+rejected_because = "the safety-critical package must ship no developer tooling and keep its SBOM and MODEL_CARD scope unchanged"
+
+[[alternatives]]
+option = "Release with semantic-release and a CI release job"
+rejected_because = "the make-only flow of 2026-07-29-local-make-workflow is the standing decision; releases are cut on the maintainer's machine"

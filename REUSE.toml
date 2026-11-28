@@ -1,0 +1,34 @@
+version = 1
+SPDX-PackageName = "babregen"
+SPDX-PackageSupplier = "bartzbeielstein <32470350+bartzbeielstein@users.noreply.github.com>"
+SPDX-PackageDownloadLocation = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
+
+[[annotations]]
+path = [".gitignore", ".python-version", "pyproject.toml", "uv.lock", "junit.xml", ".pre-commit-config.yaml", "_variables.yml", "objects.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 bartzbeielstein"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["docs/**", "README.md", "QUICKSTART.md", "CHANGELOG.md", "CONTRIBUTING.md", "RELEASING.md", "regen/README.md", "_quarto.yml", "index.qmd"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 bartzbeielstein"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["scripts/**", "tests/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 bartzbeielstein"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["**/__pycache__/**", ".pytest_cache/**", ".ruff_cache/**", "_site/**", "_inv/**", ".quarto/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 bartzbeielstein"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = "_freeze/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 bartzbeielstein"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

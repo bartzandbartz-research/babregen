@@ -1,0 +1,34 @@
+# cli.main { #babregen.cli.main }
+
+```python
+cli.main(argv=None)
+```
+
+Run the ``babregen`` command line.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                           | Description                                                                    | Default   |
+|--------|----------------------------------------------------------------|--------------------------------------------------------------------------------|-----------|
+| argv   | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] \| None | Command-line arguments without the program name. Defaults to ``sys.argv[1:]``. | `None`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|--------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| int    | [int](`int`) | Exit code. 0 on success, 1 if ``check`` found errors (or warnings with ``--strict``) or ``deletion-test`` found gaps, or ``mutate`` left a mutant alive, or ``score`` or ``local`` did not accept the candidate by ``accept/1``, 2 on a malformed spec, an unknown unit, a ``new-unit`` module that is missing or already recorded, or a command that lacks a tool (``git``, ``lsof``) or refuses an option. Argument errors, also an unknown command, exit with status 2 through ``SystemExit``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.cli import main
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    print("exit", main(["--root", str(root), "check"]))
+    print("exit", main(["--root", str(root), "context", "nope"]))
+```

@@ -1,0 +1,70 @@
+# judge.score { #babregen.judge.score }
+
+```python
+judge.score(spec, unit, candidate, *, base, python, timeout, out)
+```
+
+Judge a candidate module for `unit` against a base commit (``babregen score``).
+
+The unit as recorded at `base` (its evaluations, unit tests and consumers) is
+judged: the candidate replaces the module in a scratch worktree of `base`, the
+evaluations run, then the unit tests and the dependents, each in a fresh worktree.
+``run.toml`` and the outputs of every step go into `out`. The result is the same for
+the same candidate, base commit, Python and pytest.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                                                               | Default    |
+|-----------|----------------------------------------|---------------------------------------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec; its root is the repository.                              | _required_ |
+| unit      | [Unit](`babregen.spec.Unit`)           | The unit.                                                                 | _required_ |
+| candidate | [Path](`pathlib.Path`)                 | The module to judge.                                                      | _required_ |
+| base      | [str](`str`)                           | A revision of the repository, for example ``"HEAD"``.                     | _required_ |
+| python    | [Path](`pathlib.Path`) \| None         | Interpreter that runs pytest, or None for `resolve_python`.               | _required_ |
+| timeout   | [float](`float`)                       | Seconds each pytest run and each dependent may take; positive and finite. | _required_ |
+| out       | [Path](`pathlib.Path`) \| None         | Run directory, or None for a new temporary directory.                     | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                    |
+|--------|--------------|------------------------------------------------|
+| int    | [int](`int`) | 0 if `accept` accepts the candidate, 1 if not. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                   |
+|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `timeout` is not positive and finite, `candidate` is not a file or `base` is not a commit. |
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``git`` is not installed.                                                                  |
+|        | [SpecError](`babregen.spec.SpecError`)                     | If `unit` does not exist at `base`.                                                           |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, resolve_unit
+from babregen.judge import score
+
+def git(root, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+        cwd=root, check=True, capture_output=True,
+    )
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "init")
+    spec = load_spec(root)
+    unit = resolve_unit(spec, "core.calc")
+    code = score(
+        spec, unit, root / unit.path, base="HEAD", python=Path(sys.executable),
+        timeout=60, out=Path(tmp) / "run",
+    )
+    print(code)
+```

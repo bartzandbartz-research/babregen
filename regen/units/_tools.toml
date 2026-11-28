@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The early, clear failures of the commands: the exceptions for a missing executable or \
+an unreachable endpoint (ExternalToolError) and for a refused option (ConfigurationError), \
+the check that an executable is on PATH, the check that a time limit is positive and \
+finite, and the default time limit of one pytest run. The command line maps both \
+exceptions to exit code 2, and tests pin their messages, so the types and the texts are \
+a contract."""
+pace = "slow"
+public = [
+    "DEFAULT_TIMEOUT",
+    "ConfigurationError",
+    "ExternalToolError",
+    "require_executable",
+    "require_timeout",
+]
+depends_on = []
+evaluations = ["tests/test_regen_eval__tools.py"]
+unit_tests = ["tests/test_local.py"]
+
+[[intent]]
+id = "TLS-1"
+scope = "ExternalToolError, ConfigurationError"
+invariant = """
+ExternalToolError is a RuntimeError and ConfigurationError is a ValueError, and neither \
+is a subclass of the other. Both are importable from this module by these names."""
+reason = """
+The command line catches the two types to report a user error with exit code 2 instead \
+of a traceback, and callers tell a missing tool from a refused option by the type. A \
+shared base class would make one handler swallow the other case."""
+evaluations = [
+    "test_the_public_names_are_pinned",
+    "test_the_exceptions_have_their_base_classes",
+]
+decisions = ["tools-provenance"]
+
+[[intent]]
+id = "TLS-2"
+scope = "require_executable"
+invariant = """
+`require_executable(name, hint="")` returns the absolute path of the first executable \
+file of that name on PATH. If there is none (also for a file without the execute bit) it \
+raises ExternalToolError with the message `'<name>' was not found on PATH`, followed by \
+` (<hint>)` when the hint is not empty."""
+reason = """
+Tests and the command line show this message to the user, who must see which tool is \
+missing and how to get it. Looking at PATH only, with the rules of the platform, keeps \
+the check free of any process start."""
+evaluations = [
+    "test_a_present_executable_is_returned_as_its_absolute_path",
+    "test_the_first_executable_on_path_wins",
+    "test_a_missing_executable_is_an_external_tool_error",
+    "test_the_missing_executable_message_without_a_hint",
+    "test_the_missing_executable_message_with_a_hint",
+    "test_a_file_without_the_execute_bit_is_not_found",
+]
+decisions = ["tools-provenance"]
+
+[[intent]]
+id = "TLS-3"
+scope = "require_timeout"
+invariant = """
+`require_timeout(value, option)` returns `value` itself, of the same type, when it is \
+greater than zero and finite. Zero, negative numbers, nan and both infinities raise \
+ConfigurationError with the message `<option> must be positive and finite, got <value>`, \
+the value printed as Python prints it. A bool is a number: True is returned and False is \
+refused. A value that is not a number raises the TypeError of the comparison and is not \
+a ConfigurationError."""
+reason = """
+A zero, negative, infinite or nan limit would make a pytest run end at once or never, and \
+the verdict of a score or mutation run would mean nothing. The message names the option \
+so that the user knows which flag to correct."""
+evaluations = [
+    "test_a_positive_finite_limit_is_returned_unchanged",
+    "test_a_limit_that_is_not_positive_and_finite_is_refused",
+    "test_the_message_names_the_option_it_is_given",
+    "test_the_refusal_is_a_value_error",
+    "test_a_bool_is_taken_as_the_integer_it_is",
+    "test_a_value_that_is_not_a_number_is_a_type_error_not_a_refusal",
+]
+decisions = ["tools-provenance"]
+
+[[intent]]
+id = "TLS-4"
+scope = "DEFAULT_TIMEOUT"
+invariant = """
+DEFAULT_TIMEOUT is the float 120.0, in seconds, and passes `require_timeout`."""
+reason = """
+It is the default of every `--timeout` of the command line and of `local --score-timeout`, \
+and so part of the documented behaviour of score and mutate: a change would silently \
+alter which runs end as timeouts."""
+evaluations = ["test_the_default_timeout_is_120_seconds"]
+decisions = ["tools-provenance"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "maps ConfigurationError and ExternalToolError to exit code 2; the default of every --timeout is DEFAULT_TIMEOUT"
+
+[[consumers]]
+ref = "src/babregen/drivers/local.py"
+kind = "code"
+note = "checks its options with require_timeout and its executables with require_executable"
+
+[[consumers]]
+ref = "src/babregen/judge.py"
+kind = "code"
+note = "refuses a bad time limit with require_timeout before running pytest"
+
+[[consumers]]
+ref = "src/babregen/mutation.py"
+kind = "code"
+note = "refuses a bad time limit with require_timeout and raises ConfigurationError for a refused option"
+
+[[consumers]]
+ref = "tests/test_cli.py"
+kind = "test"
+note = "pins the exit code 2 for both exceptions"
+
+[[consumers]]
+ref = "tests/test_judge.py"
+kind = "test"
+note = "pins the refusal of a bad time limit"
+
+[[consumers]]
+ref = "tests/test_local.py"
+kind = "test"
+note = "pins the messages of require_executable (lines 625-628) and of the refused timeouts"
+
+[[consumers]]
+ref = "tests/test_mutation.py"
+kind = "test"
+note = "pins ConfigurationError for a refused option"
+
+[[consumers]]
+ref = "tests/test_regen_eval_judge.py"
+kind = "test"
+note = "imports both exceptions to judge the behaviour of score"
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).

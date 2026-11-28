@@ -1,0 +1,23 @@
+# judge.Tally { #babregen.judge.Tally }
+
+```python
+judge.Tally(passed, failed, errors)
+```
+
+Counts of one pytest run, or of the dependents of a unit.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                                                                                     |
+|--------|--------------|-------------------------------------------------------------------------------------------------|
+| passed | [int](`int`) | Tests (or dependents) that passed.                                                              |
+| failed | [int](`int`) | Tests (or dependents) that failed.                                                              |
+| errors | [int](`int`) | Errors outside a test: a collection error, a fixture error, a timeout. Always 0 for dependents. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import Tally
+
+print(Tally(passed=3, failed=0, errors=0))
+```

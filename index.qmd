@@ -1,0 +1,106 @@
+---
+title: "babregen"
+subtitle: "Regenerative Software tooling, version {{< var version >}}"
+---
+
+Chad Fowler's *Regenerative Software* treats code as disposable and the system's
+knowledge as the asset. A module is safely replaceable when it can be deleted and
+rebuilt from knowledge that lives outside its implementation, and when the rebuilt
+module is judged by an oracle that outlives the code. `babregen` reads that knowledge
+from a tracked `regen/` tree and checks it against the source tree.
+
+::: {.callout-note}
+## What you get
+
+* **A static check**, `babregen check`, that fails when the knowledge and the code disagree.
+  It is deterministic and belongs in `make guard`.
+* **Reports**: `deletion-test`, `context` (the regeneration bundle), `compact` and
+  `new-unit`.
+* **Measures**: `measures` (intent coverage and specification size) and `mutate`
+  (mutation score: the evaluations run against planted mutants; slow, never part
+  of `make guard`). See [the tutorial](docs/tutorials/measures.qmd).
+* **`score` and one driver.** `babregen score` judges a candidate module for a unit by
+  the acceptance rule `accept/1`; `babregen local` regenerates a unit with a local model.
+  Neither belongs in `make guard`, and `local` is not deterministic
+  (see [scoring and regeneration](docs/drivers.qmd)).
+* **Zero runtime dependencies.** The tool uses the standard library only and never
+  imports the modules it describes; it reads source files with `ast`.
+:::
+
+## Install
+
+```bash
+uv add --dev babregen          # a development dependency, pinned in uv.lock
+uv run babregen --help
+```
+
+Python 3.13 or later is required. `python -m babregen` works as well.
+
+## A first check
+
+`make_sample_repo` writes a minimal, consistent repository: a package `samplepkg` with
+two subpackages, one regenerable unit, one decision, one evaluation file and one
+documentation page. The same repository drives the test suite, the docstring examples
+and the tutorials.
+
+```{python}
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from babregen import make_sample_repo
+
+tmp = tempfile.TemporaryDirectory()
+root = make_sample_repo(Path(tmp.name) / "demo")
+print(sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()))
+```
+
+Run the check in that repository, as you would on the command line:
+
+```{python}
+def babregen(*args):
+    """Run `babregen` in the sample repository and show the call and its output."""
+    done = subprocess.run(
+        [sys.executable, "-m", "babregen", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    print("$ babregen", *args)
+    print(done.stdout + done.stderr, end="")
+    print(f"[exit {done.returncode}]")
+
+
+babregen("check")
+```
+
+The summary line `regen check: N units, E errors, W warnings` is stable, and the exit code
+is 0 when no error was found (with `--strict`, when no warning was found either).
+Break something and the check says what and where:
+
+```{python}
+(root / "scripts").mkdir()
+(root / "scripts" / "use_it.py").write_text("from samplepkg.core import calc\n")
+babregen("check")
+```
+
+A file outside the declared consumers depends on the unit (`DELETE01`). The
+[check tutorial](docs/tutorials/check.qmd) walks through this; the
+[schema page](docs/schema.qmd) describes the `regen/` files and lists every check ID.
+
+## Where to go next
+
+| you want to | read |
+|:--|:--|
+| write the `regen/` files | [Schema and check IDs](docs/schema.qmd) |
+| learn the commands on a live repository | the [tutorials](docs/tutorials/check.qmd) |
+| judge a candidate, or regenerate a unit with a local model | [Scoring and regeneration](docs/drivers.qmd) |
+| use the functions from Python | the [API reference](docs/reference/index.qmd) |
+
+## Design
+
+The package and its command line are recorded in
+[ADR 0001](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md).
+babregen checks itself with its own static check: its `regen/` tree is part of the repository.

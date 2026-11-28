@@ -1,0 +1,1049 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Read the ``regen/`` tree: architecture, units and decisions.
+
+The ``regen/`` directory of a repository holds the knowledge a module needs to be
+deleted and rebuilt: ``regen/architecture.toml`` (the compilation target),
+``regen/units/<unit>.toml`` (one regenerable unit each) and
+``regen/decisions/<id>.toml`` (provenance records). This module parses those files
+into frozen dataclasses and rejects anything outside the schema with `SpecError`: a
+missing field, a value of the wrong type, a value outside its vocabulary and every key
+the schema does not list, at any level, with the file, the key and its line. The name
+of a unit is the package plus the stem of its record, and the path of its module follows
+from the name, so neither is a key. It imports nothing from the rest of the package and
+never imports the modules the spec describes.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tomllib
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+__all__ = [
+    "PACES",
+    "Alternative",
+    "Architecture",
+    "Consumer",
+    "Decision",
+    "IntentItem",
+    "RegenSpec",
+    "SpecError",
+    "Unit",
+    "find_repo_root",
+    "load_architecture",
+    "load_decision",
+    "load_spec",
+    "load_unit",
+    "locate",
+    "resolve_unit",
+]
+
+PACES = ("fast", "medium", "slow")
+CONSUMER_KINDS = ("code", "test", "doc", "external")
+DECISION_STATUSES = ("active", "superseded", "expired")
+
+# The complete schema (spotregen ADR 0003, section 2.8): a key outside these sets is an error.
+_ARCHITECTURE_KEYS = frozenset(
+    {
+        "package",
+        "source_dir",
+        "allowed",
+        "pace",
+        "known_cycles",
+        "scan_dirs",
+        "doc_globs",
+        "conventions",
+        "open_choices",
+        "decisions",
+    }
+)
+_UNIT_KEYS = frozenset(
+    {
+        "summary",
+        "pace",
+        "public",
+        "depends_on",
+        "evaluations",
+        "unit_tests",
+        "intent",
+        "consumers",
+    }
+)
+_INTENT_KEYS = frozenset(
+    {"id", "scope", "invariant", "reason", "evaluations", "decisions"}
+)
+_CONSUMER_KEYS = frozenset({"ref", "kind", "note"})
+_DECISION_KEYS = frozenset(
+    {
+        "title",
+        "driver",
+        "decision",
+        "approved_by",
+        "date",
+        "status",
+        "evidence",
+        "assumes",
+        "review_after",
+        "alternatives",
+    }
+)
+_ALTERNATIVE_KEYS = frozenset({"option", "rejected_because"})
+
+
+class SpecError(ValueError):
+    """A file under ``regen/`` is missing a field or holds a value outside its vocabulary.
+
+    The message is the text the command line prints. `path` and `line` are the
+    location of the error: the file, and the line when the error has one.
+
+    Attributes:
+        path: The file the error is about, or None.
+        line: The 1-based line of the error, or None. An unknown key carries the line
+            of the key, a TOML syntax error its line on Python 3.14 and later.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import SpecError, load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            unit = root / "regen" / "units" / "core.calc.toml"
+            unit.write_text(unit.read_text().replace('"fast"', '"warp"'))
+            try:
+                load_spec(root)
+            except SpecError as exc:
+                print(str(exc).replace(tmp, "<tmp>"))
+                print(exc.path.name, exc.line)
+        ```
+    """
+
+    def __init__(
+        self, message: str, *, path: Path | None = None, line: int | None = None
+    ) -> None:
+        super().__init__(message)
+        self.path = path
+        self.line = line
+
+
+@dataclass(frozen=True)
+class IntentItem:
+    """One intent item of a unit, in the three parts of Fowler, *Regenerative Software*, ch. 3.
+
+    Attributes:
+        id: Stable identifier, for example ``"LVL-1"``.
+        scope: Where the requirement applies.
+        invariant: What must remain true, independent of any implementation.
+        reason: Why the invariant matters. Mandatory, because intent without a reason
+            cannot be revisited honestly.
+        evaluations: Names of test functions in the unit's evaluation files that check
+            the invariant.
+        decisions: Ids of decision records in ``regen/decisions/`` behind the invariant.
+
+    Examples:
+        ```{python}
+        from babregen import IntentItem
+
+        item = IntentItem(
+            id="C-1",
+            scope="add",
+            invariant="add(a, b) == a + b",
+            reason="Callers rely on plain arithmetic.",
+            evaluations=("test_add",),
+        )
+        print(item.id, item.invariant, item.evaluations)
+        ```
+    """
+
+    id: str
+    scope: str
+    invariant: str
+    reason: str
+    evaluations: tuple[str, ...] = ()
+    decisions: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Consumer:
+    """Something that depends on a unit and would notice its deletion.
+
+    Attributes:
+        ref: A repository-relative path, or for ``external`` a free text (written
+            ``<repo>:<path>`` for a file of a downstream repository).
+        kind: ``code``, ``test`` or ``doc`` (a file of this repository) or
+            ``external`` (anything else: a downstream file, a scheduled run, a person).
+            Only the first three are checked against the tree.
+        note: What the consumer relies on.
+
+    Examples:
+        ```{python}
+        from babregen import Consumer
+
+        consumer = Consumer(ref="src/samplepkg/app/main.py", kind="code", note="sums values")
+        print(consumer.ref, consumer.kind)
+        ```
+    """
+
+    ref: str
+    kind: str
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Unit:
+    """A regenerable unit: one module plus the knowledge needed to rebuild it.
+
+    Attributes:
+        name: Dotted module name, ``<package>.<stem of the record>`` (the stem
+            ``__init__`` names the package itself; a dotted stem is a nested module),
+            for example ``"samplepkg.core.calc"``.
+        path: Repository-relative POSIX path of the implementation, derived from `name`
+            and normalised: ``<source_dir>/<package>/<a>/<b>/__init__.py`` if that file
+            exists (a package directory wins over a module of the same name), else
+            ``<source_dir>/<package>/<a>/<b>.py``.
+        summary: One-paragraph purpose of the unit.
+        pace: ``fast``, ``medium`` or ``slow``, see ``[pace]`` in ``architecture.toml``.
+            The loader does not check it: it is empty when the record declares none and
+            holds the value as written when that is not a pace, and ``check`` reports both
+            (``PACE01``, ``PACE02``).
+        public: Public names the unit must define (its contract).
+        depends_on: Modules of the package the unit may import.
+        evaluations: Repository-relative paths of the durable evaluation files.
+        unit_tests: Repository-relative paths of the implementation-coupled tests
+            (the ephemeral layer, regenerated with the code).
+        intent: The intent items.
+        consumers: Known dependents.
+        source: Path of the TOML file the unit was read from.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            unit = spec.units["samplepkg.core.calc"]
+            print(unit.name, unit.path, unit.pace, unit.public)
+        ```
+    """
+
+    name: str
+    path: str
+    summary: str
+    pace: str
+    public: tuple[str, ...]
+    depends_on: tuple[str, ...]
+    evaluations: tuple[str, ...]
+    unit_tests: tuple[str, ...]
+    intent: tuple[IntentItem, ...]
+    consumers: tuple[Consumer, ...]
+    source: Path
+
+
+@dataclass(frozen=True)
+class Alternative:
+    """A rejected option of a decision, kept because negative knowledge is the most fragile.
+
+    Attributes:
+        option: What was considered.
+        rejected_because: Why it lost.
+
+    Examples:
+        ```{python}
+        from babregen import Alternative
+
+        alternative = Alternative(option="use floats", rejected_because="rounding surprises")
+        print(alternative.option)
+        ```
+    """
+
+    option: str
+    rejected_because: str
+
+
+@dataclass(frozen=True)
+class Decision:
+    """A provenance record: why the system has a particular shape.
+
+    Attributes:
+        id: File stem in ``regen/decisions/``.
+        title: One line.
+        date: When the decision was taken.
+        status: ``active``, ``superseded`` or ``expired``.
+        driver: What forced the decision (incident, requirement, measurement).
+        decision: What was decided, and what it protects.
+        approved_by: Who stands behind it.
+        alternatives: Rejected options.
+        evidence: References, each ``KB:<entry>``, ``commit:<sha>``, ``file:<path>`` or ``url:<url>``.
+        assumes: Conditions the decision rests on. When one of them changes the record
+            is suspect.
+        review_after: Date after which `check` reports the record as due for review.
+        source: Path of the TOML file.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            decision = spec.decisions["why-add"]
+            print(decision.id, decision.status, decision.date)
+        ```
+    """
+
+    id: str
+    title: str
+    date: date
+    status: str
+    driver: str
+    decision: str
+    approved_by: str
+    alternatives: tuple[Alternative, ...]
+    evidence: tuple[str, ...]
+    assumes: tuple[str, ...]
+    review_after: date | None
+    source: Path
+
+
+@dataclass(frozen=True)
+class Architecture:
+    """The compilation target every regenerated module must fit into.
+
+    Attributes:
+        package: Top-level package name (``"samplepkg"``).
+        source_dir: Repository-relative directory that holds the package, normalised
+            (``"src/"`` is ``"src"``); never empty, absolute or outside the repository.
+        allowed: For every subpackage (or top-level module) of the package, the
+            subpackages it may import.
+        pace_policy: For every pace, the verification a change at that pace needs.
+        conventions: Rules every implementation follows (formatting, docstrings, ...).
+        open_choices: Implementation choices deliberately left to the generator.
+        decisions: Ids of provenance records behind the architecture itself.
+        known_cycles: Accepted import cycles between subpackages, each a sorted pair.
+            A cycle that is not listed fails the check (``COMPILE04``).
+        scan_dirs: Directories whose Python files count as consumers.
+        doc_globs: Glob patterns (relative to the root) of documents whose text counts
+            as a consumer, for example ``"docs/**/*.qmd"``.
+        source: Path of ``architecture.toml``.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            arch = spec.architecture
+            print(arch.package, arch.source_dir, arch.allowed["app"])
+        ```
+    """
+
+    package: str
+    source_dir: str
+    allowed: dict[str, tuple[str, ...]]
+    pace_policy: dict[str, str]
+    conventions: tuple[str, ...]
+    open_choices: tuple[str, ...]
+    decisions: tuple[str, ...]
+    known_cycles: tuple[tuple[str, str], ...]
+    scan_dirs: tuple[str, ...]
+    doc_globs: tuple[str, ...]
+    source: Path
+
+
+@dataclass
+class RegenSpec:
+    """Everything under ``regen/``: the architecture, the units and the decisions.
+
+    Attributes:
+        root: Repository root.
+        architecture: The compilation target.
+        units: Units by dotted module name.
+        decisions: Decisions by id.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            print(sorted(spec.units), sorted(spec.decisions))
+        ```
+    """
+
+    root: Path
+    architecture: Architecture
+    units: dict[str, Unit] = field(default_factory=dict)
+    decisions: dict[str, Decision] = field(default_factory=dict)
+
+
+_KINDS = {
+    str: "a string",
+    dict: "a table",
+    list: "an array",
+    int: "an integer",
+    float: "a float",
+    bool: "a boolean",
+    date: "a date",
+    datetime: "a date and time",
+}
+_TABLE_HEADER = re.compile(r"^[ \t]*\[")
+
+
+def _found(value: object) -> str:
+    """What a value is, for an error message: its kind and, short, the value."""
+    kind = _KINDS.get(type(value), f"a {type(value).__name__}")
+    if isinstance(value, dict):
+        return kind
+    text = repr(value)
+    return f"{kind} {text if len(text) <= 40 else text[:37] + '...'}"
+
+
+def _source_lines(path: Path) -> list[str]:
+    try:
+        return path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
+def _first_header(lines: list[str]) -> int:
+    return next(
+        (n for n, text in enumerate(lines) if _TABLE_HEADER.match(text)), len(lines)
+    )
+
+
+def _assignment(key: str, value: str | None = None) -> re.Pattern[str]:
+    """The line ``key = ...``, or ``key = "value"`` with a closing comment at most."""
+    head = rf"^[ \t]*[\"']?{re.escape(key)}[\"']?[ \t]*="
+    tail = r"" if value is None else rf"[ \t]*[\"']{re.escape(value)}[\"'][ \t]*(#.*)?$"
+    return re.compile(head + tail)
+
+
+def _header(table: str, array: bool | None = None) -> re.Pattern[str]:
+    """The header line of ``[table]`` or ``[[table]]`` (either, with `array` None)."""
+    name = rf"[ \t]*[\"']?{re.escape(table)}[\"']?[ \t]*"
+    forms = {True: rf"\[\[{name}\]\]", False: rf"\[{name}\]"}
+    if array is None:
+        return re.compile(rf"^[ \t]*(?:{forms[True]}|{forms[False]})")
+    return re.compile(rf"^[ \t]*{forms[array]}")
+
+
+def _unique(lines: list[str], pattern: re.Pattern[str], first: int = 1) -> int | None:
+    """The number of the one line that matches (numbered from `first`), else None."""
+    hits = [n for n, text in enumerate(lines, first) if pattern.match(text)]
+    return hits[0] if len(hits) == 1 else None
+
+
+class _Table:
+    """One TOML table that is being read: its data and where it is, for error messages.
+
+    Every typed read of the schema goes through here, so that a value of the wrong type is
+    one `SpecError` that names the file, the key, the line (when it can be found), the
+    type expected and what was found, wherever the key stands.
+    """
+
+    def __init__(
+        self,
+        data: dict,
+        source: Path,
+        where: str,
+        table: str | None = None,
+        index: int | None = None,
+    ) -> None:
+        self.data = data
+        self.source = source
+        self.where = where
+        self.table = table  # the [table] or [[table]] this one was read from, or None
+        self.index = index  # its position in the array of tables, or None
+
+    def line(self, key: str | None = None) -> int | None:
+        """The line of `key` in this table, or of its header (key None)."""
+        lines = _source_lines(self.source)
+        if self.table is None:  # the top of the file, above the first header
+            if key is None:
+                return None
+            top = _unique(lines[: _first_header(lines)], _assignment(key))
+            return top or _unique(lines, _header(key))  # an unknown table has a header
+        pattern = _header(self.table, self.index is not None)
+        headers = [n for n, text in enumerate(lines) if pattern.match(text)]
+        position = self.index or 0
+        if position >= len(headers):
+            return None
+        at = headers[position]
+        if key is None:
+            return at + 1
+        body = lines[at + 1 :]
+        return _unique(body[: _first_header(body)], _assignment(key), at + 2)
+
+    def error(self, message: str, key: str | None = None) -> SpecError:
+        """A `SpecError` at the line of `key` (or of the header of this table)."""
+        line = self.line(key)
+        at = f"{self.source}:{line}" if line else f"{self.source}"
+        return SpecError(f"{at}: {message}", path=self.source, line=line)
+
+    def only(self, allowed: frozenset[str]) -> None:
+        """Raise for the first key that the schema does not list."""
+        for key in self.data:
+            if key not in allowed:
+                raise self.error(f"unknown key '{key}' in {self.where}", key)
+
+    def wrong(self, key: str, expected: str) -> SpecError:
+        """The error for a value of a type other than `expected`."""
+        return self.error(
+            f"key '{key}' in {self.where} must be {expected}, "
+            f"found {_found(self.data[key])}",
+            key,
+        )
+
+    def require(self, key: str, empty: bool = False) -> str:
+        """A required string, non-empty unless `empty` allows it."""
+        if key not in self.data or (not empty and self.data[key] == ""):
+            raise self.error(f"missing required key '{key}' in {self.where}")
+        return self.text(key)
+
+    def text(self, key: str, default: str = "") -> str:
+        """An optional string."""
+        value = self.data.get(key, default)
+        if not isinstance(value, str):
+            raise self.wrong(key, "a string")
+        return value
+
+    def choice(
+        self, key: str, allowed: tuple[str, ...], default: str | None = None
+    ) -> str:
+        """A string out of a vocabulary; with `default` None the key is required."""
+        if default is None and key not in self.data:
+            raise self.error(f"missing required key '{key}' in {self.where}")
+        value = self.text(key, default or "")
+        if value not in allowed:
+            raise self.error(
+                f"key '{key}' in {self.where} is {value!r}, expected one of {allowed}",
+                key,
+            )
+        return value
+
+    def strings(self, key: str) -> tuple[str, ...]:
+        """An optional array of strings."""
+        value = self.data.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise self.wrong(key, "an array of strings")
+        return tuple(value)
+
+    def pairs(self, key: str) -> tuple[tuple[str, str], ...]:
+        """An optional array of pairs of strings, each pair sorted."""
+        value = self.data.get(key, [])
+        if not isinstance(value, list) or not all(
+            isinstance(pair, list)
+            and len(pair) == 2
+            and all(isinstance(s, str) for s in pair)
+            for pair in value
+        ):
+            raise self.wrong(key, "an array of pairs of strings")
+        return tuple((min(pair), max(pair)) for pair in value)
+
+    def when(self, key: str, required: bool = False) -> date | None:
+        """A date: a TOML date, or a string in ISO format; None if optional and absent."""
+        if key not in self.data:
+            if required:
+                raise self.error(f"missing required key '{key}' in {self.where}")
+            return None
+        value = self.data[key]
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, date):
+            return value
+        if not isinstance(value, str):
+            raise self.wrong(key, "a date or an ISO date string")
+        try:
+            return date.fromisoformat(value)
+        except ValueError as exc:
+            raise self.error(
+                f"key '{key}' in {self.where} is not an ISO date: {value!r}", key
+            ) from exc
+
+    def tables(self, key: str, label: str) -> list[_Table]:
+        """The array of tables ``[[key]]``; the string `label` names an item."""
+        value = self.data.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(t, dict) for t in value):
+            raise self.wrong(key, "an array of tables")
+        items = []
+        for index, raw in enumerate(value):
+            name = raw.get(label)
+            named = f"'{name}'" if isinstance(name, str) and name else f"{index + 1}"
+            items.append(
+                _Table(raw, self.source, f"the [[{key}]] item {named}", key, index)
+            )
+        return items
+
+
+def _read(path: Path) -> dict:
+    try:
+        with path.open("rb") as handle:
+            return tomllib.load(handle)
+    except tomllib.TOMLDecodeError as exc:
+        raise SpecError(
+            f"{path}: invalid TOML ({exc})",
+            path=path,
+            line=getattr(exc, "lineno", None),  # Python 3.14 and later
+        ) from exc
+    except UnicodeDecodeError as exc:
+        raise SpecError(f"{path}: not UTF-8 text ({exc})", path=path) from exc
+
+
+def _source_dir(value: str, source: Path | None = None) -> str:
+    """Normalise `source_dir` (``"src/"`` and ``"./src"`` are ``"src"``, ``"."`` stays).
+
+    Raises:
+        SpecError: If it is empty, absolute or leaves the repository (a ``..`` part).
+    """
+    path = PurePosixPath(value)
+    if not value.strip():
+        problem = "is empty"
+    elif path.is_absolute() or PureWindowsPath(value).is_absolute():
+        problem = "is absolute"
+    elif ".." in path.parts:
+        problem = "leaves the repository"
+    else:
+        return path.as_posix()
+    at = f"{source}: " if source else ""
+    raise SpecError(
+        f"{at}source_dir {value!r} {problem}: it must be a relative path inside the repository",
+        path=source,
+    )
+
+
+def locate(
+    path: Path | str, key: str, value: str | None = None, top_level: bool = False
+) -> int | None:
+    """Find the line of a TOML key such as ``id = "C-1"``, or of a table header, in a file.
+
+    ``tomllib`` keeps no positions, so this is a line-oriented text search. It looks for
+    a line that holds the key, an equals sign and the quoted value, for example
+    ``module = "core"``. The key may be bare or quoted. Without `value` any line with
+    the key matches, and so does the header ``[key]`` or ``[[key]]`` of a table of that
+    name. A key that appears on several lines is ambiguous, so the search
+    then returns None rather than a possibly wrong line. With `top_level` only the lines
+    before the first table header (``[x]`` or ``[[x]]``) are searched, so a unit-level key
+    such as ``evaluations`` is not confused with the same key of an ``[[intent]]`` item.
+
+    Args:
+        path: The TOML file.
+        key: The key, for example ``"id"`` or ``"summary"``, or a table name.
+        value: The string value, without quotes. None matches the key alone.
+        top_level: Search only the part of the file before the first table header.
+
+    Returns:
+        int | None: The 1-based line number, or None if the file cannot be read, the
+            line is missing or it is not unique.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import make_sample_repo
+        from babregen.spec import locate
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            unit = root / "regen" / "units" / "core.calc.toml"
+            print(locate(unit, "summary", "Adds numbers."))
+            print(locate(unit, "summary", "No such summary."))
+            print(locate(unit, "evaluations"), locate(unit, "evaluations", top_level=True))
+            print(locate(unit, "consumers"))
+        ```
+    """
+    lines = _source_lines(Path(path))
+    if top_level:
+        lines = lines[: _first_header(lines)]
+    assignment, header = _assignment(key, value), _header(key)
+    hits = [
+        number
+        for number, text in enumerate(lines, 1)
+        if assignment.match(text) or (value is None and header.match(text))
+    ]
+    return hits[0] if len(hits) == 1 else None
+
+
+def find_repo_root(start: Path | str | None = None) -> Path:
+    """Walk up from `start` to the first directory that holds ``regen/architecture.toml``.
+
+    Args:
+        start: Directory to start from. Defaults to the current working directory.
+
+    Returns:
+        Path: The repository root.
+
+    Raises:
+        FileNotFoundError: If no parent directory holds ``regen/architecture.toml``.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import find_repo_root, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            print(find_repo_root(root / "src" / "samplepkg").name)
+        ```
+    """
+    here = Path(start or Path.cwd()).resolve()
+    for candidate in (here, *here.parents):
+        if (candidate / "regen" / "architecture.toml").is_file():
+            return candidate
+    raise FileNotFoundError(f"no regen/architecture.toml above {here}")
+
+
+def load_architecture(path: Path) -> Architecture:
+    """Read ``regen/architecture.toml``.
+
+    Args:
+        path: Path of the file.
+
+    Returns:
+        Architecture: The parsed compilation target.
+
+    Raises:
+        SpecError: If a required field is missing, a key of the schema is unknown or a
+            key of ``[pace]`` is not a pace.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import make_sample_repo
+        from babregen.spec import load_architecture
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            arch = load_architecture(root / "regen" / "architecture.toml")
+            print(arch.package, sorted(arch.allowed))
+        ```
+    """
+    data = _read(path)
+    top = _Table(data, path, "the architecture")
+    top.only(_ARCHITECTURE_KEYS)
+    package = top.require("package")
+    source_dir = _source_dir(top.require("source_dir", empty=True), path)
+    raw_allowed = data.get("allowed")
+    if raw_allowed is None or raw_allowed == {}:
+        raise SpecError(f"{path}: missing required table [allowed]", path=path)
+    if not isinstance(raw_allowed, dict):
+        raise top.wrong("allowed", "a table")
+    allowed_table = _Table(raw_allowed, path, "[allowed]", "allowed")
+    allowed = {key: allowed_table.strings(key) for key in raw_allowed}
+    raw_pace = data.get("pace", {})
+    if not isinstance(raw_pace, dict):
+        raise top.wrong("pace", "a table")
+    pace_table = _Table(raw_pace, path, "[pace] of the architecture", "pace")
+    pace_table.only(frozenset(PACES))
+    return Architecture(
+        package=package,
+        source_dir=source_dir,
+        allowed=allowed,
+        pace_policy={key: pace_table.text(key) for key in raw_pace},
+        conventions=top.strings("conventions"),
+        open_choices=top.strings("open_choices"),
+        decisions=top.strings("decisions"),
+        known_cycles=top.pairs("known_cycles"),
+        scan_dirs=top.strings("scan_dirs") or ("src", "tests", "scripts"),
+        doc_globs=top.strings("doc_globs"),
+        source=path,
+    )
+
+
+def module_path(root: Path, source_dir: str, package: str, name: str) -> str:
+    """The repository-relative path of the module of a unit, derived from its name.
+
+    That is ``<source_dir>/<a>/<b>/__init__.py`` if that file exists below `root`, else
+    ``<source_dir>/<a>/<b>.py`` for the name ``<a>.<b>``, which starts with `package`; the
+    package itself is its ``__init__.py``. A package directory therefore wins over a
+    module of the same name. The path is POSIX, normalised (``source_dir`` ``"src/"`` and
+    ``"./src"`` are ``src``; ``"."`` adds nothing) and never starts with ``./``. The file
+    need not exist: the check reports a unit whose module is missing.
+
+    Raises:
+        SpecError: If `source_dir` is empty, absolute or leaves the repository.
+    """
+    base = PurePosixPath(_source_dir(source_dir), *name.split("."))
+    if name == package or (root / base / "__init__.py").is_file():
+        return (base / "__init__.py").as_posix()
+    return base.with_name(base.name + ".py").as_posix()
+
+
+def _unit_name(path: Path, package: str) -> str:
+    """The unit named by a record: ``<package>.<stem>``, the package for the stem ``__init__``.
+
+    The stem is a dotted module name below the package (``core.sub.mod`` is the module
+    ``<package>.core.sub.mod``): every part must be a Python identifier, and no part may be
+    ``__init__``, which the record of a package replaces by its directory name.
+    """
+    stem = path.stem
+    if stem == "__init__":
+        return package
+    parts = stem.split(".")
+    if parts[-1] == "__init__" and len(parts) > 1:
+        raise SpecError(
+            f"{path}: the stem '{stem}' names no module; the record of the package "
+            f"{package}.{'.'.join(parts[:-1])} is {'.'.join(parts[:-1])}.toml",
+            path=path,
+        )
+    if not all(part.isidentifier() for part in parts) or "__init__" in parts:
+        raise SpecError(
+            f"{path}: the stem '{stem}' is not a dotted module name "
+            "(every part must be a Python identifier)",
+            path=path,
+        )
+    return f"{package}.{stem}"
+
+
+def load_unit(path: Path, architecture: Architecture) -> Unit:
+    """Read one ``regen/units/<stem>.toml`` file.
+
+    The unit is named ``<package>.<stem>`` after the architecture's package (the stem
+    ``__init__`` names the package itself), and its module path is derived from that
+    name; the record holds neither. A dotted stem is a nested module (``core.sub.mod.toml``
+    is ``<package>.core.sub.mod``), so a module outside ``<source_dir>/<package>/`` cannot
+    be a unit.
+
+    Args:
+        path: Path of the file.
+        architecture: The architecture the unit belongs to.
+
+    Returns:
+        Unit: The parsed unit.
+
+    Raises:
+        SpecError: If a required field is missing, a value has the wrong type, a key of
+            the schema is unknown, a consumer kind is unknown, an intent id repeats or
+            the stem is not a dotted module name (a part that is not an identifier, or
+            ``__init__`` as a part: the record of a package is ``<package dir>.toml``).
+            A missing or unknown ``pace`` is no error here: ``check`` reports it.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import make_sample_repo
+        from babregen.spec import load_architecture, load_unit
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            arch = load_architecture(root / "regen" / "architecture.toml")
+            unit = load_unit(root / "regen" / "units" / "core.calc.toml", arch)
+            print(unit.name, unit.path, [item.id for item in unit.intent])
+        ```
+    """
+    name = _unit_name(path, architecture.package)
+    data = _read(path)
+    top = _Table(data, path, "a unit record")
+    top.only(_UNIT_KEYS)
+    items = []
+    seen: set[str] = set()
+    for raw in top.tables("intent", "id"):
+        item_id = raw.require("id")
+        if item_id in seen:
+            raise raw.error(f"intent id '{item_id}' appears twice", "id")
+        seen.add(item_id)
+        raw.only(_INTENT_KEYS)
+        items.append(
+            IntentItem(
+                id=item_id,
+                scope=raw.require("scope"),
+                invariant=raw.require("invariant"),
+                reason=raw.require("reason"),
+                evaluations=raw.strings("evaluations"),
+                decisions=raw.strings("decisions"),
+            )
+        )
+    consumers = []
+    for raw in top.tables("consumers", "ref"):
+        raw.only(_CONSUMER_KEYS)
+        consumers.append(
+            Consumer(
+                ref=raw.require("ref"),
+                kind=raw.choice("kind", CONSUMER_KINDS),
+                note=raw.text("note"),
+            )
+        )
+    return Unit(
+        name=name,
+        path=module_path(
+            path.parents[2],  # <root>/regen/units/<stem>.toml
+            architecture.source_dir,
+            architecture.package,
+            name,
+        ),
+        summary=top.require("summary"),
+        pace=top.text("pace"),
+        public=top.strings("public"),
+        depends_on=top.strings("depends_on"),
+        evaluations=top.strings("evaluations"),
+        unit_tests=top.strings("unit_tests"),
+        intent=tuple(items),
+        consumers=tuple(consumers),
+        source=path,
+    )
+
+
+def load_decision(path: Path) -> Decision:
+    """Read one ``regen/decisions/<id>.toml`` provenance record.
+
+    Args:
+        path: Path of the file. Its stem is the decision id.
+
+    Returns:
+        Decision: The parsed record.
+
+    Raises:
+        SpecError: If a required field is missing, a key of the schema is unknown, a
+            date is malformed or a vocabulary value is unknown.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import make_sample_repo
+        from babregen.spec import load_decision
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            decision = load_decision(root / "regen" / "decisions" / "why-add.toml")
+            print(decision.id, decision.title)
+        ```
+    """
+    data = _read(path)
+    top = _Table(data, path, "a decision record")
+    top.only(_DECISION_KEYS)
+    alternatives = []
+    for raw in top.tables("alternatives", "option"):
+        raw.only(_ALTERNATIVE_KEYS)
+        alternatives.append(
+            Alternative(
+                option=raw.require("option"),
+                rejected_because=raw.text("rejected_because"),
+            )
+        )
+    return Decision(
+        id=path.stem,
+        title=top.require("title"),
+        date=top.when("date", required=True),
+        status=top.choice("status", DECISION_STATUSES, "active"),
+        driver=top.require("driver"),
+        decision=top.require("decision"),
+        approved_by=top.require("approved_by"),
+        alternatives=tuple(alternatives),
+        evidence=top.strings("evidence"),
+        assumes=top.strings("assumes"),
+        review_after=top.when("review_after"),
+        source=path,
+    )
+
+
+def load_spec(root: Path | str) -> RegenSpec:
+    """Read the whole ``regen/`` tree below `root`.
+
+    Args:
+        root: Repository root (the directory that holds ``regen/``).
+
+    Returns:
+        RegenSpec: Architecture, units and decisions.
+
+    Raises:
+        SpecError: If any file is malformed or holds a key outside the schema.
+        FileNotFoundError: If ``regen/architecture.toml`` does not exist.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            print(len(spec.units), "unit,", len(spec.decisions), "decision")
+        ```
+    """
+    root = Path(root).resolve()
+    regen = root / "regen"
+    spec = RegenSpec(
+        root=root, architecture=load_architecture(regen / "architecture.toml")
+    )
+    for path in sorted((regen / "units").glob("*.toml")):
+        unit = load_unit(path, spec.architecture)
+        spec.units[unit.name] = unit
+    for path in sorted((regen / "decisions").glob("*.toml")):
+        spec.decisions[path.stem] = load_decision(path)
+    return spec
+
+
+def toml_string(value: str) -> str:
+    """The TOML basic string for `value`; the one string writer of the package."""
+    # A JSON string is a valid TOML basic string (same escapes, u-escapes included); DEL
+    # is the one control character JSON leaves bare and TOML does not allow.
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
+
+
+def resolve_unit(spec: RegenSpec, name: str) -> Unit:
+    """Find a unit by its dotted name or by a unique suffix of it.
+
+    Args:
+        spec: The loaded spec.
+        name: Dotted module name (``"samplepkg.core.calc"``), or a suffix that
+            identifies exactly one unit (``"core.calc"``, ``"calc"``).
+
+    Returns:
+        Unit: The matching unit.
+
+    Raises:
+        SpecError: If `name` matches no unit or more than one.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import SpecError, load_spec, make_sample_repo, resolve_unit
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            print(resolve_unit(spec, "core.calc").name)
+            try:
+                resolve_unit(spec, "nope")
+            except SpecError as exc:
+                print("SpecError:", exc)
+        ```
+    """
+    if name in spec.units:
+        return spec.units[name]
+    matches = [
+        u
+        for u in spec.units.values()
+        if u.name.endswith("." + name) or u.name.split(".", 1)[-1] == name
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    raise SpecError(f"unknown unit '{name}'; known: {sorted(spec.units)}")

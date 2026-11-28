@@ -1,0 +1,12 @@
+{
+  "hash": "471a5261be6c31cfad6ccb4ccfd204fb",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: cli.build_parser\n---\n\n\n\n```python\ncli.build_parser()\n```\n\nBuild the argument parser of the ``babregen`` command line.\n\nThe parser is the single description of every command, option, default and help\ntext, those of ``local`` included. Building it imports no driver.\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                               | Description                                                           |\n|--------|--------------------------------------------------------------------|-----------------------------------------------------------------------|\n|        | [argparse](`argparse`).[ArgumentParser](`argparse.ArgumentParser`) | argparse.ArgumentParser: The parser, with the command in ``command``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d4ac81a4 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.cli import build_parser\n\nargs = build_parser().parse_args([\"--root\", \"demo\", \"check\", \"--strict\"])\nprint(args.command, args.strict, args.root)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ncheck True demo\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "cli.build_parser_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,49 @@
+# spec.Architecture { #babregen.spec.Architecture }
+
+```python
+spec.Architecture(
+    package,
+    source_dir,
+    allowed,
+    pace_policy,
+    conventions,
+    open_choices,
+    decisions,
+    known_cycles,
+    scan_dirs,
+    doc_globs,
+    source,
+)
+```
+
+The compilation target every regenerated module must fit into.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name         | Type                                                                    | Description                                                                                                                                  |
+|--------------|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| package      | [str](`str`)                                                            | Top-level package name (``"samplepkg"``).                                                                                                    |
+| source_dir   | [str](`str`)                                                            | Repository-relative directory that holds the package, normalised (``"src/"`` is ``"src"``); never empty, absolute or outside the repository. |
+| allowed      | [dict](`dict`)\[[str](`str`), [tuple](`tuple`)\[[str](`str`), ...\]\]   | For every subpackage (or top-level module) of the package, the subpackages it may import.                                                    |
+| pace_policy  | [dict](`dict`)\[[str](`str`), [str](`str`)\]                            | For every pace, the verification a change at that pace needs.                                                                                |
+| conventions  | [tuple](`tuple`)\[[str](`str`), ...\]                                   | Rules every implementation follows (formatting, docstrings, ...).                                                                            |
+| open_choices | [tuple](`tuple`)\[[str](`str`), ...\]                                   | Implementation choices deliberately left to the generator.                                                                                   |
+| decisions    | [tuple](`tuple`)\[[str](`str`), ...\]                                   | Ids of provenance records behind the architecture itself.                                                                                    |
+| known_cycles | [tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], ...\] | Accepted import cycles between subpackages, each a sorted pair. A cycle that is not listed fails the check (``COMPILE04``).                  |
+| scan_dirs    | [tuple](`tuple`)\[[str](`str`), ...\]                                   | Directories whose Python files count as consumers.                                                                                           |
+| doc_globs    | [tuple](`tuple`)\[[str](`str`), ...\]                                   | Glob patterns (relative to the root) of documents whose text counts as a consumer, for example ``"docs/**/*.qmd"``.                          |
+| source       | [Path](`pathlib.Path`)                                                  | Path of ``architecture.toml``.                                                                                                               |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    arch = spec.architecture
+    print(arch.package, arch.source_dir, arch.allowed["app"])
+```

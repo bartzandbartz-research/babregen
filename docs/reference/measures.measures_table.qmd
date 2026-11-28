@@ -1,0 +1,32 @@
+# measures.measures_table { #babregen.measures.measures_table }
+
+```python
+measures.measures_table(spec)
+```
+
+Pace, intent coverage and specification size of every unit, as a Markdown table.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description      | Default    |
+|--------|----------------------------------------|------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+|--------|--------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | The columns ``unit \| pace \| coverage \| decisions \| consumers \| code \| record \| decision lines \| evaluation lines \| spec \| ratio``, one row per unit, ordered slow, medium, fast, then units without a valid pace, and by name within a pace, and a ``total`` row of the sums. ``coverage`` is covered items out of all items; ``decisions`` is the number of decision records the intent items cite and ``consumers`` the number of declared consumers; ``code``, ``record``, ``decision lines`` and ``evaluation lines`` are lines; ``spec`` is the sum of the last three and ``ratio`` is ``spec`` per line of ``code``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, measures_table
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(measures_table(spec))
+```

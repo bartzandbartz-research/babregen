@@ -1,0 +1,27 @@
+# mutation.Mutant { #babregen.mutation.Mutant }
+
+```python
+mutation.Mutant(id, line, operator, original, mutated, source)
+```
+
+One planted change of a module.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name     | Type         | Description                                                                                                                |
+|----------|--------------|----------------------------------------------------------------------------------------------------------------------------|
+| id       | [str](`str`) | ``M001``, ``M002``, ... in source order.                                                                                   |
+| line     | [int](`int`) | Line of the changed node in the original module.                                                                           |
+| operator | [str](`str`) | ``compare``, ``boolean``, ``negation``, ``condition``, ``constant``, ``operator``, ``statement``, ``raise`` or ``return``. |
+| original | [str](`str`) | The changed expression or statement before the change.                                                                     |
+| mutated  | [str](`str`) | The same after the change.                                                                                                 |
+| source   | [str](`str`) | The whole mutated module.                                                                                                  |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.mutation import generate_mutants
+
+mutant = generate_mutants("def f(x):\n    return x < 1\n")[0]
+print(mutant.id, mutant.line, mutant.operator, mutant.original, "->", mutant.mutated)
+```

@@ -1,0 +1,39 @@
+# checks.run_checks { #babregen.checks.run_checks }
+
+```python
+checks.run_checks(spec, today=None)
+```
+
+Run every check: architecture, all units, all decisions, all archived runs.
+
+Every ``run.toml`` under ``regen/runs/`` is parsed once, for all units together;
+one that does not parse is reported once, as ``PROV10``, at its own path.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                             | Default    |
+|--------|----------------------------------------|---------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                        | _required_ |
+| today  | [date](`datetime.date`) \| None        | Reference date for review deadlines. Defaults to today. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                   | Description                                                                                                                             |
+|--------|--------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | list[Finding]: Errors first, then warnings. Within a level: the architecture, the units sorted by name, the decisions, the run records. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo, run_checks
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    spec = load_spec(root)
+    print(len(run_checks(spec)), "findings")
+    (root / "regen/units/core.calc.toml").unlink()
+    print(len(run_checks(load_spec(root))), "findings without the unit")
+```

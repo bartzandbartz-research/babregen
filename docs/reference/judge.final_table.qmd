@@ -1,0 +1,30 @@
+# judge.final_table { #babregen.judge.final_table }
+
+```python
+judge.final_table(attempt, digest, unit_tests, dependents)
+```
+
+The ``[final]`` table of a ``run.toml``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                            | Description                                 | Default    |
+|------------|---------------------------------|---------------------------------------------|------------|
+| attempt    | [int](`int`)                    | The attempt that produced the final module. | _required_ |
+| digest     | [str](`str`)                    | SHA-256 of the final module.                | _required_ |
+| unit_tests | [Tally](`babregen.judge.Tally`) | The counts of its unit tests.               | _required_ |
+| dependents | [Tally](`babregen.judge.Tally`) | The counts of its dependents.               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                 |
+|--------|----------------------------------------------------|-----------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: Exactly the keys of ``run_keys(..., "final")["final"]``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import Tally, final_table
+
+print(final_table(1, "0" * 64, Tally(2, 0, 0), Tally(1, 0, 0)))
+```
