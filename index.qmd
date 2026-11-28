@@ -9,21 +9,32 @@ rebuilt from knowledge that lives outside its implementation, and when the rebui
 module is judged by an oracle that outlives the code. `babregen` reads that knowledge
 from a tracked `regen/` tree and checks it against the source tree.
 
+babregen is the successor of spotregen 0.15.0; a repository with spotregen records follows
+[Coming from spotregen](docs/spotregen.qmd). The complete example project of the tutorials,
+`mathregen`, is in the public repository
+[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples).
+
 ::: {.callout-note}
 ## What you get
 
-* **A static check**, `babregen check`, that fails when the knowledge and the code disagree.
-  It is deterministic and belongs in `make guard`.
-* **Reports**: `deletion-test`, `context` (the regeneration bundle), `compact` and
-  `new-unit`.
-* **Measures**: `measures` (intent coverage and specification size) and `mutate`
+* A static check, `babregen check`, that fails when the knowledge and the code disagree.
+  It is deterministic, belongs in `make guard`, and prints text or, for CI,
+  `--format json`.
+* Writers that create a record or append one block without rewriting existing text:
+  `new-unit`, `new-decision`, `add-intent` and `add-consumer`. Prose in a record is wrapped
+  over several lines with no backslash (see [the schema](docs/schema.qmd#sec-prose)).
+* Help while writing: `explain ID` says what a check means, `example KIND` prints one
+  complete record, and `schema KIND` gives an editor the JSON Schema of the records (see
+  [Editor support](docs/editor.qmd)).
+* Reports: `deletion-test`, `context` (the regeneration bundle) and `compact`.
+* Measures: `measures` (intent coverage and specification size) and `mutate`
   (mutation score: the evaluations run against planted mutants; slow, never part
   of `make guard`). See [the tutorial](docs/tutorials/measures.qmd).
-* **`score` and one driver.** `babregen score` judges a candidate module for a unit by
+* `score` and one driver. `babregen score` judges a candidate module for a unit by
   the acceptance rule `accept/1`; `babregen local` regenerates a unit with a local model.
   Neither belongs in `make guard`, and `local` is not deterministic
   (see [scoring and regeneration](docs/drivers.qmd)).
-* **Zero runtime dependencies.** The tool uses the standard library only and never
+* Zero runtime dependencies. The tool uses the standard library only and never
   imports the modules it describes; it reads source files with `ast`.
 :::
 
@@ -86,16 +97,26 @@ Break something and the check says what and where:
 babregen("check")
 ```
 
-A file outside the declared consumers depends on the unit (`DELETE01`). The
-[check tutorial](docs/tutorials/check.qmd) walks through this; the
+A file outside the declared consumers depends on the unit (`DELETE01`). `babregen explain
+DELETE01` says what that means. The fix is a record, and `add-consumer` writes it without an
+editor:
+
+```{python}
+babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "example script")
+babregen("check")
+```
+
+The [check tutorial](docs/tutorials/check.qmd) walks through this; the
 [schema page](docs/schema.qmd) describes the `regen/` files and lists every check ID.
 
 ## Where to go next
 
 | you want to | read |
 |:--|:--|
-| write the `regen/` files | [Schema and check IDs](docs/schema.qmd) |
+| write the `regen/` files | [Schema and check IDs](docs/schema.qmd), [Editor support](docs/editor.qmd) |
+| see every command with an example | [Commands](docs/commands.qmd) |
 | learn the commands on a live repository | the [tutorials](docs/tutorials/check.qmd) |
+| move records written for spotregen 0.15 | [Coming from spotregen](docs/spotregen.qmd) |
 | judge a candidate, or regenerate a unit with a local model | [Scoring and regeneration](docs/drivers.qmd) |
 | use the functions from Python | the [API reference](docs/reference/index.qmd) |
 

@@ -216,7 +216,7 @@ aborted runs for PROV08 and PROV09. The classes:
 
 A session that reaches `--session-timeout` aborts the run with class `timeout`: a slow or
 looping generation is not recorded as an attempt, so such runs are selected out of the
-completed ones, and a study has to count them as non-completions. A setup refusal (the
+completed ones, and an analysis of many runs has to count them as non-completions. A setup refusal (the
 section above) writes to standard error only, leaves no run directory and no `run.toml`,
 and exits 2; a batch
 must capture the log of every driver to know why a run did not start.

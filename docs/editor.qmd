@@ -21,13 +21,13 @@ babregen schema decision -o regen/schemas/decision.schema.json
 
 `babregen schema` needs no `regen/` tree and prints deterministic JSON, so the files change
 only when babregen changes the schema (`babregen.spec.FIELDS`). Run the commands again after
-an upgrade. Then copy three files from the babregen repository:
+an upgrade. Then copy three files from the babregen repository (the links give the raw files):
 
 | file | what it is for |
 |:--|:--|
-| `.taplo.toml` | maps `regen/architecture.toml`, `regen/units/*.toml` and `regen/decisions/*.toml` to the three schemas |
-| `.vscode/tasks.json` | the task "babregen check" with a problem matcher |
-| `.vscode/regen.code-snippets` | snippets for an intent item, a consumer, a decision record and an alternative |
+| [`.taplo.toml`](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/.taplo.toml) | maps `regen/architecture.toml`, `regen/units/*.toml` and `regen/decisions/*.toml` to the three schemas |
+| [`.vscode/tasks.json`](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/.vscode/tasks.json) | the task "babregen check" with a problem matcher |
+| [`.vscode/regen.code-snippets`](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/.vscode/regen.code-snippets) | snippets for an intent item, a consumer, a decision record and an alternative |
 
 If your repository already has a `.taplo.toml` or a `.vscode/tasks.json`, merge the entries
 instead of replacing the file. The repository of babregen keeps `.vscode/tasks.json` and
@@ -45,8 +45,8 @@ root, loads the schema that matches the open file and shows
 
 A description that ends in "prose: line breaks are folded" belongs to a prose field: you
 wrap the paragraph over several lines in a multi-line string and write no backslash at the
-line ends (see [Prose fields are folded](schema.qmd#sec-prose)). A prose field is for sentences, not for code, because line breaks fold into spaces. A TOML
-date has a description and no type in the schema, because JSON has no date, and a string
+line ends (see [Prose fields are folded](schema.qmd#sec-prose)). A prose field is for
+sentences, not for code, because line breaks fold into spaces. A TOML date has a description and no type in the schema, because JSON has no date, and a string
 that holds only blanks passes `minLength`; the loader and `babregen check` still reject
 both.
 

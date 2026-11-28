@@ -86,6 +86,7 @@ output](schema.qmd#sec-json)). The IDs are explained by [`explain`](#explain).
 
 ```{python}
 babregen("check")
+babregen("check", "--format", "json", head=9)
 ```
 
 ## deletion-test {#deletion-test}
@@ -110,7 +111,7 @@ babregen("context", "core.calc", head=14)
 ## compact {#compact}
 
 `babregen compact` lists what the records carry that nothing needs any more: unused edges,
-stale cycles, tests that no intent item names.
+stale cycles, evaluations that no intent item names, decisions that nothing cites.
 
 ```{python}
 babregen("compact")
@@ -137,7 +138,7 @@ babregen("mutate", "core.calc", "--max", "2")
 
 ## score {#score}
 
-`babregen score UNIT FILE [--base REV] [--out DIR]` judges a candidate module by the
+`babregen score UNIT FILE [--base REV] [--timeout S] [--python PATH] [--out DIR]` judges a candidate module by the
 acceptance rule `accept/1`: the unit's evaluations, its unit tests and its dependents must
 pass. It prints the run record and exits 0 when the candidate is accepted.
 
@@ -188,7 +189,9 @@ babregen("example", "decision", head=14, rooted=False)
 
 `babregen new-decision ID --title T --driver T --decision T --approved-by NAME [options]`
 creates `regen/decisions/ID.toml` and never overwrites a file. The id is the file name
-without `.toml`. `--evidence file:PATH` must name an existing file; `--alternative` and
+without `.toml`: lower-case letters and digits with `.`, `-` or `_` between them, at most 100
+characters. `--status` (`active`, `superseded` or `expired`), `--review-after` and `--assumes`
+(repeatable) fill the optional keys. `--evidence file:PATH` must name an existing file; `--alternative` and
 `--rejected-because` are given in pairs. `--date` defaults to today (UTC). The command checks
 everything before it writes, and `--dry-run` prints the text that would be created.
 
