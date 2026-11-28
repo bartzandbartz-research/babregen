@@ -17,6 +17,8 @@
 
 * add ADR 0001 and the plan for babregen 0.0.1 ([101252c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/101252c16f4d04d6eef8df07d58a431874573eb4))
 * **schema:** show the JSON output exactly as the command prints it ([9465395](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/94653955b64c0f890eeb428ac2f41c3af5fb85c4))
+* **changelog:** regenerate the Unreleased preview and state what is new and breaking against spotregen 0.15.0 ([b3cda3b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b3cda3b345f355ab249583d2bf057e899f0e45a2))
+* **plan:** mark phases 2 to 4 done, and state the writers, explain and example in the changelog ([dda1509](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/dda1509177508cb100aed9c81b8bd96fa7be62ec))
 
 
 ### Features
@@ -27,6 +29,9 @@
 * **schema:** JSON Schema of the three record kinds, derived from FIELDS ([3f636dc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3f636dc68e50d8f7cf14b801dfdbf6f180945f5d))
 * **checks:** suggest a similar name, and place a wrong name at its own line ([fbcac2f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fbcac2f5792889faff2ab073e869af9ae4b22a7e))
 * **cli:** babregen check --format json, and the JSON error document ([6f4f5e6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6f4f5e647c3a85c4388ac7ba44946bb8ae945737))
+* **explain:** babregen explain ID and babregen example KIND ([dbae374](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/dbae374d28c1b60be43bcba5394b48e7b4bd0cf8))
+* **write:** new-decision, add-intent and add-consumer; scaffold becomes write ([8aaa237](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8aaa237f9108f73c3417b0aa9d55cbef65494026))
+
 
 ## Before 0.0.1
 
