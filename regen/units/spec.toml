@@ -466,3 +466,10 @@ takes the choices of --status from DECISION_STATUSES and raises SpecError for un
 ref = "docs/commands.qmd"
 kind = "doc"
 note = "names babregen.spec.FIELDS as the source of the schema that the schema command prints"
+
+[[consumers]]
+ref = "tests/test_downstream_surface.py"
+kind = "test"
+note = """
+loads copies of the records of this repository with load_spec and expects the SpecError of an
+unknown key at the file and the key"""

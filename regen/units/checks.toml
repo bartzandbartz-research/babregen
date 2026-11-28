@@ -438,3 +438,10 @@ kind = "test"
 note = """
 asserts that the findings a writer reports are those of check_unit and check_decisions for the
 record, and that a draft fails only with INTENT01"""
+
+[[consumers]]
+ref = "tests/test_downstream_surface.py"
+kind = "test"
+note = """
+pins that CHECKS stays a tuple of 39 triples that json.dumps accepts, and that the faults that
+the report plants give the IDs and counts it states"""

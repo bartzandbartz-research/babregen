@@ -320,3 +320,10 @@ note = "renders RUN_KEYS as the table of the keys of run.toml"
 ref = "tests/test_local.py"
 kind = "test"
 note = "asserts that the run.toml of a fake run has exactly the keys of run_keys for its protocol and outcome"
+
+[[consumers]]
+ref = "tests/test_downstream_surface.py"
+kind = "test"
+note = """
+pins RULE, RUN_KEYS with babregen_version in place of spotregen_version, the fields of Tally and
+the truth table of accept that the report tabulates"""

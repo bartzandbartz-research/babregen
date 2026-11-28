@@ -285,3 +285,10 @@ note = "the deletion test lists spec_importers as the blast radius"
 ref = "src/babregen/write.py"
 kind = "code"
 note = "new-unit drafts depends_on with imports_of, public with public_names and the consumers with find_importers; add-intent refuses an evaluation that defined_evaluations does not list"
+
+[[consumers]]
+ref = "tests/test_downstream_surface.py"
+kind = "test"
+note = """
+pins that find_importers follows re-exports and not references by string, and that
+defined_evaluations lists the evaluations of the sample"""

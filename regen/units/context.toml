@@ -290,3 +290,10 @@ note = "archived run.toml files record bundle_sha256; PROV08 compares them with 
 ref = "tests/test_regen_eval_explain.py"
 kind = "test"
 note = "hashes build_context of the sample unit to fill the bundle_sha256 of the run record that the PROV08 explanation shows"
+
+[[consumers]]
+ref = "tests/test_downstream_surface.py"
+kind = "test"
+note = """
+pins the name _stubs, the section headings of the bundle, the pace line, the user errors of an
+unknown unit, and that a wrapped record gives the same bundle as a folded one"""

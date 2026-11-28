@@ -190,3 +190,10 @@ evaluations = [
     "test_no_writer_reads_standard_input",
 ]
 decisions = ["writers-only-append"]
+
+[[consumers]]
+ref = "tests/test_downstream_surface.py"
+kind = "test"
+note = """
+pins that every command line of the tutorial and the report parses, the help listing that the
+report parses, and the source text of the local options that the report reads"""
