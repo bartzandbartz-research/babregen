@@ -16,6 +16,7 @@ import hashlib
 import re
 import subprocess
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from functools import partial
@@ -32,7 +33,19 @@ from babregen.scan import (
     top_level_names,
     used_names,
 )
-from babregen.spec import FIELDS, PACES, Decision, RegenSpec, SpecError, Unit, locate
+from babregen.spec import (
+    FIELDS,
+    PACES,
+    Decision,
+    RegenSpec,
+    SpecError,
+    Unit,
+    hint,
+    locate,
+    locate_name,
+    module_path,
+    similar,
+)
 
 __all__ = [
     "Finding",
@@ -204,8 +217,11 @@ class Finding:
         line: 1-based line in `path`, or None when the check cannot tell.
         message: What is wrong and, where possible, how to fix it. It names the unit
             where `path` does not.
+        suggestion: A similar valid name when the finding is about a name that matches
+            nothing (``EVAL03``, ``PROV01``, ``PROV02``, ``COMPILE06``, ``COMPILE08``)
+            and a close one exists, else None.
 
-    All five fields take part in equality.
+    All six fields take part in equality.
 
     Examples:
         ```{python}
@@ -223,6 +239,7 @@ class Finding:
     path: str
     line: int | None
     message: str
+    suggestion: str | None = None
 
     def format(self) -> str:
         """Render the finding as one line for a terminal.
@@ -230,7 +247,8 @@ class Finding:
         Returns:
             str: ``{path}:{line}: {level} {id} {message}``, or
                 ``{path}: {level} {id} {message}`` when `line` is None. The level is
-                lower case and nothing is padded.
+                lower case and nothing is padded. A finding with a suggestion ends with
+                ``; a similar name exists: 'X'``.
 
         Examples:
             ```{python}
@@ -241,12 +259,18 @@ class Finding:
             ```
         """
         where = self.path if self.line is None else f"{self.path}:{self.line}"
-        return f"{where}: {self.level} {self.id} {self.message}"
+        return f"{where}: {self.level} {self.id} {self.message}{hint(self.suggestion)}"
 
 
-def _finding(id_: str, path: str, line: int | None, message: str) -> Finding:
+def _finding(
+    id_: str,
+    path: str,
+    line: int | None,
+    message: str,
+    suggestion: str | None = None,
+) -> Finding:
     """The finding of check `id_`: the level comes from `CHECKS`, so it cannot disagree."""
-    return Finding(_LEVEL[id_], id_, path, line, message)
+    return Finding(_LEVEL[id_], id_, path, line, message, suggestion)
 
 
 def _table_line(path: Path, name: str) -> int | None:
@@ -626,6 +650,59 @@ def check_unit(spec: RegenSpec, unit: Unit) -> list[Finding]:
     return _check_unit(spec, unit, _read_runs(spec.root)[0])
 
 
+def _wrong_name(
+    declared_at: Callable[..., Finding],
+    id_: str,
+    message: str,
+    in_array: tuple[str, str, str],
+    fallback: tuple[str, str],
+    suggestion: str | None,
+) -> Finding:
+    """A finding about a name inside an array of an intent item, at the line of the name.
+
+    When the name cannot be found the finding stays at `fallback`, the key and value of
+    the item's ``id`` line.
+    """
+    key, name, item_id = in_array
+    found = declared_at(
+        id_, message, key, name=name, item_id=item_id, suggestion=suggestion
+    )
+    if found.line is not None:
+        return found
+    return declared_at(id_, message, *fallback, suggestion=suggestion)
+
+
+def _modules_of(spec: RegenSpec) -> list[str]:
+    """The dotted names of the modules of the package, from the files under its directory."""
+    src = spec.root / spec.architecture.source_dir
+    package = src / spec.architecture.package
+    return sorted(module_name(path, src) for path in package.rglob("*.py"))
+
+
+def _similar_dependency(spec: RegenSpec, entry: str) -> str | None:
+    """The `depends_on` entry that a wrong one most likely meant, or None.
+
+    When the module part of a ``module.name`` entry exists, a top-level name of that
+    module close to the name; when it does not, a module of the package close to it, with
+    the name kept; otherwise a module of the package close to the whole entry.
+    """
+    modules = _modules_of(spec)
+    module, _, name = entry.rpartition(".")
+    if module in modules:
+        path = spec.root / module_path(
+            spec.root, spec.architecture.source_dir, spec.architecture.package, module
+        )
+        tree = parse_file(path)
+        close = similar(name, top_level_names(tree)) if tree is not None else None
+        if close:
+            return f"{module}.{close}"
+        return similar(entry, set(modules) - {module})
+    close = similar(module, modules)
+    if close and module:
+        return f"{close}.{name}"
+    return similar(entry, modules)
+
+
 def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
     root = spec.root
     findings: list[Finding] = []
@@ -633,11 +710,26 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
     toml = unit.source.relative_to(root).as_posix()
 
     def declared_at(
-        id_: str, message: str, key: str, value: str | None = None
+        id_: str,
+        message: str,
+        key: str,
+        value: str | None = None,
+        *,
+        name: str | None = None,
+        item_id: str | None = None,
+        suggestion: str | None = None,
     ) -> Finding:
-        """A finding about the unit record, placed at the line of `key`."""
-        line = locate(unit.source, key, value, top_level=key in _UNIT_TOP_KEYS)
-        return _finding(id_, toml, line, message)
+        """A finding about the unit record, placed at the line of `key`.
+
+        With `name` the finding is about a name inside the array of `key` (of the intent
+        item `item_id`, when given) and is placed at the line of that name.
+        """
+        line = None
+        if name is not None:
+            line = locate_name(unit.source, key, name, item_id)
+        if line is None:
+            line = locate(unit.source, key, value, top_level=key in _UNIT_TOP_KEYS)
+        return _finding(id_, toml, line, message, suggestion)
 
     if not unit.pace:
         findings.append(
@@ -669,16 +761,18 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
                     "INTENT02", f"intent {item.id} names no evaluation", "id", item.id
                 )
             )
-        findings.extend(
-            declared_at(
-                "EVAL03",
-                f"intent {item.id}: evaluation '{name}' not found",
-                "id",
-                item.id,
-            )
-            for name in item.evaluations
-            if name not in available
-        )
+        for name in item.evaluations:
+            if name not in available:
+                findings.append(
+                    _wrong_name(
+                        declared_at,
+                        "EVAL03",
+                        f"intent {item.id}: evaluation '{name}' not found",
+                        ("evaluations", name, item.id),
+                        ("id", item.id),
+                        similar(name, available),
+                    )
+                )
     if unit.pace in _PACE_RANK:
         for dep in unit.depends_on:
             # The unit that the entry names most specifically (`a.b` before `a`).
@@ -706,7 +800,13 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
             dependency_stubs(spec, dep)
         except (FileNotFoundError, SpecError) as exc:
             findings.append(
-                declared_at("COMPILE08", f"{unit.name}: {exc}", "depends_on")
+                declared_at(
+                    "COMPILE08",
+                    f"{unit.name}: {exc}",
+                    "depends_on",
+                    name=dep,
+                    suggestion=_similar_dependency(spec, dep),
+                )
             )
         except SyntaxError:
             pass  # the dependency does not parse: COMPILE01 reports that file
@@ -728,6 +828,8 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
                     "COMPILE06",
                     f"public name '{name}' is not defined in {unit.path}",
                     "public",
+                    name=name,
+                    suggestion=similar(name, defined),
                 )
             )
 
@@ -808,9 +910,13 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
         for decision in item.decisions:
             if decision not in spec.decisions:
                 findings.append(
-                    at_item(
+                    _wrong_name(
+                        declared_at,
                         "PROV01",
                         f"intent {item.id}: unknown decision '{decision}'",
+                        ("decisions", decision, item.id),
+                        ("id", item.id),
+                        similar(decision, spec.decisions),
                     )
                 )
             elif spec.decisions[decision].status != "active":
@@ -960,8 +1066,10 @@ def check_decisions(spec: RegenSpec, today: date | None = None) -> list[Finding]
                 _finding(
                     "PROV02",
                     arch.source.relative_to(spec.root).as_posix(),
-                    locate(arch.source, "decisions"),
+                    locate_name(arch.source, "decisions", key)
+                    or locate(arch.source, "decisions"),
                     f"unknown decision '{key}'",
+                    similar(key, spec.decisions),
                 )
             )
     for decision in spec.decisions.values():

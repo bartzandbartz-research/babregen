@@ -238,7 +238,11 @@ A finding is rendered as one line, `{path}:{line}: {level} {id} {message}`, or
 case and nothing is padded. The path is repository-relative and never empty: a finding
 about a unit record names the record and the line of the key it is about, a finding about
 code, an evaluation or a consumer names that file, and a finding about a run record names
-its `run.toml`. Errors fail the check; warnings ask for attention and fail it only with
+its `run.toml`. A finding about a name that matches nothing (`EVAL03`, `PROV01`, `PROV02`,
+`COMPILE06`, `COMPILE08`) is placed at the line of that name inside its array, and when a
+close valid name exists (`difflib`, cutoff 0.75) the message ends with
+`; a similar name exists: 'X'`; the same holds for an unknown key of a record and for an
+unknown unit. A key that was removed from the schema gets no suggestion. Errors fail the check; warnings ask for attention and fail it only with
 `--strict`. The IDs, their levels and the line format are a stability contract. Each ID
 has one condition and one level, and the findings come errors first, then in the order
 architecture, units by name, decisions, run records.

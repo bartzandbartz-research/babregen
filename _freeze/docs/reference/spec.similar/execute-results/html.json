@@ -1,0 +1,12 @@
+{
+  "hash": "4a798e421032b4a18cf3a36e42edefc8",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.similar\n---\n\n\n\n```python\nspec.similar(word, candidates)\n```\n\nThe one candidate that is close to `word`, or None.\n\nThe match is `difflib.get_close_matches` with a cutoff of 0.75; `word` itself is never\nits own suggestion, and the candidates are sorted first so that the result does not\ndepend on their order.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name       | Type                                                   | Description                    | Default    |\n|------------|--------------------------------------------------------|--------------------------------|------------|\n| word       | [str](`str`)                                           | The name that matched nothing. | _required_ |\n| candidates | [Iterable](`collections.abc.Iterable`)\\[[str](`str`)\\] | The valid names.               | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                 | Description                                                        |\n|--------|----------------------|--------------------------------------------------------------------|\n|        | [str](`str`) \\| None | str \\| None: The best match, or None when nothing is close enough. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#7e15a365 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.spec import similar\n\nprint(similar(\"pase\", [\"pace\", \"public\", \"summary\"]))\nprint(similar(\"risk\", [\"pace\", \"public\", \"summary\"]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\npace\nNone\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.similar_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

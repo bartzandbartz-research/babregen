@@ -129,6 +129,12 @@ website:
                 file: docs/reference/spec.SpecError.qmd
               - text: "locate"
                 file: docs/reference/spec.locate.qmd
+              - text: "locate_name"
+                file: docs/reference/spec.locate_name.qmd
+              - text: "similar"
+                file: docs/reference/spec.similar.qmd
+              - text: "hint"
+                file: docs/reference/spec.hint.qmd
           - section: "Checks"
             contents:
               - text: "run_checks"
@@ -257,6 +263,9 @@ quartodoc:
         - spec.Field
         - spec.SpecError
         - spec.locate
+        - spec.locate_name
+        - spec.similar
+        - spec.hint
     - title: "Checks"
       desc: |
         The static check: architecture, units and decisions against the source tree.

@@ -39,17 +39,18 @@ unit_tests = ["tests/test_checks.py"]
 id = "CHK-1"
 scope = "Finding, Finding.format"
 invariant = """
-A finding has the five fields level, id, path, line and message, and all five take part
-in equality. It renders as one line, `{path}:{line}: {level} {id} {message}`, or
-`{path}: {level} {id} {message}` when the line is None; the level is lower case and
-nothing is padded. The path is repository-relative, POSIX and never empty; the line is
+A finding has the six fields level, id, path, line, message and suggestion, and all six
+take part in equality; the suggestion is None unless CHK-14 gives one. It renders as one
+line, `{path}:{line}: {level} {id} {message}`, or `{path}: {level} {id} {message}` when the
+line is None; the level is lower case and nothing is padded, and a suggestion adds
+`; a similar name exists: 'X'` at the end. The path is repository-relative, POSIX and never empty; the line is
 1-based or None. There is no field `code` and no field `where`."""
 reason = """
 Release scripts, archived runs and people grep this format, and an editor jumps to
 `path:line`; changing it silently breaks every consumer's tooling."""
 evaluations = [
     "test_finding_line_format_is_pinned",
-    "test_all_five_fields_take_part_in_equality",
+    "test_all_six_fields_take_part_in_equality",
 ]
 decisions = ["regen-tool-babregen"]
 
@@ -147,13 +148,19 @@ id = "CHK-6"
 scope = "Finding.path, Finding.line"
 invariant = """
 A finding about a unit record is placed at that record, at the line of the key it is about
-(`summary` where the unit lacks the key); a finding about code, an evaluation or a
-consumer is placed at that file, at the line of the import where there is one; a finding
-about a run record is placed at its run.toml."""
+(`summary` where the unit lacks the key); a finding about a name that stands in an array of
+a record (EVAL03 for an evaluation, PROV01 and PROV02 for a decision id, COMPILE06 for a
+public name, COMPILE08 for a dependency) is placed at the line of that name inside the
+array, which is the line of the key when the array is on one line; a finding about code, an
+evaluation or a consumer is placed at that file, at the line of the import where there is
+one; a finding about a run record is placed at its run.toml."""
 reason = """
 The path and the line say where to fix the finding; a place that is wrong or missing costs
 the reader the search that the check was meant to save."""
-evaluations = ["test_findings_are_placed_at_the_file_and_the_line_they_are_about"]
+evaluations = [
+    "test_findings_are_placed_at_the_file_and_the_line_they_are_about",
+    "test_a_wrong_name_is_placed_at_the_line_of_the_name_in_a_multi_line_array",
+]
 decisions = ["regen-tool-babregen"]
 
 [[intent]]
@@ -308,7 +315,8 @@ defined; so, for every unit of every repository, the covered items are exactly t
 without an INTENT02 finding and without an EVAL03 finding, and an item that names
 `TestK::test_k` is covered, and check is clean, when the class TestK defines test_k.
 INTENT02 and EVAL03 do not wait for the module: they are reported for a unit whose module
-is missing as well."""
+is missing as well. Both name the intent item in their message (`intent <id>`), which is
+how a finding is attributed to its item, wherever its line is."""
 reason = """
 Coverage is a summary of the check. When the two disagreed, the table of `measures` said
 0 of 1 for an item that `check` accepted, and a number that contradicts the check is a
@@ -318,6 +326,33 @@ evaluations = [
     "test_covered_items_are_the_items_without_intent02_or_eval03_on_every_fault",
     "test_an_item_is_covered_only_when_every_evaluation_it_names_is_defined",
     "test_intent02_and_eval03_do_not_wait_for_the_module",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "CHK-14"
+scope = "Finding, check_unit, check_decisions"
+invariant = """
+EVAL03, PROV01, PROV02, COMPILE06 and COMPILE08 state a suggestion when the wrong name
+has a close valid one: the valid names are the evaluations the unit defines, the decision
+ids, the top-level names of the module, and the modules of the package or the names of the
+module for a dependency; the close one is the single best match of difflib with a cutoff
+of 0.75, and the name itself is never its own suggestion. The suggestion is the field
+`suggestion` of the Finding, which is None when nothing is close, and `format()` ends the
+message with `; a similar name exists: 'X'` when there is one and is otherwise unchanged.
+The message and the equality of findings without a suggestion do not change."""
+reason = """
+About half of the findings of a first run are a name that does not match the tree, and one
+typo gave findings that nobody connected. A suggestion turns the finding into a fix that
+the reader can check at a glance, and a field of its own lets a tool use it."""
+evaluations = [
+    "test_a_misspelled_evaluation_name_gets_the_right_suggestion_and_the_right_line",
+    "test_a_misspelled_decision_id_gets_a_suggestion_at_the_line_of_the_id",
+    "test_a_misspelled_decision_id_of_the_architecture_gets_a_suggestion",
+    "test_a_misspelled_public_name_gets_a_suggestion_at_the_line_of_the_name",
+    "test_a_misspelled_dependency_gets_a_suggestion",
+    "test_nothing_close_gives_no_suggestion",
+    "test_format_ends_with_the_suggestion_and_the_message_does_not",
 ]
 decisions = ["regen-tool-babregen"]
 

@@ -23,6 +23,9 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 | [spec.Field](spec.Field.qmd#babregen.spec.Field) | One field of a record kind: the unit of the schema of ``regen/``. |
 | [spec.SpecError](spec.SpecError.qmd#babregen.spec.SpecError) | A file under ``regen/`` is missing a field or holds a value outside its vocabulary. |
 | [spec.locate](spec.locate.qmd#babregen.spec.locate) | Find the line of a TOML key such as ``id = "C-1"``, or of a table header, in a file. |
+| [spec.locate_name](spec.locate_name.qmd#babregen.spec.locate_name) | Find the line of a name inside the array that holds it. |
+| [spec.similar](spec.similar.qmd#babregen.spec.similar) | The one candidate that is close to `word`, or None. |
+| [spec.hint](spec.hint.qmd#babregen.spec.hint) | The text that a message ends with when a similar name exists, else the empty string. |
 
 ## Checks
 

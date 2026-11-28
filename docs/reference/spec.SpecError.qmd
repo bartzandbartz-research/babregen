@@ -1,7 +1,7 @@
 # spec.SpecError { #babregen.spec.SpecError }
 
 ```python
-spec.SpecError(message, *, path=None, line=None)
+spec.SpecError(message, *, path=None, line=None, suggestion=None)
 ```
 
 A file under ``regen/`` is missing a field or holds a value outside its vocabulary.
@@ -11,10 +11,11 @@ location of the error: the file, and the line when the error has one.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name   | Type   | Description                                                                                                                                |
-|--------|--------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| path   |        | The file the error is about, or None.                                                                                                      |
-| line   |        | The 1-based line of the error, or None. An unknown key carries the line of the key, a TOML syntax error its line on Python 3.14 and later. |
+| Name       | Type   | Description                                                                                                                                |
+|------------|--------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| path       |        | The file the error is about, or None.                                                                                                      |
+| line       |        | The 1-based line of the error, or None. An unknown key carries the line of the key, a TOML syntax error its line on Python 3.14 and later. |
+| suggestion |        | A similar valid name (an unknown key, an unknown unit), or None. When there is one the message ends with ``; a similar name exists: 'X'``. |
 
 ## Examples {.doc-section .doc-section-examples}
 

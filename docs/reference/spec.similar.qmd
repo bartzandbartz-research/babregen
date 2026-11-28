@@ -1,0 +1,33 @@
+# spec.similar { #babregen.spec.similar }
+
+```python
+spec.similar(word, candidates)
+```
+
+The one candidate that is close to `word`, or None.
+
+The match is `difflib.get_close_matches` with a cutoff of 0.75; `word` itself is never
+its own suggestion, and the candidates are sorted first so that the result does not
+depend on their order.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                                                   | Description                    | Default    |
+|------------|--------------------------------------------------------|--------------------------------|------------|
+| word       | [str](`str`)                                           | The name that matched nothing. | _required_ |
+| candidates | [Iterable](`collections.abc.Iterable`)\[[str](`str`)\] | The valid names.               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                 | Description                                                        |
+|--------|----------------------|--------------------------------------------------------------------|
+|        | [str](`str`) \| None | str \| None: The best match, or None when nothing is close enough. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.spec import similar
+
+print(similar("pase", ["pace", "public", "summary"]))
+print(similar("risk", ["pace", "public", "summary"]))
+```

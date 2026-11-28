@@ -45,7 +45,6 @@ from babregen.checks import (
 )
 from babregen.cli import main
 from babregen.compact import compaction_report
-from babregen.spec import locate
 
 pytestmark = pytest.mark.regen
 
@@ -440,14 +439,14 @@ def test_every_id_is_reported_by_exactly_its_own_fault(root: Path, id_: str):
 
 
 def flagged_items(root: Path, unit) -> int:
-    """Intent items of `unit` that `check` reports as INTENT02 or EVAL03 (at their `id` line)."""
+    """Intent items of `unit` that `check` reports as INTENT02 or EVAL03 (named in the message)."""
     rel = unit.source.relative_to(root).as_posix()
-    lines = {
-        f.line
+    named = {
+        f.message.split(":")[0].split(" names")[0]
         for f in findings_of(root)
         if f.path == rel and f.id in ("INTENT02", "EVAL03")
     }
-    return sum(locate(unit.source, "id", item.id) in lines for item in unit.intent)
+    return sum(f"intent {item.id}" in named for item in unit.intent)
 
 
 @pytest.mark.parametrize("id_", sorted(FAULTS))
@@ -564,13 +563,14 @@ def test_finding_line_format_is_pinned():
     assert bare.format() == "regen/units/u.toml: warning COMPACT04 unused"
 
 
-def test_all_five_fields_take_part_in_equality():
+def test_all_six_fields_take_part_in_equality():
     assert [f.name for f in dataclasses.fields(Finding)] == [
         "level",
         "id",
         "path",
         "line",
         "message",
+        "suggestion",
     ]
     base = Finding("error", "COMPILE02", "src/x.py", 3, "bad")
     assert base == Finding("error", "COMPILE02", "src/x.py", 3, "bad")
@@ -581,6 +581,7 @@ def test_all_five_fields_take_part_in_equality():
         Finding("error", "COMPILE02", "src/x.py", 4, "bad"),
         Finding("error", "COMPILE02", "src/x.py", None, "bad"),
         Finding("error", "COMPILE02", "src/x.py", 3, "worse"),
+        Finding("error", "COMPILE02", "src/x.py", 3, "bad", "good"),
     ):
         assert other != base
 
@@ -1480,4 +1481,115 @@ def test_a_partly_decorated_file_and_a_file_without_tests_are_not_marked(root: P
     ) == [
         "EVAL03",
         "EVAL03",
+    ]
+
+
+def by_id(root: Path, id_: str) -> list[Finding]:
+    return [f for f in findings_of(root) if f.id == id_]
+
+
+def test_a_misspelled_evaluation_name_gets_the_right_suggestion_and_the_right_line(
+    root: Path,
+):
+    """CHK-14, CHK-6: the name `test_ad` is two lines below the `id` line of its item."""
+    swap(
+        root,
+        CALC_RECORD,
+        'evaluations = ["test_add"]',
+        'evaluations = [\n    "test_ad",\n]',
+    )
+    (found,) = by_id(root, "EVAL03")
+    assert found.suggestion == "test_add"
+    assert found.path == CALC_RECORD
+    assert found.line == line_of(root, CALC_RECORD, '"test_ad"')
+    assert found.line != line_of(root, CALC_RECORD, 'id = "C-1"')
+    assert found.format().endswith(
+        "intent C-1: evaluation 'test_ad' not found; a similar name exists: 'test_add'"
+    )
+
+
+def test_a_misspelled_decision_id_gets_a_suggestion_at_the_line_of_the_id(root: Path):
+    swap(
+        root,
+        CALC_RECORD,
+        'decisions = ["why-add"]',
+        'decisions = [\n    "why-ad",\n]',
+    )
+    (found,) = by_id(root, "PROV01")
+    assert found.suggestion == "why-add"
+    assert found.line == line_of(root, CALC_RECORD, '"why-ad"')
+
+
+def test_a_misspelled_decision_id_of_the_architecture_gets_a_suggestion(root: Path):
+    swap(root, ARCH, "decisions = []", 'decisions = ["why-ad"]')
+    (found,) = by_id(root, "PROV02")
+    assert found.suggestion == "why-add"
+    assert found.line == line_of(root, ARCH, "decisions =")
+
+
+def test_a_misspelled_public_name_gets_a_suggestion_at_the_line_of_the_name(root: Path):
+    swap(root, CALC_RECORD, 'public = ["add"]', 'public = [\n    "ad",\n]')
+    (found,) = by_id(root, "COMPILE06")
+    assert found.suggestion == "add"
+    assert found.line == line_of(root, CALC_RECORD, '"ad"')
+
+
+def test_a_misspelled_dependency_gets_a_suggestion(root: Path):
+    put(root, "src/samplepkg/core/other.py", "VALUE_ONE = 1\n")
+    calc = root / CALC
+    calc.write_text("from samplepkg.core.other import VALUE_ONE\n" + calc.read_text())
+    entry = "samplepkg.core.other.VALUE_ONE"
+    swap(
+        root,
+        CALC_RECORD,
+        "depends_on = []",
+        'depends_on = ["samplepkg.core.oter.VALUE_ONE"]',
+    )
+    (found,) = by_id(root, "COMPILE08")  # the module is misspelled
+    assert found.suggestion == entry
+    swap(root, CALC_RECORD, "oter.VALUE_ONE", "other.VALUE_ON")
+    (found,) = by_id(root, "COMPILE08")  # the name is misspelled
+    assert found.suggestion == entry
+    assert found.line == line_of(root, CALC_RECORD, "depends_on")
+    swap(root, CALC_RECORD, "other.VALUE_ON", "other.Zebra")
+    (found,) = by_id(root, "COMPILE08")
+    assert found.suggestion is None
+
+
+def test_nothing_close_gives_no_suggestion(root: Path):
+    append(
+        root,
+        CALC_RECORD,
+        '\n[[intent]]\nid = "C-2"\nscope = "add"\ninvariant = "i"\nreason = "r"\n'
+        'evaluations = ["test_gone"]\ndecisions = ["no"]\n',
+    )
+    (eval03,) = by_id(root, "EVAL03")
+    (prov01,) = by_id(root, "PROV01")
+    assert eval03.suggestion is None and prov01.suggestion is None
+    assert "similar" not in eval03.format() and "similar" not in prov01.format()
+
+
+def test_format_ends_with_the_suggestion_and_the_message_does_not():
+    plain = Finding("error", "EVAL03", "a.toml", 3, "evaluation 'x' not found")
+    hinted = Finding("error", "EVAL03", "a.toml", 3, "evaluation 'x' not found", "y")
+    assert plain.suggestion is None
+    assert plain.format() == "a.toml:3: error EVAL03 evaluation 'x' not found"
+    assert hinted.format() == plain.format() + "; a similar name exists: 'y'"
+    assert hinted.message == plain.message and hinted != plain
+
+
+def test_a_wrong_name_is_placed_at_the_line_of_the_name_in_a_multi_line_array(
+    root: Path,
+):
+    """CHK-6: the second of two wrong names is reported at its own line."""
+    swap(
+        root,
+        CALC_RECORD,
+        'evaluations = ["test_add"]',
+        'evaluations = [\n    "test_add",\n    "test_first",\n    "test_second",\n]',
+    )
+    lines = sorted(f.line for f in by_id(root, "EVAL03"))
+    assert lines == [
+        line_of(root, CALC_RECORD, '"test_first"'),
+        line_of(root, CALC_RECORD, '"test_second"'),
     ]

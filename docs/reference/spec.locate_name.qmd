@@ -1,0 +1,44 @@
+# spec.locate_name { #babregen.spec.locate_name }
+
+```python
+spec.locate_name(path, key, name, item_id=None)
+```
+
+Find the line of a name inside the array that holds it.
+
+A finding about a name in ``evaluations = [...]`` is more useful at the line of that
+name than at the line of the key, when the array stands on several lines. The search
+is over the array of `key` at the top of the file (no `item_id`) or in the
+``[[intent]]`` item whose ``id`` is `item_id`. A name that is not found in the array
+(an escaped one, say) gives the line of the key.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                   | Description                                                             | Default    |
+|---------|----------------------------------------|-------------------------------------------------------------------------|------------|
+| path    | [Path](`pathlib.Path`) \| [str](`str`) | The TOML file.                                                          | _required_ |
+| key     | [str](`str`)                           | The key of the array, for example ``"evaluations"`` or ``"decisions"``. | _required_ |
+| name    | [str](`str`)                           | The string to find, without quotes.                                     | _required_ |
+| item_id | [str](`str`) \| None                   | The id of the intent item, or None for the top of the file.             | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                 | Description                                                                                                                                  |
+|--------|----------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [int](`int`) \| None | int \| None: The 1-based line, or None if the file cannot be read, the item or the key does not exist or the key is not unique in its scope. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.spec import locate_name
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    unit = root / "regen" / "units" / "core.calc.toml"
+    print(locate_name(unit, "evaluations", "test_add", item_id="C-1"))
+    print(locate_name(unit, "public", "add"))
+```

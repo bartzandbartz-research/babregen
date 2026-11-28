@@ -1,0 +1,12 @@
+{
+  "hash": "534e1960911453660a9b7eb313a4c92e",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.hint\n---\n\n\n\n```python\nspec.hint(suggestion)\n```\n\nThe text that a message ends with when a similar name exists, else the empty string.\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b7bfe310 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.spec import hint\n\nprint(repr(hint(\"pace\")), repr(hint(None)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n\"; a similar name exists: 'pace'\" ''\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.hint_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

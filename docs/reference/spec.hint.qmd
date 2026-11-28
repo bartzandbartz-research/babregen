@@ -1,0 +1,15 @@
+# spec.hint { #babregen.spec.hint }
+
+```python
+spec.hint(suggestion)
+```
+
+The text that a message ends with when a similar name exists, else the empty string.
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.spec import hint
+
+print(repr(hint("pace")), repr(hint(None)))
+```

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from babregen import load_spec, make_sample_repo
-from babregen.spec import FIELDS, Field, SpecError
+from babregen.spec import FIELDS, Field, SpecError, locate_name, resolve_unit, similar
 
 pytestmark = pytest.mark.regen
 
@@ -141,3 +141,84 @@ def test_the_vocabularies_of_fields_are_the_vocabularies_of_the_loaders():
     consumers = next(f for f in FIELDS["unit"] if f.key == "consumers")
     kind = next(f for f in consumers.items if f.key == "kind")
     assert kind.choices == ("code", "test", "doc", "external")
+
+
+def test_similar_gives_the_one_close_name_or_none():
+    assert similar("pase", ["pace", "public", "summary"]) == "pace"
+    assert similar("pace", ["pace", "public"]) is None  # never the word itself
+    assert similar("risk", ["pace", "public", "summary"]) is None
+    assert similar("test_ad", {"test_add", "test_sub"}) == "test_add"
+    assert similar("x", []) is None
+    assert similar("pase", ["pace", "pale"]) == similar("pase", ["pale", "pace"])
+
+
+def test_an_unknown_key_that_is_close_to_a_key_suggests_it(root: Path):
+    path = root / UNIT
+    path.write_text(
+        path.read_text(encoding="utf-8").replace('pace = "fast"', 'pase = "fast"'),
+        encoding="utf-8",
+    )
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    assert caught.value.suggestion == "pace"
+    assert str(caught.value).endswith("; a similar name exists: 'pace'")
+    assert "unknown key 'pase'" in str(caught.value)
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        .replace("pase = ", "pace = ")
+        .replace('kind = "code"', 'knd = "code"'),
+        encoding="utf-8",
+    )
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    assert caught.value.suggestion == "kind"
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new"),
+    [
+        (UNIT, 'pace = "fast"', 'pace = "fast"\nrisk = "low"'),
+        (UNIT, 'id = "C-1"', 'id = "C-1"\nstatement = "x"'),
+        (DECISION, 'status = "active"', 'status = "active"\norigin = "human"'),
+    ],
+)
+def test_a_removed_key_gets_no_suggestion(root: Path, name, old, new):
+    path = root / name
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+    )
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    assert caught.value.suggestion is None
+    assert "similar" not in str(caught.value)
+
+
+def test_an_unknown_unit_suggests_a_close_unit(root: Path):
+    spec = load_spec(root)
+    with pytest.raises(SpecError) as caught:
+        resolve_unit(spec, "core.calk")
+    assert caught.value.suggestion == "core.calc"
+    assert str(caught.value).endswith("; a similar name exists: 'core.calc'")
+    with pytest.raises(SpecError) as caught:
+        resolve_unit(spec, "nothing")
+    assert caught.value.suggestion is None
+
+
+def test_locate_name_finds_the_line_of_a_name_in_an_array(root: Path):
+    path = root / UNIT
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'evaluations = ["test_add"]',
+            'evaluations = [\n    "test_add",\n    "test_sub",  # later\n]',
+        ),
+        encoding="utf-8",
+    )
+    lines = path.read_text(encoding="utf-8").splitlines()
+    sub = next(n for n, line in enumerate(lines, 1) if '"test_sub"' in line)
+    assert locate_name(path, "evaluations", "test_sub", item_id="C-1") == sub
+    assert locate_name(path, "evaluations", "test_add", item_id="C-1") == sub - 1
+    assert locate_name(path, "evaluations", "test_none", item_id="C-1") == sub - 2
+    assert locate_name(path, "decisions", "why-add", item_id="C-1") == sub + 2
+    assert locate_name(path, "public", "add") == 3  # the top level, not the item
+    assert locate_name(path, "evaluations", "test_add", item_id="C-9") is None
+    assert locate_name(path, "nothing", "add") is None

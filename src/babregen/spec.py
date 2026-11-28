@@ -19,9 +19,11 @@ never imports the modules the spec describes.
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -39,17 +41,61 @@ __all__ = [
     "SpecError",
     "Unit",
     "find_repo_root",
+    "hint",
     "load_architecture",
     "load_decision",
     "load_spec",
     "load_unit",
     "locate",
+    "locate_name",
     "resolve_unit",
+    "similar",
 ]
 
 PACES = ("fast", "medium", "slow")
 CONSUMER_KINDS = ("code", "test", "doc", "external")
 DECISION_STATUSES = ("active", "superseded", "expired")
+
+
+def similar(word: str, candidates: Iterable[str]) -> str | None:
+    """The one candidate that is close to `word`, or None.
+
+    The match is `difflib.get_close_matches` with a cutoff of 0.75; `word` itself is never
+    its own suggestion, and the candidates are sorted first so that the result does not
+    depend on their order.
+
+    Args:
+        word: The name that matched nothing.
+        candidates: The valid names.
+
+    Returns:
+        str | None: The best match, or None when nothing is close enough.
+
+    Examples:
+        ```{python}
+        from babregen.spec import similar
+
+        print(similar("pase", ["pace", "public", "summary"]))
+        print(similar("risk", ["pace", "public", "summary"]))
+        ```
+    """
+    found = difflib.get_close_matches(
+        word, sorted(set(candidates) - {word}), n=1, cutoff=0.75
+    )
+    return found[0] if found else None
+
+
+def hint(suggestion: str | None) -> str:
+    """The text that a message ends with when a similar name exists, else the empty string.
+
+    Examples:
+        ```{python}
+        from babregen.spec import hint
+
+        print(repr(hint("pace")), repr(hint(None)))
+        ```
+    """
+    return f"; a similar name exists: '{suggestion}'" if suggestion else ""
 
 
 class SpecError(ValueError):
@@ -62,6 +108,8 @@ class SpecError(ValueError):
         path: The file the error is about, or None.
         line: The 1-based line of the error, or None. An unknown key carries the line
             of the key, a TOML syntax error its line on Python 3.14 and later.
+        suggestion: A similar valid name (an unknown key, an unknown unit), or None.
+            When there is one the message ends with ``; a similar name exists: 'X'``.
 
     Examples:
         ```{python}
@@ -83,11 +131,17 @@ class SpecError(ValueError):
     """
 
     def __init__(
-        self, message: str, *, path: Path | None = None, line: int | None = None
+        self,
+        message: str,
+        *,
+        path: Path | None = None,
+        line: int | None = None,
+        suggestion: str | None = None,
     ) -> None:
-        super().__init__(message)
+        super().__init__(message + hint(suggestion))
         self.path = path
         self.line = line
+        self.suggestion = suggestion
 
 
 @dataclass(frozen=True)
@@ -752,17 +806,23 @@ class _Table:
         body = lines[at + 1 :]
         return _unique(body[: _first_header(body)], _assignment(key), at + 2)
 
-    def error(self, message: str, key: str | None = None) -> SpecError:
+    def error(
+        self, message: str, key: str | None = None, suggestion: str | None = None
+    ) -> SpecError:
         """A `SpecError` at the line of `key` (or of the header of this table)."""
         line = self.line(key)
         at = f"{self.source}:{line}" if line else f"{self.source}"
-        return SpecError(f"{at}: {message}", path=self.source, line=line)
+        return SpecError(
+            f"{at}: {message}", path=self.source, line=line, suggestion=suggestion
+        )
 
     def only(self, allowed: set[str]) -> None:
         """Raise for the first key that the schema does not list."""
         for key in self.data:
             if key not in allowed:
-                raise self.error(f"unknown key '{key}' in {self.where}", key)
+                raise self.error(
+                    f"unknown key '{key}' in {self.where}", key, similar(key, allowed)
+                )
 
     def wrong(self, key: str, expected: str) -> SpecError:
         """The error for a value of a type other than `expected`."""
@@ -1048,6 +1108,70 @@ def locate(
         if assignment.match(text) or (value is None and header.match(text))
     ]
     return hits[0] if len(hits) == 1 else None
+
+
+def locate_name(
+    path: Path | str, key: str, name: str, item_id: str | None = None
+) -> int | None:
+    """Find the line of a name inside the array that holds it.
+
+    A finding about a name in ``evaluations = [...]`` is more useful at the line of that
+    name than at the line of the key, when the array stands on several lines. The search
+    is over the array of `key` at the top of the file (no `item_id`) or in the
+    ``[[intent]]`` item whose ``id`` is `item_id`. A name that is not found in the array
+    (an escaped one, say) gives the line of the key.
+
+    Args:
+        path: The TOML file.
+        key: The key of the array, for example ``"evaluations"`` or ``"decisions"``.
+        name: The string to find, without quotes.
+        item_id: The id of the intent item, or None for the top of the file.
+
+    Returns:
+        int | None: The 1-based line, or None if the file cannot be read, the item or the
+            key does not exist or the key is not unique in its scope.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import make_sample_repo
+        from babregen.spec import locate_name
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            unit = root / "regen" / "units" / "core.calc.toml"
+            print(locate_name(unit, "evaluations", "test_add", item_id="C-1"))
+            print(locate_name(unit, "public", "add"))
+        ```
+    """
+    lines = _source_lines(Path(path))
+    scope, first = lines[: _first_header(lines)], 1
+    if item_id is not None:
+        starts = [
+            n for n, text in enumerate(lines) if _header("intent", True).match(text)
+        ]
+        for start in starts:
+            body = lines[start + 1 :]
+            body = body[: _first_header(body)]
+            if any(_assignment("id", item_id).match(text) for text in body):
+                scope, first = body, start + 2
+                break
+        else:
+            return None
+    head = _unique(scope, _assignment(key), first)
+    if head is None:
+        return None
+    depth = 0
+    for number in range(head, first + len(scope)):
+        text = scope[number - first]
+        if f'"{name}"' in text or f"'{name}'" in text:
+            return number
+        depth += text.count("[") - text.count("]")
+        if depth <= 0:
+            break
+    return head
 
 
 def find_repo_root(start: Path | str | None = None) -> Path:
@@ -1349,4 +1473,8 @@ def resolve_unit(spec: RegenSpec, name: str) -> Unit:
     ]
     if len(matches) == 1:
         return matches[0]
-    raise SpecError(f"unknown unit '{name}'; known: {sorted(spec.units)}")
+    known = {u.name.split(".", 1)[-1] for u in spec.units.values()} | set(spec.units)
+    raise SpecError(
+        f"unknown unit '{name}'; known: {sorted(spec.units)}",
+        suggestion=similar(name, known),
+    )
