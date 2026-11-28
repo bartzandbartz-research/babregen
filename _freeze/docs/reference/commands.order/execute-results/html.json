@@ -1,0 +1,12 @@
+{
+  "hash": "4fca6e59abdb78d978a0ce8312de267f",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: commands.order\n---\n\n\n\n```python\ncommands.order(registers)\n```\n\nThe `registers` in the order of their ``position`` (then of their module and name).\n\nA function without a ``position`` comes after every function that has one.\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#4fb2a0de .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.commands import order\n\ndef first(sub): ...\ndef second(sub): ...\nsecond.position = 1\nprint([f.__name__ for f in order([first, second])])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['second', 'first']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "commands.order_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

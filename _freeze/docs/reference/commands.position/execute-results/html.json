@@ -1,0 +1,12 @@
+{
+  "hash": "8e8ae0fd4035cc21d468aae89a086d8c",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: commands.position\n---\n\n\n\n```python\ncommands.position(place)\n```\n\nDecorator that gives a ``register`` function its place in the order of ``--help``.\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#8d9c4757 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.commands import position\n\n@position(3)\ndef register(sub): ...\n\nprint(register.position)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n3\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "commands.position_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

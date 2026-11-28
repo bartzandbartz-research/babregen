@@ -1,10 +1,10 @@
 {
-  "hash": "5de16bd54e98a8f3b19c031e354e9fda",
+  "hash": "66cc036448aa3e690b068ea7df16b2bc",
   "result": {
     "engine": "jupyter",
-    "markdown": "---\ntitle: commands.registrars\n---\n\n\n\n```python\ncommands.registrars()\n```\n\nThe ``register`` function of every module of this package that has one.\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                         | Description                                        |\n|--------|--------------------------------------------------------------|----------------------------------------------------|\n|        | [list](`list`)\\[[Registrar](`babregen.commands.Registrar`)\\] | list[Registrar]: In the order of the module names. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#9526a689 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.commands import registrars\n\nprint(len(registrars()) >= 1)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\n```\n:::\n:::\n\n\n",
+    "markdown": "---\ntitle: commands.registrars\n---\n\n\n\n```python\ncommands.registrars()\n```\n\nThe ``register`` function of every module of this package that has one.\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                         | Description                               |\n|--------|--------------------------------------------------------------|-------------------------------------------|\n|        | [list](`list`)\\[[Registrar](`babregen.commands.Registrar`)\\] | list[Registrar]: In the order of `order`. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#e93eb850 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.commands import registrars\n\nprint(len(registrars()) >= 1)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\n```\n:::\n:::\n\n\n",
     "supporting": [
-      "commands.registrars_files"
+      "commands.registrars_files/figure-html"
     ],
     "filters": [],
     "includes": {}
