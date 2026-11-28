@@ -24,6 +24,14 @@
 * **changelog:** refresh the Unreleased preview ([e7e67ba](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e7e67ba9e27a850d944133dfe98012391cd835fd))
 * **regen:** declare the changelog and the plan as consumers of write ([8c7786a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8c7786af86a83fed114307d38ddf97cf2e49aac3))
 * name spotregen's ADR 0001 as the predecessor's, with its URL; mark breaking commits in the changelog template ([36b8e9d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/36b8e9d380547c78e267384d5cf1f56255653def))
+* **changelog:** refresh the Unreleased preview, with breaking commits marked ([7188056](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7188056f602a1862c6b25e879a77c6db7305ca02))
+* freeze the rendered reference pages of commands.order and commands.position ([9bc8225](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9bc8225139f48c7d7ef480d18e4cdc9617654e0e))
+* **explain:** say what the keys of EXPLANATIONS and EXAMPLES are ([e3789b0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e3789b04426918695bf65b7e5be694b3a23e3cda))
+* **schema:** render the key tables from spec.FIELDS and state the decision id rule ([b1cc537](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b1cc53786822d14042a172e534a6d37bdfeb15f7))
+* add 'Coming from spotregen' and the tutorial 'Write the records' ([8b816d6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8b816d6e8deea306e76656bf456d16a377cc52a6))
+* bring index, commands, editor and drivers pages in line with 0.0.1 ([d0ed228](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d0ed228950e0e82f998eeab015e16a8e05e20fcf))
+* README and QUICKSTART for a newcomer; a test runs the first records ([286e20b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/286e20b931a8b65bfc0063c35ef2e286a83617d9))
+* **adr:** accept ADR 0001 with the amendments found while building; mark phase 6 done ([10d7008](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/10d70080c72cfc45f47a2f1d902f6a2d786f3b5a))
 
 
 ### Features
