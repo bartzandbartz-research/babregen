@@ -299,7 +299,7 @@ def test_a_key_error_inside_build_context_is_a_bug_not_a_user_error(repo, monkey
     def broken(spec, name):
         raise KeyError("internal bug")
 
-    monkeypatch.setattr("babregen.cli.build_context", broken)
+    monkeypatch.setattr("babregen.commands.context.build_context", broken)
     with pytest.raises(KeyError, match="internal bug"):
         run(repo, "context", "core.calc")
 

@@ -104,7 +104,7 @@ kind = "code"
 note = "re-exports the four public names"
 
 [[consumers]]
-ref = "src/babregen/cli.py"
+ref = "src/babregen/commands/measures.py"
 kind = "code"
 note = "the command `babregen measures` prints the table"
 

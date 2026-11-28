@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 
-from babregen.commands import add_command
+from babregen.commands import add_command, position
 from babregen.explain import EXAMPLES, example_text
 from babregen.spec import RegenSpec
 
@@ -19,6 +19,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec | None) -> int:
     return 0
 
 
+@position(12)
 def register(sub: argparse._SubParsersAction) -> None:
     """Add the ``example`` command; it needs no ``regen/`` tree."""
     command = add_command(

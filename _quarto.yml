@@ -251,6 +251,10 @@ website:
                 file: docs/reference/commands.add_command.qmd
               - text: "registrars"
                 file: docs/reference/commands.registrars.qmd
+              - text: "order"
+                file: docs/reference/commands.order.qmd
+              - text: "position"
+                file: docs/reference/commands.position.qmd
               - text: "json_schema"
                 file: docs/reference/schema.json_schema.qmd
               - text: "schema_text"
@@ -390,6 +394,8 @@ quartodoc:
         - jsonout.error_document
         - commands.add_command
         - commands.registrars
+        - commands.order
+        - commands.position
         - schema.json_schema
         - schema.schema_text
         - explain.explain_text

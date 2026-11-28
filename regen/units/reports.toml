@@ -122,7 +122,7 @@ kind = "code"
 note = "re-exports DeletionResult and deletion_test"
 
 [[consumers]]
-ref = "src/babregen/cli.py"
+ref = "src/babregen/commands/deletion_test.py"
 kind = "code"
 note = "the deletion-test command prints the report and exits by the verdict"
 

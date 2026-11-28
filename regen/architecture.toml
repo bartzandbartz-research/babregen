@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Compilation target of babregen itself (dogfooding, spotregen ADR 0001 section 9).
+# Compilation target of babregen itself (dogfooding, ADR 0001 of the predecessor spotregen, section 9).
 # `babregen check` enforces [allowed] and known_cycles on the whole src/ tree: a new
 # cross-subpackage import or a new import cycle is a deliberate architecture change.
 # Edit this file and record why in regen/decisions/.
@@ -42,11 +42,12 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # Subpackage -> subpackages it may import. `spec` imports nothing; the checks, scan,
 # reports, context, compact and write modules build on spec and scan (reports,
 # compact and write also use the findings of checks; checks hashes the bundle of
-# context to compare it with archived runs); measures reads spec and scan; judge (spotregen ADR 0003)
+# context to compare it with archived runs); measures reads spec and scan; judge (ADR 0003 of the predecessor spotregen)
 # judges a candidate module and writes run.toml, and mutation runs pytest through it;
-# neither imports a driver. cli registers every command and is the only module that
-# imports mutation and the drivers (the driver inside the `local` command, never to build
-# the parser); the modules of `commands` each add one command and need no change of cli;
+# neither imports a driver. cli builds the parser and is the only module that imports mutation and the drivers (the
+# driver inside the `local` command, never to build the parser), so it registers `mutate` and
+# `local` itself; every other command is a module of `commands`, which each add one command and
+# need no change of cli;
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
 [allowed]
@@ -66,8 +67,8 @@ mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
-cli = ["_tools", "checks", "commands", "compact", "context", "drivers", "judge", "jsonout", "measures", "mutation", "reports", "spec", "write"]
-commands = ["explain", "schema", "spec", "write"]
+cli = ["_tools", "commands", "drivers", "jsonout", "mutation", "spec"]
+commands = ["_tools", "checks", "compact", "context", "explain", "jsonout", "judge", "measures", "reports", "schema", "spec", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_pytest_runner", "_tools", "judge", "spec"]

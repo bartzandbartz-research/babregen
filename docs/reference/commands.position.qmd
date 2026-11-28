@@ -1,0 +1,18 @@
+# commands.position { #babregen.commands.position }
+
+```python
+commands.position(place)
+```
+
+Decorator that gives a ``register`` function its place in the order of ``--help``.
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.commands import position
+
+@position(3)
+def register(sub): ...
+
+print(register.position)
+```

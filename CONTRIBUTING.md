@@ -29,9 +29,11 @@ make test-fast       # tests without the slow end-to-end tests
   every command, option and check ID that a page shows, and runs the first example of
   `QUICKSTART.md`.
 * Conventional Commits: `type(scope): subject`, `!` for breaking changes.
-* `cli.build_parser` defines every command and every option, those of `local` included;
-  the driver module is imported only when `local` runs, so building the parser and
-  `babregen local --help` load no driver.
+* Every command is one module of `babregen.commands` with a `register` function and a
+  `@position(n)` that fixes its place in `--help`. Two commands are registered by `cli.py`
+  itself: `mutate` and `local` import modules that only `cli` may import, and the options of
+  `local` are defined there, so that building the parser and `babregen local --help` load no
+  driver module.
 * The `local` driver is non-deterministic and never belongs in `make guard`. No core
   module imports `babregen.drivers`; `judge` holds what `local`, `score` and `mutate`
   share.

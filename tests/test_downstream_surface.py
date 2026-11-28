@@ -482,14 +482,14 @@ def test_a_planted_import_has_the_findings_that_the_report_counts(own):
 
 def test_a_name_outside_the_contract_is_a_delete03_at_the_importer(own):
     edit(
-        own / "src/babregen/cli.py",
+        own / "src/babregen/commands/context.py",
         "from babregen.context import build_context",
         "from babregen.context import _stubs, build_context",
     )
     code, out = regen(own, "check")
     hits = [(p, m) for p, _, i, m in findings(out) if i == "DELETE03"]
     assert code == 1 and len(hits) == 1
-    assert hits[0][0].endswith("/cli.py") and "'_stubs'" in hits[0][1]
+    assert hits[0][0].endswith("/commands/context.py") and "'_stubs'" in hits[0][1]
 
 
 def test_a_sediment_in_depends_on_is_one_compact04(own):

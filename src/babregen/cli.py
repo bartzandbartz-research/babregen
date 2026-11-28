@@ -3,10 +3,10 @@
 
 """The command line: ``babregen [--root DIR] <command>``.
 
-Subcommands::
+Subcommands, in the order of ``--help``::
 
     babregen --version                   # print the installed version
-    babregen check [--strict]            # the static check (make regen-check)
+    babregen check [--strict] [--format {text,json}]   # the static check
     babregen deletion-test UNIT          # blast radius and knowledge gaps
     babregen context UNIT [-o FILE]      # regeneration bundle, no bodies
     babregen compact                     # compaction candidates
@@ -14,19 +14,25 @@ Subcommands::
     babregen mutate UNIT [...]           # mutation score (planted mutants)
     babregen score UNIT FILE [...]       # judge a candidate module (accept/1)
     babregen new-unit MODULE --pace P [--dry-run]
+    babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID
+                                          # a local model server in short sessions
     babregen schema KIND [-o FILE]       # JSON Schema of a record kind
     babregen explain ID                  # what a check means, with a wrong and a right fragment
     babregen example KIND                # one complete, commented record
-    babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID
-                                          # a local model server in short sessions
+    babregen new-decision ID --title T --driver T --decision T --approved-by NAME
+    babregen add-intent UNIT --scope T --invariant T --reason T
+    babregen add-consumer UNIT REF [--kind K] [--note T]
 
-`build_parser` defines every command and every option, those of ``local`` included, and
-`USER_ERRORS` lists the exceptions that exit with code 2. The core commands are
-deterministic and belong in ``make guard``. The driver ``babregen local`` regenerates a
-unit with an LLM; it is non-deterministic and never belongs in ``make guard``. Its module
-is imported only when the command runs, never to build the parser.
-``babregen mutate`` runs the evaluations once per planted mutant, and ``babregen score``
-judges one candidate: they are deterministic but slow, and do not belong in
+Every command is one module of `babregen.commands` with a ``register`` function, except two
+that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation` and
+`babregen.drivers`, which the architecture lets only ``cli`` import, and ``local`` keeps its
+options here so that building the parser and printing ``babregen local --help`` import no
+driver. `build_parser` puts the commands in the order above (`babregen.commands.order`), and
+`USER_ERRORS` lists the exceptions that exit with code 2. The core commands are deterministic
+and belong in ``make guard``. The driver ``babregen local`` regenerates a unit with an LLM;
+it is non-deterministic and never belongs in ``make guard``; its module is imported only when
+the command runs. ``babregen mutate`` runs the evaluations once per planted mutant, and
+``babregen score`` judges one candidate: they are deterministic but slow, and do not belong in
 ``make guard`` either.
 """
 
@@ -41,23 +47,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from babregen._tools import DEFAULT_TIMEOUT, ConfigurationError, ExternalToolError
-from babregen.checks import exit_code, run_checks, summary_line
-from babregen.commands import add_command, registrars
-from babregen.compact import compaction_report, compaction_summary
-from babregen.context import build_context
-from babregen.jsonout import check_document, error_document
-from babregen.judge import score
-from babregen.measures import measures_table
-from babregen.reports import deletion_test
+from babregen.commands import add_command, order, position, registrars
+from babregen.jsonout import error_document
 from babregen.spec import (
-    PACES,
     RegenSpec,
     SpecError,
     find_repo_root,
     load_spec,
     resolve_unit,
 )
-from babregen.write import scaffold_unit, write_unit
 
 if TYPE_CHECKING:
     from babregen.mutation import MutantResult
@@ -76,6 +74,7 @@ as ``babregen: <message>`` and exits with code 2. Any other exception is a bug a
 propagates with its traceback."""
 
 
+@position(9)
 def _add_local(sub: argparse._SubParsersAction) -> None:
     """Register ``babregen local`` and every option of the driver.
 
@@ -228,103 +227,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="repository root (default: search upwards)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    for register in _BUILTIN + registrars():
+    for register in order([*_BUILTIN, *registrars()]):
         register(sub)
     return parser
 
 
-def _register_check(sub: argparse._SubParsersAction) -> None:
-    check = add_command(
-        sub, "check", _check, help="validate regen/ against the source tree"
-    )
-    check.add_argument("--strict", action="store_true", help="fail on warnings as well")
-    check.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="text (default) prints one line per finding; json prints one document",
-    )
-
-
-def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
-    findings = run_checks(spec)
-    if args.format == "json":
-        # ASCII only (every other character escaped), so that stdout cannot fail on the
-        # encoding of the terminal or the pipe.
-        print(json.dumps(check_document(spec, findings), indent=2))
-    else:
-        for finding in findings:
-            print(finding.format())
-        print(summary_line(spec, findings))
-    return exit_code(findings, args.strict)
-
-
-def _register_deletion_test(sub: argparse._SubParsersAction) -> None:
-    deletion = add_command(
-        sub,
-        "deletion-test",
-        _deletion_test,
-        help="blast radius and knowledge gaps of one unit",
-    )
-    deletion.add_argument("unit")
-
-
-def _deletion_test(args: argparse.Namespace, spec: RegenSpec) -> int:
-    result = deletion_test(spec, args.unit)
-    print(result.markdown)
-    return 0 if result.regenerable else 1
-
-
-def _register_context(sub: argparse._SubParsersAction) -> None:
-    context = add_command(
-        sub, "context", _context, help="write the regeneration bundle of one unit"
-    )
-    context.add_argument("unit")
-    context.add_argument(
-        "-o",
-        "--output",
-        type=Path,
-        default=None,
-        help="write to FILE instead of stdout",
-    )
-
-
-def _context(args: argparse.Namespace, spec: RegenSpec) -> int:
-    bundle = build_context(spec, args.unit)
-    if args.output:
-        args.output.write_text(bundle, encoding="utf-8")
-        print(f"wrote {args.output}")
-    else:
-        print(bundle, end="")
-    return 0
-
-
-def _register_compact(sub: argparse._SubParsersAction) -> None:
-    add_command(sub, "compact", _compact, help="list compaction candidates")
-
-
-def _compact(args: argparse.Namespace, spec: RegenSpec) -> int:
-    findings = compaction_report(spec)
-    for finding in findings:
-        print(finding.format())
-    print(compaction_summary(findings))
-    return 0
-
-
-def _register_measures(sub: argparse._SubParsersAction) -> None:
-    add_command(
-        sub,
-        "measures",
-        _measures,
-        help="pace, intent coverage and specification size of every unit",
-    )
-
-
-def _measures(args: argparse.Namespace, spec: RegenSpec) -> int:
-    print(measures_table(spec))
-    return 0
-
-
+@position(6)
 def _register_mutate(sub: argparse._SubParsersAction) -> None:
     mutate = add_command(
         sub,
@@ -348,74 +256,6 @@ def _register_mutate(sub: argparse._SubParsersAction) -> None:
     mutate.add_argument(
         "--out", type=Path, default=None, help="also write every result to FILE (TOML)"
     )
-
-
-def _register_score(sub: argparse._SubParsersAction) -> None:
-    score_ = add_command(
-        sub,
-        "score",
-        _score,
-        help="judge a candidate module for one unit: evaluations, unit tests, dependents",
-    )
-    score_.add_argument("unit")
-    score_.add_argument("candidate", type=Path, help="the module to judge")
-    score_.add_argument(
-        "--base",
-        default="HEAD",
-        help="revision whose records, evaluations and consumers are judged against",
-    )
-    score_.add_argument(
-        "--timeout",
-        type=float,
-        default=DEFAULT_TIMEOUT,
-        help="seconds each pytest run and each dependent may take, positive and "
-        "finite; a slower run is killed and counts as an error",
-    )
-    score_.add_argument(
-        "--python", type=Path, default=None, help="interpreter for pytest"
-    )
-    score_.add_argument(
-        "--out", type=Path, default=None, help="run directory (default: a temp dir)"
-    )
-
-
-def _score(args: argparse.Namespace, spec: RegenSpec) -> int:
-    return score(
-        spec,
-        resolve_unit(spec, args.unit),
-        args.candidate,
-        base=args.base,
-        python=args.python,
-        timeout=args.timeout,
-        out=args.out,
-    )
-
-
-def _register_new_unit(sub: argparse._SubParsersAction) -> None:
-    new_unit = add_command(
-        sub,
-        "new-unit",
-        _new_unit,
-        help="draft regen/units/<unit>.toml for a module from the tree",
-    )
-    new_unit.add_argument("module", help="dotted module name, package prefix optional")
-    new_unit.add_argument("--pace", required=True, choices=PACES)
-    new_unit.add_argument(
-        "--dry-run", action="store_true", help="print the draft instead of writing it"
-    )
-
-
-def _new_unit(args: argparse.Namespace, spec: RegenSpec) -> int:
-    if args.dry_run:
-        _, text = scaffold_unit(spec, args.module, args.pace)
-        print(text, end="")
-        return 0
-    target, findings = write_unit(spec, args.module, args.pace)
-    print(f"wrote {target.relative_to(spec.root)}")
-    for finding in findings:
-        print(finding.format())
-    print("next: write the intent items and evaluations, then run babregen check")
-    return 0
 
 
 def _local(args: argparse.Namespace, spec: RegenSpec) -> int:
@@ -451,17 +291,7 @@ def _mutate(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0 if report.killed == report.planted else 1
 
 
-_BUILTIN = [
-    _register_check,
-    _register_deletion_test,
-    _register_context,
-    _register_compact,
-    _register_measures,
-    _register_mutate,
-    _register_score,
-    _register_new_unit,
-    _add_local,
-]
+_BUILTIN = [_register_mutate, _add_local]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

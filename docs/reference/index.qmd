@@ -137,6 +137,8 @@ A minimal consistent repository for tests, examples and tutorials.
 | [jsonout.error_document](jsonout.error_document.qmd#babregen.jsonout.error_document) | The document of records that do not load: the format number and the error. |
 | [commands.add_command](commands.add_command.qmd#babregen.commands.add_command) | Add one command to the sub-parsers and return its parser. |
 | [commands.registrars](commands.registrars.qmd#babregen.commands.registrars) | The ``register`` function of every module of this package that has one. |
+| [commands.order](commands.order.qmd#babregen.commands.order) | The `registers` in the order of their ``position`` (then of their module and name). |
+| [commands.position](commands.position.qmd#babregen.commands.position) | Decorator that gives a ``register`` function its place in the order of ``--help``. |
 | [schema.json_schema](schema.json_schema.qmd#babregen.schema.json_schema) | The JSON Schema of one record kind, as a dict. |
 | [schema.schema_text](schema.schema_text.qmd#babregen.schema.schema_text) | The JSON text of the schema of `kind`: indent 2, a trailing newline, stable. |
 | [explain.explain_text](explain.explain_text.qmd#babregen.explain.explain_text) | The explanation of one check ID, as ``babregen explain`` prints it. |

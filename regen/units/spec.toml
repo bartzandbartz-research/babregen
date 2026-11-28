@@ -473,3 +473,49 @@ kind = "test"
 note = """
 loads copies of the records of this repository with load_spec and expects the SpecError of an
 unknown key at the file and the key"""
+
+[[consumers]]
+ref = "src/babregen/commands/check.py"
+kind = "code"
+note = "receives the loaded RegenSpec from main and passes it to run_checks and check_document"
+
+[[consumers]]
+ref = "src/babregen/commands/compact.py"
+kind = "code"
+note = "receives the loaded RegenSpec from main and passes it to compaction_report"
+
+[[consumers]]
+ref = "src/babregen/commands/context.py"
+kind = "code"
+note = """
+receives the loaded RegenSpec from main and passes it, with the unit name, to build_context"""
+
+[[consumers]]
+ref = "src/babregen/commands/deletion_test.py"
+kind = "code"
+note = """
+receives the loaded RegenSpec from main and passes it, with the unit name, to deletion_test"""
+
+[[consumers]]
+ref = "src/babregen/commands/measures.py"
+kind = "code"
+note = "receives the loaded RegenSpec from main and passes it to measures_table"
+
+[[consumers]]
+ref = "src/babregen/commands/new_unit.py"
+kind = "code"
+note = """
+takes the choices of --pace from PACES and passes the loaded RegenSpec to scaffold_unit and
+write_unit"""
+
+[[consumers]]
+ref = "src/babregen/commands/score.py"
+kind = "code"
+note = "resolves the unit with resolve_unit and passes the loaded RegenSpec to score"
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+note = """
+loads the sample repository with load_spec to compare the dry-run output of a command with the
+text of the library call"""

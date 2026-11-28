@@ -9,18 +9,11 @@ pace = "slow"
 public = ["USER_ERRORS", "build_parser", "main"]
 depends_on = [
     "babregen._tools",
-    "babregen.checks",
     "babregen.commands",
-    "babregen.compact",
-    "babregen.context",
     "babregen.drivers.local",
     "babregen.jsonout",
-    "babregen.judge",
-    "babregen.measures",
     "babregen.mutation",
-    "babregen.reports",
     "babregen.spec",
-    "babregen.write",
 ]
 evaluations = ["tests/test_regen_eval_cli.py"]
 unit_tests = ["tests/test_cli.py"]
@@ -48,7 +41,8 @@ scope = "build_parser"
 invariant = """
 Every command registers itself through one function that adds its parser and sets its
 handler, and a module of the babregen.commands package that defines `register` is found
-without a list. Adding a command adds a file and does not change cli.py."""
+without a list. Adding a command adds a file and does not change cli.py. Only `mutate` and
+`local`, which import modules that only cli may import, are registered by cli.py."""
 reason = """
 Several commands are written at the same time. A central list or an if chain in one
 file is where they would collide."""
@@ -113,7 +107,7 @@ invariant = """
 exits 0, also when the ID is in lower case; an unknown ID exits 2 with the error on stderr
 and a similar ID as suggestion. `babregen example {architecture,unit,decision}` prints the
 example record (the text of example_text) and exits 0; an unknown kind is an argument error.
-Neither needs a regen/ tree."""
+Neither needs a regen/ tree, and `--root` is ignored by them and by `schema`."""
 reason = """
 The two commands teach the format to someone who has no repository yet, or whose records do
 not load; they must not depend on the tree they explain."""
@@ -121,6 +115,25 @@ evaluations = [
     "test_the_explain_command_prints_the_explanation_without_a_tree",
     "test_the_explain_command_fails_with_a_suggestion_for_an_unknown_id",
     "test_the_example_command_prints_the_record_without_a_tree",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "CLI-7"
+scope = "build_parser"
+invariant = """
+The commands are listed by --help in a deliberate order: check, deletion-test, context,
+compact, measures, mutate, score, new-unit, local, then schema, explain, example,
+new-decision, add-intent and add-consumer. A command sets its place with the number
+register.position, commands.order sorts by it (then by module and name), and a command
+without a position comes last."""
+reason = """
+The nine commands of spotregen keep the order that its documents and tutorial show, and
+the new ones follow in the order they were added; an order by file name would put them
+in the alphabet."""
+evaluations = [
+    "test_the_commands_are_listed_in_a_deliberate_order",
+    "test_a_command_without_a_position_comes_last",
 ]
 decisions = ["regen-tool-babregen"]
 
@@ -175,7 +188,8 @@ scope = "main, babregen new-decision, babregen add-intent, babregen add-consumer
 invariant = """
 The three writers take their text as options and never prompt. Each prints `wrote PATH`, the
 findings of the check for the record and one `next:` line, and exits 0; with --dry-run each
-prints exactly the text that would be created or appended and writes nothing. Every refusal (an
+prints exactly the text that would be created or appended, byte for byte and also where
+standard output translates line ends, and writes nothing. Every refusal (an
 unknown or declared name, an existing file, a value that would not load) is `babregen:
 <message>` on stderr with exit code 2, and unequal --alternative and --rejected-because are such
 a refusal. A missing option is an argument error."""
@@ -187,7 +201,8 @@ evaluations = [
     "test_a_writer_dry_run_prints_the_text_and_writes_nothing",
     "test_a_refusal_of_a_writer_exits_2_with_the_message_on_stderr",
     "test_unequal_alternatives_and_reasons_exit_2",
-    "test_no_writer_reads_standard_input",
+        "test_no_writer_reads_standard_input",
+    "test_a_dry_run_prints_the_bytes_of_the_text_even_where_stdout_translates_newlines",
 ]
 decisions = ["writers-only-append"]
 

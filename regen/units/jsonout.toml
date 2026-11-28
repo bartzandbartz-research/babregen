@@ -58,3 +58,8 @@ decisions = ["regen-tool-babregen"]
 ref = "src/babregen/cli.py"
 kind = "code"
 note = "calls or imports `check_document`, `error_document`"
+
+[[consumers]]
+ref = "src/babregen/commands/check.py"
+kind = "code"
+note = "prints check_document of the findings for --format json"

@@ -292,7 +292,7 @@ evaluations = [
 decisions = ["runs-bind-to-hashes"]
 
 [[consumers]]
-ref = "src/babregen/cli.py"
+ref = "src/babregen/commands/score.py"
 kind = "code"
 note = "`babregen score` calls score"
 

@@ -6,7 +6,9 @@
 A module of this package that defines ``register(sub)`` adds one command to the command
 line: ``register`` calls `add_command` with the name, the handler and the arguments of
 the parser. `registrars` finds the modules, so adding a command adds a file and changes
-neither ``cli.py`` nor a list.
+neither ``cli.py`` nor a list. The order of the commands in ``--help`` is deliberate: a
+``register`` function carries its place as ``register.position`` (a number), and `order`
+sorts by it, then by module name.
 """
 
 from __future__ import annotations
@@ -14,11 +16,11 @@ from __future__ import annotations
 import argparse
 import importlib
 import pkgutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from babregen.spec import RegenSpec
 
-__all__ = ["Handler", "Registrar", "add_command", "registrars"]
+__all__ = ["Handler", "Registrar", "add_command", "order", "position", "registrars"]
 
 Handler = Callable[[argparse.Namespace, "RegenSpec | None"], int]
 """A command: it gets the parsed arguments and the loaded records (None for a command
@@ -68,11 +70,53 @@ def add_command(
     return command
 
 
+def position(place: int) -> Callable[[Registrar], Registrar]:
+    """Decorator that gives a ``register`` function its place in the order of ``--help``.
+
+    Examples:
+        ```{python}
+        from babregen.commands import position
+
+        @position(3)
+        def register(sub): ...
+
+        print(register.position)
+        ```
+    """
+
+    def mark(register: Registrar) -> Registrar:
+        register.position = place  # type: ignore[attr-defined]
+        return register
+
+    return mark
+
+
+def order(registers: Iterable[Registrar]) -> list[Registrar]:
+    """The `registers` in the order of their ``position`` (then of their module and name).
+
+    A function without a ``position`` comes after every function that has one.
+
+    Examples:
+        ```{python}
+        from babregen.commands import order
+
+        def first(sub): ...
+        def second(sub): ...
+        second.position = 1
+        print([f.__name__ for f in order([first, second])])
+        ```
+    """
+    return sorted(
+        registers,
+        key=lambda r: (getattr(r, "position", 10**6), r.__module__, r.__name__),
+    )
+
+
 def registrars() -> list[Registrar]:
     """The ``register`` function of every module of this package that has one.
 
     Returns:
-        list[Registrar]: In the order of the module names.
+        list[Registrar]: In the order of `order`.
 
     Examples:
         ```{python}
@@ -89,4 +133,4 @@ def registrars() -> list[Registrar]:
         register = getattr(module, "register", None)
         if register is not None:
             found.append(register)
-    return found
+    return order(found)

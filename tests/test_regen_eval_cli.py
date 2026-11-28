@@ -496,3 +496,70 @@ def test_no_writer_reads_standard_input(tmp_path, capsys, monkeypatch):
         "r",
     )
     assert code == 0
+
+
+def test_the_commands_are_listed_in_a_deliberate_order():
+    names = list(subparsers(build_parser()))
+    assert names == [
+        "check",
+        "deletion-test",
+        "context",
+        "compact",
+        "measures",
+        "mutate",
+        "score",
+        "new-unit",
+        "local",
+        "schema",
+        "explain",
+        "example",
+        "new-decision",
+        "add-intent",
+        "add-consumer",
+    ]
+
+
+def test_a_command_without_a_position_comes_last():
+    from babregen.commands import order
+
+    def late(sub):
+        pass
+
+    def early(sub):
+        pass
+
+    early.position = 1
+    assert order([late, early]) == [early, late]
+
+
+def test_a_dry_run_prints_the_bytes_of_the_text_even_where_stdout_translates_newlines(
+    tmp_path, monkeypatch
+):
+    import io
+
+    from babregen import add_intent, load_spec
+
+    repo = make_sample_repo(tmp_path / "repo")
+    wanted = add_intent(
+        load_spec(repo), "core.calc", scope="s", invariant="i", reason="r", dry_run=True
+    ).text.encode()
+    translating = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", newline="\r\n")
+    monkeypatch.setattr("sys.stdout", translating)
+    code = main(
+        [
+            "--root",
+            str(repo),
+            "add-intent",
+            "core.calc",
+            "--scope",
+            "s",
+            "--invariant",
+            "i",
+            "--reason",
+            "r",
+            "--dry-run",
+        ]
+    )
+    translating.flush()
+    assert code == 0 and translating.buffer.getvalue() == wanted
+    assert b"\r" not in wanted

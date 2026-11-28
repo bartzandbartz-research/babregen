@@ -257,7 +257,7 @@ kind = "code"
 note = "hashes the bundle and compares it with bundle_sha256 of the newest archived run (PROV08, CHK-8)"
 
 [[consumers]]
-ref = "src/babregen/cli.py"
+ref = "src/babregen/commands/context.py"
 kind = "code"
 note = "`babregen context` prints the bundle or writes it with -o"
 

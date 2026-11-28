@@ -8,9 +8,9 @@ The ``register`` function of every module of this package that has one.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                         | Description                                        |
-|--------|--------------------------------------------------------------|----------------------------------------------------|
-|        | [list](`list`)\[[Registrar](`babregen.commands.Registrar`)\] | list[Registrar]: In the order of the module names. |
+| Name   | Type                                                         | Description                               |
+|--------|--------------------------------------------------------------|-------------------------------------------|
+|        | [list](`list`)\[[Registrar](`babregen.commands.Registrar`)\] | list[Registrar]: In the order of `order`. |
 
 ## Examples {.doc-section .doc-section-examples}
 
