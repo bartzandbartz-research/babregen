@@ -5,24 +5,24 @@ title = "An archived run is bound to the hashes of the bundle and the module it 
 date = 2026-10-15
 status = "active"
 driver = """
-The report on spotforecast2-safe found that every archived rebuild which passed on its day \
-fails an evaluation added afterwards, so a verdict holds for the specification of its day \
-only. Fowler's ACM TechTalk of 2026-10-15 (slide 26, "evidence has a shelf life") and the \
-Phoenix prototype, which binds every evidence record to the artifact hash of the code it \
-was run against, make the same point. spotregen recorded the bundle hash of a run since \
-0.7.0 but nothing read it: a run could stay green in regen/runs/ for ever while the \
+The report on spotforecast2-safe found that every archived rebuild which passed on its day
+fails an evaluation added afterwards, so a verdict holds for the specification of its day
+only. Fowler's ACM TechTalk of 2026-10-15 (slide 26, "evidence has a shelf life") and the
+Phoenix prototype, which binds every evidence record to the artifact hash of the code it
+was run against, make the same point. spotregen recorded the bundle hash of a run since
+0.7.0 but nothing read it: a run could stay green in regen/runs/ for ever while the
 records and the module moved on."""
 decision = """
-The drivers record module_sha256, the SHA-256 of the module they replace, next to \
-bundle_sha256 in the [inputs] table of run.toml. check_unit reads the newest run.toml \
-under regen/runs/ for the unit (by its started field) and reports PROV08, a warning, when \
-the recorded bundle hash differs from the current one, and PROV09 when the recorded module \
-hash does. Runs without a hash, aborted runs, canaries and units without runs stay silent, \
-so a repository without archived runs sees no change. A run.toml that does not parse is \
-PROV10, reported once, never skipped. The warnings are provenance findings of check, not \
-compaction candidates: an aged run is evidence that has expired, not sediment of the \
-record. checks gains the architecture edge to context, which builds the bundle \
-whose hash is compared. The decision protects this: an archived verdict that no longer \
+The drivers record module_sha256, the SHA-256 of the module they replace, next to
+bundle_sha256 in the [inputs] table of run.toml. check_unit reads the newest run.toml
+under regen/runs/ for the unit (by its started field) and reports PROV08, a warning, when
+the recorded bundle hash differs from the current one, and PROV09 when the recorded module
+hash does. Runs without a hash, aborted runs, canaries and units without runs stay silent,
+so a repository without archived runs sees no change. A run.toml that does not parse is
+PROV10, reported once, never skipped. The warnings are provenance findings of check, not
+compaction candidates: an aged run is evidence that has expired, not sediment of the
+record. checks gains the architecture edge to context, which builds the bundle
+whose hash is compared. The decision protects this: an archived verdict that no longer
 matches the current bundle or module is reported before a release and never cited silently."""
 approved_by = "Thomas Bartz-Beielstein, 2026-10-15"
 evidence = [

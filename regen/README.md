@@ -6,7 +6,7 @@ runs the durable evaluations (`pytest -m regen`).
 
 ## Units
 
-Four units are recorded, the units of the study. A record is named by its file:
+Eight units are recorded. A record is named by its file:
 `units/checks.toml` is `babregen.checks`, and the module path follows from the name.
 
 | Record | Unit | Durable evaluations |
@@ -15,8 +15,10 @@ Four units are recorded, the units of the study. A record is named by its file:
 | `units/context.toml` | `babregen.context`, the regeneration bundle | `tests/test_regen_eval_context.py` |
 | `units/scan.toml` | `babregen.scan`, the static scan of consumers | `tests/test_regen_eval_scan.py` |
 | `units/judge.toml` | `babregen.judge`, the acceptance rule `accept/1` and `run.toml` | `tests/test_regen_eval_judge.py` |
+| `units/spec.toml` | `babregen.spec`, the schema `FIELDS` and the loaders | `tests/test_regen_eval_spec.py`, `tests/test_fold.py` |
+| `units/_tools.toml`, `units/measures.toml`, `units/reports.toml` | `babregen._tools`, `babregen.measures`, `babregen.reports` | `tests/test_regen_eval_<stem>.py` |
 
-`babregen measures` shows that every intent item of the four units is covered.
+`babregen measures` shows that every intent item of every unit is covered.
 
 **Narrowing `depends_on`.** An entry is narrowed to `module.name` only when the unit
 touches nothing else of that module, also not through attributes of the objects it
@@ -43,10 +45,7 @@ cycle is accepted. `[pace]` holds the verification policy of each pace.
 | `intent-follows-fowler` | active | an intent item has scope, invariant and reason |
 | `runs-bind-to-hashes` | active | an archived run is bound to the hashes of the bundle and the module it judged |
 | `one-acceptance-rule` | active | one acceptance rule, `accept/1`, implemented once in `judge` |
-| `pilot-gaps-0.13` | active | the four gaps of `context` and `scan` that are closed before the rerun |
-| `pilot-protocol` | superseded | the protocol of the pilot on 0.12.0; the protocol of the rerun replaces it |
-| `rerun-protocol` | superseded | the protocol of the rerun on 0.13: freeze, units, controls, mutation analysis, generators, options, outcome and analysis; the ladder protocol replaces it |
-| `ladder-protocol` | active | the protocol of the ladder study on 0.15: three boring units with characterisation tests and `context` as a bridge, one generator, a blind gate with seeded wrong proposals |
+| `pilot-gaps-0.13` | active | the four gaps of `context` and `scan`, found by inspecting the bundle |
 | `tools-provenance`, `reports-provenance`, `measures-provenance` | active | the provenance of the three new units, written by hand by the maintainer |
 
 ## Runs

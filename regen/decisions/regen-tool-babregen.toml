@@ -5,17 +5,17 @@ title = "The Regenerative Software tooling is a released package, babregen"
 date = 2026-10-01
 status = "active"
 driver = """
-The tooling existed as three scripts in spotforecast2-safe/scripts/ and a drifting copy \
-in macl2l. There were three consumers, every fix landed in up to three copies, and the \
+The tooling existed as three scripts in spotforecast2-safe/scripts/ and a drifting copy
+in macl2l. There were three consumers, every fix landed in up to three copies, and the
 report described a tool with no version, docs or release."""
 decision = """
-One versioned, documented, stdlib-only package with one command line, released to PyPI \
-and consumed as a dev dependency that is pinned in uv.lock. The core commands are \
-deterministic; the driver local is a subcommand that is imported lazily and never runs in make \
-guard; score and mutate are deterministic but slow. The release flow is the make-only flow, with no CI release job. The decision protects the \
-behaviour-stability contract of ADR 0001, decision 10: the check IDs and levels, the \
-line format and the summary lines, the exit codes, the TOML schema, the acceptance rule \
-accept/1, the Markdown of deletion-test and measures, and the bytes of the context \
+One versioned, documented, stdlib-only package with one command line, released to PyPI
+and consumed as a dev dependency that is pinned in uv.lock. The core commands are
+deterministic; the driver local is a subcommand that is imported lazily and never runs in make
+guard; score and mutate are deterministic but slow. The release flow is the make-only flow, with no CI release job. The decision protects the
+behaviour-stability contract of ADR 0001, decision 10: the check IDs and levels, the
+line format and the summary lines, the exit codes, the TOML schema, the acceptance rule
+accept/1, the Markdown of deletion-test and measures, and the bytes of the context
 bundle for given records, module, evaluation files and dependency modules."""
 approved_by = "maintainer (2026-10-01, spotregen ADR 0001, section 13)"
 evidence = [

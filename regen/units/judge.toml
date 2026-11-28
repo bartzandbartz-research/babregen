@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The judge of a candidate module: it copies the candidate into a scratch worktree of a \
-base commit in which the original was deleted, runs the unit's evaluations, then its unit \
-tests and its dependents, decides by the one acceptance rule accept/1 and writes run.toml. \
-It is shared by `babregen score`, `babregen local` and the mutation analysis, and it \
+The judge of a candidate module: it copies the candidate into a scratch worktree of a
+base commit in which the original was deleted, runs the unit's evaluations, then its unit
+tests and its dependents, decides by the one acceptance rule accept/1 and writes run.toml.
+It is shared by `babregen score`, `babregen local` and the mutation analysis, and it
 calls no model."""
 pace = "slow"
 public = [
@@ -43,12 +43,12 @@ unit_tests = ["tests/test_judge.py"]
 id = "JDG-1"
 scope = "accept, RULE, score"
 invariant = """
-A candidate is accepted if and only if its evaluations have no failure, no error and at \
-least one pass, and no dependent fails. Unit tests take no part. The rule is named \
-"accept/1", and score records the verdict as `accepted` and the rule as `rule` in run.toml \
+A candidate is accepted if and only if its evaluations have no failure, no error and at
+least one pass, and no dependent fails. Unit tests take no part. The rule is named
+"accept/1", and score records the verdict as `accepted` and the rule as `rule` in run.toml
 and exits 0 when accepted, 1 when not."""
 reason = """
-Every verdict in the article and in a consumer's archive is a statement under this rule. \
+Every verdict in the article and in a consumer's archive is a statement under this rule.
 A second rule, or a rule that drifts, makes two runs incomparable without anyone noticing."""
 evaluations = [
     "test_the_rule_is_named_accept_1",
@@ -61,19 +61,19 @@ decisions = ["one-acceptance-rule"]
 id = "JDG-2"
 scope = "scratch_worktree, score"
 invariant = """
-Scoring never writes into the repository's working tree: the candidate is judged in a \
-detached worktree of the base commit that lies outside the repository, and that worktree \
-is removed on exit, also after an error, and also when the candidate has made a \
-directory of its worktree read-only or unreadable. Creating the worktree runs no hook of \
-the repository. Every phase of scoring (the evaluations, the \
-unit tests, the dependents) starts from a pristine tree: a fresh worktree of the base \
-commit with only the candidate module placed, so that nothing a candidate writes while it \
-runs (a consumer, a conftest.py, a test file) reaches a later phase. The same holds for \
+Scoring never writes into the repository's working tree: the candidate is judged in a
+detached worktree of the base commit that lies outside the repository, and that worktree
+is removed on exit, also after an error, and also when the candidate has made a
+directory of its worktree read-only or unreadable. Creating the worktree runs no hook of
+the repository. Every phase of scoring (the evaluations, the
+unit tests, the dependents) starts from a pristine tree: a fresh worktree of the base
+commit with only the candidate module placed, so that nothing a candidate writes while it
+runs (a consumer, a conftest.py, a test file) reaches a later phase. The same holds for
 every attempt of `babregen local`."""
 reason = """
-A scoring run that edits the working tree can destroy uncommitted work or make the next \
-run judge another tree; a worktree left behind accumulates in the repository's git \
-metadata. A candidate that can change the files its own verdict is computed from has \
+A scoring run that edits the working tree can destroy uncommitted work or make the next
+run judge another tree; a worktree left behind accumulates in the repository's git
+metadata. A candidate that can change the files its own verdict is computed from has
 chosen its verdict: a module-level write of a consumer made a rejected candidate accepted."""
 evaluations = [
     "test_a_candidate_cannot_rewrite_a_consumer_to_pass_the_dependents",
@@ -89,25 +89,25 @@ decisions = ["one-acceptance-rule"]
 id = "JDG-3"
 scope = "run_pytest, evaluate, resolve_python, score"
 invariant = """
-The interpreter is an absolute path (made with os.path.abspath, which keeps the symlink of \
-a virtual environment), because scoring processes run in the worktree; an interpreter that \
-does not exist or is not executable is a ConfigurationError, not a traceback. Scoring \
-runs in a fixed environment: PYTHONPATH is the source directory, PATH is \
-/usr/bin:/bin, PYTHONDONTWRITEBYTECODE is 1, PYTHONHASHSEED is 0 and \
-PYTEST_DISABLE_PLUGIN_AUTOLOAD is 1, and nothing else of the caller's environment is \
-passed on, and the versions of Python and pytest that run.toml records are probed in a \
-neutral temporary directory, not in the caller's. No pytest plugin of the scoring environment is loaded, so that none (a \
-random-order plugin, say) can change the counts or the order; only the repository's own \
-conftest.py files and the runner of babregen take part. The same candidate against the same base \
-commit gives the same counts, the same verdict and the same output text: the path of \
-the worktree is shown as <worktree> and the duration in pytest's summary as <time>, in \
+The interpreter is an absolute path (made with os.path.abspath, which keeps the symlink of
+a virtual environment), because scoring processes run in the worktree; an interpreter that
+does not exist or is not executable is a ConfigurationError, not a traceback. Scoring
+runs in a fixed environment: PYTHONPATH is the source directory, PATH is
+/usr/bin:/bin, PYTHONDONTWRITEBYTECODE is 1, PYTHONHASHSEED is 0 and
+PYTEST_DISABLE_PLUGIN_AUTOLOAD is 1, and nothing else of the caller's environment is
+passed on, and the versions of Python and pytest that run.toml records are probed in a
+neutral temporary directory, not in the caller's. No pytest plugin of the scoring environment is loaded, so that none (a
+random-order plugin, say) can change the counts or the order; only the repository's own
+conftest.py files and the runner of babregen take part. The same candidate against the same base
+commit gives the same counts, the same verdict and the same output text: the path of
+the worktree is shown as <worktree> and the duration in pytest's summary as <time>, in
 every output that is stored or fed back."""
 reason = """
-A verdict that depends on the caller's environment or on hash randomisation cannot be \
-reproduced from the archived candidate. A plugin installed in the scoring environment is \
-part of the environment: pytest-randomly reshuffles with a time-based seed, and addopts= \
-alone does not stop it. The price is that an evaluation may not need a plugin. The \
-failure text of `local` goes into the next prompt: a random temporary directory name in \
+A verdict that depends on the caller's environment or on hash randomisation cannot be
+reproduced from the archived candidate. A plugin installed in the scoring environment is
+part of the environment: pytest-randomly reshuffles with a time-based seed, and addopts=
+alone does not stop it. The price is that an evaluation may not need a plugin. The
+failure text of `local` goes into the next prompt: a random temporary directory name in
 it makes the prompt differ from run to run for the same seed."""
 evaluations = [
     "test_a_relative_python_is_made_absolute_and_keeps_the_venv_symlink",
@@ -124,17 +124,17 @@ decisions = ["one-acceptance-rule"]
 id = "JDG-4"
 scope = "run_pytest, evaluate, run_dependents, score"
 invariant = """
-A timeout never hangs a run and leaves no process of the run alive. run_pytest raises \
-subprocess.TimeoutExpired; evaluate turns it into one error with an output that begins \
-"timeout after S s"; a dependent that times out counts as failed with a message that \
-names the limit. The whole process group of the run is killed, not only its first \
-process, on a timeout, on an interrupt of the parent (Ctrl-C) and after a normal exit, \
-so that a background child left by a test neither survives the run nor holds the output \
+A timeout never hangs a run and leaves no process of the run alive. run_pytest raises
+subprocess.TimeoutExpired; evaluate turns it into one error with an output that begins
+"timeout after S s"; a dependent that times out counts as failed with a message that
+names the limit. The whole process group of the run is killed, not only its first
+process, on a timeout, on an interrupt of the parent (Ctrl-C) and after a normal exit,
+so that a background child left by a test neither survives the run nor holds the output
 pipe until the timeout; the counts of such a run are the real ones."""
 reason = """
-A candidate that loops must end a run with a verdict, not stall it, and an orphan that \
-keeps spinning after the verdict consumes the machine of the next run. Scoring starts \
-its children in a session of their own, so the terminal's interrupt does not reach them: \
+A candidate that loops must end a run with a verdict, not stall it, and an orphan that
+keeps spinning after the verdict consumes the machine of the next run. Scoring starts
+its children in a session of their own, so the terminal's interrupt does not reach them:
 without the explicit kill, Ctrl-C leaves them running."""
 evaluations = [
     "test_run_pytest_raises_on_a_timeout",
@@ -151,14 +151,14 @@ decisions = ["one-acceptance-rule"]
 id = "JDG-5"
 scope = "write_run_toml"
 invariant = """
-write_run_toml writes every key of the record or raises ValueError and writes nothing: a \
-None value, a value of an unsupported type or a text that does not round-trip through \
-tomllib to the record, type for type (an int that writes itself as a boolean or a float), \
-is refused, a key that is not a bare key is quoted, and the file is replaced atomically: a \
-failed write leaves an existing run.toml intact. The file has mode 0644, like every other \
+write_run_toml writes every key of the record or raises ValueError and writes nothing: a
+None value, a value of an unsupported type or a text that does not round-trip through
+tomllib to the record, type for type (an int that writes itself as a boolean or a float),
+is refused, a key that is not a bare key is quoted, and the file is replaced atomically: a
+failed write leaves an existing run.toml intact. The file has mode 0644, like every other
 file of the run directory."""
 reason = """
-A run.toml that check cannot read, or that silently lacks a key, hides a verdict; the \
+A run.toml that check cannot read, or that silently lacks a key, hides a verdict; the
 original defect was a null finish_reason that produced invalid TOML."""
 evaluations = [
     "test_run_toml_round_trips_the_record",
@@ -176,10 +176,10 @@ decisions = ["one-acceptance-rule", "runs-bind-to-hashes"]
 id = "JDG-6"
 scope = "score"
 invariant = """
-Unit tests run once on the final module and are recorded in the [final] table of \
+Unit tests run once on the final module and are recorded in the [final] table of
 run.toml; they never affect acceptance."""
 reason = """
-Unit tests are coupled to the implementation and regenerated with it; a verdict that \
+Unit tests are coupled to the implementation and regenerated with it; a verdict that
 depended on them would judge the old implementation's details."""
 evaluations = ["test_failed_unit_tests_do_not_change_acceptance"]
 decisions = ["one-acceptance-rule"]
@@ -188,11 +188,11 @@ decisions = ["one-acceptance-rule"]
 id = "JDG-7"
 scope = "run_dependents, score"
 invariant = """
-The dependents of a unit are its declared consumers of kind code below the source \
-directory, which must import, and the live docstring examples of the public names of \
+The dependents of a unit are its declared consumers of kind code below the source
+directory, which must import, and the live docstring examples of the public names of
 the module as it is at the base commit, which must run against the candidate."""
 reason = """
-Evaluations judge the contract; the consumers and the documented examples judge whether \
+Evaluations judge the contract; the consumers and the documented examples judge whether
 the replacement still fits the repository around it."""
 evaluations = [
     "test_dependents_are_code_consumers_and_the_examples_of_the_module_at_base",
@@ -204,16 +204,16 @@ decisions = ["one-acceptance-rule"]
 id = "JDG-8"
 scope = "score"
 invariant = """
-score judges what the repository recorded at --base, and nothing else: the unit record \
-with its evaluations, unit tests and consumers, the module and the bundle are read from \
-that revision (any revision, not only HEAD), never from the working tree or from HEAD, and \
-base.commit is the full SHA of it. A --base that is not a commit or that begins with "-", \
-and a unit that does not exist at the base, are refused before anything is created: no \
-run directory and no worktree registered in git. Every worktree is removed also when \
+score judges what the repository recorded at --base, and nothing else: the unit record
+with its evaluations, unit tests and consumers, the module and the bundle are read from
+that revision (any revision, not only HEAD), never from the working tree or from HEAD, and
+base.commit is the full SHA of it. A --base that is not a commit or that begins with "-",
+and a unit that does not exist at the base, are refused before anything is created: no
+run directory and no worktree registered in git. Every worktree is removed also when
 scoring fails halfway."""
 reason = """
-A verdict is a statement about a candidate and a base commit. If any input came from the \
-working tree or from HEAD, the archived run could not be reproduced from its base.commit, \
+A verdict is a statement about a candidate and a base commit. If any input came from the
+working tree or from HEAD, the archived run could not be reproduced from its base.commit,
 and a leading dash would hand the caller's option to git."""
 evaluations = [
     "test_score_judges_what_is_recorded_at_the_base_not_the_working_tree_or_head",
@@ -227,27 +227,27 @@ decisions = ["runs-bind-to-hashes"]
 id = "JDG-9"
 scope = "base_commit, head_state, base_inputs, tool_versions, score"
 invariant = """
-base_commit(root) is the full 40-hex SHA of HEAD when the working tree is clean, and raises \
-ConfigurationError, naming the files, for a tracked change (staged or not) and for an \
-untracked file outside regen/runs/; an untracked file below regen/runs/ (an earlier run) \
-is no change. head_state(root) returns that SHA and whether the tree is dirty in that \
-sense, and refuses nothing but a directory that is not a git repository with a commit. \
-base_inputs(root, commit, name) reads from the commit, never from the working tree, the \
-unit (resolved by name, SpecError if it does not exist there), its bundle, the text and \
-the SHA-256 of its module and the source directory. tool_versions(python, source_dir, \
-timeout) returns the Python version, the pytest version and the SHA-256 of the installed \
-distributions of the scoring interpreter, probed in a neutral directory; the hash is \
-taken over the sorted lines `name==version` (the name in lower case, every run of `-`, \
-`_` and `.` as one `-`), joined by newlines, so it changes when a distribution is added, \
-removed or has another version. It raises ExternalToolError when the interpreter cannot \
-be run, has no pytest, or does not answer in time: there is no "unknown", and `score` and \
+base_commit(root) is the full 40-hex SHA of HEAD when the working tree is clean, and raises
+ConfigurationError, naming the files, for a tracked change (staged or not) and for an
+untracked file outside regen/runs/; an untracked file below regen/runs/ (an earlier run)
+is no change. head_state(root) returns that SHA and whether the tree is dirty in that
+sense, and refuses nothing but a directory that is not a git repository with a commit.
+base_inputs(root, commit, name) reads from the commit, never from the working tree, the
+unit (resolved by name, SpecError if it does not exist there), its bundle, the text and
+the SHA-256 of its module and the source directory. tool_versions(python, source_dir,
+timeout) returns the Python version, the pytest version and the SHA-256 of the installed
+distributions of the scoring interpreter, probed in a neutral directory; the hash is
+taken over the sorted lines `name==version` (the name in lower case, every run of `-`,
+`_` and `.` as one `-`), joined by newlines, so it changes when a distribution is added,
+removed or has another version. It raises ExternalToolError when the interpreter cannot
+be run, has no pytest, or does not answer in time: there is no "unknown", and `score` and
 `local` refuse before anything is created."""
 reason = """
-Every run is bound to the commit it judged: a record with a short or a marked base, or a \
-bundle taken from a tree that differs from that commit, cannot be reproduced from its \
-base.commit, and `babregen local` and `babregen mutate` must write the same facts as \
-`babregen score`. A broken scoring environment that is recorded as "unknown" turns \
-every verdict into a verdict about the machine; the mutable .venv is only evidence if \
+Every run is bound to the commit it judged: a record with a short or a marked base, or a
+bundle taken from a tree that differs from that commit, cannot be reproduced from its
+base.commit, and `babregen local` and `babregen mutate` must write the same facts as
+`babregen score`. A broken scoring environment that is recorded as "unknown" turns
+every verdict into a verdict about the machine; the mutable .venv is only evidence if
 what it held is hashed."""
 evaluations = [
     "test_base_commit_is_the_full_sha_of_head_and_refuses_a_dirty_tree",
@@ -263,26 +263,26 @@ decisions = ["runs-bind-to-hashes"]
 id = "JDG-10"
 scope = "RUN_KEYS, run_keys, score"
 invariant = """
-RUN_KEYS is the one description of the keys of a run.toml: rows (table, key, protocols, \
-when, meaning), where the table `run` is the top level, the protocols are regeneration, \
-canary and score, and `when` says when the key is written (always, aborted, completed, \
-final, wrote, unwritten). run_keys(protocol, *conditions) returns, table by table, the keys \
-that a run of that protocol has when the given conditions hold. The run.toml that score \
-writes has exactly the keys run_keys gives for protocol score, a completed run with a final \
-module and an attempt that wrote a module: none more and none fewer, at the top level and \
-in every table; base.commit is the full SHA of the base, tool holds the versions, the \
-hash of the installed distributions and the timeout, babregen_version is \
-babregen.__version__, and status is completed. final_table(attempt, sha256, unit_tests, \
-dependents) returns the [final] table with exactly the keys of run_keys for `final`, so \
-that score and local write it the same way. `local` has the further keys host, \
-abort_class, report_error and the table control, and no key `served`. The table control \
-holds evaluations_passed, evaluations_failed, evaluations_errors, dependents_passed and \
-dependents_failed: the counts of the evaluations and of the dependents on the original module \
-at the base, which must pass before the first session. docs/schema.qmd renders RUN_KEYS and \
+RUN_KEYS is the one description of the keys of a run.toml: rows (table, key, protocols,
+when, meaning), where the table `run` is the top level, the protocols are regeneration,
+canary and score, and `when` says when the key is written (always, aborted, completed,
+final, wrote, unwritten). run_keys(protocol, *conditions) returns, table by table, the keys
+that a run of that protocol has when the given conditions hold. The run.toml that score
+writes has exactly the keys run_keys gives for protocol score, a completed run with a final
+module and an attempt that wrote a module: none more and none fewer, at the top level and
+in every table; base.commit is the full SHA of the base, tool holds the versions, the
+hash of the installed distributions and the timeout, babregen_version is
+babregen.__version__, and status is completed. final_table(attempt, sha256, unit_tests,
+dependents) returns the [final] table with exactly the keys of run_keys for `final`, so
+that score and local write it the same way. `local` has the further keys host,
+abort_class, report_error and the table control, and no key `served`. The table control
+holds evaluations_passed, evaluations_failed, evaluations_errors, dependents_passed and
+dependents_failed: the counts of the evaluations and of the dependents on the original module
+at the base, which must pass before the first session. docs/schema.qmd renders RUN_KEYS and
 the table of spotregen ADR 0003 is the same table."""
 reason = """
-A key that a writer adds or drops silently changes what the archive can answer. One table \
-that the writers are tested against, the documentation renders and the ADR repeats makes \
+A key that a writer adds or drops silently changes what the archive can answer. One table
+that the writers are tested against, the documentation renders and the ADR repeats makes
 that drift a failing test instead of a surprise in the evaluation of the study."""
 evaluations = [
     "test_run_keys_select_the_keys_of_a_protocol_and_an_outcome",

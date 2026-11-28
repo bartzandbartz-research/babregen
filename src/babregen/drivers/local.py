@@ -1334,7 +1334,7 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
 
         args = build_parser().parse_args(
             ["local", "core.calc", "--model", "m", "--model-sha256", "0" * 64,
-             "--context-length", "4096", "--protocol", "ladder-protocol", "--canary"]
+             "--context-length", "4096", "--protocol", "my-protocol", "--canary"]
         )
         print(args.unit, args.canary, args.context_length)
         ```

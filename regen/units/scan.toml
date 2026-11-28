@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The static scan of the source tree: which files depend on a unit (the consumers that \
-the deletion test and DELETE01 compare with the record), which names of a unit a \
-consumer uses (DELETE03) and what a file imports and defines (read by the compilation, \
-evaluation and deletion checks). It reads files with ast and regular expressions and \
-never runs them. A consumer the scan misses is a silent \
+The static scan of the source tree: which files depend on a unit (the consumers that
+the deletion test and DELETE01 compare with the record), which names of a unit a
+consumer uses (DELETE03) and what a file imports and defines (read by the compilation,
+evaluation and deletion checks). It reads files with ast and regular expressions and
+never runs them. A consumer the scan misses is a silent
 false negative of the deletion test, so the import forms it resolves are a contract."""
 pace = "slow"
 public = [
@@ -34,15 +34,15 @@ unit_tests = ["tests/test_scan.py"]
 id = "SCN-1"
 scope = "find_importers"
 invariant = """
-A Python file under scan_dirs is a consumer when any import statement in it, at module \
-level or nested in a function, class, try or `if TYPE_CHECKING:` block, names the unit: \
-`import u`, `import u as x`, `import u.sub`, `from u import n`, `from u import n as x`, \
-`from parent import leaf` (also aliased or among other names), and the relative forms of \
-these in files below the source directory, resolved against the file's package (an \
+A Python file under scan_dirs is a consumer when any import statement in it, at module
+level or nested in a function, class, try or `if TYPE_CHECKING:` block, names the unit:
+`import u`, `import u as x`, `import u.sub`, `from u import n`, `from u import n as x`,
+`from parent import leaf` (also aliased or among other names), and the relative forms of
+these in files below the source directory, resolved against the file's package (an
 `__init__.py` is its own package)."""
 reason = """
-A consumer the scan misses is not declared, is not run as a dependent and silently \
-breaks when the unit is deleted and regenerated: the deletion test would report a \
+A consumer the scan misses is not declared, is not run as a dependent and silently
+breaks when the unit is deleted and regenerated: the deletion test would report a
 smaller blast radius than the real one."""
 evaluations = [
     "test_every_import_form_makes_a_consumer",
@@ -54,12 +54,12 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-2"
 scope = "find_importers"
 invariant = """
-A name that merely resembles the unit is not a consumer: a module whose dotted name \
-starts with the unit's name without a dot (`calc_extra` or `calculator` for the unit \
-`calc`), another leaf of the same parent, the same leaf in another package, and a \
+A name that merely resembles the unit is not a consumer: a module whose dotted name
+starts with the unit's name without a dot (`calc_extra` or `calculator` for the unit
+`calc`), another leaf of the same parent, the same leaf in another package, and a
 relative import that resolves elsewhere."""
 reason = """
-Every hit that is not a consumer is a DELETE01 error that stops the release of a \
+Every hit that is not a consumer is a DELETE01 error that stops the release of a
 consistent repository."""
 evaluations = ["test_a_similar_name_is_not_a_consumer"]
 decisions = ["regen-tool-babregen"]
@@ -68,25 +68,25 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-3"
 scope = "find_importers"
 invariant = """
-When an `__init__.py` below the source directory imports public names from the unit, \
-that package file is a consumer, and so is every Python file or document that imports \
-one of those names from the package; importing another name from the package is not, \
-and without public names nothing is followed. Re-exports are followed to a fixpoint: a \
-package whose `__init__.py` imports one of those names from a package that re-exports \
-it (absolute or relative) re-exports it too, so its importers are consumers as well, \
-through any number of packages. A cycle of re-exports ends the search and not the \
-scan, and a package that only re-exports from a cycle that never reaches the unit is \
-not a consumer. Not followed: a star import (`from .core import *`), a re-export under \
-another name (`from .core import add as plus`), and the `__all__` of the re-exporting \
-package, which is not consulted: an import of a public name counts as a re-export \
+When an `__init__.py` below the source directory imports public names from the unit,
+that package file is a consumer, and so is every Python file or document that imports
+one of those names from the package; importing another name from the package is not,
+and without public names nothing is followed. Re-exports are followed to a fixpoint: a
+package whose `__init__.py` imports one of those names from a package that re-exports
+it (absolute or relative) re-exports it too, so its importers are consumers as well,
+through any number of packages. A cycle of re-exports ends the search and not the
+scan, and a package that only re-exports from a cycle that never reaches the unit is
+not a consumer. Not followed: a star import (`from .core import *`), a re-export under
+another name (`from .core import add as plus`), and the `__all__` of the re-exporting
+package, which is not consulted: an import of a public name counts as a re-export
 whether the package lists it there or not."""
 reason = """
-The package's own `__init__.py` re-exports the API (`from babregen import \
-build_context`); without following it, most consumers of a public function would be \
-invisible. The study on 0.12 found that one level was followed: a consumer behind a \
-package that re-exports from a package that re-exports from the unit was missed, and the \
-deletion test reported a smaller blast radius than the real one (pilot-gaps-0.13). \
-Importing from the package by an attribute chain (`import pkg; pkg.add`) or by a string \
+The package's own `__init__.py` re-exports the API (`from babregen import
+build_context`); without following it, most consumers of a public function would be
+invisible. The study on 0.12 found that one level was followed: a consumer behind a
+package that re-exports from a package that re-exports from the unit was missed, and the
+deletion test reported a smaller blast radius than the real one (pilot-gaps-0.13).
+Importing from the package by an attribute chain (`import pkg; pkg.add`) or by a string
 stays outside the scan."""
 evaluations = [
     "test_a_reexported_public_name_makes_a_consumer",
@@ -98,10 +98,10 @@ decisions = ["regen-tool-babregen", "pilot-gaps-0.13"]
 id = "SCN-4"
 scope = "find_importers"
 invariant = """
-Only Python files below the existing scan_dirs are searched; files under `__pycache__` \
+Only Python files below the existing scan_dirs are searched; files under `__pycache__`
 or `.venv` and the unit's own file are never listed, even when they import the unit."""
 reason = """
-The scan directories are the repository's declaration of where code lives; caches and \
+The scan directories are the repository's declaration of where code lives; caches and
 virtualenvs hold copies, and a unit is not its own consumer."""
 evaluations = ["test_only_the_scan_directories_are_searched"]
 decisions = ["regen-tool-babregen"]
@@ -110,10 +110,10 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-5"
 scope = "all functions"
 invariant = """
-The scan reads files and never imports or executes them; a file that raises at import, \
+The scan reads files and never imports or executes them; a file that raises at import,
 does not parse or is not UTF-8 neither stops the scan nor changes the other hits."""
 reason = """
-Importing the inspected code would run arbitrary code and tie the check to the \
+Importing the inspected code would run arbitrary code and tie the check to the
 consumer's dependencies; one broken file must not hide the consumers in the others."""
 evaluations = ["test_the_inspected_code_is_never_run"]
 decisions = ["regen-tool-babregen"]
@@ -122,13 +122,13 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-6"
 scope = "find_importers"
 invariant = """
-A document matched by doc_globs is a consumer when its text contains the unit's dotted \
-name ending at a word boundary, a line `from parent import ... leaf`, or a line that \
-imports a re-exported public name from its package. Documents under `_site`, `_freeze` \
+A document matched by doc_globs is a consumer when its text contains the unit's dotted
+name ending at a word boundary, a line `from parent import ... leaf`, or a line that
+imports a re-exported public name from its package. Documents under `_site`, `_freeze`
 or `reference` directories are never listed, and without doc_globs no document is."""
 reason = """
-Tutorials and the schema page run code against the unit; they break like code does. \
-The generated quartodoc stubs and the rendered site are copies and would double every \
+Tutorials and the schema page run code against the unit; they break like code does.
+The generated quartodoc stubs and the rendered site are copies and would double every
 hit."""
 evaluations = ["test_documents_count_by_their_text", "test_a_similar_name_is_not_a_consumer"]
 decisions = ["regen-tool-babregen"]
@@ -137,12 +137,12 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-7"
 scope = "find_importers, spec_importers"
 invariant = """
-The hits are repository-relative POSIX paths: the Python files first, then the \
-documents, each group sorted by path component by component (pathlib order), whatever \
-order the files were written in. spec_importers is find_importers with the source_dir, \
+The hits are repository-relative POSIX paths: the Python files first, then the
+documents, each group sorted by path component by component (pathlib order), whatever
+order the files were written in. spec_importers is find_importers with the source_dir,
 scan_dirs and doc_globs of the architecture."""
 reason = """
-The DELETE01 findings and the deletion report list the hits; their order is part of the \
+The DELETE01 findings and the deletion report list the hits; their order is part of the
 line order and the report Markdown of the stability contract."""
 evaluations = [
     "test_hits_are_python_files_then_documents_in_path_order",
@@ -154,31 +154,31 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-8"
 scope = "module_name, parse_file, imports_with_lines, imports_of, top_level_names, public_names, is_literal, evaluation_lines, is_regen_marked, spec_importers"
 invariant = """
-The helpers shared with checks, context, reports and scaffold keep their names, \
-signatures and results: module_name gives the dotted name below the source directory \
-(an `__init__.py` names its package); parse_file gives the module or None for a file \
-that does not parse or decode; imports_with_lines gives an absolute (module, names, \
-line) triple per imported module of every import statement in ast.walk order, relative \
-imports resolved; imports_of drops the lines; top_level_names gives the names of \
-top-level defs, classes, type aliases and plain-name assignment targets; public_names \
-gives the names that a module offers: the strings of its last top-level `__all__` when \
-that is a list or tuple of strings (annotated or not), else its top-level defs, classes \
-and UPPER_CASE constants (plain-name targets of assignments, annotated or not) that do \
-not begin with an underscore, in module order and once each, so that new-unit and the \
-contract of a dependency (CTX-8) apply one rule; is_literal is true when \
-`ast.literal_eval` accepts the expression; evaluation_lines maps every \
-top-level `test*` function and every `test*` method of a top-level `Test*` class \
-(`Class::name`) to its line; is_regen_marked is true \
-when a module-level `pytestmark` is, or is a list or tuple that contains, \
-`pytest.mark.regen` (bare or called), or when the module has at least one test and every \
-test carries the marker as a decorator, on the function or on its `Test*` class. The match \
-is syntactic on the name `pytest`: a comment or string that holds the words is not a \
-marker, and `import pytest as pt`, `from pytest import mark` and a `pytestmark` assigned \
+The helpers shared with checks, context, reports and scaffold keep their names,
+signatures and results: module_name gives the dotted name below the source directory
+(an `__init__.py` names its package); parse_file gives the module or None for a file
+that does not parse or decode; imports_with_lines gives an absolute (module, names,
+line) triple per imported module of every import statement in ast.walk order, relative
+imports resolved; imports_of drops the lines; top_level_names gives the names of
+top-level defs, classes, type aliases and plain-name assignment targets; public_names
+gives the names that a module offers: the strings of its last top-level `__all__` when
+that is a list or tuple of strings (annotated or not), else its top-level defs, classes
+and UPPER_CASE constants (plain-name targets of assignments, annotated or not) that do
+not begin with an underscore, in module order and once each, so that new-unit and the
+contract of a dependency (CTX-8) apply one rule; is_literal is true when
+`ast.literal_eval` accepts the expression; evaluation_lines maps every
+top-level `test*` function and every `test*` method of a top-level `Test*` class
+(`Class::name`) to its line; is_regen_marked is true
+when a module-level `pytestmark` is, or is a list or tuple that contains,
+`pytest.mark.regen` (bare or called), or when the module has at least one test and every
+test carries the marker as a decorator, on the function or on its `Test*` class. The match
+is syntactic on the name `pytest`: a comment or string that holds the words is not a
+marker, and `import pytest as pt`, `from pytest import mark` and a `pytestmark` assigned
 inside an `if` are not recognised."""
 reason = """
-The checks build their findings, their places and their order from these results, and \
-a regeneration is scored by the unit's own evaluations and by importing its dependents, \
-not by the evaluations of checks: a helper that drifts would pass the run and change \
+The checks build their findings, their places and their order from these results, and
+a regeneration is scored by the unit's own evaluations and by importing its dependents,
+not by the evaluations of checks: a helper that drifts would pass the run and change
 the output of `babregen check`."""
 evaluations = [
     "test_import_statements_resolve_to_absolute_names_with_lines",
@@ -197,28 +197,28 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-9"
 scope = "used_names"
 invariant = """
-used_names(tree, module, is_package, unit) lists the pairs (name, line) of the names of \
-the module `unit` that the file uses, each pair once, in line order and by name within a \
-line: `from <unit> import X` (also aliased, nested, and relative, resolved against \
-`module` as imports_with_lines does) at the line of the import, and `<alias>.X` at the \
-line of the use, where `<alias>` is bound by `import <unit> [as alias]` (without `as` the \
-alias is the dotted name itself) or by `from <parent> import <leaf> [as alias]`. It \
-ignores dunder names, `from <unit> import *`, other modules whose name merely resembles \
-the unit, the same leaf in another package and any attribute of an attribute. An alias \
-that a function or a comprehension binds again (a parameter, an assignment, loop, with, \
-except or except* or walrus target, an import of something else, a def or a class) is not \
-the unit inside it, and a nested function inherits that. The import that creates the \
-alias is not such a rebinding: `def f(): import pkg.unit as u; return u._x` uses `_x`, \
-as does `from pkg import unit` in a function. A name that a function declares `global` \
-or `nonlocal` is not local to it, so the alias of the enclosing scope stays visible \
-there, also when the function assigns to it. It does not see a `getattr` with a string, a string \
-annotation, `import pkg; pkg.sub.unit._x`, or a rebinding at module or class level; it \
+used_names(tree, module, is_package, unit) lists the pairs (name, line) of the names of
+the module `unit` that the file uses, each pair once, in line order and by name within a
+line: `from <unit> import X` (also aliased, nested, and relative, resolved against
+`module` as imports_with_lines does) at the line of the import, and `<alias>.X` at the
+line of the use, where `<alias>` is bound by `import <unit> [as alias]` (without `as` the
+alias is the dotted name itself) or by `from <parent> import <leaf> [as alias]`. It
+ignores dunder names, `from <unit> import *`, other modules whose name merely resembles
+the unit, the same leaf in another package and any attribute of an attribute. An alias
+that a function or a comprehension binds again (a parameter, an assignment, loop, with,
+except or except* or walrus target, an import of something else, a def or a class) is not
+the unit inside it, and a nested function inherits that. The import that creates the
+alias is not such a rebinding: `def f(): import pkg.unit as u; return u._x` uses `_x`,
+as does `from pkg import unit` in a function. A name that a function declares `global`
+or `nonlocal` is not local to it, so the alias of the enclosing scope stays visible
+there, also when the function assigns to it. It does not see a `getattr` with a string, a string
+annotation, `import pkg; pkg.sub.unit._x`, or a rebinding at module or class level; it
 reads the tree and runs nothing."""
 reason = """
-DELETE03 reports a consumer that depends on something the unit never promised. A use the \
-function misses is a silent false negative: the name is not in `public`, the contract \
-does not bind it, and a regeneration that drops it breaks the consumer without a \
-finding; a use it invents is an error that stops the release of a consistent \
+DELETE03 reports a consumer that depends on something the unit never promised. A use the
+function misses is a silent false negative: the name is not in `public`, the contract
+does not bind it, and a regeneration that drops it breaks the consumer without a
+finding; a use it invents is an error that stops the release of a consistent
 repository."""
 evaluations = [
     "test_used_names_lists_every_form_of_use",
@@ -235,18 +235,18 @@ decisions = ["regen-tool-babregen"]
 id = "SCN-10"
 scope = "defined_evaluations"
 invariant = """
-defined_evaluations(root, unit) maps the name of every evaluation that the unit's \
-evaluation files define to the pair (file, line), file as written in the unit's \
-`evaluations` and line of the definition: every top-level `test*` function and every \
-`test*` method of a top-level `Test*` class (`Class::name`, as evaluation_lines names \
-them). Only the files that exist and parse contribute, and a name that two files define \
-belongs to the first of them in the order of `evaluations`. It reads files and runs \
-nothing, and it is the one definition of "an evaluation the unit defines" that the checks \
+defined_evaluations(root, unit) maps the name of every evaluation that the unit's
+evaluation files define to the pair (file, line), file as written in the unit's
+`evaluations` and line of the definition: every top-level `test*` function and every
+`test*` method of a top-level `Test*` class (`Class::name`, as evaluation_lines names
+them). Only the files that exist and parse contribute, and a name that two files define
+belongs to the first of them in the order of `evaluations`. It reads files and runs
+nothing, and it is the one definition of "an evaluation the unit defines" that the checks
 and the measures use."""
 reason = """
-EVAL03, COMPACT05 and the coverage of `measures` must agree on what is defined. With \
-three definitions an intent item that named `TestK::test_k` passed `babregen check` and \
-counted 0 of 1 in `babregen measures`: the report of coverage contradicted the check it \
+EVAL03, COMPACT05 and the coverage of `measures` must agree on what is defined. With
+three definitions an intent item that named `TestK::test_k` passed `babregen check` and
+counted 0 of 1 in `babregen measures`: the report of coverage contradicted the check it
 is meant to summarise."""
 evaluations = [
     "test_defined_evaluations_maps_each_name_to_its_file_and_line",

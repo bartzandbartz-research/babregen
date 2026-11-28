@@ -5,19 +5,19 @@ title = "One acceptance rule, accept/1, implemented once in judge and used by ev
 date = 2026-11-24
 status = "active"
 driver = """
-The two drivers of 0.12 accepted a candidate by different rules: the local driver by the \
-last attempt that passed, the Claude driver by the last attempt, and unit tests and \
-dependents could be recorded against an attempt that wrote no module. Scoring had no \
-time limit, so one looping candidate hung a run. A verdict that depends on which command \
+The two drivers of 0.12 accepted a candidate by different rules: the local driver by the
+last attempt that passed, the Claude driver by the last attempt, and unit tests and
+dependents could be recorded against an attempt that wrote no module. Scoring had no
+time limit, so one looping candidate hung a run. A verdict that depends on which command
 produced it cannot be compared with another, and an article cannot cite it."""
 decision = """
-A run is accepted if and only if a final module exists, its evaluations have no failure, \
-no error and at least one pass, and no dependent fails. The final module is the module of \
-the first attempt whose evaluations pass, else of the last attempt that wrote one. Unit \
-tests are a second opinion and never decide. A timeout of any pytest run counts as one \
-error. The rule is named accept/1, lives in babregen.judge as `accept`, and is recorded \
-in run.toml next to the verdict. `babregen score` and `babregen local` use it, and the \
-Claude driver is deleted. The decision protects this: no command accepts a candidate by \
+A run is accepted if and only if a final module exists, its evaluations have no failure,
+no error and at least one pass, and no dependent fails. The final module is the module of
+the first attempt whose evaluations pass, else of the last attempt that wrote one. Unit
+tests are a second opinion and never decide. A timeout of any pytest run counts as one
+error. The rule is named accept/1, lives in babregen.judge as `accept`, and is recorded
+in run.toml next to the verdict. `babregen score` and `babregen local` use it, and the
+Claude driver is deleted. The decision protects this: no command accepts a candidate by
 another rule than accept/1, and no scoring call can run without a time limit."""
 approved_by = "Thomas Bartz-Beielstein, 2026-11-24"
 evidence = ["url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/docs/adr/0003-simplification.md", "file:tests/test_regen_eval_judge.py"]

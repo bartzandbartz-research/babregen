@@ -86,11 +86,11 @@ dependents, and `accept` decides. Failing evaluations are handed back for up to
 
 ```bash
 babregen local core.calc --model my-model --model-sha256 <64 hex digits> \
-    --context-length 32768 --protocol ladder-protocol --template chatml --reasoning off
+    --context-length 32768 --protocol my-protocol --template chatml --reasoning off
 babregen local core.calc --model devstral --model-sha256 <64 hex digits> \
-    --context-length 65536 --protocol ladder-protocol --template mistral --reasoning none
+    --context-length 65536 --protocol my-protocol --template mistral --reasoning none
 babregen local core.calc --model my-model --model-sha256 <64 hex digits> \
-    --context-length 32768 --protocol ladder-protocol --canary   # the confinement prompt only
+    --context-length 32768 --protocol my-protocol --canary   # the confinement prompt only
 ```
 
 Four options are required, because the archive has to say what produced a run:

@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The regeneration bundle of one unit: the Markdown a generator receives instead of the \
-module. It carries the architecture, the unit's purpose, intent and provenance, the \
-public contract without any body, the contracts of the modules it may import, the \
-durable evaluations and the consumers. The bundle is blind (no implementation of the \
-unit or of a dependency reaches it) and byte-stable (archived runs record its SHA-256 \
+The regeneration bundle of one unit: the Markdown a generator receives instead of the
+module. It carries the architecture, the unit's purpose, intent and provenance, the
+public contract without any body, the contracts of the modules it may import, the
+durable evaluations and the consumers. The bundle is blind (no implementation of the
+unit or of a dependency reaches it) and byte-stable (archived runs record its SHA-256
 and the check compares it), so both are contracts."""
 pace = "slow"
 public = ["build_context", "dependency_stubs", "public_contract"]
@@ -22,30 +22,30 @@ unit_tests = ["tests/test_context.py"]
 id = "CTX-1"
 scope = "public_contract, build_context"
 invariant = """
-Of the unit's module, the bundle carries the module docstring and, for every top-level \
-function and class named in `public`, its decorators, signature and docstring, \
-rendered from the syntax tree; a public class keeps its docstring, its class-level \
-assignments to plain names and its public and dunder methods. Every function and method \
-body is reduced to its docstring and `...`. A class-level assignment keeps its targets \
-and its annotation, and its value is `...`, whatever the value is; an assignment with a \
-target that is not a plain name (`a, b = 1, 2`, `self.x = 1`, `d[k] = 1`, also in a chain \
-with names) is dropped with its value. In the whole stub an \
-expression survives only in the signature: a parameter, an annotation, a default value, \
-a decorator, a base class and a docstring; every other expression is `...`. No statement \
-of a body, no private top-level function or class, no method with a single leading \
-underscore, no nested class and no other module-level statement reaches the bundle (the \
-one exception is an assignment that binds a name of `public`, CTX-7), and the contract \
-is valid Python. A module that does not parse yields no bundle but a \
-SyntaxError whose one-line message names the file and the line (`src/pkg/m.py:3: invalid \
-syntax`); the command line reports it as a user error, exit code 2, without a traceback. \
+Of the unit's module, the bundle carries the module docstring and, for every top-level
+function and class named in `public`, its decorators, signature and docstring,
+rendered from the syntax tree; a public class keeps its docstring, its class-level
+assignments to plain names and its public and dunder methods. Every function and method
+body is reduced to its docstring and `...`. A class-level assignment keeps its targets
+and its annotation, and its value is `...`, whatever the value is; an assignment with a
+target that is not a plain name (`a, b = 1, 2`, `self.x = 1`, `d[k] = 1`, also in a chain
+with names) is dropped with its value. In the whole stub an
+expression survives only in the signature: a parameter, an annotation, a default value,
+a decorator, a base class and a docstring; every other expression is `...`. No statement
+of a body, no private top-level function or class, no method with a single leading
+underscore, no nested class and no other module-level statement reaches the bundle (the
+one exception is an assignment that binds a name of `public`, CTX-7), and the contract
+is valid Python. A module that does not parse yields no bundle but a
+SyntaxError whose one-line message names the file and the line (`src/pkg/m.py:3: invalid
+syntax`); the command line reports it as a user error, exit code 2, without a traceback.
 The same holds for a dependency (CTX-8)."""
 reason = """
-The deletion test is meaningful only if the generator is blind: a single copied body \
-turns a regeneration into a transcription, and the verdict of the run would be evidence \
-of nothing. The study on 0.12 found that a class-level value was copied verbatim, a \
-place that is not a body: no text of the implementation may reach the bundle through a \
-place that the stub printer copies as it is (pilot-gaps-0.13). Failing on an unparsable \
-module is the closed side of that rule; a bundle without its contract would let a \
+The deletion test is meaningful only if the generator is blind: a single copied body
+turns a regeneration into a transcription, and the verdict of the run would be evidence
+of nothing. The study on 0.12 found that a class-level value was copied verbatim, a
+place that is not a body: no text of the implementation may reach the bundle through a
+place that the stub printer copies as it is (pilot-gaps-0.13). Failing on an unparsable
+module is the closed side of that rule; a bundle without its contract would let a
 generator invent the signatures."""
 evaluations = [
     "test_no_body_text_of_the_module_reaches_the_bundle",
@@ -60,26 +60,26 @@ decisions = ["regen-tool-babregen", "pilot-gaps-0.13"]
 id = "CTX-2"
 scope = "build_context, public_contract"
 invariant = """
-For the same records, module, evaluation files and dependency modules, the same Python \
-version and the same babregen release the bundle is the same string, byte for byte: \
-across calls, processes and repository locations, and whatever unrelated files the tree \
-holds; only a release that says so changes the bytes (ADR 0001, decision 10). The bytes \
-of a stub are those of `ast.unparse`, which Python does not promise to keep across \
-versions, so a new Python version can age archived runs as a release can. The bundle of the unmodified sample repository \
-is the pinned text with the pinned SHA-256, and the stubs of the contract are rendered \
-exactly as pinned. A unit may be named by its dotted name or a unique suffix of it, with \
+For the same records, module, evaluation files and dependency modules, the same Python
+version and the same babregen release the bundle is the same string, byte for byte:
+across calls, processes and repository locations, and whatever unrelated files the tree
+holds; only a release that says so changes the bytes (ADR 0001, decision 10). The bytes
+of a stub are those of `ast.unparse`, which Python does not promise to keep across
+versions, so a new Python version can age archived runs as a release can. The bundle of the unmodified sample repository
+is the pinned text with the pinned SHA-256, and the stubs of the contract are rendered
+exactly as pinned. A unit may be named by its dotted name or a unique suffix of it, with
 the same bundle."""
 reason = """
-Archived runs record bundle_sha256 and the check reports PROV08 when the hash of the \
-current bundle differs. A bundle that changes without a change of the records would age \
-every archived run in every consumer repository at once and make the provenance lie. The \
-pinned text changed on purpose in 0.13.0, a breaking release with a CHANGELOG entry that \
-aged every run archived before it: the schema was reduced, and the contract was \
-completed for the gaps of pilot-gaps-0.13: the stub of a class-level assignment ends in \
-`...` (CTX-1), a public name that an assignment binds is in the contract (CTX-7), and a \
-unit with `depends_on` entries carries the contracts of what it may import (CTX-8). The \
-unmodified sample repository has no class, no such name and no dependency, so its text \
-and hash stay as they were, and the rich modules and the section of the dependencies pin \
+Archived runs record bundle_sha256 and the check reports PROV08 when the hash of the
+current bundle differs. A bundle that changes without a change of the records would age
+every archived run in every consumer repository at once and make the provenance lie. The
+pinned text changed on purpose in 0.13.0, a breaking release with a CHANGELOG entry that
+aged every run archived before it: the schema was reduced, and the contract was
+completed for the gaps of pilot-gaps-0.13: the stub of a class-level assignment ends in
+`...` (CTX-1), a public name that an assignment binds is in the contract (CTX-7), and a
+unit with `depends_on` entries carries the contracts of what it may import (CTX-8). The
+unmodified sample repository has no class, no such name and no dependency, so its text
+and hash stay as they were, and the rich modules and the section of the dependencies pin
 the stubs."""
 evaluations = [
     "test_the_sample_bundle_is_pinned_byte_for_byte",
@@ -94,15 +94,15 @@ decisions = ["regen-tool-babregen", "runs-bind-to-hashes", "pilot-gaps-0.13"]
 id = "CTX-3"
 scope = "build_context"
 invariant = """
-The sections come in this order: the title, Purpose, Architecture, Intent, Provenance, \
-Public contract, Contracts of dependencies, Durable evaluations, Consumers. Intent items \
-and consumers keep the order of the record; Provenance lists every decision cited by an \
-intent item once, sorted by id, with status, driver, decision, rejected alternatives, \
-evidence and assumptions in that order, and is left out when no item cites a decision; \
+The sections come in this order: the title, Purpose, Architecture, Intent, Provenance,
+Public contract, Contracts of dependencies, Durable evaluations, Consumers. Intent items
+and consumers keep the order of the record; Provenance lists every decision cited by an
+intent item once, sorted by id, with status, driver, decision, rejected alternatives,
+evidence and assumptions in that order, and is left out when no item cites a decision;
 Contracts of dependencies is left out when the unit has no `depends_on` entry (CTX-8)."""
 reason = """
-The order is part of the bytes (CTX-2), and people and models read the bundle top \
-down: the rules come before the contract, the contract before the evaluations that \
+The order is part of the bytes (CTX-2), and people and models read the bundle top
+down: the rules come before the contract, the contract before the evaluations that
 judge it, and what the unit may import is stated before the evaluations that use it."""
 evaluations = [
     "test_sections_and_provenance_come_in_a_fixed_order",
@@ -116,16 +116,16 @@ decisions = ["regen-tool-babregen", "intent-follows-fowler"]
 id = "CTX-4"
 scope = "build_context"
 invariant = """
-Of the files in the tree, only the unit's evaluation files are copied into the bundle, \
-verbatim and in the order of the record; of the modules, only contract stubs (CTX-1, \
-CTX-7, CTX-8) reach it. The unit tests, the sources of consumers and \
-documents never are; consumers appear as reference, kind and note only. An evaluation \
-file that does not exist yields no bundle but a FileNotFoundError of one line that names \
+Of the files in the tree, only the unit's evaluation files are copied into the bundle,
+verbatim and in the order of the record; of the modules, only contract stubs (CTX-1,
+CTX-7, CTX-8) reach it. The unit tests, the sources of consumers and
+documents never are; consumers appear as reference, kind and note only. An evaluation
+file that does not exist yields no bundle but a FileNotFoundError of one line that names
 the unit and the path of the file relative to the repository root."""
 reason = """
-The durable evaluations are the oracle the generator must satisfy and may read; the \
-unit tests are bound to the implementation and would leak it. A bundle that silently \
-lacked an evaluation would let a run pass against less than the specification, and \
+The durable evaluations are the oracle the generator must satisfy and may read; the
+unit tests are bound to the implementation and would leak it. A bundle that silently
+lacked an evaluation would let a run pass against less than the specification, and
 FileNotFoundError is a user error with exit code 2."""
 evaluations = [
     "test_only_the_evaluation_files_are_copied_into_the_bundle",
@@ -137,10 +137,10 @@ decisions = ["regen-tool-babregen"]
 id = "CTX-5"
 scope = "build_context, public_contract"
 invariant = """
-A name that matches no unit, or more than one, yields no bundle and no contract but a \
+A name that matches no unit, or more than one, yields no bundle and no contract but a
 SpecError."""
 reason = """
-The command line maps SpecError to exit code 2 with the list of known units; an empty or \
+The command line maps SpecError to exit code 2 with the list of known units; an empty or
 guessed bundle would start a regeneration against the wrong specification."""
 evaluations = ["test_an_unknown_or_ambiguous_unit_yields_no_bundle"]
 decisions = ["regen-tool-babregen"]
@@ -149,12 +149,12 @@ decisions = ["regen-tool-babregen"]
 id = "CTX-6"
 scope = "build_context"
 invariant = """
-The Purpose section ends with one pace line: `Pace: <pace> (<policy>).`, where the \
-policy is the text of `[pace]` in the architecture for that pace, and \
-`Pace: none declared.` for a unit that has no pace, and `Pace: <value> (not a valid pace).` \
+The Purpose section ends with one pace line: `Pace: <pace> (<policy>).`, where the
+policy is the text of `[pace]` in the architecture for that pace, and
+`Pace: none declared.` for a unit that has no pace, and `Pace: <value> (not a valid pace).`
 for a value that is not fast, medium or slow."""
 reason = """
-The pace policy tells the generator how its work will be verified, and a unit without a \
+The pace policy tells the generator how its work will be verified, and a unit without a
 pace must say so instead of printing an empty policy."""
 evaluations = [
     "test_the_pace_line_names_the_policy_or_says_none_declared",
@@ -166,33 +166,33 @@ decisions = ["regen-tool-babregen"]
 id = "CTX-7"
 scope = "public_contract, build_context"
 invariant = """
-A name of `public` that a top-level assignment binds (`NAME = value`, `NAME: T = value`, \
-and a chain `NAME = OTHER = value`, of which only the public targets are shown) is in \
-the contract, in the place of the module where it is assigned, between the defs and \
-classes; assignments that follow each other form one block, and a def or class is set \
-off by two blank lines. Its stub is `NAME = <value>` when `ast.literal_eval` accepts the value, the \
-value printed as the syntax tree gives it, and `NAME = ...` otherwise (a tuple of \
-exceptions, a call, a comprehension, an f-string); the annotation stays, and an \
-annotation without a value stays as it is. A name has one stub or none. A public name \
-that the top level binds more than once by assignment (several assignments, an assignment \
-and an annotation, an assignment and an augmented assignment, a chain that repeats a \
-name) is shown once, at its first binding, as `NAME = ...`: the value is not one literal, \
-and no annotation is kept; an augmented assignment alone is `NAME = ...` as well. A type \
-alias (`type X = ...`) is shown as written, because an alias is signature. A def or class \
-keeps its stub and a later assignment of its name has none. An import (`from m import x as \
-NAME`) and a binding inside `if`, `try` or any other compound statement have no stub, and \
-the name is not in the contract; `check` reports the name only if it is not defined at all \
-(COMPILE06). A literal value of a public name is contract, \
-not implementation: the maintainer declared the name public, and a caller relies on its \
-value. CTX-1 is the other side of the same rule: where no name is declared (a class \
-body, an assignment of a name that is not public, any other statement) the value is \
+A name of `public` that a top-level assignment binds (`NAME = value`, `NAME: T = value`,
+and a chain `NAME = OTHER = value`, of which only the public targets are shown) is in
+the contract, in the place of the module where it is assigned, between the defs and
+classes; assignments that follow each other form one block, and a def or class is set
+off by two blank lines. Its stub is `NAME = <value>` when `ast.literal_eval` accepts the value, the
+value printed as the syntax tree gives it, and `NAME = ...` otherwise (a tuple of
+exceptions, a call, a comprehension, an f-string); the annotation stays, and an
+annotation without a value stays as it is. A name has one stub or none. A public name
+that the top level binds more than once by assignment (several assignments, an assignment
+and an annotation, an assignment and an augmented assignment, a chain that repeats a
+name) is shown once, at its first binding, as `NAME = ...`: the value is not one literal,
+and no annotation is kept; an augmented assignment alone is `NAME = ...` as well. A type
+alias (`type X = ...`) is shown as written, because an alias is signature. A def or class
+keeps its stub and a later assignment of its name has none. An import (`from m import x as
+NAME`) and a binding inside `if`, `try` or any other compound statement have no stub, and
+the name is not in the contract; `check` reports the name only if it is not defined at all
+(COMPILE06). A literal value of a public name is contract,
+not implementation: the maintainer declared the name public, and a caller relies on its
+value. CTX-1 is the other side of the same rule: where no name is declared (a class
+body, an assignment of a name that is not public, any other statement) the value is
 `...` or the statement is not in the bundle at all, even when it is a literal."""
 reason = """
-The pilot found that a public name bound by an assignment (the tuple of the exceptions \
-that are user errors) was missing from the contract, so that a generator learned of it \
-from the intent items and the evaluations only, and had to guess its kind and its value. \
-A constant that the record calls public is part of the interface in the same way as a \
-function; a value that cannot be written as a literal is still named, so that the \
+The pilot found that a public name bound by an assignment (the tuple of the exceptions
+that are user errors) was missing from the contract, so that a generator learned of it
+from the intent items and the evaluations only, and had to guess its kind and its value.
+A constant that the record calls public is part of the interface in the same way as a
+function; a value that cannot be written as a literal is still named, so that the
 generator knows the name exists, and its value stays implementation (pilot-gaps-0.13)."""
 evaluations = [
     "test_a_public_name_bound_by_assignment_is_in_the_contract",
@@ -205,36 +205,36 @@ decisions = ["regen-tool-babregen", "pilot-gaps-0.13"]
 id = "CTX-8"
 scope = "build_context, dependency_stubs"
 invariant = """
-When the unit has a `depends_on` entry, the bundle has the section `## Contracts of \
-dependencies` after the public contract, with one subsection `### <entry>` for every \
-entry, in the order of the record, and a fenced block of stubs in it. An entry that the \
-record lists twice, as the same string, has one subsection, at its first place; `a` and \
-`a.b` are two entries. The stubs of an entry are, for `module.name` where `module` \
-is a module or package of the source tree, the one top-level def, class or assignment \
-`name`, rendered as CTX-7 renders a public name; for a module that is a unit, the names \
-of its `public`; for any other module or package, the names that `public_names` gives (SCN-8) \
-and it defines (a name that it only imports has no stub): those of its last literal \
-`__all__`, or, when it has none, its top-level functions, classes and UPPER_CASE \
-constants whose names do not begin with an underscore, the rule by which `new-unit` \
-fills `public`; `__all__ += [...]` is not read. A package shows what its `__init__.py` defines, not what it re-exports. Within an entry the stubs follow the order of the module. They are rendered \
-by the rules of CTX-1 and CTX-7, so no body, no class-level value and no other \
-statement of the dependency reaches the bundle, and neither does its module docstring. \
-An entry without a stub says `No public name.` A unit without a `depends_on` entry has \
-no such section. An entry that names no module, a module that does not parse and a name \
-that the module does not define at its top level (also `pkg.missing`, when `pkg` is a \
-module) yield no bundle but a FileNotFoundError, a SyntaxError and a SpecError; the \
-message of the first says that the module does not exist, that of the third that neither \
-the module nor the name exists. `check` reports the first and the third as COMPILE08 \
+When the unit has a `depends_on` entry, the bundle has the section `## Contracts of
+dependencies` after the public contract, with one subsection `### <entry>` for every
+entry, in the order of the record, and a fenced block of stubs in it. An entry that the
+record lists twice, as the same string, has one subsection, at its first place; `a` and
+`a.b` are two entries. The stubs of an entry are, for `module.name` where `module`
+is a module or package of the source tree, the one top-level def, class or assignment
+`name`, rendered as CTX-7 renders a public name; for a module that is a unit, the names
+of its `public`; for any other module or package, the names that `public_names` gives (SCN-8)
+and it defines (a name that it only imports has no stub): those of its last literal
+`__all__`, or, when it has none, its top-level functions, classes and UPPER_CASE
+constants whose names do not begin with an underscore, the rule by which `new-unit`
+fills `public`; `__all__ += [...]` is not read. A package shows what its `__init__.py` defines, not what it re-exports. Within an entry the stubs follow the order of the module. They are rendered
+by the rules of CTX-1 and CTX-7, so no body, no class-level value and no other
+statement of the dependency reaches the bundle, and neither does its module docstring.
+An entry without a stub says `No public name.` A unit without a `depends_on` entry has
+no such section. An entry that names no module, a module that does not parse and a name
+that the module does not define at its top level (also `pkg.missing`, when `pkg` is a
+module) yield no bundle but a FileNotFoundError, a SyntaxError and a SpecError; the
+message of the first says that the module does not exist, that of the third that neither
+the module nor the name exists. `check` reports the first and the third as COMPILE08
 (CHK-2), so a `depends_on` that `context` cannot build is never clean."""
 reason = """
-The bundle named the modules that a unit may import and carried none of their contracts, \
-so a generator that received the bundle alone had to guess the signatures of its \
-dependencies, and the protocol of the pilot had to pass their source with --allow: the \
-implementation of the dependency, as a per-run option outside the bundle (pilot-gaps-0.13). \
-The contracts belong to the bytes of the bundle (CTX-2): when the signature of a \
-dependency changes, the archived runs of its dependants age (PROV08), which is right, \
-because what they judged is no longer what a generator would receive. A bundle that \
-silently lacked a contract it names would let a run pass against less than the \
+The bundle named the modules that a unit may import and carried none of their contracts,
+so a generator that received the bundle alone had to guess the signatures of its
+dependencies, and the protocol of the pilot had to pass their source with --allow: the
+implementation of the dependency, as a per-run option outside the bundle (pilot-gaps-0.13).
+The contracts belong to the bytes of the bundle (CTX-2): when the signature of a
+dependency changes, the archived runs of its dependants age (PROV08), which is right,
+because what they judged is no longer what a generator would receive. A bundle that
+silently lacked a contract it names would let a run pass against less than the
 specification, as for an evaluation file (CTX-4)."""
 evaluations = [
     "test_the_bundle_carries_the_contracts_of_its_dependencies",
@@ -275,6 +275,11 @@ note = "CHK-8 binds a run to the hash of the current bundle"
 ref = "tests/test_fold.py"
 kind = "test"
 note = "asserts that the bundle of the sample repository does not depend on how a prose field is wrapped"
+
+[[consumers]]
+ref = "tests/test_convert.py"
+kind = "test"
+note = "asserts that the bundle of the sample repository is the same before and after the conversion of its records"
 
 [[consumers]]
 ref = "spotforecast2-safe:regen/runs/"

@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The static check: the architecture (allowed imports, cycles), every unit (intent, \
-implementation, public contract, dependencies, pace, evaluations, consumers), every \
-decision record (evidence, review dates) and every archived run against the source tree. \
-Each check returns findings with a stable ID named after the primitive it guards (INTENT, \
-COMPILE, EVAL, PROV, PACE, DELETE, COMPACT) and a level; the IDs, the levels and the \
+The static check: the architecture (allowed imports, cycles), every unit (intent,
+implementation, public contract, dependencies, pace, evaluations, consumers), every
+decision record (evidence, review dates) and every archived run against the source tree.
+Each check returns findings with a stable ID named after the primitive it guards (INTENT,
+COMPILE, EVAL, PROV, PACE, DELETE, COMPACT) and a level; the IDs, the levels and the
 rendered line format are a contract that archived runs and release scripts depend on."""
 pace = "slow"
 public = [
@@ -39,13 +39,13 @@ unit_tests = ["tests/test_checks.py"]
 id = "CHK-1"
 scope = "Finding, Finding.format"
 invariant = """
-A finding has the five fields level, id, path, line and message, and all five take part \
-in equality. It renders as one line, `{path}:{line}: {level} {id} {message}`, or \
-`{path}: {level} {id} {message}` when the line is None; the level is lower case and \
-nothing is padded. The path is repository-relative, POSIX and never empty; the line is \
+A finding has the five fields level, id, path, line and message, and all five take part
+in equality. It renders as one line, `{path}:{line}: {level} {id} {message}`, or
+`{path}: {level} {id} {message}` when the line is None; the level is lower case and
+nothing is padded. The path is repository-relative, POSIX and never empty; the line is
 1-based or None. There is no field `code` and no field `where`."""
 reason = """
-Release scripts, archived runs and people grep this format, and an editor jumps to \
+Release scripts, archived runs and people grep this format, and an editor jumps to
 `path:line`; changing it silently breaks every consumer's tooling."""
 evaluations = [
     "test_finding_line_format_is_pinned",
@@ -57,28 +57,28 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-2"
 scope = "CHECKS, check_architecture, check_unit, check_decisions, run_checks"
 invariant = """
-CHECKS is the one table of check IDs: (ID, level, condition). The IDs are the seven \
-families named after Fowler's primitives, INTENT01-02, COMPILE01-08, EVAL01-05, \
-PROV01-10, PACE01-04, DELETE01-03 and COMPACT01-07, and no other ID is ever emitted. \
-Each ID has one condition and one level: INTENT, COMPILE, EVAL, PACE, DELETE and \
-PROV01-05 are errors, PROV06-10 and COMPACT are warnings. A repository that has the one \
-fault of an ID, and no other, yields exactly that ID with that level. PROV03 resolves \
-`file:` evidence and PROV04 `commit:` evidence only; `KB:` and `url:` entries are \
-recorded and never resolved, whatever the machine holds; PROV05 is any other prefix, a \
-bare word and a prefix in another case included. COMPACT06 reports active decisions only: \
-a superseded or expired decision that nothing cites is history, not a candidate. A module \
-that does not parse is COMPILE01 in check_unit as well as in check_architecture, so the \
-unit check, the deletion test and write_unit see it, and run_checks reports it once; a \
-module that is missing or does not parse ends the check of its unit after the checks of the \
-record alone (pace, intent, evaluations named by an item, PACE04, COMPILE08), which are \
-still returned. COMPILE08 is a `depends_on` entry that names no module of the package and \
-no top-level name of one, as CTX-8 resolves it (`module.name` included). A consumer of kind `external` is not checked against the tree. EVAL03 and COMPACT05 read \
-the evaluations of a unit from the one definition of scan.defined_evaluations, the same \
+CHECKS is the one table of check IDs: (ID, level, condition). The IDs are the seven
+families named after Fowler's primitives, INTENT01-02, COMPILE01-08, EVAL01-05,
+PROV01-10, PACE01-04, DELETE01-03 and COMPACT01-07, and no other ID is ever emitted.
+Each ID has one condition and one level: INTENT, COMPILE, EVAL, PACE, DELETE and
+PROV01-05 are errors, PROV06-10 and COMPACT are warnings. A repository that has the one
+fault of an ID, and no other, yields exactly that ID with that level. PROV03 resolves
+`file:` evidence and PROV04 `commit:` evidence only; `KB:` and `url:` entries are
+recorded and never resolved, whatever the machine holds; PROV05 is any other prefix, a
+bare word and a prefix in another case included. COMPACT06 reports active decisions only:
+a superseded or expired decision that nothing cites is history, not a candidate. A module
+that does not parse is COMPILE01 in check_unit as well as in check_architecture, so the
+unit check, the deletion test and write_unit see it, and run_checks reports it once; a
+module that is missing or does not parse ends the check of its unit after the checks of the
+record alone (pace, intent, evaluations named by an item, PACE04, COMPILE08), which are
+still returned. COMPILE08 is a `depends_on` entry that names no module of the package and
+no top-level name of one, as CTX-8 resolves it (`module.name` included). A consumer of kind `external` is not checked against the tree. EVAL03 and COMPACT05 read
+the evaluations of a unit from the one definition of scan.defined_evaluations, the same
 that the coverage of `measures` uses (CHK-13)."""
 reason = """
-The exit code of `babregen check` follows the levels, so moving an ID between levels \
-turns a passing check into a failing one, or the reverse, in every consumer repository. \
-Every primitive has IDs that name it, and one ID has one meaning, so that a finding says \
+The exit code of `babregen check` follows the levels, so moving an ID between levels
+turns a passing check into a failing one, or the reverse, in every consumer repository.
+Every primitive has IDs that name it, and one ID has one meaning, so that a finding says
 what is wrong without a second table."""
 evaluations = [
     "test_every_id_is_reported_by_exactly_its_own_fault",
@@ -108,7 +108,7 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-3"
 scope = "run_checks"
 invariant = """
-All errors are listed before all warnings. Within a level the order is: the architecture, \
+All errors are listed before all warnings. Within a level the order is: the architecture,
 then the units sorted by name, then the decisions, then the archived runs."""
 reason = "The first lines of the output must be the ones that fail the build."
 evaluations = [
@@ -122,7 +122,7 @@ id = "CHK-4"
 scope = "run_checks"
 invariant = "A consistent repository yields no finding at all, neither error nor warning."
 reason = """
-A false positive blocks the release of a safety-critical repository; a consistent tree \
+A false positive blocks the release of a safety-critical repository; a consistent tree
 must stay silent."""
 evaluations = [
     "test_clean_sample_repository_has_no_findings",
@@ -134,10 +134,10 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-5"
 scope = "all checks"
 invariant = """
-The checks read source files and never import the code they describe, so a module that \
+The checks read source files and never import the code they describe, so a module that
 fails at import time is checked like any other."""
 reason = """
-Importing the described modules would execute arbitrary code and tie the check to the \
+Importing the described modules would execute arbitrary code and tie the check to the
 consumer's dependencies."""
 evaluations = ["test_the_code_under_inspection_is_never_imported"]
 decisions = ["regen-tool-babregen"]
@@ -146,12 +146,12 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-6"
 scope = "Finding.path, Finding.line"
 invariant = """
-A finding about a unit record is placed at that record, at the line of the key it is about \
-(`summary` where the unit lacks the key); a finding about code, an evaluation or a \
-consumer is placed at that file, at the line of the import where there is one; a finding \
+A finding about a unit record is placed at that record, at the line of the key it is about
+(`summary` where the unit lacks the key); a finding about code, an evaluation or a
+consumer is placed at that file, at the line of the import where there is one; a finding
 about a run record is placed at its run.toml."""
 reason = """
-The path and the line say where to fix the finding; a place that is wrong or missing costs \
+The path and the line say where to fix the finding; a place that is wrong or missing costs
 the reader the search that the check was meant to save."""
 evaluations = ["test_findings_are_placed_at_the_file_and_the_line_they_are_about"]
 decisions = ["regen-tool-babregen"]
@@ -160,10 +160,10 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-7"
 scope = "exit_code, summary_line"
 invariant = """
-exit_code is 1 if any finding is an error, or any is a warning and strict is set, \
+exit_code is 1 if any finding is an error, or any is a warning and strict is set,
 otherwise 0; summary_line reads `regen check: N units, E errors, W warnings`."""
 reason = """
-The exit code stops builds and the summary line is read by people and scripts; the \
+The exit code stops builds and the summary line is read by people and scripts; the
 command line prints both."""
 evaluations = ["test_exit_code_and_summary_line"]
 decisions = ["regen-tool-babregen"]
@@ -172,26 +172,26 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-8"
 scope = "run_checks"
 invariant = """
-Every run.toml under regen/runs/ is parsed once per run_checks. One that does not parse \
-yields exactly one PROV10 at its own path, whatever it names. A run belongs to the unit \
-whose record stem equals its `unit` value. Runs with `status = "aborted"`, runs without a \
-bundle_sha256 and a module_sha256 and runs of other units are ignored. The newest run by \
-`started` is compared with the current unit; `started` is read as a point in time, a \
-quoted ISO string or a TOML datetime (no offset means UTC, a date alone is midnight); \
-a run with no `started`, or with one that cannot be read, is the oldest, never the newest; \
-runs that started together are ordered by their path, the later path being the newer. \
-PROV08 is reported when its bundle_sha256 differs from \
-the hash of the current bundle, PROV09 when its module_sha256 differs from the hash of \
-the current module, each naming the run and its start. The bundle that is hashed holds \
-the contracts of the unit's dependencies (CTX-8), so a change of one of them is a \
-PROV08; a bundle that cannot be built gives no PROV08, and a finding reports each cause: \
-EVAL01 for an evaluation file that is missing, COMPILE01 for a dependency that does not \
-parse, COMPILE08 for a `depends_on` entry that names no module or no name. A \
+Every run.toml under regen/runs/ is parsed once per run_checks. One that does not parse
+yields exactly one PROV10 at its own path, whatever it names. A run belongs to the unit
+whose record stem equals its `unit` value. Runs with `status = "aborted"`, runs without a
+bundle_sha256 and a module_sha256 and runs of other units are ignored. The newest run by
+`started` is compared with the current unit; `started` is read as a point in time, a
+quoted ISO string or a TOML datetime (no offset means UTC, a date alone is midnight);
+a run with no `started`, or with one that cannot be read, is the oldest, never the newest;
+runs that started together are ordered by their path, the later path being the newer.
+PROV08 is reported when its bundle_sha256 differs from
+the hash of the current bundle, PROV09 when its module_sha256 differs from the hash of
+the current module, each naming the run and its start. The bundle that is hashed holds
+the contracts of the unit's dependencies (CTX-8), so a change of one of them is a
+PROV08; a bundle that cannot be built gives no PROV08, and a finding reports each cause:
+EVAL01 for an evaluation file that is missing, COMPILE01 for a dependency that does not
+parse, COMPILE08 for a `depends_on` entry that names no module or no name. A
 PROV10 carries the line of the TOML error when the error has one."""
 reason = """
-A run's verdict is bound to what it judged. Once the records or the module change, the \
-archived verdict is evidence of its day only, and a release note that cites it without \
-a new run would be provenance that lies. A record that cannot be read must be reported \
+A run's verdict is bound to what it judged. Once the records or the module change, the
+archived verdict is evidence of its day only, and a release note that cites it without
+a new run would be provenance that lies. A record that cannot be read must be reported
 once, not guessed at and not repeated for every unit."""
 evaluations = [
     "test_the_newest_run_of_the_unit_is_compared",
@@ -210,17 +210,17 @@ decisions = ["runs-bind-to-hashes", "pilot-gaps-0.13"]
 id = "CHK-9"
 scope = "check_unit, check_architecture"
 invariant = """
-A unit record without a pace, or with a pace other than fast, medium or slow, loads and \
-yields PACE01 or PACE02 at the line of `summary` or of `pace`. PACE03 is reported once for \
-each valid pace that a unit declares and `[pace]` gives no policy for (so a `[pace]` table \
-is needed as soon as a unit declares a pace). With the order \
-slow < medium < fast, a unit that lists in depends_on a unit, or a name of it, whose pace \
-is faster than its own yields PACE04 at its depends_on, one finding for each entry of \
-depends_on, naming the most specific unit that the entry names (`a.b.c` before `a.b`); \
+A unit record without a pace, or with a pace other than fast, medium or slow, loads and
+yields PACE01 or PACE02 at the line of `summary` or of `pace`. PACE03 is reported once for
+each valid pace that a unit declares and `[pace]` gives no policy for (so a `[pace]` table
+is needed as soon as a unit declares a pace). With the order
+slow < medium < fast, a unit that lists in depends_on a unit, or a name of it, whose pace
+is faster than its own yields PACE04 at its depends_on, one finding for each entry of
+depends_on, naming the most specific unit that the entry names (`a.b.c` before `a.b`);
 equal and slower paces, and a unit or dependency without a valid pace, yield nothing."""
 reason = """
-Pace is Brand's shearing layers applied to depends_on: a foundation layer may not rest on \
-an experiment. A pace that is declared but not enforced would be decoration, and a record \
+Pace is Brand's shearing layers applied to depends_on: a foundation layer may not rest on
+an experiment. A pace that is declared but not enforced would be decoration, and a record
 with no pace must be reported by the check and not stop the tool before it can say so."""
 evaluations = [
     "test_a_missing_or_invalid_pace_loads_and_is_pace01_or_pace02",
@@ -236,20 +236,20 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-10"
 scope = "check_unit"
 invariant = """
-A Python file that is a consumer of a unit, other than the unit's own module and the files \
-in its unit_tests and evaluations, and that uses a name of the unit that is not in its \
-public list, yields DELETE03 at the line of the use: `from <unit> import X`, and `<alias>.X` \
-for an alias bound by `import <unit> [as alias]` or `from <parent> import <leaf> [as \
-alias]`; an alias that a function rebinds as a parameter or a local name is not the unit \
-inside that function. Dunder names, submodules of the unit, `from <unit> import *` and \
-documents are ignored. The same use in a file of unit_tests yields nothing, and in an \
-evaluation file EVAL05 only. A declared consumer of kind `test` is not exempt: only the \
-files in unit_tests and evaluations are. What the scan does not see (a `getattr` with a \
-string, a string annotation, `import pkg; pkg.sub.unit._x`, an import from a private \
+A Python file that is a consumer of a unit, other than the unit's own module and the files
+in its unit_tests and evaluations, and that uses a name of the unit that is not in its
+public list, yields DELETE03 at the line of the use: `from <unit> import X`, and `<alias>.X`
+for an alias bound by `import <unit> [as alias]` or `from <parent> import <leaf> [as
+alias]`; an alias that a function rebinds as a parameter or a local name is not the unit
+inside that function. Dunder names, submodules of the unit, `from <unit> import *` and
+documents are ignored. The same use in a file of unit_tests yields nothing, and in an
+evaluation file EVAL05 only. A declared consumer of kind `test` is not exempt: only the
+files in unit_tests and evaluations are. What the scan does not see (a `getattr` with a
+string, a string annotation, `import pkg; pkg.sub.unit._x`, an import from a private
 submodule of a package unit) is not reported."""
 reason = """
-The public list is the contract that a regeneration keeps. A consumer that depends on \
-anything else breaks silently when the unit is deleted and rebuilt, so the deletion test \
+The public list is the contract that a regeneration keeps. A consumer that depends on
+anything else breaks silently when the unit is deleted and rebuilt, so the deletion test
 would call the unit regenerable while its blast radius is larger than declared."""
 evaluations = [
     "test_a_consumer_that_uses_a_non_public_name_is_delete03_at_its_line",
@@ -263,12 +263,12 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-11"
 scope = "run_checks, compaction_report"
 invariant = """
-Compaction is a filter, not a second check: compaction_report(spec) returns exactly the \
-findings of run_checks(spec) whose ID starts with COMPACT, in their order, and \
-`babregen compact` prints exactly their lines followed by `regen compact: N candidates`. \
+Compaction is a filter, not a second check: compaction_report(spec) returns exactly the
+findings of run_checks(spec) whose ID starts with COMPACT, in their order, and
+`babregen compact` prints exactly their lines followed by `regen compact: N candidates`.
 The COMPACT lines of `babregen check` and the lines of `babregen compact` are the same."""
 reason = """
-A compaction report that is its own check can drop or add what check reports and make the \
+A compaction report that is its own check can drop or add what check reports and make the
 sediment of the record invisible; by construction nothing is lost."""
 evaluations = [
     "test_compaction_report_is_the_compact_findings_of_run_checks",
@@ -280,15 +280,15 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-12"
 scope = "check_unit"
 invariant = """
-An evaluation file is marked, and EVAL04 is silent, when a module-level `pytestmark` is, or \
-is a list or tuple that contains, `pytest.mark.regen`, or when the file has at least one \
-test and every test carries the marker as a decorator on the function or its Test class. \
-The check parses the file: a file whose only mention of `pytest.mark.regen` is a comment, \
-a docstring or a string is not marked. A partly decorated file, and a file with neither \
+An evaluation file is marked, and EVAL04 is silent, when a module-level `pytestmark` is, or
+is a list or tuple that contains, `pytest.mark.regen`, or when the file has at least one
+test and every test carries the marker as a decorator on the function or its Test class.
+The check parses the file: a file whose only mention of `pytest.mark.regen` is a comment,
+a docstring or a string is not marked. A partly decorated file, and a file with neither
 tests nor a pytestmark, yield EVAL04."""
 reason = """
-`pytest -m regen` selects the durable evaluations; a file without the marker is silently \
-left out of the run that judges a regeneration, and a substring test would accept a file \
+`pytest -m regen` selects the durable evaluations; a file without the marker is silently
+left out of the run that judges a regeneration, and a substring test would accept a file
 that only talks about the marker."""
 evaluations = [
     "test_a_mention_of_the_marker_does_not_mark_an_evaluation_file",
@@ -301,17 +301,17 @@ decisions = ["regen-tool-babregen"]
 id = "CHK-13"
 scope = "check_unit"
 invariant = """
-EVAL03 and COMPACT05 use the one definition of the evaluations a unit defines, \
-scan.defined_evaluations, which `babregen measures` also uses. An intent item is \
-covered if and only if it names at least one evaluation and every evaluation it names is \
-defined; so, for every unit of every repository, the covered items are exactly the items \
-without an INTENT02 finding and without an EVAL03 finding, and an item that names \
-`TestK::test_k` is covered, and check is clean, when the class TestK defines test_k. \
-INTENT02 and EVAL03 do not wait for the module: they are reported for a unit whose module \
+EVAL03 and COMPACT05 use the one definition of the evaluations a unit defines,
+scan.defined_evaluations, which `babregen measures` also uses. An intent item is
+covered if and only if it names at least one evaluation and every evaluation it names is
+defined; so, for every unit of every repository, the covered items are exactly the items
+without an INTENT02 finding and without an EVAL03 finding, and an item that names
+`TestK::test_k` is covered, and check is clean, when the class TestK defines test_k.
+INTENT02 and EVAL03 do not wait for the module: they are reported for a unit whose module
 is missing as well."""
 reason = """
-Coverage is a summary of the check. When the two disagreed, the table of `measures` said \
-0 of 1 for an item that `check` accepted, and a number that contradicts the check is a \
+Coverage is a summary of the check. When the two disagreed, the table of `measures` said
+0 of 1 for an item that `check` accepted, and a number that contradicts the check is a
 number nobody can act on."""
 evaluations = [
     "test_an_item_naming_a_test_method_is_clean_and_covered",

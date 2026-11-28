@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-Fowler's deletion test of one unit, as a Markdown report and a verdict. The report \
-lists the blast radius (declared consumers and every file that references the unit), \
-the intent items with their evaluation and decision counts, and a verdict. \
-`babregen deletion-test` prints the report and exits 1 unless the verdict is \
+Fowler's deletion test of one unit, as a Markdown report and a verdict. The report
+lists the blast radius (declared consumers and every file that references the unit),
+the intent items with their evaluation and decision counts, and a verdict.
+`babregen deletion-test` prints the report and exits 1 unless the verdict is
 regenerable, so the Markdown is a stability contract."""
 pace = "slow"
 public = ["DeletionResult", "deletion_test"]
@@ -23,15 +23,15 @@ unit_tests = ["tests/test_reports.py"]
 id = "RPT-1"
 scope = "deletion_test"
 invariant = """
-The Markdown of the report has a fixed layout: the heading `# Deletion test: <unit>`, \
-the line ``File `<path>`, pace <pace>.`` (`none declared` without a pace), the sections \
-`## Blast radius` (a table with the columns consumer, kind, declared and note) and \
-`## Knowledge outside the implementation` (a table with the columns intent, evaluations \
-and decisions), an optional `## Gaps` section and the verdict line. Rows of the blast \
-radius are sorted by reference. The text has no trailing newline and is identical for \
+The Markdown of the report has a fixed layout: the heading `# Deletion test: <unit>`,
+the line ``File `<path>`, pace <pace>.`` (`none declared` without a pace), the sections
+`## Blast radius` (a table with the columns consumer, kind, declared and note) and
+`## Knowledge outside the implementation` (a table with the columns intent, evaluations
+and decisions), an optional `## Gaps` section and the verdict line. Rows of the blast
+radius are sorted by reference. The text has no trailing newline and is identical for
 identical input."""
 reason = """
-Documentation, the golden files and downstream tools read the report as text, and \
+Documentation, the golden files and downstream tools read the report as text, and
 `babregen deletion-test` prints it unchanged. A changed layout is a breaking change."""
 evaluations = [
     "test_the_unmodified_sample_repository_gives_the_golden_report",
@@ -45,13 +45,13 @@ decisions = ["reports-provenance"]
 id = "RPT-2"
 scope = "deletion_test"
 invariant = """
-The blast radius is the union of the declared consumers and the files that import the \
-unit. A declared consumer is listed even when it no longer imports the unit. An \
-undeclared importer is listed with kind `test` below `tests/` and `code` elsewhere and \
-with declared `NO`, unless it is an evaluation or a unit test of the unit. The \
+The blast radius is the union of the declared consumers and the files that import the
+unit. A declared consumer is listed even when it no longer imports the unit. An
+undeclared importer is listed with kind `test` below `tests/` and `code` elsewhere and
+with declared `NO`, unless it is an evaluation or a unit test of the unit. The
 evaluations of the unit carry the note `evaluation`."""
 reason = """
-The blast radius shows what breaks when the unit is deleted and regenerated. A missed \
+The blast radius shows what breaks when the unit is deleted and regenerated. A missed
 or mislabelled dependent hides the real size of the change."""
 evaluations = [
     "test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number",
@@ -64,14 +64,14 @@ decisions = ["reports-provenance"]
 id = "RPT-3"
 scope = "deletion_test"
 invariant = """
-The verdict is regenerable exactly when the unit check reports no finding of level \
-error. The gaps are those error findings, in the order of the unit check, and the \
-`## Gaps` section lists them as `- <id>: <message>`. The verdict line is `Verdict: \
-regenerable. <n> intent items, all evaluated; <m> dependents, all declared.` without \
-gaps and `Verdict: NOT regenerable yet (<k> gaps).` with them. Findings of lower levels \
+The verdict is regenerable exactly when the unit check reports no finding of level
+error. The gaps are those error findings, in the order of the unit check, and the
+`## Gaps` section lists them as `- <id>: <message>`. The verdict line is `Verdict:
+regenerable. <n> intent items, all evaluated; <m> dependents, all declared.` without
+gaps and `Verdict: NOT regenerable yet (<k> gaps).` with them. Findings of lower levels
 do not change the verdict."""
 reason = """
-`babregen deletion-test` takes its exit code from the verdict, and the release is \
+`babregen deletion-test` takes its exit code from the verdict, and the release is
 gated on it. A verdict that disagrees with the unit check lets an incomplete unit pass."""
 evaluations = [
     "test_the_verdict_line_of_a_regenerable_unit_counts_intent_and_dependents",
@@ -86,12 +86,12 @@ decisions = ["reports-provenance"]
 id = "RPT-4"
 scope = "DeletionResult, deletion_test"
 invariant = """
-`deletion_test` returns a frozen `DeletionResult` with the fields `markdown` (the \
-report), `regenerable` (a bool) and `gaps` (a tuple of `Finding`, empty exactly when \
-`regenerable` is True). The unit is resolved with `resolve_unit`: the full dotted name \
+`deletion_test` returns a frozen `DeletionResult` with the fields `markdown` (the
+report), `regenerable` (a bool) and `gaps` (a tuple of `Finding`, empty exactly when
+`regenerable` is True). The unit is resolved with `resolve_unit`: the full dotted name
 or its unique suffix gives the same result, and an unknown unit raises `SpecError`."""
 reason = """
-Callers read the verdict and the gaps from the result instead of parsing the Markdown, \
+Callers read the verdict and the gaps from the result instead of parsing the Markdown,
 and the command line maps an unknown unit to its own exit code."""
 evaluations = [
     "test_the_result_of_a_regenerable_unit_has_its_three_fields",
@@ -105,10 +105,10 @@ decisions = ["reports-provenance"]
 id = "RPT-5"
 scope = "deletion_test"
 invariant = """
-The table of intent items has one row per item in record order, with the number of its \
+The table of intent items has one row per item in record order, with the number of its
 evaluations and its decision ids joined by `, `, or `-` when it has none."""
 reason = """
-The table shows which knowledge outside the implementation backs every requirement, and \
+The table shows which knowledge outside the implementation backs every requirement, and
 a zero or a dash is the visible sign of a missing evaluation or provenance."""
 evaluations = [
     "test_an_intent_item_without_evaluation_shows_zero_and_is_a_gap",

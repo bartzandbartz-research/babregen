@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The reader of the records under regen/: it loads architecture, units and decisions into \
-frozen dataclasses and rejects everything outside the schema with a SpecError that names \
-the file, the key and its line. The schema is one declarative table, FIELDS, and the \
+The reader of the records under regen/: it loads architecture, units and decisions into
+frozen dataclasses and rejects everything outside the schema with a SpecError that names
+the file, the key and its line. The schema is one declarative table, FIELDS, and the
 loaders are derived from it."""
 pace = "slow"
 public = [
@@ -39,15 +39,15 @@ unit_tests = ["tests/test_spec.py", "tests/test_locate.py"]
 id = "SPC-1"
 scope = "FIELDS, load_architecture, load_unit, load_decision"
 invariant = """
-The schema of the three record kinds is one table, FIELDS: for each kind (architecture, \
-unit, decision) and for each table inside it, the fields with their key, kind, whether \
-they are required, whether they are prose, their vocabulary and the fields of their \
-items. The loaders accept exactly the keys of this table at every level, and take the \
-types, the required keys and the vocabularies from it; no second list of keys or rules \
+The schema of the three record kinds is one table, FIELDS: for each kind (architecture,
+unit, decision) and for each table inside it, the fields with their key, kind, whether
+they are required, whether they are prose, their vocabulary and the fields of their
+items. The loaders accept exactly the keys of this table at every level, and take the
+types, the required keys and the vocabularies from it; no second list of keys or rules
 exists. A key outside the table is an error that names file, key and line."""
 reason = """
-The loader, the JSON Schema, the documentation and the editor support all describe the \
-same records. With one table they cannot disagree, and a change of the schema is one \
+The loader, the JSON Schema, the documentation and the editor support all describe the
+same records. With one table they cannot disagree, and a change of the schema is one
 change that the stability contract can pin."""
 evaluations = [
     "test_fields_describes_the_three_record_kinds",
@@ -284,3 +284,13 @@ note = "reads the records through the spec contract"
 ref = "tests/test_scan.py"
 kind = "test"
 note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "scripts/convert_spotregen_0_15.py"
+kind = "code"
+note = "reads FIELDS to know which fields are prose when it proves that a conversion leaves every value as spotregen 0.15 read it"
+
+[[consumers]]
+ref = "tests/test_convert.py"
+kind = "test"
+note = "asserts that the converted records load to the values that spotregen 0.15 read"

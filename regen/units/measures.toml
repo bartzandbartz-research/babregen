@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-Two measures of a unit's specification: intent coverage (the share of intent items that \
-name evaluations the unit defines) and specification size (the lines of the unit record, \
-of the decision records its intent cites and of its evaluation files, against the lines \
-of the implementation). It reads files and runs nothing. The Markdown table of \
+Two measures of a unit's specification: intent coverage (the share of intent items that
+name evaluations the unit defines) and specification size (the lines of the unit record,
+of the decision records its intent cites and of its evaluation files, against the lines
+of the implementation). It reads files and runs nothing. The Markdown table of
 `babregen measures` is a contract, because reports and golden files compare it."""
 pace = "slow"
 public = ["UnitMeasures", "measure_units", "measures_table", "unit_measures"]
@@ -23,14 +23,14 @@ unit_tests = ["tests/test_measures.py"]
 id = "MSR-1"
 scope = "unit_measures, UnitMeasures.intent_coverage"
 invariant = """
-An intent item is covered if and only if it names at least one evaluation and every \
-evaluation it names is defined in an evaluation file of the unit. The coverage is the \
-covered items over all items, and 1.0 for a unit without items. A unit is found by its \
-dotted name, by a unique suffix or as a `Unit`, and an unknown or ambiguous name raises \
+An intent item is covered if and only if it names at least one evaluation and every
+evaluation it names is defined in an evaluation file of the unit. The coverage is the
+covered items over all items, and 1.0 for a unit without items. A unit is found by its
+dotted name, by a unique suffix or as a `Unit`, and an unknown or ambiguous name raises
 `SpecError`."""
 reason = """
-Coverage must agree with the check: an item counts as covered exactly when it has no \
-INTENT02 or EVAL03 finding. A looser rule would report a specification as tested when a \
+Coverage must agree with the check: an item counts as covered exactly when it has no
+INTENT02 or EVAL03 finding. A looser rule would report a specification as tested when a
 named evaluation does not exist."""
 evaluations = [
     "test_the_sample_unit_has_exact_counts",
@@ -48,14 +48,14 @@ decisions = ["measures-provenance", "intent-follows-fowler"]
 id = "MSR-2"
 scope = "unit_measures, UnitMeasures.specification_lines, UnitMeasures.ratio"
 invariant = """
-The specification lines are the lines of the unit record, of the decision records cited \
-by the intent items, each counted once, and of the evaluation files. A file that does \
-not exist counts zero lines and a cited decision without a record counts zero. The ratio \
-is the specification lines per line of implementation, rounded to one decimal, and 0.0 \
+The specification lines are the lines of the unit record, of the decision records cited
+by the intent items, each counted once, and of the evaluation files. A file that does
+not exist counts zero lines and a cited decision without a record counts zero. The ratio
+is the specification lines per line of implementation, rounded to one decimal, and 0.0
 for an implementation of no lines."""
 reason = """
-The size is the evidence that knowledge lives outside the implementation. Counting a \
-shared decision twice, or failing on a missing file instead of reporting zero, would \
+The size is the evidence that knowledge lives outside the implementation. Counting a
+shared decision twice, or failing on a missing file instead of reporting zero, would
 distort the figure that the report compares across units."""
 evaluations = [
     "test_the_sample_unit_has_exact_counts",
@@ -70,10 +70,10 @@ decisions = ["measures-provenance"]
 id = "MSR-3"
 scope = "measure_units"
 invariant = """
-There is one row per unit, ordered slow, medium, fast, then units without a valid pace, \
+There is one row per unit, ordered slow, medium, fast, then units without a valid pace,
 and by name within a pace."""
 reason = """
-Slow units carry the most risk, so they come first in every report, and a stable order \
+Slow units carry the most risk, so they come first in every report, and a stable order
 keeps the golden tables comparable between runs."""
 evaluations = ["test_rows_run_slow_then_medium_then_fast_and_by_name"]
 decisions = ["measures-provenance"]
@@ -82,13 +82,13 @@ decisions = ["measures-provenance"]
 id = "MSR-4"
 scope = "measures_table"
 invariant = """
-The table is Markdown with the columns unit, pace, coverage, decisions, consumers, code, \
-record, decision lines, evaluation lines, spec and ratio, right-aligned except unit and \
-pace, one row per unit and a last row `total`. Coverage is `covered/items`, the ratio has \
-one decimal and the total row holds the sums of the counts, so its coverage and ratio are \
+The table is Markdown with the columns unit, pace, coverage, decisions, consumers, code,
+record, decision lines, evaluation lines, spec and ratio, right-aligned except unit and
+pace, one row per unit and a last row `total`. Coverage is `covered/items`, the ratio has
+one decimal and the total row holds the sums of the counts, so its coverage and ratio are
 the shares of the sums, not the mean of the shares. The text has no trailing newline."""
 reason = """
-The table is the contract that reports and golden files compare byte for byte. A changed \
+The table is the contract that reports and golden files compare byte for byte. A changed
 column, alignment or rounding silently invalidates every archived report."""
 evaluations = [
     "test_the_table_of_the_sample_repository_is_exact",

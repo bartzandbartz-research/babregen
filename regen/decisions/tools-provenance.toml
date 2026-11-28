@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Provenance of the unit babregen._tools, written BY HAND by the maintainer (gate G2 of
-# regen/decisions/ladder-protocol.toml). No agent drafts driver or decision. Replace both
+# Provenance of the unit babregen._tools, written BY HAND by the maintainer.
+# No agent drafts driver or decision. Replace both
 # texts below: driver = where the module came from and which incidents shaped it; decision
 # = why it looks as it does and what must not change. Then set date and approved_by.
 
