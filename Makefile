@@ -10,7 +10,8 @@
 # Release runbook: RELEASING.md
 #
 # This Makefile is SELF-CONTAINED and belongs to this repository alone. It is an
-# independent copy of the spotforecast2-safe Makefile (spotregen ADR 0001, section 10): no
+# independent copy of the spotforecast2-safe Makefile (ADR 0001 of the predecessor spotregen,
+# section 10, https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/docs/adr/0001-spotregen-package.md): no
 # include, no shared makefile fragment, no cross-repo coupling of any kind. The
 # copies are free to diverge, and divergence is expected rather than a defect.
 # There is no semantic-release and no CI release job; releases are cut here.
@@ -22,7 +23,7 @@ PKG            := babregen
 SITE           := _site
 RELEASE_BRANCH := main
 
-# Token policy (spotregen ADR 0001, section 10): for the very first release (0.0.1) only,
+# Token policy (ADR 0001 of the predecessor spotregen, section 10): for the very first release (0.0.1) only,
 # a short-lived account-scoped token is exported as TWINE_PASSWORD for that one
 # shell and never written to disk or a repository (Secret Detection is active).
 # Afterwards a project-scoped token goes into ~/.pypirc under [babregen] (chmod

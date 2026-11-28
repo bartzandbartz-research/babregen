@@ -3,7 +3,7 @@
 Releases are cut by hand from a developer machine. There is no CI release job and
 no semantic-release: the `Makefile` at the repository root is the entire pipeline,
 and `make verify` is the pre-release verification. The Makefile is an independent copy of the
-spotforecast2-safe one (spotregen ADR 0001, section 10). The GitLab pipeline only runs SAST
+spotforecast2-safe one (ADR 0001 of the predecessor spotregen, section 10). The GitLab pipeline only runs SAST
 and Secret Detection.
 
 ```sh

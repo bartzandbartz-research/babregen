@@ -1,6 +1,6 @@
 # regen/ of babregen
 
-babregen checks itself with the tool it ships (spotregen ADR 0001, section 9; the schema is in
+babregen checks itself with the tool it ships (ADR 0001 of the predecessor spotregen, section 9; the schema is in
 `docs/schema.qmd`). `make guard` runs `uv run babregen check` first, and `make regen-eval`
 runs the durable evaluations (`pytest -m regen`).
 
@@ -41,7 +41,7 @@ cycle is accepted. `[pace]` holds the verification policy of each pace.
 
 | Record | Status | What it records |
 |---|---|---|
-| `regen-tool-babregen` | active | the tool is a released package (spotregen ADR 0001) |
+| `regen-tool-babregen` | active | the tool is a released package (ADR 0001 of the predecessor spotregen) |
 | `intent-follows-fowler` | active | an intent item has scope, invariant and reason |
 | `runs-bind-to-hashes` | active | an archived run is bound to the hashes of the bundle and the module it judged |
 | `one-acceptance-rule` | active | one acceptance rule, `accept/1`, implemented once in `judge` |

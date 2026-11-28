@@ -4,7 +4,7 @@
 # git-cliff configuration - generates the CHANGELOG.md section for a release
 # from Conventional Commits. Invoked by `make release`; see RELEASING.md.
 #
-# Independent copy of the spotforecast2-safe configuration (spotregen ADR 0001, section 10).
+# Independent copy of the spotforecast2-safe configuration (ADR 0001 of the predecessor spotregen, section 10).
 
 [changelog]
 # `make release` calls git-cliff with --prepend, which omits this header and
@@ -26,7 +26,7 @@ body = """
 
 ### {{ group }}
 {% for commit in commits %}
-* {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message }} ([{{ commit.id | truncate(length=7, end="") }}]({{ base_url }}/-/commit/{{ commit.id }})){% endfor %}
+* {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message }} ([{{ commit.id | truncate(length=7, end="") }}]({{ base_url }}/-/commit/{{ commit.id }})){% endfor %}
 {% endfor %}
 """
 
