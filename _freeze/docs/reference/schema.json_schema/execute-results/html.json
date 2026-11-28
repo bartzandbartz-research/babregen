@@ -1,0 +1,12 @@
+{
+  "hash": "d1a12014f70a0cf7d39e9045493befae",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: schema.json_schema\n---\n\n\n\n```python\nschema.json_schema(kind)\n```\n\nThe JSON Schema of one record kind, as a dict.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                                       | Default    |\n|--------|--------------|---------------------------------------------------|------------|\n| kind   | [str](`str`) | ``\"architecture\"``, ``\"unit\"`` or ``\"decision\"``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                                                                                  |\n|--------|----------------|----------------------------------------------------------------------------------------------|\n| dict   | [dict](`dict`) | A draft-07 schema that uses only the keywords of the common subset of draft-04 and draft-07. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                   | Description                     |\n|--------|------------------------|---------------------------------|\n|        | [KeyError](`KeyError`) | If `kind` is not a record kind. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#89a59cb0 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.schema import json_schema\n\nschema = json_schema(\"decision\")\nprint(schema[\"required\"])\nprint(schema[\"properties\"][\"status\"][\"enum\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['title', 'date', 'driver', 'decision', 'approved_by']\n['active', 'superseded', 'expired']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "schema.json_schema_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Taplo (Even Better TOML in VS Code) reads this file. The schemas are the output of
+# `babregen schema KIND`; regenerate them after a change of babregen.spec.FIELDS.
+
+[[rule]]
+include = ["regen/architecture.toml"]
+
+[rule.schema]
+path = "regen/schemas/architecture.schema.json"
+
+[[rule]]
+include = ["regen/units/*.toml"]
+
+[rule.schema]
+path = "regen/schemas/unit.schema.json"
+
+[[rule]]
+include = ["regen/decisions/*.toml"]
+
+[rule.schema]
+path = "regen/schemas/decision.schema.json"

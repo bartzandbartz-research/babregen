@@ -119,6 +119,10 @@ A minimal consistent repository for tests, examples and tutorials.
 | [cli.main](cli.main.qmd#babregen.cli.main) | Run the ``babregen`` command line. |
 | [cli.build_parser](cli.build_parser.qmd#babregen.cli.build_parser) | Build the argument parser of the ``babregen`` command line. |
 | [cli.USER_ERRORS](cli.USER_ERRORS.qmd#babregen.cli.USER_ERRORS) | Exceptions that report a problem of the input, not of the tool: `main` prints them |
+| [commands.add_command](commands.add_command.qmd#babregen.commands.add_command) | Add one command to the sub-parsers and return its parser. |
+| [commands.registrars](commands.registrars.qmd#babregen.commands.registrars) | The ``register`` function of every module of this package that has one. |
+| [schema.json_schema](schema.json_schema.qmd#babregen.schema.json_schema) | The JSON Schema of one record kind, as a dict. |
+| [schema.schema_text](schema.schema_text.qmd#babregen.schema.schema_text) | The JSON text of the schema of `kind`: indent 2, a trailing newline, stable. |
 
 ## Drivers
 

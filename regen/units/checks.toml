@@ -369,3 +369,8 @@ note = "the table of the primitives in README.md and docs/schema.qmd is compared
 # Add what the tree cannot show: downstream files as kind = "external"
 # (ref = "<repo>:<path>"); scheduled runs and people are kind = "external" too, with a
 # free-text ref.
+
+[[consumers]]
+ref = "tests/test_regen_eval_schema.py"
+kind = "test"
+note = "uses the public names of the unit"

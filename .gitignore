@@ -37,7 +37,9 @@ junit.xml
 .pypirc
 .env
 .DS_Store
-.vscode/
+.vscode/*
+!.vscode/tasks.json
+!.vscode/regen.code-snippets
 .claude/
 CLAUDE.md
 CLAUDE.local.md

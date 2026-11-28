@@ -12,6 +12,8 @@ spec.Field(
     items=(),
     label='',
     unique=False,
+    advised=(),
+    doc='',
 )
 ```
 
@@ -35,6 +37,8 @@ required keys or vocabularies exists.
 | items    | [tuple](`tuple`)\[[Field](`babregen.spec.Field`), ...\] | The fields of a ``table`` or of each item of ``tables``.                                                                                                                                                                                                                                                                                                      |
 | label    | [str](`str`)                                            | For ``tables``, the key of the item field that names an item in messages (``id``, ``ref`` or ``option``).                                                                                                                                                                                                                                                     |
 | unique   | [bool](`bool`)                                          | Whether the value of this field is unique among the items of its array.                                                                                                                                                                                                                                                                                       |
+| advised  | [tuple](`tuple`)\[[str](`str`), ...\]                   | A vocabulary that the loader does not enforce (the check reports a value outside it); the JSON Schema lists it as an ``enum``.                                                                                                                                                                                                                                |
+| doc      | [str](`str`)                                            | One sentence that says what the field is; the JSON Schema shows it as the ``description``.                                                                                                                                                                                                                                                                    |
 
 ## Examples {.doc-section .doc-section-examples}
 

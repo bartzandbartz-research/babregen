@@ -65,6 +65,8 @@ website:
         file: index.qmd
       - text: "Schema and check IDs"
         file: docs/schema.qmd
+      - text: "Editor support"
+        file: docs/editor.qmd
       - section: "Tutorials"
         contents:
           - text: "Check a repository"
@@ -213,6 +215,14 @@ website:
                 file: docs/reference/cli.build_parser.qmd
               - text: "USER_ERRORS"
                 file: docs/reference/cli.USER_ERRORS.qmd
+              - text: "add_command"
+                file: docs/reference/commands.add_command.qmd
+              - text: "registrars"
+                file: docs/reference/commands.registrars.qmd
+              - text: "json_schema"
+                file: docs/reference/schema.json_schema.qmd
+              - text: "schema_text"
+                file: docs/reference/schema.schema_text.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -320,6 +330,10 @@ quartodoc:
         - cli.main
         - cli.build_parser
         - cli.USER_ERRORS
+        - commands.add_command
+        - commands.registrars
+        - schema.json_schema
+        - schema.schema_text
     - title: "Drivers"
       desc: |
         Regeneration with a local model. Non-deterministic: never part of `make guard`.

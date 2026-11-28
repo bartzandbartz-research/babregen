@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING
 
 from babregen._tools import DEFAULT_TIMEOUT, ConfigurationError, ExternalToolError
 from babregen.checks import exit_code, run_checks, summary_line
+from babregen.commands import add_command, registrars
 from babregen.compact import compaction_report, compaction_summary
 from babregen.context import build_context
 from babregen.judge import score
@@ -76,8 +77,10 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
     The options are defined here, not by the driver, so that building the parser and
     printing ``babregen local --help`` import no driver module.
     """
-    local = sub.add_parser(
+    local = add_command(
+        sub,
         "local",
+        _local,
         help="regenerate a unit with a local model in short sessions (non-deterministic)",
         # The first paragraph of the purpose in drivers/local.py, copied because this
         # module may not import the driver to read it.
@@ -220,14 +223,45 @@ def build_parser() -> argparse.ArgumentParser:
         help="repository root (default: search upwards)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    check = sub.add_parser("check", help="validate regen/ against the source tree")
+    for register in _BUILTIN + registrars():
+        register(sub)
+    return parser
+
+
+def _register_check(sub: argparse._SubParsersAction) -> None:
+    check = add_command(
+        sub, "check", _check, help="validate regen/ against the source tree"
+    )
     check.add_argument("--strict", action="store_true", help="fail on warnings as well")
-    deletion = sub.add_parser(
-        "deletion-test", help="blast radius and knowledge gaps of one unit"
+
+
+def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
+    findings = run_checks(spec)
+    for finding in findings:
+        print(finding.format())
+    print(summary_line(spec, findings))
+    return exit_code(findings, args.strict)
+
+
+def _register_deletion_test(sub: argparse._SubParsersAction) -> None:
+    deletion = add_command(
+        sub,
+        "deletion-test",
+        _deletion_test,
+        help="blast radius and knowledge gaps of one unit",
     )
     deletion.add_argument("unit")
-    context = sub.add_parser(
-        "context", help="write the regeneration bundle of one unit"
+
+
+def _deletion_test(args: argparse.Namespace, spec: RegenSpec) -> int:
+    result = deletion_test(spec, args.unit)
+    print(result.markdown)
+    return 0 if result.regenerable else 1
+
+
+def _register_context(sub: argparse._SubParsersAction) -> None:
+    context = add_command(
+        sub, "context", _context, help="write the regeneration bundle of one unit"
     )
     context.add_argument("unit")
     context.add_argument(
@@ -237,12 +271,49 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="write to FILE instead of stdout",
     )
-    sub.add_parser("compact", help="list compaction candidates")
-    sub.add_parser(
-        "measures", help="pace, intent coverage and specification size of every unit"
+
+
+def _context(args: argparse.Namespace, spec: RegenSpec) -> int:
+    bundle = build_context(spec, args.unit)
+    if args.output:
+        args.output.write_text(bundle, encoding="utf-8")
+        print(f"wrote {args.output}")
+    else:
+        print(bundle, end="")
+    return 0
+
+
+def _register_compact(sub: argparse._SubParsersAction) -> None:
+    add_command(sub, "compact", _compact, help="list compaction candidates")
+
+
+def _compact(args: argparse.Namespace, spec: RegenSpec) -> int:
+    findings = compaction_report(spec)
+    for finding in findings:
+        print(finding.format())
+    print(compaction_summary(findings))
+    return 0
+
+
+def _register_measures(sub: argparse._SubParsersAction) -> None:
+    add_command(
+        sub,
+        "measures",
+        _measures,
+        help="pace, intent coverage and specification size of every unit",
     )
-    mutate = sub.add_parser(
+
+
+def _measures(args: argparse.Namespace, spec: RegenSpec) -> int:
+    print(measures_table(spec))
+    return 0
+
+
+def _register_mutate(sub: argparse._SubParsersAction) -> None:
+    mutate = add_command(
+        sub,
         "mutate",
+        _mutate,
         help="mutation score of one unit: run its evaluations against mutants",
     )
     mutate.add_argument("unit")
@@ -261,43 +332,77 @@ def build_parser() -> argparse.ArgumentParser:
     mutate.add_argument(
         "--out", type=Path, default=None, help="also write every result to FILE (TOML)"
     )
-    score = sub.add_parser(
+
+
+def _register_score(sub: argparse._SubParsersAction) -> None:
+    score_ = add_command(
+        sub,
         "score",
+        _score,
         help="judge a candidate module for one unit: evaluations, unit tests, dependents",
     )
-    score.add_argument("unit")
-    score.add_argument("candidate", type=Path, help="the module to judge")
-    score.add_argument(
+    score_.add_argument("unit")
+    score_.add_argument("candidate", type=Path, help="the module to judge")
+    score_.add_argument(
         "--base",
         default="HEAD",
         help="revision whose records, evaluations and consumers are judged against",
     )
-    score.add_argument(
+    score_.add_argument(
         "--timeout",
         type=float,
         default=DEFAULT_TIMEOUT,
         help="seconds each pytest run and each dependent may take, positive and "
         "finite; a slower run is killed and counts as an error",
     )
-    score.add_argument(
+    score_.add_argument(
         "--python", type=Path, default=None, help="interpreter for pytest"
     )
-    score.add_argument(
+    score_.add_argument(
         "--out", type=Path, default=None, help="run directory (default: a temp dir)"
     )
-    new_unit = sub.add_parser(
-        "new-unit", help="draft regen/units/<unit>.toml for a module from the tree"
+
+
+def _score(args: argparse.Namespace, spec: RegenSpec) -> int:
+    return score(
+        spec,
+        resolve_unit(spec, args.unit),
+        args.candidate,
+        base=args.base,
+        python=args.python,
+        timeout=args.timeout,
+        out=args.out,
+    )
+
+
+def _register_new_unit(sub: argparse._SubParsersAction) -> None:
+    new_unit = add_command(
+        sub,
+        "new-unit",
+        _new_unit,
+        help="draft regen/units/<unit>.toml for a module from the tree",
     )
     new_unit.add_argument("module", help="dotted module name, package prefix optional")
     new_unit.add_argument("--pace", required=True, choices=PACES)
     new_unit.add_argument(
         "--dry-run", action="store_true", help="print the draft instead of writing it"
     )
-    _add_local(sub)
-    return parser
 
 
-def _local(spec: RegenSpec, args: argparse.Namespace) -> int:
+def _new_unit(args: argparse.Namespace, spec: RegenSpec) -> int:
+    if args.dry_run:
+        _, text = scaffold_unit(spec, args.module, args.pace)
+        print(text, end="")
+        return 0
+    target, findings = write_unit(spec, args.module, args.pace)
+    print(f"wrote {target.relative_to(spec.root)}")
+    for finding in findings:
+        print(finding.format())
+    print("next: write the intent items and evaluations, then run babregen check")
+    return 0
+
+
+def _local(args: argparse.Namespace, spec: RegenSpec) -> int:
     """Run ``babregen local``; the driver module is imported only here."""
     # Imported here: lazy for the user, static for `babregen check`
     # (regen/architecture.toml lets only cli import the drivers).
@@ -306,7 +411,7 @@ def _local(spec: RegenSpec, args: argparse.Namespace) -> int:
     return run_local(spec, resolve_unit(spec, args.unit), args)
 
 
-def _mutate(spec: RegenSpec, args: argparse.Namespace) -> int:
+def _mutate(args: argparse.Namespace, spec: RegenSpec) -> int:
     """Run ``babregen mutate``: progress on stderr, the report on stdout."""
     # Imported here: it runs pytest once per mutant and is not needed by the check.
     from babregen.mutation import mutation_score, score_markdown, score_toml
@@ -328,6 +433,19 @@ def _mutate(spec: RegenSpec, args: argparse.Namespace) -> int:
         args.out.write_text(score_toml(report), encoding="utf-8")
         print(f"wrote {args.out}")
     return 0 if report.killed == report.planted else 1
+
+
+_BUILTIN = [
+    _register_check,
+    _register_deletion_test,
+    _register_context,
+    _register_compact,
+    _register_measures,
+    _register_mutate,
+    _register_score,
+    _register_new_unit,
+    _add_local,
+]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -362,62 +480,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     args = build_parser().parse_args(argv)
     try:
-        spec = load_spec(args.root or find_repo_root())
-        if args.command == "check":
-            findings = run_checks(spec)
-            for finding in findings:
-                print(finding.format())
-            print(summary_line(spec, findings))
-            return exit_code(findings, args.strict)
-        if args.command == "deletion-test":
-            result = deletion_test(spec, args.unit)
-            print(result.markdown)
-            return 0 if result.regenerable else 1
-        if args.command == "context":
-            bundle = build_context(spec, args.unit)
-            if args.output:
-                args.output.write_text(bundle, encoding="utf-8")
-                print(f"wrote {args.output}")
-            else:
-                print(bundle, end="")
-            return 0
-        if args.command == "compact":
-            findings = compaction_report(spec)
-            for finding in findings:
-                print(finding.format())
-            print(compaction_summary(findings))
-            return 0
-        if args.command == "measures":
-            print(measures_table(spec))
-            return 0
-        if args.command == "mutate":
-            return _mutate(spec, args)
-        if args.command == "score":
-            return score(
-                spec,
-                resolve_unit(spec, args.unit),
-                args.candidate,
-                base=args.base,
-                python=args.python,
-                timeout=args.timeout,
-                out=args.out,
-            )
-        if args.command == "local":
-            return _local(spec, args)
-        if args.command == "new-unit":
-            if args.dry_run:
-                _, text = scaffold_unit(spec, args.module, args.pace)
-                print(text, end="")
-                return 0
-            target, findings = write_unit(spec, args.module, args.pace)
-            print(f"wrote {target.relative_to(spec.root)}")
-            for finding in findings:
-                print(finding.format())
-            print(
-                "next: write the intent items and evaluations, then run babregen check"
-            )
-            return 0
+        spec = load_spec(args.root or find_repo_root()) if args.needs_spec else None
+        return args.handler(args, spec)
     except USER_ERRORS as exc:
         print(f"babregen: {exc}", file=sys.stderr)
         return 2
-    raise AssertionError(f"unhandled command {args.command!r}")

@@ -1,0 +1,137 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "regen/units/<stem>.toml of babregen",
+  "description": "One unit record, derived from babregen.spec.FIELDS.",
+  "type": "object",
+  "properties": {
+    "summary": {
+      "description": "One paragraph of purpose. [prose: line breaks are folded]",
+      "type": "string",
+      "minLength": 1
+    },
+    "pace": {
+      "description": "How fast the unit changes; the policy is in architecture.toml.",
+      "type": "string",
+      "enum": [
+        "fast",
+        "medium",
+        "slow"
+      ]
+    },
+    "public": {
+      "description": "Public names the unit must define (its contract).",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "depends_on": {
+      "description": "Modules of the package the unit may import, as module or module.name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evaluations": {
+      "description": "Repository-relative paths of the durable evaluation files.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unit_tests": {
+      "description": "Repository-relative paths of the implementation-coupled tests.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "intent": {
+      "description": "What must stay true for any implementation, and why.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Stable identifier of the item, for example LVL-1.",
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "description": "Where the requirement applies. [prose: line breaks are folded]",
+            "type": "string",
+            "minLength": 1
+          },
+          "invariant": {
+            "description": "What must remain true, whatever the implementation. [prose: line breaks are folded]",
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "description": "Why the invariant matters. [prose: line breaks are folded]",
+            "type": "string",
+            "minLength": 1
+          },
+          "evaluations": {
+            "description": "Test functions in the evaluation files that check the invariant.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "decisions": {
+            "description": "Ids of the decision records behind the invariant.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "invariant",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "consumers": {
+      "description": "Something that depends on the unit and would notice its deletion.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "description": "A repository-relative path, or free text for an external consumer.",
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "description": "code, test or doc (a file here) or external.",
+            "type": "string",
+            "enum": [
+              "code",
+              "test",
+              "doc",
+              "external"
+            ]
+          },
+          "note": {
+            "description": "What the consumer relies on. [prose: line breaks are folded]",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "summary"
+  ],
+  "additionalProperties": false
+}

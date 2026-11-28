@@ -47,6 +47,7 @@ babregen compact                     # compaction candidates
 babregen measures                    # pace, intent coverage and specification size
 babregen mutate UNIT [--out FILE]    # mutation score: planted mutants
 babregen new-unit MODULE --pace P [--dry-run]
+babregen schema KIND [-o FILE]       # JSON Schema of architecture, unit or decision, for editors
 babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, unit tests, dependents
 babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID [...]
                                       # regenerate with a local LM Studio model

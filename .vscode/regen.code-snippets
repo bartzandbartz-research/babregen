@@ -1,0 +1,57 @@
+{
+  "babregen intent item": {
+    "scope": "toml",
+    "prefix": "intent",
+    "description": "An [[intent]] item of a unit record; the prose may be wrapped, no backslash",
+    "body": [
+      "[[intent]]",
+      "id = \"${1:ABC-1}\"",
+      "scope = \"${2:the function or class}\"",
+      "invariant = \"\"\"",
+      "${3:What must remain true, whatever the implementation.}\"\"\"",
+      "reason = \"\"\"",
+      "${4:Why the invariant matters.}\"\"\"",
+      "evaluations = [${5}]",
+      "decisions = [${6}]"
+    ]
+  },
+  "babregen consumer": {
+    "scope": "toml",
+    "prefix": "consumer",
+    "description": "A [[consumers]] entry of a unit record",
+    "body": [
+      "[[consumers]]",
+      "ref = \"${1:src/pkg/module.py}\"",
+      "kind = \"${2|code,test,doc,external|}\"",
+      "note = \"${3:What the consumer relies on.}\""
+    ]
+  },
+  "babregen decision record": {
+    "scope": "toml",
+    "prefix": "decision",
+    "description": "A decision record, regen/decisions/<id>.toml; the prose may be wrapped, no backslash",
+    "body": [
+      "title = \"${1:What was decided}\"",
+      "date = ${2:2026-01-01}",
+      "status = \"${3|active,superseded,expired|}\"",
+      "driver = \"\"\"",
+      "${4:What forced the decision.}\"\"\"",
+      "decision = \"\"\"",
+      "${5:What was decided, and what it protects.}\"\"\"",
+      "approved_by = \"${6:Name, date}\"",
+      "evidence = [${7}]",
+      "assumes = [${8}]",
+      "review_after = ${9:2027-01-01}"
+    ]
+  },
+  "babregen alternative": {
+    "scope": "toml",
+    "prefix": "alternative",
+    "description": "An [[alternatives]] entry of a decision record",
+    "body": [
+      "[[alternatives]]",
+      "option = \"${1:What was considered}\"",
+      "rejected_because = \"${2:Why it lost.}\""
+    ]
+  }
+}

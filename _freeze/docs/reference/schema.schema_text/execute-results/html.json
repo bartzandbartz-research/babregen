@@ -1,0 +1,12 @@
+{
+  "hash": "872f60a7fe6100c3fe25e88993b9fffe",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: schema.schema_text\n---\n\n\n\n```python\nschema.schema_text(kind)\n```\n\nThe JSON text of the schema of `kind`: indent 2, a trailing newline, stable.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                                       | Default    |\n|--------|--------------|---------------------------------------------------|------------|\n| kind   | [str](`str`) | ``\"architecture\"``, ``\"unit\"`` or ``\"decision\"``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                                     |\n|--------|--------------|-------------------------------------------------------------------------------------------------|\n| str    | [str](`str`) | The text that ``babregen schema KIND`` prints and that the files below ``regen/schemas/`` hold. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                   | Description                     |\n|--------|------------------------|---------------------------------|\n|        | [KeyError](`KeyError`) | If `kind` is not a record kind. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#aac77f55 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.schema import schema_text\n\nprint(schema_text(\"architecture\")[:60])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "schema.schema_text_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -31,6 +31,8 @@ MODULES = [
     "babregen.compact",
     "babregen.scaffold",
     "babregen.cli",
+    "babregen.commands",
+    "babregen.schema",
     "babregen._tools",
     "babregen.judge",
     "babregen.drivers.local",

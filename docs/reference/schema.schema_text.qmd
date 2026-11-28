@@ -1,0 +1,33 @@
+# schema.schema_text { #babregen.schema.schema_text }
+
+```python
+schema.schema_text(kind)
+```
+
+The JSON text of the schema of `kind`: indent 2, a trailing newline, stable.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                       | Default    |
+|--------|--------------|---------------------------------------------------|------------|
+| kind   | [str](`str`) | ``"architecture"``, ``"unit"`` or ``"decision"``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                     |
+|--------|--------------|-------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | The text that ``babregen schema KIND`` prints and that the files below ``regen/schemas/`` hold. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                   | Description                     |
+|--------|------------------------|---------------------------------|
+|        | [KeyError](`KeyError`) | If `kind` is not a record kind. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.schema import schema_text
+
+print(schema_text("architecture")[:60])
+```

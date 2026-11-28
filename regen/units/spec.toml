@@ -294,3 +294,28 @@ note = "reads FIELDS to know which fields are prose when it proves that a conver
 ref = "tests/test_convert.py"
 kind = "test"
 note = "asserts that the converted records load to the values that spotregen 0.15 read"
+
+[[consumers]]
+ref = "src/babregen/commands/__init__.py"
+kind = "code"
+note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "src/babregen/commands/schema.py"
+kind = "code"
+note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "src/babregen/schema.py"
+kind = "code"
+note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "tests/test_regen_eval_schema.py"
+kind = "test"
+note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "docs/editor.qmd"
+kind = "doc"
+note = "uses the public names of the unit"

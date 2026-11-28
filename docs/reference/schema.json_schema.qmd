@@ -1,0 +1,35 @@
+# schema.json_schema { #babregen.schema.json_schema }
+
+```python
+schema.json_schema(kind)
+```
+
+The JSON Schema of one record kind, as a dict.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                       | Default    |
+|--------|--------------|---------------------------------------------------|------------|
+| kind   | [str](`str`) | ``"architecture"``, ``"unit"`` or ``"decision"``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                                                                  |
+|--------|----------------|----------------------------------------------------------------------------------------------|
+| dict   | [dict](`dict`) | A draft-07 schema that uses only the keywords of the common subset of draft-04 and draft-07. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                   | Description                     |
+|--------|------------------------|---------------------------------|
+|        | [KeyError](`KeyError`) | If `kind` is not a record kind. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.schema import json_schema
+
+schema = json_schema("decision")
+print(schema["required"])
+print(schema["properties"]["status"]["enum"])
+```

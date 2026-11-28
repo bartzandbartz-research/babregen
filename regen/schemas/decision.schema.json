@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "regen/decisions/<id>.toml of babregen",
+  "description": "One decision record, derived from babregen.spec.FIELDS.",
+  "type": "object",
+  "properties": {
+    "title": {
+      "description": "What was decided, in one line. [prose: line breaks are folded]",
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "description": "When the decision was taken."
+    },
+    "status": {
+      "description": "active (default), superseded or expired.",
+      "type": "string",
+      "enum": [
+        "active",
+        "superseded",
+        "expired"
+      ]
+    },
+    "driver": {
+      "description": "What forced the decision: an incident, a requirement, a measurement. [prose: line breaks are folded]",
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "description": "What was decided, and what it protects. [prose: line breaks are folded]",
+      "type": "string",
+      "minLength": 1
+    },
+    "approved_by": {
+      "description": "Who stands behind the decision.",
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "description": "References: file:<path>, commit:<sha>, KB:<entry> or url:<url>.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumes": {
+      "description": "Conditions the decision rests on. [prose: line breaks are folded]",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "review_after": {
+      "description": "Date after which the check reports the record as due for review."
+    },
+    "alternatives": {
+      "description": "Rejected options, kept because negative knowledge is fragile.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "option": {
+            "description": "What was considered. [prose: line breaks are folded]",
+            "type": "string",
+            "minLength": 1
+          },
+          "rejected_because": {
+            "description": "Why it lost. [prose: line breaks are folded]",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "title",
+    "date",
+    "driver",
+    "decision",
+    "approved_by"
+  ],
+  "additionalProperties": false
+}

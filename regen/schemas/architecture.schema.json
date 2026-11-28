@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "regen/architecture.toml of babregen",
+  "description": "One architecture record, derived from babregen.spec.FIELDS.",
+  "type": "object",
+  "properties": {
+    "package": {
+      "description": "Name of the top-level package.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source_dir": {
+      "description": "Directory, relative to the repository root, that holds the package.",
+      "type": "string"
+    },
+    "allowed": {
+      "description": "For every subpackage or top-level module, the subpackages it may import.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "minProperties": 1
+    },
+    "pace": {
+      "description": "For every pace, the verification a change at that pace needs.",
+      "type": "object",
+      "properties": {
+        "fast": {
+          "description": "The verification a change at pace fast needs. [prose: line breaks are folded]",
+          "type": "string"
+        },
+        "medium": {
+          "description": "The verification a change at pace medium needs. [prose: line breaks are folded]",
+          "type": "string"
+        },
+        "slow": {
+          "description": "The verification a change at pace slow needs. [prose: line breaks are folded]",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "known_cycles": {
+      "description": "Accepted import cycles, each a pair of subpackages.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "scan_dirs": {
+      "description": "Directories whose Python files count as consumers.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "doc_globs": {
+      "description": "Glob patterns of documents whose text counts as a consumer.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conventions": {
+      "description": "Rules every implementation follows. [prose: line breaks are folded]",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_choices": {
+      "description": "Implementation choices left to the generator. [prose: line breaks are folded]",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "decisions": {
+      "description": "Ids of the decision records behind the architecture itself.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "package",
+    "source_dir",
+    "allowed"
+  ],
+  "additionalProperties": false
+}

@@ -32,7 +32,7 @@ from babregen.scan import (
     top_level_names,
     used_names,
 )
-from babregen.spec import PACES, Decision, RegenSpec, SpecError, Unit, locate
+from babregen.spec import FIELDS, PACES, Decision, RegenSpec, SpecError, Unit, locate
 
 __all__ = [
     "Finding",
@@ -431,7 +431,7 @@ def _declared_refs(unit: Unit) -> set[str]:
 
 
 # Keys of a unit record that stand above its [[intent]] and [[consumers]] tables.
-_UNIT_KEYS = ("summary", "pace", "public", "depends_on", "evaluations")
+_UNIT_TOP_KEYS = frozenset(f.key for f in FIELDS["unit"] if f.kind != "tables")
 
 _OLDEST = datetime.min.replace(tzinfo=UTC)
 
@@ -636,7 +636,7 @@ def _check_unit(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
         id_: str, message: str, key: str, value: str | None = None
     ) -> Finding:
         """A finding about the unit record, placed at the line of `key`."""
-        line = locate(unit.source, key, value, top_level=key in _UNIT_KEYS)
+        line = locate(unit.source, key, value, top_level=key in _UNIT_TOP_KEYS)
         return _finding(id_, toml, line, message)
 
     if not unit.pace:

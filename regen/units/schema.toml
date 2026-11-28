@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The JSON Schema of the three record kinds, derived from spec.FIELDS, for editors that
+complete keys and mark mistakes. `babregen schema KIND` prints it; the files below
+regen/schemas/ are the committed output."""
+pace = "slow"
+public = ["json_schema", "schema_text"]
+depends_on = ["babregen.spec.FIELDS", "babregen.spec.Field"]
+evaluations = ["tests/test_regen_eval_schema.py"]
+unit_tests = []
+
+[[intent]]
+id = "SCH-1"
+scope = "json_schema"
+invariant = """
+The schema of a record kind has exactly the properties that FIELDS lists for it, at
+every level. Required keys come from the required fields (and are left out when there
+are none), a vocabulary of FIELDS or an advised vocabulary becomes an enum, a required
+text that may not be empty has minLength 1, a map that must hold a key has minProperties
+1, a pair has minItems and maxItems 2, and a table or an item of an array of tables
+forbids every other key. A date has a description and no type. A prose field says in
+its description that line breaks are folded."""
+reason = """
+The editor must agree with the loader. A key that the schema allows and the loader
+rejects, or the other way round, teaches the author to ignore the editor."""
+evaluations = [
+    "test_a_schema_is_derived_for_each_record_kind",
+    "test_the_properties_of_every_level_are_the_fields_of_fields",
+    "test_required_enum_and_length_follow_fields",
+    "test_prose_fields_say_that_line_breaks_are_folded",
+    "test_the_pace_of_a_unit_is_an_enum_of_the_paces",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "SCH-2"
+scope = "json_schema"
+invariant = """
+The schema uses only the keywords that draft-04 and draft-07 share and that editors
+handle alike: $schema (the draft-07 URI), title, description, type, properties, required,
+additionalProperties, items (a single schema), enum, minLength, minItems, maxItems and
+minProperties. It uses no const, format, examples, $comment, if, contains, propertyNames,
+$id, pattern and no key that starts with x-."""
+reason = """
+The language servers differ in the drafts and extensions they know. The common subset
+gives the same marks everywhere."""
+evaluations = ["test_only_the_keywords_of_the_common_subset_are_used"]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "SCH-3"
+scope = "schema_text"
+invariant = """
+The text of a schema is JSON with an indent of 2 and a trailing newline, in the order of
+FIELDS, and the same on every call. The files regen/schemas/<kind>.schema.json are equal
+to it."""
+reason = """
+A committed file that differs from the command is a schema that the loader does not
+read. The test compares them, so a change of FIELDS shows up as a diff of the files."""
+evaluations = [
+    "test_the_schema_text_is_json_with_indent_2_and_a_trailing_newline",
+    "test_the_committed_schemas_are_the_output_of_the_command",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "SCH-4"
+scope = "json_schema"
+invariant = """
+The schemas accept every record of the sample repository and of babregen itself, and
+reject each mistake that the loader rejects by a key, a type or a vocabulary: an unknown
+key, a value of the wrong type, a value outside a vocabulary and a missing required key."""
+reason = """
+A schema that rejects a valid record is noise, and one that accepts a wrong record gives
+no help. Both are measured against the loader, which is the authority."""
+evaluations = [
+    "test_the_schemas_accept_every_record_of_the_sample_repository_and_of_babregen",
+    "test_the_schemas_reject_what_the_loader_rejects",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "SCH-5"
+scope = "the editor files"
+invariant = """
+The editor files of a repository that uses babregen agree with the tool. The .taplo.toml
+maps the three record globs under regen/ to the committed schemas. The problem matcher of
+the task `babregen check` matches the line that Finding.format() prints, with and
+without a line number. Every snippet loads with the strict loader once its placeholders
+are filled, and wraps its prose without a backslash."""
+reason = """
+The files are copied into other repositories. A matcher that misses a finding line, or
+a snippet that the loader rejects, is found there by a user and not by the tests."""
+evaluations = [
+    "test_the_taplo_configuration_maps_the_three_globs",
+    "test_the_problem_matcher_matches_the_finding_line_with_and_without_a_line",
+    "test_every_snippet_loads_with_the_strict_loader_once_filled",
+    "test_taplo_lint_accepts_the_records_when_taplo_is_installed",
+]
+decisions = ["regen-tool-babregen"]
+
+[[consumers]]
+ref = "src/babregen/commands/schema.py"
+kind = "code"
+note = "uses the public names of the unit"
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+note = "uses the public names of the unit"

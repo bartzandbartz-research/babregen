@@ -376,6 +376,10 @@ class Field:
         label: For ``tables``, the key of the item field that names an item in
             messages (``id``, ``ref`` or ``option``).
         unique: Whether the value of this field is unique among the items of its array.
+        advised: A vocabulary that the loader does not enforce (the check reports a value
+            outside it); the JSON Schema lists it as an ``enum``.
+        doc: One sentence that says what the field is; the JSON Schema shows it as the
+            ``description``.
 
     Examples:
         ```{python}
@@ -396,74 +400,248 @@ class Field:
     items: tuple[Field, ...] = ()
     label: str = ""
     unique: bool = False
+    advised: tuple[str, ...] = ()
+    doc: str = ""
 
 
 # The schema, in the order the loaders read it. A key outside a table is an error.
 FIELDS: dict[str, tuple[Field, ...]] = {
     "architecture": (
-        Field("package", "text", required=True),
-        Field("source_dir", "text", required=True, empty=True),
-        Field("allowed", "map", required=True),
+        Field("package", "text", required=True, doc="Name of the top-level package."),
+        Field(
+            "source_dir",
+            "text",
+            required=True,
+            empty=True,
+            doc="Directory, relative to the repository root, that holds the package.",
+        ),
+        Field(
+            "allowed",
+            "map",
+            required=True,
+            doc="For every subpackage or top-level module, the subpackages it may import.",
+        ),
         Field(
             "pace",
             "table",
-            items=tuple(Field(pace, "text", prose=True) for pace in PACES),
+            items=tuple(
+                Field(
+                    pace,
+                    "text",
+                    prose=True,
+                    doc=f"The verification a change at pace {pace} needs.",
+                )
+                for pace in PACES
+            ),
+            doc="For every pace, the verification a change at that pace needs.",
         ),
-        Field("known_cycles", "pairs"),
-        Field("scan_dirs", "texts"),
-        Field("doc_globs", "texts"),
-        Field("conventions", "texts", prose=True),
-        Field("open_choices", "texts", prose=True),
-        Field("decisions", "texts"),
+        Field(
+            "known_cycles",
+            "pairs",
+            doc="Accepted import cycles, each a pair of subpackages.",
+        ),
+        Field(
+            "scan_dirs",
+            "texts",
+            doc="Directories whose Python files count as consumers.",
+        ),
+        Field(
+            "doc_globs",
+            "texts",
+            doc="Glob patterns of documents whose text counts as a consumer.",
+        ),
+        Field(
+            "conventions",
+            "texts",
+            prose=True,
+            doc="Rules every implementation follows.",
+        ),
+        Field(
+            "open_choices",
+            "texts",
+            prose=True,
+            doc="Implementation choices left to the generator.",
+        ),
+        Field(
+            "decisions",
+            "texts",
+            doc="Ids of the decision records behind the architecture itself.",
+        ),
     ),
     "unit": (
-        Field("summary", "text", required=True, prose=True),
-        Field("pace", "text"),
-        Field("public", "texts"),
-        Field("depends_on", "texts"),
-        Field("evaluations", "texts"),
-        Field("unit_tests", "texts"),
+        Field(
+            "summary",
+            "text",
+            required=True,
+            prose=True,
+            doc="One paragraph of purpose.",
+        ),
+        Field(
+            "pace",
+            "text",
+            advised=PACES,
+            doc="How fast the unit changes; the policy is in architecture.toml.",
+        ),
+        Field(
+            "public",
+            "texts",
+            doc="Public names the unit must define (its contract).",
+        ),
+        Field(
+            "depends_on",
+            "texts",
+            doc="Modules of the package the unit may import, as module or module.name.",
+        ),
+        Field(
+            "evaluations",
+            "texts",
+            doc="Repository-relative paths of the durable evaluation files.",
+        ),
+        Field(
+            "unit_tests",
+            "texts",
+            doc="Repository-relative paths of the implementation-coupled tests.",
+        ),
         Field(
             "intent",
             "tables",
             label="id",
+            doc="What must stay true for any implementation, and why.",
             items=(
-                Field("id", "text", required=True, unique=True),
-                Field("scope", "text", required=True, prose=True),
-                Field("invariant", "text", required=True, prose=True),
-                Field("reason", "text", required=True, prose=True),
-                Field("evaluations", "texts"),
-                Field("decisions", "texts"),
+                Field(
+                    "id",
+                    "text",
+                    required=True,
+                    unique=True,
+                    doc="Stable identifier of the item, for example LVL-1.",
+                ),
+                Field(
+                    "scope",
+                    "text",
+                    required=True,
+                    prose=True,
+                    doc="Where the requirement applies.",
+                ),
+                Field(
+                    "invariant",
+                    "text",
+                    required=True,
+                    prose=True,
+                    doc="What must remain true, whatever the implementation.",
+                ),
+                Field(
+                    "reason",
+                    "text",
+                    required=True,
+                    prose=True,
+                    doc="Why the invariant matters.",
+                ),
+                Field(
+                    "evaluations",
+                    "texts",
+                    doc="Test functions in the evaluation files that check the invariant.",
+                ),
+                Field(
+                    "decisions",
+                    "texts",
+                    doc="Ids of the decision records behind the invariant.",
+                ),
             ),
         ),
         Field(
             "consumers",
             "tables",
             label="ref",
+            doc="Something that depends on the unit and would notice its deletion.",
             items=(
-                Field("ref", "text", required=True),
-                Field("kind", "text", required=True, choices=CONSUMER_KINDS),
-                Field("note", "text", prose=True),
+                Field(
+                    "ref",
+                    "text",
+                    required=True,
+                    doc="A repository-relative path, or free text for an external consumer.",
+                ),
+                Field(
+                    "kind",
+                    "text",
+                    required=True,
+                    choices=CONSUMER_KINDS,
+                    doc="code, test or doc (a file here) or external.",
+                ),
+                Field("note", "text", prose=True, doc="What the consumer relies on."),
             ),
         ),
     ),
     "decision": (
-        Field("title", "text", required=True, prose=True),
-        Field("date", "date", required=True),
-        Field("status", "text", choices=DECISION_STATUSES, default="active"),
-        Field("driver", "text", required=True, prose=True),
-        Field("decision", "text", required=True, prose=True),
-        Field("approved_by", "text", required=True),
-        Field("evidence", "texts"),
-        Field("assumes", "texts", prose=True),
-        Field("review_after", "date"),
+        Field(
+            "title",
+            "text",
+            required=True,
+            prose=True,
+            doc="What was decided, in one line.",
+        ),
+        Field("date", "date", required=True, doc="When the decision was taken."),
+        Field(
+            "status",
+            "text",
+            choices=DECISION_STATUSES,
+            default="active",
+            doc="active (default), superseded or expired.",
+        ),
+        Field(
+            "driver",
+            "text",
+            required=True,
+            prose=True,
+            doc="What forced the decision: an incident, a requirement, a measurement.",
+        ),
+        Field(
+            "decision",
+            "text",
+            required=True,
+            prose=True,
+            doc="What was decided, and what it protects.",
+        ),
+        Field(
+            "approved_by",
+            "text",
+            required=True,
+            doc="Who stands behind the decision.",
+        ),
+        Field(
+            "evidence",
+            "texts",
+            doc="References: file:<path>, commit:<sha>, KB:<entry> or url:<url>.",
+        ),
+        Field(
+            "assumes",
+            "texts",
+            prose=True,
+            doc="Conditions the decision rests on.",
+        ),
+        Field(
+            "review_after",
+            "date",
+            doc="Date after which the check reports the record as due for review.",
+        ),
         Field(
             "alternatives",
             "tables",
             label="option",
+            doc="Rejected options, kept because negative knowledge is fragile.",
             items=(
-                Field("option", "text", required=True, prose=True),
-                Field("rejected_because", "text", prose=True),
+                Field(
+                    "option",
+                    "text",
+                    required=True,
+                    prose=True,
+                    doc="What was considered.",
+                ),
+                Field(
+                    "rejected_because",
+                    "text",
+                    prose=True,
+                    doc="Why it lost.",
+                ),
             ),
         ),
     ),

@@ -1,0 +1,37 @@
+# commands.add_command { #babregen.commands.add_command }
+
+```python
+commands.add_command(sub, name, handler, *, needs_spec=True, **kwargs)
+```
+
+Add one command to the sub-parsers and return its parser.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                                                                     | Description                                                                                                                                                          | Default    |
+|------------|--------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| sub        | [argparse](`argparse`).[_SubParsersAction](`argparse._SubParsersAction`) | The object that ``ArgumentParser.add_subparsers`` returned.                                                                                                          | _required_ |
+| name       | [str](`str`)                                                             | The command name.                                                                                                                                                    | _required_ |
+| handler    | [Handler](`babregen.commands.Handler`)                                   | What runs the command; it gets the arguments and the records.                                                                                                        | _required_ |
+| needs_spec | [bool](`bool`)                                                           | Whether the records of ``regen/`` must be loaded first. A command that sets this to False runs without a ``regen/`` tree, and its handler gets None for the records. | `True`     |
+| **kwargs   | [object](`object`)                                                       | Passed to ``add_parser`` (``help``, ``description``).                                                                                                                | `{}`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                               | Description                                                                  |
+|--------|--------------------------------------------------------------------|------------------------------------------------------------------------------|
+|        | [argparse](`argparse`).[ArgumentParser](`argparse.ArgumentParser`) | argparse.ArgumentParser: The parser of the command, to add its arguments to. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import argparse
+
+from babregen.commands import add_command
+
+parser = argparse.ArgumentParser()
+sub = parser.add_subparsers(dest="command")
+add_command(sub, "hello", lambda args, spec: 0, needs_spec=False, help="say hello")
+args = parser.parse_args(["hello"])
+print(args.command, args.needs_spec)
+```

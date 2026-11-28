@@ -270,13 +270,13 @@ def test_measures_has_no_options_and_reads_files_only(repo, capsys, option):
     assert "unrecognized arguments" in capsys.readouterr().err
 
 
-def test_help_lists_exactly_the_nine_commands(capsys):
+def test_help_lists_the_nine_commands_first_and_no_removed_one(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--help"])
     assert exc.value.code == 0
     text = capsys.readouterr().out
     commands = text[text.index("{") + 1 : text.index("}")].split(",")
-    assert commands == [
+    assert commands[:9] == [
         "check",
         "deletion-test",
         "context",
@@ -523,7 +523,9 @@ def subparsers(parser):
 
 def test_every_subcommand_parses_the_options_the_command_line_reads():
     parser = build_parser()
-    assert set(subparsers(parser)) == SUBCOMMANDS
+    assert SUBCOMMANDS <= set(
+        subparsers(parser)
+    )  # commands of babregen.commands come on top
     for argv, expected in PARSED:
         args = parser.parse_args(argv)
         for dest, value in expected.items():
