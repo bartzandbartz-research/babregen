@@ -18,7 +18,7 @@ make ship VERSION=0.0.1         # tag -> GitLab -> PyPI -> docs
   `QUARTO_VERSION` pin in the Makefile).
 * An ssh key for `bartz@advm1.gm.fh-koeln.de` (documentation host,
   `~bartz/babregen/`).
-* A PyPI token. For **0.0.1 only**, export a short-lived account-scoped token for
+* A PyPI token. For 0.0.1 only, export a short-lived account-scoped token for
   one shell: `export TWINE_PASSWORD=pypi-...` (never write it to disk or a
   repository; Secret Detection is active). After 0.0.1 exists on PyPI, mint a
   project-scoped token, put it in `~/.pypirc` (chmod 600) under `[babregen]`,

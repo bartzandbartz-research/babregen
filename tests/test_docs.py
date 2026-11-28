@@ -13,6 +13,7 @@ gives the output that the page shows.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -184,11 +185,47 @@ def test_the_first_example_of_the_quickstart_gives_the_output_it_shows(tmp_path:
     (root / "docs/guide.qmd").write_text(
         "# Guide\n\nUse `samplepkg.core.calc` to add numbers.\n", encoding="utf-8"
     )
-    fixed = next(b for b in blocks if b.startswith("regen check: 1 units, 0 errors"))
+    fixed = next(b for b in blocks if b.endswith("0 warnings\nexit 0\n"))
     done = run(root, "check")
     assert done.stdout + f"exit {done.returncode}\n" == fixed
     verdict = run(root, "deletion-test", "samplepkg.core.calc")
     assert verdict.returncode == 0 and "Verdict: regenerable" in verdict.stdout
+
+
+def test_the_first_records_of_the_quickstart_give_the_output_they_show(tmp_path: Path):
+    page = text("QUICKSTART.md")
+    section = page[page.index("## 2. Write the first records") : page.index("\n## 3. ")]
+    script = "set -e\n" + "\n".join(
+        re.findall(r"```bash\n(.*?)```", section, re.DOTALL)
+    )
+    shim = tmp_path / "bin"
+    shim.mkdir()
+    (shim / "babregen").write_text(
+        f'#!/bin/sh\nexec "{sys.executable}" -m babregen "$@"\n'
+    )
+    (shim / "babregen").chmod(0o755)
+    env = {**os.environ, "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}"}
+    done = subprocess.run(
+        ["bash", "-c", script],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    shown = [
+        body
+        for language, body in re.findall(
+            r"^```(\w*)\n(.*?)^```$", section, re.DOTALL | re.MULTILINE
+        )
+        if not language
+    ]
+    assert len(shown) == 3
+    actual = (done.stdout + done.stderr).splitlines()
+    for line in "".join(shown).splitlines():
+        assert line in actual, line
+    assert actual[-1] == "regen check: 1 units, 0 errors, 0 warnings"
 
 
 def test_the_commands_page_documents_every_command_with_an_example():

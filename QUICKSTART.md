@@ -1,7 +1,8 @@
 # Quickstart
 
 This page takes a first-time user from an empty directory to a passing check in about
-ten minutes. It uses the sample repository that ships with babregen, plants three
+ten minutes. First it writes the records of a tiny project with the commands that write
+records. Then it uses the sample repository that ships with babregen, plants three
 typical faults into it, and resolves them on the command line.
 
 ## 1. Install
@@ -9,15 +10,124 @@ typical faults into it, and resolves them on the command line.
 babregen needs Python 3.13 or later and has no dependencies:
 
 ```bash
-uv venv --python 3.13 ~/babregen-venv
-source ~/babregen-venv/bin/activate
-uv pip install babregen
+pip install babregen
 babregen --version
 ```
 
-Inside an existing project, `uv add --dev babregen` does the same.
+Inside an existing project, `uv add --dev babregen` does the same, and `uv run babregen`
+starts it.
 
-## 2. Build the example repository
+## 2. Write the first records
+
+The project `acme` has one module, `acme.util`, and one evaluation of it: a test that
+judges any implementation of the module through its public names and carries the marker
+`pytest.mark.regen`. These commands create the project:
+
+```bash
+mkdir acme && cd acme
+mkdir -p src/acme tests regen
+cat > src/acme/__init__.py <<'EOF'
+"""Acme."""
+EOF
+cat > src/acme/util.py <<'EOF'
+"""Small helpers for amounts."""
+
+
+def clamp(value: int, low: int, high: int) -> int:
+    """Limit value to the range from low to high."""
+    return max(low, min(value, high))
+EOF
+cat > tests/test_regen_eval_util.py <<'EOF'
+import pytest
+
+from acme.util import clamp
+
+pytestmark = pytest.mark.regen
+
+
+def test_clamp_limits_the_value():
+    assert clamp(15, 0, 10) == 10
+EOF
+```
+
+The architecture record is the one file that you write by hand. It names the package, the
+directory that holds it, which subpackage or module may import which, and what a change at
+each pace needs. `babregen example architecture` prints a complete, commented model, and
+`babregen explain ID` explains a check ID. Prose in a record is wrapped over several lines and
+needs no backslash.
+
+```bash
+cat > regen/architecture.toml <<'EOF'
+package = "acme"
+source_dir = "src"
+
+[allowed]
+"__init__" = []
+util = []
+
+[pace]
+fast = "ordinary tests and a clean babregen check"
+EOF
+babregen check
+```
+
+```
+regen check: 0 units, 0 errors, 0 warnings
+```
+
+Nothing is recorded yet. `new-unit` drafts the record of a module from the tree: the
+summary from its docstring, the public names, the imports and the files that use it. The
+draft fails the check until the first intent item is written, so it never passes
+unreviewed. Name the evaluation file in the record: edit `regen/units/util.toml` and change
+`evaluations = []` to `evaluations = ["tests/test_regen_eval_util.py"]`, or let `sed` do it:
+
+```bash
+babregen new-unit util --pace fast
+sed 's|^evaluations = \[\].*|evaluations = ["tests/test_regen_eval_util.py"]|' regen/units/util.toml > util.tmp
+mv util.tmp regen/units/util.toml
+```
+
+```
+wrote regen/units/util.toml
+regen/units/util.toml:5: error INTENT01 declares no intent item (a unit without intent cannot be regenerated)
+next: write the intent items and evaluations, then run babregen check
+```
+
+An intent item says what must stay true for any implementation, and why. A decision record
+says why the module is the way it is. Both commands take the prose as options, check every
+name before they write, and create or append without touching existing text:
+
+```bash
+babregen new-decision why-clamp --title "Values are clamped in one place" \
+    --driver "Three modules had their own copy of the range check." \
+    --decision "acme.util.clamp is the only place that limits a value." \
+    --approved-by maintainer
+babregen add-intent util --scope clamp --invariant "clamp(v, lo, hi) lies between lo and hi" \
+    --reason "Callers use the result as an index." \
+    --evaluation test_clamp_limits_the_value --decision why-clamp
+babregen check
+```
+
+```
+wrote regen/decisions/why-clamp.toml
+regen/decisions/why-clamp.toml:1: warning COMPACT06 no intent item references this decision
+next: cite it from an intent item (babregen add-intent UNIT --decision why-clamp) or from `decisions` of architecture.toml, then run babregen check
+wrote regen/units/util.toml
+next: run babregen check
+regen check: 1 units, 0 errors, 0 warnings
+```
+
+The warning after `new-decision` went away when the intent item cited the decision. A wrong
+name is refused with the likely one: `--evaluation test_clamp_limit_the_value` ends with
+`a similar name exists: 'test_clamp_limits_the_value'` and writes nothing. The unit is
+regenerable: `babregen deletion-test util` says so, and `babregen context util` prints the
+bundle that a model would receive to write it again. Leave the directory before the next step:
+
+```bash
+cd ..
+```
+
+## 3. Build the sample repository
 
 The sample repository is one package, `samplepkg`, with the subpackages `core` and
 `app`, one regenerable unit `samplepkg.core.calc`, one decision and one evaluation
@@ -61,7 +171,7 @@ regen check: 1 units, 3 errors, 1 warnings
 The exit code is 1: the check fails. `--root DIR` selects the repository; without it
 babregen searches upwards from the current directory for `regen/architecture.toml`.
 
-## 3. Find and fix each fault
+## 4. Find and fix each fault
 
 COMPILE02 points at `src/samplepkg/core/bad.py` and COMPILE04 at `regen/architecture.toml`. The architecture file allows
 `core` no imports inside the package, and the import also closes a cycle with `app`,
@@ -101,7 +211,7 @@ printf '# Guide\n\nUse `samplepkg.core.calc` to add numbers.\n' > /tmp/babregen-
 
 `check --strict` makes warnings fail the check too.
 
-## 4. Watch the check pass
+## 5. Watch the check pass
 
 ```bash
 babregen --root /tmp/babregen-demo check; echo "exit $?"
@@ -112,19 +222,19 @@ regen check: 1 units, 0 errors, 0 warnings
 exit 0
 ```
 
-## 5. Deletion test: is the unit regenerable?
+## 6. Deletion test: is the unit regenerable?
 
 ```bash
 babregen --root /tmp/babregen-demo deletion-test samplepkg.core.calc
 ```
 
-Before step 3 the verdict read "NOT regenerable yet" with one gap, the undeclared script.
+Before step 4 the verdict read "NOT regenerable yet" with one gap, the undeclared script.
 Now it reads "regenerable", and the blast radius lists four dependents, all declared: the
 application module, the documentation page, the evaluation file and the script. The
 command `babregen context samplepkg.core.calc` prints the bundle a model would receive to
 write the unit again, without the implementation.
 
-## 6. Mutate
+## 7. Mutate
 
 `mutate` records the commit that it ran on, so the repository must be under git. Commit
 the example, then run the analysis:
@@ -151,17 +261,23 @@ The job takes about a second on the sample. Both survivors sit in the private fu
 
 ## Where to go next
 
-`babregen compact` lists compaction candidates (the stale consumer of step 3 showed up
-there before the fix), `babregen measures` shows pace, intent coverage and specification
-size per unit, slow units first,
-`babregen new-unit` drafts a record for a module without one, `babregen add-intent` and
-`babregen new-decision` write an intent item and a decision record from the text you give
-them, `babregen explain ID` and `babregen example KIND` teach the format, `babregen score`
-judges a candidate module, and `babregen local` regenerates a unit with a model that LM Studio
-serves on this machine. `local` starts from a clean working tree, needs the options
-`--model-sha256`, `--context-length` and `--protocol` (an active decision record), and
-archives the run under `regen/runs/`; every archived candidate can be scored again with
-`babregen score` (see the page on scoring and regeneration).
+* `babregen compact` lists compaction candidates (the stale consumer of step 4 showed up
+  there before the fix), and `babregen measures` shows pace, intent coverage and specification
+  size per unit, slow units first.
+* `babregen check --format json` prints the findings as one JSON document for CI, with the
+  suggestion of a similar name as a field of its own.
+* An editor that reads a JSON Schema completes the keys of a record and marks a wrong one while
+  you type: [Editor support](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/editor.html).
+* `babregen score` judges a candidate module, and `babregen local` regenerates a unit with a
+  model that LM Studio serves on this machine. `local` starts from a clean working tree,
+  needs the options `--model-sha256`, `--context-length` and `--protocol` (an active decision
+  record), and archives the run under `regen/runs/`; every archived candidate can be scored
+  again with `babregen score` (see the page on scoring and regeneration).
+* The project `mathregen` in the repository
+  [babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples) is a
+  complete example to clone and run.
+* Records written for spotregen 0.15 are converted once:
+  [Coming from spotregen](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/spotregen.html).
 
-The schema of the TOML files, the check IDs and the tutorials are in the
-documentation at <https://advm1.gm.fh-koeln.de/~bartz/babregen/>.
+Every command, the schema, the check IDs and the tutorials are in the documentation at
+<https://advm1.gm.fh-koeln.de/~bartz/babregen/>.

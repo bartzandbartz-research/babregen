@@ -1,45 +1,61 @@
 # babregen
 
-Tooling for **Regenerative Software** in the sense of Chad Fowler: code is
-disposable, the knowledge around it is the asset. A module is safely replaceable
-when it can be deleted and rebuilt from knowledge that lives outside its
-implementation. `babregen` reads that knowledge from a tracked `regen/` tree and
-checks it against the source tree.
+babregen checks the knowledge about a Python package, kept as TOML records in a tracked
+`regen/` tree, against the source tree, and regenerates a module from that knowledge. It is
+the successor of spotregen: version 0.0.1 starts from spotregen 0.15.0, and spotregen gets
+no further release.
+
+The idea is Chad Fowler's Regenerative Software: code is disposable, the knowledge around it
+is the asset. A module is safely replaceable when it can be deleted and rebuilt from
+knowledge that lives outside its implementation.
 
 * Standard library only: zero runtime dependencies, Python 3.13 or later.
 * It never imports the modules it describes; it reads the source with `ast`.
-* A deterministic static check (`babregen check`) for `make guard`, plus reports
-  (`deletion-test`, `context`, `compact`), writers that create or append a record without
-  rewriting it (`new-unit`, `new-decision`, `add-intent`, `add-consumer`), `explain` and
-  `example` that teach the format, three measures (`measures` for the
-  pace, the intent coverage and the specification size of every unit, `mutate` for the
-  mutation score of one unit), `score` to judge a candidate module by the acceptance rule
-  `accept/1`, and one non-deterministic driver (`local`) that regenerates a unit with a
-  local model from a clean working tree and archives the run under `regen/runs/`.
-
-## The seven primitives
-
-The tool presents Fowler's seven primitives. Each has a record artefact, a family of check
-IDs named after it, and a command that a reader can run. A test reads the IDs from the
-table of checks, so this table cannot go stale.
-
-| primitive | record artefact | IDs | command |
-|:--|:--|:--|:--|
-| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `context` (section Intent) |
-| compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
-| evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
-| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `context` (section Provenance), `check` |
-| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `measures` (column pace), `context` (the policy of the pace) |
-| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `local` |
-| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `compact` |
+* A deterministic static check, `babregen check`, for CI and `make guard`, with text or
+  JSON output.
+* Commands that write records without rewriting them, `explain` and `example` that teach
+  the format, reports, measures, a judge for a candidate module and one driver for a local
+  model.
 
 ## Install
+
+```bash
+pip install babregen
+```
+
+or, as a development dependency of a project:
 
 ```bash
 uv add --dev babregen
 ```
 
-## Use
+`babregen --version` prints the version; `python -m babregen` works as well.
+
+## The first records in ten minutes
+
+In a project with `src/acme/util.py` and an evaluation in `tests/test_regen_eval_util.py`,
+write the architecture record once (`babregen example architecture` prints a model), then let
+the commands write the rest:
+
+```bash
+babregen new-unit util --pace fast
+babregen new-decision why-clamp --title "Values are clamped in one place" \
+    --driver "Three modules had their own copy of the range check." \
+    --decision "acme.util.clamp is the only place that limits a value." \
+    --approved-by maintainer
+babregen add-intent util --scope clamp --invariant "clamp(v, lo, hi) lies between lo and hi" \
+    --reason "Callers use the result as an index." \
+    --evaluation test_clamp_limits_the_value --decision why-clamp
+babregen check
+```
+
+A finding names the file, the line and, when one exists, the name you probably meant, and
+`babregen explain ID` says what an ID means. Prose in a record is wrapped over several lines
+and needs no backslash. The complete walk-through, with a project that you build and a
+sample repository that you break and repair, is the
+[Quickstart](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/QUICKSTART.md).
+
+## Commands
 
 ```bash
 babregen check [--strict] [--format json]  # the static check: exit 1 on errors
@@ -61,8 +77,7 @@ babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol I
 ```
 
 `--root DIR` selects the repository (default: search upwards for
-`regen/architecture.toml`); `python -m babregen` works as well. A repository
-carries:
+`regen/architecture.toml`). A repository carries:
 
 * `regen/architecture.toml`: the compilation target (allowed imports, accepted
   cycles, pace policy, conventions, scan directories).
@@ -71,17 +86,41 @@ carries:
 * `regen/decisions/<id>.toml`: provenance records.
 
 A command that writes a record only creates a file or appends one complete block; it never
-rewrites existing text, checks the result with the strict loader first, prompts for nothing and
-has `--dry-run`. Every command, with one example each, is on the page
-[docs/commands.qmd](docs/commands.qmd).
+rewrites existing text, checks the result with the strict loader first, prompts for nothing
+and has `--dry-run`. The loaders are strict: a key outside the schema stops the tool with
+exit code 2.
 
-The loaders are strict: a key outside the schema stops the tool with exit code 2.
-The schema, the prose folding and the stability contract are described in
-[docs/schema.qmd](docs/schema.qmd#sec-stability).
+## The seven primitives
 
-The schema, the check IDs and the tutorials are in the documentation,
-<https://advm1.gm.fh-koeln.de/~bartz/babregen/>. A minimal repository for trying
-it out is built by `babregen.make_sample_repo`.
+The tool presents Fowler's seven primitives. Each has a record artefact, a family of check
+IDs named after it, and a command that a reader can run. A test reads the IDs from the
+table of checks, so this table cannot go stale.
+
+| primitive | record artefact | IDs | command |
+|:--|:--|:--|:--|
+| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `context` (section Intent) |
+| compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
+| evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
+| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `context` (section Provenance), `check` |
+| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `measures` (column pace), `context` (the policy of the pace) |
+| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `local` |
+| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `compact` |
+
+## Documentation and links
+
+* Documentation: <https://advm1.gm.fh-koeln.de/~bartz/babregen/>, with
+  [every command](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/commands.html), the
+  [schema, the check IDs and the stability contract](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/schema.html#sec-stability),
+  [editor support](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/editor.html) and the
+  tutorials.
+* Records written for spotregen 0.15:
+  [Coming from spotregen](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/spotregen.html).
+* Example project, `mathregen`, to clone and run:
+  <https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples>.
+* Design: [ADR 0001](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md);
+  for what it carries over, the
+  [ADRs of spotregen 0.15.0](https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/tree/v0.15.0/docs/adr).
+* Source and issues: <https://gitlab.git.nrw/thomas.bartz-beielstein/babregen>.
 
 ## Develop
 
@@ -90,11 +129,8 @@ make sync && make test-fast     # environment and fast tests
 make verify                     # guard + lint + test + doc, the pre-release verification
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [RELEASING.md](RELEASING.md). The design
-is recorded in [ADR 0001](docs/adr/0001-babregen-package.md) and, for what it
-carries over, in the ADRs of spotregen 0.15.0
-(<https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/tree/v0.15.0/docs/adr>); [QUICKSTART.md](QUICKSTART.md) walks
-through an example on the sample repository.
+See [CONTRIBUTING.md](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/CONTRIBUTING.md)
+and [RELEASING.md](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/RELEASING.md).
 
 ## License
 
