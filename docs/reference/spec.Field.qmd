@@ -1,0 +1,46 @@
+# spec.Field { #babregen.spec.Field }
+
+```python
+spec.Field(
+    key,
+    kind,
+    required=False,
+    prose=False,
+    choices=(),
+    default=None,
+    empty=False,
+    items=(),
+    label='',
+    unique=False,
+)
+```
+
+One field of a record kind: the unit of the schema of ``regen/``.
+
+`FIELDS` lists the fields of the three record kinds. The loaders, the error messages
+and the documentation all read this one description; no other list of keys, types,
+required keys or vocabularies exists.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name     | Type                                                    | Description                                                                                                                                                                                                                                                                                                                                                   |
+|----------|---------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| key      | [str](`str`)                                            | The TOML key.                                                                                                                                                                                                                                                                                                                                                 |
+| kind     | [str](`str`)                                            | What the value is. ``text`` is a string, ``texts`` an array of strings, ``pairs`` an array of two-string arrays (loaded sorted), ``date`` a TOML date or an ISO date string, ``table`` a table whose keys are the `items`, ``tables`` an array of tables whose fields are the `items`, and ``map`` a table with free keys whose values are arrays of strings. |
+| required | [bool](`bool`)                                          | Whether the key must be present. A required ``text`` must also be non-empty unless `empty` is set; a required ``map`` must hold a key.                                                                                                                                                                                                                        |
+| prose    | [bool](`bool`)                                          | Whether a text (or each text of ``texts``) is a prose field.                                                                                                                                                                                                                                                                                                  |
+| choices  | [tuple](`tuple`)\[[str](`str`), ...\]                   | The vocabulary of a ``text``; empty when any string is allowed.                                                                                                                                                                                                                                                                                               |
+| default  | [str](`str`) \| None                                    | The value of an absent ``text`` that has a vocabulary.                                                                                                                                                                                                                                                                                                        |
+| empty    | [bool](`bool`)                                          | Whether a required ``text`` may be the empty string.                                                                                                                                                                                                                                                                                                          |
+| items    | [tuple](`tuple`)\[[Field](`babregen.spec.Field`), ...\] | The fields of a ``table`` or of each item of ``tables``.                                                                                                                                                                                                                                                                                                      |
+| label    | [str](`str`)                                            | For ``tables``, the key of the item field that names an item in messages (``id``, ``ref`` or ``option``).                                                                                                                                                                                                                                                     |
+| unique   | [bool](`bool`)                                          | Whether the value of this field is unique among the items of its array.                                                                                                                                                                                                                                                                                       |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.spec import FIELDS
+
+status = next(f for f in FIELDS["decision"] if f.key == "status")
+print(status.kind, status.choices, status.default)
+```

@@ -1,0 +1,205 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The reader of the records under regen/: it loads architecture, units and decisions into \
+frozen dataclasses and rejects everything outside the schema with a SpecError that names \
+the file, the key and its line. The schema is one declarative table, FIELDS, and the \
+loaders are derived from it."""
+pace = "slow"
+public = [
+    "Alternative",
+    "Architecture",
+    "CONSUMER_KINDS",
+    "Consumer",
+    "DECISION_STATUSES",
+    "Decision",
+    "FIELDS",
+    "Field",
+    "IntentItem",
+    "PACES",
+    "RegenSpec",
+    "SpecError",
+    "Unit",
+    "find_repo_root",
+    "load_architecture",
+    "load_decision",
+    "load_spec",
+    "load_unit",
+    "locate",
+    "module_path",
+    "resolve_unit",
+    "toml_string",
+]
+depends_on = []
+evaluations = ["tests/test_regen_eval_spec.py"]
+unit_tests = ["tests/test_spec.py", "tests/test_locate.py"]
+
+[[intent]]
+id = "SPC-1"
+scope = "FIELDS, load_architecture, load_unit, load_decision"
+invariant = """
+The schema of the three record kinds is one table, FIELDS: for each kind (architecture, \
+unit, decision) and for each table inside it, the fields with their key, kind, whether \
+they are required, whether they are prose, their vocabulary and the fields of their \
+items. The loaders accept exactly the keys of this table at every level, and take the \
+types, the required keys and the vocabularies from it; no second list of keys or rules \
+exists. A key outside the table is an error that names file, key and line."""
+reason = """
+The loader, the JSON Schema, the documentation and the editor support all describe the \
+same records. With one table they cannot disagree, and a change of the schema is one \
+change that the stability contract can pin."""
+evaluations = [
+    "test_fields_describes_the_three_record_kinds",
+    "test_the_records_of_the_sample_repository_use_only_keys_of_fields",
+    "test_a_key_outside_fields_is_an_unknown_key_at_every_level",
+    "test_a_required_field_that_is_missing_is_an_error",
+    "test_a_value_outside_a_vocabulary_is_an_error",
+    "test_the_vocabularies_of_fields_are_the_vocabularies_of_the_loaders",
+]
+decisions = ["regen-tool-babregen"]
+
+[[consumers]]
+ref = "docs/schema.qmd"
+kind = "doc"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "src/babregen/__init__.py"
+kind = "code"
+note = "uses Alternative, Architecture, Consumer, Decision, IntentItem, RegenSpec, Unit, find_repo_root, resolve_unit"
+
+[[consumers]]
+ref = "src/babregen/checks.py"
+kind = "code"
+note = "uses Decision, PACES, RegenSpec, Unit, locate"
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "uses PACES, RegenSpec, find_repo_root, resolve_unit"
+
+[[consumers]]
+ref = "src/babregen/compact.py"
+kind = "code"
+note = "uses RegenSpec"
+
+[[consumers]]
+ref = "src/babregen/context.py"
+kind = "code"
+note = "uses Decision, PACES, RegenSpec, module_path, resolve_unit"
+
+[[consumers]]
+ref = "src/babregen/drivers/local.py"
+kind = "code"
+note = "uses RegenSpec, Unit"
+
+[[consumers]]
+ref = "src/babregen/judge.py"
+kind = "code"
+note = "uses RegenSpec, Unit, resolve_unit, toml_string"
+
+[[consumers]]
+ref = "src/babregen/measures.py"
+kind = "code"
+note = "uses PACES, RegenSpec, Unit, resolve_unit"
+
+[[consumers]]
+ref = "src/babregen/mutation.py"
+kind = "code"
+note = "uses RegenSpec, Unit, resolve_unit, toml_string"
+
+[[consumers]]
+ref = "src/babregen/reports.py"
+kind = "code"
+note = "uses RegenSpec, resolve_unit"
+
+[[consumers]]
+ref = "src/babregen/scaffold.py"
+kind = "code"
+note = "uses PACES, RegenSpec, module_path, toml_string"
+
+[[consumers]]
+ref = "src/babregen/scan.py"
+kind = "code"
+note = "uses RegenSpec, Unit"
+
+[[consumers]]
+ref = "tests/test_checks.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_cli.py"
+kind = "test"
+note = "uses PACES"
+
+[[consumers]]
+ref = "tests/test_context.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_judge.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_local.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_measures.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_mutation.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_regen_eval_checks.py"
+kind = "test"
+note = "uses locate"
+
+[[consumers]]
+ref = "tests/test_regen_eval_context.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_regen_eval_judge.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_regen_eval_measures.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_regen_eval_reports.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_regen_eval_scan.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_reports.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_scaffold.py"
+kind = "test"
+note = "reads the records through the spec contract"
+
+[[consumers]]
+ref = "tests/test_scan.py"
+kind = "test"
+note = "reads the records through the spec contract"

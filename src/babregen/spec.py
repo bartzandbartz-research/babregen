@@ -11,7 +11,9 @@ into frozen dataclasses and rejects anything outside the schema with `SpecError`
 missing field, a value of the wrong type, a value outside its vocabulary and every key
 the schema does not list, at any level, with the file, the key and its line. The name
 of a unit is the package plus the stem of its record, and the path of its module follows
-from the name, so neither is a key. It imports nothing from the rest of the package and
+from the name, so neither is a key. The schema is one table, `FIELDS`: for each record
+kind the `Field` descriptions that the loaders read; it is part of the stability contract.
+It imports nothing from the rest of the package and
 never imports the modules the spec describes.
 """
 
@@ -25,11 +27,13 @@ from datetime import date, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 __all__ = [
+    "FIELDS",
     "PACES",
     "Alternative",
     "Architecture",
     "Consumer",
     "Decision",
+    "Field",
     "IntentItem",
     "RegenSpec",
     "SpecError",
@@ -46,53 +50,6 @@ __all__ = [
 PACES = ("fast", "medium", "slow")
 CONSUMER_KINDS = ("code", "test", "doc", "external")
 DECISION_STATUSES = ("active", "superseded", "expired")
-
-# The complete schema (spotregen ADR 0003, section 2.8): a key outside these sets is an error.
-_ARCHITECTURE_KEYS = frozenset(
-    {
-        "package",
-        "source_dir",
-        "allowed",
-        "pace",
-        "known_cycles",
-        "scan_dirs",
-        "doc_globs",
-        "conventions",
-        "open_choices",
-        "decisions",
-    }
-)
-_UNIT_KEYS = frozenset(
-    {
-        "summary",
-        "pace",
-        "public",
-        "depends_on",
-        "evaluations",
-        "unit_tests",
-        "intent",
-        "consumers",
-    }
-)
-_INTENT_KEYS = frozenset(
-    {"id", "scope", "invariant", "reason", "evaluations", "decisions"}
-)
-_CONSUMER_KEYS = frozenset({"ref", "kind", "note"})
-_DECISION_KEYS = frozenset(
-    {
-        "title",
-        "driver",
-        "decision",
-        "approved_by",
-        "date",
-        "status",
-        "evidence",
-        "assumes",
-        "review_after",
-        "alternatives",
-    }
-)
-_ALTERNATIVE_KEYS = frozenset({"option", "rejected_because"})
 
 
 class SpecError(ValueError):
@@ -394,6 +351,127 @@ class RegenSpec:
     decisions: dict[str, Decision] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class Field:
+    """One field of a record kind: the unit of the schema of ``regen/``.
+
+    `FIELDS` lists the fields of the three record kinds. The loaders, the error messages
+    and the documentation all read this one description; no other list of keys, types,
+    required keys or vocabularies exists.
+
+    Attributes:
+        key: The TOML key.
+        kind: What the value is. ``text`` is a string, ``texts`` an array of strings,
+            ``pairs`` an array of two-string arrays (loaded sorted), ``date`` a TOML date
+            or an ISO date string, ``table`` a table whose keys are the `items`, ``tables``
+            an array of tables whose fields are the `items`, and ``map`` a table with
+            free keys whose values are arrays of strings.
+        required: Whether the key must be present. A required ``text`` must also be
+            non-empty unless `empty` is set; a required ``map`` must hold a key.
+        prose: Whether a text (or each text of ``texts``) is a prose field.
+        choices: The vocabulary of a ``text``; empty when any string is allowed.
+        default: The value of an absent ``text`` that has a vocabulary.
+        empty: Whether a required ``text`` may be the empty string.
+        items: The fields of a ``table`` or of each item of ``tables``.
+        label: For ``tables``, the key of the item field that names an item in
+            messages (``id``, ``ref`` or ``option``).
+        unique: Whether the value of this field is unique among the items of its array.
+
+    Examples:
+        ```{python}
+        from babregen.spec import FIELDS
+
+        status = next(f for f in FIELDS["decision"] if f.key == "status")
+        print(status.kind, status.choices, status.default)
+        ```
+    """
+
+    key: str
+    kind: str
+    required: bool = False
+    prose: bool = False
+    choices: tuple[str, ...] = ()
+    default: str | None = None
+    empty: bool = False
+    items: tuple[Field, ...] = ()
+    label: str = ""
+    unique: bool = False
+
+
+# The schema, in the order the loaders read it. A key outside a table is an error.
+FIELDS: dict[str, tuple[Field, ...]] = {
+    "architecture": (
+        Field("package", "text", required=True),
+        Field("source_dir", "text", required=True, empty=True),
+        Field("allowed", "map", required=True),
+        Field("pace", "table", items=tuple(Field(pace, "text") for pace in PACES)),
+        Field("known_cycles", "pairs"),
+        Field("scan_dirs", "texts"),
+        Field("doc_globs", "texts"),
+        Field("conventions", "texts"),
+        Field("open_choices", "texts"),
+        Field("decisions", "texts"),
+    ),
+    "unit": (
+        Field("summary", "text", required=True),
+        Field("pace", "text"),
+        Field("public", "texts"),
+        Field("depends_on", "texts"),
+        Field("evaluations", "texts"),
+        Field("unit_tests", "texts"),
+        Field(
+            "intent",
+            "tables",
+            label="id",
+            items=(
+                Field("id", "text", required=True, unique=True),
+                Field("scope", "text", required=True),
+                Field("invariant", "text", required=True),
+                Field("reason", "text", required=True),
+                Field("evaluations", "texts"),
+                Field("decisions", "texts"),
+            ),
+        ),
+        Field(
+            "consumers",
+            "tables",
+            label="ref",
+            items=(
+                Field("ref", "text", required=True),
+                Field("kind", "text", required=True, choices=CONSUMER_KINDS),
+                Field("note", "text"),
+            ),
+        ),
+    ),
+    "decision": (
+        Field("title", "text", required=True),
+        Field("date", "date", required=True),
+        Field("status", "text", choices=DECISION_STATUSES, default="active"),
+        Field("driver", "text", required=True),
+        Field("decision", "text", required=True),
+        Field("approved_by", "text", required=True),
+        Field("evidence", "texts"),
+        Field("assumes", "texts"),
+        Field("review_after", "date"),
+        Field(
+            "alternatives",
+            "tables",
+            label="option",
+            items=(
+                Field("option", "text", required=True),
+                Field("rejected_because", "text"),
+            ),
+        ),
+    ),
+}
+
+_WHERE = {
+    "architecture": "the architecture",
+    "unit": "a unit record",
+    "decision": "a decision record",
+}
+
+
 _KINDS = {
     str: "a string",
     dict: "a table",
@@ -498,7 +576,7 @@ class _Table:
         at = f"{self.source}:{line}" if line else f"{self.source}"
         return SpecError(f"{at}: {message}", path=self.source, line=line)
 
-    def only(self, allowed: frozenset[str]) -> None:
+    def only(self, allowed: set[str]) -> None:
         """Raise for the first key that the schema does not list."""
         for key in self.data:
             if key not in allowed:
@@ -512,31 +590,11 @@ class _Table:
             key,
         )
 
-    def require(self, key: str, empty: bool = False) -> str:
-        """A required string, non-empty unless `empty` allows it."""
-        if key not in self.data or (not empty and self.data[key] == ""):
-            raise self.error(f"missing required key '{key}' in {self.where}")
-        return self.text(key)
-
     def text(self, key: str, default: str = "") -> str:
         """An optional string."""
         value = self.data.get(key, default)
         if not isinstance(value, str):
             raise self.wrong(key, "a string")
-        return value
-
-    def choice(
-        self, key: str, allowed: tuple[str, ...], default: str | None = None
-    ) -> str:
-        """A string out of a vocabulary; with `default` None the key is required."""
-        if default is None and key not in self.data:
-            raise self.error(f"missing required key '{key}' in {self.where}")
-        value = self.text(key, default or "")
-        if value not in allowed:
-            raise self.error(
-                f"key '{key}' in {self.where} is {value!r}, expected one of {allowed}",
-                key,
-            )
         return value
 
     def strings(self, key: str) -> tuple[str, ...]:
@@ -558,11 +616,9 @@ class _Table:
             raise self.wrong(key, "an array of pairs of strings")
         return tuple((min(pair), max(pair)) for pair in value)
 
-    def when(self, key: str, required: bool = False) -> date | None:
-        """A date: a TOML date, or a string in ISO format; None if optional and absent."""
+    def when(self, key: str) -> date | None:
+        """A date: a TOML date, or a string in ISO format; None if absent."""
         if key not in self.data:
-            if required:
-                raise self.error(f"missing required key '{key}' in {self.where}")
             return None
         value = self.data[key]
         if isinstance(value, datetime):
@@ -605,6 +661,99 @@ def _read(path: Path) -> dict:
         ) from exc
     except UnicodeDecodeError as exc:
         raise SpecError(f"{path}: not UTF-8 text ({exc})", path=path) from exc
+
+
+def _missing(table: _Table, key: str) -> SpecError:
+    return table.error(f"missing required key '{key}' in {table.where}")
+
+
+def _read_text(table: _Table, entry: Field) -> str:
+    """A ``text`` entry: required, non-empty, in its vocabulary, as the entry says."""
+    key = entry.key
+    if key not in table.data:
+        if entry.choices and entry.default is not None:
+            return entry.default
+        if entry.required:
+            raise _missing(table, key)
+        return ""
+    if entry.choices:
+        value = table.text(key)
+        if value not in entry.choices:
+            raise table.error(
+                f"key '{key}' in {table.where} is {value!r}, "
+                f"expected one of {entry.choices}",
+                key,
+            )
+        return value
+    if entry.required and not entry.empty and table.data[key] == "":
+        raise _missing(table, key)
+    return table.text(key)
+
+
+def _read_table(table: _Table, entry: Field, root: str) -> dict:
+    """A ``table`` or ``map`` entry, as a dict of the keys that are present."""
+    key = entry.key
+    raw = table.data.get(key)
+    if entry.kind == "map" and entry.required and (raw is None or raw == {}):
+        raise SpecError(
+            f"{table.source}: missing required table [{key}]", path=table.source
+        )
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise table.wrong(key, "a table")
+    if entry.kind == "map":
+        inner = _Table(raw, table.source, f"[{key}]", key)
+        return {name: inner.strings(name) for name in raw}
+    inner = _Table(raw, table.source, f"[{key}] of {_WHERE[root]}", key)
+    values = _read_fields(inner, entry.items, root)
+    return {name: values[name] for name in raw}
+
+
+def _read_tables(table: _Table, entry: Field, root: str) -> tuple[dict, ...]:
+    """A ``tables`` entry: every item read against the fields of `entry.items`."""
+    items, seen = [], set()
+    unique = next((f for f in entry.items if f.unique), None)
+    for child in table.tables(entry.key, entry.label):
+        if unique is not None:  # the identity comes first: it names the item
+            value = _read_text(child, unique)
+            if value in seen:
+                raise child.error(
+                    f"{entry.key} {unique.key} '{value}' appears twice", unique.key
+                )
+            seen.add(value)
+        items.append(_read_fields(child, entry.items, root))
+    return tuple(items)
+
+
+def _read_fields(table: _Table, fields: tuple[Field, ...], root: str) -> dict:
+    """Read `table` against `fields`: unknown keys first, then every entry in order."""
+    table.only({entry.key for entry in fields})
+    values: dict[str, object] = {}
+    for entry in fields:
+        match entry.kind:
+            case "text":
+                values[entry.key] = _read_text(table, entry)
+            case "texts":
+                values[entry.key] = table.strings(entry.key)
+            case "pairs":
+                values[entry.key] = table.pairs(entry.key)
+            case "date":
+                value = table.when(entry.key)
+                if value is None and entry.required:
+                    raise _missing(table, entry.key)
+                values[entry.key] = value
+            case "table" | "map":
+                values[entry.key] = _read_table(table, entry, root)
+            case "tables":
+                values[entry.key] = _read_tables(table, entry, root)
+    return values
+
+
+def _read_record(path: Path, kind: str) -> dict:
+    """Read the TOML file `path` as a record of `kind` against `FIELDS`."""
+    data = _read(path)
+    return _read_fields(_Table(data, path, _WHERE[kind]), FIELDS[kind], kind)
 
 
 def _source_dir(value: str, source: Path | None = None) -> str:
@@ -740,34 +889,18 @@ def load_architecture(path: Path) -> Architecture:
             print(arch.package, sorted(arch.allowed))
         ```
     """
-    data = _read(path)
-    top = _Table(data, path, "the architecture")
-    top.only(_ARCHITECTURE_KEYS)
-    package = top.require("package")
-    source_dir = _source_dir(top.require("source_dir", empty=True), path)
-    raw_allowed = data.get("allowed")
-    if raw_allowed is None or raw_allowed == {}:
-        raise SpecError(f"{path}: missing required table [allowed]", path=path)
-    if not isinstance(raw_allowed, dict):
-        raise top.wrong("allowed", "a table")
-    allowed_table = _Table(raw_allowed, path, "[allowed]", "allowed")
-    allowed = {key: allowed_table.strings(key) for key in raw_allowed}
-    raw_pace = data.get("pace", {})
-    if not isinstance(raw_pace, dict):
-        raise top.wrong("pace", "a table")
-    pace_table = _Table(raw_pace, path, "[pace] of the architecture", "pace")
-    pace_table.only(frozenset(PACES))
+    values = _read_record(path, "architecture")
     return Architecture(
-        package=package,
-        source_dir=source_dir,
-        allowed=allowed,
-        pace_policy={key: pace_table.text(key) for key in raw_pace},
-        conventions=top.strings("conventions"),
-        open_choices=top.strings("open_choices"),
-        decisions=top.strings("decisions"),
-        known_cycles=top.pairs("known_cycles"),
-        scan_dirs=top.strings("scan_dirs") or ("src", "tests", "scripts"),
-        doc_globs=top.strings("doc_globs"),
+        package=values["package"],
+        source_dir=_source_dir(values["source_dir"], path),
+        allowed=values["allowed"],
+        pace_policy=values["pace"],
+        conventions=values["conventions"],
+        open_choices=values["open_choices"],
+        decisions=values["decisions"],
+        known_cycles=tuple((min(pair), max(pair)) for pair in values["known_cycles"]),
+        scan_dirs=values["scan_dirs"] or ("src", "tests", "scripts"),
+        doc_globs=values["doc_globs"],
         source=path,
     )
 
@@ -856,37 +989,7 @@ def load_unit(path: Path, architecture: Architecture) -> Unit:
         ```
     """
     name = _unit_name(path, architecture.package)
-    data = _read(path)
-    top = _Table(data, path, "a unit record")
-    top.only(_UNIT_KEYS)
-    items = []
-    seen: set[str] = set()
-    for raw in top.tables("intent", "id"):
-        item_id = raw.require("id")
-        if item_id in seen:
-            raise raw.error(f"intent id '{item_id}' appears twice", "id")
-        seen.add(item_id)
-        raw.only(_INTENT_KEYS)
-        items.append(
-            IntentItem(
-                id=item_id,
-                scope=raw.require("scope"),
-                invariant=raw.require("invariant"),
-                reason=raw.require("reason"),
-                evaluations=raw.strings("evaluations"),
-                decisions=raw.strings("decisions"),
-            )
-        )
-    consumers = []
-    for raw in top.tables("consumers", "ref"):
-        raw.only(_CONSUMER_KEYS)
-        consumers.append(
-            Consumer(
-                ref=raw.require("ref"),
-                kind=raw.choice("kind", CONSUMER_KINDS),
-                note=raw.text("note"),
-            )
-        )
+    values = _read_record(path, "unit")
     return Unit(
         name=name,
         path=module_path(
@@ -895,14 +998,14 @@ def load_unit(path: Path, architecture: Architecture) -> Unit:
             architecture.package,
             name,
         ),
-        summary=top.require("summary"),
-        pace=top.text("pace"),
-        public=top.strings("public"),
-        depends_on=top.strings("depends_on"),
-        evaluations=top.strings("evaluations"),
-        unit_tests=top.strings("unit_tests"),
-        intent=tuple(items),
-        consumers=tuple(consumers),
+        summary=values["summary"],
+        pace=values["pace"],
+        public=values["public"],
+        depends_on=values["depends_on"],
+        evaluations=values["evaluations"],
+        unit_tests=values["unit_tests"],
+        intent=tuple(IntentItem(**item) for item in values["intent"]),
+        consumers=tuple(Consumer(**item) for item in values["consumers"]),
         source=path,
     )
 
@@ -934,31 +1037,12 @@ def load_decision(path: Path) -> Decision:
             print(decision.id, decision.title)
         ```
     """
-    data = _read(path)
-    top = _Table(data, path, "a decision record")
-    top.only(_DECISION_KEYS)
-    alternatives = []
-    for raw in top.tables("alternatives", "option"):
-        raw.only(_ALTERNATIVE_KEYS)
-        alternatives.append(
-            Alternative(
-                option=raw.require("option"),
-                rejected_because=raw.text("rejected_because"),
-            )
-        )
+    values = _read_record(path, "decision")
     return Decision(
         id=path.stem,
-        title=top.require("title"),
-        date=top.when("date", required=True),
-        status=top.choice("status", DECISION_STATUSES, "active"),
-        driver=top.require("driver"),
-        decision=top.require("decision"),
-        approved_by=top.require("approved_by"),
-        alternatives=tuple(alternatives),
-        evidence=top.strings("evidence"),
-        assumes=top.strings("assumes"),
-        review_after=top.when("review_after"),
+        alternatives=tuple(Alternative(**item) for item in values.pop("alternatives")),
         source=path,
+        **values,
     )
 
 

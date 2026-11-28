@@ -121,6 +121,8 @@ website:
                 file: docs/reference/spec.Decision.qmd
               - text: "Alternative"
                 file: docs/reference/spec.Alternative.qmd
+              - text: "Field"
+                file: docs/reference/spec.Field.qmd
               - text: "SpecError"
                 file: docs/reference/spec.SpecError.qmd
               - text: "locate"
@@ -242,6 +244,7 @@ quartodoc:
         - spec.Consumer
         - spec.Decision
         - spec.Alternative
+        - spec.Field
         - spec.SpecError
         - spec.locate
     - title: "Checks"

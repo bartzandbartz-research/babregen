@@ -20,6 +20,7 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 | [spec.Consumer](spec.Consumer.qmd#babregen.spec.Consumer) | Something that depends on a unit and would notice its deletion. |
 | [spec.Decision](spec.Decision.qmd#babregen.spec.Decision) | A provenance record: why the system has a particular shape. |
 | [spec.Alternative](spec.Alternative.qmd#babregen.spec.Alternative) | A rejected option of a decision, kept because negative knowledge is the most fragile. |
+| [spec.Field](spec.Field.qmd#babregen.spec.Field) | One field of a record kind: the unit of the schema of ``regen/``. |
 | [spec.SpecError](spec.SpecError.qmd#babregen.spec.SpecError) | A file under ``regen/`` is missing a field or holds a value outside its vocabulary. |
 | [spec.locate](spec.locate.qmd#babregen.spec.locate) | Find the line of a TOML key such as ``id = "C-1"``, or of a table header, in a file. |
 
