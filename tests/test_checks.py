@@ -232,6 +232,7 @@ def test_a_run_record_is_read_as_written_with_whatever_keys_it_holds(repo):
         "regen/runs/2026-11-23-calc-m-seed1/run.toml",
         f"""
         unit = "core.calc"
+        status = "completed"
         protocol = "regeneration"
         babregen_version = "0.0.1"
         started = "2026-11-23T14:08:35Z"
@@ -258,7 +259,7 @@ def test_a_stale_run_with_a_missing_evaluation_file_is_no_traceback(repo):
     write(
         repo,
         "regen/runs/2026-11-23-x/run.toml",
-        f'unit = "core.calc"\nstarted = "2026-11-23T14:08:35Z"\n'
+        f'unit = "core.calc"\nstatus = "completed"\nstarted = "2026-11-23T14:08:35Z"\n'
         f'[inputs]\nbundle_sha256 = "{"0" * 64}"\n',
     )
     (repo / "tests/test_regen_eval_calc.py").unlink()

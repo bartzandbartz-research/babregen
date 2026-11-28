@@ -113,7 +113,7 @@ def put_run(
     unit: str = "core.calc",
     started: str | None = "2026-10-01T10:00:00Z",
     raw_started: str | None = None,
-    status: str | None = None,
+    status: str | None = "completed",
     bundle: str | None = None,
     module: str | None = None,
 ) -> None:
@@ -1092,24 +1092,36 @@ def test_a_run_without_a_readable_started_is_the_oldest_not_the_newest(root: Pat
     assert newest_path(root) == "regen/runs/c/run.toml"
 
 
-def test_started_is_compared_as_a_point_in_time_whatever_its_spelling(root: Path):
-    """CHK-8: a quoted ISO string and an unquoted TOML datetime order by their time."""
+def test_only_the_started_that_babregen_writes_is_read(root: Path):
+    """CHK-8: `YYYY-MM-DDTHH:MM:SSZ` as a string orders runs; every other spelling is unread."""
     put_run(root, "a", started="2026-10-01T10:00:00Z", bundle="0" * 64)
-    put_run(root, "b", raw_started="2026-10-02T10:00:00Z", bundle="0" * 64)
+    put_run(root, "b", started="2026-10-02T10:00:00Z", bundle="0" * 64)
     assert newest_path(root) == "regen/runs/b/run.toml"
-    # Quoted but later than the unquoted one, and the other way round by name.
-    put_run(root, "c", started="2026-10-03T09:00:00+00:00", bundle="0" * 64)
-    assert newest_path(root) == "regen/runs/c/run.toml"
-    # An offset is honoured: 10:00 at +02:00 is 08:00 UTC, before 09:00 UTC, although the
-    # text sorts after it.
-    put_run(root, "d", raw_started="2026-10-03T10:00:00+02:00", bundle="0" * 64)
-    put_run(root, "e", started="2026-10-03T08:30:00Z", bundle="0" * 64)
-    assert newest_path(root) == "regen/runs/c/run.toml"
-    # A datetime without an offset is UTC; a date alone is midnight UTC.
-    put_run(root, "f", raw_started="2026-10-03T09:30:00", bundle="0" * 64)
-    assert newest_path(root) == "regen/runs/f/run.toml"
-    put_run(root, "g", raw_started="2026-10-04", bundle="0" * 64)
-    assert newest_path(root) == "regen/runs/g/run.toml"
+    # The other spellings are not read, so they are the oldest and never the newest.
+    for name, kwargs in [
+        ("zz-datetime", {"raw_started": "2026-10-09T10:00:00Z"}),
+        ("zz-offset", {"started": "2026-10-09T10:00:00+00:00"}),
+        ("zz-naive", {"started": "2026-10-09T10:00:00"}),
+        ("zz-date", {"raw_started": "2026-10-09"}),
+    ]:
+        put_run(root, name, bundle="0" * 64, **kwargs)
+        assert newest_path(root) == "regen/runs/b/run.toml", name
+    # A record without `status`, or with another one, is not read at all.
+    put_run(
+        root,
+        "zz-nostatus",
+        status=None,
+        started="2026-10-09T10:00:00Z",
+        bundle="0" * 64,
+    )
+    put_run(
+        root,
+        "zz-other",
+        status="running",
+        started="2026-10-09T10:00:00Z",
+        bundle="0" * 64,
+    )
+    assert newest_path(root) == "regen/runs/b/run.toml"
 
 
 def test_runs_that_started_together_are_told_apart_by_their_path(root: Path):

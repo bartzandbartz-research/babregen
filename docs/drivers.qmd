@@ -186,9 +186,7 @@ Replies that are not evaluated use up their attempt and are recorded with
 : Replies that are not evaluated. {#tbl-candidate-class}
 
 A change of whitespace alone makes a new module. An unchanged module costs no worktree and
-no pytest run. The archive of the 0.13 study was made under the earlier loop, which scored
-an unchanged reply again and showed the last 12,000 characters of raw pytest output; a run
-of this version is not comparable with it.
+no pytest run.
 
 ::: {.callout-important}
 ## An aborted run is a machine failure
@@ -265,7 +263,7 @@ with `accepted` and `[final]`. It also compares the versions of Python, pytest a
 babregen and the hash of the installed distributions with `[tool]`: a different
 environment is reported as a difference, because the counts then prove nothing. A run
 with no verdict to reproduce is `skipped`, with the reason: a canary, an aborted run, a
-run that wrote no module, and a run of 0.12 (its `base` is a string, not a table). It
+run that wrote no module. It
 needs no new command, only `babregen score` and the standard library. First an archived
 run on the sample repository:
 
@@ -323,8 +321,7 @@ for path in sorted((root / "regen/runs").glob("*/run.toml")):
     run, name = tomllib.loads(path.read_text()), path.parent.name
     skip = (
         "a canary judges no module" if run.get("protocol") == "canary"
-        else "the run was aborted" if run.get("status", "completed") != "completed"
-        else "a run of 0.12 has no base commit" if not isinstance(run.get("base"), dict)
+        else "the run was aborted" if run["status"] != "completed"
         else "the run wrote no module" if "final" not in run
         else None
     )

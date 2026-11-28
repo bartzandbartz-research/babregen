@@ -18,7 +18,7 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 from functools import partial
 from pathlib import Path
 
@@ -492,33 +492,28 @@ def _toml_error_line(reason: str) -> int | None:
 
 
 def _started(data: dict) -> datetime | None:
-    """``started`` of a run record as an aware time, or None when it is not one.
+    """``started`` of a run record as a UTC time, or None when it is not readable.
 
-    A TOML datetime or an ISO string is read; no offset means UTC, and a date alone is
-    midnight UTC.
+    A run record is read as babregen writes it: ``started`` is the string
+    ``YYYY-MM-DDTHH:MM:SSZ``. Any other value or spelling is not read.
     """
     value = data.get("started")
-    if isinstance(value, str):
-        try:
-            value = datetime.fromisoformat(value.strip())
-        except ValueError:
-            return None
-    if isinstance(value, date) and not isinstance(value, datetime):
-        value = datetime.combine(value, time(), UTC)
-    if not isinstance(value, datetime):
+    if not isinstance(value, str):
         return None
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return None
 
 
 def _latest_run(runs: list[_Run], unit: Unit) -> _Run | None:
     """The newest run of `unit` that judged it against a hash, by its ``started`` field.
 
-    ``started`` is read as a point in time (`_started`), so a quoted string and a TOML
-    datetime compare with each other.
-
     A run belongs to the unit whose record stem equals its ``unit`` value (``core.calc``).
-    Aborted runs and runs without a bundle or module hash (a canary, a run archived by
-    hand) are ignored: they are evidence, not records.
+    A run is read only as babregen writes it: ``status`` is ``completed`` (an aborted run,
+    or a record without a ``status``, is ignored), ``inputs`` is a table with a
+    ``bundle_sha256`` or a ``module_sha256`` string (a canary has none) and ``started`` is
+    ``YYYY-MM-DDTHH:MM:SSZ`` (a run without a readable ``started`` is the oldest).
     """
     candidates = []
     for run in runs:
@@ -526,7 +521,7 @@ def _latest_run(runs: list[_Run], unit: Unit) -> _Run | None:
         inputs = data.get("inputs")
         if (
             data.get("unit") == unit.source.stem
-            and data.get("status") != "aborted"
+            and data.get("status") == "completed"
             and isinstance(inputs, dict)
             and (
                 isinstance(inputs.get("bundle_sha256"), str)
@@ -544,8 +539,8 @@ def _latest_run(runs: list[_Run], unit: Unit) -> _Run | None:
 def _stale_run(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
     """``PROV08`` and ``PROV09`` when the newest archived run judged another bundle or module.
 
-    A run records the SHA-256 of the bundle it was given (``bundle_sha256``) and, since
-    spotregen 0.12.0, of the module it replaced (``module_sha256``). A verdict is bound
+    A run records the SHA-256 of the bundle it was given (``bundle_sha256``) and of the
+    module it replaced (``module_sha256``). A verdict is bound
     to those hashes: once the records or the module change, the run is evidence of its
     day only, and the unit has to be regenerated again before its verdict can be cited.
     """

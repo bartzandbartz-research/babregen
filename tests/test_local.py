@@ -2230,14 +2230,9 @@ def test_the_rescore_script_of_the_docs_reproduces_the_archive(git_repo, tmp_pat
         assert (
             run_local(git_repo, "--endpoint", server.url, "--seed", "3", *options) == 2
         )
-    old = git_repo / "regen/runs/2026-01-01-old"
-    old.mkdir()
-    (old / "run.toml").write_text(
-        'unit = "samplepkg.core.calc"\nbase = "abc"\ndate = 2026-01-01\n'
-    )
     status, lines = rescore()
     assert status == 0, lines
-    assert len(lines) == 5
+    assert len(lines) == 4
 
     def line_of(key):
         return next(line for name, line in lines.items() if key in name)
@@ -2247,7 +2242,6 @@ def test_the_rescore_script_of_the_docs_reproduces_the_archive(git_repo, tmp_pat
         ("canary", "canary"),
         ("seed2", "no module"),
         ("seed3", "aborted"),
-        ("old", "0.12"),
     ):
         assert line_of(key).startswith("skipped") and why in line_of(key), key
     # A verdict that was recorded wrongly is found, and so is another environment.

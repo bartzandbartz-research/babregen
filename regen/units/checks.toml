@@ -181,12 +181,14 @@ scope = "run_checks"
 invariant = """
 Every run.toml under regen/runs/ is parsed once per run_checks. One that does not parse
 yields exactly one PROV10 at its own path, whatever it names. A run belongs to the unit
-whose record stem equals its `unit` value. Runs with `status = "aborted"`, runs without a
-bundle_sha256 and a module_sha256 and runs of other units are ignored. The newest run by
-`started` is compared with the current unit; `started` is read as a point in time, a
-quoted ISO string or a TOML datetime (no offset means UTC, a date alone is midnight);
-a run with no `started`, or with one that cannot be read, is the oldest, never the newest;
-runs that started together are ordered by their path, the later path being the newer.
+whose record stem equals its `unit` value. A run record is read only as babregen writes
+it, and a check requires these keys of it: `unit`, a `status` that is `completed` (a
+record without `status`, or with another value such as `aborted`, is ignored), a table
+`inputs` with a bundle_sha256 or a module_sha256 string (a canary has none, so it is
+ignored), and `started`, the string `YYYY-MM-DDTHH:MM:SSZ` (a run whose `started` is
+missing or has another type or spelling is the oldest, never the newest). Runs of other
+units are ignored. The newest run by `started` is compared with the current unit; runs
+that started together are ordered by their path, the later path being the newer.
 PROV08 is reported when its bundle_sha256 differs from
 the hash of the current bundle, PROV09 when its module_sha256 differs from the hash of
 the current module, each naming the run and its start. The bundle that is hashed holds
@@ -204,7 +206,7 @@ evaluations = [
     "test_the_newest_run_of_the_unit_is_compared",
     "test_an_aborted_run_and_a_run_without_hashes_are_ignored",
     "test_a_run_without_a_readable_started_is_the_oldest_not_the_newest",
-    "test_started_is_compared_as_a_point_in_time_whatever_its_spelling",
+    "test_only_the_started_that_babregen_writes_is_read",
     "test_runs_that_started_together_are_told_apart_by_their_path",
     "test_an_unreadable_run_is_prov10_once_whatever_it_names",
     "test_the_contract_of_a_dependency_is_part_of_what_a_run_is_bound_to",
@@ -408,14 +410,14 @@ note = "the table of the primitives in README.md and docs/schema.qmd is compared
 [[consumers]]
 ref = "tests/test_regen_eval_schema.py"
 kind = "test"
-note = "uses the public names of the unit"
+note = "asserts on `Finding`"
 
 [[consumers]]
 ref = "src/babregen/jsonout.py"
 kind = "code"
-note = "uses the public names of the unit"
+note = "calls or imports `Finding`, `run_checks`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_jsonout.py"
 kind = "test"
-note = "uses the public names of the unit"
+note = "asserts on `Finding`, `run_checks`, `summary_line`"
