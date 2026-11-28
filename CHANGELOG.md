@@ -6,6 +6,7 @@
 
 * **BREAKING:** **spec:** one scanner, a detail on SpecError, blank values, and honest records ([1b56801](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1b56801bca9eaaad6488730c53dea60ce5916f7c))
 * **write:** symbolic links, read-only records, long ids, byte-exact dry runs and stricter values ([9f606d1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9f606d131d89681b9609f73704e58af9e71af615))
+* **judge:** score and local work when the project is a subfolder of a git repository ([8a39ded](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8a39ded0a3d4c0de6955e58d293a7f90054bf332))
 
 
 ### Code Refactoring
@@ -32,6 +33,9 @@
 * bring index, commands, editor and drivers pages in line with 0.0.1 ([d0ed228](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d0ed228950e0e82f998eeab015e16a8e05e20fcf))
 * README and QUICKSTART for a newcomer; a test runs the first records ([286e20b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/286e20b931a8b65bfc0063c35ef2e286a83617d9))
 * **adr:** accept ADR 0001 with the amendments found while building; mark phase 6 done ([10d7008](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/10d70080c72cfc45f47a2f1d902f6a2d786f3b5a))
+* **changelog:** refresh the Unreleased preview ([fa47e69](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fa47e69c7189665737859385f0274bb40d69caab))
+* **spec:** say exactly what Field.empty exempts ([e95838d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e95838d8bd300cd3e9d608297f476f41da2d6c2f))
+* **schema:** state which run records PROV08 and PROV09 read and that others are ignored ([de6165e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/de6165e3eb15fe424092bdc05d9c17f67efe1543))
 
 
 ### Features
