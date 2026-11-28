@@ -78,7 +78,8 @@ __all__ = [
 ]
 
 _WIDTH = 96
-_DECISION_ID = re.compile(r"[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*")
+_DECISION_ID = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*")
+_DECISION_ID_LENGTH = 100
 _ITEM_ID = re.compile(r"(?P<prefix>.*-)(?P<number>\d+)")
 
 
@@ -273,10 +274,33 @@ def _holds(
     """
     found = _normal(fields, parsed, lambda value, key: fold(value))
     wanted = _normal(fields, given, _canon)
-    if found != wanted:
+    key = _first_difference(found, wanted)
+    if key is not None:
         raise SpecError(
-            f"the text would not load back as it was given: {found} != {wanted}"
+            f"the value of '{key}' would not load back as it was given: wrapping cannot "
+            "keep every whitespace or control character in a prose value"
         )
+
+
+def _first_difference(found: object, wanted: object, key: str = "") -> str | None:
+    """The key of the first value in which `found` and `wanted` differ, or None."""
+    if isinstance(found, dict) and isinstance(wanted, dict):
+        for name in [*wanted, *(n for n in found if n not in wanted)]:
+            inner = _first_difference(found.get(name), wanted.get(name), name)
+            if inner is not None:
+                return inner
+        return None
+    if (
+        isinstance(found, tuple)
+        and isinstance(wanted, tuple)
+        and len(found) == len(wanted)
+    ):
+        for one, other in zip(found, wanted, strict=True):
+            inner = _first_difference(one, other, key)
+            if inner is not None:
+                return inner
+        return None
+    return None if found == wanted else key
 
 
 # --- the write protocol ---------------------------------------------------------------------
@@ -311,19 +335,22 @@ def _load_copy(
     is put in a scratch directory under the relative name `layout`; an error is reported
     against the real path.
     """
-    with tempfile.TemporaryDirectory(prefix="babregen-") as scratch:
-        copy_path = Path(scratch) / layout
-        copy_path.parent.mkdir(parents=True, exist_ok=True)
-        copy_path.write_bytes(text.encode("utf-8"))
-        try:
-            load(copy_path)
-        except SpecError as exc:
-            raise SpecError(
-                f"the record would not load: {exc.detail}",
-                path=path,
-                line=exc.line,
-                suggestion=exc.suggestion,
-            ) from exc
+    try:
+        with tempfile.TemporaryDirectory(prefix="babregen-") as scratch:
+            copy_path = Path(scratch) / layout
+            copy_path.parent.mkdir(parents=True, exist_ok=True)
+            copy_path.write_bytes(text.encode("utf-8"))
+            try:
+                load(copy_path)
+            except SpecError as exc:
+                raise SpecError(
+                    f"the record would not load: {exc.detail}",
+                    path=path,
+                    line=exc.line,
+                    suggestion=exc.suggestion,
+                ) from exc
+    except OSError as exc:
+        raise SpecError(f"cannot check {path.name}: {exc.strerror}") from exc
 
 
 def _commit(path: Path, data: bytes, old: bytes | None) -> None:
@@ -378,7 +405,11 @@ def _create(
     dry_run: bool,
 ) -> tuple[str, bool]:
     """Create `path` with `text`; returns the text and whether the file was written."""
-    if path.exists():
+    try:
+        exists = path.exists()
+    except OSError as exc:
+        raise SpecError(f"cannot write {path}: {exc.strerror}") from exc
+    if exists:
         raise SpecError(f"{path} already exists")
     _parse(text, path, "the new record")
     _load_copy(path, text, layout, load)
@@ -400,13 +431,22 @@ def _append(
     """Append `block`, one ``[[array]]`` item, to `path`; returns the appended text and
     whether the file was written."""
     rel = _relative(spec, path)
+    real = Path(
+        os.path.realpath(path)
+    )  # a symbolic link stays a link: its target is written
     try:
-        old = path.read_bytes()
+        old = real.read_bytes()
         old_text = old.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise SpecError(f"{rel} is not UTF-8 text ({exc})") from exc
+    except OSError as exc:
+        raise SpecError(f"cannot read {rel}: {exc.strerror}") from exc
+    if not os.access(real, os.W_OK):
+        raise SpecError(f"{rel} is read-only")
     old_data = _parse(old_text, path, "the record")
-    eol = "\r\n" if "\r\n" in old_text else "\n"
+    # The line ending of the last line that has one; "\n" for a record without any.
+    breaks = re.findall(r"\r?\n", old_text)
+    eol = breaks[-1] if breaks else "\n"
     appended = ("" if old_text.endswith("\n") else eol) + eol + block.replace("\n", eol)
     item = _parse(block, path, "the new block")
     if list(item) != [array] or len(item[array]) != 1:  # pragma: no cover - ours
@@ -432,7 +472,7 @@ def _append(
     _load_copy(path, old_text + appended, layout, load)
     if dry_run:
         return appended, False
-    _commit(path, old + appended.encode("utf-8"), old)
+    _commit(real, old + appended.encode("utf-8"), old)
     return appended, True
 
 
@@ -676,10 +716,14 @@ def write_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, list[Find
 # --- new-decision ---------------------------------------------------------------------------
 
 
-def _repository_path(spec: RegenSpec, ref: str, what: str) -> None:
+def _repository_path(
+    spec: RegenSpec, ref: str, what: str, *, file_only: bool = False
+) -> Path:
     """Require `ref` to be an existing, plain, repository-relative path; else a `SpecError`.
 
-    A similar name from the directory of `ref` is the suggestion of the error.
+    The path must stay inside the repository after symbolic links are followed, and with
+    `file_only` it must be a file. A similar name from the directory of `ref` is the
+    suggestion of the error. Returns the resolved path.
     """
     path = PurePosixPath(ref)
     if path.is_absolute() or ".." in path.parts or path.as_posix() != ref:
@@ -689,7 +733,12 @@ def _repository_path(spec: RegenSpec, ref: str, what: str) -> None:
         )
     target = spec.root / ref
     if target.exists():
-        return
+        real = target.resolve()
+        if not real.is_relative_to(spec.root.resolve()):
+            raise SpecError(f"{what} '{ref}' leads out of the repository")
+        if file_only and not real.is_file():
+            raise SpecError(f"{what} '{ref}' is not a file")
+        return real
     siblings = (
         sorted(p.name for p in target.parent.iterdir())
         if target.parent.is_dir()
@@ -771,16 +820,27 @@ def new_decision(
             print(done.text)
         ```
     """
-    if not _DECISION_ID.fullmatch(decision_id):
+    if (
+        not _DECISION_ID.fullmatch(decision_id)
+        or decision_id.endswith(".toml")
+        or len(decision_id) > _DECISION_ID_LENGTH
+    ):
         raise SpecError(
-            f"'{decision_id}' is not a decision id: letters and digits, with ., - or _ "
-            "between them (it is the file name without .toml)"
+            f"'{decision_id[:40]}' is not a decision id: lower-case letters and digits, with "
+            f"., - or _ between them, at most {_DECISION_ID_LENGTH} characters, and not ending in "
+            ".toml (it is the file name without .toml)"
         )
     if status not in DECISION_STATUSES:
         raise SpecError(
             f"status {status!r} is not one of {', '.join(DECISION_STATUSES)}"
         )
     _no_duplicates("evidence", evidence)
+    when = decided_on or datetime.now(UTC).date()
+    if review_after is not None and review_after <= when:
+        raise SpecError(
+            f"review_after {review_after.isoformat()} must be later than the date of the "
+            f"decision, {when.isoformat()}"
+        )
     problems: list[tuple[str, str | None]] = []
     for ref in evidence:
         kind, _, value = ref.partition(":")
@@ -789,6 +849,8 @@ def new_decision(
             problems.append(
                 (f"evidence '{ref}' has an unknown prefix; use one of {known}", None)
             )
+        elif not value.strip():
+            problems.append((f"evidence '{ref}' has nothing after the prefix", None))
         elif kind == "file":
             try:
                 _repository_path(spec, value, "evidence file")
@@ -798,7 +860,7 @@ def new_decision(
     _problems(problems)
     values: dict[str, object] = {
         "title": title,
-        "date": decided_on or datetime.now(UTC).date(),
+        "date": when,
         "status": status,
         "driver": driver,
         "decision": decision,
@@ -815,7 +877,8 @@ def new_decision(
             {"option": option, "rejected_because": why} for option, why in alternatives
         ]
     fields = FIELDS["decision"]
-    header = [*_header(spec), ""] if _header(spec) else []
+    spdx = _header(spec)
+    header = [*spdx, ""] if spdx else []
     block = "\n".join([*header, *_render(fields, values)]) + "\n"
     path = spec.root / "regen" / "decisions" / f"{decision_id}.toml"
     _holds(fields, _parse(block, path, "the new record"), values)
@@ -1065,7 +1128,17 @@ def add_consumer(
             f"'{ref}' is already declared as {declared[ref]} of {target.name}"
         )
     if kind != "external":
-        _repository_path(spec, ref, "consumer")
+        real = _repository_path(spec, ref, "consumer", file_only=True)
+        if real == target.source.resolve():
+            raise SpecError(f"'{ref}' is the record of {target.name} itself")
+        for other, what in declared.items():
+            # The same file in another spelling (a case-insensitive file system, a link).
+            if (spec.root / other).exists() and os.path.samefile(
+                real, spec.root / other
+            ):
+                raise SpecError(
+                    f"'{ref}' is already declared as {what} of {target.name}, as '{other}'"
+                )
     kind = kind or _kind_of(ref, spec.architecture.source_dir)
     item: dict[str, object] = {"ref": ref, "kind": kind}
     if note:

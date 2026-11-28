@@ -52,7 +52,10 @@ A writer either creates a file or appends one complete [[...]] block. A new file
 exclusively: a file that exists, or that appeared since the check, is never overwritten and
 stays as it is. The text is loaded with the strict loader before it is written, the file
 that results is reloaded, and write_unit returns the findings of check_unit on the new
-record. No temporary file is left behind, whatever happens."""
+record. No temporary file is left behind, whatever happens, also when the replacement or the
+exclusive creation itself fails. A record that is a symbolic link stays a link and its
+target gets the block; a record that is not writable is refused. A file name that the file
+system cannot take is a SpecError, never an OSError."""
 reason = """
 A record is hand-written knowledge. A writer that can overwrite one, or leave a half-written
 file, costs more than the typing it saves."""
@@ -60,7 +63,11 @@ evaluations = [
     "test_write_unit_creates_the_draft_and_returns_the_findings",
     "test_a_create_never_overwrites_an_existing_file",
     "test_no_temporary_file_is_left_behind",
-    "test_a_new_file_has_the_permissions_of_an_ordinary_file_and_a_replaced_one_keeps_its_own",
+        "test_a_new_file_has_the_permissions_of_an_ordinary_file_and_a_replaced_one_keeps_its_own",
+    "test_no_temporary_file_is_left_behind_when_the_commit_step_fails",
+    "test_a_symbolic_link_to_a_record_stays_a_link_and_the_target_gets_the_block",
+    "test_a_record_that_is_not_writable_is_refused",
+    "test_an_over_long_decision_id_is_an_error_and_not_a_traceback",
 ]
 decisions = ["writers-only-append"]
 
@@ -70,8 +77,8 @@ scope = "add_intent, add_consumer, the write protocol"
 invariant = """
 An append leaves the old text of the record byte for byte as it was: comments, layout,
 CRLF line endings, a last line without a line break, a record that ends inside a comment.
-The appended text is a line break if the record lacked one, a blank line and the block, in
-the line ending of the record. The new text parses to the old value with exactly one item
+The appended text is a line break if the record lacked one, a blank line and the block, in the line ending of the last line of the record that has one (a record that mixes
+endings gets the ending of its end). The new text parses to the old value with exactly one item
 appended to the array, and loads with the strict loader. When the record keeps the array
 as an inline array, so that no block can be appended, the command refuses and says so."""
 reason = """
@@ -81,7 +88,9 @@ evaluations = [
     "test_an_append_leaves_the_old_text_byte_identical",
     "test_a_record_without_a_final_newline_gets_one_before_the_blank_line",
     "test_a_record_that_ends_inside_a_comment_keeps_the_comment",
-    "test_a_crlf_record_gets_a_crlf_block",
+        "test_a_crlf_record_gets_a_crlf_block",
+    "test_the_block_takes_the_line_ending_of_the_last_line_of_a_mixed_record",
+
     "test_an_append_adds_exactly_one_item_to_the_parsed_value",
     "test_an_inline_array_cannot_take_a_block",
 ]
@@ -115,7 +124,8 @@ A prose value is folded as the loader folds it, wrapped at 96 columns without a 
 at a line end and without a break at a hyphen or inside a word, and loads back to the
 folded value that was given (blanks and tabs inside it collapse to one blank). Every value
 is escaped, so that triple quotes, backslashes, quotes, tabs, control characters and
-non-ASCII text load back as given. A line break in a name field is an error, a blank line in
+non-ASCII text load back as given. When a value cannot be kept, the refusal names the key
+and says what is wrong, without printing the values. A line break in a name field is an error, a blank line in
 a prose field is an error, and a prose value with one line break is folded."""
 reason = """
 The folded prose is the reason the author no longer types backslashes. A value that the
@@ -125,7 +135,8 @@ evaluations = [
     "test_hostile_text_loads_back_as_given",
     "test_long_prose_is_wrapped_without_a_backslash_or_a_broken_word",
     "test_a_line_break_in_a_name_is_an_error_and_in_prose_is_folded",
-    "test_a_blank_line_in_prose_is_an_error",
+        "test_a_blank_line_in_prose_is_an_error",
+    "test_a_value_that_cannot_be_kept_is_refused_with_its_key",
 ]
 decisions = ["prose-is-folded", "writers-only-append"]
 
@@ -135,9 +146,10 @@ scope = "new_decision"
 invariant = """
 A decision is created as regen/decisions/ID.toml with the SPDX header of the architecture,
 the keys that were given in the order of the schema and one [[alternatives]] block per
-rejected option; the date is today in UTC unless given. The id is letters and digits joined
-by a dot, hyphen or underscore. A file that exists, an unknown evidence prefix, a file:
-evidence that does not exist (with a similar path as suggestion) and a status outside the
+rejected option; the date is today in UTC unless given. The id is lower-case letters and digits joined by a dot, hyphen or underscore, at most 100
+characters, and does not end in .toml. A file that exists, an unknown evidence prefix, an evidence with nothing after the prefix, a file: evidence
+that does not exist (with a similar path as suggestion) or leads out of the repository through
+a symbolic link, a review_after that is not later than the date, and a status outside the
 vocabulary are refused. A required text that is empty is refused by the loader and nothing
 is written; the writer makes up no value, and writes no key for an empty list."""
 reason = """
@@ -150,7 +162,9 @@ evaluations = [
     "test_a_decision_refuses_an_existing_file_an_unknown_evidence_prefix_and_a_missing_file",
     "test_a_decision_without_a_required_text_is_an_error_and_nothing_is_written",
     "test_a_decision_takes_the_date_and_the_status_it_is_given_and_today_by_default",
-    "test_alternatives_are_written_in_pairs",
+        "test_alternatives_are_written_in_pairs",
+    "test_evidence_needs_a_value_and_a_review_date_after_the_decision_date",
+    "test_a_file_that_leads_out_of_the_repository_is_not_evidence_or_a_consumer",
 ]
 decisions = ["writers-only-append"]
 
@@ -185,8 +199,10 @@ invariant = """
 A consumer gets the kind that new-unit infers (a file that is not Python is a doc, Python
 below the source directory is code, below tests a test, any other code) unless a kind is
 given; an external consumer is free text. A ref that is already declared (as a consumer, an
-evaluation file or a unit test) is refused, and so is a ref that is not external and does
-not exist, with a similar path from its directory as suggestion. Without a note the block
+evaluation file or a unit test) is refused, and so is the same file in another spelling (a case-insensitive file system, a link), a ref
+that is not external and does not exist (with a similar path from its directory as
+suggestion), one that is not a file, one that leads out of the repository, and the record of
+the unit itself. Without a note the block
 has no note, and the next step says to write one."""
 reason = """
 A consumer that is not declared is outside the blast radius of a regeneration, and one that
@@ -195,7 +211,8 @@ evaluations = [
     "test_a_consumer_gets_the_kind_that_new_unit_infers",
     "test_an_external_consumer_is_free_text",
     "test_a_declared_or_missing_ref_is_an_error_with_a_similar_path",
-    "test_a_consumer_without_a_note_has_none_and_says_so_in_next",
+        "test_a_consumer_without_a_note_has_none_and_says_so_in_next",
+    "test_a_directory_the_unit_record_and_a_second_spelling_are_not_consumers",
 ]
 decisions = ["writers-only-append"]
 
@@ -213,7 +230,7 @@ evaluations = ["test_the_report_is_wrote_then_the_findings_then_next"]
 decisions = ["writers-only-append"]
 
 [[consumers]]
-ref = "src/babregen/cli.py"
+ref = "src/babregen/commands/new_unit.py"
 kind = "code"
 note = "the new-unit command prints scaffold_unit(...)[1] for --dry-run, and for a write the path and the findings that write_unit returns"
 
@@ -257,3 +274,10 @@ kind = "doc"
 note = """
 says in the inventory that scaffold becomes write and, under Done, that the three writers live
 in babregen.write"""
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+note = """
+compares the bytes that add-intent --dry-run prints with the text that add_intent returns for
+the same arguments"""

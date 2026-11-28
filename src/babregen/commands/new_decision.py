@@ -8,7 +8,8 @@ from __future__ import annotations
 import argparse
 from datetime import date
 
-from babregen.commands import add_command
+from babregen.commands import add_command, position
+from babregen.commands._output import print_exact
 from babregen.spec import DECISION_STATUSES, RegenSpec, SpecError
 from babregen.write import new_decision
 
@@ -46,12 +47,13 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
         dry_run=args.dry_run,
     )
     if args.dry_run:
-        print(done.text, end="")
+        print_exact(done.text)
     else:
         print(done.report(spec.root))
     return 0
 
 
+@position(13)
 def register(sub: argparse._SubParsersAction) -> None:
     """Add the ``new-decision`` command."""
     command = add_command(

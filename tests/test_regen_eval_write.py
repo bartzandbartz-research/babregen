@@ -484,7 +484,13 @@ def test_a_decision_id_must_be_a_plain_file_name(repo):
         with pytest.raises(SpecError, match="not a decision id"):
             new_decision(spec, bad, **DECISION_ARGS)
     assert snapshot(repo) == before
-    for good in ("pilot-gaps-0.13", "ADR_0001", "x", "2026-11-28-local-make-workflow"):
+    for good in (
+        "pilot-gaps-0.13",
+        "adr_0001",
+        "x",
+        "2026-11-28-local-make-workflow",
+        "a" * 100,
+    ):
         new_decision(spec, good, **DECISION_ARGS)
         assert load_decision(repo / f"regen/decisions/{good}.toml").id == good
 
@@ -814,3 +820,164 @@ def test_a_new_file_has_the_permissions_of_an_ordinary_file_and_a_replaced_one_k
     record.chmod(0o640)
     add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
     assert record.stat().st_mode & 0o777 == 0o640
+
+
+# --- the review of the writers ---------------------------------------------------------------
+
+
+def test_no_temporary_file_is_left_behind_when_the_commit_step_fails(repo, monkeypatch):
+    spec = load_spec(repo)
+    before = snapshot(repo)
+
+    def refuse(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("babregen.write.os.replace", refuse)
+    with pytest.raises(SpecError, match="cannot write"):
+        add_intent(spec, "core.calc", **INTENT_ARGS)
+    assert snapshot(repo) == before
+    monkeypatch.undo()
+
+    def collide(source, target):
+        raise FileExistsError(17, "File exists", target)
+
+    monkeypatch.setattr("babregen.write.os.link", collide)
+    with pytest.raises(SpecError, match="already exists"):
+        new_decision(spec, "why-sub", **DECISION_ARGS)
+    assert snapshot(repo) == before
+    assert not [p for p in repo.rglob("*") if p.name.endswith(".tmp")]
+
+
+def test_a_symbolic_link_to_a_record_stays_a_link_and_the_target_gets_the_block(repo):
+    record = repo / UNIT_FILE
+    store = repo / "store"
+    store.mkdir()
+    real = store / "core.calc.toml"
+    real.write_bytes(record.read_bytes())
+    record.unlink()
+    record.symlink_to(real)
+    before = real.read_bytes()
+    done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert record.is_symlink() and record.resolve() == real.resolve()
+    assert real.read_bytes() == before + done.text.encode()
+    assert unit_item(repo, "C-2").scope == "add"
+
+
+def test_a_record_that_is_not_writable_is_refused(repo):
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("root can write to a read-only file")
+    record = repo / UNIT_FILE
+    before = record.read_bytes()
+    record.chmod(0o444)
+    try:
+        with pytest.raises(SpecError, match="is read-only"):
+            add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+        with pytest.raises(SpecError, match="is read-only"):
+            add_intent(load_spec(repo), "core.calc", **INTENT_ARGS, dry_run=True)
+    finally:
+        record.chmod(0o644)
+    assert record.read_bytes() == before
+
+
+def test_an_over_long_decision_id_is_an_error_and_not_a_traceback(repo):
+    import babregen.write as write_module
+
+    spec = load_spec(repo)
+    for too_long in ("a" * 101, "a" * 300):
+        with pytest.raises(SpecError, match="not a decision id"):
+            new_decision(spec, too_long, **DECISION_ARGS)
+    # Below the cap of the id, a file system can still refuse a name: that is a SpecError too.
+    name = "a" * 300 + ".toml"
+    target = repo / "regen/decisions" / name
+    with pytest.raises(SpecError, match="cannot"):
+        write_module._create(target, "x = 1\n", name, lambda path: None, False)
+    assert not target.exists()
+
+
+def test_the_block_takes_the_line_ending_of_the_last_line_of_a_mixed_record(repo):
+    path = repo / UNIT_FILE
+    lines = path.read_text(encoding="utf-8").splitlines()
+    first = "\r\n".join(lines[:-3]) + "\r\n"
+    last = "\n".join(lines[-3:]) + "\n"
+    path.write_bytes((first + last).encode())
+    done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert "\r" not in done.text and done.text.startswith("\n[[intent]]\n")
+    crlf_last = "\n".join(lines[:-3]) + "\n" + "\r\n".join(lines[-3:]) + "\r\n"
+    path.write_bytes(crlf_last.encode())
+    done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
+    assert done.text.startswith("\r\n[[intent]]\r\n") and "\n" not in done.text.replace(
+        "\r\n", ""
+    )
+
+
+def test_a_value_that_cannot_be_kept_is_refused_with_its_key(repo):
+    before = snapshot(repo)
+    with pytest.raises(SpecError) as raised:
+        add_intent(
+            load_spec(repo),
+            "core.calc",
+            scope="s",
+            invariant="word\x0bword " * 40,
+            reason="r",
+        )
+    message = str(raised.value)
+    assert "'invariant'" in message and "{" not in message and "word" not in message
+    assert snapshot(repo) == before
+
+
+def test_evidence_needs_a_value_and_a_review_date_after_the_decision_date(repo):
+    spec = load_spec(repo)
+    for bad in ("commit:", "url:   ", "KB:"):
+        with pytest.raises(SpecError, match="nothing after the prefix"):
+            new_decision(spec, "why-sub", **DECISION_ARGS, evidence=[bad])
+    for review in (date(2026, 1, 1), date(2025, 12, 31)):
+        with pytest.raises(SpecError, match="must be later"):
+            new_decision(
+                spec,
+                "why-sub",
+                **DECISION_ARGS,
+                decided_on=date(2026, 1, 1),
+                review_after=review,
+            )
+    with pytest.raises(SpecError, match="must be later"):
+        new_decision(spec, "why-sub", **DECISION_ARGS, review_after=date(2000, 1, 1))
+    done = new_decision(
+        spec,
+        "why-sub",
+        **DECISION_ARGS,
+        decided_on=date(2026, 1, 1),
+        review_after=date(2026, 1, 2),
+    )
+    assert done.written
+
+
+def test_a_file_that_leads_out_of_the_repository_is_not_evidence_or_a_consumer(
+    repo, tmp_path
+):
+    outside = tmp_path / "outside.py"
+    outside.write_text("x = 1\n")
+    (repo / "escape.py").symlink_to(outside)
+    spec = load_spec(repo)
+    with pytest.raises(SpecError, match="leads out of the repository"):
+        new_decision(spec, "why-sub", **DECISION_ARGS, evidence=["file:escape.py"])
+    with pytest.raises(SpecError, match="leads out of the repository"):
+        add_consumer(spec, "core.calc", "escape.py")
+
+
+def test_a_directory_the_unit_record_and_a_second_spelling_are_not_consumers(repo):
+    (repo / "scripts").mkdir()
+    if not (
+        repo / "docs/Guide.qmd"
+    ).exists():  # a case-sensitive file system: use a link
+        (repo / "docs/Guide.qmd").symlink_to(repo / "docs/guide.qmd")
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="is not a file"):
+        add_consumer(spec, "core.calc", "scripts")
+    with pytest.raises(SpecError, match="record of samplepkg.core.calc itself"):
+        add_consumer(spec, "core.calc", "regen/units/core.calc.toml")
+    with pytest.raises(
+        SpecError, match="already declared as a consumer of .*as 'docs/guide.qmd'"
+    ):
+        add_consumer(spec, "core.calc", "docs/Guide.qmd")
+    assert snapshot(repo) == before
