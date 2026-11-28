@@ -298,7 +298,11 @@ format is the default and is unchanged. The document has the keys `format`, `sum
 ```json
 {
   "format": 1,
-  "summary": {"units": 2, "errors": 1, "warnings": 0},
+  "summary": {
+    "units": 1,
+    "errors": 1,
+    "warnings": 0
+  },
   "findings": [
     {
       "path": "regen/units/core.calc.toml",
