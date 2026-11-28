@@ -45,7 +45,7 @@ cycle is accepted. `[pace]` holds the verification policy of each pace.
 | `intent-follows-fowler` | active | an intent item has scope, invariant and reason |
 | `runs-bind-to-hashes` | active | an archived run is bound to the hashes of the bundle and the module it judged |
 | `one-acceptance-rule` | active | one acceptance rule, `accept/1`, implemented once in `judge` |
-| `pilot-gaps-0.13` | active | the four gaps of `context` and `scan`, found by inspecting the bundle |
+| `pilot-gaps-0.13` | active | the four gaps of `context` and `scan` that spotregen found in 0.12 and closed in 0.13; babregen keeps the rules |
 | `tools-provenance`, `reports-provenance`, `measures-provenance` | active | the provenance of the three new units, written by hand by the maintainer |
 
 ## Runs

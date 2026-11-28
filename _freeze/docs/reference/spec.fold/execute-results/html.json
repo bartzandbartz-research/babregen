@@ -1,0 +1,12 @@
+{
+  "hash": "ef92531131a3cd4b085007678e730dd7",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.fold\n---\n\n\n\n```python\nspec.fold(value)\n```\n\nThe folded value of a prose string: stripped, every line break one space.\n\nEach line break (CRLF, a lone CR or LF) with the blanks and tabs around it becomes one\nspace; all other whitespace is kept. U+2028 and U+0085 are no line break for this rule.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                    | Default    |\n|--------|--------------|--------------------------------|------------|\n| value  | [str](`str`) | The prose as loaded from TOML. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description             |\n|--------|--------------|-------------------------|\n| str    | [str](`str`) | The one-line paragraph. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                       | Description                                                               |\n|--------|----------------------------|---------------------------------------------------------------------------|\n|        | [ValueError](`ValueError`) | If the stripped value holds a blank line; a prose field is one paragraph. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#dfe0a4c1 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.spec import fold\n\nprint(repr(fold(\"  Adds  numbers,\" + chr(10) + \"   and sums them. \")))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n'Adds  numbers, and sums them.'\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.fold_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

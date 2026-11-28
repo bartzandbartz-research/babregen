@@ -40,8 +40,9 @@ invariant = """
 The document of a failed load is a dict with the keys `format` (the integer 1) and `error`,
 which has `path`, `line`, `message` and `suggestion`. The path is relative to the root when
 it lies below it, else as given, and None for an error that has no file; the line and the
-suggestion are None where there are none; the message is the text of the error without its
-path, line and suggestion."""
+suggestion are None where there are none; the message is the `detail` of a SpecError (the
+text without path, line and suggestion, for a syntax error and a non-UTF-8 file too) and
+the text of any other error."""
 reason = """
 A tool that asked for JSON must get JSON also when the records do not load, and the same
 error that the text format prints on stderr must be there in parts."""
@@ -49,10 +50,11 @@ evaluations = [
     "test_the_error_document_has_the_path_line_message_and_suggestion",
     "test_an_error_without_a_file_has_a_null_path",
     "test_the_path_is_relative_to_the_root_when_it_lies_below_it",
+    "test_the_message_of_a_syntax_error_has_no_path",
 ]
 decisions = ["regen-tool-babregen"]
 
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"
-note = "uses the public names of the unit"
+note = "calls or imports `check_document`, `error_document`"

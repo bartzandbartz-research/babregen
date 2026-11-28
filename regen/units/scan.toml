@@ -83,9 +83,10 @@ whether the package lists it there or not."""
 reason = """
 The package's own `__init__.py` re-exports the API (`from babregen import
 build_context`); without following it, most consumers of a public function would be
-invisible. The study on 0.12 found that one level was followed: a consumer behind a
+invisible. A study on spotregen 0.12 found that one level was followed: a consumer behind a
 package that re-exports from a package that re-exports from the unit was missed, and the
-deletion test reported a smaller blast radius than the real one (pilot-gaps-0.13).
+deletion test reported a smaller blast radius than the real one (inherited from
+spotregen 0.13, pilot-gaps-0.13).
 Importing from the package by an attribute chain (`import pkg; pkg.add`) or by a string
 stays outside the scan."""
 evaluations = [

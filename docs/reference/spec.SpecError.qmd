@@ -1,7 +1,7 @@
 # spec.SpecError { #babregen.spec.SpecError }
 
 ```python
-spec.SpecError(message, *, path=None, line=None, suggestion=None)
+spec.SpecError(detail, *, path=None, line=None, suggestion=None, located=True)
 ```
 
 A file under ``regen/`` is missing a field or holds a value outside its vocabulary.
@@ -11,11 +11,12 @@ location of the error: the file, and the line when the error has one.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name       | Type   | Description                                                                                                                                |
-|------------|--------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| path       |        | The file the error is about, or None.                                                                                                      |
-| line       |        | The 1-based line of the error, or None. An unknown key carries the line of the key, a TOML syntax error its line on Python 3.14 and later. |
-| suggestion |        | A similar valid name (an unknown key, an unknown unit), or None. When there is one the message ends with ``; a similar name exists: 'X'``. |
+| Name       | Type   | Description                                                                                                                                                                                           |
+|------------|--------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| detail     |        | The message without its location: what is wrong, without the file, the line and the suggestion. `str` of the error is the location, the detail and the suggestion put together.                       |
+| path       |        | The file the error is about, or None.                                                                                                                                                                 |
+| line       |        | The 1-based line of the error, or None. An unknown key carries the line of the key, a TOML syntax error its line (from the error, or from its text on Python versions whose error has no ``lineno``). |
+| suggestion |        | A similar valid name (an unknown key, an unknown unit), or None. When there is one the message ends with ``; a similar name exists: 'X'``.                                                            |
 
 ## Examples {.doc-section .doc-section-examples}
 

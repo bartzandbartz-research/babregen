@@ -246,7 +246,9 @@ def _register_check(sub: argparse._SubParsersAction) -> None:
 def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
     findings = run_checks(spec)
     if args.format == "json":
-        print(json.dumps(check_document(spec, findings), indent=2, ensure_ascii=False))
+        # ASCII only (every other character escaped), so that stdout cannot fail on the
+        # encoding of the terminal or the pipe.
+        print(json.dumps(check_document(spec, findings), indent=2))
     else:
         for finding in findings:
             print(finding.format())
@@ -490,14 +492,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         ```
     """
     args = build_parser().parse_args(argv)
+    root: Path | None = None
     try:
-        spec = load_spec(args.root or find_repo_root()) if args.needs_spec else None
+        spec = None
+        if args.needs_spec:
+            root = args.root or find_repo_root()
+            spec = load_spec(root)
         return args.handler(args, spec)
     except USER_ERRORS as exc:
         if getattr(args, "format", "text") == "json":
-            root = args.root or Path.cwd()
-            document = error_document(exc, root)
-            print(json.dumps(document, indent=2, ensure_ascii=False))
+            # The root that was found or given; the working directory when none exists.
+            document = error_document(exc, root or args.root or Path.cwd())
+            print(json.dumps(document, indent=2))
         else:
             print(f"babregen: {exc}", file=sys.stderr)
         return 2

@@ -1,0 +1,12 @@
+{
+  "hash": "ba6c8cb26b420e0ac331172d45e4ecf1",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.skip_string\n---\n\n\n\n```python\nspec.skip_string(text, i)\n```\n\nThe end of the TOML string that opens at `text[i]`, and its line-end backslashes.\n\nA basic string (``\"``) honours escapes; a literal string (``'``) does not. Either is\nmulti-line when it opens with three quotes, and then up to two more quotes before the\nclosing three belong to the value. A single-line string ends at its closing quote or\nbefore the line break.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                      | Default    |\n|--------|--------------|----------------------------------|------------|\n| text   | [str](`str`) | The TOML text.                   | _required_ |\n| i      | [int](`int`) | The offset of the opening quote. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                             | Description                                                                                                                              |\n|--------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[int](`int`), [list](`list`)\\[[int](`int`)\\]\\] | tuple[int, list[int]]: The offset after the string, and the offsets of the backslashes that end a line inside a multi-line basic string. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#d0ddb4a6 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.spec import skip_string\n\ntext = \"a = ['x]', 1]  # [b]\"\nend, backslashes = skip_string(text, 5)\nprint(repr(text[5:end]), backslashes)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n\"'x]'\" []\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.skip_string_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

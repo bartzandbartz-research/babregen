@@ -1,0 +1,36 @@
+# spec.fold { #babregen.spec.fold }
+
+```python
+spec.fold(value)
+```
+
+The folded value of a prose string: stripped, every line break one space.
+
+Each line break (CRLF, a lone CR or LF) with the blanks and tabs around it becomes one
+space; all other whitespace is kept. U+2028 and U+0085 are no line break for this rule.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                    | Default    |
+|--------|--------------|--------------------------------|------------|
+| value  | [str](`str`) | The prose as loaded from TOML. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description             |
+|--------|--------------|-------------------------|
+| str    | [str](`str`) | The one-line paragraph. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                       | Description                                                               |
+|--------|----------------------------|---------------------------------------------------------------------------|
+|        | [ValueError](`ValueError`) | If the stripped value holds a blank line; a prose field is one paragraph. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.spec import fold
+
+print(repr(fold("  Adds  numbers," + chr(10) + "   and sums them. ")))
+```

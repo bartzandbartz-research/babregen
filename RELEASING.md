@@ -8,8 +8,8 @@ and Secret Detection.
 
 ```sh
 make preflight                  # what is unreleased, and is the tree ready
-make release VERSION=0.1.0      # verify + bump + changelog, STOPS for review
-make ship VERSION=0.1.0         # tag -> GitLab -> PyPI -> docs
+make release VERSION=0.0.1      # verify + bump + changelog, STOPS for review
+make ship VERSION=0.0.1         # tag -> GitLab -> PyPI -> docs
 ```
 
 ## Prerequisites
@@ -18,9 +18,9 @@ make ship VERSION=0.1.0         # tag -> GitLab -> PyPI -> docs
   `QUARTO_VERSION` pin in the Makefile).
 * An ssh key for `bartz@advm1.gm.fh-koeln.de` (documentation host,
   `~bartz/babregen/`).
-* A PyPI token. For **0.1.0 only**, export a short-lived account-scoped token for
+* A PyPI token. For **0.0.1 only**, export a short-lived account-scoped token for
   one shell: `export TWINE_PASSWORD=pypi-...` (never write it to disk or a
-  repository; Secret Detection is active). After 0.1.0 exists on PyPI, mint a
+  repository; Secret Detection is active). After 0.0.1 exists on PyPI, mint a
   project-scoped token, put it in `~/.pypirc` (chmod 600) under `[babregen]`,
   list `babregen` in `index-servers`, and revoke the account token.
 * For a rehearsal, a `[testpypi]` section in `~/.pypirc`.
@@ -33,7 +33,7 @@ Commits. Before the first port commit, create an annotated baseline tag so that
 `git-cliff` and `check-commits` start after them:
 
 ```sh
-git tag -a v0.0.0 7fe4e3c -m "Baseline: GitLab wizard commits"
+git tag -a v0.0.0 3b14684 -m "Baseline: GitLab wizard commits"
 git fetch --prune --tags
 ```
 
@@ -50,6 +50,12 @@ The target refuses unless `VERSION` is `X.Y.Z`, the tree is clean, you are on
 `main` and the tag does not exist. It runs `verify` (`guard lint test doc`),
 writes the version into `pyproject.toml` (`scripts/update_version.py --set`) and
 prepends a generated section to `CHANGELOG.md`. It stops there without committing.
+The changelog is generated, not written: `git-cliff` (configured in `cliff.toml`) turns the
+Conventional Commits since the latest tag into a section, grouped by type, and `make
+check-commits` refuses a release with commits that it would drop. Between releases the top of
+`CHANGELOG.md` holds an "Unreleased" preview, refreshed with `make changelog-preview`;
+`make release` removes the preview and prepends the section of the release in its place.
+The history before 0.0.1 (spotregen up to 0.15.0) is a hand-written note at the bottom.
 Review the section and edit it by hand where a commit message reads poorly. The
 stability contract, stated once in [docs/schema.qmd](docs/schema.qmd#sec-stability), is
 treated as MAJOR-relevant even in 0.x: a change to it needs a `!` commit, a CHANGELOG note

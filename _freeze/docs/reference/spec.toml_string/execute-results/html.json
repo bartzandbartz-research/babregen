@@ -1,0 +1,12 @@
+{
+  "hash": "b1b4cd3544e12ec71c90219fb2e9321c",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.toml_string\n---\n\n\n\n```python\nspec.toml_string(value)\n```\n\nThe TOML basic string for `value`; the one string writer of the package.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description   | Default    |\n|--------|--------------|---------------|------------|\n| value  | [str](`str`) | Any string.   | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                    |\n|--------|--------------|----------------------------------------------------------------|\n| str    | [str](`str`) | The string in double quotes with every escape that TOML needs. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#0208a716 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.spec import toml_string\n\nprint(toml_string('say \"hi\"' + chr(10)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n\"say \\\"hi\\\"\\n\"\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.toml_string_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

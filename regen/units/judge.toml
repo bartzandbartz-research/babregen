@@ -283,7 +283,7 @@ the table of spotregen ADR 0003 is the same table."""
 reason = """
 A key that a writer adds or drops silently changes what the archive can answer. One table
 that the writers are tested against, the documentation renders and the ADR repeats makes
-that drift a failing test instead of a surprise in the evaluation of the study."""
+that drift a failing test instead of a surprise in the evaluation of a study."""
 evaluations = [
     "test_run_keys_select_the_keys_of_a_protocol_and_an_outcome",
     "test_the_run_toml_of_score_has_exactly_the_keys_of_its_protocol",

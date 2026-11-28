@@ -8,6 +8,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -215,3 +217,57 @@ def test_a_missing_tree_with_json_gives_an_error_document_without_a_path(
     error = json.loads(captured.out)["error"]
     assert error["path"] is None and error["line"] is None
     assert error["message"].startswith("no regen/architecture.toml above")
+
+
+def test_the_error_path_is_relative_to_the_repository_from_a_subdirectory(
+    tmp_path, monkeypatch, capsys
+):
+    root = make_sample_repo(tmp_path / "demo")
+    unit = root / "regen/units/core.calc.toml"
+    unit.write_text(
+        unit.read_text(encoding="utf-8").replace('pace = "fast"', 'pase = "fast"'),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(root / "src" / "samplepkg")
+    assert main(["check", "--format", "json"]) == 2  # the root is found upwards
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert error["path"] == "regen/units/core.calc.toml"
+    assert main(["--root", str(root), "check", "--format", "json"]) == 2
+    assert json.loads(capsys.readouterr().out)["error"]["path"] == error["path"]
+
+
+def test_stdout_of_the_json_format_survives_an_ascii_terminal(tmp_path):
+    root = make_sample_repo(tmp_path / "demo")
+    unit = root / "regen/units/core.calc.toml"
+    unit.write_text(
+        unit.read_text(encoding="utf-8").replace(
+            'evaluations = ["test_add"]', 'evaluations = ["test_add", "t\u00e9st"]'
+        ),
+        encoding="utf-8",
+    )
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "babregen",
+            "--root",
+            str(root),
+            "check",
+            "--format",
+            "json",
+        ],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "ascii"},
+        check=False,
+    )
+    assert done.returncode == 1 and done.stderr == b""
+    document = json.loads(done.stdout.decode("ascii"))
+    assert "t\u00e9st" in document["findings"][0]["message"]
+
+
+def test_an_argument_error_stays_text_on_stderr_with_json(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["check", "--format", "json", "--nope"])
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "unrecognized arguments" in captured.err

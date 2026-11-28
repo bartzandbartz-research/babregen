@@ -117,10 +117,31 @@ def test_an_error_without_a_file_has_a_null_path(tmp_path: Path):
 
 
 def test_the_path_is_relative_to_the_root_when_it_lies_below_it(tmp_path: Path):
-    inside = SpecError(f"{tmp_path}/a/b.toml: boom", path=tmp_path / "a/b.toml")
+    inside = SpecError("boom", path=tmp_path / "a/b.toml")
     assert error_document(inside, tmp_path)["error"]["path"] == "a/b.toml"
     assert error_document(inside, tmp_path)["error"]["message"] == "boom"
-    outside = SpecError("/else/c.toml:3: boom", path=Path("/else/c.toml"), line=3)
+    outside = SpecError("boom", path=Path("/else/c.toml"), line=3)
     error = error_document(outside, tmp_path)["error"]
     assert error["path"] == "/else/c.toml" and error["line"] == 3
     assert error["message"] == "boom"
+
+
+def test_the_message_of_a_syntax_error_has_no_path(root: Path):
+    unit = root / "regen/units/core.calc.toml"
+    unit.write_text("summary = 'x'\nber = [\n", encoding="utf-8")
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    error = error_document(caught.value, root)["error"]
+    assert error["path"] == "regen/units/core.calc.toml"
+    assert (
+        error["message"].startswith("invalid TOML (")
+        and str(root) not in error["message"]
+    )
+    unit.write_bytes(b'summary = "\xff"\n')
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    error = error_document(caught.value, root)["error"]
+    assert (
+        error["message"].startswith("not UTF-8 text (")
+        and str(root) not in error["message"]
+    )

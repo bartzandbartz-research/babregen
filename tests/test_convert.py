@@ -175,3 +175,20 @@ def test_crlf_files_keep_their_line_ends(root: Path):
 
 def test_a_directory_without_architecture_is_a_usage_error(tmp_path: Path):
     assert convert.main([str(tmp_path)]) == 2
+
+
+def test_a_file_that_is_not_toml_is_named_and_left_alone(root: Path, capsys):
+    path = put(root, "summary = [\n")
+    before = path.read_bytes()
+    assert run(root) == 1
+    assert path.read_bytes() == before
+    assert f"{path}:1: not valid TOML, left alone" in capsys.readouterr().err
+    path.write_bytes(b'summary = "\xff"\n')
+    assert run(root) == 1
+    assert "not UTF-8 text" in capsys.readouterr().err
+
+
+def test_the_folding_rule_is_the_one_of_the_package():
+    from babregen.spec import fold
+
+    assert convert.fold is fold

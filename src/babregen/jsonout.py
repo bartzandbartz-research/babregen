@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from babregen.checks import Finding
-from babregen.spec import RegenSpec, SpecError, hint
+from babregen.spec import RegenSpec, SpecError
 
 __all__ = ["FORMAT", "check_document", "error_document"]
 
@@ -95,12 +95,7 @@ def error_document(exc: Exception, root: Path) -> dict:
     path = getattr(exc, "path", None)
     line = getattr(exc, "line", None)
     suggestion = getattr(exc, "suggestion", None)
-    message = str(exc)
-    if isinstance(exc, SpecError):
-        message = message.removesuffix(hint(suggestion))
-        prefix = f"{path}:{line}: " if line else f"{path}: "
-        if path is not None:
-            message = message.removeprefix(prefix)
+    message = exc.detail if isinstance(exc, SpecError) else str(exc)
     shown = None
     if path is not None:
         try:

@@ -75,14 +75,20 @@ message names the file, the key, the line, the type expected and what was found.
 ### Prose fields are folded {#sec-prose}
 
 A prose field is one paragraph. The loader strips the value and turns every line break,
-with the blanks and tabs around it, into one space; all other whitespace is kept. So a
-paragraph can be wrapped over several lines in a multi-line string (`"""`) with no
-backslash at the line ends, with or without one, whatever the indentation and with LF or
-CRLF line ends. A blank line inside a prose field is an error at the line of the key,
+with the blanks and tabs around it, into one space; all other whitespace is kept. A line
+break is CRLF, a lone CR or a lone LF; U+2028 and U+0085 are no line break for this rule.
+So a paragraph can be wrapped over several lines in a multi-line string (`"""`) with no
+backslash at the line ends, with or without one, whatever the indentation and with any of
+the line ends. A blank line inside a prose field is an error at the line of the key,
 because a prose field holds one paragraph. Every other text (a name, an id, a reference, a
-path, an evaluation, a public name) must hold no line break; one that does is an error at
-the line of the key. A required field is checked after stripping. The table is
-`babregen.spec.FIELDS`:
+path, an evaluation, a public name, the key of an `[allowed]` entry) must hold no line
+break; one that does is an error at the line of the key.
+
+A prose field is for sentences. It is not for code, a table or anything that needs its line
+breaks, because they fold into spaces. A required text that is empty after stripping is an
+error (`key 'summary' ... is empty`) at the line of the key, for a prose field and for a
+name alike; so is an empty entry of a list of prose and an empty `[pace]` policy. A key
+that is absent is "missing". The table is `babregen.spec.FIELDS`:
 
 ```{python}
 #| label: tbl-prose
@@ -337,9 +343,14 @@ When the records do not load, the exit code is 2 and the document is
 }
 ```
 
-with `path` relative to the root where it lies below it, `path` and `line` null for an error
+with `path` relative to the repository root (the one found upwards or given with `--root`,
+not the working directory) where it lies below it, `path` and `line` null for an error
 that names no file or line (no `regen/architecture.toml`, an unknown unit), and nothing on
-stderr. The message is the text of the error without its path, line and suggestion.
+stderr. The message is the error without its path, line and suggestion (for a TOML syntax
+error and a file that is not UTF-8 as well). The JSON is ASCII: every other character is
+escaped, so that the output does not depend on the encoding of the terminal. An error of
+the arguments (an unknown option, a missing argument) is not a record error: argparse
+prints it as text on stderr and exits with 2, also with `--format json`.
 
 ## Exit codes and summary lines
 
@@ -364,10 +375,10 @@ below `regen/runs/` (see [Scoring and regeneration](drivers.qmd) for the files o
 directory). Its field `protocol` names the procedure that produced the run: `score` for
 `babregen score`, `regeneration` for `babregen local` and `canary` for
 `babregen local --canary`. The decision record that fixes the protocol of a
-regeneration or canary is `protocol_record`. Archived runs written by spotregen 0.12 and earlier
-carry the values `regeneration-local-sessions`, `regeneration` (from the removed
-Claude driver), `blind-regeneration` and `blind-regeneration-local-sessions`, a
-`base` that is a string and no `status`; `babregen check` reads them as completed runs.
+regeneration or canary is `protocol_record`. A run record is read as babregen writes it and
+in no other form; the keys that `babregen check` requires of a run are `unit` (the stem of
+the unit record), `status` (`completed`), `started` (`YYYY-MM-DDTHH:MM:SSZ`) and a table
+`inputs` with `bundle_sha256` or `module_sha256`.
 
 ```{python}
 #| label: tbl-run-keys
@@ -450,5 +461,4 @@ CHANGELOG entry and a new minor version:
 * the rule that a command that writes records only creates a file or appends one complete
   `[[...]]` block, and never rewrites existing text.
 
-Not part of the contract: message texts, the texts of `explain` and `example`, and line
-numbers. A new key needs a release of its own, because the schema is strict.
+Not part of the contract: message texts and line numbers. A new key needs a release of its own, because the schema is strict.

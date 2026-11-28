@@ -23,12 +23,14 @@ import difflib
 import json
 import re
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 __all__ = [
+    "CONSUMER_KINDS",
+    "DECISION_STATUSES",
     "FIELDS",
     "PACES",
     "Alternative",
@@ -41,6 +43,8 @@ __all__ = [
     "SpecError",
     "Unit",
     "find_repo_root",
+    "fold",
+    "has_line_break",
     "hint",
     "load_architecture",
     "load_decision",
@@ -48,8 +52,12 @@ __all__ = [
     "load_unit",
     "locate",
     "locate_name",
+    "module_path",
     "resolve_unit",
     "similar",
+    "skip_string",
+    "toml_string",
+    "toml_tokens",
 ]
 
 PACES = ("fast", "medium", "slow")
@@ -105,9 +113,13 @@ class SpecError(ValueError):
     location of the error: the file, and the line when the error has one.
 
     Attributes:
+        detail: The message without its location: what is wrong, without the file, the
+            line and the suggestion. `str` of the error is the location, the detail and
+            the suggestion put together.
         path: The file the error is about, or None.
         line: The 1-based line of the error, or None. An unknown key carries the line
-            of the key, a TOML syntax error its line on Python 3.14 and later.
+            of the key, a TOML syntax error its line (from the error, or from its text
+            on Python versions whose error has no ``lineno``).
         suggestion: A similar valid name (an unknown key, an unknown unit), or None.
             When there is one the message ends with ``; a similar name exists: 'X'``.
 
@@ -132,13 +144,18 @@ class SpecError(ValueError):
 
     def __init__(
         self,
-        message: str,
+        detail: str,
         *,
         path: Path | None = None,
         line: int | None = None,
         suggestion: str | None = None,
+        located: bool = True,
     ) -> None:
-        super().__init__(message + hint(suggestion))
+        where = ""
+        if path is not None:
+            where = f"{path}:{line}: " if line and located else f"{path}: "
+        super().__init__(where + detail + hint(suggestion))
+        self.detail = detail
         self.path = path
         self.line = line
         self.suggestion = suggestion
@@ -422,10 +439,16 @@ class Field:
             free keys whose values are arrays of strings.
         required: Whether the key must be present. A required ``text`` must also be
             non-empty unless `empty` is set; a required ``map`` must hold a key.
-        prose: Whether a text (or each text of ``texts``) is a prose field.
+        prose: Whether a text (or each text of ``texts``) is a prose field: it is folded
+            into one line, so it is for sentences and not for code or anything that needs its
+            line breaks.
         choices: The vocabulary of a ``text``; empty when any string is allowed.
         default: The value of an absent ``text`` that has a vocabulary.
-        empty: Whether a required ``text`` may be the empty string.
+        empty: Whether a required ``text`` may be the empty string. Without it a required
+            ``text`` that is empty after stripping is an error.
+        nonblank: Whether a ``text`` that is present, or each entry of ``texts``, must not
+            be empty after stripping; the entries of a list of prose and the policies of
+            ``[pace]`` are.
         items: The fields of a ``table`` or of each item of ``tables``.
         label: For ``tables``, the key of the item field that names an item in
             messages (``id``, ``ref`` or ``option``).
@@ -456,6 +479,7 @@ class Field:
     unique: bool = False
     advised: tuple[str, ...] = ()
     doc: str = ""
+    nonblank: bool = False
 
 
 # The schema, in the order the loaders read it. A key outside a table is an error.
@@ -483,6 +507,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                     pace,
                     "text",
                     prose=True,
+                    nonblank=True,
                     doc=f"The verification a change at pace {pace} needs.",
                 )
                 for pace in PACES
@@ -508,12 +533,14 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             "conventions",
             "texts",
             prose=True,
+            nonblank=True,
             doc="Rules every implementation follows.",
         ),
         Field(
             "open_choices",
             "texts",
             prose=True,
+            nonblank=True,
             doc="Implementation choices left to the generator.",
         ),
         Field(
@@ -670,6 +697,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             "assumes",
             "texts",
             prose=True,
+            nonblank=True,
             doc="Conditions the decision rests on.",
         ),
         Field(
@@ -718,7 +746,123 @@ _KINDS = {
     date: "a date",
     datetime: "a date and time",
 }
-_TABLE_HEADER = re.compile(r"^[ \t]*\[")
+# A line that is a table header: `[name]` or `[[name]]` and at most a comment after it. Only
+# a line that starts a statement can be one (see `_source_lines`).
+_TABLE_HEADER = re.compile(r"^[ \t]*\[\[?[^\[\]]*\]\]?[ \t]*(?:#.*)?$")
+_MASK = "\x00"
+
+
+def skip_string(text: str, i: int) -> tuple[int, list[int]]:
+    """The end of the TOML string that opens at `text[i]`, and its line-end backslashes.
+
+    A basic string (``"``) honours escapes; a literal string (``'``) does not. Either is
+    multi-line when it opens with three quotes, and then up to two more quotes before the
+    closing three belong to the value. A single-line string ends at its closing quote or
+    before the line break.
+
+    Args:
+        text: The TOML text.
+        i: The offset of the opening quote.
+
+    Returns:
+        tuple[int, list[int]]: The offset after the string, and the offsets of the
+            backslashes that end a line inside a multi-line basic string.
+
+    Examples:
+        ```{python}
+        from babregen.spec import skip_string
+
+        text = "a = ['x]', 1]  # [b]"
+        end, backslashes = skip_string(text, 5)
+        print(repr(text[5:end]), backslashes)
+        ```
+    """
+    quote = text[i]
+    triple = quote * 3
+    multi = text.startswith(triple, i)
+    i += 3 if multi else 1
+    found: list[int] = []
+    while i < len(text):
+        char = text[i]
+        if quote == '"' and char == "\\":
+            if multi and re.compile(r"[ \t]*\r?\n").match(text, i + 1):
+                found.append(i)
+            i += 2
+        elif multi and text.startswith(triple, i):
+            i += 3
+            for _ in range(2):  # up to two more quotes belong to the value
+                if i < len(text) and text[i] == quote:
+                    i += 1
+            return i, found
+        elif not multi and char == "\n":
+            return i, found
+        elif not multi and char == quote:
+            return i + 1, found
+        else:
+            i += 1
+    return i, found
+
+
+def toml_tokens(text: str) -> Iterator[tuple[str, int, int]]:
+    """Split TOML text into strings, comments, line breaks and single characters.
+
+    This is the one scanner of the package that knows where a string or a comment is, so
+    that a bracket, a ``#`` or a ``[`` inside a string never counts as TOML syntax.
+
+    Args:
+        text: The TOML text.
+
+    Returns:
+        Iterator[tuple[str, int, int]]: ``(kind, start, end)`` with `kind` one of ``"string"``,
+            ``"comment"``, ``"newline"`` (a line feed outside a string) and ``"char"``
+            (any other character but blanks).
+
+    Examples:
+        ```{python}
+        from babregen.spec import toml_tokens
+
+        text = 'a = ["x]", 1]  # [b]'
+        print([text[s:e] for kind, s, e in toml_tokens(text) if kind != "char"])
+        ```
+    """
+    i = 0
+    while i < len(text):
+        char = text[i]
+        if char == "\n":
+            yield "newline", i, i + 1
+            i += 1
+        elif char == "#":
+            end = text.find("\n", i)
+            end = len(text) if end < 0 else end
+            yield "comment", i, end
+            i = end
+        elif char in "\"'":
+            end, _ = skip_string(text, i)
+            yield "string", i, end
+            i = end
+        else:
+            if char not in " \t\r":
+                yield "char", i, i + 1
+            i += 1
+
+
+def _statement_starts(text: str) -> list[bool]:
+    """For every line of `text`: whether it starts a statement.
+
+    A line inside a multi-line string, or in the middle of an array or an inline table, does
+    not, so a line that merely looks like a header or an assignment is not mistaken for one.
+    """
+    starts, depth = [True], 0
+    for kind, start, end in toml_tokens(text):
+        if kind == "newline":
+            starts.append(depth == 0)
+        elif kind == "string":
+            starts.extend([False] * text.count("\n", start, end))
+        elif kind == "char":
+            depth = max(
+                0, depth + {"[": 1, "{": 1, "]": -1, "}": -1}.get(text[start], 0)
+            )
+    return starts
 
 
 def _found(value: object) -> str:
@@ -730,11 +874,29 @@ def _found(value: object) -> str:
     return f"{kind} {text if len(text) <= 40 else text[:37] + '...'}"
 
 
-def _source_lines(path: Path) -> list[str]:
+def _source_text(path: Path) -> str | None:
     try:
-        return path.read_text(encoding="utf-8").splitlines()
+        return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _source_lines(path: Path) -> list[str]:
+    """The lines of a record, split at line feeds as TOML does.
+
+    A line that does not start a statement (inside a multi-line string or an array) is
+    prefixed with a NUL, so that no pattern for a header or an assignment, which all start
+    at the beginning of the line, can match it.
+    """
+    text = _source_text(path)
+    if text is None:
         return []
+    lines = [line.removesuffix("\r") for line in text.split("\n")]
+    marked = [
+        line if start else _MASK + line
+        for line, start in zip(lines, _statement_starts(text), strict=True)
+    ]
+    return marked[:-1] if marked and marked[-1] == "" else marked
 
 
 def _first_header(lines: list[str]) -> int:
@@ -754,9 +916,10 @@ def _header(table: str, array: bool | None = None) -> re.Pattern[str]:
     """The header line of ``[table]`` or ``[[table]]`` (either, with `array` None)."""
     name = rf"[ \t]*[\"']?{re.escape(table)}[\"']?[ \t]*"
     forms = {True: rf"\[\[{name}\]\]", False: rf"\[{name}\]"}
+    end = r"[ \t]*(?:#.*)?$"
     if array is None:
-        return re.compile(rf"^[ \t]*(?:{forms[True]}|{forms[False]})")
-    return re.compile(rf"^[ \t]*{forms[array]}")
+        return re.compile(rf"^[ \t]*(?:{forms[True]}|{forms[False]}){end}")
+    return re.compile(rf"^[ \t]*{forms[array]}{end}")
 
 
 def _unique(lines: list[str], pattern: re.Pattern[str], first: int = 1) -> int | None:
@@ -811,10 +974,9 @@ class _Table:
     ) -> SpecError:
         """A `SpecError` at the line of `key` (or of the header of this table)."""
         line = self.line(key)
-        at = f"{self.source}:{line}" if line else f"{self.source}"
-        return SpecError(
-            f"{at}: {message}", path=self.source, line=line, suggestion=suggestion
-        )
+        if line is None and key is not None:
+            line = self.line(None)  # a key that cannot be found: the table it is in
+        return SpecError(message, path=self.source, line=line, suggestion=suggestion)
 
     def only(self, allowed: set[str]) -> None:
         """Raise for the first key that the schema does not list."""
@@ -896,46 +1058,88 @@ def _read(path: Path) -> dict:
         with path.open("rb") as handle:
             return tomllib.load(handle)
     except tomllib.TOMLDecodeError as exc:
+        line = getattr(exc, "lineno", None)  # Python 3.14 and later
+        if line is None:
+            found = re.search(r"\(at line (\d+)", str(exc))
+            line = int(found[1]) if found else None
         raise SpecError(
-            f"{path}: invalid TOML ({exc})",
-            path=path,
-            line=getattr(exc, "lineno", None),  # Python 3.14 and later
+            f"invalid TOML ({exc})", path=path, line=line, located=False
         ) from exc
     except UnicodeDecodeError as exc:
-        raise SpecError(f"{path}: not UTF-8 text ({exc})", path=path) from exc
+        raise SpecError(f"not UTF-8 text ({exc})", path=path) from exc
 
 
-_BLANK_LINE = re.compile(r"\r?\n[ \t]*\r?\n")
-_LINE_BREAK = re.compile(r"[ \t]*\r?\n[ \t]*")
+_BREAK = r"(?:\r\n|\r(?!\n)|\n)"
+_BLANK_LINE = re.compile(rf"{_BREAK}[ \t]*{_BREAK}")
+_LINE_BREAK = re.compile(rf"[ \t]*{_BREAK}[ \t]*")
+
+
+def has_line_break(value: str) -> bool:
+    """Whether `value` holds a line break: a line feed or a carriage return.
+
+    Other separators, U+2028 and U+0085 among them, are no line break for the folding rule.
+
+    Examples:
+        ```{python}
+        from babregen.spec import has_line_break
+
+        print(has_line_break("one line"), has_line_break("two" + chr(10) + "lines"))
+        ```
+    """
+    return "\n" in value or "\r" in value
+
+
+def fold(value: str) -> str:
+    """The folded value of a prose string: stripped, every line break one space.
+
+    Each line break (CRLF, a lone CR or LF) with the blanks and tabs around it becomes one
+    space; all other whitespace is kept. U+2028 and U+0085 are no line break for this rule.
+
+    Args:
+        value: The prose as loaded from TOML.
+
+    Returns:
+        str: The one-line paragraph.
+
+    Raises:
+        ValueError: If the stripped value holds a blank line; a prose field is one
+            paragraph.
+
+    Examples:
+        ```{python}
+        from babregen.spec import fold
+
+        print(repr(fold("  Adds  numbers," + chr(10) + "   and sums them. ")))
+        ```
+    """
+    value = value.strip()
+    if _BLANK_LINE.search(value):
+        raise ValueError("contains a blank line; a prose field holds one paragraph")
+    return _LINE_BREAK.sub(" ", value)
 
 
 def _fold(table: _Table, key: str, value: str, prose: bool) -> str:
-    """Fold a prose value into one line, or refuse a line break in a name.
-
-    A prose value is stripped and every line break with the blanks around it becomes one
-    space; other whitespace is kept, and a blank line is an error. A name must hold no
-    line break.
-    """
+    """Fold a prose value into one line, or refuse a line break in a name."""
     if not prose:
-        if "\n" in value or "\r" in value:
+        if has_line_break(value):
             raise table.error(
                 f"key '{key}' in {table.where} contains a line break; "
                 "only a prose field may be wrapped",
                 key,
             )
         return value
-    value = value.strip()
-    if _BLANK_LINE.search(value):
-        raise table.error(
-            f"key '{key}' in {table.where} contains a blank line; "
-            "a prose field holds one paragraph",
-            key,
-        )
-    return _LINE_BREAK.sub(" ", value)
+    try:
+        return fold(value)
+    except ValueError as exc:
+        raise table.error(f"key '{key}' in {table.where} {exc}", key) from exc
 
 
 def _missing(table: _Table, key: str) -> SpecError:
     return table.error(f"missing required key '{key}' in {table.where}")
+
+
+def _empty(table: _Table, key: str) -> SpecError:
+    return table.error(f"key '{key}' in {table.where} is empty", key)
 
 
 def _read_text(table: _Table, entry: Field) -> str:
@@ -955,9 +1159,21 @@ def _read_text(table: _Table, entry: Field) -> str:
                 f"expected one of {entry.choices}",
                 key,
             )
-    elif entry.required and not entry.empty and value == "":
-        raise _missing(table, key)
+    elif (entry.nonblank or (entry.required and not entry.empty)) and not value.strip():
+        raise _empty(table, key)
     return value
+
+
+def _read_texts(table: _Table, entry: Field) -> tuple[str, ...]:
+    """A ``texts`` field: every entry folded or checked, and not blank when `nonblank`."""
+    values = tuple(
+        _fold(table, entry.key, v, entry.prose) for v in table.strings(entry.key)
+    )
+    if entry.nonblank and not all(v.strip() for v in values):
+        raise table.error(
+            f"key '{entry.key}' in {table.where} holds an empty entry", entry.key
+        )
+    return values
 
 
 def _read_table(table: _Table, entry: Field, root: str) -> dict:
@@ -965,15 +1181,15 @@ def _read_table(table: _Table, entry: Field, root: str) -> dict:
     key = entry.key
     raw = table.data.get(key)
     if entry.kind == "map" and entry.required and (raw is None or raw == {}):
-        raise SpecError(
-            f"{table.source}: missing required table [{key}]", path=table.source
-        )
+        raise SpecError(f"missing required table [{key}]", path=table.source)
     if raw is None:
         return {}
     if not isinstance(raw, dict):
         raise table.wrong(key, "a table")
     if entry.kind == "map":
         inner = _Table(raw, table.source, f"[{key}]", key)
+        for name in raw:  # a key is a name too
+            _fold(inner, name, name, False)
         return {
             name: tuple(_fold(inner, name, v, False) for v in inner.strings(name))
             for name in raw
@@ -1008,10 +1224,7 @@ def _read_fields(table: _Table, fields: tuple[Field, ...], root: str) -> dict:
             case "text":
                 values[entry.key] = _read_text(table, entry)
             case "texts":
-                values[entry.key] = tuple(
-                    _fold(table, entry.key, v, entry.prose)
-                    for v in table.strings(entry.key)
-                )
+                values[entry.key] = _read_texts(table, entry)
             case "pairs":
                 values[entry.key] = tuple(
                     tuple(_fold(table, entry.key, s, False) for s in pair)
@@ -1050,9 +1263,8 @@ def _source_dir(value: str, source: Path | None = None) -> str:
         problem = "leaves the repository"
     else:
         return path.as_posix()
-    at = f"{source}: " if source else ""
     raise SpecError(
-        f"{at}source_dir {value!r} {problem}: it must be a relative path inside the repository",
+        f"source_dir {value!r} {problem}: it must be a relative path inside the repository",
         path=source,
     )
 
@@ -1146,16 +1358,19 @@ def locate_name(
             print(locate_name(unit, "public", "add"))
         ```
     """
+    text = _source_text(Path(path))
+    if text is None:
+        return None
     lines = _source_lines(Path(path))
     scope, first = lines[: _first_header(lines)], 1
     if item_id is not None:
         starts = [
-            n for n, text in enumerate(lines) if _header("intent", True).match(text)
+            n for n, line in enumerate(lines) if _header("intent", True).match(line)
         ]
         for start in starts:
             body = lines[start + 1 :]
             body = body[: _first_header(body)]
-            if any(_assignment("id", item_id).match(text) for text in body):
+            if any(_assignment("id", item_id).match(line) for line in body):
                 scope, first = body, start + 2
                 break
         else:
@@ -1163,13 +1378,24 @@ def locate_name(
     head = _unique(scope, _assignment(key), first)
     if head is None:
         return None
+    # Scan the array that the key opens, skipping strings and comments, for the name.
+    raw = text.split("\n")
+    begin = sum(len(line) + 1 for line in raw[: head - 1])
+    begin += raw[head - 1].find("=") + 1
     depth = 0
-    for number in range(head, first + len(scope)):
-        text = scope[number - first]
-        if f'"{name}"' in text or f"'{name}'" in text:
-            return number
-        depth += text.count("[") - text.count("]")
-        if depth <= 0:
+    for kind, start, end in toml_tokens(text[begin:]):
+        if kind == "char":
+            depth += {"[": 1, "]": -1}.get(text[begin + start], 0)
+            if depth == 0 and text[begin + start] == "]":
+                break
+        elif kind == "string" and depth > 0:
+            try:
+                value = tomllib.loads("x = " + text[begin + start : begin + end])["x"]
+            except tomllib.TOMLDecodeError:
+                continue
+            if value == name:
+                return text.count("\n", 0, begin + start) + 1
+        elif kind == "newline" and depth == 0:
             break
     return head
 
@@ -1258,8 +1484,26 @@ def module_path(root: Path, source_dir: str, package: str, name: str) -> str:
     ``"./src"`` are ``src``; ``"."`` adds nothing) and never starts with ``./``. The file
     need not exist: the check reports a unit whose module is missing.
 
+    Args:
+        root: The repository root, where a package directory is looked for.
+        source_dir: The ``source_dir`` of the architecture.
+        package: The top-level package.
+        name: The dotted module name, which starts with `package`.
+
+    Returns:
+        str: The repository-relative POSIX path.
+
     Raises:
         SpecError: If `source_dir` is empty, absolute or leaves the repository.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.spec import module_path
+
+        print(module_path(Path("."), "src/", "pkg", "pkg.core.calc"))
+        ```
     """
     base = PurePosixPath(_source_dir(source_dir), *name.split("."))
     if name == package or (root / base / "__init__.py").is_file():
@@ -1280,13 +1524,13 @@ def _unit_name(path: Path, package: str) -> str:
     parts = stem.split(".")
     if parts[-1] == "__init__" and len(parts) > 1:
         raise SpecError(
-            f"{path}: the stem '{stem}' names no module; the record of the package "
+            f"the stem '{stem}' names no module; the record of the package "
             f"{package}.{'.'.join(parts[:-1])} is {'.'.join(parts[:-1])}.toml",
             path=path,
         )
     if not all(part.isidentifier() for part in parts) or "__init__" in parts:
         raise SpecError(
-            f"{path}: the stem '{stem}' is not a dotted module name "
+            f"the stem '{stem}' is not a dotted module name "
             "(every part must be a Python identifier)",
             path=path,
         )
@@ -1428,7 +1672,21 @@ def load_spec(root: Path | str) -> RegenSpec:
 
 
 def toml_string(value: str) -> str:
-    """The TOML basic string for `value`; the one string writer of the package."""
+    """The TOML basic string for `value`; the one string writer of the package.
+
+    Args:
+        value: Any string.
+
+    Returns:
+        str: The string in double quotes with every escape that TOML needs.
+
+    Examples:
+        ```{python}
+        from babregen.spec import toml_string
+
+        print(toml_string('say "hi"' + chr(10)))
+        ```
+    """
     # A JSON string is a valid TOML basic string (same escapes, u-escapes included); DEL
     # is the one control character JSON leaves bare and TOML does not allow.
     return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")

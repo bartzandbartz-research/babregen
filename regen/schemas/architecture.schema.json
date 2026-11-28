@@ -30,15 +30,18 @@
       "properties": {
         "fast": {
           "description": "The verification a change at pace fast needs. [prose: line breaks are folded]",
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "medium": {
           "description": "The verification a change at pace medium needs. [prose: line breaks are folded]",
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "slow": {
           "description": "The verification a change at pace slow needs. [prose: line breaks are folded]",
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -73,14 +76,16 @@
       "description": "Rules every implementation follows. [prose: line breaks are folded]",
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "open_choices": {
       "description": "Implementation choices left to the generator. [prose: line breaks are folded]",
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "decisions": {

@@ -22,7 +22,7 @@ PKG            := babregen
 SITE           := _site
 RELEASE_BRANCH := main
 
-# Token policy (spotregen ADR 0001, section 10): for the very first release (0.1.0) only,
+# Token policy (spotregen ADR 0001, section 10): for the very first release (0.0.1) only,
 # a short-lived account-scoped token is exported as TWINE_PASSWORD for that one
 # shell and never written to disk or a repository (Secret Detection is active).
 # Afterwards a project-scoped token goes into ~/.pypirc under [babregen] (chmod
@@ -53,7 +53,7 @@ ifdef DRY_RUN
 RSYNC_FLAGS    += --dry-run
 endif
 
-# Release version, supplied by the maintainer: make release VERSION=0.1.0
+# Release version, supplied by the maintainer: make release VERSION=0.0.1
 VERSION        ?=
 
 # Every pipeline target ends with a "==> Next:" hint naming the typical next
@@ -86,7 +86,7 @@ CONVENTIONAL_RE := ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|rever
 .DEFAULT_GOAL := help
 .PHONY: help sync test test-fast format lint lint-report guard no-runtime-deps \
         check-quarto doc pi-doc pi-doc-html doc-publish build verify preflight check-commits \
-        docs-stubs release release-commit ship publish publish-test gitlab-release \
+        docs-stubs changelog-preview release release-commit ship publish publish-test gitlab-release \
         freeze-commit clean regen-check regen-eval
 
 help:  ## Show available targets
@@ -363,9 +363,15 @@ docs-stubs:  ## Regenerate the quartodoc reference stubs and commit them if they
 	@echo "==> Next: re-run what sent you here - make preflight before a release,"
 	@echo "    make guard or make verify during development"
 
+changelog-preview:  ## Refresh the "Unreleased" preview at the top of CHANGELOG.md from the commits since the last tag
+	@python3 -c "import pathlib, re; p = pathlib.Path('CHANGELOG.md'); p.write_text(re.sub(r'(?ms)^## Unreleased\n.*?(?=^## |\Z)', '', p.read_text()))"
+	uvx git-cliff --unreleased --prepend CHANGELOG.md
+	@echo ""
+	@echo "==> Next: review the preview; make release VERSION=X.Y.Z replaces it by the release section"
+
 release:  ## Stage a release: make release VERSION=X.Y.Z (bumps + changelog, no commit)
 	@test -n "$(VERSION)" || { \
-		echo "ERROR: set VERSION, e.g. make release VERSION=0.1.0"; exit 1; }
+		echo "ERROR: set VERSION, e.g. make release VERSION=0.0.1"; exit 1; }
 	@echo "$(VERSION)" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$$' || { \
 		echo "ERROR: VERSION must be X.Y.Z, got '$(VERSION)'"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { \
@@ -379,6 +385,7 @@ release:  ## Stage a release: make release VERSION=X.Y.Z (bumps + changelog, no 
 	$(MAKE) verify IN_PIPELINE=1
 	uv run python scripts/update_version.py --set $(VERSION)
 	uv lock  # the lock records the project's own version; keep it in the release commit
+	@python3 -c "import pathlib, re; p = pathlib.Path('CHANGELOG.md'); p.write_text(re.sub(r'(?ms)^## Unreleased\n.*?(?=^## |\Z)', '', p.read_text()))"  # the preview goes; the release section replaces it
 	uvx git-cliff --tag v$(VERSION) --unreleased --prepend CHANGELOG.md
 	@grep -q '^## \[$(VERSION)\]' CHANGELOG.md || { \
 		echo ""; \
@@ -410,7 +417,7 @@ release-commit:  ## Commit, tag and push the staged release (called by `ship`)
 # and prerequisite order is not guaranteed under `make -j`.
 ship: ## Publish a staged release end to end: GitLab tag, then PyPI, then docs
 	@test -n "$(VERSION)" || { \
-		echo "ERROR: set VERSION, e.g. make ship VERSION=0.1.0"; exit 1; }
+		echo "ERROR: set VERSION, e.g. make ship VERSION=0.0.1"; exit 1; }
 	@grep -q '^version = "$(VERSION)"$$' pyproject.toml || { \
 		echo "ERROR: pyproject.toml is not at $(VERSION)."; \
 		echo "       Run 'make release VERSION=$(VERSION)' first."; exit 1; }

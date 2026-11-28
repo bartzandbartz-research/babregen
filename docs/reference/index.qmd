@@ -26,6 +26,12 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 | [spec.locate_name](spec.locate_name.qmd#babregen.spec.locate_name) | Find the line of a name inside the array that holds it. |
 | [spec.similar](spec.similar.qmd#babregen.spec.similar) | The one candidate that is close to `word`, or None. |
 | [spec.hint](spec.hint.qmd#babregen.spec.hint) | The text that a message ends with when a similar name exists, else the empty string. |
+| [spec.fold](spec.fold.qmd#babregen.spec.fold) | The folded value of a prose string: stripped, every line break one space. |
+| [spec.has_line_break](spec.has_line_break.qmd#babregen.spec.has_line_break) | Whether `value` holds a line break: a line feed or a carriage return. |
+| [spec.skip_string](spec.skip_string.qmd#babregen.spec.skip_string) | The end of the TOML string that opens at `text[i]`, and its line-end backslashes. |
+| [spec.toml_tokens](spec.toml_tokens.qmd#babregen.spec.toml_tokens) | Split TOML text into strings, comments, line breaks and single characters. |
+| [spec.module_path](spec.module_path.qmd#babregen.spec.module_path) | The repository-relative path of the module of a unit, derived from its name. |
+| [spec.toml_string](spec.toml_string.qmd#babregen.spec.toml_string) | The TOML basic string for `value`; the one string writer of the package. |
 
 ## Checks
 

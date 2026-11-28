@@ -33,7 +33,7 @@ evidence = [
 ]
 assumes = [
     "runs are archived under regen/runs/ with a run.toml that names the unit and its start, as the drivers write them",
-    "the bundle of a unit changes its bytes only with a release that says so (intent item CTX-2, decision pilot-gaps-0.13); an old bundle_sha256 then differs from the current one and PROV08 reports it",
+    "the bundle of a unit changes its bytes only with a release that says so (intent item CTX-2; the rule is inherited from spotregen, decision pilot-gaps-0.13); an old bundle_sha256 then differs from the current one and PROV08 reports it",
 ]
 review_after = 2027-10-15
 

@@ -1,0 +1,12 @@
+{
+  "hash": "5fcc8be404b57eed278fc289914dbb92",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.has_line_break\n---\n\n\n\n```python\nspec.has_line_break(value)\n```\n\nWhether `value` holds a line break: a line feed or a carriage return.\n\nOther separators, U+2028 and U+0085 among them, are no line break for the folding rule.\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#8490dc19 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.spec import has_line_break\n\nprint(has_line_break(\"one line\"), has_line_break(\"two\" + chr(10) + \"lines\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nFalse True\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.has_line_break_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

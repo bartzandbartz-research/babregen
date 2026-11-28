@@ -22,6 +22,8 @@ public = [
     "SpecError",
     "Unit",
     "find_repo_root",
+    "fold",
+    "has_line_break",
     "hint",
     "load_architecture",
     "load_decision",
@@ -32,7 +34,9 @@ public = [
     "module_path",
     "resolve_unit",
     "similar",
+    "skip_string",
     "toml_string",
+    "toml_tokens",
 ]
 depends_on = []
 evaluations = ["tests/test_regen_eval_spec.py", "tests/test_fold.py"]
@@ -67,14 +71,17 @@ id = "SPC-2"
 scope = "load_architecture, load_unit, load_decision"
 invariant = """
 A prose field is folded when it is loaded: the value is stripped, and every line break
-with the blanks and tabs around it becomes one space; every other whitespace is kept. The
-prose fields are the entries of FIELDS with prose set: in the architecture conventions,
-open_choices and the three policies of [pace]; in a unit summary and, of an intent item,
-scope, invariant and reason, and the note of a consumer; in a decision title, driver,
-decision, assumes and, of an alternative, option and rejected_because. A paragraph that is
-wrapped over several lines therefore loads as one line, with or without a backslash at the
-line ends, whatever the indentation of the continuation lines and with LF or CRLF line
-ends. A required prose field is checked after stripping."""
+with the blanks and tabs around it becomes one space; every other whitespace is kept. A
+line break is CRLF, a lone CR or a lone LF; U+2028 and U+0085 are no line break for this
+rule. The prose fields are the entries of FIELDS with prose set: in the architecture
+conventions, open_choices and the three policies of [pace]; in a unit summary and, of an
+intent item, scope, invariant and reason, and the note of a consumer; in a decision title,
+driver, decision, assumes and, of an alternative, option and rejected_because. A paragraph
+that is wrapped over several lines therefore loads as one line, with or without a
+backslash at the line ends, whatever the indentation of the continuation lines and with
+LF or CRLF line ends. A prose field is for sentences: it is not for code or any text that
+needs its line breaks, because they fold. A required prose field is checked after
+stripping."""
 reason = """
 Without folding an author must end every wrapped line with a backslash, and a forgotten
 backslash was the one input error that the loader accepted in silence: the paragraph
@@ -84,6 +91,8 @@ evaluations = [
     "test_a_wrapped_paragraph_with_backslashes_loads_to_the_same_value",
     "test_the_indentation_of_the_continuation_lines_does_not_matter",
     "test_crlf_line_ends_fold_like_lf",
+    "test_crlf_cr_and_lf_fold_alike",
+    "test_unicode_line_separators_are_no_line_break",
     "test_the_value_is_stripped_and_other_whitespace_is_kept",
     "test_a_required_prose_field_is_checked_after_stripping",
     "test_the_prose_fields_are_those_of_the_decision_of_the_record",
@@ -116,7 +125,8 @@ scope = "load_architecture, load_unit, load_decision"
 invariant = """
 A text that is not a prose field (a name, an id, a reference, a path, an evaluation, a
 public name, a date string) must not contain a line break, also not inside an array of
-names or a pair; one that does is a SpecError at the line of the key."""
+names, a pair or the key of a map such as a subpackage of [allowed]; one that does is a
+SpecError at the line of the key (at the line of its table when the key has no text to find)."""
 reason = """
 A name with a line break never matches a name in the tree. The finding that it would give
 later names the wrong place, and the folded value would hide the typo."""
@@ -124,6 +134,7 @@ evaluations = [
     "test_a_line_break_in_an_evaluation_name_is_an_error",
     "test_a_line_break_in_a_name_field_is_an_error",
     "test_a_line_break_in_a_subpackage_list_is_an_error",
+    "test_a_line_break_in_a_subpackage_key_is_an_error",
 ]
 decisions = ["prose-is-folded"]
 
@@ -153,7 +164,11 @@ whose `suggestion` is the close key of FIELDS in that table and whose message en
 `; a similar name exists: 'X'` in that case; a key that was removed from the schema gets
 no suggestion unless it is close to a key that exists. The unknown-unit error of
 resolve_unit does the same with the names of the units. `locate_name` gives the line of a
-name inside the array of a key, in the table or in the intent item that is meant."""
+name inside the array of a key, in the table or in the intent item that is meant; it reads
+the array with the scanner of the package (toml_tokens), so that a name in a comment, a
+bracket inside a string and a line that only looks like a header never count. A line is a
+table header only when it starts a statement, is `[name]` or `[[name]]` and is followed by
+nothing or a comment; a line inside a multi-line string or an array starts no statement."""
 reason = """
 A typo in a key is the commonest error of a hand-written record, and the loader is the
 first tool that sees it. Saying which key was meant costs nothing, and a suggestion for a
@@ -164,153 +179,197 @@ evaluations = [
     "test_a_removed_key_gets_no_suggestion",
     "test_an_unknown_unit_suggests_a_close_unit",
     "test_locate_name_finds_the_line_of_a_name_in_an_array",
+    "test_locate_name_ignores_a_name_in_a_comment_and_a_bracket_in_a_string",
+    "test_a_nested_array_row_is_no_table_header",
+    "test_a_prose_line_starting_with_a_bracket_is_no_table_header",
+    "test_a_header_needs_the_name_and_the_end_of_the_line",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "SPC-7"
+scope = "load_architecture, load_unit, load_decision"
+invariant = """
+A required text that is empty after stripping is an error, for a prose field and for a
+name alike (an id, an approved_by, a ref, a package), reported at the line of the key with
+a message that says the key is empty; a required key that is absent is reported as
+missing. Each entry of a list of prose (conventions, open_choices, assumes) and each
+policy of [pace] must not be empty after stripping. The JSON Schema says minLength 1 for
+these, which is as much as a schema can say about a blank string."""
+reason = """
+A blank value passes for a value in the editor and in the bundle and says nothing. The
+message "missing required key" for a key that stands there would send the author to look
+for a key that exists."""
+evaluations = [
+    "test_a_required_text_that_is_blank_is_an_error_at_the_line_of_the_key",
+    "test_an_empty_prose_entry_or_pace_policy_is_an_error",
+    "test_a_required_prose_field_is_checked_after_stripping",
+]
+decisions = ["prose-is-folded"]
+
+[[intent]]
+id = "SPC-8"
+scope = "SpecError"
+invariant = """
+SpecError has the attribute `detail`, the message without file, line and suggestion, built
+in one place together with the text that `str` gives: the location, the detail and the
+suggestion. A TOML syntax error and a file that is not UTF-8 carry their file in `path` and
+not in `detail`; a syntax error carries its line in `line` whether or not the Python
+version gives `lineno`, found in the text of the error otherwise."""
+reason = """
+A tool that shows the error in parts must not strip text from a message to get them, and
+the message of such an error must not hold an absolute path that differs from machine to
+machine."""
+evaluations = [
+    "test_a_syntax_error_has_a_detail_without_the_path_and_a_line",
+    "test_a_non_utf8_file_has_a_detail_without_the_path",
 ]
 decisions = ["regen-tool-babregen"]
 
 [[consumers]]
 ref = "docs/schema.qmd"
 kind = "doc"
-note = "reads the records through the spec contract"
+note = "documents `Architecture`, `CONSUMER_KINDS`, `DECISION_STATUSES`, `Decision`, `FIELDS` and more"
 
 [[consumers]]
 ref = "src/babregen/__init__.py"
 kind = "code"
-note = "uses Alternative, Architecture, Consumer, Decision, IntentItem, RegenSpec, Unit, find_repo_root, resolve_unit"
+note = "calls or imports `Alternative`, `Architecture`, `Consumer`, `Decision`, `IntentItem` and more"
 
 [[consumers]]
 ref = "src/babregen/checks.py"
 kind = "code"
-note = "uses Decision, PACES, RegenSpec, Unit, locate"
+note = "calls or imports `Decision`, `FIELDS`, `PACES`, `RegenSpec`, `SpecError` and more"
 
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"
-note = "uses PACES, RegenSpec, find_repo_root, resolve_unit"
+note = "calls or imports `PACES`, `RegenSpec`, `SpecError`, `find_repo_root`, `load_spec` and more"
 
 [[consumers]]
 ref = "src/babregen/compact.py"
 kind = "code"
-note = "uses RegenSpec"
+note = "calls or imports `RegenSpec`, `load_spec`"
 
 [[consumers]]
 ref = "src/babregen/context.py"
 kind = "code"
-note = "uses Decision, PACES, RegenSpec, module_path, resolve_unit"
+note = "calls or imports `Architecture`, `Decision`, `PACES`, `RegenSpec`, `SpecError` and more"
 
 [[consumers]]
 ref = "src/babregen/drivers/local.py"
 kind = "code"
-note = "uses RegenSpec, Unit"
+note = "calls or imports `RegenSpec`, `Unit`, `load_spec`"
 
 [[consumers]]
 ref = "src/babregen/judge.py"
 kind = "code"
-note = "uses RegenSpec, Unit, resolve_unit, toml_string"
+note = "calls or imports `RegenSpec`, `SpecError`, `Unit`, `load_spec`, `resolve_unit` and more"
 
 [[consumers]]
 ref = "src/babregen/measures.py"
 kind = "code"
-note = "uses PACES, RegenSpec, Unit, resolve_unit"
+note = "calls or imports `PACES`, `RegenSpec`, `SpecError`, `Unit`, `load_spec` and more"
 
 [[consumers]]
 ref = "src/babregen/mutation.py"
 kind = "code"
-note = "uses RegenSpec, Unit, resolve_unit, toml_string"
+note = "calls or imports `RegenSpec`, `SpecError`, `Unit`, `load_spec`, `resolve_unit` and more"
 
 [[consumers]]
 ref = "src/babregen/reports.py"
 kind = "code"
-note = "uses RegenSpec, resolve_unit"
+note = "calls or imports `RegenSpec`, `SpecError`, `load_spec`, `resolve_unit`"
 
 [[consumers]]
 ref = "src/babregen/scaffold.py"
 kind = "code"
-note = "uses PACES, RegenSpec, module_path, toml_string"
+note = "calls or imports `PACES`, `RegenSpec`, `SpecError`, `load_spec`, `load_unit` and more"
 
 [[consumers]]
 ref = "src/babregen/scan.py"
 kind = "code"
-note = "uses RegenSpec, Unit"
+note = "calls or imports `RegenSpec`, `Unit`, `load_spec`"
 
 [[consumers]]
 ref = "tests/test_checks.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `SpecError`, `load_spec`"
 
 [[consumers]]
 ref = "tests/test_cli.py"
 kind = "test"
-note = "uses PACES"
+note = "asserts on `PACES`, `SpecError`, `resolve_unit`"
 
 [[consumers]]
 ref = "tests/test_context.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `load_spec`"
 
 [[consumers]]
 ref = "tests/test_judge.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `Unit`, `load_spec`, `toml_string`"
 
 [[consumers]]
 ref = "tests/test_local.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `load_spec`"
 
 [[consumers]]
 ref = "tests/test_measures.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `load_spec`"
 
 [[consumers]]
 ref = "tests/test_mutation.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `load_spec`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_checks.py"
 kind = "test"
-note = "uses locate"
+note = "asserts on `load_spec`, `similar`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_context.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `Architecture`, `SpecError`, `load_spec`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_judge.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `SpecError`, `load_spec`, `resolve_unit`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_measures.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `SpecError`, `load_spec`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_reports.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `SpecError`, `load_spec`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_scan.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `load_spec`, `similar`"
 
 [[consumers]]
 ref = "tests/test_reports.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `SpecError`, `load_spec`"
 
 [[consumers]]
 ref = "tests/test_scaffold.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `SpecError`, `load_spec`, `load_unit`"
 
 [[consumers]]
 ref = "tests/test_scan.py"
 kind = "test"
-note = "reads the records through the spec contract"
+note = "asserts on `load_spec`"
 
 [[consumers]]
 ref = "scripts/convert_spotregen_0_15.py"
@@ -325,34 +384,34 @@ note = "asserts that the converted records load to the values that spotregen 0.1
 [[consumers]]
 ref = "src/babregen/commands/__init__.py"
 kind = "code"
-note = "uses the public names of the unit"
+note = "calls or imports `RegenSpec`"
 
 [[consumers]]
 ref = "src/babregen/commands/schema.py"
 kind = "code"
-note = "uses the public names of the unit"
+note = "calls or imports `FIELDS`, `RegenSpec`"
 
 [[consumers]]
 ref = "src/babregen/schema.py"
 kind = "code"
-note = "uses the public names of the unit"
+note = "calls or imports `FIELDS`, `Field`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_schema.py"
 kind = "test"
-note = "uses the public names of the unit"
+note = "asserts on `FIELDS`, `SpecError`, `load_spec`"
 
 [[consumers]]
 ref = "docs/editor.qmd"
 kind = "doc"
-note = "uses the public names of the unit"
+note = "documents `FIELDS`"
 
 [[consumers]]
 ref = "src/babregen/jsonout.py"
 kind = "code"
-note = "uses the public names of the unit"
+note = "calls or imports `RegenSpec`, `SpecError`, `load_spec`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_jsonout.py"
 kind = "test"
-note = "uses the public names of the unit"
+note = "asserts on `SpecError`, `load_spec`"

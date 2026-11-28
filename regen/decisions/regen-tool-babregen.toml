@@ -5,9 +5,10 @@ title = "The Regenerative Software tooling is a released package, babregen"
 date = 2026-10-01
 status = "active"
 driver = """
-The tooling existed as three scripts in spotforecast2-safe/scripts/ and a drifting copy
-in macl2l. There were three consumers, every fix landed in up to three copies, and the
-report described a tool with no version, docs or release."""
+Inherited from spotregen. The tooling began as three scripts in spotforecast2-safe/scripts/
+and a drifting copy in macl2l; there were three consumers, every fix landed in up to three
+copies, and the report described a tool with no version, docs or release. spotregen made it
+one package; babregen is its successor from 0.15.0 (ADR 0001) and keeps the decision."""
 decision = """
 One versioned, documented, stdlib-only package with one command line, released to PyPI
 and consumed as a dev dependency that is pinned in uv.lock. The core commands are
@@ -30,7 +31,7 @@ assumes = [
 review_after = 2027-04-01
 
 [[alternatives]]
-option = "Keep the tool as an out-of-wheel script in spotforecast2-safe (decision 2 of 2026-09-29)"
+option = "Keep the tool as an out-of-wheel script in spotforecast2-safe (the state before spotregen)"
 rejected_because = "three copies drift, and the report describes a tool nobody can install or cite"
 
 [[alternatives]]

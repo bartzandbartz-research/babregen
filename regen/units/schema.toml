@@ -104,9 +104,9 @@ decisions = ["regen-tool-babregen"]
 [[consumers]]
 ref = "src/babregen/commands/schema.py"
 kind = "code"
-note = "uses the public names of the unit"
+note = "calls or imports `schema_text`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
-note = "uses the public names of the unit"
+note = "asserts on `schema_text`"

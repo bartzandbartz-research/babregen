@@ -1,0 +1,17 @@
+# spec.has_line_break { #babregen.spec.has_line_break }
+
+```python
+spec.has_line_break(value)
+```
+
+Whether `value` holds a line break: a line feed or a carriage return.
+
+Other separators, U+2028 and U+0085 among them, are no line break for the folding rule.
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.spec import has_line_break
+
+print(has_line_break("one line"), has_line_break("two" + chr(10) + "lines"))
+```

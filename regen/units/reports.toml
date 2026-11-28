@@ -129,4 +129,4 @@ note = "the deletion-test command prints the report and exits by the verdict"
 [[consumers]]
 ref = "tests/test_regen_eval_checks.py"
 kind = "test"
-note = "uses deletion_test"
+note = "asserts on `deletion_test`"

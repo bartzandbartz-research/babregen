@@ -54,10 +54,13 @@ def _property(entry: Field) -> dict:
             schema: dict = {"type": "string"}
             if entry.choices or entry.advised:
                 schema["enum"] = list(entry.choices or entry.advised)
-            elif entry.required and not entry.empty:
+            elif entry.nonblank or (entry.required and not entry.empty):
                 schema["minLength"] = 1
         case "texts":
-            schema = {"type": "array", "items": {"type": "string"}}
+            item: dict = {"type": "string"}
+            if entry.nonblank:
+                item["minLength"] = 1
+            schema = {"type": "array", "items": item}
         case "pairs":
             schema = {
                 "type": "array",

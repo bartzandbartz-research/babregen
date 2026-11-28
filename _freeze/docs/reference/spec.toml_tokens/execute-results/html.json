@@ -1,0 +1,12 @@
+{
+  "hash": "5e8c95c2e8cccb34d620d6bed6dd5fdc",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: spec.toml_tokens\n---\n\n\n\n```python\nspec.toml_tokens(text)\n```\n\nSplit TOML text into strings, comments, line breaks and single characters.\n\nThis is the one scanner of the package that knows where a string or a comment is, so\nthat a bracket, a ``#`` or a ``[`` inside a string never counts as TOML syntax.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description    | Default    |\n|--------|--------------|----------------|------------|\n| text   | [str](`str`) | The TOML text. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                                                                   | Description                                                                                                                                                                                          |\n|--------|--------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [Iterator](`collections.abc.Iterator`)\\[[tuple](`tuple`)\\[[str](`str`), [int](`int`), [int](`int`)\\]\\] | Iterator[tuple[str, int, int]]: ``(kind, start, end)`` with `kind` one of ``\"string\"``, ``\"comment\"``, ``\"newline\"`` (a line feed outside a string) and ``\"char\"`` (any other character but blanks). |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#e93071fc .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.spec import toml_tokens\n\ntext = 'a = [\"x]\", 1]  # [b]'\nprint([text[s:e] for kind, s, e in toml_tokens(text) if kind != \"char\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['\"x]\"', '# [b]']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "spec.toml_tokens_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

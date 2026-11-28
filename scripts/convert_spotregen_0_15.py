@@ -36,63 +36,18 @@ import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
-from babregen.spec import FIELDS, Field
+from babregen.spec import FIELDS, Field, fold, has_line_break, skip_string, toml_tokens
 
-_LINE_BREAK = re.compile(r"[ \t]*\r?\n[ \t]*")
-_BLANK_LINE = re.compile(r"\r?\n[ \t]*\r?\n")
 _CONTINUATION = re.compile(r"[ \t]*\r?\n")
 _DIRECTORIES = {"units": "unit", "decisions": "decision"}
-
-
-def fold(value: str) -> str:
-    """The folded value of a prose string: stripped, every line break one space."""
-    return _LINE_BREAK.sub(" ", value.strip())
-
-
-def _skip_string(text: str, i: int) -> tuple[int, list[int]]:
-    """From the opening quote at `i`: the index after the string and its line-end backslashes.
-
-    Only a multi-line basic string can hold a line-end backslash; every other string is
-    skipped as TOML says, a basic one with its escapes.
-    """
-    quote = text[i]
-    triple = quote * 3
-    multi = text.startswith(triple, i)
-    i += 3 if multi else 1
-    found: list[int] = []
-    while i < len(text):
-        char = text[i]
-        if quote == '"' and char == "\\":
-            if multi and _CONTINUATION.match(text, i + 1):
-                found.append(i)
-            i += 2
-        elif multi and text.startswith(triple, i):
-            i += 3
-            for _ in range(2):  # up to two more quotes belong to the value
-                if i < len(text) and text[i] == quote:
-                    i += 1
-            return i, found
-        elif not multi and char in (quote, "\n"):
-            return i + 1, found
-        else:
-            i += 1
-    return i, found
 
 
 def continuation_backslashes(text: str) -> list[int]:
     """The offsets of the line-end backslashes in the multi-line basic strings of `text`."""
     found: list[int] = []
-    i = 0
-    while i < len(text):
-        if text[i] == "#":
-            i = text.find("\n", i)
-            if i < 0:
-                break
-        elif text[i] in "\"'":
-            i, inside = _skip_string(text, i)
-            found += inside
-            continue
-        i += 1
+    for kind, start, _ in toml_tokens(text):
+        if kind == "string":
+            found += skip_string(text, start)[1]
     return found
 
 
@@ -179,14 +134,17 @@ def changed_values(old: dict, new: dict, kind: str, new_text: str) -> list[str]:
         _table(old, fields, ()), _table(new, fields, ()), strict=True
     ):
         assert path == other
-        if prose and _BLANK_LINE.search(now.strip()):
+        try:
+            folded = fold(now) if prose else now
+        except ValueError:
             why = "a blank line in a prose field"
-        elif not prose and ("\n" in now or "\r" in now):
-            why = "a line break in a name"
-        elif (fold(now) if prose else now) != was:
-            why = "the loaded value would change"
         else:
-            continue
+            if not prose and has_line_break(now):
+                why = "a line break in a name"
+            elif folded != was:
+                why = "the loaded value would change"
+            else:
+                continue
         shown = was if len(was) <= 48 else was[:45] + "..."
         where = ".".join(str(part) for part in path)
         messages.append(
@@ -212,11 +170,16 @@ def convert_file(regen: Path, path: Path, write: bool) -> tuple[int, int, list[s
     """
     kind = kind_of(regen, path)
     assert kind is not None
-    old_text = path.read_bytes().decode("utf-8")
+    try:
+        old_text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return 0, 0, [f"1: not UTF-8 text, left alone ({exc})"]
     new_text, removed, kept = convert_text(old_text)
-    problems = changed_values(
-        tomllib.loads(old_text), tomllib.loads(new_text), kind, new_text
-    )
+    try:
+        old, new = tomllib.loads(old_text), tomllib.loads(new_text)
+    except tomllib.TOMLDecodeError as exc:
+        return 0, 0, [f"1: not valid TOML, left alone ({exc})"]
+    problems = changed_values(old, new, kind, new_text)
     if not problems and new_text != old_text and write:
         path.write_bytes(new_text.encode("utf-8"))
     return removed, kept, problems

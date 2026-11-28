@@ -75,51 +75,6 @@ evaluations = [
 ]
 decisions = ["regen-tool-babregen"]
 
-[[consumers]]
-ref = "src/babregen/__main__.py"
-kind = "code"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_docs.py"
-kind = "test"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_local.py"
-kind = "test"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_measures.py"
-kind = "test"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_mutation.py"
-kind = "test"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_regen_eval_checks.py"
-kind = "test"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_regen_eval_judge.py"
-kind = "test"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_regen_eval_schema.py"
-kind = "test"
-note = "uses the public names of the unit"
-
-[[consumers]]
-ref = "tests/test_spec.py"
-kind = "test"
-note = "uses the public names of the unit"
-
 [[intent]]
 id = "CLI-4"
 scope = "main, babregen check"
@@ -129,7 +84,11 @@ always printed. With json the command prints one JSON document on stdout, the do
 check_document with its indent of 2 and a trailing newline, and nothing else; the exit
 code is the one of the text format. When the records do not load, the exit code is 2 and
 stdout holds the document of error_document and stderr is empty; the text format prints
-`babregen: <message>` on stderr as before."""
+`babregen: <message>` on stderr as before. The `path` of the error is relative to the
+repository root that was found or given, so it does not depend on the working directory.
+The JSON is ASCII (every other character is escaped), so that stdout cannot fail on the
+encoding. An error of the arguments (an unknown option) is not a user error of the records:
+argparse prints it as text on stderr with status 2, also with `--format json`."""
 reason = """
 A tool that parses the output must not have to tell a document from a message by its first
 character, and the exit code must not depend on the format."""
@@ -140,6 +99,53 @@ evaluations = [
     "test_a_suggestion_is_a_field_of_the_json_finding",
     "test_unloadable_records_with_json_give_the_error_document_and_nothing_on_stderr",
     "test_a_missing_tree_with_json_gives_an_error_document_without_a_path",
+    "test_the_error_path_is_relative_to_the_repository_from_a_subdirectory",
+    "test_stdout_of_the_json_format_survives_an_ascii_terminal",
+    "test_an_argument_error_stays_text_on_stderr_with_json",
 ]
 decisions = ["regen-tool-babregen"]
 
+[[consumers]]
+ref = "src/babregen/__main__.py"
+kind = "code"
+note = "calls or imports `main`"
+
+[[consumers]]
+ref = "tests/test_docs.py"
+kind = "test"
+note = "asserts on `build_parser`"
+
+[[consumers]]
+ref = "tests/test_local.py"
+kind = "test"
+note = "asserts on `build_parser`, `main`"
+
+[[consumers]]
+ref = "tests/test_measures.py"
+kind = "test"
+note = "asserts on `main`"
+
+[[consumers]]
+ref = "tests/test_mutation.py"
+kind = "test"
+note = "asserts on `main`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_checks.py"
+kind = "test"
+note = "asserts on `main`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_judge.py"
+kind = "test"
+note = "asserts on `main`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_schema.py"
+kind = "test"
+note = "asserts on `main`"
+
+[[consumers]]
+ref = "tests/test_spec.py"
+kind = "test"
+note = "asserts on `main`"

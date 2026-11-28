@@ -106,7 +106,7 @@ def test_the_value_is_stripped_and_other_whitespace_is_kept(root: Path):
 
 def test_a_required_prose_field_is_checked_after_stripping(root: Path):
     edit(root, UNIT, SUMMARY, 'summary = "   \\n  "')
-    with pytest.raises(SpecError, match="missing required key 'summary'"):
+    with pytest.raises(SpecError, match="key 'summary' in a unit record is empty"):
         load_spec(root)
 
 

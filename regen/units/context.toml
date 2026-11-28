@@ -42,9 +42,9 @@ The same holds for a dependency (CTX-8)."""
 reason = """
 The deletion test is meaningful only if the generator is blind: a single copied body
 turns a regeneration into a transcription, and the verdict of the run would be evidence
-of nothing. The study on 0.12 found that a class-level value was copied verbatim, a
+of nothing. A study on spotregen 0.12 found that a class-level value was copied verbatim, a
 place that is not a body: no text of the implementation may reach the bundle through a
-place that the stub printer copies as it is (pilot-gaps-0.13). Failing on an unparsable
+place that the stub printer copies as it is (inherited from spotregen 0.13, pilot-gaps-0.13). Failing on an unparsable
 module is the closed side of that rule; a bundle without its contract would let a
 generator invent the signatures."""
 evaluations = [
@@ -73,9 +73,9 @@ reason = """
 Archived runs record bundle_sha256 and the check reports PROV08 when the hash of the
 current bundle differs. A bundle that changes without a change of the records would age
 every archived run in every consumer repository at once and make the provenance lie. The
-pinned text changed on purpose in 0.13.0, a breaking release with a CHANGELOG entry that
-aged every run archived before it: the schema was reduced, and the contract was
-completed for the gaps of pilot-gaps-0.13: the stub of a class-level assignment ends in
+pinned text is the text of spotregen 0.15.0, from which babregen 0.0.1 starts; spotregen
+had changed it on purpose in its 0.13.0 (a breaking release that aged every run archived
+before it) to complete the contract for the gaps of pilot-gaps-0.13: the stub of a class-level assignment ends in
 `...` (CTX-1), a public name that an assignment binds is in the contract (CTX-7), and a
 unit with `depends_on` entries carries the contracts of what it may import (CTX-8). The
 unmodified sample repository has no class, no such name and no dependency, so its text
@@ -188,7 +188,7 @@ value. CTX-1 is the other side of the same rule: where no name is declared (a cl
 body, an assignment of a name that is not public, any other statement) the value is
 `...` or the statement is not in the bundle at all, even when it is a literal."""
 reason = """
-The pilot found that a public name bound by an assignment (the tuple of the exceptions
+A study on spotregen found that a public name bound by an assignment (the tuple of the exceptions
 that are user errors) was missing from the contract, so that a generator learned of it
 from the intent items and the evaluations only, and had to guess its kind and its value.
 A constant that the record calls public is part of the interface in the same way as a
@@ -229,7 +229,7 @@ the module nor the name exists. `check` reports the first and the third as COMPI
 reason = """
 The bundle named the modules that a unit may import and carried none of their contracts,
 so a generator that received the bundle alone had to guess the signatures of its
-dependencies, and the protocol of the pilot had to pass their source with --allow: the
+dependencies, and the protocol of that study had to pass their source with --allow: the
 implementation of the dependency, as a per-run option outside the bundle (pilot-gaps-0.13).
 The contracts belong to the bytes of the bundle (CTX-2): when the signature of a
 dependency changes, the archived runs of its dependants age (PROV08), which is right,

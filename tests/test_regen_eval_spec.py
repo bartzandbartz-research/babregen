@@ -15,7 +15,16 @@ from pathlib import Path
 import pytest
 
 from babregen import load_spec, make_sample_repo
-from babregen.spec import FIELDS, Field, SpecError, locate_name, resolve_unit, similar
+from babregen.spec import (
+    FIELDS,
+    Field,
+    SpecError,
+    has_line_break,
+    locate,
+    locate_name,
+    resolve_unit,
+    similar,
+)
 
 pytestmark = pytest.mark.regen
 
@@ -222,3 +231,168 @@ def test_locate_name_finds_the_line_of_a_name_in_an_array(root: Path):
     assert locate_name(path, "public", "add") == 3  # the top level, not the item
     assert locate_name(path, "evaluations", "test_add", item_id="C-9") is None
     assert locate_name(path, "nothing", "add") is None
+
+
+def test_crlf_cr_and_lf_fold_alike(root: Path):
+    for newline in ("\r\n", "\r", "\n"):
+        path = root / UNIT
+        text = path.read_text(encoding="utf-8")
+        head = text.split("\n", 1)[1]
+        path.write_bytes(
+            f'summary = "Adds\\{"r" if newline == chr(13) else "n"}numbers."\n{head}'.encode()
+            if newline != "\r\n"
+            else f'summary = "Adds\\r\\nnumbers."\n{head}'.encode()
+        )
+        assert load_spec(root).units["samplepkg.core.calc"].summary == "Adds numbers."
+
+
+def test_unicode_line_separators_are_no_line_break(root: Path):
+    path = root / UNIT
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace('summary = "Adds numbers."', 'summary = "Adds numbers\u0085."'),
+        encoding="utf-8",
+    )
+    unit = load_spec(root).units["samplepkg.core.calc"]
+    assert unit.summary == "Adds numbers\u0085."
+    assert not has_line_break("a b\u0085c") and has_line_break("a\rb")
+
+
+def test_a_line_break_in_a_subpackage_key_is_an_error(root: Path):
+    path = root / ARCHITECTURE
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("\ncore = []", '\n"co\\nre" = []'),
+        encoding="utf-8",
+    )
+    with pytest.raises(SpecError, match="line break") as caught:
+        load_spec(root)
+    assert caught.value.line is not None  # the table it is in, when the key has no text
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new", "key"),
+    [
+        (UNIT, 'summary = "Adds numbers."', 'summary = "  "', "summary"),
+        (UNIT, 'id = "C-1"', 'id = " "', "id"),
+        (UNIT, 'ref = "docs/guide.qmd"', 'ref = ""', "ref"),
+        (DECISION, 'approved_by = "tester"', 'approved_by = "\\t"', "approved_by"),
+        (ARCHITECTURE, 'package = "samplepkg"', 'package = " "', "package"),
+    ],
+)
+def test_a_required_text_that_is_blank_is_an_error_at_the_line_of_the_key(
+    root: Path, name, old, new, key
+):
+    path = root / name
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+    )
+    with pytest.raises(SpecError, match=f"key '{key}' .* is empty") as caught:
+        load_spec(root)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[caught.value.line - 1].lstrip().startswith(key)
+    assert "missing" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new"),
+    [
+        (ARCHITECTURE, 'conventions = ["be nice"]', 'conventions = ["  ", "ok"]'),
+        (ARCHITECTURE, 'open_choices = ["helper names"]', 'open_choices = [""]'),
+        (DECISION, 'assumes = ["integers only"]', 'assumes = ["ok", " "]'),
+        (ARCHITECTURE, 'fast = "evals"', 'fast = ""'),
+        (ARCHITECTURE, 'slow = "review"', 'slow = "  "'),
+    ],
+)
+def test_an_empty_prose_entry_or_pace_policy_is_an_error(root: Path, name, old, new):
+    path = root / name
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+    )
+    with pytest.raises(SpecError, match="empty") as caught:
+        load_spec(root)
+    assert caught.value.line is not None
+
+
+def test_a_syntax_error_has_a_detail_without_the_path_and_a_line(root: Path):
+    path = root / UNIT
+    path.write_text("summary = 'x'\nüber = 1\n", encoding="utf-8")
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    error = caught.value
+    assert error.path == path.resolve() and error.line == 2
+    assert (
+        error.detail.startswith("invalid TOML (")
+        and str(path.resolve()) not in error.detail
+    )
+    assert str(error) == f"{path.resolve()}: {error.detail}"
+
+
+def test_a_non_utf8_file_has_a_detail_without_the_path(root: Path):
+    path = root / UNIT
+    path.write_bytes(b'summary = "\xff"\n')
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    error = caught.value
+    assert error.detail.startswith("not UTF-8 text (") and str(path) not in error.detail
+    assert error.path == path.resolve() and error.line is None
+
+
+def test_locate_name_ignores_a_name_in_a_comment_and_a_bracket_in_a_string(root: Path):
+    path = root / UNIT
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'evaluations = ["test_add"]',
+            'evaluations = [\n    # "test_x" is gone\n    "a]b",  # was "test_x"\n    "test_x",\n]',
+        ),
+        encoding="utf-8",
+    )
+    lines = path.read_text(encoding="utf-8").splitlines()
+    last = next(n for n, line in enumerate(lines, 1) if line.strip() == '"test_x",')
+    assert locate_name(path, "evaluations", "test_x", item_id="C-1") == last
+    assert locate_name(path, "decisions", "why-add", item_id="C-1") == last + 2
+
+
+def test_a_nested_array_row_is_no_table_header(root: Path):
+    path = root / ARCHITECTURE
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "known_cycles = []", 'known_cycles = [\n    ["a", "b"],\n    ["c", "d"]\n]'
+        ),
+        encoding="utf-8",
+    )
+    assert load_spec(root).architecture.known_cycles == (("a", "b"), ("c", "d"))
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert locate(path, "doc_globs") == 1 + next(
+        n for n, line in enumerate(lines) if line.startswith("doc_globs")
+    )
+    assert locate_name(path, "decisions", "x") is not None
+    assert locate_name(path, "doc_globs", "docs/*.qmd") is not None
+
+
+def test_a_prose_line_starting_with_a_bracket_is_no_table_header(root: Path):
+    path = root / UNIT
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'summary = "Adds numbers."',
+            'summary = """\n[not a header]\n[[nor this]]\nsummary = nope"""',
+        ),
+        encoding="utf-8",
+    )
+    assert load_spec(root).units["samplepkg.core.calc"].summary == (
+        "[not a header] [[nor this]] summary = nope"
+    )
+    assert locate(path, "public", top_level=True) is not None
+    assert locate(path, "summary", top_level=True) == 1
+    assert locate_name(path, "public", "add") is not None
+
+
+def test_a_header_needs_the_name_and_the_end_of_the_line(root: Path):
+    path = root / UNIT
+    path.write_text(
+        path.read_text(encoding="utf-8") + "\n[[extra]] x = 1\n[more]  # a comment\n",
+        encoding="utf-8",
+    )
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert locate(path, "extra") is None  # not a header: something follows it
+    assert locate(path, "more") == len(lines)  # a comment after a header is fine
+    assert locate_name(path, "public", "add") == 3

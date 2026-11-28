@@ -1,0 +1,27 @@
+# spec.toml_string { #babregen.spec.toml_string }
+
+```python
+spec.toml_string(value)
+```
+
+The TOML basic string for `value`; the one string writer of the package.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description   | Default    |
+|--------|--------------|---------------|------------|
+| value  | [str](`str`) | Any string.   | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                    |
+|--------|--------------|----------------------------------------------------------------|
+| str    | [str](`str`) | The string in double quotes with every escape that TOML needs. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.spec import toml_string
+
+print(toml_string('say "hi"' + chr(10)))
+```

@@ -135,6 +135,18 @@ website:
                 file: docs/reference/spec.similar.qmd
               - text: "hint"
                 file: docs/reference/spec.hint.qmd
+              - text: "fold"
+                file: docs/reference/spec.fold.qmd
+              - text: "has_line_break"
+                file: docs/reference/spec.has_line_break.qmd
+              - text: "skip_string"
+                file: docs/reference/spec.skip_string.qmd
+              - text: "toml_tokens"
+                file: docs/reference/spec.toml_tokens.qmd
+              - text: "module_path"
+                file: docs/reference/spec.module_path.qmd
+              - text: "toml_string"
+                file: docs/reference/spec.toml_string.qmd
           - section: "Checks"
             contents:
               - text: "run_checks"
@@ -270,6 +282,12 @@ quartodoc:
         - spec.locate_name
         - spec.similar
         - spec.hint
+        - spec.fold
+        - spec.has_line_break
+        - spec.skip_string
+        - spec.toml_tokens
+        - spec.module_path
+        - spec.toml_string
     - title: "Checks"
       desc: |
         The static check: architecture, units and decisions against the source tree.

@@ -1,0 +1,45 @@
+# spec.module_path { #babregen.spec.module_path }
+
+```python
+spec.module_path(root, source_dir, package, name)
+```
+
+The repository-relative path of the module of a unit, derived from its name.
+
+That is ``<source_dir>/<a>/<b>/__init__.py`` if that file exists below `root`, else
+``<source_dir>/<a>/<b>.py`` for the name ``<a>.<b>``, which starts with `package`; the
+package itself is its ``__init__.py``. A package directory therefore wins over a
+module of the same name. The path is POSIX, normalised (``source_dir`` ``"src/"`` and
+``"./src"`` are ``src``; ``"."`` adds nothing) and never starts with ``./``. The file
+need not exist: the check reports a unit whose module is missing.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                   | Description                                                   | Default    |
+|------------|------------------------|---------------------------------------------------------------|------------|
+| root       | [Path](`pathlib.Path`) | The repository root, where a package directory is looked for. | _required_ |
+| source_dir | [str](`str`)           | The ``source_dir`` of the architecture.                       | _required_ |
+| package    | [str](`str`)           | The top-level package.                                        | _required_ |
+| name       | [str](`str`)           | The dotted module name, which starts with `package`.          | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                         |
+|--------|--------------|-------------------------------------|
+| str    | [str](`str`) | The repository-relative POSIX path. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                  |
+|--------|----------------------------------------|--------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If `source_dir` is empty, absolute or leaves the repository. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.spec import module_path
+
+print(module_path(Path("."), "src/", "pkg", "pkg.core.calc"))
+```

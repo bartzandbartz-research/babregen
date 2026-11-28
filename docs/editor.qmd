@@ -45,9 +45,10 @@ root, loads the schema that matches the open file and shows
 
 A description that ends in "prose: line breaks are folded" belongs to a prose field: you
 wrap the paragraph over several lines in a multi-line string and write no backslash at the
-line ends (see [Prose fields are folded](schema.qmd#sec-prose)). A TOML date has a
-description and no type in the schema, because JSON has no date; a wrong date is still an
-error of `babregen check`.
+line ends (see [Prose fields are folded](schema.qmd#sec-prose)). A prose field is for sentences, not for code, because line breaks fold into spaces. A TOML
+date has a description and no type in the schema, because JSON has no date, and a string
+that holds only blanks passes `minLength`; the loader and `babregen check` still reject
+both.
 
 ## The task and the snippets
 
