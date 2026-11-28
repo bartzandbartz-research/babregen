@@ -66,7 +66,7 @@ is the decision id.
 Loading is strict. A key that is not listed below, at any level (a unit record, an
 `[[intent]]` item, a `[[consumers]]` entry, a decision record, an `[[alternatives]]`
 entry, `architecture.toml` and its `[pace]` table), stops the tool with exit code 2; the
-message names the file, the key and its line. No key gets a hint on how to migrate.
+message names the file, the key and its line, and a similar valid key when there is one.
 The type of every value is checked as well: a key of type list of str holds an array of
 strings (not a bare string, not a table), a key of type str holds a string, a date holds a
 TOML date or an ISO string. A value of another type stops the tool with exit code 2; the
@@ -110,20 +110,69 @@ for kind, fields in spec.FIELDS.items():
 
 ### `architecture.toml` {#sec-architecture}
 
-| key | required | type / default |
-|:--|:-:|:--|
-| `package` | yes | str: the top-level package name |
-| `source_dir` | yes | str: directory (relative to the root, inside the repository: not empty, not absolute, no `..`) that holds the package, for example `src`; stored normalised, so `src/` is `src` |
-| `[allowed]` | yes | non-empty table: subpackage or top-level module to the list of subpackages it may import; `"__init__"` is the package's `__init__.py` |
-| `[pace]` | no for the loader; yes as soon as a unit declares a pace | table: `fast`, `medium`, `slow` to the verification a change at that pace needs (str); `PACE03` is an error for every declared pace that has no policy here |
-| `known_cycles` | no | list of two-element lists, the accepted import cycles; default `[]` |
-| `scan_dirs` | no | list of str: directories whose Python files count as consumers; default `["src", "tests", "scripts"]` |
-| `doc_globs` | no | list of str: glob patterns of documents whose text counts as a consumer; default `[]` |
-| `conventions` | no | list of str: rules every implementation follows |
-| `open_choices` | no | list of str: choices left to the generator |
-| `decisions` | no | list of decision ids behind the architecture itself |
+The keys, read from `babregen.spec.FIELDS`. A key that is not in the table is an error.
 
-: Keys of `regen/architecture.toml`. {#tbl-architecture-keys}
+```{python}
+#| label: tbl-architecture-keys
+#| tbl-cap: "Keys of `regen/architecture.toml`, rendered from `babregen.spec.FIELDS`."
+#| echo: false
+from IPython.display import Markdown
+
+from babregen import spec
+
+KINDS = {
+    "text": "str",
+    "texts": "list of str",
+    "pairs": "list of pairs of str",
+    "date": "date",
+    "table": "table",
+    "tables": "array of tables",
+    "map": "table: name to list of str",
+}
+
+
+def values(field):
+    """The vocabulary, the advised vocabulary and the default of a field, as text."""
+    parts = []
+    if field.choices:
+        parts.append("one of " + ", ".join(f"`{c}`" for c in field.choices))
+    if field.advised:
+        parts.append("advised: " + ", ".join(f"`{c}`" for c in field.advised))
+    if field.default is not None:
+        parts.append(f"default `{field.default}`")
+    return "; ".join(parts)
+
+
+def key_rows(fields, prefix=""):
+    """One Markdown row per field, items of a table below their parent."""
+    rows = []
+    for field in fields:
+        name = f"`{prefix}{field.key}`"
+        kind = KINDS[field.kind] + (", prose" if field.prose else "")
+        required = "yes" if field.required else "no"
+        rows.append(f"| {name} | {required} | {kind} | {values(field)} | {field.doc} |")
+        if field.items:
+            opener = "[[" if field.kind == "tables" else "["
+            closer = "]]" if field.kind == "tables" else "]"
+            rows += key_rows(field.items, f"{opener}{field.key}{closer} ")
+    return rows
+
+
+def keys_table(kind):
+    """The Markdown table of the keys of one record kind."""
+    head = ["| key | required | type | values | meaning |", "|:--|:-:|:--|:--|:--|"]
+    return Markdown("\n".join(head + key_rows(spec.FIELDS[kind])))
+
+
+keys_table("architecture")
+```
+
+`source_dir` is a directory inside the repository (not absolute, no `..`) and is stored
+normalised, so `src/` is `src`; a package in the root uses `.`, and an empty value is an error. `[allowed]`
+must hold at least one key, and `"__init__"` stands for the `__init__.py` of the package. The
+loader does not require `[pace]`, but `PACE03` is an error for every pace that a unit declares
+and that has no policy there. The defaults of an absent `scan_dirs` are `["src", "tests",
+"scripts"]`, of `doc_globs`, `known_cycles` and the other lists `[]`.
 
 ### `units/<stem>.toml` {#sec-unit}
 
@@ -137,18 +186,14 @@ the file. The module path is derived from the name:
 name. A module outside `<source_dir>/<package>/` cannot be a unit. `Unit.name` and
 `Unit.path` are attributes of the loaded unit, not keys.
 
-| key | required | type / default |
-|:--|:-:|:--|
-| `summary` | yes | str: one paragraph of purpose |
-| `pace` | no for the loader | str: `fast`, `medium` or `slow`; a missing or other value loads and the check reports it (`PACE01`, `PACE02`) |
-| `public` | no | list of str: public names the unit must define (its contract); default `[]` |
-| `depends_on` | no | list of str: modules of the package the unit may import (`module` or `module.name`) |
-| `evaluations` | no | list of repository-relative paths of the durable evaluation files |
-| `unit_tests` | no | list of repository-relative paths of the implementation-coupled tests, regenerated with the code |
-| `[[intent]]` | no\* | `id`, `scope`, `invariant`, `reason` (all required str); `evaluations`, `decisions` (optional lists of str) |
-| `[[consumers]]` | no | `ref` (required str), `kind` (required, one of `code`, `test`, `doc`, `external`), `note` (optional str) |
+```{python}
+#| label: tbl-unit-keys
+#| tbl-cap: "Keys of a unit record, rendered from `babregen.spec.FIELDS`. A unit without an intent item fails the check (`INTENT01`)."
+#| echo: false
+keys_table("unit")
+```
 
-: Keys of a unit file. \*A unit without an intent item fails the check (`INTENT01`). {#tbl-unit-keys}
+The loader accepts a missing or other `pace` and the check reports it (`PACE01`, `PACE02`).
 
 An intent item has the three parts of Fowler, *Regenerative Software*, ch. 3: the
 scope (where the requirement applies), the invariant (what must remain true) and the
@@ -156,19 +201,16 @@ reason (why the invariant matters).
 
 ### `decisions/<id>.toml` {#sec-decision}
 
-| key | required | type / default |
-|:--|:-:|:--|
-| `title`, `driver`, `decision`, `approved_by` | yes | str |
-| `date` | yes | TOML date or ISO string |
-| `status` | no | `active` (default), `superseded` or `expired` |
-| `evidence` | no | list of `file:`, `commit:`, `KB:` and `url:` entries |
-| `assumes` | no | list of str: conditions the decision rests on |
-| `review_after` | no | date |
-| `[[alternatives]]` | no | `option` (required str), `rejected_because` (optional str) |
+```{python}
+#| label: tbl-decision-keys
+#| tbl-cap: "Keys of a decision record, rendered from `babregen.spec.FIELDS`."
+#| echo: false
+keys_table("decision")
+```
 
-: Keys of a decision record. {#tbl-decision-keys}
-
-The file stem is the decision id. Evidence entries start with `file:` (must exist in
+The file stem is the decision id. `babregen new-decision` accepts an id of lower-case
+letters and digits with `.`, `-` or `_` between them, at most 100 characters, that does not end
+in `.toml`; the loader reads every stem. Evidence entries start with `file:` (must exist in
 the repository), `commit:` (must be a commit of it), `KB:` (a knowledge-base entry) or
 `url:`. `KB:` and `url:` entries are recorded, never resolved: the check does not look at
 the machine it runs on.
@@ -248,7 +290,7 @@ its `run.toml`. A finding about a name that matches nothing (`EVAL03`, `PROV01`,
 `COMPILE06`, `COMPILE08`) is placed at the line of that name inside its array, and when a
 close valid name exists (`difflib`, cutoff 0.75) the message ends with
 `; a similar name exists: 'X'`; the same holds for an unknown key of a record and for an
-unknown unit. A key that was removed from the schema gets no suggestion. Errors fail the check; warnings ask for attention and fail it only with
+unknown unit. Errors fail the check; warnings ask for attention and fail it only with
 `--strict`. The IDs, their levels and the line format are a stability contract. Each ID
 has one condition and one level, and the findings come errors first, then in the order
 architecture, units by name, decisions, run records.
@@ -273,13 +315,12 @@ FAMILIES = {
 }
 rows = ["| ID | level | reported when |", "|:--|:--|:--|"]
 for family, primitive in FAMILIES.items():
-    rows.append(f"| **{primitive}** | | |")
+    rows.append(f"| *{primitive}* | | |")
     rows += [
         f"| {i} | {level} | {condition} |"
         for i, level, condition in CHECKS
         if re.fullmatch(rf"{family}\d\d", i)
     ]
-assert sum(row.startswith("| **") for row in rows) == len(FAMILIES)
 assert len(rows) == 2 + len(FAMILIES) + len(CHECKS)
 Markdown("\n".join(rows))
 ```
