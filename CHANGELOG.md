@@ -1,5 +1,5 @@
 
-## Unreleased
+## [0.0.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.0.0...v0.0.1) (2026-11-28)
 
 
 ### Bug Fixes
@@ -36,6 +36,9 @@
 * **changelog:** refresh the Unreleased preview ([fa47e69](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fa47e69c7189665737859385f0274bb40d69caab))
 * **spec:** say exactly what Field.empty exempts ([e95838d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e95838d8bd300cd3e9d608297f476f41da2d6c2f))
 * **schema:** state which run records PROV08 and PROV09 read and that others are ignored ([de6165e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/de6165e3eb15fe424092bdc05d9c17f67efe1543))
+* **changelog:** refresh the Unreleased preview ([27d04fd](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/27d04fd8f061117840220bbec6a74f0d54ac57d7))
+* refresh the frozen Quarto outputs ([65b1c1d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/65b1c1dcd60080534c41e20acb2862cd5e94ee33))
+* remove the working plan of 0.0.1, which is finished ([461c153](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/461c1537697004e5d38d1c4b6dc61f0d00707382))
 
 
 ### Features
