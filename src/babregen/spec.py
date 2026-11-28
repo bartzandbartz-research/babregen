@@ -446,8 +446,10 @@ class Field:
             line breaks.
         choices: The vocabulary of a ``text``; empty when any string is allowed.
         default: The value of an absent ``text`` that has a vocabulary.
-        empty: Whether a required ``text`` may be the empty string. Without it a required
-            ``text`` that is empty after stripping is an error.
+        empty: Whether the generic check of a required ``text`` (not blank after
+            stripping) is skipped for this field. It only exempts the field from that
+            check; a rule of the field itself may still refuse the empty string, as the
+            normalisation of ``source_dir`` does (``source_dir = ""`` is an error).
         nonblank: Whether a ``text`` that is present, or each entry of ``texts``, must not
             be empty after stripping; the entries of a list of prose and the policies of
             ``[pace]`` are.
