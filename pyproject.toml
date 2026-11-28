@@ -6,8 +6,11 @@ readme = "README.md"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSES/*"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Quality Assurance",
 ]
 authors = [
@@ -27,7 +30,7 @@ Issues = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/issues"
 babregen = "babregen.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.9.18"]
+requires = ["uv_build>=0.9.18,<0.10.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
