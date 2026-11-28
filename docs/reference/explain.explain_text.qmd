@@ -1,0 +1,36 @@
+# explain.explain_text { #babregen.explain.explain_text }
+
+```python
+explain.explain_text(check_id)
+```
+
+The explanation of one check ID, as ``babregen explain`` prints it.
+
+The text names the level and the condition of the check, a fragment that triggers it, the
+corrected fragment and the usual fix. The ID is accepted in lower case.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type         | Description                           | Default    |
+|----------|--------------|---------------------------------------|------------|
+| check_id | [str](`str`) | A check ID, for example ``"EVAL03"``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                      |
+|--------|--------------|----------------------------------|
+| str    | [str](`str`) | The text, ending in a line feed. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                                                         |
+|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the ID is not one of `babregen.checks.CHECKS`; the error carries a similar ID when there is one. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.explain import explain_text
+
+print(explain_text("eval03"))
+```

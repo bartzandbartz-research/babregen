@@ -17,6 +17,7 @@ import pytest
 from babregen import make_sample_repo
 from babregen.cli import build_parser, main
 from babregen.commands import add_command, registrars
+from babregen.explain import example_text
 from babregen.schema import schema_text
 
 pytestmark = pytest.mark.regen
@@ -271,3 +272,37 @@ def test_an_argument_error_stays_text_on_stderr_with_json(capsys):
     assert exc.value.code == 2
     captured = capsys.readouterr()
     assert captured.out == "" and "unrecognized arguments" in captured.err
+
+
+def test_the_explain_command_prints_the_explanation_without_a_tree(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)  # no regen/ here or above
+    assert main(["explain", "EVAL03"]) == 0
+    first = capsys.readouterr().out
+    assert first.startswith("EVAL03 (error): ")
+    assert main(["explain", "eval03"]) == 0
+    assert capsys.readouterr().out == first
+
+
+def test_the_explain_command_fails_with_a_suggestion_for_an_unknown_id(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    assert main(["explain", "EVAL3"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("babregen: unknown check ID 'EVAL3'")
+    assert captured.err.rstrip().endswith("a similar name exists: 'EVAL03'")
+
+
+def test_the_example_command_prints_the_record_without_a_tree(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    for kind in ("architecture", "unit", "decision"):
+        assert main(["example", kind]) == 0
+        assert capsys.readouterr().out == example_text(kind)
+    with pytest.raises(SystemExit) as raised:
+        main(["example", "nothing"])
+    assert raised.value.code == 2

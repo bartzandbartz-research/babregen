@@ -245,6 +245,16 @@ website:
                 file: docs/reference/schema.json_schema.qmd
               - text: "schema_text"
                 file: docs/reference/schema.schema_text.qmd
+              - text: "explain_text"
+                file: docs/reference/explain.explain_text.qmd
+              - text: "example_text"
+                file: docs/reference/explain.example_text.qmd
+              - text: "Explanation"
+                file: docs/reference/explain.Explanation.qmd
+              - text: "EXPLANATIONS"
+                file: docs/reference/explain.EXPLANATIONS.qmd
+              - text: "EXAMPLES"
+                file: docs/reference/explain.EXAMPLES.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -367,6 +377,11 @@ quartodoc:
         - commands.registrars
         - schema.json_schema
         - schema.schema_text
+        - explain.explain_text
+        - explain.example_text
+        - explain.Explanation
+        - explain.EXPLANATIONS
+        - explain.EXAMPLES
     - title: "Drivers"
       desc: |
         Regeneration with a local model. Non-deterministic: never part of `make guard`.

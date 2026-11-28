@@ -459,6 +459,9 @@ CHANGELOG entry and a new minor version:
 * the Markdown of `deletion-test` and `measures`;
 * the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`;
 * the rule that a command that writes records only creates a file or appends one complete
-  `[[...]]` block, and never rewrites existing text.
+  `[[...]]` block, and never rewrites existing text;
+* that `babregen explain` has an explanation for every check ID and `babregen example` an
+  example record for each of the three record kinds.
 
-Not part of the contract: message texts and line numbers. A new key needs a release of its own, because the schema is strict.
+Not part of the contract: message texts, the texts of `explain` and `example`, and line
+numbers. A new key needs a release of its own, because the schema is strict.

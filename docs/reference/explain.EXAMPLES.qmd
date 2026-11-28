@@ -1,0 +1,5 @@
+# explain.EXAMPLES { #babregen.explain.EXAMPLES }
+
+`explain.EXAMPLES`
+
+One complete, commented, valid record for each record kind.

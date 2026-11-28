@@ -421,3 +421,13 @@ note = "calls or imports `Finding`, `run_checks`"
 ref = "tests/test_regen_eval_jsonout.py"
 kind = "test"
 note = "asserts on `Finding`, `run_checks`, `summary_line`"
+
+[[consumers]]
+ref = "src/babregen/explain.py"
+kind = "code"
+note = "reads CHECKS for the level and the condition of an ID instead of copying them, and requires one explanation for every ID in it"
+
+[[consumers]]
+ref = "tests/test_regen_eval_explain.py"
+kind = "test"
+note = "asserts that EXPLANATIONS has exactly the IDs of CHECKS, that CHECKS stays a tuple of triples that json.dumps accepts, and that run_checks reports the ID of each wrong fragment"

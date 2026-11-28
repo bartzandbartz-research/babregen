@@ -1,0 +1,5 @@
+# explain.EXPLANATIONS { #babregen.explain.EXPLANATIONS }
+
+`explain.EXPLANATIONS`
+
+One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table.

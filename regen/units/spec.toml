@@ -415,3 +415,23 @@ note = "calls or imports `RegenSpec`, `SpecError`, `load_spec`"
 ref = "tests/test_regen_eval_jsonout.py"
 kind = "test"
 note = "asserts on `SpecError`, `load_spec`"
+
+[[consumers]]
+ref = "src/babregen/explain.py"
+kind = "code"
+note = "raises SpecError with a suggestion built by similar for an unknown ID or kind, so that the command line prints the hint and exits with code 2"
+
+[[consumers]]
+ref = "src/babregen/commands/explain.py"
+kind = "code"
+note = "relies on the SpecError of explain_text being a user error that main prints and maps to exit code 2"
+
+[[consumers]]
+ref = "src/babregen/commands/example.py"
+kind = "code"
+note = "declares the command with needs_spec False and takes its choices from EXAMPLES; it reads no record"
+
+[[consumers]]
+ref = "tests/test_regen_eval_explain.py"
+kind = "test"
+note = "loads the examples and the right fragments with load_architecture, load_unit, load_decision and load_spec, and expects a SpecError with its suggestion for an unknown ID"

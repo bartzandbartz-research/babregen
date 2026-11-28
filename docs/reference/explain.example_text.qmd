@@ -1,0 +1,33 @@
+# explain.example_text { #babregen.explain.example_text }
+
+```python
+explain.example_text(kind)
+```
+
+The example record of a kind, as ``babregen example`` prints it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                       | Default    |
+|--------|--------------|---------------------------------------------------|------------|
+| kind   | [str](`str`) | ``"architecture"``, ``"unit"`` or ``"decision"``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                                                                           |
+|--------|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | One complete TOML record with comments and folded prose. It uses the names of the sample repository and checks clean when it replaces the corresponding record there. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                              |
+|--------|----------------------------------------|------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If `kind` is not one of the three kinds. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.explain import example_text
+
+print(example_text("decision"))
+```

@@ -105,6 +105,25 @@ evaluations = [
 ]
 decisions = ["regen-tool-babregen"]
 
+[[intent]]
+id = "CLI-5"
+scope = "main, babregen explain, babregen example"
+invariant = """
+`babregen explain ID` prints the explanation of the check ID (the text of explain_text) and
+exits 0, also when the ID is in lower case; an unknown ID exits 2 with the error on stderr
+and a similar ID as suggestion. `babregen example {architecture,unit,decision}` prints the
+example record (the text of example_text) and exits 0; an unknown kind is an argument error.
+Neither needs a regen/ tree."""
+reason = """
+The two commands teach the format to someone who has no repository yet, or whose records do
+not load; they must not depend on the tree they explain."""
+evaluations = [
+    "test_the_explain_command_prints_the_explanation_without_a_tree",
+    "test_the_explain_command_fails_with_a_suggestion_for_an_unknown_id",
+    "test_the_example_command_prints_the_record_without_a_tree",
+]
+decisions = ["regen-tool-babregen"]
+
 [[consumers]]
 ref = "src/babregen/__main__.py"
 kind = "code"

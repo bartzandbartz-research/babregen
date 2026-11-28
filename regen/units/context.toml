@@ -285,3 +285,8 @@ note = "asserts that the bundle of the sample repository is the same before and 
 ref = "spotforecast2-safe:regen/runs/"
 kind = "external"
 note = "archived run.toml files record bundle_sha256; PROV08 compares them with the bundle built here"
+
+[[consumers]]
+ref = "tests/test_regen_eval_explain.py"
+kind = "test"
+note = "hashes build_context of the sample unit to fill the bundle_sha256 of the run record that the PROV08 explanation shows"

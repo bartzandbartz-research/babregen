@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The texts of `babregen explain ID` and `babregen example KIND`, as data: one explanation
+for each of the 39 check IDs (a wrong fragment, the corrected fragment, the usual fix) and
+one complete, commented record for each record kind. Both use the names of the sample
+repository, so the tests can run them."""
+pace = "medium"
+public = ["EXAMPLES", "EXPLANATIONS", "Explanation", "example_text", "explain_text"]
+depends_on = ["babregen.checks.CHECKS", "babregen.spec.SpecError", "babregen.spec.similar"]
+evaluations = ["tests/test_regen_eval_explain.py"]
+unit_tests = []
+
+[[intent]]
+id = "EXP-1"
+scope = "EXPLANATIONS"
+invariant = """
+EXPLANATIONS holds exactly one entry for every check ID of CHECKS, in the order of that
+table, and none for another ID. Each entry has a wrong fragment, a different right
+fragment and a fix that are not empty. CHECKS itself stays a tuple of (id, level,
+condition) triples that json.dumps accepts."""
+reason = """
+That every ID can be looked up is part of the stability contract. A new check without an
+explanation is an ID that a user cannot ask about, and documents that dump CHECKS read it
+as it is."""
+evaluations = [
+    "test_every_check_id_has_an_explanation_and_no_other_id_has_one",
+    "test_checks_is_still_a_tuple_of_triples_that_json_can_dump",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "EXP-2"
+scope = "EXPLANATIONS"
+invariant = """
+The right fragment of an explanation occurs in its file of the sample repository after
+its setup edits, the repository then loads with the strict loader and reports no finding
+of that ID. The wrong fragment, put in its place, makes the check report the ID. Only the
+right state of PROV04 is not reproduced, because its commit hash is a placeholder."""
+reason = """
+An explanation that was never run teaches a wrong fix. The tests turn the table into
+something that stays true when the check or the sample repository changes."""
+evaluations = [
+    "test_the_right_fragment_loads_and_leaves_the_id_out",
+    "test_the_wrong_fragment_reproduces_the_id",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "EXP-3"
+scope = "explain_text"
+invariant = """
+The text of an explanation starts with the ID, its level and its condition exactly as
+CHECKS has them, then shows the wrong fragment with its file, the right fragment and the
+fix. The ID is accepted in any case. An unknown ID is a SpecError that carries a similar
+ID as its suggestion when there is one."""
+reason = """
+The level and the condition have one source, so the explanation cannot disagree with the
+check. A mistyped ID is the usual way to ask for an unknown one."""
+evaluations = [
+    "test_explain_text_names_level_condition_fragments_and_fix",
+    "test_a_lower_case_id_is_accepted",
+    "test_an_unknown_id_is_a_spec_error_with_a_suggestion",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "EXP-4"
+scope = "EXAMPLES, example_text"
+invariant = """
+EXAMPLES has one record for each of architecture, unit and decision. Each loads with the
+strict loader, checks clean (no finding at all) when it replaces the record of its kind
+in the sample repository, alone or with the other two, has comments, and wraps its prose
+without a backslash. An unknown kind is a SpecError."""
+reason = """
+An example that does not load, or that the check rejects, is worse than none: it is the
+first thing a new author copies."""
+evaluations = [
+    "test_every_example_loads_with_the_strict_loader",
+    "test_each_example_checks_clean_in_the_sample_repository",
+    "test_the_three_examples_together_check_clean",
+    "test_the_examples_are_commented_and_fold_their_prose_without_backslashes",
+]
+decisions = ["regen-tool-babregen"]
+
+[[consumers]]
+ref = "src/babregen/commands/explain.py"
+kind = "code"
+note = "prints explain_text(id) and relies on its SpecError, which carries the similar ID, to give exit code 2 for an unknown ID"
+
+[[consumers]]
+ref = "src/babregen/commands/example.py"
+kind = "code"
+note = "takes the choices of its kind argument from the keys of EXAMPLES and prints example_text(kind)"
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+note = "compares the output of the explain and example commands with explain_text and example_text, and relies on the suggestion of the SpecError for an unknown ID"

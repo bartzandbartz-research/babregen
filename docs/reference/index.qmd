@@ -134,6 +134,11 @@ A minimal consistent repository for tests, examples and tutorials.
 | [commands.registrars](commands.registrars.qmd#babregen.commands.registrars) | The ``register`` function of every module of this package that has one. |
 | [schema.json_schema](schema.json_schema.qmd#babregen.schema.json_schema) | The JSON Schema of one record kind, as a dict. |
 | [schema.schema_text](schema.schema_text.qmd#babregen.schema.schema_text) | The JSON text of the schema of `kind`: indent 2, a trailing newline, stable. |
+| [explain.explain_text](explain.explain_text.qmd#babregen.explain.explain_text) | The explanation of one check ID, as ``babregen explain`` prints it. |
+| [explain.example_text](explain.example_text.qmd#babregen.explain.example_text) | The example record of a kind, as ``babregen example`` prints it. |
+| [explain.Explanation](explain.Explanation.qmd#babregen.explain.Explanation) | The explanation of one check ID: a wrong fragment, the corrected one and the fix. |
+| [explain.EXPLANATIONS](explain.EXPLANATIONS.qmd#babregen.explain.EXPLANATIONS) | One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table. |
+| [explain.EXAMPLES](explain.EXAMPLES.qmd#babregen.explain.EXAMPLES) | One complete, commented, valid record for each record kind. |
 
 ## Drivers
 

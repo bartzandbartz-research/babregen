@@ -14,6 +14,9 @@ Subcommands::
     babregen mutate UNIT [...]           # mutation score (planted mutants)
     babregen score UNIT FILE [...]       # judge a candidate module (accept/1)
     babregen new-unit MODULE --pace P [--dry-run]
+    babregen schema KIND [-o FILE]       # JSON Schema of a record kind
+    babregen explain ID                  # what a check means, with a wrong and a right fragment
+    babregen example KIND                # one complete, commented record
     babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID
                                           # a local model server in short sessions
 
