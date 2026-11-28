@@ -838,7 +838,7 @@ def read_allowed(
                 "git",
                 "cat-file",
                 "blob",
-                f"{commit}:{path.relative_to(resolved).as_posix()}",
+                f"{commit}:./{path.relative_to(resolved).as_posix()}",
             ],
             cwd=root,
             capture_output=True,

@@ -13,18 +13,18 @@ file) dies with the worktree and cannot reach a later phase.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name      | Type                                   | Description                                                     | Default    |
-|-----------|----------------------------------------|-----------------------------------------------------------------|------------|
-| root      | [Path](`pathlib.Path`)                 | Repository root.                                                | _required_ |
-| rev       | [str](`str`)                           | The commit to check out.                                        | _required_ |
-| module    | [str](`str`) \| [Path](`pathlib.Path`) | Repository-relative path of the module to delete.               | _required_ |
-| candidate | [Path](`pathlib.Path`) \| None         | A file to put at `module` instead, or None to leave it deleted. | `None`     |
+| Name      | Type                                   | Description                                                            | Default    |
+|-----------|----------------------------------------|------------------------------------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                 | Project root (the repository root, or a folder inside the repository). | _required_ |
+| rev       | [str](`str`)                           | The commit to check out.                                               | _required_ |
+| module    | [str](`str`) \| [Path](`pathlib.Path`) | Project-relative path of the module to delete.                         | _required_ |
+| candidate | [Path](`pathlib.Path`) \| None         | A file to put at `module` instead, or None to leave it deleted.        | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                             | Description                                                                                                        |
-|--------|------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
-|        | [Iterator](`collections.abc.Iterator`)\[[Path](`pathlib.Path`)\] | AbstractContextManager[Path]: Entering it gives the worktree, which is removed again on exit, also after an error. |
+| Name   | Type                                                             | Description                                                                                                                                                                                                   |
+|--------|------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [Iterator](`collections.abc.Iterator`)\[[Path](`pathlib.Path`)\] | AbstractContextManager[Path]: Entering it gives the project inside the worktree (the worktree itself for a project at the top of the repository); the worktree is removed again on exit, also after an error. |
 
 ## Examples {.doc-section .doc-section-examples}
 

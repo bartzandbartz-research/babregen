@@ -6,13 +6,15 @@ judge.base_commit(root)
 
 The full SHA of ``HEAD``, if the working tree is clean.
 
-Untracked files below ``regen/runs/`` (earlier runs) do not make the tree dirty.
+Untracked files below ``regen/runs/`` (earlier runs) do not make the tree dirty,
+and neither does a change outside the project's folder when the project is a
+subfolder of the repository.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                   | Description      | Default    |
-|--------|------------------------|------------------|------------|
-| root   | [Path](`pathlib.Path`) | Repository root. | _required_ |
+| Name   | Type                   | Description                                                | Default    |
+|--------|------------------------|------------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | Project root (the repository root, or a folder inside it). | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 

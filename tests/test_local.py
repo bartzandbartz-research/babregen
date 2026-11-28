@@ -1009,6 +1009,41 @@ def test_an_untracked_earlier_run_is_accepted_and_the_default_directory_is_named
 
 @needs_git
 @needs_lsof
+def test_a_project_in_a_subfolder_gets_its_run_directory_and_session_there(
+    tmp_path, repo
+):
+    top = tmp_path / "mono"
+    top.mkdir()
+    project = top / "proj"
+    shutil.copytree(repo, project)
+    (top / "other").mkdir()
+    (top / "other" / "notes.txt").write_text("x\n")
+    git(top, "init", "-q")
+    git(top, "add", ".")
+    git(top, "commit", "-q", "-m", "init")
+    (top / "other" / "notes.txt").write_text("a dirty sibling\n")  # does not matter
+    replies = {"canary": ["x"], "generate": [fenced(GOOD_CALC)], "report": ["1. none"]}
+    with FakeServer(replies) as server:
+        status = run_local(
+            project,
+            "--endpoint",
+            server.url,
+            "--python",
+            sys.executable,
+            "--attempts",
+            "1",
+        )
+    assert status == 0 and len(server.requests) >= 2
+    (out,) = (project / "regen/runs").iterdir()
+    assert not (top / "regen").exists()
+    run = tomllib.loads((out / "run.toml").read_text())
+    assert run["base"] == {"commit": git(top, "rev-parse", "HEAD")}
+    assert run["accepted"] is True
+    assert (out / "calc-1.py").read_text() == GOOD_CALC
+
+
+@needs_git
+@needs_lsof
 def test_the_default_directory_of_a_regeneration_names_the_unit_model_and_seed(
     git_repo, tmp_path
 ):

@@ -36,7 +36,9 @@ from babregen.judge import (
     RULE,
     Tally,
     accept,
+    base_commit,
     evaluate,
+    head_state,
     resolve_python,
     run_dependents,
     run_pytest,
@@ -44,6 +46,7 @@ from babregen.judge import (
     scratch_worktree,
     write_run_toml,
 )
+from babregen.mutation import mutation_score
 
 pytestmark = pytest.mark.regen
 
@@ -79,10 +82,9 @@ def git(root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-@pytest.fixture
-def repo(tmp_path: Path) -> Path:
-    """The sample repository, committed, with one unit test file."""
-    root = make_sample_repo(tmp_path / "repo")
+def _project(root: Path) -> Path:
+    """The sample repository at `root` with one unit test file (not under git yet)."""
+    root = make_sample_repo(root)
     (root / "tests" / "test_calc.py").write_text(
         "from samplepkg.core.calc import add\n\n\n"
         "def test_unit_add():\n    assert add(1, 1) == 2\n",
@@ -95,10 +97,30 @@ def repo(tmp_path: Path) -> Path:
         ),
         encoding="utf-8",
     )
+    return root
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """The sample repository, committed, with one unit test file."""
+    root = _project(tmp_path / "repo")
     git(root, "init", "-q")
     git(root, "add", ".")
     git(root, "commit", "-q", "-m", "init")
     return root
+
+
+@pytest.fixture
+def mono(tmp_path: Path) -> Path:
+    """The same project in the folder ``proj`` of a repository, next to ``other``."""
+    top = tmp_path / "mono"
+    project = _project(top / "proj")
+    (top / "other").mkdir()
+    (top / "other" / "notes.txt").write_text("unrelated\n", encoding="utf-8")
+    git(top, "init", "-q")
+    git(top, "add", ".")
+    git(top, "commit", "-q", "-m", "init")
+    return project
 
 
 def judge(
@@ -1042,3 +1064,129 @@ def test_the_run_toml_of_score_has_exactly_the_keys_of_its_protocol(repo, tmp_pa
     assert run["babregen_version"] == babregen.__version__
     assert run["tool"]["scoring_timeout_s"] == 60.0
     assert run["status"] == "completed" and run["inputs"]["allowed"] == []
+
+
+# --- JDG-11: a project in a subfolder of a repository ------------------------------
+
+
+def _same_but_the_commit(run: dict) -> dict:
+    """A run record without what legitimately differs between two repositories."""
+    run = {k: v for k, v in run.items() if k not in ("started", "finished")}
+    run["base"] = {}
+    return run
+
+
+@pytest.mark.parametrize("source", [GOOD, BAD, EXAMPLE, LOOP])
+def test_a_project_in_a_subfolder_is_judged_like_one_at_the_top(
+    repo, mono, tmp_path, source
+):
+    top_code, top = judge(repo, tmp_path, source, name="a", timeout=20.0)
+    sub_code, sub = judge(mono, tmp_path, source, name="b", timeout=20.0)
+    assert sub_code == top_code
+    assert (top_code == 0) == (source in (GOOD, EXAMPLE))
+    assert _same_but_the_commit(sub) == _same_but_the_commit(top)
+    assert sub["base"] == {"commit": git(mono, "rev-parse", "HEAD")}
+
+
+def test_a_scratch_worktree_of_a_subfolder_yields_the_project_in_it(mono, repo):
+    with scratch_worktree(mono, "HEAD", "src/samplepkg/core/calc.py") as tree:
+        assert (tree / "regen" / "architecture.toml").is_file()
+        assert (tree.parent / "other" / "notes.txt").is_file()
+        assert not (tree / "src/samplepkg/core/calc.py").exists()
+    assert not tree.exists()
+    with scratch_worktree(repo, "HEAD", "src/samplepkg/core/calc.py") as tree:
+        assert tree.name == "tree" and (tree / "regen").is_dir()
+
+
+def test_the_stored_bundle_of_a_subfolder_is_the_bundle_of_the_top(
+    repo, mono, tmp_path
+):
+    judge(repo, tmp_path, GOOD, name="a")
+    judge(mono, tmp_path, GOOD, name="b")
+    assert (tmp_path / "out-a" / "bundle.md").read_bytes() == (
+        tmp_path / "out-b" / "bundle.md"
+    ).read_bytes()
+
+
+def test_a_dirty_sibling_folder_changes_neither_the_verdict_nor_the_base(
+    mono, tmp_path
+):
+    clean_code, clean = judge(mono, tmp_path, GOOD, name="a")
+    top = mono.parent
+    (top / "other" / "notes.txt").write_text("changed\n", encoding="utf-8")
+    (top / "other" / "new.txt").write_text("untracked\n", encoding="utf-8")
+    (top / "stray.txt").write_text("outside every folder\n", encoding="utf-8")
+    sha, dirty = head_state(mono)
+    assert (sha, dirty) == (git(mono, "rev-parse", "HEAD"), False)
+    assert base_commit(mono) == sha
+    code, run = judge(mono, tmp_path, GOOD, name="b")
+    assert code == clean_code == 0
+    assert _same_but_the_commit(run) == _same_but_the_commit(clean)
+    report = mutation_score(
+        load_spec(mono), "core.calc", python=PY, max_mutants=1, timeout=60
+    )
+    assert report.base == sha and report.dirty is False
+    # the same changes outside the project are not what dirty means in a project at the top
+    assert (top / "other" / "notes.txt").read_text() == "changed\n"
+
+
+def test_a_dirty_file_in_the_project_is_still_refused_and_named_without_the_prefix(
+    mono,
+):
+    (mono / "src/samplepkg/core/calc.py").write_text(BAD, encoding="utf-8")
+    assert head_state(mono)[1] is True
+    with pytest.raises(ConfigurationError, match="not clean") as caught:
+        base_commit(mono)
+    assert "src/samplepkg/core/calc.py" in str(caught.value)
+    assert "proj/src" not in str(caught.value)
+
+
+def test_an_untracked_earlier_run_in_a_subfolder_is_not_dirty(mono):
+    earlier = mono / "regen" / "runs" / "2026-01-01-earlier"
+    earlier.mkdir(parents=True)
+    (earlier / "run.toml").write_text('unit = "core.calc"\n', encoding="utf-8")
+    assert head_state(mono)[1] is False
+    assert base_commit(mono) == git(mono, "rev-parse", "HEAD")
+
+
+def test_without_a_repository_or_a_commit_the_error_says_so_and_what_to_do(
+    tmp_path, capsys
+):
+    plain = _project(tmp_path / "plain")
+    candidate = tmp_path / "c.py"
+    candidate.write_text(GOOD, encoding="utf-8")
+    argv = ["--root", str(plain), "score", "core.calc", str(candidate)]
+    assert main(argv) == 2
+    err = capsys.readouterr().err
+    assert "not inside a git repository" in err and "git init" in err
+    assert "Traceback" not in err and err.count("\n") == 1
+    git(plain, "init", "-q")
+    assert main(argv) == 2
+    err = capsys.readouterr().err
+    assert "has no commit" in err and "commit the project" in err
+    assert "Traceback" not in err and err.count("\n") == 1
+    assert main(["--root", str(plain), "mutate", "core.calc"]) == 2
+    assert "has no commit" in capsys.readouterr().err
+
+
+def test_the_other_commands_work_in_a_subfolder(repo, mono, tmp_path, capsys):
+    for argv in (
+        ["check", "--strict"],
+        ["context", "core.calc"],
+        ["deletion-test", "core.calc"],
+        ["measures"],
+        ["compact"],
+    ):
+        assert main(["--root", str(repo), *argv]) == 0, argv
+        top = capsys.readouterr()
+        assert main(["--root", str(mono), *argv]) == 0, argv
+        sub = capsys.readouterr()
+        assert sub.out == top.out and sub.err == top.err, argv
+    out = tmp_path / "score.toml"
+    assert main(
+        ["--root", str(mono), "mutate", "core.calc", "--max", "1", "--out", str(out)]
+    ) in (0, 1)
+    capsys.readouterr()
+    score_record = tomllib.loads(out.read_text(encoding="utf-8"))
+    assert score_record["base"] == git(mono, "rev-parse", "HEAD")
+    assert score_record["dirty"] is False

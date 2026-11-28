@@ -593,8 +593,11 @@ def test_score_needs_a_commit_that_exists(tmp_path):
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     from babregen.judge import _resolve_commit
 
-    with pytest.raises(ConfigurationError, match="not a commit"):
+    with pytest.raises(ConfigurationError, match="has no commit"):
         _resolve_commit(repo, "HEAD")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "i")
+    with pytest.raises(ConfigurationError, match="not a commit"):
+        _resolve_commit(repo, "no-such-revision")
 
 
 def test_a_dependent_that_times_out_leaves_no_process_behind(repo, tmp_path):

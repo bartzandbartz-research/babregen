@@ -129,7 +129,8 @@ babregen("measures")
 ## mutate {#mutate}
 
 `babregen mutate UNIT [--max N] [--timeout S] [--out FILE]` plants mutants in the module and
-runs the evaluations against each. It needs a git repository with a commit. The exit code is 1
+runs the evaluations against each. It needs a git repository with a commit; the project may
+be a subfolder of the repository. The exit code is 1
 when a mutant survives. The progress is on stderr.
 
 ```{python}
@@ -140,7 +141,8 @@ babregen("mutate", "core.calc", "--max", "2")
 
 `babregen score UNIT FILE [--base REV] [--timeout S] [--python PATH] [--out DIR]` judges a candidate module by the
 acceptance rule `accept/1`: the unit's evaluations, its unit tests and its dependents must
-pass. It prints the run record and exits 0 when the candidate is accepted.
+pass. It prints the run record and exits 0 when the candidate is accepted. It needs a git
+repository with a commit; the project may be a subfolder of the repository.
 
 ```{python}
 babregen("score", "core.calc", str(candidate), keep=lambda x: x.startswith(("accepted", "rule", "[final]", "dependents", "evaluations")) , head=8)

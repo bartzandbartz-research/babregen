@@ -299,7 +299,8 @@ table ``run`` is the top level; ``session`` and ``attempt`` are arrays of tables
 ``when`` is ``always``, ``aborted`` or ``completed`` (the status of the run), ``final``
 (the run is completed and has a final module), ``report_error`` (the gap report failed),
 ``wrote`` or ``unwritten`` (an attempt that wrote a module, or none). The test of every writer, the
-page ``docs/schema.qmd`` and the table of spotregen ADR 0003 read this one table."""
+page ``docs/schema.qmd`` read this one table; it is pinned by the test literal and is part of the
+stability contract of babregen."""
 
 
 def run_keys(protocol: str, *conditions: str) -> dict[str, tuple[str, ...]]:
@@ -360,10 +361,41 @@ class Tally:
 
 
 def _git(root: Path, *args: str) -> str:
-    """Run git in `root` and return stdout without the trailing newline."""
+    """Run git in `root` and return stdout without the trailing newline.
+
+    Leading blanks stay: the first entry of ``git status`` begins with one.
+    """
     return subprocess.run(
         ["git", *args], cwd=root, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    ).stdout.rstrip("\n")
+
+
+def _repo_prefix(root: Path) -> str:
+    """The path of the project `root` inside its git repository, with a trailing slash.
+
+    It is empty when the project is at the top of the repository. A project may be a
+    subfolder of a repository; the judge then works in ``<worktree>/<prefix>``.
+
+    Raises:
+        ConfigurationError: If `root` is not inside a git repository, or the
+            repository has no commit.
+    """
+    require_executable("git", "scoring judges a candidate in a git worktree")
+    try:
+        prefix = _git(root, "rev-parse", "--show-prefix")
+    except (subprocess.CalledProcessError, OSError) as exc:
+        raise ConfigurationError(
+            f"{root} is not inside a git repository; scoring judges a candidate in a "
+            "worktree of a commit, so run `git init` and commit the project first"
+        ) from exc
+    try:
+        _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    except subprocess.CalledProcessError as exc:
+        raise ConfigurationError(
+            f"the git repository of {root} has no commit; scoring judges a candidate "
+            "in a worktree of a commit, so commit the project first"
+        ) from exc
+    return prefix
 
 
 def sha256(path: Path) -> str:
@@ -942,10 +974,14 @@ def _unlock(path: Path) -> None:
 def _checkout(root: Path, rev: str) -> Iterator[Path]:
     """A detached worktree of `rev` in a temporary directory outside the repository.
 
+    It yields the project inside the worktree: the worktree is of the whole repository,
+    and a project in a subfolder of it is ``<worktree>/<prefix>``.
+
     No hook of the repository runs when it is created. It is removed on exit however the
     candidate left it; a removal that git refuses is not an error, the directory is
     deleted and the registration pruned.
     """
+    prefix = _repo_prefix(root)
     parent = Path(tempfile.mkdtemp(prefix="babregen-worktree-"))
     path = parent / "tree"
     try:
@@ -961,7 +997,7 @@ def _checkout(root: Path, rev: str) -> Iterator[Path]:
             rev,
         )
         try:
-            yield path
+            yield path / prefix if prefix else path
         finally:
             _unlock(path)
             subprocess.run(
@@ -990,14 +1026,15 @@ def scratch_worktree(
     file) dies with the worktree and cannot reach a later phase.
 
     Args:
-        root: Repository root.
+        root: Project root (the repository root, or a folder inside the repository).
         rev: The commit to check out.
-        module: Repository-relative path of the module to delete.
+        module: Project-relative path of the module to delete.
         candidate: A file to put at `module` instead, or None to leave it deleted.
 
     Returns:
-        AbstractContextManager[Path]: Entering it gives the worktree, which is removed
-            again on exit, also after an error.
+        AbstractContextManager[Path]: Entering it gives the project inside the worktree
+            (the worktree itself for a project at the top of the repository); the
+            worktree is removed again on exit, also after an error.
 
     Examples:
         ```{python}
@@ -1034,24 +1071,27 @@ def scratch_worktree(
 
 
 def _dirty(root: Path) -> list[str]:
-    """The entries of ``git status`` that make a tree dirty: not an untracked earlier run."""
-    entries = _git(root, "status", "--porcelain", "-z", "--untracked-files=all")
+    """The entries of ``git status`` that make the project dirty: not an untracked earlier run.
+
+    Only the project's own folder counts; a change elsewhere in the repository does not
+    touch what is judged. The paths are those of the repository.
+    """
+    prefix = _repo_prefix(root)
+    entries = _git(
+        root, "status", "--porcelain", "-z", "--untracked-files=all", "--", "."
+    )
     return [
         entry
         for entry in entries.split("\0")
-        if entry and not entry.startswith("?? regen/runs/")
+        if entry and not entry.startswith(f"?? {prefix}regen/runs/")
     ]
 
 
 def _head(root: Path) -> tuple[str, list[str]]:
     """The full SHA of ``HEAD`` and the entries that make the working tree dirty."""
     require_executable("git", "the base commit of a run is recorded from git")
-    try:
-        return _git(root, "rev-parse", "HEAD"), _dirty(root)
-    except subprocess.CalledProcessError as exc:
-        raise ConfigurationError(
-            f"{root} is not a git repository with a commit"
-        ) from exc
+    entries = _dirty(root)  # raises a ConfigurationError without repository or commit
+    return _git(root, "rev-parse", "HEAD"), entries
 
 
 def head_state(root: Path) -> tuple[str, bool]:
@@ -1100,10 +1140,12 @@ def head_state(root: Path) -> tuple[str, bool]:
 def base_commit(root: Path) -> str:
     """The full SHA of ``HEAD``, if the working tree is clean.
 
-    Untracked files below ``regen/runs/`` (earlier runs) do not make the tree dirty.
+    Untracked files below ``regen/runs/`` (earlier runs) do not make the tree dirty,
+    and neither does a change outside the project's folder when the project is a
+    subfolder of the repository.
 
     Args:
-        root: Repository root.
+        root: Project root (the repository root, or a folder inside it).
 
     Returns:
         str: The 40-hex SHA of ``HEAD``.
@@ -1132,7 +1174,9 @@ def base_commit(root: Path) -> str:
     """
     sha, entries = _head(root)
     if entries:
-        listed = ", ".join(e[3:] if e[2:3] == " " else e for e in entries[:5])
+        prefix = _repo_prefix(root)
+        shown = [e[3:] if e[2:3] == " " else e for e in entries[:5]]
+        listed = ", ".join(n.removeprefix(prefix) for n in shown)
         raise ConfigurationError(
             f"the working tree of {root} is not clean ({listed}); commit or stash first"
         )
@@ -1287,6 +1331,7 @@ def _resolve_commit(root: Path, rev: str) -> str:
     """The full SHA of the commit `rev` names; a revision may not begin with a dash."""
     if rev.startswith("-"):
         raise ConfigurationError(f"--base {rev}: a revision begins with '-'")
+    _repo_prefix(root)
     try:
         return _git(root, "rev-parse", "--verify", f"{rev}^{{commit}}")
     except subprocess.CalledProcessError as exc:

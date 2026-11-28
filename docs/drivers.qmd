@@ -27,6 +27,12 @@ Both commands judge a candidate by the same procedure, implemented once in
 
 ## Judging a candidate
 
+`score` and `local` need a git repository with at least one commit. The project (the
+folder with `regen/`) may be the top of the repository or a subfolder of it: the judge
+then works in the same subfolder of the worktree, and only the project's own folder counts
+for "the working tree is dirty". Without a repository or without a commit the command
+stops with exit code 2 and says so.
+
 The candidate is copied into a scratch git worktree of a base commit in which the
 original was deleted. The worktree lies outside the repository, so the working tree is
 never written, and it is removed afterwards, also after an error. The unit's evaluations
@@ -132,8 +138,8 @@ shasum -a 256 manifest.txt
 : Other options of `local`. {#tbl-local-options}
 
 The command refuses to run, before the first session, when the working tree is dirty (a
-tracked file has a change, or an untracked file lies outside `regen/runs/`; an untracked
-earlier run under `regen/runs/` is fine), when `--out` exists and is not empty, when the
+tracked file has a change, or an untracked file lies outside `regen/runs/`, in the
+project's folder; an untracked earlier run under `regen/runs/` is fine), when `--out` exists and is not empty, when the
 endpoint is not local or does not answer `GET /v1/models` or does not list `--model`,
 when `lsof` or `git` is missing, when `--protocol` is not an active decision record, and
 for an invalid option. It refuses as well when the scoring interpreter cannot be probed

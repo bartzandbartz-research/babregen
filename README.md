@@ -85,6 +85,9 @@ babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol I
   consumers. The unit is `<package>.<stem>` and the module path follows from the name.
 * `regen/decisions/<id>.toml`: provenance records.
 
+`score`, `local` and `mutate` need a git repository with a commit; the project (the folder
+with `regen/`) may be the repository itself or a subfolder of it.
+
 A command that writes a record only creates a file or appends one complete block; it never
 rewrites existing text, checks the result with the strict loader first, prompts for nothing
 and has `--dry-run`. The loaders are strict: a key outside the schema stops the tool with
