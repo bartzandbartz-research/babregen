@@ -274,5 +274,5 @@ def test_score_toml_has_exactly_the_keys_of_adr_0003_and_the_facts_of_the_run(
 
 def test_a_repository_that_is_not_under_git_cannot_be_scored_for_its_base(tmp_path):
     root = make_sample_repo(tmp_path / "plain")
-    with pytest.raises(ConfigurationError, match="not a git repository"):
+    with pytest.raises(ConfigurationError, match="not inside a git repository"):
         mutation_score(load_spec(root), "core.calc", python=PY, timeout=60)
