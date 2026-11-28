@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Plan for babregen 0.0.1
 
-Status: phases 1 to 4 finished on 2026-11-28. The decisions are in
+Status: phases 1 to 4 and 6 finished on 2026-11-28. The decisions are in
 [ADR 0001](adr/0001-babregen-package.md). This file is the working plan and is deleted
 when 0.0.1 is released.
 
@@ -70,7 +70,7 @@ the same records.
 | 3 | S8 `explain` and `example`, S9 the three writers, S10 editor files | code-writer in three worktrees, code-reviewer | done |
 | 4 | S11 the carried commands, checked against everything the tutorial and the article execute | code-writer, code-reviewer | done |
 | 5 | babregen-examples: converted `mathregen`, Makefile, CI job; removal of the two old copies | code-writer | 1 day |
-| 6 | documentation of the package | quartodoc-docs, scientific-writing | 3 days |
+| 6 | documentation of the package | quartodoc-docs, scientific-writing | done |
 | 7 | release 0.0.1: TestPyPI, then PyPI, tag `babregen-v0.0.1` in the examples | python-qc | 1 day |
 | 8 | tutorial, exercise sheet and deck renamed and rebuilt, before 13 December | quarto skills | 2 days |
 | 9 | model run on a host for the tutorial's `local` section | | 0.5 day |
@@ -91,6 +91,11 @@ arXiv wait for an explicit word at their gate.
   tutorial's cells and the converted `mathregen` run unchanged apart from the tool's name, the
   version, the `next:` line of `new-unit` and the line of a wrong name.
 
+- Phase 6: the page `docs/spotregen.qmd`, the tutorial `docs/tutorials/write-records.qmd`, the
+  key tables of `docs/schema.qmd` rendered from `FIELDS`, the README and the quickstart for a
+  newcomer, ADR 0001 accepted with its amendments, and a test that runs the first records of
+  the quickstart.
+
 ## Risks
 
 - The talk on 13 December needs phases 2 to 8. If the release slips, the deck keeps the
@@ -100,7 +105,7 @@ arXiv wait for an explicit word at their gate.
   pin the placement.
 - `textwrap.fill` in `new-unit` breaks at hyphens, which folding would turn into a blank
   inside a word; fixed in S3.
-- The documentation host of babregen is not decided.
+- The documentation host of babregen is decided: `https://advm1.gm.fh-koeln.de/~bartz/babregen/`.
 
 ## Open questions at gate 1
 

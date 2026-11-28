@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # ADR 0001: babregen, the successor of spotregen, with records that are easier to write
 
-- Status: proposed, 2026-11-28.
+- Status: accepted, 2026-11-28.
 - Supersedes: spotregen 0.15.0 and its ADRs 0001 to 0004 (repository
   `git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen`, tag `v0.15.0`). spotregen
   gets no further release.
@@ -128,3 +128,37 @@ deprecated alias.
   silence.
 - **babregen-examples on PyPI.** An example is a project to work in, not a library to
   import; a clone or the ZIP of a tag delivers it without a second release pipeline.
+
+## 5. Amendments while building 0.0.1
+
+The decisions above stand. Seven points turned out differently or more precisely while
+babregen 0.0.1 was built; the code is the reference for each of them.
+
+- **Decision ids.** No rule for an id existed before. `new-decision` accepts an id of
+  lower-case letters and digits with `.`, `-` or `_` between them (`^[a-z0-9]+([._-][a-z0-9]+)*$`),
+  at most 100 characters, and refuses one that ends in `.toml`, because the id is the file
+  name without `.toml`. The loader reads every stem.
+- **`Field`** (decision 4) has three more attributes than the table of kinds, types, required
+  keys, vocabularies and prose flags suggested: `advised` (a vocabulary that the loader does
+  not enforce and the schema lists as an `enum`), `doc` (one sentence, the `description` of
+  the schema and the text of the key tables of the documentation) and `nonblank` (a present
+  value must not be blank after stripping).
+- **Folding** (decision 5) treats CRLF, a lone CR and LF alike, each with the blanks and tabs
+  around it. U+2028 and U+0085 are no line break. TOML source cannot hold a bare CR, so a lone
+  CR reaches a value only through the escape `\r`.
+- **Blank values.** A required value that is blank after stripping is an error at the line of
+  its key, for a prose field and for a name alike, as is an empty entry of a list of prose and
+  an empty policy of `[pace]`.
+- **JSON output** (decision 9) of `check --format json` and of its error document is
+  ASCII-escaped: every character outside ASCII is written as a `\u` escape, so the bytes do
+  not depend on the encoding of a terminal. The text of `babregen schema` is not escaped.
+- **Layout of the commands.** `mutate` and `local` stay in `cli.py`, because they import
+  modules that only `cli` may import, and the options of `local` are defined there so that
+  building the parser loads no driver. Every other command is a module of
+  `babregen.commands` with a `register` function and a `@position(n)` that fixes its place in
+  `--help`.
+- **Suggestions** (decision 7). EVAL03, PROV01, PROV02, COMPILE06 and COMPILE08 all report
+  the line of the wrong name inside its array, not only EVAL03 and PROV01.
+
+The founding report is "Is TOML the right format for spotregen?" (2026-11-27). It is not
+copied here.
