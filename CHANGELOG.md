@@ -1,20 +1,52 @@
+
 ## Unreleased
 
-babregen 0.0.1 starts from spotregen 0.15.0, the last release of its predecessor
-(tag `v0.15.0` of `https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen`). The
-history of spotregen is not carried over; the history of babregen starts after the
-baseline tag `v0.0.0`.
+
+### Bug Fixes
+
+* **spec:** one scanner, a detail on SpecError, blank values, and honest records ([1b56801](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1b56801bca9eaaad6488730c53dea60ce5916f7c))
+
+
+### Code Refactoring
+
+* **spec:** one declarative table FIELDS replaces the key sets and type rules ([a8a2362](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a8a23625c41a28436cdbdb472c50e44b48862fde))
+* read a run record as babregen writes it, nothing else ([f9ea803](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f9ea8037cc98900c3d7d763e96c1757e806dfeb8))
+
+
+### Documentation
+
+* add ADR 0001 and the plan for babregen 0.0.1 ([101252c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/101252c16f4d04d6eef8df07d58a431874573eb4))
+* **schema:** show the JSON output exactly as the command prints it ([9465395](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/94653955b64c0f890eeb428ac2f41c3af5fb85c4))
+
 
 ### Features
 
-* import spotregen 0.15.0 as babregen: the package `babregen`, the console script
-  `babregen`, the environment variables `BABREGEN_*`, the run-record key
-  `babregen_version`
+* import spotregen 0.15.0 as babregen, without the 0.13 migration and the 0.12 fallbacks ([6077eb6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6077eb64a86973e34a17d2d03e96ab58ccd9fd86))
+* **spec:** fold prose fields when they are loaded ([3ca2793](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3ca2793cbaeef5c3b953f00621e875c20da1cbd8))
+* **scripts:** convert spotregen 0.15 records, convert babregen's own, drop the study records ([a6b1c1d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a6b1c1df1ae3f4d0e6d4a13cedbe6c934cd6d55b))
+* **schema:** JSON Schema of the three record kinds, derived from FIELDS ([3f636dc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3f636dc68e50d8f7cf14b801dfdbf6f180945f5d))
+* **checks:** suggest a similar name, and place a wrong name at its own line ([fbcac2f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fbcac2f5792889faff2ab073e869af9ae4b22a7e))
+* **cli:** babregen check --format json, and the JSON error document ([6f4f5e6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6f4f5e647c3a85c4388ac7ba44946bb8ae945737))
 
-### Breaking changes
+## Before 0.0.1
+
+babregen 0.0.1 starts from spotregen 0.15.0, the last release of its predecessor (tag
+`v0.15.0` of `https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen`). The history
+of spotregen is not carried over; the history of babregen starts after the baseline tag
+`v0.0.0`. New against spotregen 0.15.0: the schema as one table (`spec.FIELDS`) and
+`babregen schema` with the editor files (`regen/schemas/`, `.taplo.toml`, `.vscode/`, the page
+`docs/editor.qmd`); suggestions for a name that matches nothing; `check --format json`; the
+conversion script `scripts/convert_spotregen_0_15.py`; one registration function per command.
+Breaking against spotregen 0.15.0:
 
 * the name: the package, the command, the environment variables and the key
-  `babregen_version` of `run.toml` replace their spotregen counterparts
-* the migration of spotregen 0.12 records (`_migrate_0_13`, `docs/migrate-0.13.qmd`) and the
-  reading of 0.12 run records (`date` for `started`, dotted unit names) are dropped
-* the archived runs of spotregen are not carried over
+  `babregen_version` of `run.toml`;
+* prose fields are folded when they are loaded, a blank line in one is an error, and so is a
+  line break in a name (spotregen kept the line breaks and needed a backslash at every line
+  end); records are converted once with `scripts/convert_spotregen_0_15.py`;
+* a blank required text, an empty prose entry and an empty `[pace]` policy are errors;
+* a run record is read as babregen writes it (`status`, `started` as
+  `YYYY-MM-DDTHH:MM:SSZ`), and the migration of 0.12 records is gone;
+* `EVAL03` and `PROV01` report the line of the wrong name, `Finding` has a sixth field
+  `suggestion`, and `SpecError` has the attributes `detail` and `suggestion`;
+* the archived runs of spotregen are not carried over.
