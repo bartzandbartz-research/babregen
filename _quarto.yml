@@ -63,6 +63,8 @@ website:
     contents:
       - text: "Home"
         file: index.qmd
+      - text: "Coming from spotregen"
+        file: docs/spotregen.qmd
       - text: "Commands"
         file: docs/commands.qmd
       - text: "Schema and check IDs"
@@ -71,6 +73,8 @@ website:
         file: docs/editor.qmd
       - section: "Tutorials"
         contents:
+          - text: "Write the records"
+            file: docs/tutorials/write-records.qmd
           - text: "Check a repository"
             file: docs/tutorials/check.qmd
           - text: "The deletion test"

@@ -27,6 +27,7 @@ def babregen(*args):
     print("$ babregen", *args)
     print(done.stdout.rstrip())
     print(f"[exit {done.returncode}]")
+    return done
 ```
 
 Three measures describe how well a unit is specified. Two are read from the files, the
@@ -38,15 +39,15 @@ the one overview of the units.
 
 ## The three measures
 
-* **Intent coverage**: the share of a unit's intent items that are covered. An item is
+* Intent coverage: the share of a unit's intent items that are covered. An item is
   covered if and only if it names at least one evaluation and every evaluation it names
   is defined in an evaluation file of the unit (a top-level `test*` function, or a `test*`
   method of a `Test*` class, named `TestK::test_k`). This is the definition behind
   `EVAL03`, so the covered items are exactly the items without `INTENT02` or `EVAL03`.
-* **Specification size**: the lines of the unit record, of the decision records its
+* Specification size: the lines of the unit record, of the decision records its
   intent items cite (each once) and of its evaluation files, compared with the lines
   of the implementation.
-* **Mutation score**: the share of planted mutants of the unit's module that its
+* Mutation score: the share of planted mutants of the unit's module that its
   evaluations kill.
 
 `babregen measures` prints the first two for every unit, slow units first, with a total
@@ -61,7 +62,8 @@ otherwise.
 ## Coverage and size
 
 ```{python}
-babregen("measures")
+done = babregen("measures")
+assert done.returncode == 0
 ```
 
 :::
@@ -85,7 +87,8 @@ for command in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "sample"]):
         check=True,
         capture_output=True,
     )
-babregen("mutate", "core.calc", "--python", sys.executable)
+done = babregen("mutate", "core.calc", "--python", sys.executable)
+assert done.returncode == 1  # two mutants of `_helper` survive
 ```
 
 Both survivors change the private helper `_helper`, which no evaluation calls. That is

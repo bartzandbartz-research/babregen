@@ -28,11 +28,12 @@ def babregen(*args, drop=None):
     lines = (done.stdout + done.stderr).splitlines()
     print("\n".join(x for x in lines if not (drop and drop in x)))
     print(f"[exit {done.returncode}]")
+    return done
 ```
 
-::: {#def-scaffold}
+::: {#def-draft}
 
-## The scaffold
+## The draft
 
 `babregen new-unit MODULE --pace P` drafts `regen/units/<stem>.toml` for a module that
 has no record yet; the file name is the unit name without the package. Everything the
@@ -47,7 +48,8 @@ First remove the record of the sample unit, so that the module is unrecorded:
 
 ```{python}
 (root / "regen" / "units" / "core.calc.toml").unlink()
-babregen("check")
+done = babregen("check")
+assert done.returncode == 0 and "0 units" in done.stdout
 ```
 
 ::: {#exm-dry-run}
@@ -65,15 +67,17 @@ babregen("new-unit", "core.calc", "--pace", "slow", "--dry-run", drop="Drafted b
 
 ::: {#exm-write}
 
-## Write it and see the check fail
+## Write the draft and see the check fail
 
 ```{python}
-babregen("new-unit", "core.calc", "--pace", "slow")
-babregen("check")
+done = babregen("new-unit", "core.calc", "--pace", "slow")
+assert done.returncode == 0
+done = babregen("check")
+assert done.returncode == 1 and "INTENT01" in done.stdout
 ```
 
 The draft deliberately fails the check (`INTENT01`) until the first intent item is written, so
-a scaffold never passes unreviewed.
+a draft never passes unreviewed.
 
 :::
 
@@ -95,19 +99,17 @@ unit.write_text(
         "evaluations = []", 'evaluations = ["tests/test_regen_eval_calc.py"]', 1
     )
 )
-babregen(
-    "add-intent", "core.calc",
+item = [
     "--scope", "add", "--invariant", "add(a, b) == a + b",
     "--reason", "Callers rely on plain arithmetic.",
-    "--evaluation", "test_ad", "--decision", "why-add",
-)
-babregen(
-    "add-intent", "core.calc",
-    "--scope", "add", "--invariant", "add(a, b) == a + b",
-    "--reason", "Callers rely on plain arithmetic.",
-    "--evaluation", "test_add", "--decision", "why-add",
-)
-babregen("check")
+    "--decision", "why-add",
+]
+done = babregen("add-intent", "core.calc", *item, "--evaluation", "test_ad")
+assert done.returncode == 2 and "a similar name exists: 'test_add'" in done.stderr
+done = babregen("add-intent", "core.calc", *item, "--evaluation", "test_add")
+assert done.returncode == 0
+done = babregen("check")
+assert done.returncode == 0 and "0 errors" in done.stdout
 ```
 
 :::

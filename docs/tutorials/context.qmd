@@ -28,6 +28,7 @@ def babregen(*args, drop=None):
     lines = (done.stdout + done.stderr).splitlines()
     print("\n".join(x for x in lines if not (drop and drop in x)))
     print(f"[exit {done.returncode}]")
+    return done
 ```
 
 ::: {#def-bundle}
@@ -36,8 +37,8 @@ def babregen(*args, drop=None):
 
 `babregen context UNIT` writes everything a generator needs and nothing it must not
 copy: the architecture (allowed imports, conventions, open choices, pace policy), the
-unit's purpose and intent, the decisions behind it, the **public contract** (signatures
-and docstrings, no bodies), the **contracts of its dependencies**, the source of its
+unit's purpose and intent, the decisions behind it, the *public contract* (signatures
+and docstrings, no bodies), the *contracts of its dependencies*, the source of its
 durable evaluations and its consumers. The sections come in this order; a unit without
 `depends_on` entries has no section for dependencies.
 

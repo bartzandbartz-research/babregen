@@ -28,6 +28,7 @@ def babregen(*args, drop=None):
     lines = (done.stdout + done.stderr).splitlines()
     print("\n".join(x for x in lines if not (drop and drop in x)))
     print(f"[exit {done.returncode}]")
+    return done
 ```
 
 ::: {#def-compaction}
@@ -50,7 +51,8 @@ The command always exits 0.
 ## Nothing to compact
 
 ```{python}
-babregen("compact")
+done = babregen("compact")
+assert done.returncode == 0 and "0 candidates" in done.stdout
 ```
 
 :::
@@ -66,7 +68,9 @@ babregen("compact")
 decision = root / "regen" / "decisions" / "why-add.toml"
 orphan = root / "regen" / "decisions" / "orphan.toml"
 orphan.write_text(decision.read_text().replace("Addition is needed", "An orphan"))
-babregen("compact")
+done = babregen("compact")
+assert done.returncode == 0
+assert "COMPACT06" in done.stdout and "COMPACT07" in done.stdout
 ```
 
 :::

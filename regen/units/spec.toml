@@ -519,3 +519,13 @@ kind = "test"
 note = """
 loads the sample repository with load_spec to compare the dry-run output of a command with the
 text of the library call"""
+
+[[consumers]]
+ref = "docs/spotregen.qmd"
+kind = "doc"
+note = "calls `fold` and names the module of the prose rule"
+
+[[consumers]]
+ref = "docs/tutorials/write-records.qmd"
+kind = "doc"
+note = "calls `load_spec` to show a folded summary"

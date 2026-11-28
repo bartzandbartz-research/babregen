@@ -28,6 +28,7 @@ def babregen(*args, drop=None):
     lines = (done.stdout + done.stderr).splitlines()
     print("\n".join(x for x in lines if not (drop and drop in x)))
     print(f"[exit {done.returncode}]")
+    return done
 ```
 
 ::: {#def-deletion-test}
@@ -35,7 +36,7 @@ def babregen(*args, drop=None):
 ## The deletion test
 
 Fowler's deletion test asks what would be lost if a module were deleted. For one unit
-`babregen deletion-test` lists the **blast radius** (every dependent, declared or
+`babregen deletion-test` lists the *blast radius* (every dependent, declared or
 not), the intent items with their evaluation and provenance coverage, and a verdict.
 The verdict is "regenerable" only if every intent item has an evaluation, every
 dependent is declared and the unit check reports no error.
@@ -49,7 +50,8 @@ dependent is declared and the unit check reports no error.
 A unit may be named by its dotted name or by any unique suffix.
 
 ```{python}
-babregen("deletion-test", "core.calc")
+done = babregen("deletion-test", "core.calc")
+assert done.returncode == 0 and "Verdict: regenerable" in done.stdout
 ```
 
 The exit code is 0 exactly when the report contains `Verdict: regenerable`.
@@ -63,7 +65,8 @@ The exit code is 0 exactly when the report contains `Verdict: regenerable`.
 ```{python}
 (root / "scripts").mkdir()
 (root / "scripts" / "use_it.py").write_text("from samplepkg.core.calc import add\n")
-babregen("deletion-test", "core.calc")
+done = babregen("deletion-test", "core.calc")
+assert done.returncode == 1 and "DELETE01" in done.stdout
 ```
 
 The blast radius lists the script with `declared = NO`, the gaps name the finding that
@@ -79,7 +82,8 @@ known units.
 :::
 
 ```{python}
-babregen("deletion-test", "nope")
+done = babregen("deletion-test", "nope")
+assert done.returncode == 2
 ```
 
 Next: [the regeneration bundle](context.qmd).

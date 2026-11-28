@@ -281,3 +281,8 @@ kind = "test"
 note = """
 compares the bytes that add-intent --dry-run prints with the text that add_intent returns for
 the same arguments"""
+
+[[consumers]]
+ref = "docs/spotregen.qmd"
+kind = "doc"
+note = "names `scaffold_unit`, `write_unit` and the module that replaced `scaffold`"

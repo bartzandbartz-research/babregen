@@ -32,6 +32,7 @@ def babregen(*args, drop=None):
     lines = (done.stdout + done.stderr).splitlines()
     print("\n".join(x for x in lines if not (drop and drop in x)))
     print(f"[exit {done.returncode}]")
+    return done
 ```
 
 ::: {#def-static-check}
@@ -51,7 +52,8 @@ error was found. It is deterministic and cheap, so it is the first step of `make
 ## No findings
 
 ```{python}
-babregen("check")
+done = babregen("check")
+assert (done.returncode, done.stdout) == (0, "regen check: 1 units, 0 errors, 0 warnings\n")
 ```
 
 The summary line is stable. A consistent repository prints nothing but the summary.
@@ -70,18 +72,20 @@ regeneration of the unit could break it unnoticed.
 ```{python}
 (root / "scripts").mkdir()
 (root / "scripts" / "use_it.py").write_text("from samplepkg.core import calc\n")
-babregen("check")
+done = babregen("check")
+assert done.returncode == 1 and "DELETE01" in done.stdout
 ```
 
-A finding line is `{path}:{line}: {level} {id} {message}`. The fix is to declare the script as a
-consumer of the unit (`[[consumers]]` with `kind = "code"`) or to remove the import.
+A finding line is `{path}:{line}: {level} {id} {message}`. `babregen explain DELETE01` says what
+the ID means. The fix is to declare the script as a consumer of the unit or to remove the
+import. `add-consumer` appends the `[[consumers]]` block and infers the kind from the path:
 
 :::
 
 ```{python}
-with (root / "regen" / "units" / "core.calc.toml").open("a") as unit:
-    unit.write('\n[[consumers]]\nref = "scripts/use_it.py"\nkind = "code"\nnote = "demo"\n')
-babregen("check")
+done = babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "demo")
+done = babregen("check")
+assert done.returncode == 0
 ```
 
 ## A forbidden import
@@ -95,7 +99,8 @@ babregen("check")
 
 ```{python}
 (root / "src" / "samplepkg" / "core" / "bad.py").write_text("from samplepkg.app import main\n")
-babregen("check")
+done = babregen("check")
+assert done.returncode == 1 and "COMPILE02" in done.stdout and "COMPILE04" in done.stdout
 ```
 
 :::
@@ -111,20 +116,53 @@ Warnings ask for attention. They fail the check only with `--strict`.
 ```{python}
 (root / "src" / "samplepkg" / "core" / "bad.py").unlink()
 (root / "docs" / "guide.qmd").write_text("The guide no longer mentions the unit.\n")
-babregen("check")
-babregen("check", "--strict")
+done = babregen("check")
+assert done.returncode == 0 and "COMPACT07" in done.stdout
+done = babregen("check", "--strict")
+assert done.returncode == 1
 ```
 
 :::
 
-## For tools: JSON output
+## Read a suggestion
 
-`--format json` prints the same findings as one JSON document, with a suggestion and the line
-as fields of their own (see [JSON output](../schema.qmd#sec-json)). The exit code is the
-same.
+A name that matches nothing is the commonest error of a hand-written record. For an
+evaluation (`EVAL03`), a decision (`PROV01`, `PROV02`), a public name (`COMPILE06`) and a
+`depends_on` entry (`COMPILE08`) the finding is placed on the line of the wrong name and ends
+with the name that was probably meant:
 
 ```{python}
-babregen("check", "--format", "json")
+unit = root / "regen" / "units" / "core.calc.toml"
+text = unit.read_text()
+unit.write_text(text.replace('evaluations = ["test_add"]', 'evaluations = [\n  "test_ad",\n]'))
+done = babregen("check")
+assert "EVAL03" in done.stdout and "a similar name exists: 'test_add'" in done.stdout
+unit.write_text(text)
+```
+
+The fix is to take the suggested name. The same suffix ends the error for an unknown key of
+a record (`unknown key 'pase' in a unit record; a similar name exists: 'pace'`); the
+check then stops with exit code 2.
+
+## For CI: JSON output {#sec-json}
+
+`--format json` prints the same findings as one JSON document, with the line and the
+suggestion as fields of their own (see [JSON output](../schema.qmd#sec-json)). The exit code
+is the same, so a CI job needs only the exit code to fail and the document to report. The
+`format` number is part of the stability contract.
+
+```{python}
+import json
+
+(root / "src" / "samplepkg" / "core" / "bad.py").write_text("from samplepkg.app import main\n")
+done = babregen("check", "--format", "json")
+report = json.loads(done.stdout)
+assert report["format"] == 1 and done.returncode == 1
+assert report["summary"]["errors"] == len(
+    [f for f in report["findings"] if f["level"] == "error"]
+)
+for finding in report["findings"]:
+    print(f"{finding['path']}:{finding['line']} {finding['id']}")
 ```
 
 ::: {.callout-tip}
@@ -137,7 +175,8 @@ spec itself is malformed: invalid TOML, a value outside a vocabulary or a missin
 
 ```{python}
 (root / "regen" / "units" / "core.calc.toml").write_text("unit = [")
-babregen("check")
+done = babregen("check")
+assert done.returncode == 2
 ```
 
 Next: [the deletion test](deletion-test.qmd).
