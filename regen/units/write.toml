@@ -269,13 +269,6 @@ names babregen.write as the module that replaces babregen.scaffold, in the list 
 changes against spotregen 0.15.0"""
 
 [[consumers]]
-ref = "docs/plan-0.0.1.md"
-kind = "doc"
-note = """
-says in the inventory that scaffold becomes write and, under Done, that the three writers live
-in babregen.write"""
-
-[[consumers]]
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = """
