@@ -988,6 +988,28 @@ def test_a_module_that_does_not_parse_yields_no_bundle(root: Path):
         assert "\n" not in str(e.value)
 
 
+def test_a_module_that_is_not_utf8_yields_no_bundle(root: Path):
+    """CTX-1: bytes that do not decode are a SyntaxError too, for the module of the unit
+    and for a dependency; the message starts with the path and holds one line."""
+    (root / "src/samplepkg/core/calc.py").write_bytes(b"\xff")
+    spec = load_spec(root)
+    for build in (public_contract, build_context):
+        with pytest.raises(
+            SyntaxError, match=r"^src/samplepkg/core/calc\.py: not valid UTF-8"
+        ) as e:
+            build(spec, UNIT)
+        assert "\n" not in str(e.value)
+    put(root, "src/samplepkg/core/calc.py", "def add(a, b):\n    return a + b\n")
+    (root / "src/samplepkg/core/names").mkdir(parents=True, exist_ok=True)
+    (root / "src/samplepkg/core/names/__init__.py").write_bytes(b"x = '\xff'\n")
+    set_entries(root, ["samplepkg.core.names"])
+    with pytest.raises(
+        SyntaxError, match=r"^src/samplepkg/core/names/__init__\.py: not valid UTF-8"
+    ) as e:
+        build_context(load_spec(root), UNIT)
+    assert "\n" not in str(e.value)
+
+
 def test_the_sample_bundle_is_pinned_byte_for_byte(root: Path):
     """CTX-2: the bundle and its SHA-256 are a stability contract."""
     spec = load_spec(root)

@@ -38,6 +38,8 @@ one exception is an assignment that binds a name of `public`, CTX-7), and the co
 is valid Python. A module that does not parse yields no bundle but a
 SyntaxError whose one-line message names the file and the line (`src/pkg/m.py:3: invalid
 syntax`); the command line reports it as a user error, exit code 2, without a traceback.
+A module whose bytes are not valid UTF-8 is the same case: no bundle but a SyntaxError
+whose one-line message starts with the path of the file and says `not valid UTF-8`.
 The same holds for a dependency (CTX-8)."""
 reason = """
 The deletion test is meaningful only if the generator is blind: a single copied body
@@ -53,6 +55,7 @@ evaluations = [
     "test_the_contract_of_a_rich_module_is_pinned",
     "test_a_class_assignment_with_a_target_that_is_no_name_is_dropped",
     "test_a_module_that_does_not_parse_yields_no_bundle",
+    "test_a_module_that_is_not_utf8_yields_no_bundle",
 ]
 decisions = ["regen-tool-babregen", "pilot-gaps-0.13"]
 
