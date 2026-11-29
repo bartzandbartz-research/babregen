@@ -628,6 +628,11 @@ def _e(text: object) -> str:
     return html.escape(str(text), quote=True)
 
 
+def _code(text: str) -> str:
+    """Escaped text in which a `span` between backticks becomes ``<code>``."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", _e(text))
+
+
 def _numbered(text: str) -> str:
     lines = text.splitlines()
     width = len(str(len(lines)))
@@ -828,8 +833,8 @@ def _after(entry: _Entry, evidence: _Evidence) -> str:
 
 
 def _intro() -> str:
-    steps = "".join(f"<li>{_e(step)}</li>" for step in PROCEDURE)
-    rules = "".join(f"<li>{_e(rule)}</li>" for rule in RULES)
+    steps = "".join(f"<li>{_code(step)}</li>" for step in PROCEDURE)
+    rules = "".join(f"<li>{_code(rule)}</li>" for rule in RULES)
     return (
         "<h2>How to code</h2>"
         "<p>Press <em>Start this run</em> on a run, read the facts, and answer on your own: "

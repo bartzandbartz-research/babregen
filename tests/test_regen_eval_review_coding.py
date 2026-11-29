@@ -535,6 +535,10 @@ def test_the_page_shows_the_facts_so_that_no_other_file_needs_opening(started):
         or "22  " in shown
     )
     assert "float and bool" not in shown
+    assert (
+        "<code>bundle.md</code>" in shown
+        and "`" not in shown.split("<h2>")[1].split("</div>")[0]
+    )
 
 
 def test_the_page_asks_the_gap_report_only_where_there_is_a_report(project):
