@@ -21,9 +21,9 @@ check on it, so the caller sees at once what is still open.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                                               | Description                                                                                                                                    |
-|--------|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [tuple](`tuple`)\[[Path](`pathlib.Path`), [list](`list`)\[[Finding](`babregen.checks.Finding`)\]\] | tuple[Path, list[Finding]]: The path of the new record and the findings of `babregen.check_unit` on it. A fresh draft always has ``INTENT01``. |
+| Name    | Type                                | Description                                                                                                                                                                                                           |
+|---------|-------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Written | [Written](`babregen.write.Written`) | The new record (``path``, ``text``), with ``findings`` the findings of `babregen.check_unit` on it (a fresh draft always has ``INTENT01``) and the ``next`` step; ``report`` formats them as the command prints them. |
 
 ## Raises {.doc-section .doc-section-raises}
 
@@ -43,7 +43,7 @@ from babregen import load_spec, make_sample_repo, write_unit
 with TemporaryDirectory() as tmp:
     root = make_sample_repo(Path(tmp) / "demo")
     (root / "regen/units/core.calc.toml").unlink()
-    target, findings = write_unit(load_spec(root), "core.calc", "slow")
-    print(target.relative_to(root))
-    print([f.id for f in findings])
+    done = write_unit(load_spec(root), "core.calc", "slow")
+    print(done.path.relative_to(root))
+    print([f.id for f in done.findings])
 ```
