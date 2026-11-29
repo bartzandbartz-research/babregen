@@ -37,6 +37,11 @@ MODULES = [
     "babregen._tools",
     "babregen.judge",
     "babregen.drivers.local",
+    "babregen.review",
+    "babregen.review.vocab",
+    "babregen.review.formats",
+    "babregen.review.page",
+    "babregen.review.runs",
 ]
 SECTION_ORDER = ["Args", "Returns", "Attributes", "Raises", "Note", "Examples"]
 CELL = re.compile(r"^```\{python\}\n(.*?)^```$", re.DOTALL | re.MULTILINE)

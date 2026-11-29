@@ -21,5 +21,6 @@ The public names of the package are `build_page`, `load`, `dump` and `KINDS`.
 from __future__ import annotations
 
 from babregen.review.formats import KINDS, dump, load
+from babregen.review.page import build_page
 
-__all__ = ["KINDS", "dump", "load"]
+__all__ = ["KINDS", "build_page", "dump", "load"]
