@@ -19,6 +19,7 @@ public = [
     "terms_table",
 ]
 depends_on = [
+    "babregen.review._engine",
     "babregen._tools",
     "babregen.review",
     "babregen.review._assets",
@@ -69,6 +70,7 @@ evaluations = [
     "test_pre_selection_and_external_resources_are_refused",
     "test_a_url_as_text_is_fine_but_the_project_root_is_not",
     "test_text_is_escaped_in_titles_labels_and_the_data_block",
+    "test_code_that_mentions_a_resource_as_text_does_not_refuse_the_page",
 ]
 decisions = ["review-pages"]
 
@@ -130,5 +132,7 @@ evaluations = [
     "test_the_export_equals_dump_byte_for_byte_for_the_gate",
     "test_the_whole_script_is_valid_javascript",
     "test_the_export_function_holds_no_field_names",
+    "test_a_blocked_or_throwing_storage_keeps_the_answers_in_memory",
+    "test_the_script_touches_the_storage_only_through_the_guarded_store",
 ]
 decisions = ["review-pages"]

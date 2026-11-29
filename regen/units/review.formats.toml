@@ -7,7 +7,7 @@ that the two human steps and `babregen mutate --out` write, a strict loader and 
 writer. The words that the table allows are the vocabularies of the codebook and the gate, in
 `babregen.review.vocab`."""
 pace = "slow"
-public = ["FIELDS", "FORMAT", "KINDS", "Field", "dump", "load", "validate"]
+public = ["FIELDS", "FORMAT", "KINDS", "Field", "dump", "load", "parse_time", "validate"]
 depends_on = ["babregen._tools", "babregen.review", "babregen.spec"]
 evaluations = ["tests/test_regen_eval_review_formats.py"]
 unit_tests = []
@@ -82,6 +82,11 @@ ref = "tests/test_regen_eval_review_page.py"
 kind = "test"
 note = ""
 
+[[consumers]]
+ref = "src/babregen/review/_engine.py"
+kind = "code"
+note = ""
+
 # Add what the tree cannot show as kind = "external": downstream files
 # (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
 # `babregen add-consumer` appends a consumer; say in its note what it relies on.
@@ -105,6 +110,8 @@ evaluations = [
     "test_the_thirteen_kinds_are_pinned",
     "test_the_gate_draws_nothing_for_one_survivor",
     "test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate",
+    "test_the_drawn_rule_is_an_expression_of_integers_that_a_reader_computes_alike",
+    "test_no_file_stores_a_value_that_it_holds_a_second_time",
 ]
 decisions = ["review-pages"]
 
@@ -115,8 +122,9 @@ invariant = """
 A file is read strictly: a missing `format` is refused with a hint, another format number is
 refused, and so are an unknown key at every level, a missing required key, a value of the wrong
 type, a word outside its vocabulary, an empty text where the table does not allow blank, a
-required table without an entry, and text that is not TOML. The error names the file and the
-place."""
+text of white space only, a time stamp that is no date of the calendar (parse_time is the one
+parser of the times), a required table without an entry, and text that is not TOML. The error
+names the file and the place."""
 reason = """
 The files are written by agents and downloaded from pages. A reader that accepts what it does
 not know would take a misspelt key or a changed vocabulary into a count of the study without a
@@ -132,6 +140,8 @@ evaluations = [
     "test_blank_is_allowed_only_where_the_table_says_so",
     "test_a_required_table_needs_an_entry_and_a_mutation_may_have_none",
     "test_load_names_the_file_and_refuses_what_is_not_toml",
+    "test_white_space_alone_is_no_text_in_any_kind_and_in_a_nested_table",
+    "test_parse_time_accepts_the_calendar_only",
 ]
 decisions = ["review-pages"]
 

@@ -9,7 +9,7 @@ after saving it."""
 pace = "slow"
 public = ["ANSWERS", "Evidence", "Problem", "check", "intake", "page", "start", "summary_table"]
 depends_on = [
-    "babregen",
+    "babregen.review._engine",
     "babregen._tools",
     "babregen.judge",
     "babregen.review",
@@ -94,6 +94,7 @@ evaluations = [
     "test_a_stray_file_in_proposals_is_reported_and_a_hidden_file_is_not",
     "test_check_notices_a_run_that_changed_after_the_start",
     "test_check_needs_a_started_coding_and_a_known_run",
+    "test_lines_are_counted_as_grep_counts_them_in_the_checker_and_on_the_page",
 ]
 decisions = ["review-pages"]
 
@@ -134,7 +135,9 @@ the times, the vocabularies, the reason that is required where the final categor
 the own one, no time in the future), copies its bytes to answers.toml and refuses a second
 intake. The derived values (revised, followed, matched, seconds) are computed in the summary and
 stored nowhere. A file that is not an answers file is a failure, a missing file is a usage
-error, and no intake happens while a proposal fails."""
+error, and no intake happens while a proposal fails. A page is verifiable with the babregen that
+built it: under another version than the recorded babregen_version, check compares no page hash
+and prints a note that names the version, and page and intake refuse."""
 reason = """
 What the rater typed must reach the archive unchanged, and nothing that can be computed from it
 may be stored, or the file could contradict itself."""
@@ -151,6 +154,9 @@ evaluations = [
     "test_intake_does_not_take_the_file_in_while_a_proposal_fails",
     "test_check_validates_answers_toml_once_it_is_there",
     "test_intake_copies_prints_the_summary_and_refuses_a_second_time",
+    "test_another_version_checks_all_but_the_page_and_refuses_page_and_intake",
+    "test_a_check_without_answers_has_no_note_for_another_version",
+    "test_check_prints_the_note_of_another_version_and_the_commands_refuse_it",
 ]
 decisions = ["review-pages"]
 
