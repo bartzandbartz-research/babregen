@@ -171,7 +171,8 @@ spotregen repository. The keys are listed on the [schema page](schema.qmd#run-re
 ## Module and function names
 
 The module `babregen.scaffold` is `babregen.write`, which also holds the three new writers.
-`scaffold_unit` and `write_unit` keep their names and are importable from `babregen`. The
+`scaffold_unit` and `write_unit` keep their names and are importable from `babregen`;
+`write_unit` returns a `Written`, as the three new writers do, not a tuple. The
 drafts of `new-unit` carry two more comment lines. `Finding` has a sixth field,
 `suggestion`, and `SpecError` has the attributes `detail` and `suggestion`.
 

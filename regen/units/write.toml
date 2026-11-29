@@ -55,7 +55,7 @@ invariant = """
 A writer either creates a file or appends one complete [[...]] block. A new file is made
 exclusively: a file that exists, or that appeared since the check, is never overwritten and
 stays as it is. The text is loaded with the strict loader before it is written, the file
-that results is reloaded, and write_unit returns the findings of check_unit on the new
+that results is reloaded, and write_unit returns a `Written` whose findings are those of check_unit on the new
 record. No temporary file is left behind, whatever happens, also when the replacement or the
 exclusive creation itself fails. A record that is a symbolic link stays a link and its
 target gets the block; a record that is not writable is refused. A file name that the file
@@ -244,7 +244,7 @@ decisions = ["writers-only-append"]
 [[consumers]]
 ref = "src/babregen/commands/new_unit.py"
 kind = "code"
-note = "the new-unit command prints scaffold_unit(...)[1] for --dry-run, and for a write the path and the findings that write_unit returns"
+note = "the new-unit command prints scaffold_unit(...)[1] for --dry-run, and for a write the report of the Written that write_unit returns"
 
 [[consumers]]
 ref = "src/babregen/commands/new_decision.py"

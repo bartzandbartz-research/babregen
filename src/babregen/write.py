@@ -682,7 +682,7 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
     return target, "\n".join(lines) + "\n"
 
 
-def write_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, list[Finding]]:
+def write_unit(spec: RegenSpec, module: str, pace: str) -> Written:
     """Write the draft of `scaffold_unit` to disk, reload it and check it.
 
     This is the sequence behind ``babregen new-unit`` without ``--dry-run``: draft the
@@ -696,8 +696,9 @@ def write_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, list[Find
         pace: ``fast``, ``medium`` or ``slow``.
 
     Returns:
-        tuple[Path, list[Finding]]: The path of the new record and the findings of
-            `babregen.check_unit` on it. A fresh draft always has ``INTENT01``.
+        Written: The new record (``path``, ``text``), with ``findings`` the findings of
+            `babregen.check_unit` on it (a fresh draft always has ``INTENT01``) and the
+            ``next`` step; ``report`` formats them as the command prints them.
 
     Raises:
         SpecError: If the module already has a unit record, `pace` is unknown, the draft
@@ -714,9 +715,9 @@ def write_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, list[Find
         with TemporaryDirectory() as tmp:
             root = make_sample_repo(Path(tmp) / "demo")
             (root / "regen/units/core.calc.toml").unlink()
-            target, findings = write_unit(load_spec(root), "core.calc", "slow")
-            print(target.relative_to(root))
-            print([f.id for f in findings])
+            done = write_unit(load_spec(root), "core.calc", "slow")
+            print(done.path.relative_to(root))
+            print([f.id for f in done.findings])
         ```
     """
     target, text = scaffold_unit(spec, module, pace)
@@ -729,7 +730,14 @@ def write_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, list[Find
     )
     fresh = load_spec(spec.root)
     unit = load_unit(target, fresh.architecture)
-    return target, check_unit(fresh, fresh.units[unit.name])
+    return Written(
+        path=target,
+        text=text,
+        created=True,
+        written=True,
+        findings=tuple(check_unit(fresh, fresh.units[unit.name])),
+        next="write the intent items and evaluations, then run babregen check",
+    )
 
 
 # --- new-decision ---------------------------------------------------------------------------

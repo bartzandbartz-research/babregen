@@ -150,7 +150,9 @@ def test_write_unit_creates_the_draft_and_returns_the_findings(repo):
     (repo / UNIT_FILE).unlink()
     spec = load_spec(repo)
     expected, text = scaffold_unit(spec, "core.calc", "slow")
-    target, findings = write_unit(spec, "core.calc", "slow")
+    done = write_unit(spec, "core.calc", "slow")
+    target, findings = done.path, list(done.findings)
+    assert done.created and done.written and done.text == text
     assert target == expected == repo / UNIT_FILE
     assert target.read_text(encoding="utf-8") == text
     assert ids(findings) == ["INTENT01"]

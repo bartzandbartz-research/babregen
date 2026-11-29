@@ -10,7 +10,7 @@ import argparse
 from babregen.commands import add_command, position
 from babregen.commands._output import print_exact
 from babregen.spec import PACES, RegenSpec
-from babregen.write import Written, scaffold_unit, write_unit
+from babregen.write import scaffold_unit, write_unit
 
 __all__ = ["register"]
 
@@ -20,15 +20,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
         _, text = scaffold_unit(spec, args.module, args.pace)
         print_exact(text)
         return 0
-    target, findings = write_unit(spec, args.module, args.pace)
-    done = Written(
-        path=target,
-        text=target.read_text(encoding="utf-8"),
-        created=True,
-        written=True,
-        findings=tuple(findings),
-        next="write the intent items and evaluations, then run babregen check",
-    )
+    done = write_unit(spec, args.module, args.pace)
     print(done.report(spec.root))
     return 0
 
