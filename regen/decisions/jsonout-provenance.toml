@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent, for the maintainer's approval (plan of 0.1.0, section B). The maintainer
+# rewrites driver and decision from what he knows of the module and then sets approved_by;
+# nobody else does. Until then approved_by names the open step.
+
+title = "The JSON documents of check are a numbered format with fixed keys, in a fixed order"
+date = 2026-11-29
+status = "active"
+driver = """
+babregen check --format json (commit 6f4f5e6, 2026-11-28) was added so that tools read the
+findings of a check instead of scraping the text, and so that the same holds when the
+records do not load. A reader of the document depends on the names of the keys, on their
+order, on null for a missing line or suggestion, and on a count that agrees with the
+summary line of the text format. A change of any of these would break the reader without
+a sign in the text format."""
+decision = """
+The document of a check has the keys format, summary and findings, in this order, and the
+document of a failed load has format and error. The key format holds an integer that
+changes only with the stability contract (docs/schema.qmd, Stability contract). summary
+holds units, errors and warnings as integers that equal those of the summary line, and
+a finding has path, line, level, id, message and suggestion, in this order, with null where
+the check has no line or no suggestion; the message does not repeat the suggestion. The
+error document gives the path relative to the root when the file lies below it, and the
+detail of a SpecError without path, line and suggestion. The module builds plain dicts
+and prints nothing; the command prints them with an indent of 2 and a trailing newline."""
+approved_by = "TODO: Thomas Bartz-Beielstein, date and time, set by the maintainer"
+evidence = [
+    "file:src/babregen/jsonout.py",
+    "file:docs/schema.qmd",
+    "file:tests/test_regen_eval_jsonout.py",
+    "commit:6f4f5e6",
+]
+assumes = [
+    "readers of the document parse it as JSON and read keys by name",
+    "the text format of check stays the default and keeps its own contract",
+]
+review_after = 2027-06-03
+
+[[alternatives]]
+option = "no format number and keys that may change in any release"
+rejected_because = "a tool that reads the document would break silently; the number makes a change visible"
+
+[[alternatives]]
+option = "JSON Lines, one finding per line"
+rejected_because = "the summary and the error document need a frame, and one document is read by one json.loads"

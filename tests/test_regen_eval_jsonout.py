@@ -36,6 +36,121 @@ def broken(root: Path):
     return spec, run_checks(spec)
 
 
+def more_errors_than_warnings(root: Path):
+    """`broken` has one error and one warning, so that a swapped count looks right.
+    This repository has four errors and one warning."""
+    (root / "src/samplepkg/core/bad.py").write_text(
+        "from samplepkg.app import main\n", encoding="utf-8"
+    )
+    (root / "scripts").mkdir()
+    (root / "scripts/use_it.py").write_text(
+        "from samplepkg.core import calc\n", encoding="utf-8"
+    )
+    return broken(root)
+
+
+DOCUMENT_OF_THE_BROKEN_REPOSITORY = """\
+{
+  "format": 1,
+  "summary": {
+    "units": 1,
+    "errors": 4,
+    "warnings": 1
+  },
+  "findings": [
+    {
+      "path": "src/samplepkg/core/bad.py",
+      "line": 1,
+      "level": "error",
+      "id": "COMPILE02",
+      "message": "'core' imports 'samplepkg.app', but architecture.toml allows only []",
+      "suggestion": null
+    },
+    {
+      "path": "regen/architecture.toml",
+      "line": 12,
+      "level": "error",
+      "id": "COMPILE04",
+      "message": "new import cycle between 'app' and 'core' (not in known_cycles)",
+      "suggestion": null
+    },
+    {
+      "path": "regen/units/core.calc.toml",
+      "line": 12,
+      "level": "error",
+      "id": "EVAL03",
+      "message": "intent C-1: evaluation 'test_ad' not found",
+      "suggestion": "test_add"
+    },
+    {
+      "path": "regen/units/core.calc.toml",
+      "line": 1,
+      "level": "error",
+      "id": "DELETE01",
+      "message": "scripts/use_it.py depends on the unit but is not a declared consumer",
+      "suggestion": null
+    },
+    {
+      "path": "tests/test_regen_eval_calc.py",
+      "line": 8,
+      "level": "warning",
+      "id": "COMPACT05",
+      "message": "samplepkg.core.calc: evaluation 'test_add' is not linked to any intent item",
+      "suggestion": null
+    }
+  ]
+}"""
+
+DOCUMENT_OF_THE_ERROR = """\
+{
+  "format": 1,
+  "error": {
+    "path": "regen/units/core.calc.toml",
+    "line": 2,
+    "message": "unknown key 'pase' in a unit record",
+    "suggestion": "pace"
+  }
+}"""
+
+
+def test_errors_and_warnings_are_counted_apart(root: Path):
+    spec, findings = more_errors_than_warnings(root)
+    assert [f.level for f in findings].count("error") == 4
+    assert check_document(spec, findings)["summary"] == {
+        "units": 1,
+        "errors": 4,
+        "warnings": 1,
+    }
+    by_hand = [
+        Finding("error", "EVAL01", "regen/units/u.toml", 3, "gone"),
+        *[Finding("warning", "COMPACT04", "regen/units/u.toml", 4, "w")] * 3,
+    ]
+    assert check_document(spec, by_hand)["summary"] == {
+        "units": 1,
+        "errors": 1,
+        "warnings": 3,
+    }
+
+
+def test_the_whole_document_of_a_broken_repository_is_pinned(root: Path):
+    spec, findings = more_errors_than_warnings(root)
+    document = check_document(spec, findings)
+    assert json.dumps(document, indent=2) == DOCUMENT_OF_THE_BROKEN_REPOSITORY
+    assert document == json.loads(DOCUMENT_OF_THE_BROKEN_REPOSITORY)
+
+
+def test_the_whole_error_document_is_pinned(root: Path):
+    unit = root / "regen/units/core.calc.toml"
+    unit.write_text(
+        unit.read_text(encoding="utf-8").replace('pace = "fast"', 'pase = "fast"'),
+        encoding="utf-8",
+    )
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    document = error_document(caught.value, root)
+    assert json.dumps(document, indent=2) == DOCUMENT_OF_THE_ERROR
+
+
 def test_the_document_of_a_clean_repository_has_the_three_keys_in_order(root: Path):
     spec = load_spec(root)
     document = check_document(spec, run_checks(spec))

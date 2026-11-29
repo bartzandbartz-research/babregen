@@ -17,7 +17,9 @@ scope = "check_document"
 invariant = """
 The document of a check is a dict with the keys `format` (the integer 1), `summary` and
 `findings`, in this order. `summary` has `units`, `errors` and `warnings` as integers, the
-numbers of the summary line of the text format. `findings` lists the findings in the order
+numbers of the summary line of the text format: `errors` counts the findings of level
+`error` and `warnings` the others, so that a repository with four errors and one warning
+gives 4 and 1. `findings` lists the findings in the order
 of the text output; each has `path`, `line`, `level`, `id`, `message` and `suggestion`, in
 this order, with `line` and `suggestion` None where the finding has none. The message is
 the message of the finding without the suggestion."""
@@ -30,8 +32,10 @@ evaluations = [
     "test_the_findings_keep_the_order_of_the_text_output_and_their_six_keys",
     "test_line_and_suggestion_are_null_when_there_are_none",
     "test_the_message_does_not_repeat_the_suggestion",
+    "test_errors_and_warnings_are_counted_apart",
+    "test_the_whole_document_of_a_broken_repository_is_pinned",
 ]
-decisions = ["regen-tool-babregen"]
+decisions = ["regen-tool-babregen", "jsonout-provenance"]
 
 [[intent]]
 id = "JSN-2"
@@ -51,8 +55,9 @@ evaluations = [
     "test_an_error_without_a_file_has_a_null_path",
     "test_the_path_is_relative_to_the_root_when_it_lies_below_it",
     "test_the_message_of_a_syntax_error_has_no_path",
+    "test_the_whole_error_document_is_pinned",
 ]
-decisions = ["regen-tool-babregen"]
+decisions = ["regen-tool-babregen", "jsonout-provenance"]
 
 [[consumers]]
 ref = "src/babregen/cli.py"
