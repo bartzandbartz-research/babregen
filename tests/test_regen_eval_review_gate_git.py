@@ -33,6 +33,42 @@ def test_added_in_is_the_oldest_commit_that_added_the_file_and_commit_time_is_it
     )
 
 
+def test_added_in_is_the_commit_that_brought_the_path_also_by_rename_or_copy(repo):
+    git(repo, "init", "-q")
+    git(
+        repo, "config", "log.follow", "true"
+    )  # a user setting that follows the old name
+    git(repo, "config", "diff.renames", "copies")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "one")
+    (repo / "old.txt").write_text("a long enough line to be recognised\n" * 5)
+    git(repo, "add", "old.txt")
+    git(repo, "commit", "-q", "-m", "two")
+    git(repo, "mv", "old.txt", "renamed.txt")
+    git(repo, "commit", "-q", "-m", "three")
+    (repo / "copy.txt").write_text((repo / "renamed.txt").read_text())
+    git(repo, "add", "copy.txt")
+    git(repo, "commit", "-q", "-m", "four")
+    three, four = git(repo, "rev-parse", "HEAD~1"), git(repo, "rev-parse", "HEAD")
+    assert _git.added_in(repo, "renamed.txt") == three
+    assert _git.added_in(repo, "copy.txt") == four
+    assert _git.state(repo, "copy.txt") == "clean"
+
+
+def test_state_tells_clean_modified_and_never_committed_files_apart(repo):
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "one")
+    (repo / "regen" / "architecture.toml").write_text("# changed\n")
+    (repo / "new.txt").write_text("x\n")
+    assert _git.state(repo, "regen/architecture.toml") == "modified"
+    assert _git.state(repo, "new.txt") == "untracked"
+    git(repo, "add", "new.txt")  # staged is not committed
+    assert _git.state(repo, "new.txt") == "untracked"
+    assert _git.state(repo, "regen/units/core.calc.toml") == "clean"
+    assert _git.state(repo, "missing.txt") == "untracked"
+
+
 def test_a_proposals_file_may_carry_a_salt_after_format(tmp_path):
     data = {
         "proposed_by": "fixture-agent",

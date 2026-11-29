@@ -22,6 +22,7 @@ __all__ = [
     "is_committed_clean",
     "prefix",
     "run",
+    "state",
     "upstream_contains",
 ]
 
@@ -76,15 +77,26 @@ def commit_of(root: Path, rev: str = "HEAD") -> str:
     return _out(root, "rev-parse", "--verify", f"{rev}^{{commit}}")
 
 
+def state(root: Path, path: str) -> str:
+    """Where a project file stands against ``HEAD``: ``clean``, ``modified`` or ``untracked``.
+
+    ``untracked`` means that ``HEAD`` holds no such file: it was never committed (it may be
+    staged). ``modified`` means that it is in ``HEAD`` and the working tree or the index
+    differs.
+    """
+    held = run(root, "ls-tree", "--name-only", "HEAD", "--", path)
+    if held.returncode != 0 or not held.stdout.strip():
+        return "untracked"
+    same = run(root, "diff", "--quiet", "HEAD", "--", path).returncode == 0
+    return "clean" if same else "modified"
+
+
 def is_committed_clean(root: Path, path: str) -> bool:
-    """Whether a project file is tracked and equals its content at ``HEAD``.
+    """Whether a project file is in ``HEAD`` and equals its content there.
 
     ``False`` if the file is untracked, modified, or staged but not committed.
     """
-    tracked = run(root, "ls-files", "--error-unmatch", "--", path)
-    if tracked.returncode != 0:
-        return False
-    return run(root, "diff", "--quiet", "HEAD", "--", path).returncode == 0
+    return state(root, path) == "clean"
 
 
 def is_ancestor(root: Path, ancestor: str, descendant: str = "HEAD") -> bool:
@@ -112,13 +124,20 @@ def upstream_contains(root: Path, commit: str) -> bool | None:
 
 
 def added_in(root: Path, path: str) -> str:
-    """The oldest commit that added a project file; ``""`` if no commit did.
+    """The oldest commit in which a project file appears at its path; ``""`` if none.
+
+    Any commit that brought the path counts, whether it added a new file or renamed or
+    copied another one to it; the log of one path starts at that commit. The log of the
+    path is asked without rename detection and without ``log.follow``, whatever the
+    configuration of the user says, so that it does not continue under the old name.
 
     Raises:
         ConfigurationError: If the repository has no commit.
     """
-    added = _out(root, "log", "--diff-filter=A", "--format=%H", "--", path)
-    return added.splitlines()[-1] if added else ""
+    seen = _out(
+        root, "-c", "log.follow=false", "log", "--no-renames", "--format=%H", "--", path
+    )
+    return seen.splitlines()[-1] if seen else ""
 
 
 def commit_time(root: Path, commit: str) -> int:

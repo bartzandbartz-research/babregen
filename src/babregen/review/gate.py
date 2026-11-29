@@ -1220,7 +1220,9 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
     its facts, the hashes of ``sealed/*`` where the files are present (before the last
     stage is taken in, ``sealed/`` is read by hash only), the chain of the rating files,
     the blind page rebuilt, the order of the commits (``seal.toml`` before the blind
-    rating, each rating before the next) and the times. Once ``verdicts.toml`` exists,
+    rating, each rating before the next), that the rating files and ``verdicts.toml`` equal
+    their committed version (the newest ones may wait for their commit, which is a note) and
+    the times. Once ``verdicts.toml`` exists,
     ``sealed/`` must be present and is read: the second and third page are rebuilt, the plant
     is checked (the assignment differs from the first proposal, the shown proposal is the
     second for a drawn mutant and the first for the others, the drawn count follows
@@ -1341,6 +1343,7 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
                 problems.append(
                     f"{after}: its commit does not descend from the commit of {before}"
                 )
+    problems += _committed_problems(s, taken, complete, notes, chain)
     # ratings, the chain, the pages, the times
     other = _engine.other_version(str(s.gate["babregen_version"]))
     noted = False
@@ -1403,6 +1406,44 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
     elif len(taken) == len(stages):
         problems.append("verdicts.toml: missing, but every stage is taken in")
     return Checked(problems, notes, reached)
+
+
+def _committed_problems(
+    s: _Session,
+    taken: Sequence[str],
+    complete: bool,
+    notes: list[str],
+    chain: Sequence[tuple[str, str]],
+) -> list[str]:
+    """The files that the session wrote must be committed and unchanged since.
+
+    ``seal.toml``, every rating file taken in and ``verdicts.toml`` are in ``HEAD`` and equal
+    there. A file that a later one follows must be committed. The newest ones, the last
+    rating and ``verdicts.toml`` (an intake writes both at once), and ``seal.toml`` while no
+    rating exists, may still wait for the commit that the next step asks for: that is a
+    note, "not yet committed", and never a problem. A file that is in ``HEAD`` but that
+    no commit is found to have added cannot be put in the order of the commits.
+    """
+    named = [name for name, _ in chain] + (["verdicts.toml"] if complete else [])
+    committed = dict(chain)
+    waiting = set(named[-2:] if complete else named[-1:])
+    out: list[str] = []
+    for index, name in enumerate(named):
+        if name == "seal.toml" and taken:
+            continue  # a rating exists: the check of the seal reports it
+        where = _git_try(out, name, lambda n=name: _git.state(s.root, s.rel(n)))
+        if where == "modified":
+            out.append(f"{name}: changed since its commit")
+        elif where == "untracked" and name in waiting:
+            notes.append(f"{name}: not yet committed")
+        elif where == "untracked":
+            out.append(f"{name}: not committed, but {named[index + 1]} exists")
+        elif where == "clean" and name in committed and not committed[name]:
+            out.append(
+                f"{name}: no commit that added it was found, so its place in the order "
+                "of the commits cannot be checked"
+            )
+    return out
 
 
 def _verdict_problems(

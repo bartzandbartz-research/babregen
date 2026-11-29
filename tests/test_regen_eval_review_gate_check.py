@@ -19,7 +19,7 @@ from conftest import git
 from gate_project import DIR, REPORT, Flow, sha
 
 from babregen import __version__
-from babregen.review import _engine, dump, formats, gate, load
+from babregen.review import _engine, _git, dump, formats, gate, load
 
 pytestmark = pytest.mark.regen
 
@@ -463,6 +463,68 @@ def test_a_time_that_is_no_date_of_the_calendar_in_an_archived_rating_is_a_probl
         path.read_text().replace("2026-13-45T25:61:61Z", "2026-02-31T00:00:00Z")
     )
     says(done, "rating-blind.toml", "exported_at", "not a date and time")
+
+
+# --- committed and unchanged ------------------------------------------------------------
+
+
+def test_a_rating_or_the_verdicts_edited_after_their_commit_are_named(done):
+    for name in ("rating-blind.toml", "rating-third.toml", "verdicts.toml"):
+        path = done.dir / name
+        before = path.read_text(encoding="utf-8")
+        path.write_text(before.replace("fixture reason", "edited reason"))
+        says(done, name, "changed since its commit")
+        path.write_text(before)
+        assert problems(done) == []
+
+
+def test_the_newest_files_may_wait_for_their_commit_as_a_note_and_never_as_a_problem(
+    tmp_path,
+):
+    flow = Flow(tmp_path)
+    flow.start()
+    flow.commit("gate.toml", "BRIEF-first.md", "BRIEF-second.md", ".gitignore")
+    flow.write_first()
+    gate.assign(flow.spec, flow.dir)
+    flow.write_second()
+    gate.seal(flow.spec, flow.dir)
+    result = gate.check(flow.spec, flow.dir)  # sealed, not yet committed
+    assert result.problems == [] and result.notes == ["seal.toml: not yet committed"]
+    flow.commit("seal.toml")
+    assert gate.check(flow.spec, flow.dir).notes == []
+    flow.page("blind")
+    gate.intake(flow.spec, flow.dir, flow.export("blind"))
+    result = gate.check(flow.spec, flow.dir)
+    assert result.problems == []
+    assert result.notes == ["rating-blind.toml: not yet committed"]
+    flow.commit("rating-blind.toml")
+    flow.stage("second")
+    flow.page("third")
+    gate.intake(flow.spec, flow.dir, flow.export("third"))
+    result = gate.check(flow.spec, flow.dir)  # complete, not yet committed
+    assert result.problems == [] and result.reached == "complete"
+    assert result.notes == [
+        "rating-third.toml: not yet committed",
+        "verdicts.toml: not yet committed",
+    ]
+    flow.commit_all()
+    assert gate.check(flow.spec, flow.dir) == gate.Checked([], [], "complete")
+
+
+def test_a_rating_that_was_never_committed_but_is_followed_by_another_is_named(done):
+    git(done.root, "rm", "-q", "--cached", f"{DIR}/rating-blind.toml")
+    git(done.root, "commit", "-q", "-m", "forget the blind rating")
+    says(done, "rating-blind.toml", "not committed, but rating-second.toml exists")
+
+
+def test_a_file_that_no_commit_is_found_to_have_added_is_named(done, monkeypatch):
+    real = _git.added_in
+    monkeypatch.setattr(
+        _git,
+        "added_in",
+        lambda root, path: "" if "rating-second" in path else real(root, path),
+    )
+    says(done, "rating-second.toml", "no commit that added it was found")
 
 
 # --- another version of babregen ---------------------------------------------------------

@@ -202,6 +202,13 @@ person who rates nothing about the plant. It verifies, as far as the session has
 * the seal was committed before the blind rating, and each rating file was committed
   before the next stage began, in this order;
 * the hashes of the chain fit, and no rating changed once the next stage began;
+* `seal.toml`, every rating file and `verdicts.toml` are in the commit history and equal their
+  committed version, so an edit after the commit of the last rating is named too. A file
+  that a later one follows must be committed. The newest ones, the last rating and
+  `verdicts.toml` (the last intake writes both), may still wait for the commit that the
+  next step asks for; `gate check` then prints the note `not yet committed`, never a
+  problem. A file in the history that no commit is found to have added is a problem, because
+  its place in the order of the commits cannot be checked;
 * each page file is the rebuild from the files, in particular the second page is the
   rebuild from `shown.toml`, so the person saw exactly the sealed proposals;
 * the plant and the draw follow the rule: the assigned verdict differs from the first

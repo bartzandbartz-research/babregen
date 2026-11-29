@@ -110,7 +110,9 @@ blind page, because only that page follows the seal. Each export carries the has
 page and of the previous rating file, a chain that gate check follows together with the order
 of the commits. gate check verifies that the sealed files existed unchanged before the blind
 rating, that the stage-2 page is the rebuild from shown.toml, that no rating changed once the
-next stage began, that the plant and the draw follow the rule of clause (7), that the verdict
+next stage began (every rating file and verdicts.toml must also equal its committed version,
+and the newest of them may wait for its commit, which check reports as a note and not as a
+problem), that the plant and the draw follow the rule of clause (7), that the verdict
 is the second rating for a mutant that was not drawn and the third for one that was (no
 proposal is ever a verdict), and that the times are in a plausible order.
 (9) Stated limits. A person who operates the gate and also rates can read sealed/ at any
