@@ -9,7 +9,6 @@ from conftest import UNIT_FILE, edit, write
 
 from babregen import load_spec, measure_units, measures_table, unit_measures
 from babregen.cli import main
-from babregen.measures import _measure_cells, _total_measures
 
 HEAD = (
     "| unit | pace | coverage | decisions | consumers | code | record "
@@ -159,24 +158,65 @@ def test_the_table_has_a_total_row_for_one_unit_too(repo):
     )
 
 
-def test_total_measures_sums_the_counts_of_the_rows(repo):
+def cells(line):
+    """The cells of one row of the table."""
+    return [cell.strip() for cell in line.strip("|").split("|")]
+
+
+def test_the_total_row_sums_the_counts_of_the_rows_and_divides_the_sums(repo):
+    add_unit(repo, "app.main", "slow", consumers=3)
+    add_unit(repo, "app.b", "fast", consumers=1)
     spec = load_spec(repo)
-    m = unit_measures(spec, "core.calc")
-    total = _total_measures([m, m])
-    assert total.unit == "total"
-    assert total.intent_items == 2 * m.intent_items
-    assert total.covered_items == 2 * m.covered_items
-    assert (total.decisions, total.consumers) == (2 * m.decisions, 2 * m.consumers)
-    assert total.specification_lines == 2 * m.specification_lines
-    assert total.ratio == m.ratio
-    empty = _total_measures([])
-    assert (empty.intent_items, empty.intent_coverage, empty.ratio) == (0, 1.0, 0.0)
+    rows = measure_units(spec)
+    assert len(rows) == 3
+    lines = measures_table(spec).splitlines()
+    total = cells(lines[-1])
+    assert total[:2] == ["total", "-"]
+    assert total[2] == (
+        f"{sum(m.covered_items for m in rows)}/{sum(m.intent_items for m in rows)}"
+    )
+    sums = [
+        sum(getattr(m, field) for m in rows)
+        for field in (
+            "decisions",
+            "consumers",
+            "implementation_lines",
+            "unit_record_lines",
+            "decision_lines",
+            "evaluation_lines",
+            "specification_lines",
+        )
+    ]
+    assert total[3:10] == [str(n) for n in sums]
+    # The ratio is that of the sums, not the mean of the ratios.
+    assert total[10] == f"{sums[-1] / sums[2]:.1f}"
+    assert total[10] != f"{sum(m.ratio for m in rows) / len(rows):.1f}"
 
 
-def test_measure_units_and_cells_are_the_rows_of_the_table(repo):
+def test_a_repository_without_units_has_a_total_row_of_zeros(repo):
+    (repo / UNIT_FILE).unlink()
+    spec = load_spec(repo)
+    assert measure_units(spec) == []
+    lines = measures_table(spec).splitlines()
+    assert cells(lines[-1]) == ["total", "-", "0/0", *["0"] * 7, "0.0"]
+
+
+def test_the_rows_of_the_table_are_the_measures_of_the_units(repo):
     spec = load_spec(repo)
     rows = measure_units(spec)
     assert [m.unit for m in rows] == ["samplepkg.core.calc"]
-    cells = _measure_cells(rows[0])
-    assert cells[:3] == ("samplepkg.core.calc", "fast", "1/1") and len(cells) == 11
-    assert measures_table(spec).splitlines()[2] == "| " + " | ".join(cells) + " |"
+    row = cells(measures_table(spec).splitlines()[2])
+    m = rows[0]
+    assert row == [
+        m.unit,
+        m.pace,
+        f"{m.covered_items}/{m.intent_items}",
+        str(m.decisions),
+        str(m.consumers),
+        str(m.implementation_lines),
+        str(m.unit_record_lines),
+        str(m.decision_lines),
+        str(m.evaluation_lines),
+        str(m.specification_lines),
+        f"{m.ratio:.1f}",
+    ]

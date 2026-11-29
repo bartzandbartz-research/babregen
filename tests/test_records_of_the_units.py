@@ -12,6 +12,7 @@ shows as a missing heading in the bundle.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 import pytest
@@ -43,3 +44,24 @@ def test_the_bundle_shows_the_type_of_every_object_the_module_reads(unit: str):
         for name in names:
             assert f"### {name} (from {module})\n" in bundle, (unit, module, name)
             assert f"\nclass {name}" in bundle, (unit, module, name)
+
+
+STUDY_UNITS = [
+    "babregen._tools",
+    "babregen.jsonout",
+    "babregen.reports",
+    "babregen.measures",
+    "babregen.context",
+]
+
+
+@pytest.mark.parametrize("unit", STUDY_UNITS)
+def test_the_unit_tests_import_no_private_name_of_their_unit(unit: str):
+    """A rebuild is free in private names, so a unit test that imports one collects nothing."""
+    spec = load_spec(ROOT)
+    for rel in spec.units[unit].unit_tests:
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == unit:
+                private = [a.name for a in node.names if a.name.startswith("_")]
+                assert not private, (rel, private)
