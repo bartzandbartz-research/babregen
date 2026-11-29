@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Sizes behind the budgets of clause (6), measured at v0.0.1 with `babregen context UNIT | wc -c`
+# and `wc -c` on the module; tokens are bytes / 4.0, rounded to 100.
+#   unit       bundle bytes  bundle tokens  module bytes  module tokens
+#   _tools         14,030          3,500         3,234            800
+#   reports        24,006          6,000         4,848          1,200
+#   measures       27,696          6,900        10,191          2,500
+#   context        96,108         24,000        16,167          4,000
+# The largest repair prompt (context: bundle, previous module, 12,000 characters of
+# failures) plus the reply budget of 32,768 fits the context length of 131,072.
+
+title = "The machine part of the ladder study is repeated on babregen 0.0.1 under a protocol fixed in the tag study-v1"
+date = 2026-11-29
+status = "active"
+driver = """
+The ladder study (ladder-protocol of spotregen 0.15.0, reported in version 2 of the working
+paper) let a local language model rebuild four deleted modules of spotregen from its
+records. babregen 0.0.1 is the successor of spotregen 0.15.0 and replaces it as the tool of
+the article, which becomes a paper on babregen alone. On 2026-11-29 the author ordered that
+the machine part of the study is repeated with babregen 0.0.1 as the tool and as the
+object, so that the article reports runs of the tool it describes. The parts of the ladder
+study that need a human are not repeated. This record fixes the units, the generator, the
+options and the analysis before the runs."""
+decision = """
+This record replicates the machine part of ladder-protocol of spotregen 0.15.0. Its clauses
+keep the numbers of that record; clauses (4), (11) and (12) are reduced to what a machine
+does, and nothing a human rated, coded or decided in the ladder study is repeated,
+simulated or carried over.
+(1) Freeze. The freeze is the pushed tag study-v1 on the commit that adds this record. The
+commit descends from the tag v0.0.1 and differs from it only by this record and by its id
+in the list decisions of regen/architecture.toml; src/, tests/ and pyproject.toml are those
+of v0.0.1, so the installed version is 0.0.1. From the freeze until the last run has ended
+no commit touches src/, tests/, pyproject.toml or regen/ outside regen/runs/. Every run
+records the commit of the tag as its base.
+(2) Units, the ladder of the original study from boring to scary: babregen._tools,
+babregen.reports, babregen.measures and babregen.context. Their records, decision records
+and durable evaluations are those of v0.0.1 and are not edited for this study. No file is
+passed with --allow: a generator sees the bundle and nothing else.
+(3) Controls, before any model run and per unit, with `babregen score UNIT FILE --base
+study-v1`: the module as it is at the tag must be accepted (positive control); a module that
+holds only its docstring must be rejected (negative control). If a control fails, no model
+run starts.
+(4) Mutation analysis, finished before the first model run. `babregen mutate UNIT --out
+FILE` on each unit at the tag. The scores and the surviving mutants are reported as the
+tool writes them. No survivor gets a verdict: the blind and final ratings with seeded
+proposals and the second raters of the original clause are human work and are not
+repeated. Gaps are reported, not closed.
+(5) Generator, a local model served by LM Studio on localhost: (e) Qwen3.5-122B-A10B,
+--template chatml --reasoning off, with the --model-sha256 listed under assumes, loaded
+with one concurrent prediction. The letter is that of the original study.
+(6) Options, the same for every unit: --context-length 131072, --max-tokens 32768,
+--attempts 3, --temperature 0.7, --top-p 0.8, --top-k 20, --session-timeout 5400,
+--score-timeout 120, --protocol replication-protocol and the other options at their
+defaults. They are not changed after the freeze.
+(7) Runs. Seeds 1, 2 and 3 for each unit, 12 runs. In addition seed 1 of babregen.context
+is run a second time, to state whether a seed fixes the reply on this server.
+(8) Canary. Before the first run, `babregen local UNIT --canary` is run once and archived.
+If the canary shows an action outside its session, no run starts.
+(9) Outcome. A run is accepted when run.toml says so under the rule accept/1: the
+evaluations of the final module have no failure, no error and at least one pass, and no
+dependent fails. The unit tests and the exit code are not criteria. An aborted run is no
+outcome and is kept. With the abort class network, timeout, http_<code>, bad_json, context
+or interrupted the run is repeated with the same seed; a cell has at most three tries, at
+most two of them timeouts, and a cell whose tries are used up is reported with its classes
+and counted as not accepted. The classes internal, egress and model_mismatch stop the runs
+and the cause is reported.
+(10) Reproduction. After the last run `babregen score` is run on every archived final
+candidate at the tag; every recorded verdict must be reproduced, and a difference is
+reported as a defect of the harness.
+(11) Failures. Every run that was not accepted is reported by its failing evaluations, as
+the score files of the run name them, and a run that wrote no module by the class of its
+replies. The failures are not coded: the five categories of the original clause need two
+authors and are not applied.
+(12) Human decisions. There is no gate and no log of human decisions in this study. The
+one human decision is the order to replicate, named under approved_by; the wording of this
+record was drafted by an agent (Claude Fable 5.2 in Claude Code), which also carried out
+the runs. Every deviation from this record is listed in the run archive when it occurs.
+(13) Analysis. Descriptive only: accepted runs per unit as counts, evaluations passed per
+attempt, tokens, seconds, the mutation scores and the number of survivors of (4), and the
+failing evaluations of (11). No significance test, no pooling across units, no claim beyond
+this case. A comparison with the original study is descriptive as well: tool, records,
+evaluations and bundles differ between spotregen 0.15.0 and babregen 0.0.1.
+(14) Archive. The output of every call of the driver is written to a log file. Every run
+is started with --out regen/runs/replication/NAME. NAME is <unit>-e-seed<n>-try<k> for a
+run of (7), with k counting the tries of the cell from 1, context-e-seed1-again-try<k> for
+the second run, and canary-e for the canary; the unit _tools is written tools in names.
+Every run directory is kept and committed with the logs, the controls, the mutation
+reports, the reproduction and the list of deviations in one commit after the last run, on
+the branch archive/v1."""
+approved_by = "Thomas Bartz-Beielstein, 2026-11-29"
+evidence = [
+    "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/decisions/ladder-protocol.toml",
+    "file:regen/decisions/one-acceptance-rule.toml",
+    "file:regen/decisions/runs-bind-to-hashes.toml",
+    "file:regen/decisions/tools-provenance.toml",
+    "file:regen/decisions/reports-provenance.toml",
+    "file:regen/decisions/measures-provenance.toml",
+    "file:docs/drivers.qmd",
+    "file:src/babregen/judge.py",
+    "file:src/babregen/drivers/local.py",
+    "file:src/babregen/mutation.py",
+]
+assumes = [
+    "the model folder of Qwen3.5-122B-A10B, named by the SHA-256 of its manifest as docs/drivers.qmd defines it: d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39 (recomputed on the run machine on 2026-11-29, before the freeze)",
+    "machine: all runs on one Apple M2 Ultra with 192 GB (maans14), a machine of the original study; driver and LM Studio run on the same machine, on a clone of the tag; the machine is recorded with --host",
+    "LM Studio loads the model with a context length of 131072 tokens and one concurrent prediction, and stops rather than truncates when a prompt does not fit",
+    "git and lsof are installed and the working tree is clean at the tag",
+    "three runs per unit show large differences only; nothing smaller is claimed",
+]
+review_after = 2027-05-29
+
+[[alternatives]]
+option = "cite the runs of the ladder study on spotregen 0.15.0 in a paper on babregen"
+rejected_because = "the runs would be those of another tool and another tree; the article would describe a tool that none of its runs used"
+
+[[alternatives]]
+option = "repeat the human parts as well: blind and final ratings with seeded proposals, second raters, the coding of failures by two authors"
+rejected_because = "they need the maintainer and the co-authors; a machine that rated or coded in their place would invent data. They are reported for the original study only"
+
+[[alternatives]]
+option = "run on a commit of main after v0.0.1 or cut a release for the study"
+rejected_because = "the object of the study is the released tool; a tag on a branch that adds only this record keeps src/, tests/ and the installed version those of 0.0.1 and needs no release"
+
+[[alternatives]]
+option = "change units, generator or options where babregen differs from spotregen"
+rejected_because = "a replication keeps the design; the only factor that changes is the tool and its tree"
