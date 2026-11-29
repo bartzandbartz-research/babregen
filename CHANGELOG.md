@@ -1,4 +1,49 @@
 
+## [0.2.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.1.0...v0.2.0) (2026-11-29)
+
+
+### Bug Fixes
+
+* **tests:** compare the version test with the installed version ([54e1e5e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/54e1e5e29d808efea6ff4ad21ad4b07e81fcfabb))
+* **review:** write the diff of a mutant before killed, as mutate and the schema do ([6bd71c3](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6bd71c377e3389511437aeb9eb5dea4b3bf9ecc1))
+* **review:** show code spans of the codebook as code on the coding page ([6fcfc6f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6fcfc6f2c6672bfe768897705beeef43aa864eef))
+* **gate:** give the step argument of the gate group a help text ([fad2dd7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fad2dd7d0f02d92ce172c2440443fbdea397556e))
+* **mutate:** create the directories above the file of --out ([b820c14](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b820c14ce87a023f6a526e2acea1676d96b43faa))
+
+
+### Code Refactoring
+
+* **review:** make ANSWERS, Evidence and excerpt public, so that no consumer uses a private name ([270b99e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/270b99e437b2a586352aae12910570f9899f9928))
+* **review:** type the keyword arguments of the field helpers, so that ty reports no false error there ([43f4032](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/43f403298fbaa8857e20aef1cc74a36067611fb3))
+
+
+### Documentation
+
+* **tutorials:** pin the examples at babregen-v0.1.0 and re-render the pages ([628fdef](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/628fdefce1cb2ed27253dc2e4ba550410765bd77))
+* **regen:** draft the decision on the review pages for approval ([2260dc1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2260dc1c3658a69f9bd1b7f948419d62d3997414))
+* **regen:** record the five units of the review, their intent and their consumers ([a324cec](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a324cec276e347b3bb21c4415602be6006e704cb))
+* **regen:** cite files only as evidence of review-pages, no commit that a rebase would move ([dca3785](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/dca378509d9b9426c9f5f70bb3e606d5237275ae))
+* **review:** explain the two human steps for a user of any project ([24dc706](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/24dc706ffdedcf0e040c00271b9ac8481d6523f1))
+* **commands:** document coding and gate with examples that run ([b6debdc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b6debdc20f09f30b1e72071ed70a6f8b9f518098))
+* **schema:** add the file kinds of the two human steps, the failing-evaluations block and the contract ([72c1e8a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/72c1e8a81183520515afb2984b7d866ab40d2265))
+* **api:** add the review modules to the reference and to the docstring test ([bb7c098](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bb7c098b03131caf37335c6783d58c8835d59c24))
+* **regen:** declare the schema page and its test as consumers of review.formats ([5d2774d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5d2774d4b53ce7e7ce9e04062205a13e4d8feed5))
+* **contributing:** say what babregen.review is and how it is recorded ([8a61cb0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8a61cb0e03f093bbb997a2a03141cd32dead5c9b))
+
+
+### Features
+
+* **BREAKING:** **mutate:** write the mutation file as format 1 with module, module hash, end line and diff - the file of `babregen mutate --out` now starts with a first line `format = 1` and holds `module` and `module_sha256` after `unit`, and each mutant holds `end_line` and `diff`; a reader that expects the old first key or the old key set breaks, and the keys that existed keep their meaning. The dataclasses `babregen.mutation.ScoreReport` (new fields `module` and `module_sha256`, placed after `unit`) and `babregen.mutation.Mutant` (new fields `end_line` and `diff`) gained required fields, so code that builds them by position or keyword without the new fields fails. The file is now part of the stability contract as `format = 1`. ([32310eb](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/32310eb25e5682efa4a39a515fc099d0574a9c07))
+* **review:** add the closed vocabularies and the strict, byte-stable file formats ([14a8ec4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/14a8ec461079b62d8ffef94aad2007de0779e6dc))
+* **review:** read a run directory and ask git about commits ([a553e6a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a553e6a1181dbf0259f5797c07c0001982b49d9d))
+* **review:** add the page engine for the two human steps ([33a9f31](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/33a9f31f071b5a78d5aa4d1dd2a5394649299bae))
+* **review:** add added_in and commit_time to _git and an optional salt to proposal files ([c9bed87](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c9bed875812446da9ff77ec76c59c296f68bc50d))
+* **gate:** add the command group babregen gate for the review of surviving mutants ([faff93a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/faff93a1ffb123d5fc1bc92c374ae264803f4955))
+* **review:** add the coding steps start, check, page and intake ([5a74299](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5a74299a06f6eac96bf8a9ba9d1d0cb129ec4f27))
+* **commands:** add babregen coding with start, check, page and intake ([0d5cbb9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0d5cbb9f02ca9241492f1774e5675cc40418558e))
+* **contract:** the commands `babregen coding` and `babregen gate` with their exit codes, the thirteen file kinds of the two human steps (each starts with `format = 1`) and the block of failing evaluations of `evaluations-<n>.txt` join the stability contract; the look of the pages does not.
+
+
 ## [0.1.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.0.1...v0.1.0) (2026-11-29)
 
 
