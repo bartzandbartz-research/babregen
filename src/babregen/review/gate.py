@@ -26,7 +26,7 @@ in ``sealed/`` is read before the stage that needs it. The protection comes from
 the roles: whoever runs ``assign`` and ``seal`` does not rate. The archive shows that the
 commitments were made in time and kept, not that the rater did not look.
 
-**The files of the gate.** ``sealed/`` stays out of every commit (``.gitignore``) until the
+The files of the gate: ``sealed/`` stays out of every commit (``.gitignore``) until the
 last stage is taken in. `intake` of that stage removes ``.gitignore``, so that ``sealed/``
 can be committed with the ratings and a reader can verify the hashes of ``seal.toml``.
 """
@@ -131,8 +131,6 @@ class Paged:
         stage (str): ``blind``, ``second`` or ``third``.
         path (Path): The page.
         size (int): Its size in bytes.
-        commit (str): The commit of the previous step (``seal.toml`` for the blind page,
-            else the rating file before).
         pushed (bool | None): For the blind page, whether the upstream holds the commit
             of ``seal.toml`` (``False`` if the branch has no upstream); else ``None``.
 
@@ -142,14 +140,13 @@ class Paged:
 
         from babregen.review.gate import Paged
 
-        print(Paged("blind", Path("gate-blind.html"), 1, "0" * 40, False).stage)
+        print(Paged("blind", Path("gate-blind.html"), 1, False).stage)
         ```
     """
 
     stage: str
     path: Path
     size: int
-    commit: str
     pushed: bool | None
 
 
@@ -897,9 +894,10 @@ def _next_stage(s: _Session, seal_data: dict[str, object]) -> str | None:
     return None
 
 
-def _gate_stage(s: _Session, stage: str) -> tuple[str, bool | None]:
-    """The rule of the stage: the commit that the page needs, and for the blind page
-    whether it is pushed. Raises `ConfigurationError` if the step before is not done."""
+def _gate_stage(s: _Session, stage: str) -> bool | None:
+    """The rule of the stage: the step before is committed and unchanged, and for the blind
+    page whether it is pushed. Raises `ConfigurationError` if the step before is not done.
+    """
     seal_path = s.path("seal.toml")
     if not seal_path.is_file():
         raise ConfigurationError(f"{s.dir}: not sealed (run assign and seal first)")
@@ -917,9 +915,10 @@ def _gate_stage(s: _Session, stage: str) -> tuple[str, bool | None]:
             raise ConfigurationError(
                 f"the commit {commit[:12]} of seal.toml is not on the upstream: push it first"
             )
-        return commit, bool(pushed)
+        return bool(pushed)
     previous = vocab.STAGES[vocab.STAGES.index(stage) - 1]
-    return _require_committed(s, f"rating-{previous}.toml"), None
+    _require_committed(s, f"rating-{previous}.toml")
+    return None
 
 
 def page(spec: RegenSpec, directory: Path | str) -> Paged:
@@ -960,7 +959,7 @@ def page(spec: RegenSpec, directory: Path | str) -> Paged:
             else " (no proposal was planted, so there is no third stage)"
         )
         raise ConfigurationError(f"{s.dir}: every stage is taken in{extra}")
-    commit, pushed = _gate_stage(s, stage)
+    pushed = _gate_stage(s, stage)
     variants = dict(_rebuilds(s, seal_path, stage))
     text = build_page(variants[bool(pushed)], s.root)
     target = s.path(f"gate-{stage}.html")
@@ -973,7 +972,7 @@ def page(spec: RegenSpec, directory: Path | str) -> Paged:
         text = have
     else:
         target.write_text(text, encoding="utf-8")
-    return Paged(stage, target, len(text.encode("utf-8")), commit, pushed)
+    return Paged(stage, target, len(text.encode("utf-8")), pushed)
 
 
 # ------------------------------------------------------------------ rating validation

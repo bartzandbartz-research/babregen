@@ -331,7 +331,7 @@ def test_the_blind_page_needs_a_committed_seal(flow):
     done = gate.page(flow.spec, flow.dir)
     assert (done.stage, done.pushed) == ("blind", False)  # no upstream: pushed = false
     assert "pushed = false" in page_text(flow, "blind")
-    assert done.commit == git(flow.root, "rev-parse", "HEAD")
+    assert not hasattr(done, "commit")
 
 
 def test_a_seal_that_changed_after_its_commit_is_refused(flow):

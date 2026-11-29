@@ -735,7 +735,7 @@ def _quote_html(quote: dict[str, object]) -> str:
     return f'<p class="small"><strong>{esc(label)}</strong></p><pre>{esc(quote["text"])}</pre>'
 
 
-def _after(entry: _Entry, evidence: Evidence) -> str:
+def _after(evidence: Evidence) -> str:
     """The block revealed after the own answer: the proposal and the second agent."""
     data = evidence.proposal
     assert data is not None
@@ -835,7 +835,7 @@ def _spec(ctx: _Coding, reader: _Reader, found: dict[str, Evidence]) -> PageSpec
                 f"Run {number} of {count}: {entry.name}",
                 summary_html=summary,
                 facts_html=facts,
-                after_html=_after(entry, evidence) if evidence.proposal else None,
+                after_html=_after(evidence) if evidence.proposal else None,
                 skip=() if entry.run.has_report else ("own_gap_report",),
                 consts={
                     "name": entry.name,
