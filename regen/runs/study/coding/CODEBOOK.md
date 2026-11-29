@@ -1,7 +1,11 @@
-# Codebook for the failure analysis (rerun-protocol, clause 11)
+# Codebook for the failure analysis (study-protocol, clause 12)
 
-Object: every run of the rerun that was not accepted. One run is one directory
-`regen/runs/rerun/<name>/` of the spotregen checkout at v0.13.1 with `run.toml`, `bundle.md`
+This is the codebook of the earlier study (`CODEBOOK-original.md`, unchanged beside this
+file) with the paths and names of this study. The categories, the procedure and the two
+clarifications are word for word those of the original; `deviations.toml` lists the change.
+
+Object: every run of the study that was not accepted. One run is one directory
+`regen/runs/study/<name>/` of the babregen checkout at v0.1.0 with `run.toml`, `bundle.md`
 (all the generator saw), `<unit>-<n>.py` (the rebuild of attempt n), `evaluations-<n>.txt`
 (output of the durable evaluations for attempt n), `dependents.txt`, `unit_tests.txt`,
 `report.md` (the gap report the generator wrote) and `sessions.jsonl`.
@@ -20,7 +24,7 @@ from its sessions and is a generator error unless the driver failed.
 
 "The records" are what `bundle.md` holds. The original module is not a source for the
 generator and is no argument for what the records say; the coder may read it
-(`src/spotregen/<unit>.py`) only to understand an evaluation.
+(`src/babregen/<unit>.py`) only to understand an evaluation.
 
 ## Procedure per run
 
@@ -33,26 +37,27 @@ generator and is no argument for what the records say; the coder may read it
    causes are equal, take the one that comes first in the order of the list above and say so.
 4. Read `report.md` and state whether it names the dominant cause (yes, partly, no).
 
-## Output: one `[[run]]` table per run, in a TOML file
+## Output: one `[[run]]` table per run, in `coding-author.toml`
 
     [[run]]
-    name = "scan-a-seed1-try1"          # directory name
+    name = "reports-e-seed1-try1"         # directory name
     final_attempt = 3
+    started_at = "2026-11-30T08:00:00Z" # UTC, when the coding of this run began
+    ended_at = "2026-11-30T08:25:00Z"   # UTC, when it ended
     category = "generator error"        # one of the five, spelled as above
     confidence = "high"                 # high | medium | low
     dominant_cause = "..."              # one or two sentences
     bundle_evidence = "bundle.md:123: ..."   # the quoted place of the records, or "nothing found; searched for ..."
-    candidate_evidence = "scan-3.py:45: ..." # the place of the candidate
+    candidate_evidence = "reports-3.py:45: ..." # the place of the candidate
     evaluations_affected = "19 of 28"   # by the dominant cause, as far as it can be told
     reason = "..."                      # why this category and not the neighbouring one
     other_causes = [ { category = "...", what = "...", evaluations = "3" } ]   # may be empty
     gap_report_names_cause = "no"       # yes | partly | no
-    note = ""                           # anything a second coder should know; may be empty
+    note = ""                           # anything a reader should know; may be empty
 
-## Clarifications (added 2026-11-26, after coder 1 had coded generator a)
+## Clarifications (from the earlier study, where they were added on 2026-11-26)
 
-They were given to both coders for generators b and c, and coder 1 had applied the first one
-to generator a by itself:
+They apply to every run of this study:
 
 1. "The records" are `bundle.md` only; failure text that a repair session received is not
    part of the records.

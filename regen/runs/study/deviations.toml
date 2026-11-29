@@ -18,6 +18,11 @@ id = "S2"
 clause = 8
 text = "The assumes list says that the manifest hash is recomputed on the run machine before the freeze. For this study it was computed on the run machine on 2026-11-29 from 18:17 to 18:20 UTC, after the tag was pushed and before the canary and the first run, as clause (8) says; the pilot had computed the same value on the same machine on the morning of that day. The value is d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39, equal to the one under assumes."
 
+[[deviation]]
+id = "C1"
+clause = 12
+text = "Clause (12) says that the codebook is copied into the run archive before the first run and is not changed afterwards. The copy named the earlier study in its header and paths (the rerun, regen/runs/rerun/, the spotregen checkout at v0.13.1, src/spotregen/). On 2026-11-29, after the last run and before any run was coded, the author read it and decided that he codes from a codebook with the paths of this study. The copy is kept unchanged as coding/CODEBOOK-original.md (SHA-256 87bb36503a7c0c7aff1b6a405fc0a4018c92705b0c601f05e210352529b26069). coding/CODEBOOK.md (SHA-256 bd29c56c1cabd75d9c08c7aa513eece6fd03b172ac499a1a1ea2bd5e40e03b54) differs from it in: the title and a paragraph on its origin, the paths and names of the object, the path of the original module, the name of the output file, the two example names, the two fields started_at and ended_at in the example, the comment of the field note, and the heading and first sentence of the clarifications, which told the history of two coders. The definitions of the five categories, the four steps of the procedure and the two clarifications are unchanged. The operating agent (Claude Fable 5.2 in Claude Code) wrote the file; the form coding/coding-author.toml was empty at that time."
+
 [[finding]]
 id = "H1"
 clause = 16
