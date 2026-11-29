@@ -29,6 +29,7 @@
 * **api:** add the review modules to the reference and to the docstring test ([bb7c098](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bb7c098b03131caf37335c6783d58c8835d59c24))
 * **regen:** declare the schema page and its test as consumers of review.formats ([5d2774d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5d2774d4b53ce7e7ce9e04062205a13e4d8feed5))
 * **contributing:** say what babregen.review is and how it is recorded ([8a61cb0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8a61cb0e03f093bbb997a2a03141cd32dead5c9b))
+* **regen:** declare CONTRIBUTING.md as a consumer of review.formats ([f705b4b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f705b4b7c4330fbee32f7fd60bd2b7afbac58d77))
 
 
 ### Features
