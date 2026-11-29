@@ -12,7 +12,9 @@ from a tracked `regen/` tree and checks it against the source tree.
 babregen is the successor of spotregen 0.15.0; a repository with spotregen records follows
 [Coming from spotregen](docs/spotregen.qmd). The complete example project of the tutorials,
 `mathregen`, is in the public repository
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples).
+[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples); the
+tutorial [babregen step by step](docs/tutorials/step-by-step.qmd) builds it from an empty
+directory.
 
 ::: {.callout-note}
 ## What you get
@@ -115,6 +117,7 @@ The [check tutorial](docs/tutorials/check.qmd) walks through this; the
 |:--|:--|
 | write the `regen/` files | [Schema and check IDs](docs/schema.qmd), [Editor support](docs/editor.qmd) |
 | see every command with an example | [Commands](docs/commands.qmd) |
+| learn babregen from an empty directory to a regenerated module | [babregen step by step](docs/tutorials/step-by-step.qmd), with its [exercise sheet](docs/tutorials/step-by-step-exercises.qmd) and the same steps [in a terminal](docs/tutorials/walkthrough.qmd) |
 | learn the commands on a live repository | the [tutorials](docs/tutorials/check.qmd) |
 | move records written for spotregen 0.15 | [Coming from spotregen](docs/spotregen.qmd) |
 | judge a candidate, or regenerate a unit with a local model | [Scoring and regeneration](docs/drivers.qmd) |

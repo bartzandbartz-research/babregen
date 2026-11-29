@@ -19,6 +19,9 @@ project:
     - "docs/*.qmd"
     - "docs/tutorials/*.qmd"
     - "docs/reference/*.qmd"
+  # The script of docs/tutorials/walkthrough.qmd, offered for download by that page.
+  resources:
+    - "docs/tutorials/walkthrough.sh"
   pre-render: docs/pre-render.py
 
 filters:
@@ -73,6 +76,12 @@ website:
         file: docs/editor.qmd
       - section: "Tutorials"
         contents:
+          - text: "babregen step by step"
+            file: docs/tutorials/step-by-step.qmd
+          - text: "Step by step: exercises"
+            file: docs/tutorials/step-by-step-exercises.qmd
+          - text: "Step by step: in a terminal"
+            file: docs/tutorials/walkthrough.qmd
           - text: "Write the records"
             file: docs/tutorials/write-records.qmd
           - text: "Check a repository"

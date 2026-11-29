@@ -41,3 +41,6 @@ CLAUDE.md
 CLAUDE.local.md
 
 **/*.quarto_ipynb
+
+# The clone of babregen-examples that docs/tutorials/_mathregen_demo.py makes on demand
+/.examples/

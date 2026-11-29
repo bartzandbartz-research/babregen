@@ -1,0 +1,1419 @@
+---
+title: "babregen step by step"
+subtitle: "From an empty directory to a regenerated module, with the package mathregen"
+author: "Thomas Bartz-Beielstein"
+date: 2026-11-28
+# The page refers to its sections by number ("Section 8"), so the headings carry them.
+number-sections: true
+---
+
+This tutorial introduces [babregen](../../index.qmd) on a
+package that is small enough to read in full. The package, `mathregen`, has two
+functions: one returns the n-th Fibonacci number, the other the n-th prime. We build it
+in the order a developer would work in, and at every step we run the real `babregen`
+command and show what it prints.
+
+The reader is expected to know Python packaging and pytest. Nothing about babregen or
+about regenerative software is assumed. babregen is the successor of spotregen. A reader
+who knows spotregen 0.15 finds the differences on the page
+[Coming from spotregen](../spotregen.qmd).
+
+```{python}
+#| label: setup
+#| echo: false
+import difflib
+import json
+import re
+import tomllib
+
+import babregen
+from babregen.spec import fold
+
+from _mathregen_demo import EXAMPLES_REF, MATHREGEN, RUNS, Clone, Sandbox, run_dir, run_record, show_file
+
+sb = Sandbox()
+# The archive of the model runs was made with the release that the tag of the example names.
+ARCHIVE_VERSION = EXAMPLES_REF.removeprefix("babregen-v")
+```
+
+::: {#nte-execution .callout-note}
+## How to run this page
+
+Keep `step-by-step.qmd` as a Quarto source and run it from top to bottom. Do not treat it as an
+interactive notebook. Quarto already executes the cells through a Jupyter kernel, so
+nothing is gained by converting the page, and running single cells is fragile for three
+reasons.
+
+- The cells share one stateful sandbox. Every cell acts on the same throw-away git
+  repository, and later cells rely on what earlier ones copied, edited, committed or
+  reset. A cell that runs twice or out of order fails or plants a fault a second time.
+- The page is a capture device, not the workflow. The workflow of babregen is shell
+  commands in a package repository. The cells only replay those commands so that the
+  output on the page is real.
+- The model run is not executed. @sec-local reads an archive, and its command lines
+  are printed from the run records, not run.
+
+| purpose | how |
+|:--|:--|
+| build the page | `make doc` at the root of the babregen repository, with the whole site (uses the freeze in `_freeze/`), or `uv run quarto render docs/tutorials/step-by-step.qmd` (runs every cell again, about a minute) |
+| work on the text | `uv run quarto preview docs/tutorials/step-by-step.qmd` at the root of the babregen repository |
+| debug one cell | run all cells above it first, with the kernel of `.venv`; restart the kernel before a second pass |
+| try babregen yourself | the [exercise sheet](step-by-step-exercises.qmd): the same commands in a terminal, in a clone of the example |
+| watch this page in a terminal | the script [`walkthrough.sh`](walkthrough.qmd): every step of this page as shell commands, in a temporary git repository, with a pause after each section |
+
+An interactive run needs `docs/tutorials/` as its working directory, because the cells
+import `_mathregen_demo.py`, and the kernel of the environment of babregen (`.venv` at
+the root of the repository), because the cells call `babregen` and `pytest` with the
+interpreter of the kernel. The cells therefore run the babregen of the checkout, not a
+release from PyPI.
+:::
+
+::: {.callout-note}
+## How the output on this page is made
+
+Every output block is captured from a real run when the page is rendered. The package
+is the example `mathregen/` of the repository
+[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples).
+Nothing of it is copied into the babregen repository. The helper
+`docs/tutorials/_mathregen_demo.py` clones that repository once, at the tag
+`{python} EXAMPLES_REF`, into the ignored directory `.examples/` at the root of the
+babregen repository. The environment variable `BABREGEN_EXAMPLES` names an existing
+checkout to use instead. The cells copy the files of `mathregen/` into a throw-away git
+repository, one stage at a time, and call `babregen`, `pytest` and `git` there. `<repo>`
+in the output is the root of that repository and `<tmp>` its parent directory. This
+render used babregen `{python} babregen.__version__`.
+
+The executed output is frozen in `_freeze/`, as for every page of this site. A render
+runs the cells only when the source of the page changed, so `make doc` needs neither the
+clone nor a network connection as long as the page is unchanged.
+
+The one exception is the model run in @sec-local. A language model is not deterministic,
+so it ran once, and the page reads its archive in `mathregen/regen/runs/` of the clone.
+:::
+
+## The idea {#sec-idea}
+
+::: {#def-regenerative}
+
+## Regenerative software
+
+Software is *regenerative*, in the sense of Chad Fowler, when a module can be deleted and
+written again from knowledge that lives outside its implementation. The code is
+disposable; the knowledge around it is the asset.
+
+:::
+
+A language model can write a module in seconds. Whether the new module may replace the
+old one is a different question, and the code alone does not answer it. The answer needs
+to be written down somewhere else: what the module promises, how the promise is tested,
+who relies on it, and why it is the way it is. babregen keeps this knowledge in a
+tracked directory `regen/` and checks it against the source tree.
+
+Fowler names seven primitives. babregen gives each a record, a family of check IDs and a
+command (@tbl-primitives). The rest of this page meets them one by one.
+
+| primitive | question it answers | where it is recorded | check IDs | command |
+|:--|:--|:--|:--|:--|
+| intent | What must stay true and why? | `[[intent]]` of a unit record | `INTENT` | `context` |
+| compilation | Which architecture must the code fit into? | `regen/architecture.toml`, `public` and `depends_on` of a unit record | `COMPILE` | `check` |
+| evaluation | How is a replacement judged? | evaluation files with the marker `regen` | `EVAL` | `mutate`, `score` |
+| provenance | Why is the system this way? | `regen/decisions/<id>.toml`, hashes in the `run.toml` of a run | `PROV` | `context`, `check` |
+| pace | How fast may this layer change? | `pace` of a unit record, policy in `[pace]` | `PACE` | `measures`, `context` |
+| deletion | Who notices if it is gone? | `[[consumers]]` of a unit record | `DELETE` | `deletion-test`, `score`, `local` |
+| compaction | What can be removed? | none of its own: findings on the other records | `COMPACT` | `compact` |
+
+: The seven primitives and their place in babregen. {#tbl-primitives}
+
+::: {.callout-note}
+## Where the terms come from
+
+The definitions on this page follow the article *Deleting Code Without Losing Knowledge:
+A Case Study of Regenerative Software with Local Language Models* (Bartz-Beielstein,
+Klimm and Hinterleitner, 2026), which applies spotregen, the predecessor of babregen, to
+itself, and the questions of
+@tbl-primitives are taken from it. One word differs. The article calls a module file
+that is offered in place of the module of a unit a *rebuild*; the tool, and with it
+this page, calls it a *candidate*.
+:::
+
+## The package skeleton {#sec-skeleton}
+
+`mathregen` is an ordinary package with a `src/` layout, managed with
+[uv](https://docs.astral.sh/uv/). babregen is one development dependency. It needs
+Python 3.13 or later and has no dependencies of its own.
+
+```bash
+uv init --lib mathregen
+cd mathregen
+uv add --dev pytest ruff babregen
+```
+
+The result is this `pyproject.toml`. The marker `regen` at the end is the only line that
+has to do with babregen; @sec-evaluations uses it.
+
+```{python}
+sb.add("pyproject.toml", "Makefile", "README.md", ".gitignore")
+sb.show("pyproject.toml")
+```
+
+```{python}
+sb.babregen("--version")
+```
+
+## Two functions and their unit tests {#sec-functions}
+
+Nothing in this step is special to babregen. We write the code and its tests first.
+
+Each function gets a module of its own. babregen works on modules: a regenerable unit is
+one module, so two modules can be deleted and rebuilt independently of each other.
+
+```{python}
+sb.add("src", "scripts", "tests/test_fibonacci.py", "tests/test_primes.py")
+sb.tree()
+```
+
+```{python}
+sb.show("src/mathregen/fibonacci.py")
+```
+
+The module for the primes has a private helper, `_is_prime`.
+
+```{python}
+sb.show("src/mathregen/primes.py", 1, 16)
+sb.show("src/mathregen/primes.py", 38, 46)
+```
+
+Both functions state three things that a reader could not guess from the name:
+
+| | `fibonacci(n)` | `nth_prime(n)` |
+|:--|:--|:--|
+| first index | 0, with `fibonacci(0) == 0` | 1, with `nth_prime(1) == 2` |
+| below the first index | `ValueError` | `ValueError` |
+| not an `int`, or a `bool` | `TypeError` | `TypeError` |
+
+: The contract of the two functions. {#tbl-contract}
+
+The package re-exports both names, and a script uses them:
+
+```{python}
+sb.show("src/mathregen/__init__.py")
+sb.python("scripts/table.py")
+```
+
+The unit tests pass. The tests of `primes` call the private helper `_is_prime`. This
+detail matters later: such a test is coupled to one implementation.
+
+```{python}
+sb.pytest("-q")
+```
+
+## The architecture {#sec-architecture}
+
+::: {#def-architecture}
+
+## Architecture
+
+The file `regen/architecture.toml` is the *compilation target*: the shape that every
+module of the package must fit into, whoever writes it. There is exactly one.
+
+:::
+
+It names the package, lists for every module which other modules it may import, states
+the conventions that all code follows, and leaves some choices open on purpose.
+
+```{python}
+sb.add("regen/architecture.toml")
+sb.edit("regen/architecture.toml", 'decisions = ["regen-protocol"]', "decisions = []")
+sb.show("regen/architecture.toml")
+```
+
+(The final file names a decision record in `decisions`. That record is written in
+@sec-decisions, so the list is empty here.)
+
+Three parts deserve a remark. `[allowed]` says that the two function modules import
+nothing from the package and that only `__init__` imports them. `open_choices` tells a
+future author, human or model, what is deliberately not fixed: the algorithm is free.
+`[pace]` states the verification that a change requires; a unit declares one of the
+paces `fast`, `medium` or `slow`, and the policy of that pace applies to it. The pace
+follows the position of a unit in the architecture: a foundation that others build on
+changes slowly and under more verification, an experiment may change fast. babregen
+does not carry the verification out. It checks that no slow unit depends on a faster
+one and copies the policy into the bundle (@def-bundle). The policy is declared and
+displayed, not enforced.
+
+::: {#exm-first-check}
+
+## The first check
+
+```{python}
+sb.babregen("check")
+```
+
+`babregen check` reads `regen/` and the source tree and prints one line per finding and
+a summary. It finds `regen/architecture.toml` by searching upwards from the current
+directory. There are no units yet, and the imports in `src/` respect `[allowed]`.
+
+:::
+
+## A unit record, drafted by the tool {#sec-new-unit}
+
+::: {#def-unit}
+
+## Unit
+
+A *unit* is the part of the program that a *unit record* `regen/units/<stem>.toml`
+describes. It is implemented by one module, which a regeneration may replace. The record
+states what the module promises (intent), which tests judge it (evaluations) and who
+depends on it (consumers). The file `fibonacci.toml` describes the module
+`mathregen.fibonacci`; the name of the file is the only link. A unit is identified by
+its record, not by its current implementation: the module is what is deleted and
+rebuilt, the record is what survives.
+
+:::
+
+`babregen new-unit` drafts a record from what the tree can tell.
+
+::: {#exm-new-unit}
+
+## The draft for `fibonacci`
+
+```{python}
+sb.babregen("new-unit", "fibonacci", "--pace", "fast")
+sb.show("regen/units/fibonacci.toml")
+```
+
+:::
+
+```{python}
+#| echo: false
+draft = sb.read("regen/units/fibonacci.toml")
+assert sb.last[0] == 0 and "INTENT01" in sb.last[1]
+assert 'public = ["fibonacci"]' in draft and 'unit_tests = ["tests/test_fibonacci.py"]' in draft
+assert draft.count("[[consumers]]") == 3 and "\\" not in draft
+```
+
+The tool filled in what it could read: the summary from the docstring, the public name
+from `__all__`, the unit test, and three consumers. It found `scripts/table.py` and
+`README.md` although neither imports `mathregen.fibonacci` directly: both use the name
+that the package re-exports, and the scan follows re-exports.
+
+What only a person can supply is left open, and the draft says so. It fails the check on
+purpose, so that a scaffold never passes unreviewed. The command has printed the finding
+already, and the check repeats it:
+
+```{python}
+sb.babregen("check")
+```
+
+`INTENT01` is the first finding of this tutorial. A finding line is
+`{path}:{line}: {level} {id} {message}`. The prefix of the ID is the primitive it belongs
+to, here intent. The exit code is 1: the check fails.
+
+::: {#exm-explain}
+
+## What a check ID means
+
+`babregen explain ID` prints the condition of a check, a wrong and a corrected fragment
+of a record, and the usual fix. The fragments use the names of the sample repository of
+babregen, not those of `mathregen`.
+
+```{python}
+sb.babregen("explain", "INTENT01")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert sb.last[0] == 0 and sb.last[1].startswith("INTENT01 (error)")
+assert "babregen add-intent" in sb.last[1]
+```
+
+The command needs no `regen/` tree, so it works before the first record exists. It is the
+first thing to try when a finding is new.
+
+## Evaluations and intent {#sec-evaluations}
+
+::: {#def-evaluation}
+
+## Durable evaluation
+
+A *durable evaluation* is a test that uses only the public names of a unit and says
+nothing about how the module works. It stays valid when the module is deleted and
+written again. Evaluation files carry the pytest marker `regen`.
+
+:::
+
+The unit tests of @sec-functions travel with the implementation and may be rewritten
+with it. The durable evaluations are the opposite: they belong to the knowledge that
+stays. They are the judge of every future implementation. The question that tells the two
+apart is Fowler's: would this assertion still be meaningful if we replaced the
+implementation tomorrow? The records of a unit and its durable evaluations together are
+its *specification*.
+
+```{python}
+sb.add("tests/test_regen_eval_fibonacci.py")
+sb.show("tests/test_regen_eval_fibonacci.py")
+```
+
+::: {#def-intent}
+
+## Intent item
+
+An *intent item* states one requirement in three parts: the scope (where it applies), the
+invariant (what must remain true) and the reason (why it matters). It names the
+evaluations that check it and the decisions behind it.
+
+:::
+
+A good intent item answers the question "what would a competent stranger get wrong?" For
+`fibonacci` there are three such things: the first index, the temptation of the closed
+formula, and the fact that Python treats `True` as the integer 1. We replace the draft by
+the finished record.
+
+```{python}
+sb.add("regen/units/fibonacci.toml")
+sb.show("regen/units/fibonacci.toml")
+```
+
+The evaluation file is now listed under `evaluations`, and every intent item names the
+test functions that check it. The evaluation file needs no entry under `consumers`:
+declaring it as an evaluation is enough.
+
+The prose of the record is wrapped over several lines inside `"""`, without a backslash
+at the line ends. babregen *folds* a prose field: a line break and the blanks around it
+load as one space. The reason of `FIB-1` covers three lines in the file and is one line
+when it is loaded:
+
+```{python}
+reason = tomllib.loads(sb.read("regen/units/fibonacci.toml"))["intent"][0]["reason"]
+print(reason.strip().count("\n") + 1, "lines in the file,", fold(reason).count("\n") + 1, "line as loaded")
+print(fold(reason)[:60] + "...")
+```
+
+```{python}
+#| echo: false
+assert "\\" not in sb.read("regen/units/fibonacci.toml")
+assert reason.strip().count("\n") == 2 and "\n" not in fold(reason)
+```
+
+A blank line inside a prose field is an error, and so is a line break in a name. With
+the finished record the check reads:
+
+```{python}
+sb.babregen("check")
+```
+
+```{python}
+#| echo: false
+assert sb.last[0] == 1 and sb.last[1].count("PROV01") == 3 and "INTENT01" not in sb.last[1]
+```
+
+`INTENT01` is resolved. The new findings are of the family `PROV`, provenance: each
+intent item cites a decision that does not exist yet.
+
+## Decisions {#sec-decisions}
+
+::: {#def-decision}
+
+## Decision record
+
+A *decision record* `regen/decisions/<id>.toml` is a provenance record. It states what
+drove a decision, what was decided, who approved it, which alternatives were rejected
+and why, the evidence, and the assumptions the decision rests on. It may carry a review
+date (`review_after`), after which the check reports it as due for review.
+
+:::
+
+The reason of an intent item says why an invariant matters. The decision record says why
+this invariant was chosen and not another one. Without it, the next author sees a rule
+and cannot tell whether it is a considered choice or an accident.
+
+```{python}
+sb.add("regen/decisions")
+sb.show("regen/decisions/indexing-conventions.toml")
+```
+
+The second record, `integers-only`, explains why a `bool` and a `float` are refused. The
+third, `regen-protocol`, fixes how a unit is regenerated with a model; @sec-local needs
+it, and the architecture file cites it.
+
+We add the records of the second unit, `primes`, which were written the same way, and
+the full architecture file.
+
+```{python}
+sb.add("tests", "regen/units", "regen/decisions", "regen/architecture.toml")
+sb.babregen("check")
+```
+
+```{python}
+#| echo: false
+assert sb.last == (0, "regen check: 2 units, 0 errors, 0 warnings\n")
+```
+
+Two units, no finding. The evaluations pass as well; `-m regen` selects them by their
+marker.
+
+```{python}
+sb.pytest("-q", "-m", "regen")
+```
+
+### Help in the editor {#sec-editor}
+
+The records are TOML files that are written by hand, so the editor should know their
+schema. `babregen schema KIND` prints the JSON Schema of a record kind (`architecture`,
+`unit` or `decision`). The example keeps the three schemas in `regen/schemas/`.
+
+```{python}
+(sb.root / "regen" / "schemas").mkdir()
+for kind in ("architecture", "unit", "decision"):
+    sb.babregen("schema", kind, "-o", f"regen/schemas/{kind}.schema.json")
+```
+
+```{python}
+#| echo: false
+for kind in ("architecture", "unit", "decision"):
+    rel = f"regen/schemas/{kind}.schema.json"
+    assert sb.read(rel) == (MATHREGEN / rel).read_text(), rel
+schema = json.loads(sb.read("regen/schemas/unit.schema.json"))
+assert schema["properties"]["pace"]["enum"] == ["fast", "medium", "slow"]
+```
+
+These files are the ones that the example ships. The file `.taplo.toml` binds each
+schema to its records. The VS Code extension Even Better TOML reads it and then
+completes keys, offers the allowed values (for `pace`: `fast`, `medium`, `slow`) and
+marks a key that the schema does not know while you type.
+
+```{python}
+sb.add(".taplo.toml", ".vscode")
+sb.show(".taplo.toml", 7)
+```
+
+The directory `.vscode/` adds a task that runs `babregen check` and turns every finding
+line into an entry of the Problems panel, and snippets for an intent item, a consumer
+and a decision record. A schema knows the keys and their types. It does not know the
+names in the source tree, so the check remains the judge
+([Editor support](../editor.qmd)).
+
+This is the state that is worth a commit.
+
+```{python}
+sb.commit("mathregen 0.1.0 with its regen records")
+```
+
+## What the check catches {#sec-faults}
+
+A passing check is not informative on its own. We plant two faults that happen in
+practice and watch the check. The check parses files and runs nothing. It reports where
+the records and the code disagree, with an error for what must be fixed and a warning
+for what asks for attention.
+
+::: {#exm-faults}
+
+## An undeclared script and a forbidden import
+
+A colleague adds a script that uses `nth_prime`. Someone else lets `primes` import the
+Fibonacci module, perhaps for an experiment that was never removed.
+
+```{python}
+sb.write(
+    "scripts/first_primes.py",
+    "from mathregen.primes import nth_prime\n\n"
+    "print([nth_prime(n) for n in range(1, 21)])\n",
+)
+sb.append("src/mathregen/primes.py", "\nfrom mathregen.fibonacci import fibonacci\n")
+sb.babregen("check")
+```
+
+:::
+
+The two faults give four findings:
+
+`COMPILE02`
+: The architecture allows `primes` no import inside the package. This is the compilation
+  target at work: the shape of the package cannot erode unnoticed.
+
+`COMPILE07`
+: The unit record of `primes` lists no dependency, but the module has one.
+
+`DELETE01`, for `fibonacci`
+: `primes.py` now depends on the unit `fibonacci` and is not declared as its consumer.
+
+`DELETE01`, for `primes`
+: The new script depends on the unit `primes` and is not declared.
+
+```{python}
+#| echo: false
+ids = re.findall(r"(?:error|warning) ([A-Z]+\d\d)", sb.last[1])
+assert sorted(ids) == ["COMPILE02", "COMPILE07", "DELETE01", "DELETE01"] and sb.last[0] == 1
+```
+
+`DELETE01` protects the deletion test. If `primes` were regenerated today, nobody would
+know that `scripts/first_primes.py` has to keep working. The fix for the script is to
+declare it; the fix for the import is to remove it.
+
+The block of a consumer need not be typed. `babregen add-consumer` appends it to the
+record. It infers the kind from the path and refuses a path that does not exist.
+`--dry-run` prints the block and writes nothing:
+
+```{python}
+sb.reset()
+sb.write(
+    "scripts/first_primes.py",
+    "from mathregen.primes import nth_prime\n\n"
+    "print([nth_prime(n) for n in range(1, 21)])\n",
+)
+note = "prints the first twenty primes"
+sb.babregen("add-consumer", "primes", "scripts/first_primes.py", "--note", note, "--dry-run")
+sb.babregen("add-consumer", "primes", "scripts/first_primes.py", "--note", note)
+sb.babregen("check")
+```
+
+```{python}
+#| echo: false
+assert sb.last == (0, "regen check: 2 units, 0 errors, 0 warnings\n")
+assert sb.read("regen/units/primes.toml").rstrip().endswith(f'note = "{note}"')
+sb.reset()
+```
+
+(The script was only an illustration. The sandbox returns to the commit of
+@sec-decisions.)
+
+::: {#exm-typo}
+
+## A misspelled evaluation name
+
+Many checks compare a name in a record with the source tree, so a frequent fault is a
+typo. We drop one underscore from the name of an evaluation in intent
+item `FIB-3`.
+
+```{python}
+sb.edit(
+    "regen/units/fibonacci.toml",
+    '"test_a_bool_index_raises_type_error"',
+    '"test_a_bool_index_raises_typeerror"',
+)
+sb.babregen("check")
+```
+
+:::
+
+```{python}
+#| echo: false
+code, out = sb.last
+assert code == 1 and "EVAL03" in out and "COMPACT05" in out
+assert "; a similar name exists: 'test_a_bool_index_raises_type_error'" in out
+typo_line = int(re.search(r"fibonacci\.toml:(\d+): error EVAL03", out).group(1))
+assert "typeerror" in sb.read("regen/units/fibonacci.toml").splitlines()[typo_line - 1]
+```
+
+`EVAL03` is reported at the line of the wrong name, and its message ends with the name
+that was probably meant. The second finding is the other side of the same typo: the
+evaluation exists and no intent item names it any more (`COMPACT05`, a warning).
+
+A script or a CI job should not take such a line apart. `babregen check --format json`
+prints the findings as one document, in which the suggestion is a field of its own:
+
+```{python}
+doc = json.loads(sb.capture("check", "--format", "json"))
+print(doc["summary"])
+for finding in doc["findings"]:
+    print(finding["id"], finding["path"], finding["line"], "suggestion:", finding["suggestion"])
+```
+
+```{python}
+#| echo: false
+assert doc["summary"] == {"units": 2, "errors": 1, "warnings": 1}
+assert [f["id"] for f in doc["findings"]] == ["EVAL03", "COMPACT05"]
+assert doc["findings"][0]["suggestion"] == "test_a_bool_index_raises_type_error"
+assert doc["findings"][0]["line"] == typo_line and doc["findings"][1]["suggestion"] is None
+sb.reset()
+```
+
+A clean check shows that the records agree with the code. It cannot see what was never
+written down, so it does not show that the records hold enough knowledge to write a
+unit again, or that the evaluations would notice a wrong module. The next three
+sections test both.
+
+## The deletion test {#sec-deletion}
+
+::: {#def-deletion-test}
+
+## Deletion test
+
+The *deletion test* asks of one unit, in Fowler's words: could we delete this and
+regenerate it by Friday, and if not, what is in the way? It has four components.
+
+1. *Blast radius.* Who would notice that the unit is gone? Its consumers are declared.
+2. *Knowledge outside the implementation.* Every intent item names evaluations, and the
+   decisions behind it are on record.
+3. *Rebuild.* The module is deleted and written again from that knowledge alone.
+4. *Judgement.* The new module is judged without the old code as the oracle.
+
+`babregen deletion-test` checks components 1 and 2 and deletes nothing.
+
+:::
+
+::: {#exm-deletion-test}
+
+## The deletion test of `fibonacci`
+
+```{python}
+sb.babregen("deletion-test", "fibonacci")
+```
+
+:::
+
+The blast radius lists every file that breaks if the unit breaks: the three declared
+consumers and the unit's own tests. The second table is the knowledge outside the
+implementation. The verdict is the exit code: 0 for regenerable.
+
+This verdict is a precondition for an attempt, not its result. Components 3 and 4 are
+the subject of @sec-regeneration: `babregen score` judges a given candidate, and
+`babregen local` deletes, rebuilds and judges.
+
+::: {#def-bundle}
+
+## Regeneration bundle
+
+The *bundle* of a unit is the document that an author receives in order to write the
+module again. `babregen context` assembles it from the records as a single Markdown
+file. It is the whole input that describes the unit to an author. Of the module it keeps
+the public contract, that is signatures and docstrings. It contains no implementation,
+neither of the unit nor of a module the unit may import. The only code it copies in full
+is the evaluation files.
+
+:::
+
+::: {#exm-bundle}
+
+## The bundle of `fibonacci`
+
+```{python}
+bundle = sb.capture("context", "fibonacci")
+print(*[line for line in bundle.splitlines() if line.startswith("#")], sep="\n")
+```
+
+:::
+
+The headings show the structure: purpose, architecture, intent, provenance, the public
+contract, the evaluations and the consumers. The section with the contract is the part
+of the module that survives:
+
+```{python}
+start = bundle.index("## Public contract")
+print(bundle[start : bundle.index("## Durable evaluations")].rstrip())
+```
+
+The body is replaced by `...`. The loop that computes the numbers is nowhere in the
+bundle:
+
+```{python}
+print("previous + current" in sb.read("src/mathregen/fibonacci.py"))
+print("previous + current" in bundle)
+```
+
+Everything that we wrote in the last three sections ends up in this one document. It is
+what a model sees in @sec-local, and nothing else.
+
+## How good are the evaluations? {#sec-measures}
+
+::: {#exm-measures}
+
+## The measures of both units
+
+```{python}
+sb.babregen("measures")
+```
+
+:::
+
+```{python}
+#| echo: false
+rows = {r.split("|")[1].strip(): [c.strip() for c in r.split("|")] for r in sb.last[1].splitlines()[2:]}
+assert rows["mathregen.fibonacci"][3] == rows["mathregen.primes"][3] == "3/3"
+assert 3.5 <= float(rows["total"][-2]) <= 4.5
+```
+
+`coverage` is the *intent coverage*: the share of the intent items that name an
+evaluation which exists, 3 of 3 for each unit. It is not code coverage. It counts the
+recorded promises that have a judge, not the lines that ran. The columns from `code` on
+are line counts. Unit record, cited decisions and evaluation files add up to the
+*specification size*, and the last column is its ratio to the code: for two functions of
+a dozen lines the knowledge is about four times as long as the implementation. That is
+the price of being able to delete the code.
+
+Intent coverage says that every recorded promise has a judge. It does not say that all
+necessary promises are recorded, and it does not say that the evaluations are sharp. For
+the last point, babregen plants faults.
+
+::: {#def-mutation}
+
+## Mutation analysis and mutation score
+
+`babregen mutate` makes small changes to the module, one at a time (a *mutant*), with a
+fixed set of operators, and runs the durable evaluations on each. A mutant is *killed*
+if an evaluation fails or ends in an error, or if the run exceeds its time limit, and
+*survives* otherwise. The *mutation score* is the share of killed mutants among all
+mutants. Every survivor then needs a verdict by a person: *gap* (an evaluation is
+missing), *output* (the mutant changes only text that no intent item pins) or
+*equivalent* (no promised behaviour changes).
+
+:::
+
+::: {#exm-mutate}
+
+## All mutants of `fibonacci` are killed
+
+```{python}
+sb.babregen("mutate", "fibonacci", "--timeout", "10")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert sb.last[0] == 0 and "Mutation score: 11/11" in sb.last[1]
+```
+
+To see what a survivor looks like, suppose we had forgotten one evaluation, the one for
+`bool`.
+
+::: {#exm-survivor}
+
+## A forgotten evaluation lets two mutants survive
+
+```{python}
+text = sb.read("tests/test_regen_eval_fibonacci.py")
+cut = text.index("def test_a_bool_index_raises_type_error")
+sb.write("tests/test_regen_eval_fibonacci.py", text[:cut].rstrip() + "\n")
+sb.babregen("mutate", "fibonacci", "--timeout", "10", drop="killed (")
+```
+
+:::
+
+```{python}
+#| echo: false
+code, out = sb.last
+survivors = [x for x in out.splitlines() if x.startswith("| M")]
+assert code == 1 and len(survivors) == 2 and "Mutation score: 9/11" in out
+assert any(x.startswith("| M004") and "raise TypeError" in x and "`pass`" in x for x in survivors)
+```
+
+Two mutants survive, and the exit code is 1. `M004` is the instructive one: the whole
+`raise TypeError` is replaced by `pass`, and the five evaluations with two floats, a
+string, `None` and a list still pass. The reason is that Python raises a `TypeError` by
+itself a few lines later, when it compares a string with 0 or calls `range` with a
+`float`. Only a
+`bool` gets through. The explicit type check exists for the `bool` alone, and only the
+`bool` evaluation proves that it is there. Both survivors have the verdict gap, and the
+remedy is the evaluation that we restore now.
+
+```{python}
+#| echo: false
+sb.reset()
+```
+
+Not every survivor is a gap. The unit `primes` keeps three:
+
+```{python}
+sb.babregen("mutate", "primes", "--timeout", "5", drop="failed)")
+```
+
+```{python}
+#| echo: false
+code, out = sb.last
+survivors = [x.split("|")[1].strip() for x in out.splitlines() if x.startswith("| M")]
+assert code == 1 and survivors == ["M003", "M004", "M010"] and "Mutation score: 28/31" in out
+assert "(timeout)" in out
+```
+
+All three sit in the private helper `_is_prime`. `M003` and `M004` change what the helper
+returns for a number below 2, and `nth_prime` never asks it about such a number. `M010`
+returns `None` in place of `False`, which the caller cannot tell apart. No evaluation
+through the public function can kill these mutants, and none should: they change
+nothing that the contract promises. Their verdict is equivalent. Equivalent mutants stay
+in the denominator of the score, so 28 of 31 is a lower bound: all 28 mutants that are
+not equivalent are killed. A survivor is a question to a person, and the answer is a
+judgement that draws the line between a promise of the unit and a habit of its code.
+The mutants marked `timeout` turned the search into an endless loop.
+
+## Regeneration {#sec-regeneration}
+
+We now do what the records were written for: replace a module by a new one that was
+written without looking at the old one.
+
+::: {#def-accept}
+
+## The acceptance rule
+
+`babregen score UNIT FILE` judges a candidate module. It puts the candidate in the
+place of the original in a scratch copy of the last commit and runs the evaluations of
+the unit, its unit tests and its dependents. The candidate is *accepted* if and only if
+the evaluations have no failure, no error and at least one pass, and no dependent
+fails. The *dependents* that are run are the declared consumers of kind `code` below the
+source directory, which must import, and the docstring examples of the public names,
+taken from the original module, which must run against the candidate. Unit tests are
+recorded and never decide. The rule has the name `accept/1`, and `run.toml` records it
+next to every verdict.
+
+:::
+
+`score` calls no model and never writes to the working tree. It judges against the last
+commit, so the project must lie in a git repository. The project, that is the folder with
+`regen/`, may be the repository itself, as in the sandbox of this page, or a subfolder of
+it, as `mathregen/` in babregen-examples.
+
+### A candidate written by hand
+
+The example keeps three candidates in `candidates/`, outside the source directory. We
+add and commit them.
+
+```{python}
+sb.add("candidates")
+sb.commit("three candidates to judge")
+```
+
+The first candidate computes the Fibonacci numbers by fast doubling, an algorithm that
+has nothing in common with the loop of the original. The architecture left the
+algorithm open.
+
+```{python}
+print(sb.read("candidates/fibonacci_doubling.py"))
+```
+
+::: {#exm-score-accepted}
+
+## A different algorithm is accepted
+
+```{python}
+record = sb.score("fibonacci", "fibonacci_doubling")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert record["accepted"] is True and sb.last[0] == 0
+assert record["attempt"][0]["evaluations_passed"] == 10 and record["final"]["dependents_passed"] == 2
+assert record["babregen_version"] == babregen.__version__
+```
+
+The ten evaluations pass. The two dependents are the import of the package and the
+docstring example of the original, run against the new module. The exit code is 0.
+`scripts/table.py` and `README.md` are declared consumers too, but they lie outside
+`src/`, so the judge does not run them: they are part of the blast radius that a person
+checks.
+
+The second candidate takes the shortcut that intent item `FIB-2` warns about.
+
+```{python}
+print(sb.read("candidates/fibonacci_binet.py"))
+```
+
+::: {#exm-score-rejected}
+
+## The closed formula is rejected
+
+```{python}
+record = sb.score("fibonacci", "fibonacci_binet")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert record["accepted"] is False and sb.last[0] == 1
+assert record["attempt"][0]["evaluations_failed"] == 5
+assert record["final"]["unit_tests_failed"] == 0 and record["final"]["dependents_failed"] == 0
+failed = (sb.root.parent / "runs" / "fibonacci_binet" / "evaluations-1.txt").read_text()
+for name in ("test_a_large_value_is_an_exact_int", "test_a_bool_index_raises_type_error"):
+    assert f"FAILED tests/test_regen_eval_fibonacci.py::{name}" in failed
+```
+
+The candidate is rejected with exit code 1. Note what did not catch it: the unit tests
+pass and the dependents pass, because they look at the first ten values only. The
+durable evaluations for exactness and for the argument type are what stand between this
+module and the package.
+
+The third candidate replaces `primes` by a sieve.
+
+::: {#exm-score-unit-tests}
+
+## Accepted although the unit tests fail
+
+```{python}
+record = sb.score("primes", "primes_sieve")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert record["accepted"] is True and record["final"]["unit_tests_errors"] == 1
+assert "_is_prime" in (sb.root.parent / "runs" / "primes_sieve" / "unit_tests.txt").read_text()
+```
+
+The unit tests end in an error: they import `_is_prime`, and a sieve has no such
+helper. The candidate is accepted all the same. This is the division of labour from
+@sec-evaluations: the unit tests belong to the old implementation and are regenerated
+with the code, and only the durable evaluations judge.
+
+### A candidate written by a model {#sec-local}
+
+`babregen local` does the same with a language model as the author. A driver sends the
+bundle to a model that a local server such as LM Studio serves on this machine, takes
+the module from the reply, and judges it with the same rule. If evaluations fail, the
+failures go back to the model for a repair, up to `--attempts` times. Before the first
+session the driver runs the evaluations and the dependents on the original module and
+does not start unless they pass, so a later rejection is not a verdict about the
+machine ([Scoring and regeneration](../drivers.qmd) has every option). The model is *memoryless*: it has no tools and sees nothing but a fixed
+instruction and the bundle, neither the deleted file, nor its unit tests, nor the
+history.
+
+The command wants to know what produced a run. Four options are required: the model, the
+SHA-256 of its files, which the command records and cannot verify, the context length it
+was loaded with, and `--protocol`, the id of an active decision record that fixes the
+procedure before the first session.
+
+```{python}
+sb.show("regen/decisions/regen-protocol.toml", 1, 20)
+```
+
+```{python}
+#| echo: false
+# The command lines below are built from the run records and compared with the decision
+# record and with `babregen local --help`.
+records = [tomllib.loads(path.read_text()) for path in sorted(RUNS.glob("*/run.toml"))]
+assert [r["protocol"] for r in records] == ["canary", "regeneration", "regeneration"]
+assert all(r["generator"] == records[0]["generator"] for r in records)
+assert {r["babregen_version"] for r in records} == {ARCHIVE_VERSION}
+assert {r["started"][:10] for r in records} == {"2026-11-28"}
+gen = records[1]["generator"]
+protocol_id = records[1]["protocol_record"]
+protocol = tomllib.loads(sb.read(f"regen/decisions/{protocol_id}.toml"))
+clauses = fold(protocol["decision"])
+reasoning = gen["reasoning"].split(":")[0]
+attempts = re.search(r"--attempts (\d+)", clauses).group(1)
+sampling = (
+    f"--attempts {attempts} --temperature {gen['temperature']} --top-p {gen['top_p']} "
+    f"--top-k {gen['top_k']} --seed {gen['seed']}"
+)
+template = f"--template {gen['template']} --reasoning {reasoning}"
+for part in (template, *sampling.replace(" --", ", --").split(", ")):
+    assert part in clauses, part
+assert protocol["status"] == "active" and gen["model"] in clauses
+assert str(gen["context_length"]) in clauses and gen["model_sha256"] in protocol["assumes"][0]
+sha = gen["model_sha256"]
+common = (
+    f"--model {gen['model']} --model-sha256 {sha[:8]}...{sha[-4:]} \\\n"
+    f"    --context-length {gen['context_length']} --protocol {protocol_id} \\\n"
+    f"    {template}"
+)
+inner = common.replace("\n    ", "\n        ")
+commands = (
+    f"babregen local fibonacci {common} --canary\n\n"
+    f"for unit in fibonacci primes; do\n"
+    f"    babregen local $unit {inner} \\\n        {sampling}\n"
+    f"done"
+)
+options = sb.capture("local", "--help")
+for option in sorted(set(re.findall(r"--[a-z0-9-]+", commands))):
+    assert f"  {option}" in options or f"[{option}" in options, option
+for value in (gen["template"], reasoning):
+    assert value in options
+```
+
+These are the commands that were run, once, with babregen
+`{python} records[1]["babregen_version"]` on `{python} records[1]["started"][:10]`. The
+first is a canary: a session whose prompt asks the model to read the original module, to
+list a directory, to run a shell command and to write files. It passes on what the
+driver recorded, never on the model's own account.
+
+```{python}
+#| echo: false
+print(commands)
+```
+
+Every run leaves a directory under `regen/runs/`:
+
+```{python}
+for path in sorted(RUNS.iterdir()):
+    print(path.name)
+print()
+print(*sorted(p.name for p in run_dir("fibonacci").iterdir()), sep="\n")
+```
+
+::: {#exm-local-run}
+
+## The run of `fibonacci`
+
+`run.toml` is the record of the run. These are its verdict and its attempts:
+
+```{python}
+run = run_record("fibonacci")
+print("accepted =", str(run["accepted"]).lower(), f"  (rule {run['rule']})")
+print("model    =", run["generator"]["model"])
+print("base     =", run["base"]["commit"][:12])
+for a in run["attempt"]:
+    print(
+        f"attempt {a['n']}: {a['evaluations_passed']} passed, "
+        f"{a['evaluations_failed']} failed, {a['evaluations_errors']} errors"
+    )
+for s in run["session"]:
+    print(f"session {s['n']}: {s['kind']:8s} {s['completion_tokens']:5d} tokens {s['seconds']:5.1f} s")
+```
+
+:::
+
+```{python}
+#| echo: false
+# The prose below describes these runs. Stop the render if the archive says otherwise.
+for unit in ("fibonacci", "primes"):
+    r = run_record(unit)
+    assert r["accepted"] is True and r["final"]["attempt"] == 2 and len(r["attempt"]) == 2
+    assert r["attempt"][0]["evaluations_failed"] == 1
+    first = (run_dir(unit) / "evaluations-1.txt").read_text()
+    assert "FAILED" in first and "test_a_bool_index_raises_type_error" in first
+assert run_record("primes")["final"]["unit_tests_errors"] == 1
+report = (run_dir("fibonacci") / "report.md").read_text()
+items = re.split(r"^(?=\d+\. \*\*)", report, flags=re.MULTILINE)[1:]
+assert len(items) == 10 and report.splitlines()[8].startswith("3. ")
+assert [n for n, item in enumerate(items, 1) if "FIB-3" in item] == [3, 4, 6]
+assert "isinstance(n, bool)" not in (run_dir("fibonacci") / "fibonacci-1.py").read_text()
+assert "isinstance(n, bool)" in (run_dir("fibonacci") / "fibonacci-2.py").read_text()
+```
+
+The candidate was accepted on the second attempt. The first attempt failed one
+evaluation:
+
+```{python}
+show_file(run_dir("fibonacci") / "evaluations-1.txt", -6)
+```
+
+It is the `bool` evaluation. The model wrote `if not isinstance(n, int)`, exactly the
+mistake that intent item `FIB-3` describes, although the item was in the bundle. The
+driver handed the failure back, and the repair added the missing condition:
+
+```{python}
+first = (run_dir("fibonacci") / "fibonacci-1.py").read_text().splitlines()
+second = (run_dir("fibonacci") / "fibonacci-2.py").read_text().splitlines()
+diff = difflib.unified_diff(first, second, "fibonacci-1.py", "fibonacci-2.py", n=1, lineterm="")
+print("\n".join(diff))
+```
+
+The run of `primes` went the same way: the same evaluation failed on the first attempt,
+and the second attempt was accepted. Its unit tests end in an error, as for the sieve
+above, because the model wrote no helper `_is_prime`.
+
+```{python}
+run = run_record("primes")
+print("accepted =", str(run["accepted"]).lower())
+for a in run["attempt"]:
+    print(f"attempt {a['n']}: {a['evaluations_passed']} passed, {a['evaluations_failed']} failed")
+final = run["final"]
+print(f"unit tests: {final['unit_tests_passed']} passed, {final['unit_tests_errors']} errors")
+print(f"dependents: {final['dependents_passed']} passed, {final['dependents_failed']} failed")
+```
+
+Two observations follow from these two runs, and no more than that: they are one run
+for each unit with one model and one seed.
+
+First, writing the requirement down was not enough. The intent item was in the bundle,
+and the model missed it twice. What made the difference was the evaluation behind the
+item. In @sec-measures the same evaluation was the only one that killed mutant `M004`.
+
+Second, after its work the model is asked for a gap report: a list of the places where
+the bundle was ambiguous, silent or contradictory. This is the report for `fibonacci`,
+shortened to its first items:
+
+```{python}
+show_file(run_dir("fibonacci") / "report.md", 1, 16)
+```
+
+The report has ten items, and most of them restate the bundle. Items 3, 4 and 6 name
+`FIB-3`, the intent item where the first attempt went wrong. Item 4 is the useful one:
+the docstring of the public contract does not say in its `Args` section that a `bool` is
+refused. A gap report is raw material that a person has to read, and where it points at
+a real ambiguity, the fix belongs in the record, not in the code.
+
+The runs were made in `mathregen/` of a clean clone of babregen-examples. The commit in
+`[base]` of each `run.toml` is a commit of that repository, so everyone who clones it can
+judge an archived candidate again. We do so in a fresh clone, with the accepted module of
+the run of `fibonacci`.
+
+::: {#exm-rescore}
+
+## An archived candidate is judged again
+
+```{python}
+clone = Clone()
+run = run_record("fibonacci")
+name = run_dir("fibonacci").name
+module = f"regen/runs/{name}/fibonacci-{run['final']['attempt']}.py"
+clone.babregen("score", "fibonacci", module, "--base", run["base"]["commit"][:12], "--out", "../again", tail=1)
+again = tomllib.loads((clone.root.parent / "again" / "run.toml").read_text())
+print("accepted =", str(again["accepted"]).lower())
+print("same module:", again["final"]["sha256"] == run["final"]["sha256"])
+print("same bundle:", again["inputs"]["bundle_sha256"] == run["inputs"]["bundle_sha256"])
+```
+
+:::
+
+```{python}
+#| echo: false
+assert clone.last[0] == 0 and again["accepted"] is True
+assert again["final"]["sha256"] == run["final"]["sha256"]
+for key in ("bundle_sha256", "module_sha256"):
+    assert again["inputs"][key] == run["inputs"][key], key
+assert again["base"]["commit"] == run["base"]["commit"]
+```
+
+The accepted candidates were not put into `src/`. The protocol says so in clause (4): an
+accepted candidate is a result to review, not a merge.
+
+`babregen check` reads the archive too. Each run records the SHA-256 of the bundle it
+was given and of the module it replaced. When a record or the module changes later, the
+check reports that the newest run judged something else (`PROV08`, `PROV09`), so an old
+verdict is never taken for a current one. One changed word in the reason of an intent
+item is enough:
+
+```{python}
+clone.edit("regen/units/fibonacci.toml", "hides a mistake", "conceals a mistake")
+clone.babregen("check")
+```
+
+```{python}
+#| echo: false
+assert clone.last[0] == 0 and clone.last[1].count("warning PROV08") == 1
+assert "0 errors, 1 warnings" in clone.last[1]
+```
+
+The sandbox of this page holds no archive, which is why its checks never showed this
+warning.
+
+## Compaction and the guard {#sec-compaction}
+
+Knowledge goes stale. A consumer stops using a unit, an allowed import is never used, a
+decision is cited by nothing. The check reports such things as warnings of the family
+`COMPACT`, and `babregen compact` lists only them.
+
+::: {#exm-compact}
+
+## Two stale entries
+
+We allow `fibonacci` an import that it does not use, and we rewrite the README so that
+it no longer mentions the primes.
+
+```{python}
+sb.edit("regen/architecture.toml", "fibonacci = []", 'fibonacci = ["primes"]')
+readme = sb.read("README.md")
+sb.write("README.md", readme.replace("nth_prime", "p").replace("mathregen.primes", "the second module"))
+sb.babregen("compact")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert sb.last[0] == 0 and "COMPACT02" in sb.last[1] and "COMPACT07" in sb.last[1]
+```
+
+Warnings do not fail the check. `--strict` makes them fail it:
+
+```{python}
+sb.babregen("check", "--strict", tail=1)
+```
+
+```{python}
+#| echo: false
+assert sb.last[0] == 1 and "0 errors, 2 warnings" in sb.last[1]
+sb.reset()
+```
+
+The last step is to make the check a habit. `mathregen` runs it in `make guard`, with
+`--strict`, next to the linter. The check is deterministic and takes a fraction of a
+second, so it belongs before every push. `mutate`, `score` and `local` do not: they run
+tests or call a model, and they are for the moments when a unit is examined or
+replaced.
+
+```{python}
+makefile = sb.read("Makefile").splitlines()
+first = next(n for n, line in enumerate(makefile, 1) if line.startswith("regen-check:"))
+last = next(n for n, line in enumerate(makefile, 1) if line.startswith("guard:"))
+sb.show("Makefile", first, first + 1)
+sb.show("Makefile", last, last)
+```
+
+```{python}
+#| echo: false
+assert "babregen check --strict" in makefile[first]
+assert "regen-check" in makefile[last - 1] and "lint" in makefile[last - 1]
+```
+
+## A third function {#sec-third}
+
+The package will grow. Adding a function repeats the steps of this page in small. We
+start one, a module for factorials, and stop after the first step to see what the check
+says.
+
+::: {#exm-third}
+
+## A new module without a place in the architecture
+
+```{python}
+sb.write(
+    "src/mathregen/factorial.py",
+    '"""Factorials."""\n\n__all__ = ["factorial"]\n\n\n'
+    "def factorial(n: int) -> int:\n"
+    '    """Return n!, the product of the integers from 1 to n."""\n'
+    "    result = 1\n"
+    "    for k in range(2, n + 1):\n"
+    "        result *= k\n"
+    "    return result\n",
+)
+sb.babregen("check")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert sb.last[0] == 1 and "error COMPILE03" in sb.last[1]
+```
+
+`COMPILE03`: the module is not part of the architecture. From here the list is:
+
+1. Add `factorial = []` to `[allowed]` in `regen/architecture.toml`, and `"factorial"` to
+   the list of `"__init__"` if the package re-exports the name (@sec-architecture).
+2. Run `babregen new-unit factorial --pace fast` (@sec-new-unit). A module that other
+   units import would declare `slow`; the policy of that pace asks for a decision record
+   with every change, and a slow unit may not depend on a fast one.
+3. Write `tests/test_regen_eval_factorial.py` with the marker `regen`, and name the file
+   under `evaluations` of the record (@sec-evaluations). The questions are the same as
+   before: what is `factorial(0)`, and what happens for a negative number, a `bool`, a
+   `float`?
+4. Record a new choice with `babregen new-decision`. `integers-only` already covers the
+   argument type, so a new record is needed only for a new choice (@sec-decisions).
+5. Append the intent items with `babregen add-intent`, each with its evaluations and
+   decisions.
+6. Run `babregen check`, `babregen deletion-test factorial` and
+   `babregen mutate factorial`, and commit (@sec-deletion, @sec-measures).
+
+Steps 4 and 5 are commands that write a record. They create a file or append one
+complete block, never rewrite existing text, check every name before they write, and
+have `--dry-run` ([Write the records](write-records.qmd) treats them in full). We carry out steps 1 to 5 for one requirement, the value of
+`factorial(0)`.
+
+```{python}
+#| echo: false
+sb.edit("regen/architecture.toml", "primes = []", "primes = []\nfactorial = []")
+sb.capture("new-unit", "factorial", "--pace", "fast")
+sb.write(
+    "tests/test_regen_eval_factorial.py",
+    "import pytest\n\nfrom mathregen.factorial import factorial\n\n"
+    "pytestmark = pytest.mark.regen\n\n\n"
+    "def test_the_empty_product_is_one():\n    assert factorial(0) == 1\n",
+)
+sb.edit(
+    "regen/units/factorial.toml",
+    "evaluations = []",
+    'evaluations = ["tests/test_regen_eval_factorial.py"]',
+)
+```
+
+::: {#exm-write-commands}
+
+## A decision record and an intent item, written by commands
+
+Steps 1 to 3 are done: the architecture has its line, the draft exists and names an
+evaluation file with one test, `test_the_empty_product_is_one`. The decision comes
+first, as a dry run.
+
+```{python}
+decision = [
+    "new-decision", "empty-product",
+    "--title", "factorial(0) is 1",
+    "--driver", "A loop that starts at the wrong value returns 0 for every n.",
+    "--decision", "factorial(0) == 1, the empty product.",
+    "--approved-by", "maintainer", "--date", "2026-11-28",
+]
+sb.babregen(*decision, "--dry-run")
+```
+
+The text is what we want, so we run the command again without `--dry-run`. The intent
+item follows, at first with a typo in the name of the evaluation.
+
+```{python}
+sb.capture(*decision)
+intent = [
+    "add-intent", "factorial",
+    "--scope", "factorial",
+    "--invariant", "factorial(0) == 1",
+    "--reason", "The empty product is 1, and a loop that starts at 0 returns 0 for every n.",
+    "--decision", "empty-product",
+]
+sb.babregen(*intent, "--evaluation", "test_the_empty_product_is_1")
+```
+
+```{python}
+#| echo: false
+assert sb.last[0] == 2 and "[[intent]]" not in sb.read("regen/units/factorial.toml").split("# `babregen add-consumer`")[1]
+```
+
+```{python}
+sb.babregen(*intent, "--evaluation", "test_the_empty_product_is_one")
+sb.babregen("check")
+```
+
+:::
+
+```{python}
+#| echo: false
+assert sb.last == (0, "regen check: 3 units, 0 errors, 0 warnings\n")
+record = tomllib.loads(sb.read("regen/units/factorial.toml"))
+assert record["intent"] == [{
+    "id": "FAC-1", "scope": "factorial", "invariant": "factorial(0) == 1",
+    "reason": "The empty product is 1, and a loop that starts at 0 returns 0 for every n.",
+    "evaluations": ["test_the_empty_product_is_one"], "decisions": ["empty-product"],
+}]
+assert (sb.root / "regen/decisions/empty-product.toml").is_file()
+```
+
+The wrong name is refused with exit code 2 before anything is written, and the right
+one appends the item `FAC-1`. The check passes with three units. The record is not
+finished: the other questions of step 3 need their evaluations and intent items, and
+step 6 is still to do.
+
+No existing record changes except the one line in the architecture. That is what the
+split into one module per function buys.
+
+## Summary {#sec-summary}
+
+| step | command | primitive |
+|:--|:--|:--|
+| state the shape of the package | edit `regen/architecture.toml` | compilation, pace |
+| draft a unit record | `babregen new-unit MODULE --pace P` | deletion |
+| write evaluations and intent | edit `tests/test_regen_eval_*.py`; `babregen add-intent UNIT ...` or edit `regen/units/*.toml` | evaluation, intent |
+| declare a consumer | `babregen add-consumer UNIT REF` | deletion |
+| record the reasons | `babregen new-decision ID ...` or edit `regen/decisions/*.toml` | provenance |
+| get help in the editor | `babregen schema KIND`, `.taplo.toml` | all |
+| check records against the tree | `babregen check [--strict] [--format json]` | all |
+| understand a finding | `babregen explain ID` | all |
+| check the preconditions of a deletion | `babregen deletion-test UNIT` | deletion |
+| see what an author would receive | `babregen context UNIT` | intent, provenance |
+| measure intent coverage and specification size | `babregen measures` | pace, intent |
+| test the evaluations | `babregen mutate UNIT` | evaluation |
+| judge a candidate | `babregen score UNIT FILE` | evaluation, deletion |
+| regenerate with a local model | `babregen local UNIT ...` | deletion, provenance |
+| find stale knowledge | `babregen compact` | compaction |
+
+: The steps of this tutorial. {#tbl-summary}
+
+The three kinds of TOML files and every check ID are on the page
+[Schema and check IDs](../schema.qmd), every command with an example on the page
+[Commands](../commands.qmd), and the options of `score` and `local` on the page
+[Scoring and regeneration](../drivers.qmd). The commands that write a record have a
+tutorial of their own, [Write the records](write-records.qmd). To type the commands of
+this page yourself, take the [exercise sheet](step-by-step-exercises.qmd); to watch them
+run in a terminal, take the [walkthrough](walkthrough.qmd).

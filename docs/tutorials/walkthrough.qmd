@@ -1,0 +1,258 @@
+---
+title: "Step by step in a terminal"
+---
+
+The script `walkthrough.sh` runs every step of the tutorial
+[babregen step by step](step-by-step.qmd) as a terminal session, without Quarto or
+Jupyter. It builds the package `mathregen` in a temporary git repository, in the stages
+of the tutorial, and runs the real `babregen`, `pytest` and `git` commands there. The
+section titles are those of the tutorial, so the two can be read side by side. The
+[exercise sheet](step-by-step-exercises.qmd) has the same commands for typing them
+yourself.
+
+```{python}
+#| label: setup
+#| echo: false
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import babregen
+
+from _mathregen_demo import EXAMPLES, EXAMPLES_REF, EXAMPLES_URL, ROOT
+
+SCRIPT = Path("walkthrough.sh")
+SOURCE = SCRIPT.read_text(encoding="utf-8")
+PAGE = Path("walkthrough.qmd").read_text(encoding="utf-8")
+# The script and the helper of the tutorial pin the same state of the example.
+assert f"\nexamples_ref={EXAMPLES_REF}\n" in SOURCE and f"\nexamples_url={EXAMPLES_URL}\n" in SOURCE
+
+
+def script(*args: str, **env: str) -> tuple[int, str]:
+    """Run the script without a terminal; return its exit status and its output."""
+    done = subprocess.run(
+        ["bash", str(SCRIPT), *args],
+        env={**os.environ, **env},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    return done.returncode, done.stdout
+
+
+# One full run, against the babregen of this checkout and the clone of the example that
+# the helper of the tutorial keeps. Every later cell reads this log.
+status, log = script("--no-pause", "--keep", BABREGEN_EXAMPLES=str(EXAMPLES), BABREGEN_SRC=str(ROOT))
+kept = re.search(r"^The directory is kept: (.+)$", log, flags=re.MULTILINE).group(1)
+subprocess.run(["rm", "-rf", kept], check=True)
+for path, name in ((kept, "<tmp>"), (str(EXAMPLES), "<examples>"), (str(ROOT), "<babregen>")):
+    log = log.replace(path, name)
+parts = re.split(r"^========== (.+) ==========$", log, flags=re.MULTILINE)
+sections = dict(zip(parts[1::2], parts[2::2]))
+
+
+def excerpt(title: str, limit: int = 6) -> None:
+    """Print one section of the log; an output of more than `limit` lines is cut."""
+    print(f"========== {title} ==========\n")
+    for block in re.split(r"\n(?=\$ )", sections[title].strip()):
+        command, *rest = block.splitlines()
+        end = next((n for n, line in enumerate(rest) if re.fullmatch(r"\[exit \d+\]", line)), None)
+        # Lines after the exit code are notes of the script on the next command.
+        output, after = (rest, []) if end is None else (rest[:end], rest[end:])
+        if len(output) > limit:
+            kept = [] if end is None else output[:3]
+            output = kept + [f"... ({len(output) - len(kept)} {'more ' if kept else ''}lines)"]
+        print("\n".join([command, *output, *after]))
+```
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/) and git. The script is one file of the
+babregen repository, `docs/tutorials/walkthrough.sh`. It is also a file of this site:
+
+```bash
+curl -O https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/tutorials/walkthrough.sh
+bash walkthrough.sh
+```
+
+The example package is not part of babregen. The script clones the repository
+[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples) at
+the tag `{python} EXAMPLES_REF` into its temporary directory and copies the files of
+each stage from the folder `mathregen/` of the clone. uv installs Python 3.13 or later,
+babregen and pytest from PyPI into the temporary repository, in the versions of the lock
+file of the example. Nothing outside the temporary directory is changed, and the
+directory is removed at the end.
+
+The script pauses after every section; Enter continues. A full run takes about a minute.
+`--help` prints the head of the script:
+
+```{python}
+code, out = script("--help")
+print(out)
+```
+
+```{python}
+#| echo: false
+assert code == 0
+for option in ("--no-pause", "--keep", "BABREGEN_EXAMPLES=<path>", "BABREGEN_SRC=<path>"):
+    assert option in out, option
+# An unknown option ends the script with 2 before anything is cloned or created.
+assert script("--no-such-option")[0] == 2
+assert "0 if every command ended" in out and "1 if\none did not, 2 for a wrong option" in out
+```
+
+A run needs a network connection for the clone and for the packages. With
+`BABREGEN_EXAMPLES` set to an existing checkout of babregen-examples, the script does not
+clone; the checkout is used as it is, without a checkout of the tag.
+
+## What it prints
+
+Every command is printed after a `$`, followed by its output. The commands of
+`babregen`, `pytest` and the script of the package also print their exit code as
+`[exit N]`. If that code differs from the one in the tutorial, a line
+`!!! the tutorial shows exit N here` follows. A line that starts with `#` is a note of the
+script, for example an edit that plants a fault.
+
+::: {#exm-walkthrough-excerpt}
+
+## One section of a run
+
+This is the section "A unit record, drafted by the tool" of the run that was made when
+this page was rendered, with babregen `{python} babregen.__version__`. The page cuts a
+long output, here the drafted record and the explanation of the check ID; the script
+prints both in full.
+
+```{python}
+excerpt("A unit record, drafted by the tool")
+```
+
+:::
+
+```{python}
+#| echo: false
+drafted = sections["A unit record, drafted by the tool"]
+assert "$ babregen new-unit fibonacci --pace fast\nwrote regen/units/fibonacci.toml\n" in drafted
+assert drafted.count("error INTENT01") == 2 and "INTENT01 (error)" in drafted
+assert re.findall(r"^\[exit (\d)\]$", drafted, flags=re.MULTILINE) == ["0", "1", "0"]
+assert f"$ babregen --version\nbabregen {babregen.__version__}\n[exit 0]\n" in sections["The package skeleton"]
+```
+
+The run ends with a summary:
+
+```{python}
+#| echo: false
+print("========== Summary ==========" + sections["Summary"].split("The directory is kept")[0].rstrip())
+```
+
+```{python}
+#| echo: false
+# The exit status and the summary say the same, and no command is marked.
+assert status == 0 and "!!!" not in log and "Traceback" not in log
+assert "Every command ended with the exit code that the tutorial shows." in sections["Summary"]
+```
+
+The exit status is 0 if every command ended with the exit code that the tutorial shows,
+1 if one did not, and 2 for an unknown option. The script runs to the end in any case, so
+every difference is marked.
+
+## The sections
+
+@tbl-walkthrough-sections lists the sections of the script with the commands of
+`babregen` that each of them runs (the other commands are `uv`, `pytest`, `git` and
+tools of the shell). The table is made from the log of the run and from
+the headings of the tutorial.
+
+```{python}
+#| label: tbl-walkthrough-sections
+#| tbl-cap: "The sections of the script, the sections of the tutorial that they follow, and the babregen commands of each."
+#| echo: false
+#| output: asis
+tutorial = Path("step-by-step.qmd").read_text(encoding="utf-8")
+headings = dict(re.findall(r"^## (.+?) \{#(sec-[a-z-]+)\}$", tutorial, flags=re.MULTILINE))
+print("| section of the script | commands of babregen |\n|:--|:--|")
+for title, body in sections.items():
+    if title == "Summary":
+        continue
+    used = list(dict.fromkeys(re.findall(r"^\$ babregen ([a-z-]+|--version)", body, flags=re.MULTILINE)))
+    names = ", ".join(f"`{name}`" for name in used) or "none"
+    print(f"| [{title}](step-by-step.qmd#{headings[title]}) | {names} |")
+```
+
+```{python}
+#| echo: false
+# Every section of the tutorial that runs a command has a section of the script with the
+# same title, in the same order, and the script uses every command but `local` and `example`.
+assert [t for t in headings if t not in ("The idea", "Summary")] == [t for t in sections if t != "Summary"]
+called = set(re.findall(r"^\$ babregen ([a-z][a-z-]*)", log, flags=re.MULTILINE))
+usage = subprocess.run([sys.executable, "-m", "babregen", "--help"], capture_output=True, text=True, check=True).stdout
+known = set(re.search(r"\{([a-z,-]+)\}", usage).group(1).split(","))
+assert len(known) > 10
+assert known - called == {"local", "example"}, known - called
+```
+
+The section "The idea" of the tutorial runs no command and has no counterpart. Two
+commands are not run: `local`, which needs a model server, and `example`, which the
+tutorial does not use ([Commands](../commands.qmd) shows it).
+
+## How it differs from the tutorial
+
+The files of each stage are copied from `mathregen/` of the clone. The tutorial creates
+the package with `uv init --lib mathregen` and `uv add --dev pytest ruff babregen`; the
+script prints these commands as a note and runs `uv sync` with the lock file of the
+example. Files are shown with `cat` and `sed`, and the output is not shortened, so
+`babregen score` prints the whole run record. The paths are those of the temporary
+directory, where the tutorial writes `<repo>` and `<tmp>`. The records that the tool
+drafts carry the date of the run.
+
+The commands that write a record are run as in the tutorial: `add-consumer` for the
+undeclared script, `new-decision` and `add-intent` for the third function, each with
+`--dry-run` first or with a refused name ([Write the records](write-records.qmd)).
+
+The model run is not repeated. It needs a local model server such as LM Studio, and a
+language model is not deterministic
+([Scoring and regeneration](../drivers.qmd)). The script prints the table `[generator]`
+of the archived run record, which holds what produced the run, and shows the archive in
+`mathregen/regen/runs/` of the clone. It then judges the archived candidate of
+`fibonacci` again, in a clone of the examples:
+
+```{python}
+#| echo: false
+body = sections["Regeneration"]
+start = body.index("$ git clone --quiet")
+print(body[start : body.index("# The check reads the archive too")].rstrip())
+```
+
+```{python}
+#| echo: false
+again = body[start:]
+assert "| tail -n 1\nrun directory: <tmp>/again\n[exit 0]\n$ grep '^accepted =' ../../again/run.toml\naccepted = true\n" in again
+counts = re.findall(r"^\s+(\d+) (bundle_sha256|module_sha256|sha256) = ", again, flags=re.MULTILINE)
+assert sorted(counts) == [("2", "bundle_sha256"), ("2", "module_sha256"), ("2", "sha256")]
+assert again.count("warning PROV08") == 1 and "regen check: 2 units, 0 errors, 1 warnings" in again
+```
+
+## As a smoke test
+
+`walkthrough.sh --no-pause` exits with 1 if a command of the tutorial ended with another
+exit code. With `BABREGEN_SRC` set to a checkout of babregen, the script installs that
+checkout into the temporary repository in place of the release on PyPI. Run in the root
+of a babregen checkout,
+
+```bash
+BABREGEN_SRC=$PWD docs/tutorials/walkthrough.sh --no-pause
+```
+
+tests that checkout against the tutorial before a release. A render of this page does
+the same: it runs the script against the checkout and stops if the exit status is not 0.
+
+```{python}
+#| echo: false
+for line in re.findall(r"^(?:BABREGEN_SRC=\$PWD )?(?:bash |docs/tutorials/)walkthrough\.sh.*$", PAGE, flags=re.MULTILINE):
+    for option in re.findall(r"--[a-z-]+", line):
+        assert f"        {option})" in SOURCE, option
+assert '"uv pip install --quiet --python .venv/bin/python -e \'$BABREGEN_SRC\'"' in SOURCE
+```

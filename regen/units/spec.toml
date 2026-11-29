@@ -529,3 +529,8 @@ note = "calls `fold` and names the module of the prose rule"
 ref = "docs/tutorials/write-records.qmd"
 kind = "doc"
 note = "calls `load_spec` to show a folded summary"
+
+[[consumers]]
+ref = "docs/tutorials/step-by-step.qmd"
+kind = "doc"
+note = "calls `fold` to show the reason of an intent item of the example as it is loaded"
