@@ -80,7 +80,12 @@ def register(sub: argparse._SubParsersAction) -> None:
         metavar="YYYY-MM-DD",
         help="date of the decision (default: today, UTC)",
     )
-    command.add_argument("--status", choices=DECISION_STATUSES, default="active")
+    command.add_argument(
+        "--status",
+        choices=DECISION_STATUSES,
+        default="active",
+        help="status of the record (default: %(default)s)",
+    )
     command.add_argument(
         "--review-after",
         type=_iso_date,

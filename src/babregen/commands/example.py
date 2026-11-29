@@ -29,4 +29,8 @@ def register(sub: argparse._SubParsersAction) -> None:
         needs_spec=False,
         help="print one complete, valid, commented record of a kind",
     )
-    command.add_argument("kind", choices=sorted(EXAMPLES))
+    command.add_argument(
+        "kind",
+        choices=sorted(EXAMPLES),
+        help="the kind of record to show an example of",
+    )

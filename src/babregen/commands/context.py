@@ -32,7 +32,7 @@ def register(sub: argparse._SubParsersAction) -> None:
     command = add_command(
         sub, "context", _run, help="write the regeneration bundle of one unit"
     )
-    command.add_argument("unit")
+    command.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
     command.add_argument(
         "-o",
         "--output",

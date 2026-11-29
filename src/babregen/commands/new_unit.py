@@ -43,7 +43,12 @@ def register(sub: argparse._SubParsersAction) -> None:
         help="draft regen/units/<unit>.toml for a module from the tree",
     )
     command.add_argument("module", help="dotted module name, package prefix optional")
-    command.add_argument("--pace", required=True, choices=PACES)
+    command.add_argument(
+        "--pace",
+        required=True,
+        choices=PACES,
+        help="pace of the unit: how much verification a change to it needs",
+    )
     command.add_argument(
         "--dry-run", action="store_true", help="print the draft instead of writing it"
     )

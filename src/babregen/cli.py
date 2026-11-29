@@ -118,7 +118,12 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         help="id of the active decision record in regen/decisions/ that fixes the "
         "protocol of the run",
     )
-    local.add_argument("--endpoint", default="http://127.0.0.1:1234")
+    local.add_argument(
+        "--endpoint",
+        default="http://127.0.0.1:1234",
+        help="URL of the LM Studio server; only a local address is accepted "
+        "(default: %(default)s)",
+    )
     local.add_argument(
         "--allow",
         action="append",
@@ -159,7 +164,12 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         help="prompt format: chatml (Qwen) or mistral (Devstral)",
     )
     local.add_argument("--max-tokens", type=int, default=8192, help="per code session")
-    local.add_argument("--report-tokens", type=int, default=4096)
+    local.add_argument(
+        "--report-tokens",
+        type=int,
+        default=4096,
+        help="tokens of the reply to the gap report and to the canary (default: %(default)s)",
+    )
     local.add_argument("--session-timeout", type=float, default=900.0, help="seconds")
     local.add_argument(
         "--score-timeout",
@@ -175,9 +185,24 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         default=12000,
         help="upper bound, in characters, of the failure summary a repair prompt shows",
     )
-    local.add_argument("--temperature", type=float, default=0.7)
-    local.add_argument("--top-p", type=float, default=0.8)
-    local.add_argument("--top-k", type=int, default=20)
+    local.add_argument(
+        "--temperature",
+        type=float,
+        default=0.7,
+        help="sampling temperature (default: %(default)s)",
+    )
+    local.add_argument(
+        "--top-p",
+        type=float,
+        default=0.8,
+        help="nucleus sampling threshold (default: %(default)s)",
+    )
+    local.add_argument(
+        "--top-k",
+        type=int,
+        default=20,
+        help="number of most likely tokens sampled from (default: %(default)s)",
+    )
     local.add_argument(
         "--seed",
         type=int,
@@ -240,7 +265,7 @@ def _register_mutate(sub: argparse._SubParsersAction) -> None:
         _mutate,
         help="mutation score of one unit: run its evaluations against mutants",
     )
-    mutate.add_argument("unit")
+    mutate.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
     mutate.add_argument(
         "--max", type=int, default=None, help="run only the first N mutants"
     )

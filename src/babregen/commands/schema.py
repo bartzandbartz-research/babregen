@@ -36,7 +36,9 @@ def register(sub: argparse._SubParsersAction) -> None:
         needs_spec=False,
         help="print the JSON Schema of a record kind (for editors)",
     )
-    command.add_argument("kind", choices=sorted(FIELDS))
+    command.add_argument(
+        "kind", choices=sorted(FIELDS), help="the kind of record to print the schema of"
+    )
     command.add_argument(
         "-o",
         "--output",

@@ -29,4 +29,4 @@ def register(sub: argparse._SubParsersAction) -> None:
         _run,
         help="blast radius and knowledge gaps of one unit",
     )
-    command.add_argument("unit")
+    command.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")

@@ -37,7 +37,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         _run,
         help="judge a candidate module for one unit: evaluations, unit tests, dependents",
     )
-    command.add_argument("unit")
+    command.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
     command.add_argument("candidate", type=Path, help="the module to judge")
     command.add_argument(
         "--base",

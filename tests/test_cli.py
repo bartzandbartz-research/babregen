@@ -413,6 +413,21 @@ def test_mutate_refuses_a_timeout_that_is_not_positive_and_finite(repo, capsys, 
 
 # --- the parser -----------------------------------------------------------------------
 
+
+def test_every_option_and_argument_of_every_command_has_a_help_text():
+    parser = build_parser()
+    (commands,) = [
+        a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+    ]
+    missing = [
+        f"{name} {action.option_strings or action.dest}"
+        for name, sub in commands.choices.items()
+        for action in sub._actions
+        if not action.help
+    ]
+    assert missing == []
+
+
 SUBCOMMANDS = {
     "check",
     "deletion-test",
