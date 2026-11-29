@@ -1056,9 +1056,11 @@ def add_intent(
     if evaluations and not target.evaluations:
         problems.append(
             (
-                f"{target.name} lists no evaluation file in `evaluations` of "
-                f"{_relative(spec, target.source)}, so evaluation "
-                f"'{evaluations[0]}' cannot be checked: add the file to the record first",
+                (
+                    f"{target.name} lists no evaluation file in `evaluations` of "
+                    f"{_relative(spec, target.source)}, so evaluation "
+                    f"'{evaluations[0]}' cannot be checked: add the file to the record first"
+                ),
                 None,
             )
         )
