@@ -10,6 +10,7 @@ public = ["USER_ERRORS", "build_parser", "main"]
 depends_on = [
     "babregen._tools",
     "babregen.commands",
+    "babregen.commands._output",
     "babregen.drivers.local",
     "babregen.jsonout",
     "babregen.mutation",

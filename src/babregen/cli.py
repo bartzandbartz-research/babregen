@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING
 
 from babregen._tools import DEFAULT_TIMEOUT, ConfigurationError, ExternalToolError
 from babregen.commands import add_command, order, position, registrars
+from babregen.commands._output import write_file
 from babregen.jsonout import error_document
 from babregen.spec import (
     RegenSpec,
@@ -311,7 +312,7 @@ def _mutate(args: argparse.Namespace, spec: RegenSpec) -> int:
     )
     print(score_markdown(report))
     if args.out:
-        args.out.write_text(score_toml(report), encoding="utf-8")
+        write_file(args.out, score_toml(report))
         print(f"wrote {args.out}")
     return 0 if report.killed == report.planted else 1
 

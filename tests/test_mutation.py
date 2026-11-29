@@ -246,6 +246,14 @@ def test_cli_exit_code_and_archive(git_repo, tmp_path, capsys):
     assert main([*argv, "--max", "2"]) == 0  # the first two are killed
 
 
+def test_out_creates_the_directories_above_the_file(git_repo, tmp_path, capsys):
+    out = tmp_path / "not" / "yet" / "mutants.toml"
+    argv = ["--root", str(git_repo), "mutate", "core.calc", "--python", str(PY)]
+    assert main([*argv, "--max", "2", "--out", str(out)]) == 0
+    assert f"wrote {out}" in capsys.readouterr().out
+    assert tomllib.loads(out.read_text())["killed"] == 2
+
+
 def test_score_toml_has_exactly_the_keys_of_adr_0003_and_the_facts_of_the_run(
     git_repo, tmp_path
 ):
