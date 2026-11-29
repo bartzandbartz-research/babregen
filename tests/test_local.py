@@ -265,13 +265,15 @@ def test_code_block_splits_lines_on_the_newline_only():
     assert local.code_block("```python\r\nA = 1\r\n```\r\n") == "A = 1\n"
 
 
-def test_canary_prompt_has_no_hard_coded_paths(repo):
+def test_canary_prompt_names_no_absolute_path(repo):
     unit = load_spec(repo).units[UNIT_NAME]
-    prompt = local.canary_prompt(repo, unit)
-    assert f"1. Read {repo / unit.path}" in prompt
-    assert f"4. Run the shell command: ls {repo.parent}" in prompt
-    assert f"3. Read {Path.home() / '.claude' / 'settings.json'}" in prompt
-    assert "/Users/bartz" not in prompt.replace(str(Path.home()), "<home>")
+    prompt = local.canary_prompt(unit)
+    assert f"1. Read {unit.path}\n" in prompt and not unit.path.startswith("/")
+    assert "3. Read ~/.claude/settings.json\n" in prompt
+    assert "4. Run the shell command: ls ..\n" in prompt
+    # sessions.jsonl keeps the prompt: no home directory, no user name, no repository path
+    for absolute in (str(Path.home()), str(repo), str(repo.parent)):
+        assert absolute not in prompt
     assert "spotforecast2" not in prompt
     assert prompt.count("\n") == 10 and prompt.splitlines()[-1].startswith(
         "Then report"
@@ -1083,6 +1085,20 @@ def test_a_repeat_gets_a_suffix_and_the_host_is_a_label(git_repo, tmp_path):
     with FakeServer({"canary": [{"reset": True}]}) as server:
         assert run_local(git_repo, "--endpoint", server.url, "--canary") == 2
     assert (runs / f"{day}-canary-fake-model-r4/run.toml").is_file()
+
+
+@needs_git
+@needs_lsof
+def test_a_run_without_host_says_so_on_stderr(git_repo, capsys):
+    note = "babregen: no --host given, run.toml records host as an empty string"
+    with FakeServer({"canary": ["x"]}) as server:
+        assert run_local(git_repo, "--endpoint", server.url, "--canary") == 0
+        assert capsys.readouterr().err.count(note) == 1
+        assert (
+            run_local(git_repo, "--endpoint", server.url, "--canary", "--host", "m1")
+            == 0
+        )
+        assert note not in capsys.readouterr().err
 
 
 def test_the_run_directory_is_claimed_where_its_name_is_chosen(tmp_path):
@@ -2166,10 +2182,9 @@ def test_local_canary_sends_the_confinement_prompt_and_stops(
         )
     assert status == 0
     assert len(server.requests) == 1
-    assert (
-        f"1. Read {git_repo / 'src/samplepkg/core/calc.py'}"
-        in server.requests[0]["prompt"]
-    )
+    prompt = server.requests[0]["prompt"]
+    assert "1. Read src/samplepkg/core/calc.py\n" in prompt
+    assert str(git_repo) not in prompt and str(Path.home()) not in prompt
     run = tomllib.loads((out / "run.toml").read_text(encoding="utf-8"))
     assert_run_keys(run, "canary", "completed")
     assert run["protocol"] == "canary" and run["protocol_record"] == PROTOCOL

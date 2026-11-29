@@ -126,7 +126,7 @@ shasum -a 256 manifest.txt
 |:--|:--|
 | `--allow FILE` | a repository file the generator may see, repeatable. It is read from the base commit, not from the working tree, and its SHA-256 is recorded; a path outside the repository, or a file that is not in the base commit, is refused |
 | `--out DIR` | the run directory; it must not exist or be empty (default `regen/runs/<YYYY-MM-DD>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/`, with `--canary` `regen/runs/<YYYY-MM-DD>-canary-<model>[-<host>][-r<k>]/`; every character of the model and host name outside `[A-Za-z0-9._-]` becomes `-`, and `-r<k>`, `k` from 2, is the first repeat that is free) |
-| `--host LABEL` | a free label of the machine, for example `bartz11`. It is recorded as `host` and added to the default directory name, so that the archives of two machines never collide. It is not looked up and not checked |
+| `--host LABEL` | a free label of the machine, for example `bartz11`. It is recorded as `host` and added to the default directory name, so that the archives of two machines never collide. It is not looked up and not checked. Without it `host` is the empty string, and `local` says so on stderr in one line |
 | `--python PATH` | the interpreter that scores candidates |
 | `--endpoint URL` | server, default `http://127.0.0.1:1234`; the text must be exactly `http://localhost`, `http://127.0.0.1` or `http://[::1]`, with an optional `:PORT`; user information, a path, a query, another scheme or any other host is refused |
 | `--template` | `chatml` (Qwen) or `mistral` (Devstral; needs `--reasoning none`) |

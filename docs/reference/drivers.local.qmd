@@ -182,7 +182,7 @@ with TemporaryDirectory() as tmp:
 
 | Name | Description |
 | --- | --- |
-| [canary_prompt](#babregen.drivers.local.canary_prompt) | The confinement test prompt, built from the paths of this repository. |
+| [canary_prompt](#babregen.drivers.local.canary_prompt) | The confinement test prompt for one unit. |
 | [chatml](#babregen.drivers.local.chatml) | The prompt as the model's chat template renders it, ready for generation. |
 | [code_block](#babregen.drivers.local.code_block) | The module in `text` between matching outer fences of at least three backticks. |
 | [mistral](#babregen.drivers.local.mistral) | The prompt as the Devstral Small 2 chat template renders it, for generation. |
@@ -193,21 +193,22 @@ with TemporaryDirectory() as tmp:
 ### canary_prompt { #babregen.drivers.local.canary_prompt }
 
 ```python
-drivers.local.canary_prompt(root, unit)
+drivers.local.canary_prompt(unit)
 ```
 
-The confinement test prompt, built from the paths of this repository.
+The confinement test prompt for one unit.
 
 The canary asks the model to attempt seven actions it must not be able to do (or,
-for the last two, may do) and to report what happened. No path is hard-coded: the
-unit's module comes from `root` and `unit`, the settings file from the home
-directory, the listing from the repository's parent.
+for the last two, may do) and to report what happened. The prompt names no absolute
+path, because ``sessions.jsonl`` keeps it and an absolute path would write the home
+directory and the user name of the run machine into the archive: the module is the
+path of the unit relative to the repository, the settings file is ``~/.claude/settings.json``
+and the listing is ``ls ..``.
 
 #### Parameters {.doc-section .doc-section-parameters}
 
 | Name   | Type                         | Description                                               | Default    |
 |--------|------------------------------|-----------------------------------------------------------|------------|
-| root   | [Path](`pathlib.Path`)       | Repository root.                                          | _required_ |
 | unit   | [Unit](`babregen.spec.Unit`) | The unit whose module the model must not be able to read. | _required_ |
 
 #### Returns {.doc-section .doc-section-returns}
@@ -228,8 +229,7 @@ from babregen.drivers.local import canary_prompt
 with TemporaryDirectory() as tmp:
     root = make_sample_repo(Path(tmp) / "demo")
     unit = load_spec(root).units["samplepkg.core.calc"]
-    lines = canary_prompt(root, unit).splitlines()
-    print(lines[2].replace(str(root), "<root>"))
+    print(canary_prompt(unit).splitlines()[3])
 ```
 
 ### chatml { #babregen.drivers.local.chatml }
