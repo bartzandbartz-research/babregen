@@ -110,7 +110,9 @@ def register(sub: argparse._SubParsersAction) -> None:
         _run,
         help="rate surviving mutants blind, in three stages with offline pages",
     )
-    parts = command.add_subparsers(dest="gate_command", required=True, metavar="STEP")
+    parts = command.add_subparsers(
+        dest="gate_command", required=True, metavar="STEP", help="the step of the gate"
+    )
 
     def step(name: str, action, help: str, *arguments: tuple[str, dict]) -> None:  # type: ignore[no-untyped-def]
         parser = parts.add_parser(name, help=help)
