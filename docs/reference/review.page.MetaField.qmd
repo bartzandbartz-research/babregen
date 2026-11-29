@@ -1,0 +1,22 @@
+# review.page.MetaField { #babregen.review.page.MetaField }
+
+```python
+review.page.MetaField(key, label)
+```
+
+A text the person types once for the whole page, such as the rater's name.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                             |
+|--------|--------------|-----------------------------------------|
+| key    | [str](`str`) | The meta name that export columns read. |
+| label  | [str](`str`) | The label as shown.                     |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.page import MetaField
+
+print(MetaField("rater", "Your name"))
+```

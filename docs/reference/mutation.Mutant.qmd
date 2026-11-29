@@ -1,21 +1,23 @@
 # mutation.Mutant { #babregen.mutation.Mutant }
 
 ```python
-mutation.Mutant(id, line, operator, original, mutated, source)
+mutation.Mutant(id, line, end_line, operator, original, mutated, diff, source)
 ```
 
 One planted change of a module.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name     | Type         | Description                                                                                                                |
-|----------|--------------|----------------------------------------------------------------------------------------------------------------------------|
-| id       | [str](`str`) | ``M001``, ``M002``, ... in source order.                                                                                   |
-| line     | [int](`int`) | Line of the changed node in the original module.                                                                           |
-| operator | [str](`str`) | ``compare``, ``boolean``, ``negation``, ``condition``, ``constant``, ``operator``, ``statement``, ``raise`` or ``return``. |
-| original | [str](`str`) | The changed expression or statement before the change.                                                                     |
-| mutated  | [str](`str`) | The same after the change.                                                                                                 |
-| source   | [str](`str`) | The whole mutated module.                                                                                                  |
+| Name     | Type         | Description                                                                                                                                                                                                                       |
+|----------|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| id       | [str](`str`) | ``M001``, ``M002``, ... in source order.                                                                                                                                                                                          |
+| line     | [int](`int`) | Line of the changed node in the original module.                                                                                                                                                                                  |
+| end_line | [int](`int`) | Last line of the changed node.                                                                                                                                                                                                    |
+| operator | [str](`str`) | ``compare``, ``boolean``, ``negation``, ``condition``, ``constant``, ``operator``, ``statement``, ``raise`` or ``return``.                                                                                                        |
+| original | [str](`str`) | The changed expression or statement before the change.                                                                                                                                                                            |
+| mutated  | [str](`str`) | The same after the change.                                                                                                                                                                                                        |
+| diff     | [str](`str`) | Unified diff, two lines of context, between the unparsed original and the mutated module (headers ``--- original`` and ``+++ <id>``). It tells two mutants on one line apart, which the cut ``original`` and ``mutated`` may not. |
+| source   | [str](`str`) | The whole mutated module.                                                                                                                                                                                                         |
 
 ## Examples {.doc-section .doc-section-examples}
 

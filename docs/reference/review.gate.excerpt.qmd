@@ -1,0 +1,32 @@
+# review.gate.excerpt { #babregen.review.gate.excerpt }
+
+```python
+review.gate.excerpt(source, line, end_line)
+```
+
+The definition that holds the changed lines, numbered, the changed lines marked ``>``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type         | Description                     | Default    |
+|----------|--------------|---------------------------------|------------|
+| source   | [str](`str`) | The text of the module.         | _required_ |
+| line     | [int](`int`) | The first changed line, from 1. | _required_ |
+| end_line | [int](`int`) | The last changed line.          | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                           | Description                                                                                                                                               |
+|--------|------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[int](`int`), [str](`str`)\] | tuple[int, str]: The first line shown and the text. Without an enclosing definition (a module-level statement) a window of a few lines around the change. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import excerpt
+
+source = "X = 1\n\ndef f():\n    return 1\n"
+first, text = excerpt(source, 4, 4)
+print(first)
+print(text)
+```

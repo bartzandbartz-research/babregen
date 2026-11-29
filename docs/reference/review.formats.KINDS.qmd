@@ -1,0 +1,5 @@
+# review.formats.KINDS { #babregen.review.formats.KINDS }
+
+`review.formats.KINDS`
+
+The names of the 13 file kinds.

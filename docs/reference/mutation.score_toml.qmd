@@ -14,9 +14,9 @@ The full result as TOML, one ``[[mutant]]`` table per mutant, for archiving.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description                                                                                                                                                                                                                   |
-|--------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| str    | [str](`str`) | TOML text with ``unit``, ``babregen_version``, ``base`` (the full SHA), ``dirty``, ``python``, ``pytest``, ``packages_sha256``, ``timeout_s``, ``evaluations``, ``baseline_passed``, ``planted``, ``killed`` and the mutants. |
+| Name   | Type         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+|--------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | TOML text that starts with ``format = 1`` and has ``unit``, ``module`` (relative to the root), ``module_sha256`` (of the module the mutants were made from), ``babregen_version``, ``base`` (the full SHA), ``dirty``, ``python``, ``pytest``, ``packages_sha256``, ``timeout_s``, ``evaluations``, ``baseline_passed``, ``planted``, ``killed`` and the mutants (each with ``end_line`` and ``diff`` besides ``id``, ``line``, ``operator``, ``original``, ``mutated``, ``killed`` and ``detail``). |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -30,6 +30,6 @@ from babregen.mutation import (
 mutants = generate_mutants("X = 1\n")
 results = (MutantResult(mutants[0], True, "1 failed"),)
 facts = ("0" * 40, False, "3.14.0", "9.0.0", "0" * 64, 120.0)
-report = ScoreReport("pkg.x", ("t.py",), 1, results, *facts)
+report = ScoreReport("pkg.x", "src/pkg/x.py", "0" * 64, ("t.py",), 1, results, *facts)
 print(tomllib.loads(score_toml(report))["killed"])
 ```

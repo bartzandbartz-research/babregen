@@ -1,0 +1,5 @@
+# review.vocab.QUOTE_ROLES { #babregen.review.vocab.QUOTE_ROLES }
+
+`review.vocab.QUOTE_ROLES`
+
+What a quoted passage of a proposal is.

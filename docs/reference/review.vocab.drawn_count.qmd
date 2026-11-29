@@ -1,0 +1,27 @@
+# review.vocab.drawn_count { #babregen.review.vocab.drawn_count }
+
+```python
+review.vocab.drawn_count(survivors)
+```
+
+The number of drawn survivors, by `DRAWN_RULE`.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type         | Description                                  | Default    |
+|-----------|--------------|----------------------------------------------|------------|
+| survivors | [int](`int`) | The number of surviving mutants, at least 1. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                      |
+|--------|--------------|------------------------------------------------------------------|
+| int    | [int](`int`) | How many of them get a proposal written for an assigned verdict. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.vocab import drawn_count
+
+print([drawn_count(n) for n in (1, 2, 3, 5, 15, 31)])
+```

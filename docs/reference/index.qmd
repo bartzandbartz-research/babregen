@@ -147,6 +147,75 @@ A minimal consistent repository for tests, examples and tutorials.
 | [explain.EXPLANATIONS](explain.EXPLANATIONS.qmd#babregen.explain.EXPLANATIONS) | One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table. |
 | [explain.EXAMPLES](explain.EXAMPLES.qmd#babregen.explain.EXAMPLES) | One complete, commented, valid record for each record kind. |
 
+## Review
+
+The two human steps of a study (`babregen coding` and `babregen gate`): the file
+formats, the vocabularies, the offline page engine, the reader of a run directory
+and the steps of the coding and of the gate.
+
+
+| | |
+| --- | --- |
+| [review.formats.FIELDS](review.formats.FIELDS.qmd#babregen.review.formats.FIELDS) | The file kinds and their keys, in the order `dump` writes them. A key outside the |
+| [review.formats.FORMAT](review.formats.FORMAT.qmd#babregen.review.formats.FORMAT) | The number of the format every review file starts with, as ``format = 1``. |
+| [review.formats.KINDS](review.formats.KINDS.qmd#babregen.review.formats.KINDS) | The names of the 13 file kinds. |
+| [review.formats.Field](review.formats.Field.qmd#babregen.review.formats.Field) | One key of a file kind. |
+| [review.formats.dump](review.formats.dump.qmd#babregen.review.formats.dump) | Write a file of `kind` as TOML text: the one writer of all review files. |
+| [review.formats.load](review.formats.load.qmd#babregen.review.formats.load) | Read a review file strictly. |
+| [review.formats.validate](review.formats.validate.qmd#babregen.review.formats.validate) | Check `data` against the table of `kind`. |
+| [review.vocab.Term](review.vocab.Term.qmd#babregen.review.vocab.Term) | One word of a vocabulary with its definition and a reading hint. |
+| [review.vocab.names](review.vocab.names.qmd#babregen.review.vocab.names) | The words of a vocabulary. |
+| [review.vocab.drawn_count](review.vocab.drawn_count.qmd#babregen.review.vocab.drawn_count) | The number of drawn survivors, by `DRAWN_RULE`. |
+| [review.vocab.CATEGORIES](review.vocab.CATEGORIES.qmd#babregen.review.vocab.CATEGORIES) | The categories of a rejected run, in the order of the codebook. |
+| [review.vocab.CONFIDENCE](review.vocab.CONFIDENCE.qmd#babregen.review.vocab.CONFIDENCE) | How sure the coder is of a category. |
+| [review.vocab.GAP_ANSWERS](review.vocab.GAP_ANSWERS.qmd#babregen.review.vocab.GAP_ANSWERS) | Whether the gap report names the dominant cause; asked only if ``report.md`` exists. |
+| [review.vocab.VERDICTS](review.vocab.VERDICTS.qmd#babregen.review.vocab.VERDICTS) | The verdicts on a surviving mutant. |
+| [review.vocab.STAGES](review.vocab.STAGES.qmd#babregen.review.vocab.STAGES) | The three stages of a gate, in order. |
+| [review.vocab.PROTOCOLS](review.vocab.PROTOCOLS.qmd#babregen.review.vocab.PROTOCOLS) | The protocols of the runs that can be coded. |
+| [review.vocab.QUOTE_ROLES](review.vocab.QUOTE_ROLES.qmd#babregen.review.vocab.QUOTE_ROLES) | What a quoted passage of a proposal is. |
+| [review.vocab.CODING_VOCABULARY](review.vocab.CODING_VOCABULARY.qmd#babregen.review.vocab.CODING_VOCABULARY) | Version of the coding vocabulary, recorded in ``coding.toml``. |
+| [review.vocab.GATE_VOCABULARY](review.vocab.GATE_VOCABULARY.qmd#babregen.review.vocab.GATE_VOCABULARY) | Version of the gate vocabulary, recorded in ``gate.toml``. |
+| [review.vocab.DRAWN_RULE](review.vocab.DRAWN_RULE.qmd#babregen.review.vocab.DRAWN_RULE) | How many of ``n`` survivors get a proposal that was written for a verdict assigned at |
+| [review.page.PageSpec](review.page.PageSpec.qmd#babregen.review.page.PageSpec) | Everything a page shows and exports. |
+| [review.page.Item](review.page.Item.qmd#babregen.review.page.Item) | One thing to answer on a page. |
+| [review.page.Question](review.page.Question.qmd#babregen.review.page.Question) | One field of a field set. |
+| [review.page.MetaField](review.page.MetaField.qmd#babregen.review.page.MetaField) | A text the person types once for the whole page, such as the rater's name. |
+| [review.page.Column](review.page.Column.qmd#babregen.review.page.Column) | One column of the export table: where the value of a key of the file comes from. |
+| [review.page.build_page](review.page.build_page.qmd#babregen.review.page.build_page) | Build the page as one HTML text. |
+| [review.page.page_sha256](review.page.page_sha256.qmd#babregen.review.page.page_sha256) | The hash of a page: SHA-256 of the canonical JSON of its data. |
+| [review.page.details](review.page.details.qmd#babregen.review.page.details) | A ``<details>`` element for long material. |
+| [review.page.terms_table](review.page.terms_table.qmd#babregen.review.page.terms_table) | A table of the words of a vocabulary, for the intro of a page. |
+| [review.runs.SUMMARY](review.runs.SUMMARY.qmd#babregen.review.runs.SUMMARY) | The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text |
+| [review.runs.Run](review.runs.Run.qmd#babregen.review.runs.Run) | A run directory, read. |
+| [review.runs.Attempt](review.runs.Attempt.qmd#babregen.review.runs.Attempt) | One ``[[attempt]]`` of ``run.toml``. |
+| [review.runs.Failure](review.runs.Failure.qmd#babregen.review.runs.Failure) | One failing evaluation as the runner printed it. |
+| [review.runs.read_run](review.runs.read_run.qmd#babregen.review.runs.read_run) | Read the run directory `path`. |
+| [review.runs.failing_evaluations](review.runs.failing_evaluations.qmd#babregen.review.runs.failing_evaluations) | Parse the block of failing evaluations of an ``evaluations-<n>.txt``. |
+| [review.runs.evaluation_failures](review.runs.evaluation_failures.qmd#babregen.review.runs.evaluation_failures) | The failing evaluations of an attempt of `run`. |
+| [review.runs.dependents_failures](review.runs.dependents_failures.qmd#babregen.review.runs.dependents_failures) | The lines ``FAIL ...`` of ``dependents.txt``, without the word ``FAIL``. |
+| [review.runs.candidate_file](review.runs.candidate_file.qmd#babregen.review.runs.candidate_file) | The kept module of attempt `n` (``<stem>-<n>.py``), or ``None``. |
+| [review.runs.file_at](review.runs.file_at.qmd#babregen.review.runs.file_at) | The text of a project file at `commit`, wherever the project lies in its repository. |
+| [review.coding.start](review.coding.start.qmd#babregen.review.coding.start) | Open a coding: write the manifest, the two briefs and ``proposals/``. |
+| [review.coding.check](review.coding.check.qmd#babregen.review.coding.check) | Check the proposals, the checks of second agents and, if present, ``answers.toml``. |
+| [review.coding.page](review.coding.page.qmd#babregen.review.coding.page) | Write ``coding.html`` if every proposal passes `check`. |
+| [review.coding.intake](review.coding.intake.qmd#babregen.review.coding.intake) | Take the downloaded answers in as ``answers.toml``, byte for byte. |
+| [review.coding.summary_table](review.coding.summary_table.qmd#babregen.review.coding.summary_table) | The table printed after an intake: answers and the values derived from them. |
+| [review.coding.Problem](review.coding.Problem.qmd#babregen.review.coding.Problem) | One thing that fails a check, printed as ``path:line: message``. |
+| [review.coding.Evidence](review.coding.Evidence.qmd#babregen.review.coding.Evidence) | A proposal of a run that passed, its hash and the check of a second agent. |
+| [review.coding.ANSWERS](review.coding.ANSWERS.qmd#babregen.review.coding.ANSWERS) | The name of the answers file that `intake` writes into the review directory. |
+| [review.gate.start](review.gate.start.qmd#babregen.review.gate.start) | Begin a gate session in an empty review directory. |
+| [review.gate.assign](review.gate.assign.qmd#babregen.review.gate.assign) | Assign to every survivor, at random, a verdict that the first agent did not propose. |
+| [review.gate.seal](review.gate.seal.qmd#babregen.review.gate.seal) | Draw the planted proposals and commit to everything by salted hashes. |
+| [review.gate.page](review.gate.page.qmd#babregen.review.gate.page) | Build the page of the next stage. |
+| [review.gate.intake](review.gate.intake.qmd#babregen.review.gate.intake) | Take in the downloaded rating file of the next stage. |
+| [review.gate.check](review.gate.check.qmd#babregen.review.gate.check) | Verify a gate directory as far as it has come, before and after the reveal. |
+| [review.gate.excerpt](review.gate.excerpt.qmd#babregen.review.gate.excerpt) | The definition that holds the changed lines, numbered, the changed lines marked ``>``. |
+| [review.gate.Started](review.gate.Started.qmd#babregen.review.gate.Started) | What `start` wrote. |
+| [review.gate.Paged](review.gate.Paged.qmd#babregen.review.gate.Paged) | What `page` wrote. |
+| [review.gate.Intaken](review.gate.Intaken.qmd#babregen.review.gate.Intaken) | What `intake` did. |
+| [review.gate.Checked](review.gate.Checked.qmd#babregen.review.gate.Checked) | What `check` found. |
+| [review.gate.Failed](review.gate.Failed.qmd#babregen.review.gate.Failed) | Content was checked and fails: the exit code is 1. |
+
 ## Drivers
 
 Regeneration with a local model. Non-deterministic: never part of `make guard`.

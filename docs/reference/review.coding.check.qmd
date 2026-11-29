@@ -1,0 +1,51 @@
+# review.coding.check { #babregen.review.coding.check }
+
+```python
+review.coding.check(root, directory, run=None)
+```
+
+Check the proposals, the checks of second agents and, if present, ``answers.toml``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                                                     | Default    |
+|-----------|----------------------------------------|-----------------------------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                 | The project root.                                               | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory.                                           | _required_ |
+| run       | [str](`str`) \| None                   | Only this run's proposal; ``answers.toml`` is then not checked. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                          | Description                                           |
+|--------|---------------------------------------------------------------|-------------------------------------------------------|
+|        | [list](`list`)\[[Problem](`babregen.review.coding.Problem`)\] | list[Problem]: What fails; empty if everything holds. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                  |
+|--------|------------------------------------------------------------|------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory holds no ``coding.toml`` or ``run`` is not one of its runs. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.review.coding import check, start
+
+record = (
+    'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'
+    'accepted = false\n[base]\ncommit = "' + "a" * 40 + '"\n'
+    "[[attempt]]\nn = 1\nwrote_module = false\n"
+)
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    run = root / "regen" / "runs" / "rejected"
+    run.mkdir(parents=True)
+    (run / "run.toml").write_text(record)
+    where = root / "regen" / "runs" / "coding"
+    start(root, where, [run])
+    print(check(root, where))
+```

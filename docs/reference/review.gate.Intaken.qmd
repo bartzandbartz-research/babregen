@@ -1,0 +1,24 @@
+# review.gate.Intaken { #babregen.review.gate.Intaken }
+
+```python
+review.gate.Intaken(stage, ratings, counts, verdicts)
+```
+
+What `intake` did.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name     | Type                                                 | Description                                                 |
+|----------|------------------------------------------------------|-------------------------------------------------------------|
+| stage    | [str](`str`)                                         | The stage taken in.                                         |
+| ratings  | [int](`int`)                                         | The number of ratings in the file.                          |
+| counts   | [dict](`dict`)\[[str](`str`), [int](`int`)\]         | The ratings per verdict.                                    |
+| verdicts | [dict](`dict`)\[[str](`str`), [int](`int`)\] \| None | After the last stage, the verdicts per word; else ``None``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import Intaken
+
+print(Intaken("blind", 3, {"gap": 3}, None).stage)
+```

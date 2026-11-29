@@ -1,0 +1,31 @@
+# review.gate.assign { #babregen.review.gate.assign }
+
+```python
+review.gate.assign(spec, directory)
+```
+
+Assign to every survivor, at random, a verdict that the first agent did not propose.
+
+Reads ``sealed/first.toml`` and writes ``sealed/assignment.toml`` with its own salt.
+The draw uses the random source of the operating system.
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                   |
+|--------|--------------|---------------------------------------------------------------|
+| int    | [int](`int`) | The number of assignments. No verdict is returned or printed. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                        |
+|--------|------------------------------------------------------------|--------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If ``first.toml`` is missing or an assignment exists.              |
+|        | [Failed](`babregen.review.gate.Failed`)                    | If ``first.toml`` does not hold exactly one proposal per survivor. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import assign
+
+print(assign.__name__)
+```

@@ -1,0 +1,40 @@
+# review.runs.dependents_failures { #babregen.review.runs.dependents_failures }
+
+```python
+review.runs.dependents_failures(run)
+```
+
+The lines ``FAIL ...`` of ``dependents.txt``, without the word ``FAIL``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                              | Description   | Default    |
+|--------|-----------------------------------|---------------|------------|
+| run    | [Run](`babregen.review.runs.Run`) | The run.      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                                                                                     |
+|--------|---------------------------------------|-------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: One entry per failed dependent; empty if there is none or the file is missing. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.review.runs import read_run
+
+record = (
+    'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'
+    '[base]\ncommit = "' + "a" * 40 + '"\n[final]\nattempt = 1\n'
+    "[[attempt]]\nn = 1\nwrote_module = true\n"
+)
+from babregen.review.runs import dependents_failures
+
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "run.toml").write_text(record)
+    (Path(tmp) / "dependents.txt").write_text("PASS a\nFAIL docs b\n")
+    print(dependents_failures(read_run(Path(tmp))))
+```

@@ -1,0 +1,22 @@
+# review.gate.Started { #babregen.review.gate.Started }
+
+```python
+review.gate.Started(reports, survivors)
+```
+
+What `start` wrote.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name      | Type         | Description                            |
+|-----------|--------------|----------------------------------------|
+| reports   | [int](`int`) | The number of mutation files taken in. |
+| survivors | [int](`int`) | The number of surviving mutants.       |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import Started
+
+print(Started(1, 3))
+```

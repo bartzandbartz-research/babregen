@@ -1,0 +1,23 @@
+# review.gate.Checked { #babregen.review.gate.Checked }
+
+```python
+review.gate.Checked(problems, notes, reached)
+```
+
+What `check` found.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name     | Type                           | Description                                                                                                     |
+|----------|--------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| problems | [list](`list`)\[[str](`str`)\] | What fails, one line each; empty if the gate is in order.                                                       |
+| notes    | [list](`list`)\[[str](`str`)\] | What `check` could not verify here, and why.                                                                    |
+| reached  | [str](`str`)                   | The stage reached: ``started``, ``sealed``, ``blind rated``, ``second rated``, ``third rated`` or ``complete``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import Checked
+
+print(Checked([], [], "sealed").reached)
+```

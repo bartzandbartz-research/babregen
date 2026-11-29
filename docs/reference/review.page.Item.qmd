@@ -1,0 +1,35 @@
+# review.page.Item { #babregen.review.page.Item }
+
+```python
+review.page.Item(
+    id,
+    title,
+    summary_html='',
+    facts_html='',
+    after_html=None,
+    skip=(),
+    consts=dict(),
+)
+```
+
+One thing to answer on a page.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name         | Type                                                                                                 | Description                                                                                                                                                        |
+|--------------|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| id           | [str](`str`)                                                                                         | Unique, starts with a letter; used as HTML id and in the state.                                                                                                    |
+| title        | [str](`str`)                                                                                         | The heading.                                                                                                                                                       |
+| summary_html | [str](`str`)                                                                                         | Always visible, a line or two of context.                                                                                                                          |
+| facts_html   | [str](`str`)                                                                                         | Visible after the start button; long material belongs in `details`.                                                                                                |
+| after_html   | [str](`str`) \| None                                                                                 | Revealed only after the first save, with the second set; ``None`` if the item has no such step. It is carried in the JSON data of the page, not in visible markup. |
+| skip         | [tuple](`tuple`)\[[str](`str`), ...\]                                                                | Keys of questions that are not asked for this item.                                                                                                                |
+| consts       | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`) \| [int](`int`) \| [bool](`bool`)\] | Values for export columns with the source ``item``.                                                                                                                |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.page import Item
+
+print(Item("m1", "Mutant M001").id)
+```

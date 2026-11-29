@@ -1,0 +1,7 @@
+# review.vocab.DRAWN_RULE { #babregen.review.vocab.DRAWN_RULE }
+
+`review.vocab.DRAWN_RULE`
+
+How many of ``n`` survivors get a proposal that was written for a verdict assigned at
+random. With one survivor no proposal is drawn: a plant that is told "1 of 1" controls
+nothing. Recorded as ``drawn_rule`` in ``gate.toml``.

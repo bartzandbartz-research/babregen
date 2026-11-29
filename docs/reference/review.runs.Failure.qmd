@@ -1,0 +1,24 @@
+# review.runs.Failure { #babregen.review.runs.Failure }
+
+```python
+review.runs.Failure(kind, nodeid, crash)
+```
+
+One failing evaluation as the runner printed it.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                                  | Description                                        |
+|--------|---------------------------------------|----------------------------------------------------|
+| kind   | [str](`str`)                          | ``FAILED`` or ``ERROR``.                           |
+| nodeid | [str](`str`)                          | The pytest node id.                                |
+| crash  | [tuple](`tuple`)\[[str](`str`), ...\] | The crash lines, at most 10, without their indent. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.runs import failing_evaluations
+
+text = "5 failed in <time>\nbabregen: failing evaluations\nFAILED t.py::a\n    t.py:3: assert 1 == 2\n"
+print(failing_evaluations(text))
+```

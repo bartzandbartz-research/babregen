@@ -1,0 +1,42 @@
+# review.runs.evaluation_failures { #babregen.review.runs.evaluation_failures }
+
+```python
+review.runs.evaluation_failures(run, n=None)
+```
+
+The failing evaluations of an attempt of `run`.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                              | Description                                | Default    |
+|--------|-----------------------------------|--------------------------------------------|------------|
+| run    | [Run](`babregen.review.runs.Run`) | The run.                                   | _required_ |
+| n      | [int](`int`) \| None              | The attempt; the final attempt if omitted. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                               | Description                                                                                                           |
+|--------|--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Failure](`babregen.review.runs.Failure`), ...\] | tuple[Failure, ...]: What ``evaluations-<n>.txt`` lists; empty if the run has no such attempt or the file is missing. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.review.runs import read_run
+
+record = (
+    'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'
+    '[base]\ncommit = "' + "a" * 40 + '"\n[final]\nattempt = 1\n'
+    "[[attempt]]\nn = 1\nwrote_module = true\n"
+)
+from babregen.review.runs import evaluation_failures
+
+text = "babregen: failing evaluations\nFAILED t.py::a\n    t.py:3: boom\n"
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "run.toml").write_text(record)
+    (Path(tmp) / "evaluations-1.txt").write_text(text)
+    print(evaluation_failures(read_run(Path(tmp)))[0].nodeid)
+```

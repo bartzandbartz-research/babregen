@@ -1,0 +1,36 @@
+# review.page.Question { #babregen.review.page.Question }
+
+```python
+review.page.Question(
+    key,
+    label,
+    kind='radio',
+    choices=(),
+    required=True,
+    differs=None,
+    help='',
+)
+```
+
+One field of a field set.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name     | Type                                                          | Description                                                                                                   |
+|----------|---------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| key      | [str](`str`)                                                  | The state key; it is also the key of the export column that reads it.                                         |
+| label    | [str](`str`)                                                  | The question as shown.                                                                                        |
+| kind     | [str](`str`)                                                  | ``radio`` (one of `choices`), ``line`` (one line of text) or ``text`` (several lines).                        |
+| choices  | [tuple](`tuple`)\[[Term](`babregen.review.vocab.Term`), ...\] | The options of a ``radio``; never pre-selected.                                                               |
+| required | [bool](`bool`)                                                | Whether an answer is needed to save.                                                                          |
+| differs  | [tuple](`tuple`)\[[str](`str`), [str](`str`)\] \| None        | Two keys; the answer is also needed when the values of these two keys differ (a reason for a changed answer). |
+| help     | [str](`str`)                                                  | A small hint under the label.                                                                                 |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.page import Question
+from babregen.review.vocab import CONFIDENCE
+
+print(Question("own_confidence", "Confidence", choices=CONFIDENCE).kind)
+```

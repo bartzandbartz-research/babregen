@@ -1,0 +1,37 @@
+# review.coding.Problem { #babregen.review.coding.Problem }
+
+```python
+review.coding.Problem(path, line, message)
+```
+
+One thing that fails a check, printed as ``path:line: message``.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type         | Description                             |
+|---------|--------------|-----------------------------------------|
+| path    | [str](`str`) | The file, relative to the project root. |
+| line    | [int](`int`) | The line, from 1.                       |
+| message | [str](`str`) | What is wrong.                          |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.coding import Problem
+
+print(Problem("regen/runs/x/coding/proposals/r.toml", 7, "no file report.md").format())
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [format](#babregen.review.coding.Problem.format) | The problem as ``path:line: message``. |
+
+### format { #babregen.review.coding.Problem.format }
+
+```python
+review.coding.Problem.format()
+```
+
+The problem as ``path:line: message``.

@@ -1,0 +1,5 @@
+# review.vocab.GAP_ANSWERS { #babregen.review.vocab.GAP_ANSWERS }
+
+`review.vocab.GAP_ANSWERS`
+
+Whether the gap report names the dominant cause; asked only if ``report.md`` exists.

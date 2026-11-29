@@ -72,6 +72,8 @@ website:
         file: docs/commands.qmd
       - text: "Schema and check IDs"
         file: docs/schema.qmd
+      - text: "The two human steps"
+        file: docs/review.qmd
       - text: "Editor support"
         file: docs/editor.qmd
       - section: "Tutorials"
@@ -278,6 +280,138 @@ website:
                 file: docs/reference/explain.EXPLANATIONS.qmd
               - text: "EXAMPLES"
                 file: docs/reference/explain.EXAMPLES.qmd
+          - section: "Review"
+            contents:
+              - section: "review.formats"
+                contents:
+                  - text: "FIELDS"
+                    file: docs/reference/review.formats.FIELDS.qmd
+                  - text: "FORMAT"
+                    file: docs/reference/review.formats.FORMAT.qmd
+                  - text: "KINDS"
+                    file: docs/reference/review.formats.KINDS.qmd
+                  - text: "Field"
+                    file: docs/reference/review.formats.Field.qmd
+                  - text: "dump"
+                    file: docs/reference/review.formats.dump.qmd
+                  - text: "load"
+                    file: docs/reference/review.formats.load.qmd
+                  - text: "validate"
+                    file: docs/reference/review.formats.validate.qmd
+              - section: "review.vocab"
+                contents:
+                  - text: "Term"
+                    file: docs/reference/review.vocab.Term.qmd
+                  - text: "names"
+                    file: docs/reference/review.vocab.names.qmd
+                  - text: "drawn_count"
+                    file: docs/reference/review.vocab.drawn_count.qmd
+                  - text: "CATEGORIES"
+                    file: docs/reference/review.vocab.CATEGORIES.qmd
+                  - text: "CONFIDENCE"
+                    file: docs/reference/review.vocab.CONFIDENCE.qmd
+                  - text: "GAP_ANSWERS"
+                    file: docs/reference/review.vocab.GAP_ANSWERS.qmd
+                  - text: "VERDICTS"
+                    file: docs/reference/review.vocab.VERDICTS.qmd
+                  - text: "STAGES"
+                    file: docs/reference/review.vocab.STAGES.qmd
+                  - text: "PROTOCOLS"
+                    file: docs/reference/review.vocab.PROTOCOLS.qmd
+                  - text: "QUOTE_ROLES"
+                    file: docs/reference/review.vocab.QUOTE_ROLES.qmd
+                  - text: "CODING_VOCABULARY"
+                    file: docs/reference/review.vocab.CODING_VOCABULARY.qmd
+                  - text: "GATE_VOCABULARY"
+                    file: docs/reference/review.vocab.GATE_VOCABULARY.qmd
+                  - text: "DRAWN_RULE"
+                    file: docs/reference/review.vocab.DRAWN_RULE.qmd
+              - section: "review.page"
+                contents:
+                  - text: "PageSpec"
+                    file: docs/reference/review.page.PageSpec.qmd
+                  - text: "Item"
+                    file: docs/reference/review.page.Item.qmd
+                  - text: "Question"
+                    file: docs/reference/review.page.Question.qmd
+                  - text: "MetaField"
+                    file: docs/reference/review.page.MetaField.qmd
+                  - text: "Column"
+                    file: docs/reference/review.page.Column.qmd
+                  - text: "build_page"
+                    file: docs/reference/review.page.build_page.qmd
+                  - text: "page_sha256"
+                    file: docs/reference/review.page.page_sha256.qmd
+                  - text: "details"
+                    file: docs/reference/review.page.details.qmd
+                  - text: "terms_table"
+                    file: docs/reference/review.page.terms_table.qmd
+              - section: "review.runs"
+                contents:
+                  - text: "SUMMARY"
+                    file: docs/reference/review.runs.SUMMARY.qmd
+                  - text: "Run"
+                    file: docs/reference/review.runs.Run.qmd
+                  - text: "Attempt"
+                    file: docs/reference/review.runs.Attempt.qmd
+                  - text: "Failure"
+                    file: docs/reference/review.runs.Failure.qmd
+                  - text: "read_run"
+                    file: docs/reference/review.runs.read_run.qmd
+                  - text: "failing_evaluations"
+                    file: docs/reference/review.runs.failing_evaluations.qmd
+                  - text: "evaluation_failures"
+                    file: docs/reference/review.runs.evaluation_failures.qmd
+                  - text: "dependents_failures"
+                    file: docs/reference/review.runs.dependents_failures.qmd
+                  - text: "candidate_file"
+                    file: docs/reference/review.runs.candidate_file.qmd
+                  - text: "file_at"
+                    file: docs/reference/review.runs.file_at.qmd
+              - section: "review.coding"
+                contents:
+                  - text: "start"
+                    file: docs/reference/review.coding.start.qmd
+                  - text: "check"
+                    file: docs/reference/review.coding.check.qmd
+                  - text: "page"
+                    file: docs/reference/review.coding.page.qmd
+                  - text: "intake"
+                    file: docs/reference/review.coding.intake.qmd
+                  - text: "summary_table"
+                    file: docs/reference/review.coding.summary_table.qmd
+                  - text: "Problem"
+                    file: docs/reference/review.coding.Problem.qmd
+                  - text: "Evidence"
+                    file: docs/reference/review.coding.Evidence.qmd
+                  - text: "ANSWERS"
+                    file: docs/reference/review.coding.ANSWERS.qmd
+              - section: "review.gate"
+                contents:
+                  - text: "start"
+                    file: docs/reference/review.gate.start.qmd
+                  - text: "assign"
+                    file: docs/reference/review.gate.assign.qmd
+                  - text: "seal"
+                    file: docs/reference/review.gate.seal.qmd
+                  - text: "page"
+                    file: docs/reference/review.gate.page.qmd
+                  - text: "intake"
+                    file: docs/reference/review.gate.intake.qmd
+                  - text: "check"
+                    file: docs/reference/review.gate.check.qmd
+                  - text: "excerpt"
+                    file: docs/reference/review.gate.excerpt.qmd
+                  - text: "Started"
+                    file: docs/reference/review.gate.Started.qmd
+                  - text: "Paged"
+                    file: docs/reference/review.gate.Paged.qmd
+                  - text: "Intaken"
+                    file: docs/reference/review.gate.Intaken.qmd
+                  - text: "Checked"
+                    file: docs/reference/review.gate.Checked.qmd
+                  - text: "Failed"
+                    file: docs/reference/review.gate.Failed.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -412,6 +546,71 @@ quartodoc:
         - explain.Explanation
         - explain.EXPLANATIONS
         - explain.EXAMPLES
+    - title: "Review"
+      desc: |
+        The two human steps of a study (`babregen coding` and `babregen gate`): the file
+        formats, the vocabularies, the offline page engine, the reader of a run directory
+        and the steps of the coding and of the gate.
+      contents:
+        - review.formats.FIELDS
+        - review.formats.FORMAT
+        - review.formats.KINDS
+        - review.formats.Field
+        - review.formats.dump
+        - review.formats.load
+        - review.formats.validate
+        - review.vocab.Term
+        - review.vocab.names
+        - review.vocab.drawn_count
+        - review.vocab.CATEGORIES
+        - review.vocab.CONFIDENCE
+        - review.vocab.GAP_ANSWERS
+        - review.vocab.VERDICTS
+        - review.vocab.STAGES
+        - review.vocab.PROTOCOLS
+        - review.vocab.QUOTE_ROLES
+        - review.vocab.CODING_VOCABULARY
+        - review.vocab.GATE_VOCABULARY
+        - review.vocab.DRAWN_RULE
+        - review.page.PageSpec
+        - review.page.Item
+        - review.page.Question
+        - review.page.MetaField
+        - review.page.Column
+        - review.page.build_page
+        - review.page.page_sha256
+        - review.page.details
+        - review.page.terms_table
+        - review.runs.SUMMARY
+        - review.runs.Run
+        - review.runs.Attempt
+        - review.runs.Failure
+        - review.runs.read_run
+        - review.runs.failing_evaluations
+        - review.runs.evaluation_failures
+        - review.runs.dependents_failures
+        - review.runs.candidate_file
+        - review.runs.file_at
+        - review.coding.start
+        - review.coding.check
+        - review.coding.page
+        - review.coding.intake
+        - review.coding.summary_table
+        - review.coding.Problem
+        - review.coding.Evidence
+        - review.coding.ANSWERS
+        - review.gate.start
+        - review.gate.assign
+        - review.gate.seal
+        - review.gate.page
+        - review.gate.intake
+        - review.gate.check
+        - review.gate.excerpt
+        - review.gate.Started
+        - review.gate.Paged
+        - review.gate.Intaken
+        - review.gate.Checked
+        - review.gate.Failed
     - title: "Drivers"
       desc: |
         Regeneration with a local model. Non-deterministic: never part of `make guard`.

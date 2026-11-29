@@ -1,0 +1,5 @@
+# review.coding.ANSWERS { #babregen.review.coding.ANSWERS }
+
+`review.coding.ANSWERS`
+
+The name of the answers file that `intake` writes into the review directory.

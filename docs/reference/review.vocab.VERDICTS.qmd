@@ -1,0 +1,5 @@
+# review.vocab.VERDICTS { #babregen.review.vocab.VERDICTS }
+
+`review.vocab.VERDICTS`
+
+The verdicts on a surviving mutant.
