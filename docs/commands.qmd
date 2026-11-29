@@ -272,7 +272,9 @@ wrote with the file it names. `page` writes `coding.html`, which the person open
 browser, and `intake` takes the downloaded answers in as `answers.toml`. Exit 0 is success;
 exit 1 means that content which was checked fails (a quote, a number, a hash, a file that
 breaks its format); exit 2 means a wrong argument, a missing file, a step taken out of
-order or a target that exists. [The two human steps](review.qmd) explains
+order or a target that exists. A page is built, taken in and verified by the babregen that
+started the session: with another version `check` compares no page hash and prints a note that
+names the version, and `page` and `intake` refuse. [The two human steps](review.qmd) explains
 the steps and their files.
 
 ```{python}
