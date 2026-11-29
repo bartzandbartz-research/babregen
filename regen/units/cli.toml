@@ -126,12 +126,13 @@ scope = "build_parser"
 invariant = """
 The commands are listed by --help in a deliberate order: check, deletion-test, context,
 compact, measures, mutate, score, new-unit, local, then schema, explain, example,
-new-decision, add-intent and add-consumer. A command sets its place with the number
+new-decision, add-intent, add-consumer, coding and gate. A command sets its place with the number
 register.position, commands.order sorts by it (then by module and name), and a command
 without a position comes last."""
 reason = """
 The nine commands of spotregen keep the order that its documents and tutorial show, and
-the new ones follow in the order they were added; an order by file name would put them
+the new ones follow in the order they were added (coding and gate, the two human steps of
+the review, came with 0.2.0); an order by file name would put them
 in the alphabet."""
 evaluations = [
     "test_the_commands_are_listed_in_a_deliberate_order",
