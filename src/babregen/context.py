@@ -12,7 +12,7 @@ from __future__ import annotations
 import ast
 import copy
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from pathlib import Path
 
 from babregen.scan import is_literal, public_names
@@ -222,7 +222,7 @@ def _locate_entry(spec: RegenSpec, entry: str) -> tuple[Path, str, str | None]:
     return path, module, name
 
 
-def _import_phrase(spec: RegenSpec, entries: list[str]) -> str:
+def _import_phrase(spec: RegenSpec, entries: Sequence[str]) -> str:
     """What the unit may import, as the bundle says it: modules and names apart.
 
     A whole-module entry is its dotted name (``babregen.spec``). The entries that name
@@ -425,8 +425,8 @@ def build_context(spec: RegenSpec, name: str) -> str:
     if unit.depends_on:
         lines += ["## Contracts of dependencies", ""]
         for entry in dict.fromkeys(unit.depends_on):
-            _, module, name = _locate_entry(spec, entry)
-            lines += [f"### {entry if name is None else f'{name} (from {module})'}", ""]
+            _, module, leaf = _locate_entry(spec, entry)
+            lines += [f"### {entry if leaf is None else f'{leaf} (from {module})'}", ""]
             stubs = dependency_stubs(spec, entry)
             if stubs:
                 lines += ["```python", _join(stubs).rstrip(), "```", ""]
