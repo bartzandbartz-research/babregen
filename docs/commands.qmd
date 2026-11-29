@@ -26,6 +26,8 @@ refused).
 | [`new-decision`](#new-decision) | create a decision record | yes | a new record |
 | [`add-intent`](#add-intent) | append an intent item to a unit record | yes | the record |
 | [`add-consumer`](#add-consumer) | append a consumer to a unit record | yes | the record |
+| [`coding`](#coding) | code the failures of rejected runs: briefs, a checked proposal, an offline page, the answers | yes | a review directory |
+| [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
 | [`local`](#local) | regenerate a unit with a local model | yes | a run directory |
 
 : The commands. {#tbl-commands}
@@ -257,6 +259,54 @@ any other `code`. `REF` must be a plain repository path that exists, unless the 
 ```{python}
 babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "runs add on its argument")
 babregen("check", "--strict")
+```
+
+## coding {#coding}
+
+`babregen coding start DIR RUN...`, `babregen coding check DIR [RUN]`, `babregen coding page
+DIR` and `babregen coding intake DIR FILE` are the first of the two human steps: a person codes why rejected runs were rejected. `DIR` is a
+new directory below `regen/runs/` that holds no `run.toml`, and each `RUN` is the directory
+of a rejected run (`babregen score --out`). `start` writes `coding.toml`, two briefs for
+agents and an empty `proposals/`. `check` compares every quote of the proposals that agents
+wrote with the file it names. `page` writes `coding.html`, which the person opens in a
+browser, and `intake` takes the downloaded answers in as `answers.toml`. Exit 0 is success;
+exit 1 means that content which was checked fails (a quote, a number, a hash, a file that
+breaks its format); exit 2 means a wrong argument, a missing file, a step taken out of
+order or a target that exists. [The two human steps](review.qmd) explains
+the steps and their files.
+
+```{python}
+#| echo: false
+bad = Path(tmp.name) / "bad.py"
+bad.write_text('"""Calculator."""\n\n\ndef add(a: int, b: int) -> int:\n    return a - b\n')
+_ = subprocess.run(
+    [sys.executable, "-m", "babregen", "--root", str(root), "score", "core.calc", str(bad),
+     "--out", "regen/runs/study/run-1"],
+    cwd=root, capture_output=True, text=True, check=False,
+)
+```
+
+```{python}
+babregen("coding", "start", "regen/runs/study/coding", "regen/runs/study/run-1")
+babregen("coding", "check", "regen/runs/study/coding")
+babregen("coding", "page", "regen/runs/study/coding")
+```
+
+## gate {#gate}
+
+`babregen gate start DIR REPORT...`, `babregen gate assign DIR`, `babregen gate seal DIR`,
+`babregen gate page DIR`, `babregen gate intake DIR FILE` and `babregen gate check DIR` are
+the second human step: a person rates every surviving mutant (gap,
+output or equivalent) on up to three pages, and a random plant checks whether a proposal
+sways the rating. `REPORT` is a file of `babregen mutate --out`. The steps and the exit
+codes are those of [`coding`](#coding). `check` can run at any stage and says how far the
+session has come. The three stages and what `check` proves are in [The two human steps](review.qmd).
+
+```{python}
+babregen("mutate", "core.calc", "--max", "3", "--out", "regen/runs/study/mutants.toml",
+         keep=lambda x: x.startswith(("Mutation score", "wrote")))
+babregen("gate", "start", "regen/runs/study/gate", "regen/runs/study/mutants.toml")
+babregen("gate", "check", "regen/runs/study/gate")
 ```
 
 ## local {#local}

@@ -74,6 +74,16 @@ babregen schema KIND [-o FILE]       # JSON Schema of architecture, unit or deci
 babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, unit tests, dependents
 babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID [...]
                                       # regenerate with a local LM Studio model
+babregen coding start DIR RUN...     # code why rejected runs were rejected: steps start,
+babregen coding check DIR [RUN]      #   check, page and intake; the rater answers on an
+babregen coding page DIR             #   offline page, own answer first
+babregen coding intake DIR FILE
+babregen gate start DIR REPORT...    # rate the surviving mutants with a sealed plant: steps start,
+babregen gate assign DIR             #   assign, seal, page, intake and check, on three
+babregen gate seal DIR               #   offline pages
+babregen gate page DIR
+babregen gate intake DIR FILE
+babregen gate check DIR
 ```
 
 `--root DIR` selects the repository (default: search upwards for
@@ -84,6 +94,9 @@ babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol I
 * `regen/units/<stem>.toml`: one regenerable unit with intent, evaluations and
   consumers. The unit is `<package>.<stem>` and the module path follows from the name.
 * `regen/decisions/<id>.toml`: provenance records.
+
+`coding` and `gate` are the two human steps of a study; see [The two human
+steps](docs/review.qmd).
 
 `score`, `local` and `mutate` need a git repository with a commit; the project (the folder
 with `regen/`) may be the repository itself or a subfolder of it.
