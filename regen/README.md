@@ -1,57 +1,85 @@
 # regen/ of babregen
 
-babregen checks itself with the tool it ships (ADR 0001 of the predecessor spotregen, section 9; the schema is in
-`docs/schema.qmd`). `make guard` runs `uv run babregen check` first, and `make regen-eval`
-runs the durable evaluations (`pytest -m regen`).
+babregen checks itself with the tool it ships (ADR 0001 of the predecessor spotregen, section 9;
+the schema is in `docs/schema.qmd`). `make guard` runs `uv run babregen check` first, and
+`make regen-eval` runs the durable evaluations (`pytest -m regen`).
 
 ## Units
 
-Eight units are recorded. A record is named by its file:
-`units/checks.toml` is `babregen.checks`, and the module path follows from the name.
+Thirteen units are recorded. A record is named by its file: `units/checks.toml` is
+`babregen.checks`, and the module path follows from the name. Every unit has pace `slow`,
+except `babregen.explain`, which is `medium`.
 
-| Record | Unit | Durable evaluations |
-|---|---|---|
-| `units/checks.toml` | `babregen.checks`, the static check | `tests/test_regen_eval_checks.py` |
-| `units/context.toml` | `babregen.context`, the regeneration bundle | `tests/test_regen_eval_context.py` |
-| `units/scan.toml` | `babregen.scan`, the static scan of consumers | `tests/test_regen_eval_scan.py` |
-| `units/judge.toml` | `babregen.judge`, the acceptance rule `accept/1` and `run.toml` | `tests/test_regen_eval_judge.py` |
-| `units/spec.toml` | `babregen.spec`, the schema `FIELDS` and the loaders | `tests/test_regen_eval_spec.py`, `tests/test_fold.py` |
-| `units/_tools.toml`, `units/measures.toml`, `units/reports.toml` | `babregen._tools`, `babregen.measures`, `babregen.reports` | `tests/test_regen_eval_<stem>.py` |
+| Record | Unit | Durable evaluations | Unit tests |
+|---|---|---|---|
+| `units/spec.toml` | `babregen.spec`, the schema `FIELDS` and the loaders | `tests/test_regen_eval_spec.py`, `tests/test_fold.py` | `tests/test_spec.py`, `tests/test_locate.py` |
+| `units/scan.toml` | `babregen.scan`, the static scan of consumers | `tests/test_regen_eval_scan.py` | `tests/test_scan.py` |
+| `units/checks.toml` | `babregen.checks`, the static check | `tests/test_regen_eval_checks.py` | `tests/test_checks.py` |
+| `units/context.toml` | `babregen.context`, the regeneration bundle | `tests/test_regen_eval_context.py` | `tests/test_context.py` |
+| `units/reports.toml` | `babregen.reports`, the deletion test | `tests/test_regen_eval_reports.py` | `tests/test_reports.py` |
+| `units/measures.toml` | `babregen.measures`, intent coverage and specification size | `tests/test_regen_eval_measures.py` | `tests/test_measures.py` |
+| `units/judge.toml` | `babregen.judge`, the acceptance rule `accept/1` and `run.toml` | `tests/test_regen_eval_judge.py` | `tests/test_judge.py` |
+| `units/write.toml` | `babregen.write`, the commands that write a record | `tests/test_regen_eval_write.py` | `tests/test_write.py` |
+| `units/schema.toml` | `babregen.schema`, the JSON Schema derived from `FIELDS` | `tests/test_regen_eval_schema.py` | none |
+| `units/explain.toml` | `babregen.explain`, the texts of `explain` and `example` | `tests/test_regen_eval_explain.py` | none |
+| `units/jsonout.toml` | `babregen.jsonout`, the JSON documents of `check --format json` | `tests/test_regen_eval_jsonout.py` | none |
+| `units/cli.toml` | `babregen.cli`, the command line | `tests/test_regen_eval_cli.py` | `tests/test_cli.py` |
+| `units/_tools.toml` | `babregen._tools`, the early failures of the commands | `tests/test_regen_eval__tools.py` | `tests/test_local.py` |
 
 `babregen measures` shows that every intent item of every unit is covered.
 
 **Narrowing `depends_on`.** An entry is narrowed to `module.name` only when the unit
-touches nothing else of that module, also not through attributes of the objects it
-receives. A module of data types stays whole: `babregen.spec` is a whole-module entry in
-all four units, because they read the fields of `Architecture`, `IntentItem`, `Consumer`
-and `Alternative` through attributes, and a generator that saw only the imported names
-would have to guess those fields. `babregen.scan.*` and `babregen.context.*` are narrowed.
+touches nothing else of that module, and a generator that gets the bundle alone must see the
+contract of every type whose attributes the unit reads, through its arguments and through
+the objects those return, not only through the names it imports. So a type is listed
+wherever the unit reads its fields (`babregen.spec.Unit`, `babregen.spec.IntentItem`,
+`babregen.spec.Consumer`, `babregen.spec.Decision`, `babregen.checks.Finding`), and the
+whole module is listed only where the unit reads so much of it that naming the parts would
+be the module. `babregen.spec` is a whole-module entry in `checks`, `context`, `scan`,
+`judge`, `write` and `cli`; `reports`, `measures`, `jsonout`, `explain` and `schema` narrow
+it, and `reports` and `measures` have listed the data types they read since 0.1.0 (their
+bundles left a rebuild to guess the fields). The bundle shows a narrowed entry as
+`from <module>: <name>` and a whole module under its dotted name, so that a rebuild writes
+the import it needs. `babregen check` reports an entry that the module does not import
+(`COMPACT04`), so a type that a unit reads only through an attribute is also imported, for
+an annotation. `tests/test_records_of_the_units.py` pins the types of `reports`,
+`measures` and `jsonout`.
 
 ## Architecture
 
 `architecture.toml` is the compilation target: `[allowed]` lists, for every module of the
 package, the modules it may import, and it matches the imports exactly (`COMPILE02` for an
 import that is not listed, `COMPACT02` for an edge that nothing uses). `spec` imports
-nothing; `scan` builds on `spec`; `checks`, `context`, `measures`, `scaffold` and
-`reports` build on `spec` and `scan`; `judge` judges a candidate and `mutation` runs
-pytest through it; only `cli` imports the drivers, inside the `local` command. No import
-cycle is accepted. `[pace]` holds the verification policy of each pace.
+nothing; `scan` builds on `spec`; `checks`, `context`, `measures`, `write`, `explain`,
+`jsonout`, `schema` and `reports` build on `spec` and, where they need it, on `scan` and
+`checks` (`checks` hashes the bundle of `context` to compare it with archived runs); `judge`
+judges a candidate and `mutation` runs pytest through it; only `cli` imports `mutation` and
+the drivers, inside the `local` command, and every other command is a module of `commands`.
+No import cycle is accepted. `[pace]` holds the verification policy of each pace.
 
 ## Decisions
 
-| Record | Status | What it records |
-|---|---|---|
-| `regen-tool-babregen` | active | the tool is a released package (ADR 0001 of the predecessor spotregen) |
-| `intent-follows-fowler` | active | an intent item has scope, invariant and reason |
-| `runs-bind-to-hashes` | active | an archived run is bound to the hashes of the bundle and the module it judged |
-| `one-acceptance-rule` | active | one acceptance rule, `accept/1`, implemented once in `judge` |
-| `pilot-gaps-0.13` | active | the four gaps of `context` and `scan` that spotregen found in 0.12 and closed in 0.13; babregen keeps the rules |
-| `tools-provenance`, `reports-provenance`, `measures-provenance` | active | the provenance of the three new units, written by hand by the maintainer |
+Eleven decision records, all active.
+
+| Record | What it records |
+|---|---|
+| `regen-tool-babregen` | the tool is a released package (ADR 0001 of the predecessor spotregen) |
+| `intent-follows-fowler` | an intent item has scope, invariant and reason |
+| `runs-bind-to-hashes` | an archived run is bound to the hashes of the bundle and the module it judged |
+| `one-acceptance-rule` | one acceptance rule, `accept/1`, implemented once in `judge` |
+| `pilot-gaps-0.13` | the four gaps of `context` and `scan` that spotregen found in 0.12 and closed in 0.13; babregen keeps the rules |
+| `prose-is-folded` | a prose field is folded when it is loaded |
+| `writers-only-append` | the writers only create a file or append one block, and take their prose as options |
+| `tools-provenance`, `reports-provenance`, `measures-provenance` | the provenance of three units, written by hand by the maintainer |
+| `jsonout-provenance` | the provenance of `jsonout`: a draft by an agent whose `approved_by` the maintainer sets |
 
 ## Runs
 
 `runs/` holds the runs that `babregen local`, `babregen score` and `babregen mutate`
-archive. It does not exist in 0.0.1: the archived runs of spotregen 0.15.0 stay in the
-spotregen repository (tag `v0.15.0`) as evidence. A `run.toml` binds its verdict to the
-bundle and module it judged, so `babregen check` reports `PROV08` and `PROV09` for a unit
-whose bundle or module has changed since the run.
+archive. It does not exist in this tree: the runs of spotregen 0.15.0 stay in the spotregen
+repository (tag `v0.15.0`) and those of the studies of babregen on branches (`archive/v1`).
+A `run.toml` binds its verdict to the bundle and module it judged, so `babregen check`
+reports `PROV08` and `PROV09`, both warnings, for a unit whose bundle or module has changed
+since the run. Nothing acknowledges an old run, and `babregen check --strict` then exits 1
+after every edit; for that reason an archive does not belong in a tree that a strict guard
+checks (see the section `check` of `docs/commands.qmd`).
