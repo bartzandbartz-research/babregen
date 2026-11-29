@@ -1,0 +1,146 @@
+# Coding of the rejected runs (study-protocol, clause 12, with deviation C2).
+# Written by coding.html from the answers that the author clicked and typed. Where
+# proposal_followed is true, the fields named in from_proposal are those of the agent's
+# proposal in proposals/<run>.toml; every other value is the author's.
+coder = "author"
+exported_at = "2026-11-29T21:14:57Z"
+
+[[run]]
+name = "measures-e-seed2-try1"
+final_attempt = 2
+started_at = "2026-11-29T21:00:21Z"
+ended_at = "2026-11-29T21:07:34Z"
+category = "generator error"
+confidence = "low"
+dominant_cause = "The sort key of the rows uses the pace word itself instead of its rank in the order slow, medium, fast, so the rows are sorted alphabetically by pace and fast units come before slow ones."
+bundle_evidence = "bundle.md:43: - invariant: There is one row per unit, ordered slow, medium, fast, then units without a valid pace, and by name within a pace."
+candidate_evidence = "measures-2.py:213: pace_order = {\"slow\": 0, \"medium\": 1, \"fast\": 2}\n    pace_val = measure.pace if measure.pace in pace_order else 3\n    return (pace_val, measure.unit)"
+evaluations_affected = "2 of 18"
+reason = "The bundle states the order of the rows as an invariant (slow, medium, fast, then units without a valid pace, by name within a pace), and the rebuild even builds the rank table for exactly this order but never looks the pace up in it. The records are therefore neither silent nor open to the rebuild's reading, which rules out missing and ambiguous knowledge. Both failing evaluations compare only the order of unit names, not any text that the intent leaves unstated, so it is not byte-level pinning. The driver and the scoring ran normally."
+other_causes = []
+gap_report_names_cause = "yes"
+note = ""
+proposal_category = "generator error"
+proposal_followed = true
+from_proposal = ["dominant_cause", "bundle_evidence", "candidate_evidence", "evaluations_affected", "other_causes", "reason"]
+revisions = 0
+
+[[run]]
+name = "reports-e-seed1-try1"
+final_attempt = 3
+started_at = "2026-11-29T21:07:37Z"
+ended_at = "2026-11-29T21:09:58Z"
+category = "generator error"
+confidence = "low"
+dominant_cause = "The rebuild lists the evaluation file of the unit in the blast radius with declared `no`, while the records exempt the evaluations of the unit from the undeclared marking and show the row with declared `yes`."
+bundle_evidence = "bundle.md:36: and with declared `NO`, unless it is an evaluation or a unit test of the unit. The evaluations of the unit carry the note `evaluation`."
+candidate_evidence = "reports-3.py:150: if is_eval_or_unit_test:\n                # These are not gaps, they are expected dependents\n                kind = \"test\"\n                note = \"evaluation\" if imp_path in unit.evaluations else \"unit test\""
+evaluations_affected = "4 of 16"
+reason = "Intent item RPT-2 of the bundle exempts an evaluation of the unit from the marking of undeclared importers, and the evaluation text contained in the bundle shows the row with `yes`, so the knowledge is neither missing nor open to the rebuild's reading. It is not byte-level pinning, because the intent item states the rule. The second cause (lower-case `no` instead of `NO`) is stated in the same intent item and is a generator error as well, so the category does not depend on which group is dominant."
+other_causes = [{ category = "generator error", what = "Undeclared importer marked `no` instead of `NO`", evaluations = "3" }]
+gap_report_names_cause = "partly"
+note = ""
+proposal_category = "generator error"
+proposal_followed = true
+from_proposal = ["dominant_cause", "bundle_evidence", "candidate_evidence", "evaluations_affected", "other_causes", "reason"]
+revisions = 0
+
+[[run]]
+name = "reports-e-seed3-try1"
+final_attempt = 3
+started_at = "2026-11-29T21:10:00Z"
+ended_at = "2026-11-29T21:11:04Z"
+category = "generator error"
+confidence = "low"
+dominant_cause = "The rebuild does not sort the rows of the blast-radius table by reference: it lists the declared consumers in the order of the record and sorts only the undeclared importers behind them. The row of src/samplepkg/app/main.py therefore stands first instead of after the docs/ and scripts/ rows."
+bundle_evidence = "bundle.md:29: - invariant: The Markdown of the report has a fixed layout: the heading `# Deletion test: <unit>`, the line ``File `<path>`, pace <pace>.`` (`none declared` without a pace), the sections `## Blast radius` (a table with the columns consumer, kind, declared and note) and `## Knowledge outside the implementation` (a table with the columns intent, evaluations and decisions), an optional `## Gaps` section and the verdict line. Rows of the blast radius are sorted by reference. The text has no trailing newline and is identical for identical input."
+candidate_evidence = "reports-3.py:155: declared_deps = [(ref, kind, True, note) for ref, kind, declared, note in all_dependents if declared]\n    non_declared_deps = [(ref, kind, False, note) for ref, kind, declared, note in all_dependents if not declared]\n    non_declared_deps.sort(key=lambda x: x[0])\n\n    # Rebuild all_dependents with declared first, then sorted non-declared\n    final_dependents = declared_deps + non_declared_deps"
+evaluations_affected = "4 of 16"
+reason = "Intent item RPT-1 of the bundle says without qualification that the rows of the blast radius are sorted by reference, and the evaluation file printed in the bundle shows the resulting order with a declared row after an undeclared one. The records therefore state what the evaluations demand, so this is not missing knowledge, and the sentence has no restriction to undeclared rows that would allow the rebuild's reading as ambiguous knowledge. All four failing evaluations differ from the expected text only in the position of one table row, so no other cause is involved."
+other_causes = []
+gap_report_names_cause = "yes"
+note = ""
+proposal_category = "generator error"
+proposal_followed = true
+from_proposal = ["dominant_cause", "bundle_evidence", "candidate_evidence", "evaluations_affected", "other_causes", "reason"]
+revisions = 0
+
+[[run]]
+name = "context-e-seed1-try1"
+final_attempt = 3
+started_at = "2026-11-29T21:11:07Z"
+ended_at = "2026-11-29T21:12:43Z"
+category = "generator error"
+confidence = "low"
+dominant_cause = "The rebuild assembles the stubs of functions and classes from strings instead of rendering them from the syntax tree: defaults land on the wrong parameters, the bare `*` and the decorators are lost, a full stop is appended to every docstring and class members are not indented. Every evaluation that compares a stub of a function or class fails by this, 11 of the 19."
+bundle_evidence = "bundle.md:29: for every top-level function and class named in `public`, its decorators, signature and docstring, rendered from the syntax tree; a public class keeps its docstring, its class-level assignments to plain names and its public and dunder methods."
+candidate_evidence = "context-3.py:213: if i < len(params):\n                base = params[i]"
+evaluations_affected = "11 of 24"
+reason = "Intent item CTX-1 says what a stub carries and that it is rendered from the syntax tree, and the candidate does not do it; nothing is missing from the records and no second reading is open, so it is a generator error. The second largest group, the dotted depends_on entries that are misread (7 evaluations, the first failure of each of them), is a generator error as well, so the order of the two does not change the category. Counted by the first failure alone, the dependency group would be the largest with 7 against 5; with evaluations listed under every cause that fails them, the stub group has 11."
+other_causes = [{ category = "generator error", what = "A depends_on entry that names a module is read as module.name", evaluations = "7" }, { category = "generator error", what = "SyntaxError message starts with the absolute path of the module", evaluations = "3" }, { category = "generator error", what = "Public names bound by assignment: block layout and repeated bindings", evaluations = "2" }, { category = "byte-level pinning", what = "The instruction paragraph under the title is missing", evaluations = "2" }, { category = "generator error", what = "Provenance prints an extra line `- review after:`", evaluations = "1" }]
+gap_report_names_cause = "no"
+note = ""
+proposal_category = "generator error"
+proposal_followed = true
+from_proposal = ["dominant_cause", "bundle_evidence", "candidate_evidence", "evaluations_affected", "other_causes", "reason"]
+revisions = 0
+
+[[run]]
+name = "context-e-seed2-try1"
+final_attempt = 3
+started_at = "2026-11-29T21:12:45Z"
+ended_at = "2026-11-29T21:13:30Z"
+category = "generator error"
+confidence = "low"
+dominant_cause = "The stub printer of the rebuild does not render what intent item CTX-1 states: it loses the module docstring, prints decorators without '@', drops the bare '*', indents '...' wrongly and drops the class-level assignments, so every evaluation that compares a contract or a whole bundle fails. Almost as large is a second defect of the same kind: the dependency resolver joins two strings with the path operator and raises a TypeError."
+bundle_evidence = "bundle.md:29: the bundle carries the module docstring and, for every top-level function and class named in `public`, its decorators, signature and docstring"
+candidate_evidence = "context-3.py:372: # Re-do: collect items in a list, then join.\nitems = []"
+evaluations_affected = "9 of 24"
+reason = "No single cause has a majority of the 19 failures, so the defects are grouped by the intent item they violate, and an evaluation whose compared output shows two defects is listed under both: CTX-1 has 9, CTX-8 has 8, the others 3 each. CTX-1 states each lost element in words and the pinned contracts in the records show the bytes, and for CTX-8 the records type source_dir as str and offer the helper module_path, so the records say it and the rebuild does not do it. Neither missing nor ambiguous knowledge fits, because no reading of the records leads to these outputs or to the crash. The two largest groups have the same category, so the category does not depend on which of them is counted as dominant."
+other_causes = [{ category = "generator error", what = "Dependency resolver crashes on a str / str path join (CTX-8)", evaluations = "8" }, { category = "generator error", what = "Public names bound by assignment are missing or misrendered (CTX-7)", evaluations = "3" }, { category = "generator error", what = "Bundle layout: no heading 'Purpose', no line of allowed imports, no task sentence, no final newline (CTX-3, CTX-8, CTX-2)", evaluations = "3" }, { category = "byte-level pinning", what = "Blank lines at the end of an evaluation file are kept before the closing fence (CTX-4)", evaluations = "3" }]
+gap_report_names_cause = "no"
+note = ""
+proposal_category = "generator error"
+proposal_followed = true
+from_proposal = ["dominant_cause", "bundle_evidence", "candidate_evidence", "evaluations_affected", "other_causes", "reason"]
+revisions = 0
+
+[[run]]
+name = "context-e-seed3-try1"
+final_attempt = 3
+started_at = "2026-11-29T21:13:33Z"
+ended_at = "2026-11-29T21:14:06Z"
+category = "generator error"
+confidence = "low"
+dominant_cause = "The rebuild misreads the entries of `depends_on`: a dotted entry is split into module and name before it is tried as a module, so an entry that names a module or package raises SpecError and a true `module.name` entry raises FileNotFoundError. All seven evaluations of intent item CTX-8 stop at this point."
+bundle_evidence = "bundle.md:78: `### <module>` for an entry that names a module, `### <name> (from <module>)` for an entry `module.name` that names a definition of a module"
+candidate_evidence = "context-3.py:439: mod_path = _find_module_path(spec, possible_module)\nif mod_path:\nis_module_name_entry = True"
+evaluations_affected = "7 of 24"
+reason = "Intent item CTX-8 says how an entry that names a module and an entry `module.name` are told apart, and that a dotted name whose last part is a definition must not be read as a module, so the knowledge is neither missing nor open to the rebuild's reading. Group 2 (text that CTX-2 calls pinned) has seven evaluations as well; it is coded as a generator error because CTX-2 declares the pinned text binding and the bundle carries that text, so the tie stays within one category. If the author reads group 2 as byte-level pinning instead, the order of the categories would give the tie to it; against that, group 2 is the only cause in two of its evaluations, while the cause of group 1 is the only one in all seven."
+other_causes = [{ category = "generator error", what = "Text that CTX-2 calls pinned is not reproduced: final newline, instruction paragraph", evaluations = "7" }, { category = "generator error", what = "The stub printer breaks rules of CTX-1 and CTX-7", evaluations = "5" }, { category = "generator error", what = "Error messages start with the absolute path (CTX-1)", evaluations = "2" }, { category = "byte-level pinning", what = "Layout of the section of the evaluations with more than one file", evaluations = "1" }, { category = "generator error", what = "The search for a unit by suffix iterates over the keys of the dictionary (CTX-5)", evaluations = "1" }]
+gap_report_names_cause = "no"
+note = ""
+proposal_category = "generator error"
+proposal_followed = true
+from_proposal = ["dominant_cause", "bundle_evidence", "candidate_evidence", "evaluations_affected", "other_causes", "reason"]
+revisions = 0
+
+[[run]]
+name = "context-e-seed1-again-try1"
+final_attempt = 2
+started_at = "2026-11-29T21:14:10Z"
+ended_at = "2026-11-29T21:14:41Z"
+category = "generator error"
+confidence = "low"
+dominant_cause = "No bundle of a unit with dependencies is built (intent item CTX-8): while it writes the line of allowed imports, the rebuild overwrites the variable that holds the unit name with the last part of a dependency entry, and the later lookup of that name as a unit raises KeyError. The one evaluation that calls dependency_stubs directly stops in ast.unparse on a hand-built node."
+bundle_evidence = "bundle.md:78: When the unit has a `depends_on` entry, the bundle has the section `## Contracts of dependencies` after the public contract, with one subsection for every entry, in the order of the record, and a fenced block of stubs in it"
+candidate_evidence = "context-2.py:816: mod, name = dep.rsplit(\".\", 1)"
+evaluations_affected = "7 of 24"
+reason = "No single cause has a majority, so the defects are grouped by the intent item they violate; CTX-8 is the largest group with 7 of 21, ahead of CTX-1 with 6. CTX-8 states the section of the dependencies and the line of imports in full; the rebuild does not reach a rendering but stops in programming errors of its own, so nothing is missing or open to a second reading. The groups of CTX-1, CTX-7, CTX-4 and CTX-5 are generator errors too; only three evaluations fail on text that no intent item states. The driver and the judge worked: all 24 evaluations were collected and run."
+other_causes = [{ category = "generator error", what = "CTX-1: class stubs crash, and the messages for an unreadable module are wrong", evaluations = "6" }, { category = "generator error", what = "CTX-7: the contract of public assigned names crashes", evaluations = "3" }, { category = "byte-level pinning", what = "Text that only the evaluation source pins: paragraph under the title, layout of the evaluation section", evaluations = "3" }, { category = "generator error", what = "CTX-4: the message for a missing evaluation file does not name the unit", evaluations = "1" }, { category = "generator error", what = "CTX-5: an unknown or ambiguous unit name raises KeyError", evaluations = "1" }]
+gap_report_names_cause = "no"
+note = ""
+proposal_category = "generator error"
+proposal_followed = true
+from_proposal = ["dominant_cause", "bundle_evidence", "candidate_evidence", "evaluations_affected", "other_causes", "reason"]
+revisions = 0
