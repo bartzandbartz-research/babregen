@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""What the steps `coding` and `gate` and the page engine share: small helpers, once.
+
+Private to `babregen.review`. It holds the escaping of text for a page, the hash of bytes,
+the one way a review file is read (a missing file is a usage error, a file that is there
+and wrong is `Invalid`), and the one rule for the review directory. The parser of the time
+stamps is `babregen.review.formats.parse_time`, because the table of the formats validates
+with it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html
+from pathlib import Path
+
+from babregen._tools import ConfigurationError
+from babregen.review import formats
+
+__all__ = ["Invalid", "below_runs", "esc", "load", "review_dir", "sha256_bytes"]
+
+
+class Invalid(Exception):
+    """A review file that is there fails its format: the exit code of the command is 1."""
+
+
+def esc(text: object) -> str:
+    """`text` as HTML text, quotes included."""
+    return html.escape(str(text), quote=True)
+
+
+def sha256_bytes(data: bytes) -> str:
+    """Hex SHA-256 of `data`."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def load(path: Path, kind: str) -> dict[str, object]:
+    """`formats.load` with one convention for both steps.
+
+    Raises:
+        ConfigurationError: If the file is missing (an error of the usage).
+        Invalid: If the file is there and does not fit its format (what a check is about).
+    """
+    if not path.is_file():
+        raise ConfigurationError(f"{path}: the file is missing")
+    try:
+        return formats.load(path, kind)
+    except ConfigurationError as exc:
+        raise Invalid(str(exc)) from None
+
+
+def below_runs(root: Path, given: Path | str, what: str) -> tuple[Path, str]:
+    """The resolved path and its project-relative form, which must lie below regen/runs/."""
+    base = root.resolve() / "regen" / "runs"
+    path = Path(given).resolve()
+    try:
+        relative = path.relative_to(base)
+    except ValueError:
+        relative = None
+    if relative is None or not relative.parts:
+        raise ConfigurationError(
+            f"{given}: {what} must lie below regen/runs/ of the project"
+        )
+    return path, path.relative_to(root.resolve()).as_posix()
+
+
+def review_dir(root: Path, directory: Path | str) -> tuple[Path, str]:
+    """The review directory of either step: below regen/runs/ and no run directory.
+
+    Neither the directory nor one of its ancestors below ``regen/runs/`` nor anything
+    inside it may hold a ``run.toml``.
+
+    Returns:
+        tuple[Path, str]: The resolved directory and its path relative to the project.
+
+    Raises:
+        ConfigurationError: If it lies elsewhere or is, or holds, a run directory.
+    """
+    path, rel = below_runs(root, directory, "a review directory")
+    base = root.resolve() / "regen" / "runs"
+    for parent in (path, *path.parents):
+        if parent == base:
+            break
+        if (parent / "run.toml").exists():
+            raise ConfigurationError(
+                f"{directory}: lies in a run directory (run.toml); a review directory "
+                "holds no run.toml"
+            )
+    if path.is_dir() and any(path.rglob("run.toml")):
+        raise ConfigurationError(
+            f"{directory}: holds a run.toml; a review directory holds none"
+        )
+    return path, rel

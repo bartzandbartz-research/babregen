@@ -425,4 +425,7 @@ def file_at(root: Path, commit: str, path: str) -> str:
             print(file_at(root, "HEAD", "regen/architecture.toml").splitlines()[0])
         ```
     """
-    return _git.show(root, commit, path)
+    done = _git.run(root, "show", f"{commit}:{_git.prefix(root)}{path}")
+    if done.returncode != 0:
+        raise ConfigurationError(f"{path}: not in the repository at {commit}")
+    return done.stdout

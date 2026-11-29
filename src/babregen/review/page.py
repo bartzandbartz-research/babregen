@@ -22,7 +22,6 @@ function, driven by the export table of the page data, as a file that equals
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 import re
 from collections.abc import Mapping
@@ -32,6 +31,7 @@ from pathlib import Path
 from babregen._tools import ConfigurationError
 from babregen.review import formats
 from babregen.review._assets import CSS, JS
+from babregen.review._engine import esc
 from babregen.review.vocab import Term
 
 __all__ = [
@@ -261,9 +261,9 @@ def terms_table(terms: tuple[Term, ...], hints: bool = True) -> str:
     head = "<tr><th>Word</th><th>Meaning</th>" + ("<th>Hint</th>" if hints else "")
     rows = [head + "</tr>"]
     for term in terms:
-        cells = f"<th>{_e(term.name)}</th><td>{_e(term.definition)}</td>"
+        cells = f"<th>{esc(term.name)}</th><td>{esc(term.definition)}</td>"
         if hints:
-            cells += f"<td>{_e(term.hint)}</td>"
+            cells += f"<td>{esc(term.hint)}</td>"
         rows.append(f"<tr>{cells}</tr>")
     return "<table>" + "".join(rows) + "</table>"
 
@@ -287,29 +287,25 @@ def details(summary: str, body_html: str, opened: bool = False) -> str:
         ```
     """
     flag = " open" if opened else ""
-    return f"<details{flag}><summary>{_e(summary)}</summary>{body_html}</details>"
-
-
-def _e(text: object) -> str:
-    return html.escape(str(text), quote=True)
+    return f"<details{flag}><summary>{esc(summary)}</summary>{body_html}</details>"
 
 
 def _question(spec_id: str, q: Question) -> str:
     name = f"{spec_id}__{q.key}"
-    label = _e(q.label)
-    note = f' <span class="small">{_e(q.help)}</span>' if q.help else ""
-    attrs = f'data-q="{_e(q.key)}" data-kind="{q.kind}" data-label="{label}"'
+    label = esc(q.label)
+    note = f' <span class="small">{esc(q.help)}</span>' if q.help else ""
+    attrs = f'data-q="{esc(q.key)}" data-kind="{q.kind}" data-label="{label}"'
     if q.kind == "radio":
         options = "".join(
-            f'<label><input type="radio" name="{_e(name)}" value="{_e(t.name)}"> '
-            f"{_e(t.name)}</label>"
+            f'<label><input type="radio" name="{esc(name)}" value="{esc(t.name)}"> '
+            f"{esc(t.name)}</label>"
             for t in q.choices
         )
         return f"<fieldset {attrs}><legend>{label}{note}</legend>{options}</fieldset>"
     control = (
-        f'<input type="text" name="{_e(name)}">'
+        f'<input type="text" name="{esc(name)}">'
         if q.kind == "line"
-        else f'<textarea name="{_e(name)}" rows="3"></textarea>'
+        else f'<textarea name="{esc(name)}" rows="3"></textarea>'
     )
     return f'<label class="text" {attrs}>{label}{note}{control}</label>'
 
@@ -331,7 +327,7 @@ def _form(
         f'<form data-set="{which}"{hidden}>'
         + "".join(_question(item.id, q) for q in asked)
         + '<p class="error" data-error hidden></p>'
-        + f'<button type="button" data-save>{_e(save)}</button>{change}'
+        + f'<button type="button" data-save>{esc(save)}</button>{change}'
         + f'<span class="small">{note}</span>'
         + "</form>"
     )
@@ -340,9 +336,9 @@ def _form(
 def _section(item: Item, spec: PageSpec) -> str:
     parts = [
         f'<section class="item" id="{item.id}">',
-        f"<h2>{_e(item.title)}</h2>",
+        f"<h2>{esc(item.title)}</h2>",
         f'<div class="summary">{item.summary_html}</div>',
-        f'<button type="button" data-start>{_e(spec.start_label)}</button>',
+        f'<button type="button" data-start>{esc(spec.start_label)}</button>',
         '<div class="body" hidden>',
         f'<div class="facts">{item.facts_html}</div>',
         _form(item, "first", spec.first, spec),
@@ -574,17 +570,17 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
         .replace("&", "\\u0026")
     )
     bar = "".join(
-        f'<label>{_e(m.label)} <input type="text" data-meta="{_e(m.key)}"></label>'
+        f'<label>{esc(m.label)} <input type="text" data-meta="{esc(m.key)}"></label>'
         for m in spec.meta
     )
     text = (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f'<meta name="page-sha256" content="{digest}">\n'
-        f"<title>{_e(spec.title)}</title>\n<style>\n{CSS}</style></head><body>\n"
+        f"<title>{esc(spec.title)}</title>\n<style>\n{CSS}</style></head><body>\n"
         f'<div class="bar"><strong data-progress></strong>{bar}'
         '<button type="button" data-export disabled>Download</button></div>\n'
-        f"<main>\n<h1>{_e(spec.title)}</h1>\n{body}\n</main>\n"
+        f"<main>\n<h1>{esc(spec.title)}</h1>\n{body}\n</main>\n"
         f'<script type="application/json" id="data">{safe}</script>\n'
         f"<script>{JS}</script>\n</body></html>\n"
     )

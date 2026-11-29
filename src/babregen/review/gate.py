@@ -34,9 +34,6 @@ can be committed with the ratings and a reader can verify the hashes of ``seal.t
 from __future__ import annotations
 
 import ast
-import calendar
-import hashlib
-import html
 import secrets
 import shutil
 import time
@@ -48,9 +45,10 @@ from pathlib import Path
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
-from babregen.judge import utc_now
-from babregen.review import _git, formats, vocab
+from babregen.judge import sha256, utc_now
+from babregen.review import _engine, _git, formats, vocab
 from babregen.review._briefs_gate import BRIEF_FIRST, BRIEF_SECOND
+from babregen.review._engine import esc
 from babregen.review.page import (
     Column,
     Item,
@@ -62,6 +60,7 @@ from babregen.review.page import (
     page_sha256,
     terms_table,
 )
+from babregen.review.runs import file_at
 from babregen.spec import RegenSpec
 
 __all__ = [
@@ -82,7 +81,6 @@ __all__ = [
 _SEALED = "sealed"
 _GITIGNORE = f"{_SEALED}/\n"
 _WINDOW = 8
-_TIME = "%Y-%m-%dT%H:%M:%SZ"
 _SEALED_FILES = ("key", "shown", "first", "second", "assignment")
 """The sealed files, in the order of ``seal.toml``."""
 
@@ -207,16 +205,11 @@ class Checked:
 # ----------------------------------------------------------------------- small helpers
 
 
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _sha_file(path: Path) -> str:
-    return _sha(path.read_bytes())
-
-
 def _epoch(stamp: str) -> int:
-    return calendar.timegm(time.strptime(stamp, _TIME))
+    """Seconds since the epoch of a time of a loaded file, a date of the calendar."""
+    moment = formats.parse_time(stamp)
+    assert moment is not None, stamp
+    return int(moment.timestamp())
 
 
 def _one_line(text: str) -> str:
@@ -227,21 +220,15 @@ def _name(unit: str, mutant: str) -> str:
     return f"{unit}:{mutant}"
 
 
-def _e(text: object) -> str:
-    return html.escape(str(text), quote=True)
-
-
 def _load(path: Path, kind: str) -> dict[str, object]:
-    """`formats.load`, with a content failure of the file as `Failed`.
+    """`_engine.load`, with a content failure of the file as `Failed`.
 
     A file that is absent is a usage error (`ConfigurationError`); a file that is there
     and wrong is what the check is about (`Failed`).
     """
-    if not path.is_file():
-        raise ConfigurationError(f"{path}: the file is missing")
     try:
-        return formats.load(path, kind)
-    except ConfigurationError as exc:
+        return _engine.load(path, kind)
+    except _engine.Invalid as exc:
         raise Failed([str(exc)]) from None
 
 
@@ -270,22 +257,9 @@ class _Session:
         return self.path(*parts).relative_to(self.root).as_posix()
 
 
-def _directory(spec: RegenSpec, directory: Path | str) -> tuple[Path, Path]:
-    """The project root and the review directory, which must lie below ``regen/runs/``."""
-    root = spec.root.resolve()
-    path = Path(directory).resolve()
-    runs = root / "regen" / "runs"
-    if path == runs or not path.is_relative_to(runs):
-        raise ConfigurationError(
-            f"{directory}: a review directory lies below regen/runs/"
-        )
-    if (path / "run.toml").exists():
-        raise ConfigurationError(f"{directory}: a run directory (it holds run.toml)")
-    return root, path
-
-
 def _session(spec: RegenSpec, directory: Path | str) -> _Session:
-    root, path = _directory(spec, directory)
+    root = spec.root.resolve()
+    path, _ = _engine.review_dir(root, directory)
     gate = _load(path / "gate.toml", "gate")
     survivors = list(gate["survivor"])  # type: ignore[call-overload]
     return _Session(spec, root, path, gate, survivors)
@@ -335,13 +309,13 @@ def _module_source(root: Path, report: dict[str, object]) -> str:
     else the file at ``base``; otherwise an error."""
     rel, want = str(report["module"]), str(report["module_sha256"])
     file = root / rel
-    if file.is_file() and _sha_file(file) == want:
+    if file.is_file() and sha256(file) == want:
         return file.read_text(encoding="utf-8")
     try:
-        text = _git.show(root, str(report["base"]), rel)
+        text = file_at(root, str(report["base"]), rel)
     except ConfigurationError:
         text = ""
-    if text and _sha(text.encode("utf-8")) == want:
+    if text and _engine.sha256_bytes(text.encode("utf-8")) == want:
         return text
     raise ConfigurationError(
         f"{rel}: neither the working tree nor commit {str(report['base'])[:12]} holds "
@@ -429,7 +403,8 @@ def start(
         print(start.__name__)
         ```
     """
-    root, path = _directory(spec, directory)
+    root = spec.root.resolve()
+    path, _ = _engine.review_dir(root, directory)
     if path.exists() and any(path.iterdir()):
         raise ConfigurationError(f"{directory}: the directory is not empty")
     if not reports:
@@ -449,7 +424,7 @@ def start(
         rows.append(
             {
                 "path": file.relative_to(root).as_posix(),
-                "sha256": _sha_file(file),
+                "sha256": sha256(file),
                 "unit": unit,
                 "base": report["base"],
                 "planted": report["planted"],
@@ -631,15 +606,13 @@ def seal(spec: RegenSpec, directory: Path | str) -> tuple[int, int]:
             "drawn_mutant": key_rows,
         },
     )
-    hashes = {
-        name: _sha_file(s.path(_SEALED, f"{name}.toml")) for name in _SEALED_FILES
-    }
+    hashes = {name: sha256(s.path(_SEALED, f"{name}.toml")) for name in _SEALED_FILES}
     _dump(
         seal_path,
         "gate-seal",
         {
             "sealed_at": utc_now(),
-            "gate_sha256": _sha_file(s.path("gate.toml")),
+            "gate_sha256": sha256(s.path("gate.toml")),
             "survivors": n,
             "drawn": k,
             **{f"{name}_sha256": digest for name, digest in hashes.items()},
@@ -674,7 +647,7 @@ def _sealed_file(
     path = s.path(_SEALED, f"{name}.toml")
     if not path.is_file():
         raise ConfigurationError(f"{path}: the file is missing")
-    if _sha_file(path) != seal_data[f"{name}_sha256"]:
+    if sha256(path) != seal_data[f"{name}_sha256"]:
         raise ConfigurationError(
             f"{path}: changed since the seal (seal.toml holds another hash)"
         )
@@ -693,7 +666,7 @@ def _stage_inputs(s: _Session, seal_data: dict[str, object], stage: str) -> _Sta
     out = _Stage(
         stage,
         list(s.survivors),
-        _sha_file(s.path(f"rating-{previous}.toml")),
+        sha256(s.path(f"rating-{previous}.toml")),
     )
     shown = _sealed_file(s, seal_data, "shown", "gate-shown")
     out.shown = {_name(p["unit"], p["id"]): p for p in shown["proposal"]}  # type: ignore[attr-defined]
@@ -716,13 +689,13 @@ def _report_facts(s: _Session) -> dict[str, dict[str, object]]:
         if unit is None:
             raise ConfigurationError(f"the project records no unit {row['unit']}")
         path = s.root / row["path"]
-        if not path.is_file() or _sha_file(path) != row["sha256"]:
+        if not path.is_file() or sha256(path) != row["sha256"]:
             raise ConfigurationError(
                 f"{row['path']}: missing or changed since the session began"
             )
         report = formats.load(path, "mutation")
         record = unit.source.resolve().relative_to(s.root).as_posix()
-        intent = tomllib.loads(_git.show(s.root, row["base"], record)).get("intent", [])
+        intent = tomllib.loads(file_at(s.root, row["base"], record)).get("intent", [])
         facts[row["unit"]] = {
             "evaluations": report["evaluations"],
             "passed": report["baseline_passed"],
@@ -736,20 +709,20 @@ def _intent_html(intent: Sequence[dict[str, object]]) -> str:
     if not intent:
         return "<p>The unit record holds no intent item.</p>"
     rows = "".join(
-        f"<dt><code>{_e(i['id'])}</code> {_e(i.get('scope', ''))}</dt>"
-        f"<dd>{_e(i.get('invariant', ''))} <span class=\"small\">{_e(i.get('reason', ''))}</span></dd>"
+        f"<dt><code>{esc(i['id'])}</code> {esc(i.get('scope', ''))}</dt>"
+        f"<dd>{esc(i.get('invariant', ''))} <span class=\"small\">{esc(i.get('reason', ''))}</span></dd>"
         for i in intent
     )
     return f"<dl>{rows}</dl>"
 
 
 def _facts_html(row: dict[str, object], facts: dict[str, object]) -> str:
-    evals = ", ".join(f"<code>{_e(e)}</code>" for e in facts["evaluations"])  # type: ignore[attr-defined]
+    evals = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])  # type: ignore[attr-defined]
     return (
-        f"<h3>Source, {_e(row['module'])}</h3>"
-        f"<pre>{_e(row['excerpt'])}</pre>"
+        f"<h3>Source, {esc(row['module'])}</h3>"
+        f"<pre>{esc(row['excerpt'])}</pre>"
         "<h3>Change</h3>"
-        f"<pre>{_e(row['diff'])}</pre>"
+        f"<pre>{esc(row['diff'])}</pre>"
         '<p class="small">The unparsed form of the module: comments are lost, and the '
         "line numbers of the change refer to that text, not to the file.</p>"
         f"<p>Evaluations that did not notice it ({facts['passed']} passed): {evals}</p>"
@@ -758,7 +731,7 @@ def _facts_html(row: dict[str, object], facts: dict[str, object]) -> str:
 
 
 def _proposal_html(label: str, verdict: str, reason: str) -> str:
-    return f"<p><strong>{_e(label)}:</strong> {_e(verdict)}. {_e(reason)}</p>"
+    return f"<p><strong>{esc(label)}:</strong> {esc(verdict)}. {esc(reason)}</p>"
 
 
 def _intro(
@@ -766,7 +739,7 @@ def _intro(
 ) -> str:
     n, k = seal_data["survivors"], seal_data["drawn"]
     total = len(_stages(seal_data))
-    seal_line = f"<p>Seal <code>{_e(str(seal_data['seal_sha256'])[:16])}</code> (the hash of seal.toml)."
+    seal_line = f"<p>Seal <code>{esc(str(seal_data['seal_sha256'])[:16])}</code> (the hash of seal.toml)."
     if stage == "blind":
         text = (
             f"{seal_line} It was committed before this page was built. pushed = "
@@ -800,7 +773,7 @@ def _intro(
     which = ", ".join(sorted(set(units)))
     return (
         f"<p>Stage {vocab.STAGES.index(stage) + 1} of {total}: <strong>{stage}</strong>. "
-        f"Unit{'s' if len(set(units)) != 1 else ''}: {_e(which)}.</p>"
+        f"Unit{'s' if len(set(units)) != 1 else ''}: {esc(which)}.</p>"
         + text
         + terms_table(vocab.VERDICTS, hints=False)
         + '<p class="small">The protection of this gate comes from separating the roles: '
@@ -851,8 +824,8 @@ def _page_spec(
                 consts["proposal_shown"] = drawn["shown_verdict"]
                 consts["proposal_honest"] = drawn["honest_verdict"]
         summary = (
-            f"{_e(row['unit'])} · {_e(row['module'])}, line {row['line']} · operator "
-            f"{_e(row['operator'])}"
+            f"{esc(row['unit'])} · {esc(row['module'])}, line {row['line']} · operator "
+            f"{esc(row['operator'])}"
         )
         items.append(Item(f"m{number}", title, summary, body, consts=consts))
     columns = [Column("unit", "item"), Column("id", "item"), Column("verdict", "state"), Column("reason", "state"),
@@ -899,7 +872,7 @@ def _rebuilds(s: _Session, seal_path: Path, stage: str) -> list[tuple[bool, Page
     ``pushed`` is a fact of the moment the page was built and cannot be rebuilt later, so
     both variants are returned; for a stage after the first, they are equal.
     """
-    seal_data = {**_load(seal_path, "gate-seal"), "seal_sha256": _sha_file(seal_path)}
+    seal_data = {**_load(seal_path, "gate-seal"), "seal_sha256": sha256(seal_path)}
     inputs = _stage_inputs(s, seal_data, stage)
     facts = _report_facts(s)
     return [(p, _page_spec(seal_data, inputs, facts, p)) for p in (True, False)]
@@ -929,12 +902,12 @@ def _gate_stage(s: _Session, stage: str) -> tuple[str, bool | None]:
     if not seal_path.is_file():
         raise ConfigurationError(f"{s.dir}: not sealed (run assign and seal first)")
     seal_data = _load(seal_path, "gate-seal")
-    if _sha_file(s.path("gate.toml")) != seal_data["gate_sha256"]:
+    if sha256(s.path("gate.toml")) != seal_data["gate_sha256"]:
         raise ConfigurationError("gate.toml changed since the seal")
     if stage == "blind":
         for name in _SEALED_FILES:
             path = s.path(_SEALED, f"{name}.toml")
-            if not path.is_file() or _sha_file(path) != seal_data[f"{name}_sha256"]:
+            if not path.is_file() or sha256(path) != seal_data[f"{name}_sha256"]:
                 raise ConfigurationError(f"{path}: missing or changed since the seal")
         commit = _require_committed(s, "seal.toml")
         pushed = _git.upstream_contains(s.root, commit)
@@ -1094,7 +1067,7 @@ def _wants(
         want = _Expect(
             stage,
             seal_sha,
-            _sha_file(s.path(before)),
+            sha256(s.path(before)),
             names,
             floor=max(t for t in times if t is not None),
             rater=str(earlier["rater"]),
@@ -1173,7 +1146,7 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
         problems.append(
             f"{file}: page_sha256 is not the hash of the page that the files give"
         )
-    seal_sha = _sha_file(seal_path)
+    seal_sha = sha256(seal_path)
     want = _wants(s, seal_data, seal_sha, stage)
     want.now = int(time.time())
     _expect_page(want, variants[0][1])
@@ -1275,7 +1248,7 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
         path = s.root / row["path"]
         if not path.is_file():
             problems.append(f"{row['path']}: the mutation file is missing")
-        elif _sha_file(path) != row["sha256"]:
+        elif sha256(path) != row["sha256"]:
             problems.append(f"{row['path']}: changed since the session began")
     seal_path = s.path("seal.toml")
     taken = [st for st in vocab.STAGES if s.path(f"rating-{st}.toml").exists()]
@@ -1288,9 +1261,9 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
         seal_data = _load(seal_path, "gate-seal")
     except Failed as exc:
         return Checked([*problems, *exc.problems], notes, "sealed")
-    seal_sha = _sha_file(seal_path)
+    seal_sha = sha256(seal_path)
     n = len(s.names)
-    if seal_data["gate_sha256"] != _sha_file(s.path("gate.toml")):
+    if seal_data["gate_sha256"] != sha256(s.path("gate.toml")):
         problems.append("seal.toml: gate_sha256 is not the hash of gate.toml")
     if seal_data["survivors"] != n:
         problems.append(
@@ -1308,7 +1281,7 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
         path = s.path(_SEALED, f"{name}.toml")
         if not path.is_file():
             missing = True
-        elif _sha_file(path) != seal_data[f"{name}_sha256"]:
+        elif sha256(path) != seal_data[f"{name}_sha256"]:
             problems.append(
                 f"sealed/{name}.toml: changed since the seal (seal.toml holds another hash)"
             )

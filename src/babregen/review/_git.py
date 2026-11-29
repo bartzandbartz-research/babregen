@@ -21,12 +21,17 @@ __all__ = [
     "is_ancestor",
     "is_committed_clean",
     "prefix",
-    "show",
+    "run",
     "upstream_contains",
 ]
 
 
-def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run ``git`` with `args` in `root`; the output is read as UTF-8.
+
+    Raises:
+        ConfigurationError: If git is missing or prints text that is not UTF-8.
+    """
     require_executable("git", "the review reads files at a commit")
     try:
         return subprocess.run(
@@ -44,7 +49,7 @@ def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _out(root: Path, *args: str) -> str:
-    done = _run(root, *args)
+    done = run(root, *args)
     if done.returncode != 0:
         message = done.stderr.strip() or f"git {args[0]} failed"
         raise ConfigurationError(f"{root}: {message}")
@@ -62,21 +67,6 @@ def prefix(root: Path) -> str:
     return _out(root, "rev-parse", "--show-prefix")
 
 
-def show(root: Path, commit: str, path: str) -> str:
-    """The text of a project file at `commit`.
-
-    `path` is relative to `root` and uses ``/`` separators.
-
-    Raises:
-        ConfigurationError: If the file does not exist at `commit`.
-    """
-    where = f"{prefix(root)}{path}"
-    done = _run(root, "show", f"{commit}:{where}")
-    if done.returncode != 0:
-        raise ConfigurationError(f"{path}: not in the repository at {commit}")
-    return done.stdout
-
-
 def commit_of(root: Path, rev: str = "HEAD") -> str:
     """The full SHA of `rev`.
 
@@ -91,10 +81,10 @@ def is_committed_clean(root: Path, path: str) -> bool:
 
     ``False`` if the file is untracked, modified, or staged but not committed.
     """
-    tracked = _run(root, "ls-files", "--error-unmatch", "--", path)
+    tracked = run(root, "ls-files", "--error-unmatch", "--", path)
     if tracked.returncode != 0:
         return False
-    return _run(root, "diff", "--quiet", "HEAD", "--", path).returncode == 0
+    return run(root, "diff", "--quiet", "HEAD", "--", path).returncode == 0
 
 
 def is_ancestor(root: Path, ancestor: str, descendant: str = "HEAD") -> bool:
@@ -103,7 +93,7 @@ def is_ancestor(root: Path, ancestor: str, descendant: str = "HEAD") -> bool:
     Raises:
         ConfigurationError: If one of the two is not a commit.
     """
-    done = _run(root, "merge-base", "--is-ancestor", ancestor, descendant)
+    done = run(root, "merge-base", "--is-ancestor", ancestor, descendant)
     if done.returncode not in (0, 1):
         raise ConfigurationError(f"{root}: {done.stderr.strip()}")
     return done.returncode == 0
@@ -115,7 +105,7 @@ def upstream_contains(root: Path, commit: str) -> bool | None:
     ``None`` if the branch has no upstream; otherwise whether `commit` is on it, as far
     as the last fetch knows.
     """
-    upstream = _run(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    upstream = run(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
     if upstream.returncode != 0:
         return None
     return is_ancestor(root, commit, upstream.stdout.strip())

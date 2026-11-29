@@ -24,7 +24,6 @@ malformed manifest, a missing file or an order that is out of turn raises
 
 from __future__ import annotations
 
-import html
 import re
 import tomllib
 from dataclasses import dataclass
@@ -34,13 +33,14 @@ from pathlib import Path, PurePosixPath
 from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
-from babregen.review import _git, formats, vocab
+from babregen.review import _engine, _git, formats, vocab
 from babregen.review._briefs_coding import (
     PROCEDURE,
     RULES,
     brief_check_text,
     brief_text,
 )
+from babregen.review._engine import esc
 from babregen.review.page import (
     Column,
     Item,
@@ -57,6 +57,7 @@ from babregen.review.runs import (
     candidate_file,
     dependents_failures,
     evaluation_failures,
+    file_at,
     read_run,
 )
 
@@ -83,7 +84,6 @@ _QUOTE_LINES = (1, 6)
 _EXCERPT_MIN = 20
 _GROUPS = (1, 6)
 _PINNED = ("tests/", "src/")
-_FORM = "%Y-%m-%dT%H:%M:%SZ"
 
 
 @dataclass(frozen=True)
@@ -140,40 +140,6 @@ class _Coding:
         return "/".join((self.rel, *parts))
 
 
-def _below_runs(root: Path, given: Path | str, what: str) -> tuple[Path, str]:
-    """The resolved path and its project-relative form, which must lie below regen/runs/."""
-    base = root.resolve() / "regen" / "runs"
-    path = Path(given).resolve()
-    try:
-        relative = path.relative_to(base)
-    except ValueError:
-        relative = None
-    if relative is None or not relative.parts:
-        raise ConfigurationError(
-            f"{given}: {what} must lie below regen/runs/ of the project"
-        )
-    return path, path.relative_to(root.resolve()).as_posix()
-
-
-def _review_dir(root: Path, directory: Path | str) -> tuple[Path, str]:
-    """The review directory: below regen/runs/ and holding no ``run.toml``."""
-    path, rel = _below_runs(root, directory, "a review directory")
-    base = root.resolve() / "regen" / "runs"
-    for parent in (path, *path.parents):
-        if parent == base:
-            break
-        if (parent / "run.toml").exists():
-            raise ConfigurationError(
-                f"{directory}: lies in a run directory (run.toml); a review directory "
-                "holds no run.toml"
-            )
-    if path.is_dir() and any(path.rglob("run.toml")):
-        raise ConfigurationError(
-            f"{directory}: holds a run.toml; a review directory holds none"
-        )
-    return path, rel
-
-
 def _refusal(run: Run) -> str:
     """Why `run` cannot be coded, or the empty string."""
     if run.status == "aborted":
@@ -228,7 +194,7 @@ def start(
             print(start(root, root / "regen" / "runs" / "coding", [run]))
         ```
     """
-    path, rel = _review_dir(root, directory)
+    path, rel = _engine.review_dir(root, directory)
     if not runs:
         raise ConfigurationError("name at least one run directory")
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
@@ -238,7 +204,7 @@ def start(
     tables: list[dict[str, object]] = []
     seen: set[str] = set()
     for given in runs:
-        run_path, run_rel = _below_runs(root, given, "a run")
+        run_path, run_rel = _engine.below_runs(root, given, "a run")
         if not (run_path / "run.toml").is_file():
             raise ConfigurationError(f"{given}: no run.toml; not a run directory")
         run = read_run(run_path)
@@ -284,7 +250,7 @@ def start(
 
 def _open(root: Path, directory: Path | str) -> _Coding:
     """Read the manifest of a started coding and the run directories it names."""
-    path, rel = _review_dir(root, directory)
+    path, rel = _engine.review_dir(root, directory)
     manifest = path / MANIFEST
     if not manifest.is_file():
         raise ConfigurationError(
@@ -293,7 +259,7 @@ def _open(root: Path, directory: Path | str) -> _Coding:
     data = formats.load(manifest, "coding")
     entries = []
     for index, table in enumerate(data["run"]):  # type: ignore[arg-type]
-        run_path, _ = _below_runs(root, root / str(table["path"]), "a run")
+        run_path, _ = _engine.below_runs(root, root / str(table["path"]), "a run")
         if not (run_path / "run.toml").is_file():
             raise ConfigurationError(f"{rel}: the run {table['path']} has no run.toml")
         entries.append(_Entry(table, read_run(run_path), index))
@@ -369,7 +335,7 @@ class _Reader:
         if pinned:
             _git.prefix(self.root)  # not a repository: an error, not a missing file
             try:
-                return _git.show(self.root, run.base, name).splitlines()
+                return file_at(self.root, run.base, name).splitlines()
             except ConfigurationError:
                 return None
         file = (run.path / name).resolve()
@@ -441,8 +407,8 @@ def _load(
 ) -> dict[str, object] | None:
     """A review file written by an agent: a file that fails its format is a problem."""
     try:
-        return formats.load(path, kind)
-    except ConfigurationError as exc:
+        return _engine.load(path, kind)
+    except _engine.Invalid as exc:
         problems.append(Problem(rel, 1, str(exc).removeprefix(f"{path}: ")))
         return None
 
@@ -628,19 +594,15 @@ def _evidence(
 # --- the page --------------------------------------------------------------------
 
 
-def _e(text: object) -> str:
-    return html.escape(str(text), quote=True)
-
-
 def _code(text: str) -> str:
     """Escaped text in which a `span` between backticks becomes ``<code>``."""
-    return re.sub(r"`([^`]+)`", r"<code>\1</code>", _e(text))
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(text))
 
 
 def _numbered(text: str) -> str:
     lines = text.splitlines()
     width = len(str(len(lines)))
-    body = "\n".join(f"{n:>{width}}  {_e(line)}" for n, line in enumerate(lines, 1))
+    body = "\n".join(f"{n:>{width}}  {esc(line)}" for n, line in enumerate(lines, 1))
     return f"<pre>{body}</pre>"
 
 
@@ -684,8 +646,8 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
     else:
         head = "no module was written"
     summary = (
-        f"<p>Unit <code>{_e(run.unit)}</code> &middot; protocol {_e(run.protocol)} &middot; "
-        f'{head}</p><p class="small">{_e(_history(run))}.</p>'
+        f"<p>Unit <code>{esc(run.unit)}</code> &middot; protocol {esc(run.protocol)} &middot; "
+        f'{head}</p><p class="small">{esc(_history(run))}.</p>'
     )
     parts: list[str] = []
     failures = evaluation_failures(run) if final else ()
@@ -697,8 +659,8 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
         listed = final.evaluations_failed + final.evaluations_errors
         if failures:
             items = "".join(
-                f"<li><code>{_e(f.kind)} {_e(f.nodeid)}</code>"
-                + (f"<pre>{_e(chr(10).join(f.crash))}</pre>" if f.crash else "")
+                f"<li><code>{esc(f.kind)} {esc(f.nodeid)}</code>"
+                + (f"<pre>{esc(chr(10).join(f.crash))}</pre>" if f.crash else "")
                 + "</li>"
                 for f in failures
             )
@@ -719,11 +681,11 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
             f"{record.get('unit_tests_failed', 0)} failed, "
             f"{record.get('unit_tests_errors', 0)} errors."
         )
-        parts.append(f"<p>{_e(counts)}</p>")
+        parts.append(f"<p>{esc(counts)}</p>")
         if failed := dependents_failures(run):
             parts.append(
                 "<ul>"
-                + "".join(f"<li><code>FAIL {_e(line)}</code></li>" for line in failed)
+                + "".join(f"<li><code>FAIL {esc(line)}</code></li>" for line in failed)
                 + "</ul>"
             )
     else:
@@ -757,7 +719,7 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
             )
         else:
             pieces.append(
-                f'<p class="small">{_e(name)} is not in the repository at {run.base[:7]}.</p>'
+                f'<p class="small">{esc(name)} is not in the repository at {run.base[:7]}.</p>'
             )
     parts.append("<h3>Files, with line numbers</h3>" + "".join(pieces))
     parts.append(details("The categories", terms_table(vocab.CATEGORIES)))
@@ -766,7 +728,7 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
 
 def _quote_html(quote: dict[str, object]) -> str:
     label = f"{str(quote['role']).capitalize()}: {quote['file']}, line {quote['line']}"
-    return f'<p class="small"><strong>{_e(label)}</strong></p><pre>{_e(quote["text"])}</pre>'
+    return f'<p class="small"><strong>{esc(label)}</strong></p><pre>{esc(quote["text"])}</pre>'
 
 
 def _after(entry: _Entry, evidence: Evidence) -> str:
@@ -775,18 +737,18 @@ def _after(entry: _Entry, evidence: Evidence) -> str:
     assert data is not None
     total = data["evaluations_total"]
     out = [
-        f"<h3>Proposal of {_e(data['proposed_by'])}</h3>",
+        f"<h3>Proposal of {esc(data['proposed_by'])}</h3>",
         '<p class="small">babregen compared every quote with its file.</p>',
     ]
     for number, group in enumerate(data["group"], 1):  # type: ignore[arg-type]
         lead = ", proposed as dominant" if number == data["dominant_group"] else ""
         out += [
             (
-                f"<h4>Cause {number}: {_e(group['title'])} <span class=\"small\">fails "
+                f"<h4>Cause {number}: {esc(group['title'])} <span class=\"small\">fails "
                 f"{group['evaluations']} of {total} evaluations{lead}</span></h4>"
             ),
-            f"<p><strong>Expected:</strong> {_e(group['expected'])}</p>",
-            f"<p><strong>Delivered:</strong> {_e(group['delivered'])}</p>",
+            f"<p><strong>Expected:</strong> {esc(group['expected'])}</p>",
+            f"<p><strong>Delivered:</strong> {esc(group['delivered'])}</p>",
         ]
         quotes = list(group.get("quote", []))
         out += [_quote_html(q) for q in quotes if q["role"] != "records"]
@@ -796,9 +758,9 @@ def _after(entry: _Entry, evidence: Evidence) -> str:
         else:
             out.append(
                 "<p><strong>Records:</strong> no passage found. Searched for: "
-                f"{_e(group['records_searched'])}</p>"
+                f"{esc(group['records_searched'])}</p>"
             )
-        tests = "".join(f"<li><code>{_e(t)}</code></li>" for t in group["tests"])
+        tests = "".join(f"<li><code>{esc(t)}</code></li>" for t in group["tests"])
         out.append(
             details("The failing evaluations of this cause", f"<ul>{tests}</ul>")
         )
@@ -807,17 +769,17 @@ def _after(entry: _Entry, evidence: Evidence) -> str:
             "<h4>Gap report</h4>",
             (
                 '<p>Proposed answer to "does it name the dominant cause?": '
-                f"<strong>{_e(data['gap_report'])}</strong>. "
-                f"{_e(data['gap_report_comment'])}</p>"
+                f"<strong>{esc(data['gap_report'])}</strong>. "
+                f"{esc(data['gap_report_comment'])}</p>"
             ),
         ]
         out += [_quote_html(q) for q in data.get("quote", [])]  # type: ignore[union-attr]
     out += [
-        f"<p><strong>Dominant cause:</strong> {_e(data['dominant_cause'])}</p>",
+        f"<p><strong>Dominant cause:</strong> {esc(data['dominant_cause'])}</p>",
         (
-            f"<p><strong>Proposed category:</strong> {_e(data['category'])} "
-            f"(confidence of the proposer: {_e(data['confidence'])}). "
-            f"<strong>Why:</strong> {_e(data['reason'])}</p>"
+            f"<p><strong>Proposed category:</strong> {esc(data['category'])} "
+            f"(confidence of the proposer: {esc(data['confidence'])}). "
+            f"<strong>Why:</strong> {esc(data['reason'])}</p>"
         ),
     ]
     second = evidence.second
@@ -825,13 +787,13 @@ def _after(entry: _Entry, evidence: Evidence) -> str:
         out.append('<p class="small">No second agent checked this proposal.</p>')
     elif second["agrees"]:
         out.append(
-            f"<p><strong>Second agent ({_e(second['checked_by'])}):</strong> agrees. "
-            f"{_e(second['comment'])}</p>"
+            f"<p><strong>Second agent ({esc(second['checked_by'])}):</strong> agrees. "
+            f"{esc(second['comment'])}</p>"
         )
     else:
         out.append(
-            f"<p><strong>Second agent ({_e(second['checked_by'])}) disagrees</strong> and "
-            f"reads the run as {_e(second['category'])}. {_e(second['comment'])}</p>"
+            f"<p><strong>Second agent ({esc(second['checked_by'])}) disagrees</strong> and "
+            f"reads the run as {esc(second['category'])}. {esc(second['comment'])}</p>"
         )
     return "".join(out)
 
@@ -949,11 +911,11 @@ def _build(
 # --- the answers -----------------------------------------------------------------
 
 
-def _time(value: str) -> datetime | None:
-    try:
-        return datetime.strptime(value, _FORM).replace(tzinfo=UTC)
-    except ValueError:
-        return None
+def _moment(value: object) -> datetime:
+    """A time of a loaded file, which the formats guarantee to be a date of the calendar."""
+    moment = formats.parse_time(str(value))
+    assert moment is not None, value
+    return moment
 
 
 def _answer_problems(
@@ -989,8 +951,8 @@ def _answer_problems(
         )
         return problems
     now = datetime.now(UTC)
-    exported = _time(str(data["exported_at"]))
-    if exported is None or exported > now + SKEW:
+    exported = _moment(data["exported_at"])
+    if exported > now + SKEW:
         bad(lines.key("exported_at"), "exported_at is not a time in the past")
     for entry, row in zip(ctx.entries, rows, strict=True):
         at, name = lines.table("run", entry.index), entry.name
@@ -1006,10 +968,8 @@ def _answer_problems(
                 "proposal_sha256",
                 "proposal_sha256 is not the hash of the proposal file",
             )
-        times = [_time(str(row[key])) for key in ("started_at", "own_saved_at")]
-        if None in times:
-            wrong("started_at", "started_at and own_saved_at must be times")
-        elif times[0] > times[1]:  # type: ignore[operator]
+        started, saved = _moment(row["started_at"]), _moment(row["own_saved_at"])
+        if started > saved:
             wrong("own_saved_at", "own_saved_at is before started_at")
         if bool(row["own_gap_report"]) != entry.run.has_report:
             wrong(
@@ -1028,13 +988,13 @@ def _answer_problems(
                     "final_saved_at",
                     "the run has no proposal, so it has no final answer",
                 )
-            last = times[1]
+            last: datetime | None = saved
         else:
             for key in final_keys[:3]:
                 if not row[key]:
                     wrong(key, f"{key} is missing; the run has a proposal")
-            last = _time(str(row["final_saved_at"]))
-            if last is None or times[1] is None or last < times[1]:
+            last = formats.parse_time(str(row["final_saved_at"]))
+            if last is None or last < saved:
                 wrong(
                     "final_saved_at",
                     "final_saved_at must be a time not before own_saved_at",
@@ -1046,7 +1006,7 @@ def _answer_problems(
                     "final_reason",
                     "final_reason is required: the final category differs from the own one",
                 )
-        if last is not None and exported is not None and last > exported:
+        if last is not None and last > exported:
             wrong("final_saved_at", "a run was saved after exported_at")
         if row["revisions"] < 0:  # type: ignore[operator]
             wrong("revisions", "revisions is negative")
@@ -1054,10 +1014,8 @@ def _answer_problems(
 
 
 def _seconds(start: str, end: str) -> str:
-    a, b = _time(start), _time(end)
-    return (
-        "-" if a is None or b is None or not end else str(int((b - a).total_seconds()))
-    )
+    a, b = formats.parse_time(start), formats.parse_time(end)
+    return "-" if a is None or b is None else str(int((b - a).total_seconds()))
 
 
 def summary_table(data: dict[str, object], found: dict[str, Evidence]) -> str:

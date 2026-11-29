@@ -131,6 +131,21 @@ def test_start_refuses_zero_survivors_a_filled_directory_and_a_bad_place(tmp_pat
         gate.start(flow.spec, run, [flow.root / REPORT])
 
 
+def test_a_gate_directory_may_neither_lie_in_nor_hold_a_run_directory(tmp_path):
+    flow = Flow(tmp_path, survivors=2)
+    run = flow.root / "regen" / "runs" / "a-run"
+    (run / "deeper").mkdir(parents=True)
+    (run / "run.toml").write_text("x")
+    with pytest.raises(ConfigurationError, match="lies in a run directory"):
+        gate.start(flow.spec, run / "deeper" / "gate", [flow.root / REPORT])
+    holder = flow.root / "regen" / "runs" / "holder"
+    (holder / "inner").mkdir(parents=True)
+    (holder / "inner" / "run.toml").write_text("x")
+    with pytest.raises(ConfigurationError, match="holds a run.toml"):
+        gate.start(flow.spec, holder, [flow.root / REPORT])
+    assert not (run / "deeper" / "gate").exists()
+
+
 # --- assign and seal --------------------------------------------------------------------
 
 
