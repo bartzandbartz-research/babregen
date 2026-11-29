@@ -17,6 +17,7 @@ import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from babregen._tools import ConfigurationError
 from babregen.review import vocab
@@ -69,27 +70,27 @@ class Field:
     items: tuple[Field, ...] = ()
 
 
-def _t(key: str, **kw: object) -> Field:
-    return Field(key, "text", **kw)  # type: ignore[arg-type]
+def _t(key: str, **kw: Any) -> Field:
+    return Field(key, "text", **kw)
 
 
-def _i(key: str, **kw: object) -> Field:
-    return Field(key, "int", **kw)  # type: ignore[arg-type]
+def _i(key: str, **kw: Any) -> Field:
+    return Field(key, "int", **kw)
 
 
-def _b(key: str, **kw: object) -> Field:
-    return Field(key, "bool", **kw)  # type: ignore[arg-type]
+def _b(key: str, **kw: Any) -> Field:
+    return Field(key, "bool", **kw)
 
 
 def _table(key: str, items: tuple[Field, ...], required: bool = True) -> Field:
     return Field(key, "table", required, items=items)
 
 
-def _sha(key: str, **kw: object) -> Field:
+def _sha(key: str, **kw: Any) -> Field:
     return _t(key, pattern=_SHA, **kw)
 
 
-def _time(key: str, **kw: object) -> Field:
+def _time(key: str, **kw: Any) -> Field:
     return _t(key, pattern=_TIME, **kw)
 
 
