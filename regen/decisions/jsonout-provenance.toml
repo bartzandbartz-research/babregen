@@ -30,7 +30,6 @@ evidence = [
     "file:src/babregen/jsonout.py",
     "file:docs/schema.qmd",
     "file:tests/test_regen_eval_jsonout.py",
-    "commit:6f4f5e6",
 ]
 assumes = [
     "readers of the document parse it as JSON and read keys by name",

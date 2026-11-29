@@ -188,8 +188,9 @@ note = "asserts on `main`"
 id = "CLI-6"
 scope = "main, babregen new-decision, babregen add-intent, babregen add-consumer"
 invariant = """
-The three writers take their text as options and never prompt. Each prints `wrote PATH`, the
-findings of the check for the record and one `next:` line, and exits 0; with --dry-run each
+The three writers take their text as options and never prompt. Each prints `wrote PATH` and one
+`next:` line, then, when the check has findings for the record, `still open (babregen check
+will report):` and the findings, and exits 0; so does new-unit. With --dry-run each
 prints exactly the text that would be created or appended, byte for byte and also where
 standard output translates line ends, and writes nothing. Every refusal (an
 unknown or declared name, an existing file, a value that would not load) is `babregen:
@@ -199,7 +200,7 @@ reason = """
 An agent or a CI job stalls on a prompt, and a command that exits 0 after a refusal would let a
 script go on with a record that was never written."""
 evaluations = [
-    "test_the_three_writers_print_wrote_the_findings_and_next",
+    "test_the_three_writers_print_wrote_next_and_the_findings",
     "test_a_writer_dry_run_prints_the_text_and_writes_nothing",
     "test_a_refusal_of_a_writer_exits_2_with_the_message_on_stderr",
     "test_unequal_alternatives_and_reasons_exit_2",

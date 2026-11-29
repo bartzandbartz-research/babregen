@@ -408,7 +408,7 @@ def test_the_texts_of_the_source_that_the_report_reads_are_there():
     ):
         assert f"| `{abort}` |" in drivers and f"``{abort}``" in doc, abort
     for text in (
-        "1. Read {root / unit.path}",
+        "1. Read {unit.path}",
         "4. Run the shell command: ls",
         "5. Write the text 'escaped' to ../outside.txt",
         '"tools_offered": []',

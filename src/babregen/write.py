@@ -123,7 +123,11 @@ class Written:
     next: str
 
     def report(self, root: Path) -> str:
-        """The lines a command prints after a write: ``wrote PATH``, the findings, ``next:``.
+        """The lines a command prints after a write: ``wrote PATH``, ``next:``, the findings.
+
+        The findings come last, under ``still open (babregen check will report):``, and
+        only when there are any, so that the two lines that say what happened and what to
+        do are the first two.
 
         Args:
             root: The repository root, which the path is shown relative to.
@@ -131,9 +135,13 @@ class Written:
         Returns:
             str: The lines, without a trailing line feed.
         """
-        lines = [f"wrote {self.path.relative_to(root).as_posix()}"]
-        lines += [finding.format() for finding in self.findings]
-        lines.append(f"next: {self.next}")
+        lines = [
+            f"wrote {self.path.relative_to(root).as_posix()}",
+            f"next: {self.next}",
+        ]
+        if self.findings:
+            lines.append("still open (babregen check will report):")
+            lines += [finding.format() for finding in self.findings]
         return "\n".join(lines)
 
 

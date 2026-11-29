@@ -326,7 +326,7 @@ def run_writer(repo, capsys, *args):
     return code, captured.out, captured.err
 
 
-def test_the_three_writers_print_wrote_the_findings_and_next(tmp_path, capsys):
+def test_the_three_writers_print_wrote_next_and_the_findings(tmp_path, capsys):
     repo = make_sample_repo(tmp_path / "repo")
     (repo / "scripts").mkdir()
     (repo / "scripts/use_it.py").write_text("from samplepkg.core import calc\n")
@@ -353,7 +353,9 @@ def test_the_three_writers_print_wrote_the_findings_and_next(tmp_path, capsys):
     lines = out.splitlines()
     assert (code, err) == (0, "")
     assert lines[0] == "wrote regen/decisions/why-sub.toml"
-    assert "COMPACT06" in lines[1] and lines[-1].startswith("next: ")
+    assert lines[1].startswith("next: ")
+    assert lines[2] == "still open (babregen check will report):"
+    assert "COMPACT06" in lines[3] and len(lines) == 4
     code, out, _ = run_writer(
         repo,
         capsys,
@@ -380,7 +382,10 @@ def test_the_three_writers_print_wrote_the_findings_and_next(tmp_path, capsys):
         "--note",
         "runs add",
     )
-    assert code == 0 and out.splitlines()[-1] == "next: run babregen check"
+    assert code == 0 and out.splitlines() == [
+        "wrote regen/units/core.calc.toml",
+        "next: run babregen check",
+    ]  # nothing is open: no heading either
     assert main(["--root", str(repo), "check", "--strict"]) == 0
 
 

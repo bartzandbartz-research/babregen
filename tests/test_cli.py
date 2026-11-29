@@ -160,11 +160,13 @@ def test_new_unit_cli_writes_a_draft_that_fails_the_check(repo, capsys):
     assert run(repo, *new) == 0
     out = capsys.readouterr().out
     assert (repo / "regen/units/app.main.toml").is_file()
-    assert out.startswith("wrote regen/units/app.main.toml\n")
-    assert "INTENT01" in out
-    assert out.endswith(
-        "next: write the intent items and evaluations, then run babregen check\n"
+    lines = out.splitlines()
+    assert lines[0] == "wrote regen/units/app.main.toml"
+    assert lines[1] == (
+        "next: write the intent items and evaluations, then run babregen check"
     )
+    assert lines[2] == "still open (babregen check will report):"
+    assert "INTENT01" in lines[3] and len(lines) == 4
     assert run(repo, *new) == 2
     assert "already defined" in capsys.readouterr().err
     assert run(repo, "check") == 1

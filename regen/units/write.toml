@@ -224,13 +224,18 @@ decisions = ["writers-only-append"]
 id = "WRT-9"
 scope = "Written.report"
 invariant = """
-After a write a writer reports `wrote PATH` (relative to the root), the findings of the
-check for that record (check_unit for a unit record, the findings of the file for a
-decision record), and one `next:` line. The findings are those that the check reports for
-the file that now exists, not a second check."""
+After a write a writer reports `wrote PATH` (relative to the root) and one `next:` line,
+in this order, and then, only when there are findings, the line `still open (babregen
+check will report):` and the findings of the check for that record (check_unit for a unit
+record, the findings of the file for a decision record). The findings are those that the
+check reports for the file that now exists, not a second check. new-unit reports in the
+same way as the other writers."""
 reason = """
-The author should see at once what is still open, with the same words that check uses."""
-evaluations = ["test_the_report_is_wrote_then_the_findings_then_next"]
+The author should see at once what happened and what to do next, and then what is still
+open, with the same words that check uses. A finding line between `wrote` and `next:`
+reads as a failure of the write, and an `error` line after a command that exits 0 had
+no introduction."""
+evaluations = ["test_the_report_is_wrote_then_next_then_the_findings"]
 decisions = ["writers-only-append"]
 
 [[consumers]]

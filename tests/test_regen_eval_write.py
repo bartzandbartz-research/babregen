@@ -807,7 +807,7 @@ def test_a_consumer_without_a_note_has_none_and_says_so_in_next(repo):
 # --- WRT-9: the report -----------------------------------------------------------------------
 
 
-def test_the_report_is_wrote_then_the_findings_then_next(repo):
+def test_the_report_is_wrote_then_next_then_the_findings(repo):
     write(repo, "scripts/use_it.py", "from samplepkg.core import calc\n")
     spec = load_spec(repo)
     done = add_intent(spec, "core.calc", **INTENT_ARGS)
@@ -816,13 +816,16 @@ def test_the_report_is_wrote_then_the_findings_then_next(repo):
     fresh = load_spec(repo)
     expected = [f.format() for f in check_unit(fresh, fresh.units[UNIT_NAME])]
     assert lines[0] == "wrote regen/units/core.calc.toml"
-    assert lines[1:-1] == expected and expected  # DELETE01 and INTENT02 are open
-    assert lines[-1] == f"next: {done.next}"
+    assert lines[1] == f"next: {done.next}"
+    assert lines[2] == "still open (babregen check will report):"
+    assert lines[3:] == expected and expected  # DELETE01 and INTENT02 are open
     decision = new_decision(load_spec(repo), "why-sub", **DECISION_ARGS)
     lines = decision.report(repo).splitlines()
     assert lines[0] == "wrote regen/decisions/why-sub.toml"
-    assert [line.split()[1] for line in lines[1:-1]] == ["warning"]
-    assert "COMPACT06" in lines[1] and lines[-1].startswith("next: cite it")
+    assert lines[1].startswith("next: cite it")
+    assert lines[2] == "still open (babregen check will report):"
+    assert [line.split()[1] for line in lines[3:]] == ["warning"]
+    assert "COMPACT06" in lines[3]
 
 
 def test_a_new_file_has_the_permissions_of_an_ordinary_file_and_a_replaced_one_keeps_its_own(

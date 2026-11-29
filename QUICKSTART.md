@@ -87,8 +87,10 @@ babregen new-unit util --pace fast
 
 ```
 wrote regen/units/util.toml
-regen/units/util.toml:5: error INTENT01 declares no intent item (a unit without intent cannot be regenerated)
 next: write the intent items and evaluations, then run babregen check
+still open (babregen check will report):
+regen/units/util.toml:4: error INTENT01 declares no intent item (a unit without intent cannot be regenerated)
+tests/test_regen_eval_util.py:8: warning COMPACT05 acme.util: evaluation 'test_clamp_limits_the_value' is not linked to any intent item
 ```
 
 An intent item says what must stay true for any implementation, and why. A decision record
@@ -108,8 +110,9 @@ babregen check
 
 ```
 wrote regen/decisions/why-clamp.toml
-regen/decisions/why-clamp.toml:1: warning COMPACT06 no intent item references this decision
 next: cite it from an intent item (babregen add-intent UNIT --decision why-clamp) or from `decisions` of architecture.toml, then run babregen check
+still open (babregen check will report):
+regen/decisions/why-clamp.toml:1: warning COMPACT06 no intent item references this decision
 wrote regen/units/util.toml
 next: run babregen check
 regen check: 1 units, 0 errors, 0 warnings
@@ -191,8 +194,9 @@ babregen --root /tmp/babregen-demo add-consumer core.calc scripts/use_it.py --no
 
 ```
 wrote regen/units/core.calc.toml
-regen/units/core.calc.toml:21: warning COMPACT07 consumer docs/guide.qmd no longer references the unit
 next: run babregen check
+still open (babregen check will report):
+regen/units/core.calc.toml:21: warning COMPACT07 consumer docs/guide.qmd no longer references the unit
 ```
 
 The command never rewrites what is in the record, checks that the file exists and that it is not
