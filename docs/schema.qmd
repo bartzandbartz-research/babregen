@@ -405,6 +405,7 @@ prints it as text on stderr and exits with 2, also with `--format json`.
 | `context`, `compact`, `measures`, `new-unit` | success | | spec, unit or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
 | `score`, `local` | `accept/1` accepts the candidate: its evaluations pass (at least one, none failed or errored) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
+| `coding`, `gate` (every step) | the step succeeded, or `check` found no problem | content that was checked fails: a quote, a number, a hash, a chain, or a format or vocabulary error in a file that an agent wrote or that was downloaded from a page | an argument or spec error, a missing file, a step taken out of order, a target file that exists |
 
 : Exit codes. Exit 2 covers a malformed record (including invalid TOML), an unknown unit, a missing `regen/architecture.toml` and argparse errors. {#tbl-exit}
 
@@ -494,6 +495,93 @@ so it tells two mutants on one line apart. Its line numbers refer to the unparse
 to the file; `line` and `end_line` refer to the file.
 `mutate` needs a git repository with a commit, because it records the base.
 
+## The files of the two human steps {#sec-review-files}
+
+`babregen coding` and `babregen gate` (see [The two human steps](review.qmd)) read and write
+files of thirteen kinds, and the file of `babregen mutate --out` is one of them. Every file
+is TOML and starts with `format = 1`. The reader of `babregen.review.formats` refuses a file
+without `format`, another format number, a key that the table does not hold, a missing
+required key, a value of the wrong type, a word outside its vocabulary, an empty text where
+the table does not allow it and, where a table is required, a table without an entry. The
+writer writes `format` first, then the keys in the order of the table, then the arrays of
+tables, so the same data give the same bytes. A file holds no value that can be computed from
+the file.
+
+```{python}
+#| label: tbl-review-files
+#| tbl-cap: "The file kinds of the two human steps, the file each is written to and who writes it. `<hash8>` is the first eight characters of `page_sha256`."
+#| echo: false
+from IPython.display import Markdown
+
+from babregen.review.formats import FIELDS as REVIEW_FIELDS
+
+FILES = {
+    "coding": ("`coding.toml`", "`coding start`"),
+    "proposal": ("`proposals/<run>.toml`", "an agent"),
+    "proposal-check": ("`proposals/<run>.check.toml`", "a second agent, optional"),
+    "coding-answers": ("`coding-<hash8>.toml` (downloaded), `answers.toml` (taken in)", "the page; `coding intake` copies the bytes"),
+    "mutation": ("the file of `mutate --out`", "`babregen mutate`"),
+    "gate": ("`gate.toml`", "`gate start`"),
+    "gate-proposals": ("`sealed/first.toml`, `sealed/second.toml`", "the two agents; `gate seal` adds a salt"),
+    "gate-assignment": ("`sealed/assignment.toml`", "`gate assign`"),
+    "gate-shown": ("`sealed/shown.toml`", "`gate seal`"),
+    "gate-key": ("`sealed/key.toml`", "`gate seal`"),
+    "gate-seal": ("`seal.toml`", "`gate seal`"),
+    "gate-rating": ("`gate-<stage>-<hash8>.toml` (downloaded), `rating-<stage>.toml` (taken in)", "the page; `gate intake` copies the bytes"),
+    "gate-verdicts": ("`verdicts.toml`", "the last `gate intake`"),
+}
+assert set(FILES) == set(REVIEW_FIELDS), "a file kind has no row"
+rows = ["| kind | file | written by |", "|:--|:--|:--|"]
+rows += [f"| `{kind}` | {file} | {who} |" for kind, (file, who) in FILES.items()]
+Markdown("\n".join(rows))
+```
+
+The fields of every kind follow, rendered from `babregen.review.formats.FIELDS`. The column
+*values* shows the vocabulary of a word or the pattern that a text must match; *blank*
+says that the empty string is allowed. An array of tables is shown as `[[name]]` with its keys
+below it. The vocabularies are the codebook `coding/1` and the gate `gate/1`: five categories
+of a failure, three confidence levels, three answers about the gap report, three verdicts
+and three stages. The manifests record the vocabulary they were written with.
+
+```{python}
+#| echo: false
+#| output: asis
+def review_rows(fields, prefix=""):
+    rows = []
+    for field in fields:
+        values = []
+        if field.vocab:
+            values.append("one of " + ", ".join(f"`{w}`" for w in field.vocab))
+        if field.pattern:
+            values.append(f"matches `{field.pattern}`")
+        if field.oneline:
+            values.append("one line")
+        if field.blank:
+            values.append("may be blank")
+        kind = {"table": "array of tables", "texts": "list of text", "text": "text"}.get(field.type, field.type)
+        name = f"`{prefix}{field.key}`"
+        rows.append(f"| {name} | {'yes' if field.required else 'no'} | {kind} | {'; '.join(values)} |")
+        if field.items:
+            rows += review_rows(field.items, f"[[{field.key}]] ")
+    return rows
+
+
+for kind, fields in REVIEW_FIELDS.items():
+    print(f"### `{kind}`\n")
+    print("| key | required | type | values |\n|:--|:-:|:--|:--|")
+    print("\n".join(review_rows(fields)), "\n")
+```
+
+### The failing evaluations of `evaluations-<n>.txt` {#sec-failing-evaluations}
+
+The text file of an evaluation run (`evaluations-<n>.txt` in a run directory) ends with a
+block that lists what failed, because `run.toml` holds only the counts. The block opens
+with the line `babregen: failing evaluations`. After it come, in the order printed, the
+lines `FAILED <nodeid>` and `ERROR <nodeid>`, each followed by up to ten crash lines that
+are indented by four spaces. A reader takes the last such line in the file as the opening
+of the block, and a file without the line has no failures to read. The coding page shows the
+block as the failing evaluations of a run.
+
 ## Stability contract {#sec-stability}
 
 This section states the contract once (ADR 0001, decision 10). It binds from 0.0.1 and is
@@ -525,10 +613,17 @@ CHANGELOG entry and a new minor version:
 * the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`;
 * the file of `babregen mutate --out` as `format = 1` ([score.toml](#sec-score-toml)): the keys
   and their order, and the form of `diff`;
+* the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the
+  files of the two human steps as `format = 1` ([the files of the two human
+  steps](#sec-review-files)): the file kinds, their keys, types and vocabularies, and the
+  order of the keys;
+* the block of failing evaluations of `evaluations-<n>.txt`
+  ([its form](#sec-failing-evaluations));
 * the rule that a command that writes records only creates a file or appends one complete
   `[[...]]` block, and never rewrites existing text;
 * that `babregen explain` has an explanation for every check ID and `babregen example` an
   example record for each of the three record kinds.
 
-Not part of the contract: message texts, the texts of `explain` and `example`, and line
-numbers. A new key needs a release of its own, because the schema is strict.
+Not part of the contract: message texts, the texts of `explain` and `example`, line
+numbers and the look of the pages of the two human steps (their markup, style and script).
+A new key needs a release of its own, because the schema is strict.
