@@ -1,0 +1,4 @@
+run = "context-e-seed2-try1"
+agrees = true
+category = "generator error"
+comment = "I agree with generator error and with the stub printer as the dominant group: the five evaluations added to it really fail by it too (missing module docstring, wrong indentation of '...', lost class-level assignments), which gives 9 against 8 for the crash of the dependency resolver. The lead is narrow and rests on double counting, and I would have named the crash as the largest single cause, but both groups are generator errors, so the category does not depend on it. The two small groups with a share of byte-level pinning have 3 evaluations each and cannot change the category; the answer 'no' on the gap report is right."

@@ -1,0 +1,274 @@
+run = "context-e-seed3-try1"
+final_attempt = 3
+category = "generator error"
+confidence = "medium"
+dominant_group = 1
+dominant_cause = "The rebuild misreads the entries of `depends_on`: a dotted entry is split into module and name before it is tried as a module, so an entry that names a module or package raises SpecError and a true `module.name` entry raises FileNotFoundError. All seven evaluations of intent item CTX-8 stop at this point."
+reason = "Intent item CTX-8 says how an entry that names a module and an entry `module.name` are told apart, and that a dotted name whose last part is a definition must not be read as a module, so the knowledge is neither missing nor open to the rebuild's reading. Group 2 (text that CTX-2 calls pinned) has seven evaluations as well; it is coded as a generator error because CTX-2 declares the pinned text binding and the bundle carries that text, so the tie stays within one category. If the author reads group 2 as byte-level pinning instead, the order of the categories would give the tie to it; against that, group 2 is the only cause in two of its evaluations, while the cause of group 1 is the only one in all seven."
+evaluations_failed = 20
+evaluations_total = 24
+gap_report = "no"
+gap_report_comment = "The report lists ten supposed ambiguities of the records and treats CTX-8 as ambiguous in two of them, but it never says that an entry naming a module or package is misread and raises an error."
+
+[[group]]
+title = "Entries of depends_on are resolved wrongly (CTX-8)"
+category = "generator error"
+evaluations = 7
+tests = [
+    "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies",
+    "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned",
+    "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry",
+    "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place",
+    "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart",
+    "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so",
+    "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle",
+]
+expected = "An entry that names a module or package gives the stubs of that module; an entry `module.name` gives the one definition `name` of `module`."
+delivered = "Any dotted entry whose parent package exists is treated as `module.name`: the module entry `samplepkg.core.names` is searched as the name `names` in `samplepkg.core` and raises SpecError, and `samplepkg.core.rules.LIMIT` is looked up as a module file of its own and raises FileNotFoundError."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 297
+text = "E                   babregen.spec.SpecError: no module 'samplepkg.core.names' exists, or it defines no top-level 'names'"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 555
+text = "E           FileNotFoundError: module 'samplepkg.core.rules.LIMIT' does not exist"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 439
+text = "mod_path = _find_module_path(spec, possible_module)\nif mod_path:\nis_module_name_entry = True"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 486
+text = "raise FileNotFoundError(f\"module '{entry}' does not exist\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 78
+text = "`### <module>` for an entry that names a module, `### <name> (from <module>)` for an entry `module.name` that names a definition of a module"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 79
+text = "A dotted name whose last part is a definition must not be read as a module"
+
+[[group]]
+title = "Text that CTX-2 calls pinned is not reproduced: final newline, instruction paragraph"
+category = "generator error"
+evaluations = 7
+tests = [
+    "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned",
+    "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned",
+    "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none",
+    "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped",
+    "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte",
+    "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order",
+    "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section",
+]
+expected = "The contract and the bundle end with a line feed, and after its title the bundle has the paragraph that begins with 'Write `<path>` from scratch'."
+delivered = "Both functions return their lines joined without a final line feed, and the bundle goes from the title straight to the Purpose section. The newline is the only defect in two of these evaluations; four fail by group 3 as well."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1302
+text = "<built-in method endswith of str object at 0x<addr>>('- `docs/guide.qmd` (doc): teaches add\\n')"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1244
+text = "- Write `src/samplepkg/core/calc.py` from scratch."
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 972
+text = "return \"\\n\".join(lines)"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 665
+text = "lines = [f\"# Regeneration bundle: {unit.name}\", \"\"]"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 36
+text = "The bundle of the unmodified sample repository is the pinned text with the pinned SHA-256, and the stubs of the contract are rendered exactly as pinned."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 1198
+text = "SAMPLE_BUNDLE += \"\\n\""
+
+[[group]]
+title = "The stub printer breaks rules of CTX-1 and CTX-7"
+category = "generator error"
+evaluations = 5
+tests = [
+    "tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle",
+    "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle",
+    "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned",
+    "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none",
+    "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped",
+]
+expected = "The contract shows only the functions and classes named in `public`, keeps default values and the decorators of methods, prints a type alias as written, and drops a class-level chain that has a target which is not a plain name."
+delivered = "The rebuild prints every top-level function, private ones with their docstrings included, drops all default values and the decorators of methods, prints a type alias as `Alias = ...`, and keeps the name targets of `r = s.t = 4` as `r = ...`."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 53
+text = "E           AssertionError: def add(a: int, b: 'int'=len('DEFAULT-KEPT'), *, scale: float=1.0) -> int:"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 112
+text = "E         + Alias = ...\nE         + Generic = ..."
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 288
+text = "if isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef):\nflush_block()\nlines.append(_render_function_stub(node))"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 183
+text = "for i, arg in enumerate(args.args):\ns = arg.arg\nif arg.annotation:\ns += f\": {ast.unparse(arg.annotation)}\"\nparts.append(s)"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "No statement of a body, no private top-level function or class, no method with a single leading underscore"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 71
+text = "A type alias (`type X = ...`) is shown as written, because an alias is signature."
+
+[[group]]
+title = "Error messages start with the absolute path (CTX-1)"
+category = "generator error"
+evaluations = 2
+tests = [
+    "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle",
+    "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle",
+]
+expected = "The message of the SyntaxError starts with the path of the file relative to the repository root, such as `src/samplepkg/core/calc.py:1: ...`."
+delivered = "For a module that does not parse, and for a dependency that is not valid UTF-8, the message starts with the absolute path of the file."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1199
+text = "E             Expected regex: '^src/samplepkg/core/calc\\\\.py:\\\\d+: \\\\S'\nE             Actual message: \"<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed\""
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 397
+text = "raise SyntaxError(f\"{mod_path}:{e.lineno}: {e.msg}\")"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 602
+text = "raise SyntaxError(f\"{path}: not valid UTF-8\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "a SyntaxError whose one-line message names the file and the line (`src/pkg/m.py:3: invalid syntax`)"
+
+[[group]]
+title = "Layout of the section of the evaluations with more than one file"
+category = "byte-level pinning"
+evaluations = 1
+tests = [
+    "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle",
+]
+expected = "Every name of an evaluation file is followed by its own fenced block, and the blank lines at the end of a file are not copied."
+delivered = "The rebuild first lists all names and then all fenced blocks, and it copies the blank lines at the end of a file."
+records_searched = "Searched the intent items for 'fenced', 'verbatim', 'blank' and 'in the order of the record': CTX-4 says verbatim and in the order of the record, but no intent item says where the block of a file stands when there are several files, nor that blank lines at the end of a file are dropped; only the evaluation shows it."
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1367
+text = "assert \"`tests/test_regen_eval_more.py`\\n\\n```python\\nimport pytest\\n\\npytestmark = pytest.mark.regen"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 948
+text = "for eval_file in unit.evaluations:\nlines.append(f\"`{eval_file}`\")"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 959
+text = "for line in eval_content.splitlines():\nlines.append(line)\nlines.append(\"```\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 50
+text = "only the unit's evaluation files are copied into the bundle, verbatim and in the order of the record"
+
+[[group]]
+title = "The search for a unit by suffix iterates over the keys of the dictionary (CTX-5)"
+category = "generator error"
+evaluations = 1
+tests = [
+    "tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle",
+]
+expected = "A name that matches no unit, or more than one, raises SpecError."
+delivered = "The rebuild iterates over `spec.units`, a dictionary keyed by name, and reads `.name` of each key, a string, so an unknown name raises AttributeError."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1431
+text = "E           AttributeError: 'str' object has no attribute 'name'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 645
+text = "candidates = [u for u in spec.units if name == u.name or u.name.endswith(\".\" + name)]"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 57
+text = "A name that matches no unit, or more than one, yields no bundle and no contract but a SpecError."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 600
+text = "units: dict[str, Unit] = ..."

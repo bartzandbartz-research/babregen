@@ -20,7 +20,7 @@ author (clauses 6 and 12), who is the only rater and coder (clause 13).
 | Generator | (e) `qwen3.5-122b-a10b` in LM Studio, context length 131072, one concurrent prediction, `--template chatml --reasoning off`, the options of clause (7) |
 | Model manifest | SHA-256 `d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39`, computed on the run machine before the canary, equal to the value under assumes (`setup/model-manifest.txt`) |
 | Scoring environment | Python 3.14.2, pytest 9.2.0, `packages_sha256` `ad9794a18673...`, the same in all 43 `run.toml` |
-| Operated by | an agent (Claude Fable 5.2 in Claude Code); it wrote the scripts, `summary.toml`, `deviations.toml`, the coding sheets and this file |
+| Operated by | an agent (Claude Fable 5.2 in Claude Code); it wrote the scripts, `summary.toml`, `deviations.toml`, the scripts of the coding and this file |
 
 ## What is here
 
@@ -35,9 +35,10 @@ author (clauses 6 and 12), who is the only rater and coder (clause 13).
 | `runs.log` | the calls of the driver and how each cell ended | (10) |
 | `rescore.py`, `rescore/` | the reproduction: a run directory and a log per run, `summary.toml`, `rescore.log` | (11) |
 | `coding/CODEBOOK.md` | the codebook that the author codes from: the categories, the procedure and the two clarifications of the codebook of version 2, with the paths and names of this study (deviation C1) | (12) |
-| `coding/GUIDE.md` | the steps of the coding, with a link to every file of every rejected run | (12) |
-| `coding/coding-author.toml` | the coding: one block per rejected run, filled in by the author | (12) |
-| `sheets.py`, `coding/sheets/<run>.md` | one sheet per rejected run, filled from `run.toml` and the score files: the failing evaluations, the first line of each failure, the class of a reply that wrote no module; no text of a model, no proposed category or cause | (12) |
+| `coding/coding.html` | the one page on which the author codes: per rejected run the failures grouped by cause, the passages of the records and of the rebuild, the proposal of an agent with the check of a second agent, and the form; it pre-selects no answer, notes the times and writes `coding-author.toml` (deviation C2) | (12) |
+| `coding/proposals/` | `BRIEF.md` and `<run>.toml`: the proposal of one agent per run; `BRIEF-CHECK.md` and `<run>.check.toml`: the check of a second agent; `check_quotes.py` compares every quote with the file it is quoted from | (12) |
+| `coding/build_page.py`, `coding/intake.py` | build the page from the run directories and the proposals; take the file that the page wrote into `coding/coding-author.toml` and check it | (12) |
+| `coding/coding-author.toml` | the coding, written by the page from the author's answers; it is there after the coding | (12) |
 | `summarize.py`, `summary.toml` | per unit and per run what the tables below show, and per attempt the failing evaluations; copied and summed from the files above | (15) |
 | `stage.sh`, `stages.log` | the order of the stages with start, end and exit code | |
 | `deviations.toml` | deviations, the hashes of clause (16) and findings of the machine part | (14), (16) |
@@ -113,7 +114,7 @@ commit of the run and in the venv of the runs, reproduced every verdict (9 accep
 counts and exit code (`rescore/summary.toml`).
 
 The failing evaluations of every attempt are in `summary.toml` (`[[run.attempt]]`, keys
-`failing` and `error`), on the sheets and in full in `evaluations-<n>.txt` of the run.
+`failing` and `error`), in full in `evaluations-<n>.txt` of the run.
 
 ## `babregen check`
 

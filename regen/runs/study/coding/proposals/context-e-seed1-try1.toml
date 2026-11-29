@@ -1,0 +1,271 @@
+run = "context-e-seed1-try1"
+final_attempt = 3
+category = "generator error"
+confidence = "high"
+dominant_group = 1
+dominant_cause = "The rebuild assembles the stubs of functions and classes from strings instead of rendering them from the syntax tree: defaults land on the wrong parameters, the bare `*` and the decorators are lost, a full stop is appended to every docstring and class members are not indented. Every evaluation that compares a stub of a function or class fails by this, 11 of the 19."
+reason = "Intent item CTX-1 says what a stub carries and that it is rendered from the syntax tree, and the candidate does not do it; nothing is missing from the records and no second reading is open, so it is a generator error. The second largest group, the dotted depends_on entries that are misread (7 evaluations, the first failure of each of them), is a generator error as well, so the order of the two does not change the category. Counted by the first failure alone, the dependency group would be the largest with 7 against 5; with evaluations listed under every cause that fails them, the stub group has 11."
+evaluations_failed = 19
+evaluations_total = 24
+gap_report = "no"
+gap_report_comment = "The report lists ten supposed ambiguities of the bundle (grouping order of the import line, wording of error messages, empty pace and others) and names neither the wrong stubs nor the misread module entries."
+
+[[group]]
+title = "Stubs of functions and classes are assembled by hand and come out wrong"
+category = "generator error"
+evaluations = 11
+tests = [
+  "tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle",
+  "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle",
+  "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned",
+  "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract",
+  "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped",
+  "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned",
+  "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies",
+  "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned",
+  "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry",
+  "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte",
+  "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section",
+]
+expected = "A public function or class is shown with its decorators, its signature as the syntax tree prints it (defaults on their own parameters, the bare `*` kept, default expressions kept), its docstring unchanged and `...`; the members of a class, dunder methods included, are indented inside the class."
+delivered = "Defaults are attached to the wrong parameters, the bare `*` and all decorators are lost, a default that is not a literal becomes `...`, a full stop is appended to every docstring, dunder methods are left out, and class members are printed without indentation. The first five evaluations stop at this; the other six stop earlier at another cause and would fail here too, because the stubs they compare have a docstring or a default that is a name."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1231
+text = "tests/test_regen_eval_context.py:284: AssertionError: def add(a: int, b: int=0, *, scale: float=1.0) -> int:"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1232
+text = "def add(a: int=0, b: int, scale: float=1.0) -> int:"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 213
+text = "if i < len(params):\n                base = params[i]"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 248
+text = "docstring = f'    \"\"\"{node.body[0].value.value}.\"\"\"\\n'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 278
+text = 'body_items.append(stub + "\n")'
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "for every top-level function and class named in `public`, its decorators, signature and docstring, rendered from the syntax tree; a public class keeps its docstring, its class-level assignments to plain names and its public and dunder methods."
+
+[[group]]
+title = "A depends_on entry that names a module is read as module.name"
+category = "generator error"
+evaluations = 7
+tests = [
+  "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies",
+  "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned",
+  "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry",
+  "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place",
+  "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart",
+  "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so",
+  "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle",
+]
+expected = "An entry such as samplepkg.core.rules, which is a module of the source tree, gets the subsection `### samplepkg.core.rules` with the stubs of the module's public names; only an entry whose last part is a definition of a module is treated as module.name."
+delivered = "Every entry that contains a dot is split at the last dot; the rebuild then searches the package's __init__.py for a top-level name 'rules' (or 'bare', 'names'), finds none and raises SpecError, so no bundle and no list of stubs is produced. All seven evaluations stop at this error."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1282
+text = "src/babregen/context.py:483: babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, or it defines no top-level 'rules'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 403
+text = 'parts = entry.rsplit(".", 1)'
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 78
+text = "`### <module>` for an entry that names a module, `### <name> (from <module>)` for an entry `module.name` that names a definition of a module."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 78
+text = "for `module.name` where `module` is a module or package of the source tree, the one top-level def, class or assignment `name`"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 79
+text = "modules and names are named apart, so that the import a rebuild writes is the one the line shows."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 14
+text = "- this unit may import: from babregen.scan: is_literal, public_names; babregen.spec"
+
+[[group]]
+title = "SyntaxError message starts with the absolute path of the module"
+category = "generator error"
+evaluations = 3
+tests = [
+  "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle",
+  "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle",
+  "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle",
+]
+expected = "A module that does not parse or is not valid UTF-8, the unit's own or a dependency, raises a SyntaxError whose one-line message starts with the path of the file relative to the repository root (`src/samplepkg/core/calc.py:1: ...`)."
+delivered = "The rebuild raises the SyntaxError with the right wording but puts the absolute path in front, so the message starts with the temporary directory. The third evaluation stops earlier at the misread entry and would fail here too, because the message for a dependency is built the same way."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1297
+text = "Expected regex: '^src/samplepkg/core/calc\\\\.py:\\\\d+: \\\\S'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 568
+text = 'raise SyntaxError(f"{full_path}:{e.lineno}: {e.msg}") from e'
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 443
+text = 'raise SyntaxError(f"{full_path}:{e.lineno}: {e.msg}") from e'
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "A module that does not parse yields no bundle but a SyntaxError whose one-line message names the file and the line (`src/pkg/m.py:3: invalid syntax`)"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 2072
+text = 'SyntaxError, match=r"^src/samplepkg/core/calc\.py:\d+: \S"'
+
+[[group]]
+title = "Public names bound by assignment: block layout and repeated bindings"
+category = "generator error"
+evaluations = 2
+tests = [
+  "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned",
+  "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none",
+]
+expected = "Assignments that follow each other form one block without blank lines between them, set off from defs and classes by two blank lines; a name bound more than once is shown once as `NAME = ...`, a generic type alias is shown as written, a chain shows its public targets on one line and a later assignment of a def's name has no stub."
+delivered = "A blank line separates the assignments and the two blank lines before the first block are missing; a name is shown with the value of its first binding and later bindings are only skipped, the type parameters of an alias are dropped, a chain is split into one line per target and the reassigned def gets an extra `f = ...`."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1261
+text = "tests/test_regen_eval_context.py:581: AssertionError: assert 'type Alias =...\\n\\nf = ...\\n' == 'type Alias =...):\\n    ...\\n'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 312
+text = "if t in seen_public:\n                continue"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 71
+text = "assignments that follow each other form one block, and a def or class is set off by two blank lines."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 71
+text = "is shown once, at its first binding, as `NAME = ...`: the value is not one literal, and no annotation is kept"
+
+[[group]]
+title = "The instruction paragraph under the title is missing"
+category = "byte-level pinning"
+evaluations = 2
+tests = [
+  "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte",
+  "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section",
+]
+expected = "Between the title and the Purpose section the pinned text has one paragraph that tells the generator to write the unit's file from scratch. No intent item states it: the order of sections in CTX-3 goes from the title straight to Purpose, and the paragraph is known only from the pinned text in the copied evaluation file and from the second paragraph of the bundle itself."
+delivered = "The rebuild writes the title and goes straight on to `## Purpose`. Both evaluations would also fail by the stubs (group 1), and the rebuild names the layer `samplepkg.core` where the pinned text has `core`."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1309
+text = "- Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`."
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 613
+text = "lines.append(f\"# Regeneration bundle: {unit.name}\")\n    lines.append(\"\")\n\n    # Purpose section\n    lines.append(\"## Purpose\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 43
+text = "The sections come in this order: the title, Purpose, Architecture, Intent, Provenance"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 1127
+text = '"Write `src/samplepkg/core/calc.py` from scratch. You do not get the "'
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 3
+text = "Write `src/babregen/context.py` from scratch. You do not get the current implementation."
+
+[[group]]
+title = "Provenance prints an extra line `- review after:`"
+category = "generator error"
+evaluations = 1
+tests = [
+  "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order",
+]
+expected = "A decision in the Provenance section is shown with status, driver, decision, rejected alternatives, evidence and assumptions and nothing else; the next decision follows the last `- assumes:` line after one blank line."
+delivered = "For a decision that has a review date the rebuild appends a line `- review after: <date>` after the assumptions, so the pinned block of the decision is not found in the bundle."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 1315
+text = "tests/test_regen_eval_context.py:1080: AssertionError: assert '### a-rule: A rule\\n\\n- status: active, date 2026-02-01, approved by tester\\n- driver: d\\n- decision: x\\n- rejected: ...g/core/calc.py\\n- evidence: url:https://example.org\\n- as"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 731
+text = "if decision.review_after:\n                    lines.append(f\"- review after: {decision.review_after}\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 43
+text = "Provenance lists every decision cited by an intent item once, sorted by id, with status, driver, decision, rejected alternatives, evidence and assumptions in that order"

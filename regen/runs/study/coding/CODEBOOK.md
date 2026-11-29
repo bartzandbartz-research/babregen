@@ -2,7 +2,7 @@
 
 The five categories, the procedure and the two clarifications are those of the codebook of
 version 2 of the working paper, word for word. Paths and names are those of this study;
-`deviations.toml` (C1) lists the change. `GUIDE.md` in this directory leads through the coding.
+`deviations.toml` (C1) lists the change. The author codes on the page `coding.html` in this directory.
 
 Object: every run of the study that was not accepted. One run is one directory
 `regen/runs/study/<name>/` of the babregen checkout at v0.1.0 with `run.toml`, `bundle.md`

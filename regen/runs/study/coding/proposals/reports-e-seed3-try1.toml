@@ -1,0 +1,50 @@
+run = "reports-e-seed3-try1"
+final_attempt = 3
+category = "generator error"
+confidence = "high"
+dominant_group = 1
+dominant_cause = "The rebuild does not sort the rows of the blast-radius table by reference: it lists the declared consumers in the order of the record and sorts only the undeclared importers behind them. The row of src/samplepkg/app/main.py therefore stands first instead of after the docs/ and scripts/ rows."
+reason = "Intent item RPT-1 of the bundle says without qualification that the rows of the blast radius are sorted by reference, and the evaluation file printed in the bundle shows the resulting order with a declared row after an undeclared one. The records therefore state what the evaluations demand, so this is not missing knowledge, and the sentence has no restriction to undeclared rows that would allow the rebuild's reading as ambiguous knowledge. All four failing evaluations differ from the expected text only in the position of one table row, so no other cause is involved."
+evaluations_failed = 4
+evaluations_total = 16
+gap_report = "partly"
+gap_report_comment = "The report names the sort order of the blast radius as its first item and states the choice the rebuild made, but presents it as an ambiguity of the bundle and wrongly claims that the choice matches the expected reports."
+
+[[quote]]
+role = "gap report"
+file = "report.md"
+line = 5
+text = "*   **Module's Choice:** The module interprets \"sorted by reference\" as applying only to the *undeclared* importers. It preserves the original order of `declared_consumers` and appends the *undeclared* importers sorted by their path. This matches the structure seen in the golden file tests (e.g., `docs/guide.qmd` appearing before `scripts/use_it.py` in the undeclared list, while declared consumers like `src/samplepkg/app/main.py` remain at the top)."
+
+[[group]]
+title = "Blast-radius rows not sorted by reference"
+category = "generator error"
+evaluations = 4
+tests = ["tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number", "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block"]
+expected = "All rows of the blast-radius table, declared or not, appear in ascending order of their reference, so docs/guide.qmd comes first and src/samplepkg/app/main.py comes after scripts/use_it.py or an external downstream reference."
+delivered = "The rebuild keeps the declared consumers in the order in which the unit record lists them and appends the undeclared importers, sorted among themselves. The declared row of src/samplepkg/app/main.py is therefore printed before docs/guide.qmd."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 15
+text = "E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |\nE           | `docs/guide.qmd` | doc | yes | teaches add |\nE         - | `src/samplepkg/app/main.py` | code | yes | sums values with add |"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "- invariant: The Markdown of the report has a fixed layout: the heading `# Deletion test: <unit>`, the line ``File `<path>`, pace <pace>.`` (`none declared` without a pace), the sections `## Blast radius` (a table with the columns consumer, kind, declared and note) and `## Knowledge outside the implementation` (a table with the columns intent, evaluations and decisions), an optional `## Gaps` section and the verdict line. Rows of the blast radius are sorted by reference. The text has no trailing newline and is identical for identical input."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 602
+text = "HEAD.format(pace=\"fast\")\n        + CALL_ROWS\n        + \"| `scripts/use_it.py` | code | NO |  |\\n\"\n        + MAIN_ROW\n        + EVAL_ROW"
+
+[[group.quote]]
+role = "rebuild"
+file = "reports-3.py"
+line = 155
+text = "declared_deps = [(ref, kind, True, note) for ref, kind, declared, note in all_dependents if declared]\n    non_declared_deps = [(ref, kind, False, note) for ref, kind, declared, note in all_dependents if not declared]\n    non_declared_deps.sort(key=lambda x: x[0])\n\n    # Rebuild all_dependents with declared first, then sorted non-declared\n    final_dependents = declared_deps + non_declared_deps"

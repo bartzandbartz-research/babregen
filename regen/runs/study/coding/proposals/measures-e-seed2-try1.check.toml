@@ -1,0 +1,4 @@
+run = "measures-e-seed2-try1"
+agrees = true
+category = "generator error"
+comment = "I agree with the category and the dominant cause: the bundle states the row order slow, medium, fast as an invariant, and the rebuild sorts by the pace word instead of its rank, which fails both evaluations. The numbers, the quotes and the answer 'no' on the gap report hold. I read the run no differently at any point; the only slip is that records_searched is left empty, which does no harm because a records quote was found."

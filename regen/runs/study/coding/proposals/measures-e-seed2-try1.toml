@@ -1,0 +1,47 @@
+run = "measures-e-seed2-try1"
+final_attempt = 2
+category = "generator error"
+confidence = "high"
+dominant_group = 1
+dominant_cause = "The sort key of the rows uses the pace word itself instead of its rank in the order slow, medium, fast, so the rows are sorted alphabetically by pace and fast units come before slow ones."
+reason = "The bundle states the order of the rows as an invariant (slow, medium, fast, then units without a valid pace, by name within a pace), and the rebuild even builds the rank table for exactly this order but never looks the pace up in it. The records are therefore neither silent nor open to the rebuild's reading, which rules out missing and ambiguous knowledge. Both failing evaluations compare only the order of unit names, not any text that the intent leaves unstated, so it is not byte-level pinning. The driver and the scoring ran normally."
+evaluations_failed = 2
+evaluations_total = 18
+gap_report = "no"
+gap_report_comment = "The report discusses the ordering only to assert that units are sorted by pace rank and name, and does not notice that the rank is never applied."
+
+[[group]]
+title = "Rows sorted alphabetically by pace word instead of slow, medium, fast"
+category = "generator error"
+evaluations = 2
+tests = [
+    "tests/test_regen_eval_measures.py::test_rows_run_slow_then_medium_then_fast_and_by_name",
+    "tests/test_regen_eval_measures.py::test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums",
+]
+expected = "The list of measures and the table list slow units first, then medium, then fast, and by name within a pace; with a slow unit added to the sample repository, that unit must come before the fast sample unit."
+delivered = "The sort key returns the pace string (\"slow\", \"medium\", \"fast\") rather than its number in the rank table, so the rows come out in alphabetical order of the pace word: the fast sample unit first, the slow units last."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 20
+text = "E         At index 0 diff: 'samplepkg.core.calc' != 'samplepkg.core.alpha'"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 39
+text = "E         At index 0 diff: '| samplepkg.core.calc' != '| samplepkg.core.zeta'"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 43
+text = "- invariant: There is one row per unit, ordered slow, medium, fast, then units without a valid pace, and by name within a pace."
+
+[[group.quote]]
+role = "rebuild"
+file = "measures-2.py"
+line = 213
+text = "pace_order = {\"slow\": 0, \"medium\": 1, \"fast\": 2}\n    pace_val = measure.pace if measure.pace in pace_order else 3\n    return (pace_val, measure.unit)"

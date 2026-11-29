@@ -1,0 +1,4 @@
+run = "context-e-seed1-again-try1"
+agrees = true
+category = "generator error"
+comment = "I agree with the category and with the dominant cause: grouped by intent item, CTX-8 is the largest group with 7 of 21 failures (six from the overwritten unit name, one from the crash in ast.unparse), the group numbers add up, and the quotes I checked hold. The only point I would add is that the crash on hand-built nodes is the most frequent single defect (8 evaluations across CTX-1, CTX-7 and CTX-8), which the dominant cause mentions only in passing. The three evaluations coded as byte-level pinning are rightly coded so, and neither they nor the near tie of CTX-8 with CTX-1 (7 against 6, both generator errors) can change the category."

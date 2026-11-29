@@ -1,0 +1,4 @@
+run = "context-e-seed1-try1"
+agrees = true
+category = "generator error"
+comment = "I agree with the category and, under the new counting rule, with the hand-assembled stubs as the dominant cause: the six evaluations added to that group do compare a stub with a docstring or a default that is a name, so they would fail by it once their first failure were removed. Note that this is inferred from the tests and the rebuild, not seen in the score file; by the observed first failure the misread depends_on entries lead with 7 against 5. Both groups are generator errors, and the one group now coded as byte-level pinning (the instruction paragraph, 2 evaluations) is too small to change the category."

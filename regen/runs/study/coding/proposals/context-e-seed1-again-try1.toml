@@ -1,0 +1,272 @@
+run = "context-e-seed1-again-try1"
+final_attempt = 2
+category = "generator error"
+confidence = "high"
+dominant_group = 1
+dominant_cause = "No bundle of a unit with dependencies is built (intent item CTX-8): while it writes the line of allowed imports, the rebuild overwrites the variable that holds the unit name with the last part of a dependency entry, and the later lookup of that name as a unit raises KeyError. The one evaluation that calls dependency_stubs directly stops in ast.unparse on a hand-built node."
+reason = "No single cause has a majority, so the defects are grouped by the intent item they violate; CTX-8 is the largest group with 7 of 21, ahead of CTX-1 with 6. CTX-8 states the section of the dependencies and the line of imports in full; the rebuild does not reach a rendering but stops in programming errors of its own, so nothing is missing or open to a second reading. The groups of CTX-1, CTX-7, CTX-4 and CTX-5 are generator errors too; only three evaluations fail on text that no intent item states. The driver and the judge worked: all 24 evaluations were collected and run."
+evaluations_failed = 21
+evaluations_total = 24
+gap_report = "no"
+gap_report_comment = "The report lists readings of intent items that it calls ambiguous and mentions neither the overwritten unit name nor the crash in ast.unparse; its item 8 concerns only a name that is not a key of the units."
+
+[[group]]
+title = "CTX-8: no bundle for a unit with dependencies"
+category = "generator error"
+evaluations = 7
+tests = [
+  "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies",
+  "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned",
+  "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place",
+  "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart",
+  "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so",
+  "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle",
+  "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry",
+]
+expected = "A unit with entries in depends_on gets a bundle with the line of allowed imports and a section with the stubs of every entry; dependency_stubs returns the stubs of one entry, for example `LIMIT = 3`."
+delivered = "In six evaluations the rebuild assigns the last part of a dotted entry to the variable that holds the unit name and then looks up `LIMIT`, `rules`, `bare` or `names` as a unit, which raises KeyError. In the seventh, dependency_stubs passes a hand-built assignment node without a line number to ast.unparse, which raises AttributeError."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1144
+text = "src/babregen/context.py:356: KeyError: 'LIMIT'"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1148
+text = "/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 816
+text = "mod, name = dep.rsplit(\".\", 1)"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 906
+text = "public_contract_str = public_contract(spec, name)"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 540
+text = "stubs.append((ast.unparse(ast.Assign(targets=[t], value=node.value)), True))"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 78
+text = "When the unit has a `depends_on` entry, the bundle has the section `## Contracts of dependencies` after the public contract, with one subsection for every entry, in the order of the record, and a fenced block of stubs in it"
+
+[[group]]
+title = "CTX-1: class stubs crash, and the messages for an unreadable module are wrong"
+category = "generator error"
+evaluations = 6
+tests = [
+  "tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle",
+  "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle",
+  "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned",
+  "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped",
+  "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle",
+  "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle",
+]
+expected = "A public class is rendered with its class-level assignments, each with `...` as value. A module that does not parse or is not UTF-8 gives a SyntaxError whose one-line message starts with the path of the file as the record names it."
+delivered = "For a class-level assignment the rebuild builds a new node without a line number or without the field simple and passes it to ast.unparse, which raises AttributeError (four evaluations). The message for a module that does not parse starts with the absolute path, and the UnicodeDecodeError of a file that is not UTF-8 is not caught (two evaluations)."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1130
+text = "/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:271: AttributeError: 'AnnAssign' object has no attribute 'simple'"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1160
+text = "Actual message: \"<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed\""
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 156
+text = "new_body.append(ast.AnnAssign(target=item.target, annotation=item.annotation, value=ast.Constant(...)))"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 371
+text = "raise SyntaxError(f\"{source_path}:{line}: {e.msg}\") from e"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "A class-level assignment keeps its targets and its annotation, and its value is `...`, whatever the value is"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "A module that does not parse yields no bundle but a SyntaxError whose one-line message names the file and the line (`src/pkg/m.py:3: invalid syntax`)"
+
+[[group]]
+title = "CTX-7: the contract of public assigned names crashes"
+category = "generator error"
+evaluations = 3
+tests = [
+  "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract",
+  "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned",
+  "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none",
+]
+expected = "A public name bound by a top-level assignment is in the contract as `NAME = <literal>` or `NAME = ...`, once, at its first binding."
+delivered = "The rebuild builds new assignment nodes without a line number, for a public name that is bound twice and for the class-level values of the public class beside the names, and ast.unparse raises AttributeError; no contract is returned."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1136
+text = "/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1140
+text = "/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 424
+text = "new_node = ast.Assign(targets=[target], value=ast.Constant(...))"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 150
+text = "new_body.append(ast.Assign(targets=[target], value=ast.Constant(...)))"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 71
+text = "Its stub is `NAME = <value>` when `ast.literal_eval` accepts the value, the value printed as the syntax tree gives it, and `NAME = ...` otherwise"
+
+[[group]]
+title = "Text that only the evaluation source pins: paragraph under the title, layout of the evaluation section"
+category = "byte-level pinning"
+evaluations = 3
+tests = [
+  "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte",
+  "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section",
+  "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle",
+]
+expected = "The bundle has under its title a paragraph that tells the generator to write the module from scratch, and each evaluation file appears as its path, an empty line and a fenced block with its text, one file after the other."
+delivered = "The rebuild goes from the title straight to the section Purpose, and it first lists the paths of all evaluation files and then all fenced blocks."
+records_searched = "Searched the intent items for the paragraph (`from scratch`, `Write`) and for the layout of the evaluation section (`fenced`, `empty line`, path before the block): no intent item states either; CTX-3 names the title and then Purpose, CTX-4 says only verbatim and in record order, CTX-2 refers to the pinned text without stating it. The text stands only in the evaluation source that the bundle carries."
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1169
+text = "- Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep e"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1186
+text = "tests/test_regen_eval_context.py:1146: assert \"`tests/test_regen_eval_more.py`\\n\\n```python\\nimport pytest\\n\\n"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 765
+text = "# Title\nlines.append(f\"# Regeneration bundle: {unit.name}\")\nlines.append(\"\")\n\n# Purpose\nlines.append(\"## Purpose\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 43
+text = "The sections come in this order: the title, Purpose, Architecture, Intent, Provenance, Public contract, Contracts of dependencies, Durable evaluations, Consumers."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 50
+text = "only the unit's evaluation files are copied into the bundle, verbatim and in the order of the record"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 1127
+text = "\"Write `src/samplepkg/core/calc.py` from scratch. You do not get the \""
+
+[[group]]
+title = "CTX-4: the message for a missing evaluation file does not name the unit"
+category = "generator error"
+evaluations = 1
+tests = [
+  "tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle",
+]
+expected = "A missing evaluation file gives a FileNotFoundError of one line that names the unit and the path of the file."
+delivered = "The message of the rebuild names the path only."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1188
+text = "tests/test_regen_eval_context.py:1159: AssertionError: assert ('samplepkg.core.calc' in 'Evaluation file not found: tests/test_regen_eval_calc.py')"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 971
+text = "raise FileNotFoundError(f\"Evaluation file not found: {eval_path}\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 50
+text = "An evaluation file that does not exist yields no bundle but a FileNotFoundError of one line that names the unit and the path of the file relative to the repository root."
+
+[[group]]
+title = "CTX-5: an unknown or ambiguous unit name raises KeyError"
+category = "generator error"
+evaluations = 1
+tests = [
+  "tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle",
+]
+expected = "A name that matches no unit, or more than one, gives a SpecError; the records show the function resolve_unit of a dependency, which does this."
+delivered = "The rebuild looks the name up directly in the table of units and lets the KeyError pass."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-2.txt"
+line = 1190
+text = "src/babregen/context.py:761: KeyError: 'nope'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-2.py"
+line = 761
+text = "unit = spec.units[name]"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 57
+text = "- invariant: A name that matches no unit, or more than one, yields no bundle and no contract but a SpecError."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 1050
+text = "def resolve_unit(spec: RegenSpec, name: str) -> Unit:\n\"\"\"Find a unit by its dotted name or by a unique suffix of it."

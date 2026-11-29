@@ -1,0 +1,4 @@
+run = "reports-e-seed3-try1"
+agrees = true
+category = "generator error"
+comment = "I agree with the category and the dominant cause: all four failures come from the blast-radius rows not being sorted by reference, which intent item RPT-1 of the bundle states without restriction. The numbers and quotes hold, and 'partly' for the gap report is right. I read nothing differently; the report also attributes the sorting sentence to RPT-2 instead of RPT-1, which the proposal does not mention."

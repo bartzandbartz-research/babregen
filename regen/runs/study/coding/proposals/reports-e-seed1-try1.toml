@@ -1,0 +1,92 @@
+run = "reports-e-seed1-try1"
+final_attempt = 3
+category = "generator error"
+confidence = "high"
+dominant_group = 1
+dominant_cause = "The rebuild lists the evaluation file of the unit in the blast radius with declared `no`, while the records exempt the evaluations of the unit from the undeclared marking and show the row with declared `yes`."
+reason = "Intent item RPT-2 of the bundle exempts an evaluation of the unit from the marking of undeclared importers, and the evaluation text contained in the bundle shows the row with `yes`, so the knowledge is neither missing nor open to the rebuild's reading. It is not byte-level pinning, because the intent item states the rule. The second cause (lower-case `no` instead of `NO`) is stated in the same intent item and is a generator error as well, so the category does not depend on which group is dominant."
+evaluations_failed = 5
+evaluations_total = 16
+gap_report = "no"
+gap_report_comment = "The report mentions that undeclared importers get declared `no` only as a choice it considers consistent with the evaluations, and names neither the wrong row of the evaluation file nor the wrong case as a defect."
+
+[[group]]
+title = "Evaluation file of the unit shown as not declared"
+category = "generator error"
+evaluations = 4
+tests = [
+  "tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report",
+  "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report",
+  "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number",
+  "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block",
+]
+expected = "The evaluation file of the unit, which imports the unit without being a listed consumer, appears in the blast radius with declared `yes` and the note `evaluation`."
+delivered = "The rebuild recognises the evaluation file and gives it the note `evaluation`, but passes it through the same call as every undeclared importer, so its declared column reads `no`. Two of the four evaluations compare the whole report and fail by the second cause as well; their score shows only the first difference."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 13
+text = "E         -  | test | yes | evaluation |\nE         ?           ^^^\nE         +  | test | no | evaluation |"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 36
+text = "and with declared `NO`, unless it is an evaluation or a unit test of the unit. The evaluations of the unit carry the note `evaluation`."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 500
+text = "EVAL_ROW = \"| `tests/test_regen_eval_calc.py` | test | yes | evaluation |\\n\""
+
+[[group.quote]]
+role = "rebuild"
+file = "reports-3.py"
+line = 150
+text = "if is_eval_or_unit_test:\n                # These are not gaps, they are expected dependents\n                kind = \"test\"\n                note = \"evaluation\" if imp_path in unit.evaluations else \"unit test\""
+
+[[group.quote]]
+role = "rebuild"
+file = "reports-3.py"
+line = 166
+text = "add_row(imp_path, kind, \"no\", note)"
+
+[[group]]
+title = "Undeclared importer marked `no` instead of `NO`"
+category = "generator error"
+evaluations = 3
+tests = [
+  "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report",
+  "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number",
+  "tests/test_regen_eval_reports.py::test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no",
+]
+expected = "A file that imports the unit without being a declared consumer appears in the blast radius table with the declared column set to upper-case `NO`."
+delivered = "The rebuild writes lower-case `no` in that column for every undeclared importer. Only the evaluation with the undeclared test file fails by this cause alone; the other two also fail by the first cause."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 84
+text = "E         -  | code | NO |  |\nE         ?           ^^\nE         +  | code | no |  |"
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 102
+text = ">       assert \"| `tests/test_uses_calc.py` | test | NO |  |\\n\" in result.markdown"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 36
+text = "An undeclared importer is listed with kind `test` below `tests/` and `code` elsewhere and with declared `NO`"
+
+[[group.quote]]
+role = "rebuild"
+file = "reports-3.py"
+line = 166
+text = "add_row(imp_path, kind, \"no\", note)"

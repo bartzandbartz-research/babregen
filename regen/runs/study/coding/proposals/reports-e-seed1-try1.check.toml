@@ -1,0 +1,4 @@
+run = "reports-e-seed1-try1"
+agrees = true
+category = "generator error"
+comment = "I agree with the category and with the dominant cause: the evaluation file of the unit shown as not declared keeps four of the five failed evaluations from passing, the lower-case `no` three, and the revised groups, numbers and quotes hold against the files. The one point a reader might weigh differently is that the intent item only exempts the evaluations from `NO`, while the word `yes` for that row appears solely in the evaluation text of the bundle; I still read this as generator error, because the rebuild gives the evaluation file the very marking the item excludes. Both groups are generator errors, so no grouping or tie could change the category, and the answer \"no\" on the gap report is right."

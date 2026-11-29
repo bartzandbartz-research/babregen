@@ -1,0 +1,255 @@
+run = "context-e-seed2-try1"
+final_attempt = 3
+category = "generator error"
+confidence = "high"
+dominant_group = 1
+dominant_cause = "The stub printer of the rebuild does not render what intent item CTX-1 states: it loses the module docstring, prints decorators without '@', drops the bare '*', indents '...' wrongly and drops the class-level assignments, so every evaluation that compares a contract or a whole bundle fails. Almost as large is a second defect of the same kind: the dependency resolver joins two strings with the path operator and raises a TypeError."
+reason = "No single cause has a majority of the 19 failures, so the defects are grouped by the intent item they violate, and an evaluation whose compared output shows two defects is listed under both: CTX-1 has 9, CTX-8 has 8, the others 3 each. CTX-1 states each lost element in words and the pinned contracts in the records show the bytes, and for CTX-8 the records type source_dir as str and offer the helper module_path, so the records say it and the rebuild does not do it. Neither missing nor ambiguous knowledge fits, because no reading of the records leads to these outputs or to the crash. The two largest groups have the same category, so the category does not depend on which of them is counted as dominant."
+evaluations_failed = 19
+evaluations_total = 24
+gap_report = "no"
+gap_report_comment = "The report lists ten supposed ambiguities of the records and names neither the defects of the stub printer nor the TypeError of the dependency resolver, nor that any evaluation fails."
+
+[[group]]
+title = "Stub printer loses the module docstring, the @ of decorators, the bare *, the indentation and class-level assignments (CTX-1)"
+category = "generator error"
+evaluations = 9
+tests = [
+  "tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle",
+  "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle",
+  "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned",
+  "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped",
+  "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract",
+  "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned",
+  "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none",
+  "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte",
+  "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section",
+]
+expected = "The contract starts with the module docstring; a stub keeps its decorators as '@name', the bare '*' before keyword-only parameters, its docstring and '...' at the indentation of the body, and a public class keeps its class-level assignments to plain names with '...' as value."
+delivered = "The module docstring is collected in a first pass whose result is thrown away; the second pass, which is returned, never adds it. Decorators come without '@', keyword-only parameters without '*', '...' is indented by eight blanks, and class-level assignments are filtered by the public names of the unit, so all of them vanish. The last five evaluations listed fail by another group too; their compared output shows these defects as well."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 29
+text = "E           AssertionError: \"\"\"Calculator."
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 154
+text = "E       AssertionError: assert 'type Alias =...\\n        ...' == 'type Alias =...):\\n    ...\\n'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 372
+text = "# Re-do: collect items in a list, then join.\nitems = []"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 192
+text = "for deco in func.decorator_list:\ndecos.append(ast.unparse(deco))"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "the bundle carries the module docstring and, for every top-level function and class named in `public`, its decorators, signature and docstring"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 29
+text = "A class-level assignment keeps its targets and its annotation, and its value is `...`, whatever the value is"
+
+[[group]]
+title = "Dependency resolver crashes on a str / str path join (CTX-8)"
+category = "generator error"
+evaluations = 8
+tests = [
+  "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies",
+  "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned",
+  "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry",
+  "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place",
+  "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart",
+  "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so",
+  "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle",
+  "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle",
+]
+expected = "For a unit with depends_on entries, dependency_stubs returns the stubs of one entry and build_context writes the section 'Contracts of dependencies' and the line of allowed imports; a dependency that is not valid UTF-8 gives a SyntaxError."
+delivered = "dependency_stubs builds the path of the module as source_dir / pkg / ..., where both operands are plain strings, and raises TypeError on every call. No bundle and no list of stubs is produced, so no other defect can show in these evaluations."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 694
+text = "src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 478
+text = "pkg_path = source_dir / pkg / \"/\".join(parts) / \"__init__.py\""
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 78
+text = "with one subsection for every entry, in the order of the record, and a fenced block of stubs in it"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 563
+text = "package: str\nsource_dir: str"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 898
+text = "def module_path(root: Path, source_dir: str, package: str, name: str) -> str:"
+
+[[group]]
+title = "Public names bound by assignment are missing or misrendered (CTX-7)"
+category = "generator error"
+evaluations = 3
+tests = [
+  "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract",
+  "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned",
+  "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none",
+]
+expected = "A public name that a top-level assignment binds has the stub 'NAME = <literal>' or 'NAME = ...' at its place in the module, and a type alias is shown as written, with its type parameters."
+delivered = "The first, discarded pass over the module already marks every assigned public name as seen, so the second pass finds no new name and prints no assignment stub at all. A type alias loses its type parameters ('type Generic = list[T]')."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 662
+text = "assert '\\nLIMIT = 3\\n' in 'def add(a: int, b: int) -> int:\\n    \"\"\"Add.\"\"\"\\n        ...\\n\\n\\nclass Box:\\n    \"\"\"A box.\"\"\"'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 408
+text = "new_names = names_in_stub - seen_public_names\nif new_names:"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 285
+text = "return f\"type {node.name.id} = {ast.unparse(node.value)}\""
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 71
+text = "is in the contract, in the place of the module where it is assigned, between the defs and classes"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 71
+text = "A type alias (`type X = ...`) is shown as written, because an alias is signature."
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 1647
+text = "type Generic[T] = list[T]"
+
+[[group]]
+title = "Bundle layout: no heading 'Purpose', no line of allowed imports, no task sentence, no final newline (CTX-3, CTX-8, CTX-2)"
+category = "generator error"
+evaluations = 3
+tests = [
+  "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte",
+  "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order",
+  "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section",
+]
+expected = "The bundle has, after the title, the sentence that states the task, the section '## Purpose' with the summary and the pace line, the Architecture list with the line '- this unit may import:', and a newline at the end."
+delivered = "The rebuild writes the summary and the pace directly under the title without the heading '## Purpose', appends the line of allowed imports and removes it again with pop(), and omits the task sentence and the final newline. The heading and the line are stated by intent items; the task sentence and the final newline stand only in the pinned text of the evaluation, so this group has a share of byte-level pinning."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 723
+text = "At index 1 diff: '## Architecture (compilation target)' != '## Purpose'"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 745
+text = "# Purpose section (from unit.summary and pace)\npurpose_lines = []\npurpose_lines.append(unit.summary.strip())"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 803
+text = "arch_lines.pop()  # Remove the last line we just added (it was a hack)"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 43
+text = "The sections come in this order: the title, Purpose, Architecture, Intent, Provenance, Public contract"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 78
+text = "The line `- this unit may import:` of the Architecture section names the same entries"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 1127
+text = "\"Write `src/samplepkg/core/calc.py` from scratch. You do not get the \""
+
+[[group]]
+title = "Blank lines at the end of an evaluation file are kept before the closing fence (CTX-4)"
+category = "byte-level pinning"
+evaluations = 3
+tests = [
+  "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle",
+  "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte",
+  "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section",
+]
+expected = "The source of an evaluation file stands in its fenced block with exactly one newline between its last line of code and the closing fence, however many newlines end the file."
+delivered = "The rebuild appends the content of the file as it is and then the fence, so the newlines at the end of the file give one or more blank lines before the closing fence. The intent item says only 'verbatim'; the trimming shows in the pinned text of the evaluations alone."
+records_searched = ""
+
+[[group.quote]]
+role = "score"
+file = "evaluations-3.txt"
+line = 737
+text = "FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle"
+
+[[group.quote]]
+role = "rebuild"
+file = "context-3.py"
+line = 941
+text = "lines.append(\"```python\")\nlines.append(eval_content)\nlines.append(\"```\")"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 50
+text = "only the unit's evaluation files are copied into the bundle, verbatim and in the order of the record"
+
+[[group.quote]]
+role = "records"
+file = "bundle.md"
+line = 2233
+text = "assert (\nf\"{more}\\n\\n{FENCE}python\\nimport pytest\\n\\npytestmark = pytest.mark.regen\\n\\n\\n\"\nf\"def test_more():\\n    assert 'MORE-EVALUATION'\\n{FENCE}\\n\" in bundle"
+
+[[group.quote]]
+role = "evaluation"
+file = "evaluations-3.txt"
+line = 616
+text = "\"def test_more():\\n    assert 'MORE-EVALUATION'\\n\\n\\n\","

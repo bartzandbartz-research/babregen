@@ -1,0 +1,4 @@
+run = "context-e-seed3-try1"
+agrees = true
+category = "generator error"
+comment = "I agree with generator error and with the dominant cause: all seven evaluations of CTX-8 stop because a dotted entry of depends_on is split into module and name before it is tried as a module, and CTX-8 states the rule; the seven evaluations now listed under group 2 do each fail by the missing final newline or the missing instruction paragraph, so the numbers hold, except that three, not four, of them also fail by group 3. The tie of seven against seven is the one point that could change the category: no intent item states the final newline or the paragraph, only the evaluation file and the general sentence of CTX-2 about the pinned text, so if you read group 2 as byte-level pinning, the order of the categories gives the run to byte-level pinning. I keep generator error because the CTX-8 cause alone stops all seven of its evaluations, while group 2 is the only defect in two."
