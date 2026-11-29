@@ -363,7 +363,7 @@ def excerpt(source: str, line: int, end_line: int) -> tuple[int, str]:
         print(text)
         ```
     """
-    lines = source.splitlines()
+    lines = _engine.split_lines(source)
     span = _definition(ast.parse(source).body, line)
     first, last = span or (max(1, line - _WINDOW), min(len(lines), end_line + _WINDOW))
     shown = [

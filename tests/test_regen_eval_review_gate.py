@@ -61,6 +61,13 @@ def test_start_writes_the_survivors_with_the_enclosing_definition_and_marked_lin
     assert (flow.dir / "sealed").is_dir()
 
 
+def test_the_excerpt_numbers_the_lines_of_a_module_with_a_form_feed_as_the_syntax_tree_does():
+    source = 'X = "a\x0cb"\n\ndef f():\n    return 1\n'
+    first, text = gate.excerpt(source, 4, 4)
+    assert first == 3
+    assert text.split("\n") == ["     3  def f():", ">    4      return 1"]
+
+
 def test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_statement():
     source = (
         "X = 1\n\nclass K:\n    A = 2\n\n    def f(self):\n        return 1\n\n"

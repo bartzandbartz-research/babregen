@@ -282,7 +282,7 @@ class _Lines:
         self.group_quotes: list[list[int]] = []
         self.keys: dict[tuple[int, str], int] = {}
         section = 0
-        for number, raw in enumerate(text.splitlines(), 1):
+        for number, raw in enumerate(_engine.split_lines(text), 1):
             line = raw.strip()
             if header := self._HEADER.match(line):
                 name = header.group(1)
@@ -335,13 +335,13 @@ class _Reader:
         if pinned:
             _git.prefix(self.root)  # not a repository: an error, not a missing file
             try:
-                return file_at(self.root, run.base, name).splitlines()
+                return _engine.split_lines(file_at(self.root, run.base, name))
             except ConfigurationError:
                 return None
         file = (run.path / name).resolve()
         if not file.is_file() or not file.is_relative_to(run.path.resolve()):
             return None
-        return file.read_text(encoding="utf-8", errors="replace").splitlines()
+        return _engine.split_lines(file.read_text(encoding="utf-8", errors="replace"))
 
     def text(self, run: Run, name: str) -> str | None:
         found = self.lines(run, name)
@@ -600,14 +600,14 @@ def _code(text: str) -> str:
 
 
 def _numbered(text: str) -> str:
-    lines = text.splitlines()
+    lines = _engine.split_lines(text)
     width = len(str(len(lines)))
     body = "\n".join(f"{n:>{width}}  {esc(line)}" for n, line in enumerate(lines, 1))
     return f"<pre>{body}</pre>"
 
 
 def _file_details(label: str, text: str) -> str:
-    count = len(text.splitlines())
+    count = len(_engine.split_lines(text))
     return details(f"{label} ({count} lines)", _numbered(text))
 
 

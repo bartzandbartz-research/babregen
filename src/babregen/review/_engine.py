@@ -19,7 +19,15 @@ from pathlib import Path
 from babregen._tools import ConfigurationError
 from babregen.review import formats
 
-__all__ = ["Invalid", "below_runs", "esc", "load", "review_dir", "sha256_bytes"]
+__all__ = [
+    "Invalid",
+    "below_runs",
+    "esc",
+    "load",
+    "review_dir",
+    "sha256_bytes",
+    "split_lines",
+]
 
 
 class Invalid(Exception):
@@ -29,6 +37,19 @@ class Invalid(Exception):
 def esc(text: object) -> str:
     """`text` as HTML text, quotes included."""
     return html.escape(str(text), quote=True)
+
+
+def split_lines(text: str) -> list[str]:
+    """The lines of `text` as ``grep`` and an editor count them: split at ``\\n`` only.
+
+    ``\\r\\n`` counts as one break, and a final newline ends the last line without starting
+    another. ``str.splitlines`` also splits at a form feed, at U+0085 and at U+2028, which
+    no editor shows as a line, so it must not number the lines of a quote or of a page.
+    """
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return lines
 
 
 def sha256_bytes(data: bytes) -> str:

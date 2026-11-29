@@ -266,6 +266,27 @@ def test_the_quote_rules_one_to_six_lines_and_an_excerpt_of_one_long_line(starte
     assert "a quote has 1 to 6 lines, this one 8" in problems_of(started)[0]
 
 
+ODD = "one\x0ctwo\u2028still two\x85and two\nthree has more than twenty characters\r\nfour\n"
+
+
+def test_lines_are_counted_as_grep_counts_them_in_the_checker_and_on_the_page(started):
+    (started.run / "unit_tests.txt").write_text(ODD, encoding="utf-8", newline="")
+    (started.run / "extra.md").write_text(ODD, encoding="utf-8", newline="")
+    quote = {
+        "file": "extra.md",
+        "line": 2,
+        "text": "three has more than twenty characters",
+    }
+    edited_quote(started, 0, 1, **quote)
+    assert problems_of(started) == []
+    edited_quote(started, 0, 1, **{**quote, "line": 3})
+    assert "extra.md:3 reads ['four']" in problems_of(started)[0]
+    edited_quote(started, 0, 1, **quote)
+    page = coding.page(started.root, started.coding)[0].read_text()
+    assert "unit_tests.txt (3 lines)" in page
+    assert "<pre>1  one\x0ctwo\u2028still two\x85and two\n2  three has" in page
+
+
 def test_a_quote_names_a_file_of_the_run_and_nothing_outside_it(started):
     for name in ("nope.md", "../coding.toml", "/etc/hosts", "sub\\x.md"):
         edited_quote(started, 0, 1, file=name)
