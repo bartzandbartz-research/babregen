@@ -748,7 +748,7 @@ After step 2 (the line `factorial = []` under `[allowed]`) the check is clean. I
 the draft fails it on purpose, and `new-unit` prints the finding itself:
 
 ```text
-regen/units/factorial.toml:5: error INTENT01 declares no intent item (a unit without intent cannot be regenerated)
+regen/units/factorial.toml:4: error INTENT01 declares no intent item (a unit without intent cannot be regenerated)
 ```
 
 After step 4, the check adds one warning `COMPACT05` for every evaluation that no intent
