@@ -15,7 +15,9 @@ from pathlib import Path
 from babregen._tools import ConfigurationError, require_executable
 
 __all__ = [
+    "added_in",
     "commit_of",
+    "commit_time",
     "is_ancestor",
     "is_committed_clean",
     "prefix",
@@ -107,3 +109,22 @@ def upstream_contains(root: Path, commit: str) -> bool | None:
     if upstream.returncode != 0:
         return None
     return is_ancestor(root, commit, upstream.stdout.strip())
+
+
+def added_in(root: Path, path: str) -> str:
+    """The oldest commit that added a project file; ``""`` if no commit did.
+
+    Raises:
+        ConfigurationError: If the repository has no commit.
+    """
+    added = _out(root, "log", "--diff-filter=A", "--format=%H", "--", path)
+    return added.splitlines()[-1] if added else ""
+
+
+def commit_time(root: Path, commit: str) -> int:
+    """The committer time of `commit`, in seconds since the epoch.
+
+    Raises:
+        ConfigurationError: If `commit` is not a commit.
+    """
+    return int(_out(root, "show", "-s", "--format=%ct", commit))

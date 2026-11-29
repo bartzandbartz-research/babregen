@@ -260,6 +260,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
     ),
     "gate-proposals": (
         _FORMAT,
+        _t("salt", pattern=_SHA, required=False),
         _t("proposed_by"),
         _table("proposal", (*_UNIT_ID_VERDICT, _t("reason"))),
     ),
