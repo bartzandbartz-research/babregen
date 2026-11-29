@@ -9,12 +9,24 @@
 * **review:** show code spans of the codebook as code on the coding page ([6fcfc6f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6fcfc6f2c6672bfe768897705beeef43aa864eef))
 * **gate:** give the step argument of the gate group a help text ([fad2dd7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fad2dd7d0f02d92ce172c2440443fbdea397556e))
 * **mutate:** create the directories above the file of --out ([b820c14](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b820c14ce87a023f6a526e2acea1676d96b43faa))
+* **review:** read git output as UTF-8 and report other bytes as a configuration error ([1bb5516](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1bb55163546cb1ff7b5112dd5e51e374ad74bf15))
+* **review:** refuse impossible dates and white-space-only texts in the file formats ([4e7940d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4e7940d62511e400252386d4382147b85b9d8552))
+* **review:** one review-directory rule for coding and gate, and one engine module for the shared helpers ([0b0d044](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0b0d04482c5e71c38e5eff678b7cbed302dc58bf))
+* **review:** define the drawn rule with integers, so that 25 survivors give 3 as the record reads ([c0e8f2e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c0e8f2e95821e8a8921d504477aea251a02838ec))
+* **review:** drop the file values that the same file or the rule gives, and say which summaries check compares ([f25cf53](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f25cf53198972b2a65b15d98ef528bdf9a2c757f))
+* **review:** number lines by splitting at newline only, in the quote checker, the page and the excerpt ([dc78f46](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/dc78f467603fd294f45e3a62734b9c74683a7886))
+* **review:** look for external resources in real markup only, not in escaped text ([61191a7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/61191a70a301f7e67785579ac22f5500a1db9720))
+* **review:** guard the whole storage of the page and say when answers are not kept ([fce1e6b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fce1e6bea784d8ae2730ef8e79a026044818f845))
+* **review:** verify an archive with the version that built the pages, and say so ([b95da66](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b95da668264492484e8db34de5cee81249d46fdb))
+* **review:** gate check compares the rating files and verdicts.toml with their commit ([18319ee](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/18319ee6bbca5d9a9a2111aa6560dbcdf9ba1966))
+* **gate:** refuse a module path that leaves the project, as the coding quote reader does ([02a4836](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/02a48365dfe1e8de098ece9ca65eeb8be629d8b8))
 
 
 ### Code Refactoring
 
 * **review:** make ANSWERS, Evidence and excerpt public, so that no consumer uses a private name ([270b99e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/270b99e437b2a586352aae12910570f9899f9928))
 * **review:** type the keyword arguments of the field helpers, so that ty reports no false error there ([43f4032](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/43f403298fbaa8857e20aef1cc74a36067611fb3))
+* **review:** remove the unused Paged.commit, the unused entry argument and the bold run of the gate docstring ([5710560](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/57105604a18fa0dedae77457430ecf1f5536be02))
 
 
 ### Documentation
@@ -30,6 +42,9 @@
 * **regen:** declare the schema page and its test as consumers of review.formats ([5d2774d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5d2774d4b53ce7e7ce9e04062205a13e4d8feed5))
 * **contributing:** say what babregen.review is and how it is recorded ([8a61cb0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8a61cb0e03f093bbb997a2a03141cd32dead5c9b))
 * **regen:** declare CONTRIBUTING.md as a consumer of review.formats ([f705b4b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f705b4b7c4330fbee32f7fd60bd2b7afbac58d77))
+* **regen:** bring the unit records of the review in line with the engine, the new checks and the removed fields ([58ce058](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/58ce05841915947f3a3dcf8efd4f7a0a885a0304))
+* **api:** regenerate the reference stubs for parse_time and the changed review symbols ([ac3c537](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ac3c53785a719e9def766dbc0e0ac7a3326d63eb))
+* **commands:** say which babregen builds, takes in and verifies the pages of a session ([111fd1e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/111fd1ea3ebca217461eb8210dc6382296e00b91))
 
 
 ### Features
