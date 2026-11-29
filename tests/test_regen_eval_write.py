@@ -688,6 +688,29 @@ def test_evaluations_and_decisions_must_exist_and_all_wrong_names_are_reported_w
     assert (repo / UNIT_FILE).read_bytes() == before
 
 
+def test_a_unit_without_an_evaluation_file_says_so_and_names_the_record(repo):
+    text = (repo / UNIT_FILE).read_text(encoding="utf-8")
+    assert 'evaluations = ["tests/test_regen_eval_calc.py"]' in text
+    (repo / UNIT_FILE).write_text(
+        text.replace(
+            'evaluations = ["tests/test_regen_eval_calc.py"]', "evaluations = []"
+        ),
+        encoding="utf-8",
+    )
+    before = (repo / UNIT_FILE).read_bytes()
+    spec = load_spec(repo)
+    for names in (["test_add"], ["test_add", "test_sub"]):
+        with pytest.raises(SpecError) as caught:
+            add_intent(spec, "core.calc", **INTENT_ARGS, evaluations=names)
+        message = str(caught.value)
+        assert "lists no evaluation file" in message
+        assert UNIT_FILE in message and "'test_add'" in message
+        assert "is not defined" not in message and "problems" not in message
+    assert (repo / UNIT_FILE).read_bytes() == before
+    # An item without an evaluation is still written, as before.
+    assert "evaluations" not in add_intent(spec, "core.calc", **INTENT_ARGS).text
+
+
 def test_an_added_item_has_the_keys_it_was_given_and_nothing_else(repo):
     spec = load_spec(repo)
     bare = add_intent(spec, "core.calc", **INTENT_ARGS)

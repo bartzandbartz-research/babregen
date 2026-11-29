@@ -1053,7 +1053,16 @@ def add_intent(
     _no_duplicates("decision", decisions)
     available = defined_evaluations(spec.root, target)
     problems: list[tuple[str, str | None]] = []
-    for name in evaluations:
+    if evaluations and not target.evaluations:
+        problems.append(
+            (
+                f"{target.name} lists no evaluation file in `evaluations` of "
+                f"{_relative(spec, target.source)}, so evaluation "
+                f"'{evaluations[0]}' cannot be checked: add the file to the record first",
+                None,
+            )
+        )
+    for name in evaluations if target.evaluations else ():
         if name not in available:
             where = f"the evaluation files of {target.name}"
             problems.append(

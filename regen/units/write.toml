@@ -182,7 +182,9 @@ beginning of another prefix is not the same prefix; with no such item the prefix
 first three letters of the module name in upper case, as new-unit suggests. An id that
 exists, an evaluation that no evaluation file of the unit defines and a decision that does
 not exist are refused, all wrong names at once, each with a similar name when there is one.
-The item has the keys that were given and nothing else."""
+When the unit lists no evaluation file, an evaluation is refused with one message that says
+so and names the record, not with "is not defined". The item has the keys that were given
+and nothing else."""
 reason = """
 The typed names are where F1 and F2 start. A writer that checks them before it writes
 removes the finding instead of reporting it afterwards."""
@@ -192,6 +194,7 @@ evaluations = [
     "test_the_first_item_gets_the_prefix_of_new_unit",
     "test_a_given_id_that_exists_is_an_error",
     "test_evaluations_and_decisions_must_exist_and_all_wrong_names_are_reported_with_suggestions",
+    "test_a_unit_without_an_evaluation_file_says_so_and_names_the_record",
     "test_an_added_item_has_the_keys_it_was_given_and_nothing_else",
 ]
 decisions = ["writers-only-append"]
