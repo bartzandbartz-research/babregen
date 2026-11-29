@@ -28,9 +28,19 @@ __all__ = [
 
 def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     require_executable("git", "the review reads files at a commit")
-    return subprocess.run(
-        ["git", *args], cwd=root, capture_output=True, text=True, check=False
-    )
+    try:
+        return subprocess.run(
+            ["git", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+    except UnicodeDecodeError as exc:
+        raise ConfigurationError(
+            f"{root}: git {args[0]} printed text that is not UTF-8 ({exc.reason})"
+        ) from exc
 
 
 def _out(root: Path, *args: str) -> str:

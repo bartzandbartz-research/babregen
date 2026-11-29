@@ -151,6 +151,19 @@ def test_file_at_reads_a_project_in_a_subfolder_at_a_commit(nested: Path):
         file_at(nested, first, "outside.txt")
 
 
+def test_git_text_is_read_as_utf_8_and_other_bytes_are_a_configuration_error(
+    nested: Path, monkeypatch
+):
+    monkeypatch.setenv("LC_ALL", "C")
+    (nested / "latin1.txt").write_bytes("caf\xe9\n".encode("latin-1"))
+    (nested / "utf8.txt").write_text("caf\u00e9\n", encoding="utf-8")
+    git(nested, "add", ".")
+    git(nested, "commit", "-qm", "two")
+    assert file_at(nested, "HEAD", "utf8.txt") == "caf\u00e9\n"
+    with pytest.raises(ConfigurationError, match="not UTF-8"):
+        file_at(nested, "HEAD", "latin1.txt")
+
+
 def test_the_git_questions_of_the_gate(nested: Path):
     first = _git.commit_of(nested)
     assert len(first) == 40
