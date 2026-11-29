@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Drafted by an agent (Claude Fable 5.2 in Claude Code) on 2026-11-29 from the plan
-# docs/adr/plan-0.1.0.md and the decisions of the author at its gate. The author reads the
-# record and approves it before the tag v0.1.0 is pushed; `approved_by` says so until then.
+# docs/adr/plan-0.1.0.md and the decisions of the author at its gate. The author read the
+# record and approved it on 2026-11-29, before the tag v0.1.0 was pushed.
 #
 # Sizes behind the budgets of clause (7), measured on commit 818cf80 of the branch
 # release/0.1.0 with `babregen context UNIT | wc -c` and `wc -c`, `wc -l` on the module;
@@ -184,7 +184,7 @@ is listed in deviations.toml with the statement that it is the hash of the text 
 replacement. Everything is committed after the last human session on the branch archive/v2,
 which descends from the tag; the SHA-256 of the key is committed and pushed earlier, as
 clause (6) says."""
-approved_by = "not yet approved: drafted by an agent on 2026-11-29; Thomas Bartz-Beielstein reads the record and his approval is entered here before the tag v0.1.0 is pushed"
+approved_by = "Thomas Bartz-Beielstein, 2026-11-29 18:59"
 evidence = [
     "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/decisions/ladder-protocol.toml",
     "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/runs/rerun/coding/CODEBOOK.md",
