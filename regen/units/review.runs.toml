@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The reader of a run directory for the review: the record of the run, its final attempt,
+the failing evaluations that the runner printed into `evaluations-<n>.txt`, the dependents that
+failed, and the question what a file was at a commit. It judges nothing and writes nothing."""
+pace = "slow"
+public = [
+    "SUMMARY",
+    "Attempt",
+    "Failure",
+    "Run",
+    "candidate_file",
+    "dependents_failures",
+    "evaluation_failures",
+    "failing_evaluations",
+    "file_at",
+    "read_run",
+]
+depends_on = ["babregen._tools", "babregen.judge", "babregen.review"]
+evaluations = ["tests/test_regen_eval_review_runs.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/coding_project.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_runs.py"
+kind = "test"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[intent]]
+id = "RUN-1"
+scope = "SUMMARY, failing_evaluations, evaluation_failures, dependents_failures"
+invariant = """
+The failing evaluations of an attempt are the lines `FAILED <nodeid>` and `ERROR <nodeid>` after
+the last line `babregen: failing evaluations` of `evaluations-<n>.txt`, each followed
+by its indented crash lines, and the line is the one that the runner prints. A text without
+that line has no failures, and the dependents that failed are read from dependents.txt."""
+reason = """
+run.toml does not list the failing evaluations, and the coding page needs them as facts. The
+block is part of the stability contract, so a reader of an old archive finds it in the same
+place."""
+evaluations = [
+    "test_the_summary_line_is_the_one_the_runner_prints",
+    "test_the_parsed_failures_are_the_failed_and_errors_of_the_attempt",
+    "test_errors_and_missing_blocks",
+    "test_the_dependents_that_failed_are_listed",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "RUN-2"
+scope = "read_run, candidate_file, Run"
+invariant = """
+A run directory is read as it was written: the record, the attempts, the final attempt, the list
+of its files and the report where one exists. An attempt that wrote no module has no candidate
+file. A directory without run.toml is refused. Nothing is judged and nothing is written."""
+reason = """
+Coding and the gate rest on what the run holds. If the reader judged or repaired a run, the
+person would rate something other than what the archive shows."""
+evaluations = [
+    "test_a_run_directory_is_read_as_written",
+    "test_an_unwritten_attempt_and_a_report_are_read",
+    "test_a_directory_without_a_run_record_is_refused",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "RUN-3"
+scope = "file_at"
+invariant = """
+file_at returns the text of a file at a commit, also for a project that lies in a subfolder of
+its repository; a directory that is no repository is a ConfigurationError."""
+reason = """
+The quotes of a proposal are compared with the files at the commit that the run was judged
+against, not with the working tree, which may have moved on."""
+evaluations = [
+    "test_file_at_reads_a_project_in_a_subfolder_at_a_commit",
+    "test_the_git_questions_of_the_gate",
+    "test_upstream_contains_follows_a_bare_remote",
+    "test_not_a_repository_is_a_configuration_error",
+]
+decisions = ["review-pages"]

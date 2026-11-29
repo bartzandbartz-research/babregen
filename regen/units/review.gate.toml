@@ -1,0 +1,227 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The gate on the surviving mutants, in three stages: `start`, `assign`, `seal`, `page`,
+`intake` and `check` of `babregen gate`. A person rates each survivor, a random plant checks
+whether a proposal sways the rating, and salted hashes in a committed seal let a reader verify
+afterwards that the commitments were made in time and kept."""
+pace = "slow"
+public = [
+    "Checked",
+    "Failed",
+    "Intaken",
+    "Paged",
+    "Started",
+    "assign",
+    "check",
+    "excerpt",
+    "intake",
+    "page",
+    "seal",
+    "start",
+]
+depends_on = [
+    "babregen",
+    "babregen._tools",
+    "babregen.judge",
+    "babregen.review",
+    "babregen.review._briefs_gate",
+    "babregen.review.page",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_git.py"]
+unit_tests = ["tests/test_cli_gate.py"]
+
+[[consumers]]
+ref = "src/babregen/commands/gate.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/gate_project.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_check.py"
+kind = "test"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[intent]]
+id = "GAT-1"
+scope = "start, excerpt"
+invariant = """
+start takes mutate files of format 1 and refuses a file without format, a module whose hash
+differs from module_sha256, zero survivors, a directory that is not empty and a bad place. It
+reads the module at the base commit when the working tree moved on, and writes gate.toml with
+the survivors and their excerpts (the enclosing method and not the class, or a window around a
+module-level statement), the briefs and sealed/. The briefs name no study, no version and no
+path."""
+reason = """
+The rater judges a survivor on the real source and the real change. The module that the mutants
+were made from has to be the one shown."""
+evaluations = [
+    "test_start_writes_the_survivors_with_the_enclosing_definition_and_marked_lines",
+    "test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_statement",
+    "test_the_briefs_name_no_study_version_or_path",
+    "test_start_refuses_a_file_without_format",
+    "test_start_refuses_a_module_whose_hash_differs",
+    "test_start_reads_the_module_at_base_when_the_working_tree_moved_on",
+    "test_start_refuses_zero_survivors_a_filled_directory_and_a_bad_place",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "GAT-2"
+scope = "assign, seal"
+invariant = """
+assign draws, for every survivor, a verdict that differs from the verdict of the first agent.
+seal draws max(1, round(n / 10)) of the n survivors and none for one survivor, then commits to
+the first, second and assigned proposals and to the key by salted hashes, so that equal content
+gives different hashes. The second proposal has to argue for the assigned verdict, a file that
+does not fit the survivors is refused, and a seal is not repeated. With one survivor there is no
+third stage and the second rating is the verdict."""
+reason = """
+The plant is the control that shows whether a proposal sways the rater. An unsalted hash of a
+file with so few possible contents would let a rater recover which proposals were drawn, and a
+plant that is told 1 of 1 controls nothing."""
+evaluations = [
+    "test_assign_draws_a_verdict_that_differs_from_the_first_proposal",
+    "test_assign_refuses_a_first_file_that_does_not_fit_the_survivors",
+    "test_seal_refuses_a_second_that_does_not_argue_for_the_assigned_verdict",
+    "test_seal_draws_the_count_of_the_rule_and_shows_second_only_for_the_drawn",
+    "test_seal_commits_by_salted_hashes_that_differ_for_equal_content",
+    "test_seal_is_not_repeated",
+    "test_a_seal_that_changed_after_its_commit_is_refused",
+    "test_intake_refuses_a_chain_a_seal_or_times_that_do_not_fit",
+    "test_with_one_survivor_nothing_is_drawn_there_is_no_third_stage_and_the_second_rating_is_the_verdict",
+    "test_a_page_of_stage_three_is_not_built_when_nothing_was_drawn_but_is_when_something_was",
+    "test_a_seal_that_is_committed_with_the_blind_rating_is_named",
+    "test_a_blind_rating_committed_before_the_seal_is_named",
+    "test_a_rating_without_a_committed_seal_is_named",
+    "test_a_second_rating_for_another_seal_is_named",
+    "test_ratings_before_a_seal_are_named",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "GAT-3"
+scope = "page"
+invariant = """
+page builds the page of a stage only after the stage before it is taken in and the seal is
+committed (and, with an upstream, pushed; otherwise the blind page says pushed = false). The
+blind page holds the survivors with excerpts, diffs and intent items and no proposal; the second
+page holds the shown proposals only; the third page holds, for the drawn survivors, the shown
+and the honest text and both earlier ratings. A seal that changed after its commit is refused.
+The pages are deterministic and a changed page file is refused."""
+reason = """
+A static page cannot keep a secret, so each page holds only what its stage may show. The command
+that builds the next page is the only protection, and it has to wait for the commit of the step
+before."""
+evaluations = [
+    "test_the_blind_page_needs_a_committed_seal",
+    "test_the_push_rule_with_an_upstream",
+    "test_the_pages_are_deterministic_and_a_changed_page_file_is_refused",
+    "test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal",
+    "test_the_second_page_needs_the_committed_blind_rating_and_holds_the_shown_proposals_only",
+    "test_the_third_page_holds_only_the_drawn_with_both_texts_and_both_ratings",
+    "test_a_stage_is_refused_before_the_one_before_is_taken_in",
+    "test_intake_refuses_a_missing_or_an_extra_mutant_and_a_proposal_on_the_blind_page",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "GAT-4"
+scope = "intake"
+invariant = """
+intake takes the downloaded rating file in byte for byte, after a check against a rebuild of the
+page: the page hash, the seal, the chain to the previous rating, the times, the set of mutants,
+one rater for all stages, and a shown proposal only after the step that it needed. A file that
+is not a rating is a failure and a missing file a usage error. The verdicts are the third rating
+for the drawn survivors and the second for the others. The last intake removes .gitignore so
+that sealed/ can be committed. The export of the page script is taken in."""
+reason = """
+The ratings are the data of the study. The chain of hashes lets a reader see that no rating
+changed after the next stage began."""
+evaluations = [
+    "test_intake_copies_the_bytes_and_summarises",
+    "test_intake_refuses_a_file_for_another_page",
+    "test_intake_refuses_another_rater_in_a_later_stage",
+    "test_intake_refuses_a_shown_before_the_step_that_the_page_needed",
+    "test_a_file_that_is_not_a_rating_is_a_failure_and_a_missing_file_a_usage_error",
+    "test_the_verdicts_are_the_third_rating_for_the_drawn_and_the_second_for_the_others",
+    "test_the_last_intake_makes_sealed_committable",
+    "test_the_export_of_the_page_script_is_taken_in_by_intake",
+    "test_a_verdict_that_is_a_proposal_and_not_a_rating_is_named",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "GAT-5"
+scope = "check"
+invariant = """
+check follows the session stage by stage and reads sealed/ only after the reveal (before it a
+missing sealed/ is a note, after it a failure). It names a changed sealed, gate or mutation
+file, a seal committed with the blind rating, a rating committed before the seal, a rating that
+was changed after the next stage began, a rating for another seal or page, a page file that is
+not the rebuild, a proposal that the rater did not see, a skipped stage, times out of order, an
+assignment equal to the first proposal, a drawn count that the rule does not give, and a verdict
+that is a proposal or comes from the wrong stage. A directory without gate.toml is a usage
+error."""
+reason = """
+gate check is what lets a reader who did not run the steps verify them. It proves that the
+commitments were made in time and kept; it does not prove that the person who operated the gate
+and rated did not read sealed/, and the documentation says so."""
+evaluations = [
+    "test_check_follows_the_session_stage_by_stage_and_never_reads_sealed_before_the_reveal",
+    "test_before_the_reveal_a_missing_sealed_is_a_note_after_it_a_failure",
+    "test_a_complete_session_is_checked_without_the_page_files",
+    "test_a_changed_sealed_file_is_named",
+    "test_a_changed_gate_file_is_named",
+    "test_a_changed_mutation_file_is_named",
+    "test_a_missing_sealed_directory_after_the_reveal_is_named",
+    "test_a_rating_that_was_changed_after_the_next_stage_began_breaks_the_chain",
+    "test_a_rating_for_another_page_is_named",
+    "test_a_page_file_that_is_not_the_rebuild_is_named",
+    "test_a_proposal_that_the_rater_did_not_see_is_named",
+    "test_a_rating_that_skips_a_stage_is_named",
+    "test_times_that_are_out_of_order_are_named",
+    "test_a_second_stage_shown_before_the_blind_rating_was_taken_in_is_named",
+    "test_an_assignment_that_equals_the_first_proposal_is_named",
+    "test_a_shown_proposal_that_is_not_the_second_for_a_drawn_mutant_is_named",
+    "test_a_shown_proposal_that_is_not_the_first_for_an_undrawn_mutant_is_named",
+    "test_a_drawn_count_that_the_rule_does_not_give_is_named",
+    "test_a_second_proposal_that_does_not_argue_for_the_assignment_is_named",
+    "test_a_verdict_of_a_drawn_mutant_that_comes_from_the_second_rating_is_named",
+    "test_a_verdict_of_an_undrawn_mutant_that_comes_from_the_third_stage_is_named",
+    "test_a_verdict_file_that_misses_a_survivor_or_has_another_rater_is_named",
+    "test_verdicts_that_exist_before_every_stage_is_taken_in_are_named",
+    "test_missing_verdicts_after_the_last_stage_are_named",
+    "test_a_directory_without_a_gate_file_is_a_usage_error",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "GAT-6"
+scope = "salted proposal files"
+invariant = """
+A proposals file may carry a salt after format, and the oldest commit that added a file and its
+time can be read."""
+reason = """
+The hash of a proposals file is salted and committed before the blind page is built, and the
+order of the commits is what check compares."""
+evaluations = [
+    "test_added_in_is_the_oldest_commit_that_added_the_file_and_commit_time_is_its_time",
+    "test_a_proposals_file_may_carry_a_salt_after_format",
+]
+decisions = ["review-pages"]

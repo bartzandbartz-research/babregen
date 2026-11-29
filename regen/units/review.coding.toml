@@ -1,0 +1,180 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The coding of the failures of rejected runs by a person: `start`, `check`, `page` and
+`intake` of `babregen coding`. The rater gives a category of their own first, and sees the
+proposal of an agent (grouped causes with quotes that `check` compared with their files) only
+after saving it."""
+pace = "slow"
+public = ["ANSWERS", "Evidence", "Problem", "check", "intake", "page", "start", "summary_table"]
+depends_on = [
+    "babregen",
+    "babregen._tools",
+    "babregen.judge",
+    "babregen.review",
+    "babregen.review._briefs_coding",
+    "babregen.review.page",
+    "babregen.review.runs",
+]
+evaluations = ["tests/test_regen_eval_review_coding.py", "tests/test_regen_eval_review_coding_cli.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/commands/coding.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[intent]]
+id = "COD-1"
+scope = "start, the briefs"
+invariant = """
+start opens a review directory below regen/runs/ that holds no run.toml and is empty, for runs
+that are rejected (not accepted, not aborted, not a canary) and named once each, and writes
+coding.toml with the runs in the order given, the two briefs and an empty proposals/. The briefs
+name the directory, the commands and the definitions, and no study, no version and no path of
+one. A run that wrote no module has no final attempt in the manifest."""
+reason = """
+The coding must start from a fixed list of runs and a fixed text that the agents got, so that an
+archive can show exactly what they were told, and so that nothing but a rejected run is coded."""
+evaluations = [
+    "test_start_writes_the_manifest_the_briefs_and_an_empty_proposals_directory",
+    "test_the_briefs_name_the_directory_the_commands_and_the_definitions_only",
+    "test_the_briefs_name_no_study_no_version_and_no_path_of_one",
+    "test_start_refuses_a_run_that_is_not_a_rejected_run",
+    "test_start_refuses_a_directory_that_is_not_empty_or_not_below_runs",
+    "test_start_refuses_a_directory_that_holds_or_lies_in_a_run",
+    "test_start_refuses_a_run_twice_and_a_missing_run_and_no_run",
+    "test_start_keeps_the_order_of_the_runs_and_records_a_report",
+    "test_a_run_that_wrote_no_module_has_no_final_attempt_in_the_manifest",
+    "test_a_report_added_after_the_start_is_noticed",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "COD-2"
+scope = "check, the proposals"
+invariant = """
+check reads every quote of a proposal from its file: from the run directory, or from tests/ and
+src/ at the commit recorded as base and never from the working tree. A quote that does not match
+fails at the line of its table; the numbers of a proposal must hold, the dominant group is the
+largest one and has the category of the run, and a run with a report needs the answer about the
+gap report and a quote from the report. A proposal that fails its format is a problem of the
+content, and a run that changed after the start is noticed. A stray file in proposals/ is a
+problem and a hidden file is not."""
+reason = """
+A proposal that cites what is not there would give the rater a false fact to react to. The
+quotes are the evidence; they are checked by the tool and not by the agent that wrote them."""
+evaluations = [
+    "test_a_valid_proposal_and_its_second_check_pass",
+    "test_a_started_coding_without_proposals_has_no_problem",
+    "test_a_quote_that_does_not_match_fails_at_the_line_of_its_table",
+    "test_a_wrong_line_number_fails_and_a_blank_or_zero_line_is_refused",
+    "test_the_quote_rules_one_to_six_lines_and_an_excerpt_of_one_long_line",
+    "test_a_quote_names_a_file_of_the_run_and_nothing_outside_it",
+    "test_a_test_file_is_read_at_the_base_commit_not_from_the_working_tree",
+    "test_a_file_that_is_not_at_the_base_commit_is_a_problem",
+    "test_a_source_file_is_pinned_too",
+    "test_the_numbers_of_a_proposal_must_hold",
+    "test_the_dominant_group_is_the_largest_and_has_the_category_of_the_run",
+    "test_groups_need_their_roles_counts_and_distinct_evaluations",
+    "test_a_run_without_a_report_has_no_gap_report_in_its_proposal",
+    "test_a_run_with_a_report_needs_the_answer_and_a_quote_of_the_report",
+    "test_a_proposal_that_fails_its_format_is_a_problem_of_the_content",
+    "test_a_second_check_must_name_the_hash_and_agree_with_its_category",
+    "test_a_stray_file_in_proposals_is_reported_and_a_hidden_file_is_not",
+    "test_check_notices_a_run_that_changed_after_the_start",
+    "test_check_needs_a_started_coding_and_a_known_run",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "COD-3"
+scope = "page"
+invariant = """
+The page is written only if every proposal passes the check, is deterministic and offline, and
+selects nothing. It shows the facts so that no other file needs to be opened. It asks for the
+own category, the confidence, the answer about the gap report where there is a report, and one
+line of reason; only after the save does the section show the proposal and its quotes and ask
+for a final answer. The proposal lies in the data block of the page and not in the markup, so
+the order is recorded by times and is no secret. A run without a proposal has no reveal step. A
+page that would hold the absolute path of the project is refused."""
+reason = """
+The own answer first is what the study measures: a rater who has seen the proposal no longer
+gives an independent category. The tool says what it can promise (a recorded order) and refuses
+what it cannot (a page that leaks the project path)."""
+evaluations = [
+    "test_the_page_is_deterministic_offline_and_selects_nothing",
+    "test_the_proposal_is_in_the_data_block_and_not_in_the_visible_markup",
+    "test_the_page_shows_the_facts_so_that_no_other_file_needs_opening",
+    "test_the_page_asks_the_gap_report_only_where_there_is_a_report",
+    "test_a_run_without_a_proposal_has_no_reveal_step",
+    "test_the_page_is_not_written_if_a_proposal_fails",
+    "test_the_page_refuses_to_hold_the_absolute_path_of_the_project",
+    "test_questions_follow_the_vocabularies_and_the_export_table_is_that_of_the_format",
+    "test_a_second_check_is_shown_after_the_own_answer",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "COD-4"
+scope = "intake, summary_table"
+invariant = """
+intake validates the downloaded file against a rebuild of the page (the page hash, the order of
+the times, the vocabularies, the reason that is required where the final category differs from
+the own one, no time in the future), copies its bytes to answers.toml and refuses a second
+intake. The derived values (revised, followed, matched, seconds) are computed in the summary and
+stored nowhere. A file that is not an answers file is a failure, a missing file is a usage
+error, and no intake happens while a proposal fails."""
+reason = """
+What the rater typed must reach the archive unchanged, and nothing that can be computed from it
+may be stored, or the file could contradict itself."""
+evaluations = [
+    "test_the_derived_values_are_computed_and_never_stored",
+    "test_a_changed_final_answer_is_revised_and_a_kept_one_follows_the_proposal",
+    "test_intake_checks_the_page_hash_against_a_rebuild",
+    "test_intake_refuses_answers_that_break_a_rule",
+    "test_intake_refuses_a_file_outside_the_vocabularies_and_types",
+    "test_the_reason_is_not_needed_if_the_final_category_equals_the_own_one",
+    "test_a_time_in_the_future_and_a_wrong_run_list_are_refused",
+    "test_a_run_without_a_proposal_has_no_final_answer",
+    "test_a_file_that_is_not_an_answers_file_is_a_problem_and_a_missing_file_an_error",
+    "test_intake_does_not_take_the_file_in_while_a_proposal_fails",
+    "test_check_validates_answers_toml_once_it_is_there",
+    "test_intake_copies_prints_the_summary_and_refuses_a_second_time",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "COD-5"
+scope = "the command line of babregen coding"
+invariant = """
+The group has four subcommands and a place in the help. start prints what it wrote and exits 0,
+and exits 2 for a run it refuses and for a second start. check prints ok, or the problems as
+path:line: message, and exits 0 or 1, and 2 when nothing was started. page exits 1 for a failing
+proposal and never overwrites a page with it. intake prints the summary and refuses a second
+time, exits 1 for invalid answers and 2 for a missing file."""
+reason = """
+Scripts and the documentation rely on the exit codes: 1 for a content that was checked and
+fails, 2 for an input or a stage that is wrong."""
+evaluations = [
+    "test_intake_copies_the_bytes_and_prints_the_derived_values",
+    "test_the_command_has_four_subcommands_and_a_place_in_the_help",
+    "test_start_prints_what_it_wrote_and_exits_0",
+    "test_start_exits_2_for_a_run_it_refuses_and_for_a_second_start",
+    "test_check_prints_ok_or_the_problems_with_exit_0_or_1",
+    "test_check_exits_2_when_nothing_was_started",
+    "test_page_writes_the_page_exits_1_for_a_failing_proposal_and_never_overwrites_with_it",
+    "test_intake_exits_1_for_invalid_answers_and_2_for_a_missing_file",
+    "test_main_finds_the_command_by_itself_and_maps_errors_to_exit_2",
+]
+decisions = ["review-pages"]

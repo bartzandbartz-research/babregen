@@ -146,3 +146,73 @@ note = "imports both exceptions to judge the behaviour of score"
 ref = "src/babregen/commands/score.py"
 kind = "code"
 note = "takes the default of --timeout from DEFAULT_TIMEOUT"
+
+[[consumers]]
+ref = "src/babregen/review/_git.py"
+kind = "code"
+note = "calls or imports `ConfigurationError`, `require_executable`"
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/review/formats.py"
+kind = "code"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/review/gate.py"
+kind = "code"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/review/page.py"
+kind = "code"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/review/runs.py"
+kind = "code"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_cli_gate.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_cli.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_formats.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_check.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_page.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_runs.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"

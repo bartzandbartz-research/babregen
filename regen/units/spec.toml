@@ -539,3 +539,33 @@ note = "calls `fold` to show the reason of an intent item of the example as it i
 ref = "tests/test_records_of_the_units.py"
 kind = "test"
 note = "loads the records of this repository to build the bundles of three units"
+
+[[consumers]]
+ref = "src/babregen/commands/coding.py"
+kind = "code"
+note = "calls or imports `RegenSpec`"
+
+[[consumers]]
+ref = "src/babregen/commands/gate.py"
+kind = "code"
+note = "calls or imports `RegenSpec`"
+
+[[consumers]]
+ref = "src/babregen/review/formats.py"
+kind = "code"
+note = "calls or imports `toml_string`"
+
+[[consumers]]
+ref = "src/babregen/review/gate.py"
+kind = "code"
+note = "calls or imports `RegenSpec`"
+
+[[consumers]]
+ref = "tests/gate_project.py"
+kind = "test"
+note = "imports the module"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_cli.py"
+kind = "test"
+note = "calls or imports `load_spec`"

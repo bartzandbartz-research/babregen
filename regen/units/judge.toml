@@ -355,3 +355,38 @@ evaluations = [
     "test_the_stored_bundle_of_a_subfolder_is_the_bundle_of_the_top",
     "test_an_untracked_earlier_run_in_a_subfolder_is_not_dirty",
 ]
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = "calls or imports `sha256`, `utc_now`"
+
+[[consumers]]
+ref = "src/babregen/review/gate.py"
+kind = "code"
+note = "calls or imports `utc_now`"
+
+[[consumers]]
+ref = "src/babregen/review/runs.py"
+kind = "code"
+note = "calls or imports `sha256`"
+
+[[consumers]]
+ref = "tests/gate_project.py"
+kind = "test"
+note = "calls or imports `utc_now`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = "calls or imports `sha256`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_cli.py"
+kind = "test"
+note = "calls or imports `sha256`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate.py"
+kind = "test"
+note = "calls or imports `utc_now`"

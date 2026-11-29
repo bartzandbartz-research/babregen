@@ -6,9 +6,12 @@ the schema is in `docs/schema.qmd`). `make guard` runs `uv run babregen check` f
 
 ## Units
 
-Thirteen units are recorded. A record is named by its file: `units/checks.toml` is
+Eighteen units are recorded. A record is named by its file: `units/checks.toml` is
 `babregen.checks`, and the module path follows from the name. Every unit has pace `slow`,
-except `babregen.explain`, which is `medium`.
+except `babregen.explain`, which is `medium`. The subpackage `babregen.review` has one record per
+module that has durable evaluations (`review.formats`, `review.page`, `review.runs`,
+`review.coding`, `review.gate`); its private modules (`_git`, `_assets`, the briefs), `vocab`
+and the modules of `commands` have none, as `drivers` and `mutation` have none.
 
 | Record | Unit | Durable evaluations | Unit tests |
 |---|---|---|---|
@@ -25,6 +28,11 @@ except `babregen.explain`, which is `medium`.
 | `units/jsonout.toml` | `babregen.jsonout`, the JSON documents of `check --format json` | `tests/test_regen_eval_jsonout.py` | none |
 | `units/cli.toml` | `babregen.cli`, the command line | `tests/test_regen_eval_cli.py` | `tests/test_cli.py` |
 | `units/_tools.toml` | `babregen._tools`, the early failures of the commands | `tests/test_regen_eval__tools.py` | `tests/test_local.py` |
+| `units/review.formats.toml` | `babregen.review.formats`, the file formats of the two human steps | `tests/test_regen_eval_review_formats.py` | none |
+| `units/review.page.toml` | `babregen.review.page`, the offline page engine | `tests/test_regen_eval_review_page.py` | none |
+| `units/review.runs.toml` | `babregen.review.runs`, the reader of a run directory | `tests/test_regen_eval_review_runs.py` | none |
+| `units/review.coding.toml` | `babregen.review.coding`, the coding of failures | `tests/test_regen_eval_review_coding.py`, `tests/test_regen_eval_review_coding_cli.py` | none |
+| `units/review.gate.toml` | `babregen.review.gate`, the gate on surviving mutants | `tests/test_regen_eval_review_gate.py`, `tests/test_regen_eval_review_gate_check.py`, `tests/test_regen_eval_review_gate_git.py` | `tests/test_cli_gate.py` |
 
 `babregen measures` shows that every intent item of every unit is covered.
 
@@ -54,12 +62,14 @@ nothing; `scan` builds on `spec`; `checks`, `context`, `measures`, `write`, `exp
 `jsonout`, `schema` and `reports` build on `spec` and, where they need it, on `scan` and
 `checks` (`checks` hashes the bundle of `context` to compare it with archived runs); `judge`
 judges a candidate and `mutation` runs pytest through it; only `cli` imports `mutation` and
-the drivers, inside the `local` command, and every other command is a module of `commands`.
+the drivers, inside the `local` command, and every other command is a module of `commands`;
+the subpackage `review` builds on `spec`, `judge` and `_tools` and only the commands `coding` and
+`gate` import it.
 No import cycle is accepted. `[pace]` holds the verification policy of each pace.
 
 ## Decisions
 
-Twelve decision records, all active.
+Thirteen decision records, all active.
 
 | Record | What it records |
 |---|---|
@@ -73,6 +83,7 @@ Twelve decision records, all active.
 | `tools-provenance`, `reports-provenance`, `measures-provenance` | the provenance of three units, written by hand by the maintainer |
 | `jsonout-provenance` | the provenance of `jsonout`: a draft by an agent whose `approved_by` the maintainer sets |
 | `study-protocol` | the protocol of the study on 0.1.0: five units, one generator, one human rater; the freeze is the release tag |
+| `review-pages` | the two human steps are the command groups `coding` and `gate` with offline pages and numbered file formats; a draft by an agent whose `approved_by` the maintainer sets |
 
 ## Runs
 

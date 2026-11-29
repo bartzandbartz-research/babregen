@@ -1,0 +1,134 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The page engine: one self-contained HTML file on which a person answers items, built
+from a description of ordered items, a block that is shown only after the first save and the
+fields to fill. It is shared by the coding and the gate, writes the same bytes for the same
+description, and exports the answers through the table of the file formats."""
+pace = "slow"
+public = [
+    "Column",
+    "Item",
+    "MetaField",
+    "PageSpec",
+    "Question",
+    "build_page",
+    "details",
+    "page_sha256",
+    "terms_table",
+]
+depends_on = [
+    "babregen._tools",
+    "babregen.review",
+    "babregen.review._assets",
+    "babregen.review.vocab",
+]
+evaluations = ["tests/test_regen_eval_review_page.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/review/__init__.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/review/gate.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_page.py"
+kind = "test"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[intent]]
+id = "PGE-1"
+scope = "build_page, PageSpec"
+invariant = """
+A page is one HTML file with its style and script inlined. It loads nothing from outside (no URL
+as a resource), names no absolute path of the project root, contains no timestamp, pre-selects
+no answer, and escapes every text that it shows. The same PageSpec gives the same bytes. A spec
+that asks for a pre-selected answer or an external resource is refused."""
+reason = """
+The rater must be able to open the file from an archive years later, and a reader must be able
+to rebuild it and compare the bytes. A page that preselects an answer or reads from a network
+would make the rating depend on something the archive does not hold."""
+evaluations = [
+    "test_nothing_is_preselected_and_nothing_is_loaded_from_outside",
+    "test_the_bytes_are_deterministic",
+    "test_pre_selection_and_external_resources_are_refused",
+    "test_a_url_as_text_is_fine_but_the_project_root_is_not",
+    "test_text_is_escaped_in_titles_labels_and_the_data_block",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "PGE-2"
+scope = "page_sha256, the data block"
+invariant = """
+page_sha256 is the hash of the canonical data of the page, so it changes with everything that
+the page shows (the visible markup too), and the answers are kept in the browser under a key
+that holds this hash. Two pages therefore never share their state."""
+reason = """
+The study depends on an export being tied to the exact page that produced it. A fixed key would
+let the answers of one page appear in another, and a hash that left out part of the page would
+let that part change unseen."""
+evaluations = [
+    "test_the_page_hash_is_the_hash_of_the_canonical_data",
+    "test_the_hash_changes_with_the_content_that_the_page_shows",
+    "test_the_localstorage_key_holds_the_page_hash",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "PGE-3"
+scope = "PageSpec, Item, Question"
+invariant = """
+What is hidden until the first save lives in the JSON data block and not in the visible markup.
+Each item has a start button, the facts and the two sets of fields; a skipped question is not
+asked; a second save needs a counter unless the page is final, and a final page has no change
+button. A page with bad items or questions is refused."""
+reason = """
+The own answer comes before the proposal. A page cannot keep a secret from a person who reads
+its source, so the order is recorded by times; but the visible markup must not show the proposal
+before the save, or the order would mean nothing."""
+evaluations = [
+    "test_the_hidden_block_is_only_in_the_data_and_not_in_visible_markup",
+    "test_the_markup_has_the_start_button_the_facts_and_the_two_field_sets",
+    "test_a_skipped_question_is_not_asked_and_a_final_page_has_no_change_button",
+    "test_the_second_save_needs_a_counter_unless_the_page_is_final",
+    "test_a_page_with_bad_items_or_questions_is_refused",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "PGE-4"
+scope = "the export table, the script of the page"
+invariant = """
+The page exports its answers with a pure function of its script, driven by the export table in
+the page data, and that table is the table of `babregen.review.formats` for the kind of file.
+The export equals `dump` byte for byte for coding and for the gate. A table that is not the one
+of the formats is refused. The script is valid JavaScript and holds no field names of its own."""
+reason = """
+If the page and the loader described the files each in their own way, a downloaded file could
+pass one and fail the other, or be accepted with a field that no reader expects. One table makes
+the two ends agree."""
+evaluations = [
+    "test_the_export_table_is_the_table_of_the_formats",
+    "test_an_export_table_that_is_not_the_formats_table_is_refused",
+    "test_the_export_equals_dump_byte_for_byte_for_coding",
+    "test_the_export_equals_dump_byte_for_byte_for_the_gate",
+    "test_the_whole_script_is_valid_javascript",
+    "test_the_export_function_holds_no_field_names",
+]
+decisions = ["review-pages"]

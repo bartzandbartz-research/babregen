@@ -10,7 +10,7 @@ package = "babregen"
 source_dir = "src"
 
 # Provenance of this file.
-decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "review-pages"]
+decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol"]
 
 # Where consumers are searched (Deletion). docs/reference/ (generated quartodoc stubs),
 # _site/ and _freeze/ are skipped automatically.
@@ -48,6 +48,9 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # driver inside the `local` command, never to build the parser), so it registers `mutate` and
 # `local` itself; every other command is a module of `commands`, which each add one command and
 # need no change of cli;
+# review (the two human steps, ADR review-pages) builds on spec, judge and _tools and is
+# imported only by the modules `coding` and `gate` of `commands`; it imports no driver and
+# no mutation module;
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
 [allowed]
@@ -68,7 +71,8 @@ reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
 cli = ["_tools", "commands", "drivers", "jsonout", "mutation", "spec"]
-commands = ["_tools", "checks", "compact", "context", "explain", "jsonout", "judge", "measures", "reports", "schema", "spec", "write"]
+commands = ["_tools", "checks", "compact", "context", "explain", "jsonout", "judge", "measures", "reports", "review", "schema", "spec", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_pytest_runner", "_tools", "judge", "spec"]
+review = ["__init__", "_tools", "judge", "spec"]
