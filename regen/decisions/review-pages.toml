@@ -1,0 +1,141 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-11-29, from DESIGN-0.2.0.md and the decisions of the maintainer
+# on it (the coding page asks for the rater's own category first and shows the proposal only
+# after saving; with one survivor no proposal is drawn). The maintainer reads the record,
+# rewrites what he sees differently and then sets approved_by; nobody else does. Until then
+# approved_by names the open step.
+
+title = "The two human steps of the study, the coding of failures and the gate on surviving mutants, are the command groups coding and gate, with offline pages and numbered file formats"
+date = 2026-11-29
+status = "active"
+driver = """
+The human steps of the study on 0.1.0 were done with one-off scripts kept outside the
+tool: a page that a person codes failed runs on, and a gate on the surviving mutants with a
+random plant, a seal and three pages. The scripts have defects that the numbers of the
+study depend on. The seal publishes unsalted hashes of files with very few possible
+contents, so a rater can recover which proposals were drawn. The page keeps its answers
+under one fixed key of the browser, so two pages share their state. The output of
+babregen mutate has no format number, no module hash and no diff, and cuts the two texts of a
+mutant to 70 characters, so two mutants on one line cannot be told apart. The failing
+evaluations of a run are not machine-readable. Every later study that uses the steps would
+copy the scripts and their defects. The steps belong in the tool, under the stability
+contract, so that an archive can be checked by a reader who did not run them."""
+decision = """
+(1) Two command groups. `babregen coding` has the subcommands start, check, page and intake;
+`babregen gate` has start, assign, seal, page, intake and check: ten subcommands. They
+stand after add-consumer in the order of --help (positions 16 and 17). Both take the review
+directory DIR as the first argument, need regen/, and share one engine in the subpackage
+babregen.review. Exit codes are the same for every subcommand: 0 on success; 1 when content
+that was checked fails (a quote, a number, a vocabulary, an answer file, a hash, a chain),
+printed as {path}:{line}: {message}; 2 for a spec, argument or format error, a missing file,
+a stage taken out of order or a target file that exists.
+(2) Where review directories live (Q1). A review directory is any directory below
+regen/runs/ that holds no run.toml, for example regen/runs/<study>/coding/ and
+regen/runs/<study>/gate/. check reads only run.toml there, and REUSE already annotates the
+tree. There is no new regen/reviews/.
+(3) One engine and one file table. babregen.review builds every page from one description
+(title, stage, ordered items with their facts, a hidden block shown after saving, and the
+fields) and holds one table of the fields of every file kind. Every file starts with
+`format = 1` and is written and read through that table: a reader refuses an unknown key, a
+wrong type, a value outside its vocabulary or another format number, and a writer writes
+the keys in the order of the table, so the bytes are stable. No file holds a value that can
+be computed from the file (revised, followed, seconds per step).
+(4) Pages are offline, deterministic and make no choice for the rater. A page is one HTML
+file with its style and script inlined and the data as JSON in one block; it loads nothing
+from a network, names no absolute path of the root, pre-selects no answer, and contains no
+timestamp, so a rebuild gives the same bytes. page_sha256 is the hash of the canonical
+data. The answers are stored in the browser under a key that includes page_sha256. The
+export file is written by one pure function of the page script, and a test runs it outside
+a browser where node exists.
+(5) Vocabularies are fixed in the tool (Q6). The categories of failures (missing
+knowledge, ambiguous knowledge, byte-level pinning, generator error, harness error), the
+verdicts of the gate (gap, output, equivalent), the confidence levels and the answers about
+the gap report define concepts of babregen and keep counts of different projects
+comparable. The manifests record vocabulary = "coding/1" and "gate/1". A project with
+another codebook cannot use the commands in 0.2.0.
+(6) Coding. start takes the run directories in the order of the page, refuses a run that is
+accepted, aborted or a canary (Q7) and a DIR that is not empty, and writes coding.toml, the
+briefs and an empty proposals/. A proposal is a file with quotes from the evidence; check
+reads every quote from its file, and files below tests/ and src/ at the commit recorded as
+base, not from the working tree. On the page the rater's own category comes first: each run
+section shows the facts, the failing evaluations (read from the block after the line
+`babregen: failing evaluations` of evaluations-<n>.txt, which joins the contract) and the
+categories, and asks for category, confidence, the answer about the gap report where
+report.md exists, and one line of reason (Q3); only after the rater has saved these, and
+locked them, does the section show the proposal and its checked quotes and ask for a
+final category, with a reason that is required where it differs from the own one. The proposal
+is in the data block of the page, so this order is recorded by times and is no secret. A
+run without a proposal has no reveal step. intake validates the downloaded file against a
+rebuild of the page (page_sha256, the order of the times, the vocabularies, the reason),
+copies its bytes to answers.toml and refuses a second intake.
+(7) Gate: the stages. start takes mutate files of format 1 and refuses a file without
+format, a module whose hash differs from module_sha256, zero survivors and a DIR that is
+not empty; it writes gate.toml with the survivors and their excerpts, the briefs and a
+sealed/ directory that .gitignore excludes. assign draws, for each survivor, a verdict that
+differs from the verdict of the first agent; seal commits to the first, second and assigned
+proposals and to the key. The draw is max(1, round(n / 10)) of the n survivors with the
+random source of the operating system, and the page says "k of n". With one survivor no
+proposal is drawn: a plant that is told "1 of 1" controls nothing, so the page says that
+none was drawn (Q5, changed after the design). Three pages follow one another, and page
+builds the page of a stage only after the previous step is taken in and committed: the blind
+page holds the survivors, their excerpts and diffs and the intent items, and no proposal; the
+second page holds the shown proposals and neither the key, nor which were drawn, nor the
+honest texts, and not the blind rating (Q8); the third page holds, for the drawn mutants only,
+the shown and the honest text and both earlier ratings.
+(8) Gate: the seal. Every sealed file has its own salt of 32 random bytes, so a published
+hash says nothing about its content. seal.toml holds the hashes and is committed before the
+blind page is built; if the branch has an upstream, the commit must be on it, otherwise the
+page embeds and prints pushed = false (Q4). Each export carries the hash of the seal, of the
+page and of the previous rating file, a chain that gate check follows together with the order
+of the commits. gate check verifies that the sealed files existed unchanged before the blind
+rating, that the stage-2 page is the rebuild from shown.toml, that no rating changed once the
+next stage began, that the plant and the draw follow the rule of clause (7), that the verdict
+is the second rating for a mutant that was not drawn and the third for one that was (no
+proposal is ever a verdict), and that the times are in a plausible order.
+(9) Stated limits. A person who operates the gate and also rates can read sealed/ at any
+time; the protection is the separation of the roles, and the archive shows only that the
+commitments were made in time and kept. Times come from the client clock, so they show a
+plausible order and nothing more. One rater serves each directory (Q10). Every number from
+these steps is reported with these limits.
+(10) Archiving and files. The generated pages are committed to the archive, because they are
+deterministic and check rebuilds and compares them (Q9). The briefs are files that start
+writes, so that the archive keeps the exact text the agents got (Q11). A project that wants
+to code a run archives it under regen/runs/ first (babregen score FILE --out DIR).
+(11) The file of babregen mutate --out is part of the contract as format 1: it starts with
+format, then unit, module and module_sha256, and each mutant has end_line and diff besides
+the keys that exist. The keys that exist keep their meaning. The failing-evaluations block of
+the text file of an evaluation run is part of the contract. RUN_KEYS does not change.
+(12) Version and approval. The release is 0.2.0, a minor version, because every change adds
+(Q12). The new commands change the durable evaluation of the unit cli (the order of the
+commands), and the new unit records and intent items for the subpackage review need the
+approval of the maintainer like this record."""
+approved_by = "not yet approved: drafted by an agent on 2026-11-29; the maintainer reads the record and his approval is entered here before the tag v0.2.0 is pushed"
+evidence = [
+    "file:docs/schema.qmd",
+    "file:regen/architecture.toml",
+    "file:regen/decisions/study-protocol.toml",
+    "file:src/babregen/mutation.py",
+    "file:tests/test_mutation.py",
+    "commit:32310eb",
+]
+assumes = [
+    "the stability contract of docs/schema.qmd is the place where file formats are fixed",
+    "a rater who wants to cheat on a static page can, and the protocol separates the roles",
+    "one rater per review directory is enough for the studies that are planned",
+    "node is available where the script of the export is tested and the test is skipped where it is not",
+]
+review_after = 2027-06-03
+
+[[alternatives]]
+option = "one merged group `review` with the subcommands of both steps"
+rejected_because = "assign and seal exist only for the gate, the vocabularies and the files differ, and one group of mixed subcommands would make --help harder to read; two groups share one engine and cost one more position in the list of commands"
+
+[[alternatives]]
+option = "vocabularies per project, read from the records of the project"
+rejected_because = "the categories define concepts of babregen (the records, the output, a harness error), so counts of two projects would stop being comparable without anyone noticing, and the page and the intake would need one more file format that is strict; a later additive release can read an optional codebook with its own format number"
+
+[[alternatives]]
+option = "a secret inside one static page, for example the key in the data of the page or in localStorage, hidden by the script"
+rejected_because = "everything in a page can be read from its source; each page holds only what its stage may show and the command builds the next page after the intake of the previous one, which is the only protection a static page can offer"
