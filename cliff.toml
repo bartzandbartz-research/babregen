@@ -26,7 +26,7 @@ body = """
 
 ### {{ group }}
 {% for commit in commits %}
-* {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message }} ([{{ commit.id | truncate(length=7, end="") }}]({{ base_url }}/-/commit/{{ commit.id }})){% endfor %}
+* {% if commit.breaking %}**BREAKING:** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message }}{% if commit.breaking and commit.breaking_description %} - {{ commit.breaking_description | replace(from="\n", to=" ") | trim }}{% endif %} ([{{ commit.id | truncate(length=7, end="") }}]({{ base_url }}/-/commit/{{ commit.id }})){% endfor %}
 {% endfor %}
 """
 
