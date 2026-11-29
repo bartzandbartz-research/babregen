@@ -1,0 +1,139 @@
+FFFF...                                                                  [100%]
+=================================== FAILURES ===================================
+__________ test_golden_bundle_is_byte_identical_to_the_pre_port_tool ___________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_bundle_is_byte_ide0/repo')
+broken_repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_bundle_is_byte_ide0/repo')
+
+    def test_golden_bundle_is_byte_identical_to_the_pre_port_tool(repo, broken_repo):
+        spec = load_spec(repo)
+        bundle = build_context(spec, "core.calc")
+>       assert bundle == golden("clean-context.txt")
+E       AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+E         
+E         Skipping 34 identical leading characters in diff, use -v to show
+E           ore.calc
+E         - 
+E         - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+E           
+E           ## Purpose...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_context.py:22: AssertionError
+________________ test_bundle_has_contract_but_no_implementation ________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_bundle_has_contract_but_n0/repo')
+
+    def test_bundle_has_contract_but_no_implementation(repo):
+        spec = load_spec(repo)
+        bundle = build_context(spec, "core.calc")
+        assert "def add(a: int, b: int) -> int:" in bundle
+        assert "Add two numbers." in bundle
+>       assert "return a + b" not in bundle
+E       assert 'return a + b' not in '# Regenerat...eaches add\n'
+E         
+E         'return a + b' is contained here:
+E           s."""
+E               return a + b
+E               """Add two numbers."""
+E               ...
+E           ```...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_context.py:37: AssertionError
+_____________________ test_bundle_sections_follow_the_unit _____________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_bundle_sections_follow_th0/repo')
+
+    def test_bundle_sections_follow_the_unit(repo):
+        edit(repo, UNIT_FILE, 'decisions = ["why-add"]', "decisions = []")
+        bundle = build_context(load_spec(repo), "samplepkg.core.calc")
+        assert bundle.startswith("# Regeneration bundle: samplepkg.core.calc\n")
+        assert "## Provenance" not in bundle
+>       assert "- `core` may import from: nothing inside the package" in bundle
+E       AssertionError: assert '- `core` may import from: nothing inside the package' in '# Regeneration bundle: samplepkg.core.calc\n\n## Purpose\n\nAdds numbers.\n\nPace: fast (evals).\n\n## Architecture (...ust keep working)\n- `src/samplepkg/app/main.py` (code): sums values with add\n- `docs/guide.qmd` (doc): teaches add\n'
+
+tests/test_context.py:47: AssertionError
+______ test_contract_stub_keeps_public_methods_attributes_and_docstrings _______
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_contract_stub_keeps_publi0/repo')
+
+    def test_contract_stub_keeps_public_methods_attributes_and_docstrings(repo):
+        write(
+            repo,
+            "src/samplepkg/core/calc.py",
+            '''
+            """Calculator."""
+    
+    
+            class Counter:
+                """Counts."""
+    
+                start = 0
+    
+                def __init__(self, n=0):
+                    self.n = n
+    
+                def bump(self):
+                    """Bump."""
+                    self.n += 1
+                    return self.n
+    
+                def _private(self):
+                    return 42
+    
+    
+            def add(a, b):
+                """Add."""
+                return a + b
+    
+    
+            def hidden():
+                return "x"
+            ''',
+        )
+        edit(repo, UNIT_FILE, 'public = ["add"]', 'public = ["add", "Counter"]')
+        contract = public_contract(load_spec(repo), "core.calc")
+>       assert contract.startswith('"""Calculator."""\n\n\nclass Counter:')
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0x<addr>>('"""Calculator."""\n\n\nclass Counter:')
+E        +    where <built-in method startswith of str object at 0x<addr>> = '"""Calculator."""\n\nclass Counter:\n    """Counts."""\n    start = 0\n\n    def __init__(self, n=0):\n        self.n... self.n\n        """Bump."""\n        ...\n\ndef add(a, b):\n    """Add."""\n    return a + b\n    """Add."""\n    ...'.startswith
+
+tests/test_context.py:89: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_context.py::test_golden_bundle_is_byte_identical_to_the_pre_port_tool
+FAILED tests/test_context.py::test_bundle_has_contract_but_no_implementation
+FAILED tests/test_context.py::test_bundle_sections_follow_the_unit - Assertio...
+FAILED tests/test_context.py::test_contract_stub_keeps_public_methods_attributes_and_docstrings
+4 failed, 3 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_context.py::test_golden_bundle_is_byte_identical_to_the_pre_port_tool
+    tests/test_context.py:22: AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+      
+      Skipping 34 identical leading characters in diff, use -v to show
+        ore.calc
+      - 
+      - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+        
+        ## Purpose...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_context.py::test_bundle_has_contract_but_no_implementation
+    tests/test_context.py:37: assert 'return a + b' not in '# Regenerat...eaches add\n'
+      
+      'return a + b' is contained here:
+        s."""
+            return a + b
+            """Add two numbers."""
+            ...
+        ```...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_context.py::test_bundle_sections_follow_the_unit
+    tests/test_context.py:47: AssertionError: assert '- `core` may import from: nothing inside the package' in '# Regeneration bundle: samplepkg.core.calc\n\n## Purpose\n\nAdds numbers.\n\nPace: fast (evals).\n\n## Architecture (...ust keep wor
+FAILED tests/test_context.py::test_contract_stub_keeps_public_methods_attributes_and_docstrings
+    tests/test_context.py:89: assert False
+     +  where False = <built-in method startswith of str object at 0x<addr>>('"""Calculator."""\n\n\nclass Counter:')
+     +    where <built-in method startswith of str object at 0x<addr>> = '"""Calculator."""\n\nclass Counter:\n    """Counts."""\n    start = 0\n\n    def __init__(self, n=0):\n        self.n... self.n\n        """Bump."""\n        ...\n\nd

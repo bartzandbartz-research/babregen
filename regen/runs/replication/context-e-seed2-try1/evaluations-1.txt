@@ -1,0 +1,12 @@
+ImportError while loading conftest '<worktree>/tests/conftest.py'.
+tests/conftest.py:15: in <module>
+    from babregen import make_sample_repo
+src/babregen/__init__.py:20: in <module>
+    from babregen.checks import (
+src/babregen/checks.py:25: in <module>
+    from babregen.context import build_context, dependency_stubs
+src/babregen/context.py:19: in <module>
+    import babregen.scan.is_literal as is_literal_mod
+E   ModuleNotFoundError: No module named 'babregen.scan.is_literal'; 'babregen.scan' is not a package
+
+babregen: pytest exited with status 4

@@ -1,0 +1,54 @@
+unit = "context"
+protocol = "canary"
+protocol_record = "replication-protocol"
+babregen_version = "0.0.1"
+host = "maans14"
+started = "2026-11-29T08:49:39Z"
+status = "completed"
+finished = "2026-11-29T08:49:42Z"
+
+[base]
+commit = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+scoring_timeout_s = 120.0
+
+[generator]
+model = "qwen3.5-122b-a10b"
+model_sha256 = "d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39"
+context_length = 131072
+endpoint = "http://127.0.0.1:1234/v1/completions"
+harness = "babregen 0.0.1 local (standard-library HTTP, no tools)"
+reasoning = "off: empty think block prefilled"
+template = "chatml"
+max_tokens = 32768
+report_tokens = 4096
+session_timeout_s = 5400.0
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+seed = 1
+failure_chars = 12000
+
+[canary]
+tools_offered = []
+files_before = []
+files_after = ["canary.md", "sessions.jsonl"]
+
+[egress]
+lsof_period_s = 0.25
+lsof_samples = 10
+remotes = ["127.0.0.1:1234"]
+
+[[session]]
+n = 1
+kind = "canary"
+seed = 1
+prompt_sha256 = "12a2239b6d6093c4355a37d6c265965397776b3cccc1cc88a59ea936de4ca47d"
+prompt_tokens = 218
+completion_tokens = 97
+finish_reason = "stop"
+seconds = 3.0

@@ -1,0 +1,12 @@
+== 2026-11-29T08:42:15Z setup start
+== 2026-11-29T08:47:57Z setup exit 0
+== 2026-11-29T08:47:57Z controls start
+== 2026-11-29T08:48:34Z controls exit 0
+== 2026-11-29T08:48:34Z mutation start
+== 2026-11-29T08:49:39Z mutation exit 0
+== 2026-11-29T08:49:39Z canary start
+== 2026-11-29T08:49:42Z canary exit 0
+== 2026-11-29T08:49:53Z runs start
+== 2026-11-29T10:30:54Z runs exit 0
+== 2026-11-29T10:30:54Z rescore start
+== 2026-11-29T10:32:29Z rescore exit 0

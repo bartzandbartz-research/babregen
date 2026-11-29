@@ -1,0 +1,43 @@
+unit = "reports"
+protocol = "score"
+babregen_version = "0.0.1"
+started = "2026-11-29T08:48:26Z"
+finished = "2026-11-29T08:48:28Z"
+status = "completed"
+accepted = false
+rule = "accept/1"
+
+[base]
+commit = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+scoring_timeout_s = 120.0
+
+[inputs]
+bundle_sha256 = "1eae0a15a476c3b3cd01f317d9c60996a5c712415775e7ca1ded667583ffbec6"
+module_sha256 = "01d23f404ad8cdd28f7838aee407b85a5a4e8399a498c966a1239823c4364118"
+allowed = []
+allowed_sha256 = []
+candidate_sha256 = "666fe55f452ce8f6702404435ba9e8f275b472e60b717c0fa4226ec8c0322113"
+
+[final]
+attempt = 1
+sha256 = "666fe55f452ce8f6702404435ba9e8f275b472e60b717c0fa4226ec8c0322113"
+unit_tests_passed = 0
+unit_tests_failed = 0
+unit_tests_errors = 1
+dependents_passed = 0
+dependents_failed = 4
+
+[[attempt]]
+n = 1
+wrote_module = true
+sha256 = "666fe55f452ce8f6702404435ba9e8f275b472e60b717c0fa4226ec8c0322113"
+evaluations_passed = 0
+evaluations_failed = 0
+evaluations_errors = 1
+
+run directory: /Users/USER/workspace/babregen-study/regen/runs/replication/controls/reports-negative

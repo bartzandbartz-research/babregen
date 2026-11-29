@@ -1,0 +1,41 @@
+unit = "reports"
+protocol = "score"
+babregen_version = "0.0.1"
+started = "2026-11-29T10:31:07Z"
+finished = "2026-11-29T10:31:09Z"
+status = "completed"
+accepted = false
+rule = "accept/1"
+
+[base]
+commit = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+scoring_timeout_s = 120.0
+
+[inputs]
+bundle_sha256 = "1eae0a15a476c3b3cd01f317d9c60996a5c712415775e7ca1ded667583ffbec6"
+module_sha256 = "01d23f404ad8cdd28f7838aee407b85a5a4e8399a498c966a1239823c4364118"
+allowed = []
+allowed_sha256 = []
+candidate_sha256 = "4af6444c9c7d9a0714c22da4f1f4fbc627a576be1b0376380d98fb586aab8159"
+
+[final]
+attempt = 1
+sha256 = "4af6444c9c7d9a0714c22da4f1f4fbc627a576be1b0376380d98fb586aab8159"
+unit_tests_passed = 7
+unit_tests_failed = 2
+unit_tests_errors = 0
+dependents_passed = 4
+dependents_failed = 0
+
+[[attempt]]
+n = 1
+wrote_module = true
+sha256 = "4af6444c9c7d9a0714c22da4f1f4fbc627a576be1b0376380d98fb586aab8159"
+evaluations_passed = 12
+evaluations_failed = 4
+evaluations_errors = 0

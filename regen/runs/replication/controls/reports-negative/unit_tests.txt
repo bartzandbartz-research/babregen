@@ -1,0 +1,8 @@
+ImportError while loading conftest '<worktree>/tests/conftest.py'.
+tests/conftest.py:15: in <module>
+    from babregen import make_sample_repo
+src/babregen/__init__.py:35: in <module>
+    from babregen.reports import (
+E   ImportError: cannot import name 'DeletionResult' from 'babregen.reports' (<worktree>/src/babregen/reports.py)
+
+babregen: pytest exited with status 4

@@ -1,0 +1,181 @@
+FF.......F.FFFF                                                          [100%]
+=================================== FAILURES ===================================
+____________________ test_the_sample_unit_has_exact_counts _____________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_sample_unit_has_exact0/demo')
+
+    def test_the_sample_unit_has_exact_counts(repo):
+        m = unit_measures(load_spec(repo), UNIT)
+>       assert m == UnitMeasures(
+            unit=UNIT,
+            pace="fast",
+            intent_items=1,
+            covered_items=1,
+            decisions=1,
+            consumers=2,
+            implementation_lines=10,
+            unit_record_lines=23,
+            decision_lines=9,
+            evaluation_lines=9,
+        )
+E       AssertionError: assert UnitMeasures(...ation_lines=9) == UnitMeasures(...ation_lines=9)
+E         
+E         Omitting 9 identical items, use -vv to show
+E         Differing attributes:
+E         ['decision_lines']
+E         
+E         Drill down into differing attribute decision_lines:
+E           decision_lines: 0 != 9
+
+tests/test_regen_eval_measures.py:90: AssertionError
+_______________ test_the_table_of_the_sample_repository_is_exact _______________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_table_of_the_sample_r0/demo')
+
+    def test_the_table_of_the_sample_repository_is_exact(repo):
+>       assert measures_table(load_spec(repo)) == SAMPLE_TABLE
+E       AssertionError: assert '| unit | pac... | 32 | 3.2 |' == '| unit | pac... | 41 | 4.1 |'
+E         
+E         Skipping 218 identical leading characters in diff, use -v to show
+E         - 10 | 23 | 9 | 9 | 41 | 4.1 |
+E         + 10 | 23 | 0 | 9 | 32 | 3.2 |
+E         - | total | - | 1/1 | 1 | 2 | 10 | 23 | 9 | 9 | 41 | 4.1 |
+E         ?                                           ^   ^^  ------
+E         + | total | - | 1/1 | 1 | 2 | 10 | 23 | 0 | 9 | 32 | 3.2 |
+E         ?                                       ++++    ^^   ^^^
+
+tests/test_regen_eval_measures.py:108: AssertionError
+__________ test_a_decision_cited_twice_counts_once_and_its_lines_once __________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_decision_cited_twice_co0/demo')
+
+    def test_a_decision_cited_twice_counts_once_and_its_lines_once(repo):
+        _add_item(repo, 2, '["test_add"]', '["why-add"]')
+        m = unit_measures(load_spec(repo), UNIT)
+>       assert (m.intent_items, m.decisions, m.decision_lines) == (2, 1, 9)
+E       assert (2, 1, 0) == (2, 1, 9)
+E         
+E         At index 2 diff: 0 != 9
+E         Use -v to get more diff
+
+tests/test_regen_eval_measures.py:167: AssertionError
+________ test_a_missing_implementation_counts_zero_lines_and_ratio_zero ________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_missing_implementation_0/demo')
+
+    def test_a_missing_implementation_counts_zero_lines_and_ratio_zero(repo):
+        (repo / "src/samplepkg/core/calc.py").unlink()
+        m = unit_measures(load_spec(repo), UNIT)
+        assert m.implementation_lines == 0
+        assert m.ratio == 0.0
+>       assert m.specification_lines == 41
+E       AssertionError: assert 32 == 41
+E        +  where 32 = UnitMeasures(unit='samplepkg.core.calc', pace='fast', intent_items=1, covered_items=1, decisions=1, consumers=2, implementation_lines=0, unit_record_lines=23, decision_lines=0, evaluation_lines=9).specification_lines
+
+tests/test_regen_eval_measures.py:182: AssertionError
+___________________ test_the_ratio_is_rounded_to_one_decimal ___________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_ratio_is_rounded_to_o0/demo')
+
+    def test_the_ratio_is_rounded_to_one_decimal(repo):
+        # 41 specification lines over 6 lines of code is 6.8333.
+        _edit(
+            repo, "src/samplepkg/core/calc.py", "\n\n\ndef _helper():\n    return 1\n", ""
+        )
+        m = unit_measures(load_spec(repo), UNIT)
+        assert m.implementation_lines == 6
+>       assert m.ratio == 6.8
+E       AssertionError: assert 5.3 == 6.8
+E        +  where 5.3 = UnitMeasures(unit='samplepkg.core.calc', pace='fast', intent_items=1, covered_items=1, decisions=1, consumers=2, implementation_lines=6, unit_record_lines=23, decision_lines=0, evaluation_lines=9).ratio
+
+tests/test_regen_eval_measures.py:192: AssertionError
+_____________ test_rows_run_slow_then_medium_then_fast_and_by_name _____________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_rows_run_slow_then_medium0/demo')
+
+    def test_rows_run_slow_then_medium_then_fast_and_by_name(repo):
+        _add_unit(repo, "zeta", "slow")
+        _add_unit(repo, "alpha", "slow")
+        _add_unit(repo, "mid", "medium")
+        spec = load_spec(repo)
+>       assert [m.unit for m in measure_units(spec)] == [
+            "samplepkg.core.alpha",
+            "samplepkg.core.zeta",
+            "samplepkg.core.mid",
+            UNIT,
+        ]
+E       AssertionError: assert ['samplepkg.c...kg.core.zeta'] == ['samplepkg.c...kg.core.calc']
+E         
+E         At index 0 diff: 'samplepkg.core.calc' != 'samplepkg.core.alpha'
+E         Use -v to get more diff
+
+tests/test_regen_eval_measures.py:201: AssertionError
+______ test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums ______
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_total_row_sums_the_co0/demo')
+
+    def test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums(repo):
+        _add_unit(repo, "zeta", "slow", code="X = 1\nY = 2\n")
+        table = measures_table(load_spec(repo)).splitlines()
+        assert table[:2] == [HEAD, RULE]
+>       assert [line.split(" | ")[0] for line in table[2:]] == [
+            "| samplepkg.core.zeta",
+            "| samplepkg.core.calc",
+            "| total",
+        ]
+E       AssertionError: assert ['| samplepkg...a', '| total'] == ['| samplepkg...c', '| total']
+E         
+E         At index 0 diff: '| samplepkg.core.calc' != '| samplepkg.core.zeta'
+E         Use -v to get more diff
+
+tests/test_regen_eval_measures.py:213: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_regen_eval_measures.py::test_the_sample_unit_has_exact_counts
+FAILED tests/test_regen_eval_measures.py::test_the_table_of_the_sample_repository_is_exact
+FAILED tests/test_regen_eval_measures.py::test_a_decision_cited_twice_counts_once_and_its_lines_once
+FAILED tests/test_regen_eval_measures.py::test_a_missing_implementation_counts_zero_lines_and_ratio_zero
+FAILED tests/test_regen_eval_measures.py::test_the_ratio_is_rounded_to_one_decimal
+FAILED tests/test_regen_eval_measures.py::test_rows_run_slow_then_medium_then_fast_and_by_name
+FAILED tests/test_regen_eval_measures.py::test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums
+7 failed, 8 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_measures.py::test_the_sample_unit_has_exact_counts
+    tests/test_regen_eval_measures.py:90: AssertionError: assert UnitMeasures(...ation_lines=9) == UnitMeasures(...ation_lines=9)
+      
+      Omitting 9 identical items, use -vv to show
+      Differing attributes:
+      ['decision_lines']
+      
+      Drill down into differing attribute decision_lines:
+        decision_lines: 0 != 9
+FAILED tests/test_regen_eval_measures.py::test_the_table_of_the_sample_repository_is_exact
+    tests/test_regen_eval_measures.py:108: AssertionError: assert '| unit | pac... | 32 | 3.2 |' == '| unit | pac... | 41 | 4.1 |'
+      
+      Skipping 218 identical leading characters in diff, use -v to show
+      - 10 | 23 | 9 | 9 | 41 | 4.1 |
+      + 10 | 23 | 0 | 9 | 32 | 3.2 |
+      - | total | - | 1/1 | 1 | 2 | 10 | 23 | 9 | 9 | 41 | 4.1 |
+      ?                                           ^   ^^  ------
+      + | total | - | 1/1 | 1 | 2 | 10 | 23 | 0 | 9 | 32 | 3.2 |
+      ?                                       ++++    ^^   ^^^
+FAILED tests/test_regen_eval_measures.py::test_a_decision_cited_twice_counts_once_and_its_lines_once
+    tests/test_regen_eval_measures.py:167: assert (2, 1, 0) == (2, 1, 9)
+      
+      At index 2 diff: 0 != 9
+      Use -v to get more diff
+FAILED tests/test_regen_eval_measures.py::test_a_missing_implementation_counts_zero_lines_and_ratio_zero
+    tests/test_regen_eval_measures.py:182: AssertionError: assert 32 == 41
+     +  where 32 = UnitMeasures(unit='samplepkg.core.calc', pace='fast', intent_items=1, covered_items=1, decisions=1, consumers=2, implementation_lines=0, unit_record_lines=23, decision_lines=0, evaluation_lines=9).specification_lines
+FAILED tests/test_regen_eval_measures.py::test_the_ratio_is_rounded_to_one_decimal
+    tests/test_regen_eval_measures.py:192: AssertionError: assert 5.3 == 6.8
+     +  where 5.3 = UnitMeasures(unit='samplepkg.core.calc', pace='fast', intent_items=1, covered_items=1, decisions=1, consumers=2, implementation_lines=6, unit_record_lines=23, decision_lines=0, evaluation_lines=9).ratio
+FAILED tests/test_regen_eval_measures.py::test_rows_run_slow_then_medium_then_fast_and_by_name
+    tests/test_regen_eval_measures.py:201: AssertionError: assert ['samplepkg.c...kg.core.zeta'] == ['samplepkg.c...kg.core.calc']
+      
+      At index 0 diff: 'samplepkg.core.calc' != 'samplepkg.core.alpha'
+      Use -v to get more diff
+FAILED tests/test_regen_eval_measures.py::test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums
+    tests/test_regen_eval_measures.py:213: AssertionError: assert ['| samplepkg...a', '| total'] == ['| samplepkg...c', '| total']
+      
+      At index 0 diff: '| samplepkg.core.calc' != '| samplepkg.core.zeta'
+      Use -v to get more diff

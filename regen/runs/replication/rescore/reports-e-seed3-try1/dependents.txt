@@ -1,0 +1,4 @@
+PASS import babregen
+PASS import babregen.commands.deletion_test
+PASS docstring example DeletionResult #1
+PASS docstring example deletion_test #1

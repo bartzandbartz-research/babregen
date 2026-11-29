@@ -1,0 +1,88 @@
+FAIL import babregen
+    Traceback (most recent call last):
+      File "<string>", line 2, in <module>
+        importlib.import_module('babregen')
+        ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+      File "/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/importlib/__init__.py", line 88, in import_module
+        return _bootstrap._gcd_import(name[level:], package, level)
+               ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "<frozen importlib._bootstrap>", line 1398, in _gcd_import
+      File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+      File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+      File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+      File "<frozen importlib._bootstrap_external>", line 759, in exec_module
+      File "<frozen importlib._bootstrap>", line 491, in _call_with_frames_removed
+      File "<worktree>/src/babregen/__init__.py", line 29, in <module>
+        from babregen.measures import (
+        ...<4 lines>...
+        )
+    ImportError: cannot import name 'UnitMeasures' from 'babregen.measures' (<worktree>/src/babregen/measures.py)
+
+FAIL import babregen.commands.measures
+    Traceback (most recent call last):
+      File "<string>", line 2, in <module>
+        importlib.import_module('babregen.commands.measures')
+        ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/importlib/__init__.py", line 88, in import_module
+        return _bootstrap._gcd_import(name[level:], package, level)
+               ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "<frozen importlib._bootstrap>", line 1398, in _gcd_import
+      File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+      File "<frozen importlib._bootstrap>", line 1314, in _find_and_load_unlocked
+      File "<frozen importlib._bootstrap>", line 491, in _call_with_frames_removed
+      File "<frozen importlib._bootstrap>", line 1398, in _gcd_import
+      File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+      File "<frozen importlib._bootstrap>", line 1314, in _find_and_load_unlocked
+      File "<frozen importlib._bootstrap>", line 491, in _call_with_frames_removed
+      File "<frozen importlib._bootstrap>", line 1398, in _gcd_import
+      File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+      File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+      File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+      File "<frozen importlib._bootstrap_external>", line 759, in exec_module
+      File "<frozen importlib._bootstrap>", line 491, in _call_with_frames_removed
+      File "<worktree>/src/babregen/__init__.py", line 29, in <module>
+        from babregen.measures import (
+        ...<4 lines>...
+        )
+    ImportError: cannot import name 'UnitMeasures' from 'babregen.measures' (<worktree>/src/babregen/measures.py)
+
+FAIL docstring example UnitMeasures #1
+    Traceback (most recent call last):
+      File "<string>", line 4, in <module>
+        from babregen import load_spec, make_sample_repo, unit_measures
+      File "<worktree>/src/babregen/__init__.py", line 29, in <module>
+        from babregen.measures import (
+        ...<4 lines>...
+        )
+    ImportError: cannot import name 'UnitMeasures' from 'babregen.measures' (<worktree>/src/babregen/measures.py)
+
+FAIL docstring example unit_measures #1
+    Traceback (most recent call last):
+      File "<string>", line 4, in <module>
+        from babregen import load_spec, make_sample_repo, unit_measures
+      File "<worktree>/src/babregen/__init__.py", line 29, in <module>
+        from babregen.measures import (
+        ...<4 lines>...
+        )
+    ImportError: cannot import name 'UnitMeasures' from 'babregen.measures' (<worktree>/src/babregen/measures.py)
+
+FAIL docstring example measure_units #1
+    Traceback (most recent call last):
+      File "<string>", line 4, in <module>
+        from babregen import load_spec, make_sample_repo, measure_units
+      File "<worktree>/src/babregen/__init__.py", line 29, in <module>
+        from babregen.measures import (
+        ...<4 lines>...
+        )
+    ImportError: cannot import name 'UnitMeasures' from 'babregen.measures' (<worktree>/src/babregen/measures.py)
+
+FAIL docstring example measures_table #1
+    Traceback (most recent call last):
+      File "<string>", line 4, in <module>
+        from babregen import load_spec, make_sample_repo, measures_table
+      File "<worktree>/src/babregen/__init__.py", line 29, in <module>
+        from babregen.measures import (
+        ...<4 lines>...
+        )
+    ImportError: cannot import name 'UnitMeasures' from 'babregen.measures' (<worktree>/src/babregen/measures.py)
+

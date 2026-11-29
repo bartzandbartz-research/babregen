@@ -1,0 +1,244 @@
+FF...F..FFFF....                                                         [100%]
+=================================== FAILURES ===================================
+________ test_the_unmodified_sample_repository_gives_the_golden_report _________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_unmodified_sample_rep0/repo')
+
+    def test_the_unmodified_sample_repository_gives_the_golden_report(repo):
+        expected = (GOLDEN / "clean-deletion-test.txt").read_text(encoding="utf-8")
+>       assert report(repo).markdown + "\n" == expected
+E       AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+E         
+E         Skipping 198 identical leading characters in diff, use -v to show
+E            add |
+E         + | `docs/guide.qmd` | code | yes | teaches add |
+E           | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E         - | `tests/test_regen_eval_calc.py` | test | yes | evaluation |...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_reports.py:73: AssertionError
+_______ test_a_repository_with_a_hidden_consumer_gives_the_golden_report _______
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_repository_with_a_hidde0/repo')
+
+    def test_a_repository_with_a_hidden_consumer_gives_the_golden_report(repo):
+        (repo / "src/samplepkg/core").joinpath("bad.py").write_text(
+            "from samplepkg.app import main\n", encoding="utf-8"
+        )
+        (repo / "scripts").mkdir(exist_ok=True)
+        (repo / "scripts/use_it.py").write_text(
+            "from samplepkg.core import calc\n", encoding="utf-8"
+        )
+        (repo / "docs/guide.qmd").write_text("nothing here\n", encoding="utf-8")
+        expected = (GOLDEN / "broken-deletion-test.txt").read_text(encoding="utf-8")
+>       assert report(repo).markdown + "\n" == expected
+E       AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+E         
+E         Skipping 305 identical leading characters in diff, use -v to show
+E            add |
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E         - | `tests/test_regen_eval_calc.py` | test | yes | evaluation |
+E         ?                                            ^^^
+E         + | `tests/test_regen_eval_calc.py` | test | NO | evaluation |...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_reports.py:86: AssertionError
+___ test_the_verdict_line_of_a_regenerable_unit_counts_intent_and_dependents ___
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_verdict_line_of_a_reg0/repo')
+
+    def test_the_verdict_line_of_a_regenerable_unit_counts_intent_and_dependents(repo):
+        last = report(repo).markdown.splitlines()[-1]
+>       assert last == (
+            "Verdict: regenerable. 1 intent items, all evaluated; 3 dependents, all declared."
+        )
+E       AssertionError: assert 'Verdict: reg...all declared.' == 'Verdict: reg...all declared.'
+E         
+E         Skipping 43 identical leading characters in diff, use -v to show
+E         - valuated; 3 dependents, all declared.
+E         ?           ^
+E         + valuated; 5 dependents, all declared.
+E         ?           ^
+
+tests/test_regen_eval_reports.py:117: AssertionError
+___ test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number ____
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_undeclared_consumer_is0/repo')
+
+    def test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number(repo):
+        (repo / "scripts").mkdir()
+        (repo / "scripts/use_it.py").write_text(
+            "from samplepkg.core.calc import add\n", encoding="utf-8"
+        )
+        result = report(repo)
+        assert result.regenerable is False
+        assert len(result.gaps) == 1
+        gap = result.gaps[0]
+        assert type(gap).__name__ == "Finding"
+        assert (gap.id, gap.level) == ("DELETE01", "error")
+        assert gap.message == (
+            "scripts/use_it.py depends on the unit but is not a declared consumer"
+        )
+        expected = (
+            HEAD.format(pace="fast")
+            + CALL_ROWS
+            + "| `scripts/use_it.py` | code | NO |  |\n"
+            + MAIN_ROW
+            + EVAL_ROW
+            + KNOWLEDGE
+            + "| C-1 | 1 | why-add |\n"
+            + "\n## Gaps\n\n"
+            + "- DELETE01: scripts/use_it.py depends on the unit but is not a declared "
+            + "consumer\n\n"
+            + "Verdict: NOT regenerable yet (1 gaps)."
+        )
+>       assert result.markdown == expected
+E       AssertionError: assert '# Deletion t...yet (1 gaps).' == '# Deletion t...yet (1 gaps).'
+E         
+E         Skipping 198 identical leading characters in diff, use -v to show
+E            add |
+E         + | `docs/guide.qmd` | code | yes | teaches add |
+E           | `scripts/use_it.py` | code | NO |  |
+E           | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_reports.py:160: AssertionError
+____ test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no _____
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_undeclared_test_file_i0/repo')
+
+    def test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no(repo):
+        (repo / "tests/test_uses_calc.py").write_text(
+            "from samplepkg.core.calc import add\n", encoding="utf-8"
+        )
+        result = report(repo)
+>       assert "| `tests/test_uses_calc.py` | test | NO |  |\n" in result.markdown
+E       AssertionError: assert '| `tests/test_uses_calc.py` | test | NO |  |\n' in '# Deletion test: samplepkg.core.calc\n\nFile `src/samplepkg/core/calc.py`, pace fast.\n\n## Blast radius\n\n| consume...: tests/test_uses_calc.py depends on the unit but is not a declared consumer\n\nVerdict: NOT regenerable yet (1 gaps).'
+E        +  where '# Deletion test: samplepkg.core.calc\n\nFile `src/samplepkg/core/calc.py`, pace fast.\n\n## Blast radius\n\n| consume...: tests/test_uses_calc.py depends on the unit but is not a declared consumer\n\nVerdict: NOT regenerable yet (1 gaps).' = DeletionResult(markdown='# Deletion test: samplepkg.core.calc\n\nFile `src/samplepkg/core/calc.py`, pace fast.\n\n## B...oml', line=1, message='tests/test_uses_calc.py depends on the unit but is not a declared consumer', suggestion=None),)).markdown
+
+tests/test_regen_eval_reports.py:168: AssertionError
+________ test_a_declared_external_consumer_is_listed_and_does_not_block ________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_declared_external_consu0/repo')
+
+    def test_a_declared_external_consumer_is_listed_and_does_not_block(repo):
+        with (repo / RECORD).open("a", encoding="utf-8") as fh:
+            fh.write(
+                '\n[[consumers]]\nref = "downstream:src/use.py"\nkind = "external"\n'
+                'note = "reads add"\n'
+            )
+        result = report(repo)
+        expected = (
+            HEAD.format(pace="fast")
+            + CALL_ROWS
+            + "| `downstream:src/use.py` | external | yes | reads add |\n"
+            + MAIN_ROW
+            + EVAL_ROW
+            + KNOWLEDGE
+            + "| C-1 | 1 | why-add |\n"
+            + "\n"
+            + "Verdict: regenerable. 1 intent items, all evaluated; "
+            + "4 dependents, all declared."
+        )
+>       assert result.markdown == expected
+E       AssertionError: assert '# Deletion t...all declared.' == '# Deletion t...all declared.'
+E         
+E         Skipping 200 identical leading characters in diff, use -v to show
+E           dd |
+E         + | `docs/guide.qmd` | code | yes | teaches add |
+E           | `downstream:src/use.py` | external | yes | reads add |
+E           | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_reports.py:191: AssertionError
+____ test_a_declared_consumer_that_no_longer_imports_the_unit_still_counts _____
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_declared_consumer_that_0/repo')
+
+    def test_a_declared_consumer_that_no_longer_imports_the_unit_still_counts(repo):
+        (repo / "src/samplepkg/app/main.py").write_text("print(3)\n", encoding="utf-8")
+        result = report(repo)
+        assert MAIN_ROW in result.markdown
+        assert result.regenerable is True
+>       assert result.markdown.splitlines()[-1].endswith("3 dependents, all declared.")
+E       AssertionError: assert False
+E        +  where False = <built-in method endswith of str object at 0x<addr>>('3 dependents, all declared.')
+E        +    where <built-in method endswith of str object at 0x<addr>> = 'Verdict: regenerable. 1 intent items, all evaluated; 4 dependents, all declared.'.endswith
+
+tests/test_regen_eval_reports.py:200: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report
+FAILED tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report
+FAILED tests/test_regen_eval_reports.py::test_the_verdict_line_of_a_regenerable_unit_counts_intent_and_dependents
+FAILED tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number
+FAILED tests/test_regen_eval_reports.py::test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no
+FAILED tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block
+FAILED tests/test_regen_eval_reports.py::test_a_declared_consumer_that_no_longer_imports_the_unit_still_counts
+7 failed, 9 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report
+    tests/test_regen_eval_reports.py:73: AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+      
+      Skipping 198 identical leading characters in diff, use -v to show
+         add |
+      + | `docs/guide.qmd` | code | yes | teaches add |
+        | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+      - | `tests/test_regen_eval_calc.py` | test | yes | evaluation |...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report
+    tests/test_regen_eval_reports.py:86: AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+      
+      Skipping 305 identical leading characters in diff, use -v to show
+         add |
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+      - | `tests/test_regen_eval_calc.py` | test | yes | evaluation |
+      ?                                            ^^^
+      + | `tests/test_regen_eval_calc.py` | test | NO | evaluation |...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_reports.py::test_the_verdict_line_of_a_regenerable_unit_counts_intent_and_dependents
+    tests/test_regen_eval_reports.py:117: AssertionError: assert 'Verdict: reg...all declared.' == 'Verdict: reg...all declared.'
+      
+      Skipping 43 identical leading characters in diff, use -v to show
+      - valuated; 3 dependents, all declared.
+      ?           ^
+      + valuated; 5 dependents, all declared.
+      ?           ^
+FAILED tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number
+    tests/test_regen_eval_reports.py:160: AssertionError: assert '# Deletion t...yet (1 gaps).' == '# Deletion t...yet (1 gaps).'
+      
+      Skipping 198 identical leading characters in diff, use -v to show
+         add |
+      + | `docs/guide.qmd` | code | yes | teaches add |
+        | `scripts/use_it.py` | code | NO |  |
+        | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_reports.py::test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no
+    tests/test_regen_eval_reports.py:168: AssertionError: assert '| `tests/test_uses_calc.py` | test | NO |  |\n' in '# Deletion test: samplepkg.core.calc\n\nFile `src/samplepkg/core/calc.py`, pace fast.\n\n## Blast radius\n\n| consume...: test
+     +  where '# Deletion test: samplepkg.core.calc\n\nFile `src/samplepkg/core/calc.py`, pace fast.\n\n## Blast radius\n\n| consume...: tests/test_uses_calc.py depends on the unit but is not a declared consumer\n\nVerdict: NOT regenerable yet 
+FAILED tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block
+    tests/test_regen_eval_reports.py:191: AssertionError: assert '# Deletion t...all declared.' == '# Deletion t...all declared.'
+      
+      Skipping 200 identical leading characters in diff, use -v to show
+        dd |
+      + | `docs/guide.qmd` | code | yes | teaches add |
+        | `downstream:src/use.py` | external | yes | reads add |
+        | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_reports.py::test_a_declared_consumer_that_no_longer_imports_the_unit_still_counts
+    tests/test_regen_eval_reports.py:200: AssertionError: assert False
+     +  where False = <built-in method endswith of str object at 0x<addr>>('3 dependents, all declared.')
+     +    where <built-in method endswith of str object at 0x<addr>> = 'Verdict: regenerable. 1 intent items, all evaluated; 4 dependents, all declared.'.endswith

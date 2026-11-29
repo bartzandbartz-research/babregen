@@ -1,0 +1,9 @@
+PASS import babregen.cli
+PASS import babregen.drivers.local
+PASS import babregen.judge
+PASS import babregen.mutation
+PASS import babregen.commands.score
+PASS docstring example ExternalToolError #1
+PASS docstring example ConfigurationError #1
+PASS docstring example require_executable #1
+PASS docstring example require_timeout #1

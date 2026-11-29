@@ -1,0 +1,22 @@
+F........................                                                [100%]
+=================================== FAILURES ===================================
+_______________________ test_the_public_names_are_pinned _______________________
+
+    def test_the_public_names_are_pinned():
+>       assert sorted(_tools.__all__) == [
+                      ^^^^^^^^^^^^^^
+            "ConfigurationError",
+            "DEFAULT_TIMEOUT",
+            "ExternalToolError",
+            "require_executable",
+            "require_timeout",
+        ]
+E       AttributeError: module 'babregen._tools' has no attribute '__all__'. Did you mean: '__file__'?
+
+tests/test_regen_eval__tools.py:40: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_regen_eval__tools.py::test_the_public_names_are_pinned - At...
+1 failed, 24 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval__tools.py::test_the_public_names_are_pinned
+    tests/test_regen_eval__tools.py:40: AttributeError: module 'babregen._tools' has no attribute '__all__'. Did you mean: '__file__'?

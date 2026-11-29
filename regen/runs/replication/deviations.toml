@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Deviations from regen/decisions/replication-protocol.toml and findings of the runs,
+# in the form of deviations.toml of the ladder study. Written by the agent that carried
+# out the runs (Claude Fable 5.2 in Claude Code), 2026-11-29.
+
+[[deviation]]
+id = "R1"
+clause = 14
+text = "Clause (14) keeps every run directory. After the last run and before the commit, the home directory of the run machine was written as /Users/USER in 57 archived text files (logs, evaluations-<n>.txt, unit_tests.txt, dependents.txt, setup/model-manifest.sha256, canary-e/sessions.jsonl). No other byte was changed. One recorded hash binds such a text: prompt_sha256 of the canary session (canary-e/run.toml, canary-e.log, 12a2239b6d6093c4355a37d6c265965397776b3cccc1cc88a59ea936de4ca47d) is the hash of the prompt with the original home directory, as is the SHA-256 of canary-e/sessions.jsonl before the replacement (b74e797c62907c08c340f3a0f77e3573fe1b95423c708787335021cd8363f2f5). No bundle, candidate module, run.toml, report or other sessions.jsonl held a home path."
+
+[[finding]]
+id = "F1"
+clause = 7
+text = "The second run of seed 1 of babregen.context sent the same first prompt (prompt_sha256 a579c34a14ea..., seed 1) as the first run and got another reply (9595 and 4770 completion tokens). A seed does not fix the reply on this server, as in the pre-run test of the ladder study. That pre-run test (seed_check.py) is no clause of the protocol and was not repeated."
+
+[[finding]]
+id = "F2"
+clause = 9
+text = "The accepted run measures-e-seed1-try1 has unit_tests_errors = 1: tests/test_measures.py imports the private names _measure_cells and _total_measures, which the candidate does not define, so pytest collects no unit test. Unit tests are no criterion of accept/1. The final candidate of measures-e-seed2-try1 has the same error; that of measures-e-seed3-try1 does not import at all."
+
+[[finding]]
+id = "F3"
+clause = 4
+text = "`babregen mutate` ends with exit code 1 when a mutant survives (measures, context) and with 0 otherwise (_tools, reports); mutation/mutation.log shows the codes. The reports were written in all four cases."
+
+[[finding]]
+id = "F4"
+clause = 5
+text = "The assumption that LM Studio stops rather than truncates a prompt that does not fit was not put to a test: the largest session had 58,135 tokens (prompt plus reply) of 131,072. No run was aborted, so no cell needed a second try."

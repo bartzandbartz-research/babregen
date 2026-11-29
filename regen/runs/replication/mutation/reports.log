@@ -1,0 +1,33 @@
+M001 killed (1 failed)
+M002 killed (5 failed)
+M003 killed (15 failed)
+M004 killed (6 failed)
+M005 killed (4 failed)
+M006 killed (5 failed)
+M007 killed (3 failed)
+M008 killed (5 failed)
+M009 killed (5 failed)
+M010 killed (6 failed)
+M011 killed (15 failed)
+M012 killed (4 failed)
+M013 killed (6 failed)
+M014 killed (6 failed)
+M015 killed (7 failed)
+M016 killed (15 failed)
+M017 killed (9 failed)
+M018 killed (6 failed)
+M019 killed (6 failed)
+M020 killed (6 failed)
+M021 killed (5 failed)
+M022 killed (5 failed)
+M023 killed (4 failed)
+M024 killed (14 failed)
+M025 killed (6 failed)
+# Mutation score: babregen.reports
+
+16 evaluations in tests/test_regen_eval_reports.py, 25 mutants.
+
+Base commit `ff43667f0ca2d36240a76e3a4070f770adf69717`, working tree clean; Python 3.14.2, pytest 9.2.0.
+
+Mutation score: 25/25 (100 %).
+wrote regen/runs/replication/mutation/reports.toml

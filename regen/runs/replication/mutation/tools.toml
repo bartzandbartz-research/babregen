@@ -1,0 +1,102 @@
+unit = "babregen._tools"
+babregen_version = "0.0.1"
+base = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+dirty = false
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+timeout_s = 120.0
+evaluations = ["tests/test_regen_eval__tools.py"]
+baseline_passed = 25
+planted = 10
+killed = 10
+
+[[mutant]]
+id = "M001"
+line = 25
+operator = "constant"
+original = "120.0"
+mutated = "121.0"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M002"
+line = 79
+operator = "compare"
+original = "found is None"
+mutated = "found is not None"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M003"
+line = 81
+operator = "raise"
+original = "raise ExternalToolError(f\"'{name}' was not found on PATH{suffix}\")"
+mutated = "pass"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M004"
+line = 82
+operator = "return"
+original = "return found"
+mutated = "return None"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M005"
+line = 109
+operator = "negation"
+original = "not (math.isfinite(value) and value > 0)"
+mutated = "math.isfinite(value) and value > 0"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M006"
+line = 109
+operator = "boolean"
+original = "math.isfinite(value) and value > 0"
+mutated = "math.isfinite(value) or value > 0"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M007"
+line = 109
+operator = "compare"
+original = "value > 0"
+mutated = "value >= 0"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M008"
+line = 109
+operator = "constant"
+original = "0"
+mutated = "1"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M009"
+line = 110
+operator = "raise"
+original = "raise ConfigurationError(f'{option} must be positive and finite, go..."
+mutated = "pass"
+killed = true
+detail = "10 failed"
+
+[[mutant]]
+id = "M010"
+line = 111
+operator = "return"
+original = "return value"
+mutated = "return None"
+killed = true
+detail = "7 failed"

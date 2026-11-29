@@ -1,0 +1,237 @@
+unit = "babregen.reports"
+babregen_version = "0.0.1"
+base = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+dirty = false
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+timeout_s = 120.0
+evaluations = ["tests/test_regen_eval_reports.py"]
+baseline_passed = 16
+planted = 25
+killed = 25
+
+[[mutant]]
+id = "M001"
+line = 22
+operator = "constant"
+original = "True"
+mutated = "False"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M002"
+line = 92
+operator = "boolean"
+original = "unit.pace or 'none declared'"
+mutated = "unit.pace and 'none declared'"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M003"
+line = 95
+operator = "operator"
+original = "lines += ['## Blast radius', '', '| consumer | kind | declared | no..."
+mutated = "lines -= ['## Blast radius', '', '| consumer | kind | declared | no..."
+killed = true
+detail = "15 failed"
+
+[[mutant]]
+id = "M004"
+line = 101
+operator = "operator"
+original = "set(importers) | set(declared)"
+mutated = "set(importers) & set(declared)"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M005"
+line = 108
+operator = "boolean"
+original = "ref in unit.evaluations or ref in unit.unit_tests"
+mutated = "ref in unit.evaluations and ref in unit.unit_tests"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M006"
+line = 108
+operator = "compare"
+original = "ref in unit.evaluations"
+mutated = "ref not in unit.evaluations"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M007"
+line = 108
+operator = "compare"
+original = "ref in unit.unit_tests"
+mutated = "ref not in unit.unit_tests"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M008"
+line = 109
+operator = "boolean"
+original = "consumer or own"
+mutated = "consumer and own"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M009"
+line = 113
+operator = "compare"
+original = "ref in unit.evaluations"
+mutated = "ref not in unit.evaluations"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M010"
+line = 115
+operator = "statement"
+original = "lines.append(f'| `{ref}` | {kind} | {status} | {note} |')"
+mutated = "pass"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M011"
+line = 116
+operator = "operator"
+original = "lines += ['', '## Knowledge outside the implementation', '', '| int..."
+mutated = "lines -= ['', '## Knowledge outside the implementation', '', '| int..."
+killed = true
+detail = "15 failed"
+
+[[mutant]]
+id = "M012"
+line = 122
+operator = "statement"
+original = "lines.append('|---|---|---|')"
+mutated = "pass"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M013"
+line = 124
+operator = "statement"
+original = "lines.append(f\"| {item.id} | {len(item.evaluations)} | {', '.join(i..."
+mutated = "pass"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M014"
+line = 125
+operator = "boolean"
+original = "', '.join(item.decisions) or '-'"
+mutated = "', '.join(item.decisions) and '-'"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M015"
+line = 127
+operator = "compare"
+original = "f.level == 'error'"
+mutated = "f.level != 'error'"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M016"
+line = 128
+operator = "operator"
+original = "lines += ['']"
+mutated = "lines -= ['']"
+killed = true
+detail = "15 failed"
+
+[[mutant]]
+id = "M017"
+line = 129
+operator = "condition"
+original = "if errors"
+mutated = "if not errors"
+killed = true
+detail = "9 failed"
+
+[[mutant]]
+id = "M018"
+line = 130
+operator = "operator"
+original = "lines += ['## Gaps', ''] + [f'- {f.id}: {f.message}' for f in error..."
+mutated = "lines -= ['## Gaps', ''] + [f'- {f.id}: {f.message}' for f in error..."
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M019"
+line = 130
+operator = "operator"
+original = "['## Gaps', ''] + [f'- {f.id}: {f.message}' for f in errors] + ['']"
+mutated = "['## Gaps', ''] + [f'- {f.id}: {f.message}' for f in errors] - ['']"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M020"
+line = 130
+operator = "operator"
+original = "['## Gaps', ''] + [f'- {f.id}: {f.message}' for f in errors]"
+mutated = "['## Gaps', ''] - [f'- {f.id}: {f.message}' for f in errors]"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M021"
+line = 131
+operator = "statement"
+original = "lines.append(f'Verdict: NOT regenerable yet ({len(errors)} gaps).')"
+mutated = "pass"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M022"
+line = 133
+operator = "statement"
+original = "lines.append(f'Verdict: regenerable. {len(unit.intent)} intent item..."
+mutated = "pass"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M023"
+line = 135
+operator = "operator"
+original = "set(importers) | set(declared)"
+mutated = "set(importers) & set(declared)"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M024"
+line = 137
+operator = "return"
+original = "return DeletionResult('\\n'.join(lines), not errors, errors)"
+mutated = "return None"
+killed = true
+detail = "14 failed"
+
+[[mutant]]
+id = "M025"
+line = 137
+operator = "negation"
+original = "not errors"
+mutated = "errors"
+killed = true
+detail = "6 failed"

@@ -1,0 +1,136 @@
+session 1 generate: 6386 in, 2561 out, 62.1 s, stop
+session 2 repair: 10121 in, 1818 out, 57.3 s, stop
+session 3 repair: 9378 in, 2448 out, 63.5 s, stop
+session 4 report: 8815 in, 1899 out, 55.1 s, stop
+unit = "reports"
+protocol = "regeneration"
+protocol_record = "replication-protocol"
+babregen_version = "0.0.1"
+host = "maans14"
+started = "2026-11-29T08:55:36Z"
+status = "completed"
+accepted = false
+rule = "accept/1"
+finished = "2026-11-29T08:59:37Z"
+
+[base]
+commit = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+scoring_timeout_s = 120.0
+
+[generator]
+model = "qwen3.5-122b-a10b"
+model_sha256 = "d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39"
+context_length = 131072
+endpoint = "http://127.0.0.1:1234/v1/completions"
+harness = "babregen 0.0.1 local (standard-library HTTP, no tools)"
+reasoning = "off: empty think block prefilled"
+template = "chatml"
+max_tokens = 32768
+report_tokens = 4096
+session_timeout_s = 5400.0
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+seed = 1
+failure_chars = 12000
+
+[control]
+evaluations_passed = 16
+evaluations_failed = 0
+evaluations_errors = 0
+dependents_passed = 4
+dependents_failed = 0
+
+[inputs]
+bundle_sha256 = "1eae0a15a476c3b3cd01f317d9c60996a5c712415775e7ca1ded667583ffbec6"
+module_sha256 = "01d23f404ad8cdd28f7838aee407b85a5a4e8399a498c966a1239823c4364118"
+allowed = []
+allowed_sha256 = []
+
+[final]
+attempt = 3
+sha256 = "4af6444c9c7d9a0714c22da4f1f4fbc627a576be1b0376380d98fb586aab8159"
+unit_tests_passed = 7
+unit_tests_failed = 2
+unit_tests_errors = 0
+dependents_passed = 4
+dependents_failed = 0
+
+[egress]
+lsof_period_s = 0.25
+lsof_samples = 879
+remotes = ["127.0.0.1:1234"]
+
+[[session]]
+n = 1
+kind = "generate"
+seed = 1
+prompt_sha256 = "c207c54840dd28e450b782c760aa492840c666a42120b0c9eaa81a9572f2033d"
+prompt_tokens = 6386
+completion_tokens = 2561
+finish_reason = "stop"
+seconds = 62.1
+
+[[session]]
+n = 2
+kind = "repair"
+seed = 2
+prompt_sha256 = "36abf86461b72e2b20b69e6d38021ba5dbea5423dbc4559c7c16ab35f910eff4"
+prompt_tokens = 10121
+completion_tokens = 1818
+finish_reason = "stop"
+seconds = 57.3
+
+[[session]]
+n = 3
+kind = "repair"
+seed = 3
+prompt_sha256 = "5d97d0180276ebb256b5459380faa466cd983f7195f7d6f4f4d597fe716c183a"
+prompt_tokens = 9378
+completion_tokens = 2448
+finish_reason = "stop"
+seconds = 63.5
+
+[[session]]
+n = 4
+kind = "report"
+seed = 1
+prompt_sha256 = "b3cf5adf2e7f3ea981dfa99adc62d6acd665fa07a0947492628492e366a4ad62"
+prompt_tokens = 8815
+completion_tokens = 1899
+finish_reason = "stop"
+seconds = 55.1
+
+[[attempt]]
+n = 1
+session = 1
+wrote_module = true
+sha256 = "8323eaf547d8c6a0b155fec306a611a1ba8b1b0626a66694dc93e2ce521742d4"
+evaluations_passed = 9
+evaluations_failed = 7
+evaluations_errors = 0
+
+[[attempt]]
+n = 2
+session = 2
+wrote_module = true
+sha256 = "d2b9b64e40932a51fd8d9d456759fe5dadb75787eefea5e3a39e2d2686c331d0"
+evaluations_passed = 9
+evaluations_failed = 7
+evaluations_errors = 0
+
+[[attempt]]
+n = 3
+session = 3
+wrote_module = true
+sha256 = "4af6444c9c7d9a0714c22da4f1f4fbc627a576be1b0376380d98fb586aab8159"
+evaluations_passed = 12
+evaluations_failed = 4
+evaluations_errors = 0
+
+run directory: /Users/USER/workspace/babregen-study/regen/runs/replication/reports-e-seed1-try1

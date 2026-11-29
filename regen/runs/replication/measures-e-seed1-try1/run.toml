@@ -1,0 +1,92 @@
+unit = "measures"
+protocol = "regeneration"
+protocol_record = "replication-protocol"
+babregen_version = "0.0.1"
+host = "maans14"
+started = "2026-11-29T09:08:57Z"
+status = "completed"
+accepted = true
+rule = "accept/1"
+finished = "2026-11-29T09:11:55Z"
+
+[base]
+commit = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+scoring_timeout_s = 120.0
+
+[generator]
+model = "qwen3.5-122b-a10b"
+model_sha256 = "d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39"
+context_length = 131072
+endpoint = "http://127.0.0.1:1234/v1/completions"
+harness = "babregen 0.0.1 local (standard-library HTTP, no tools)"
+reasoning = "off: empty think block prefilled"
+template = "chatml"
+max_tokens = 32768
+report_tokens = 4096
+session_timeout_s = 5400.0
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+seed = 1
+failure_chars = 12000
+
+[control]
+evaluations_passed = 15
+evaluations_failed = 0
+evaluations_errors = 0
+dependents_passed = 6
+dependents_failed = 0
+
+[inputs]
+bundle_sha256 = "17bd6ce323209a89866362666dd7ff9458fa1471c605ae3b1f11b1dd568645ef"
+module_sha256 = "7c207d28ce99a5396876f8dc2bcc77db1866678cdc90b3a577e01b46d85b7627"
+allowed = []
+allowed_sha256 = []
+
+[final]
+attempt = 1
+sha256 = "89297f4715f25dcdea3d0ac991a2a696353a46248952bf3e3d1f42fc818964d1"
+unit_tests_passed = 0
+unit_tests_failed = 0
+unit_tests_errors = 1
+dependents_passed = 6
+dependents_failed = 0
+
+[egress]
+lsof_period_s = 0.25
+lsof_samples = 645
+remotes = ["127.0.0.1:1234"]
+
+[[session]]
+n = 1
+kind = "generate"
+seed = 1
+prompt_sha256 = "1a29d8d43eb8aa95c00040e6f7440647ca1d5340bb83068fefeb094ab25ed96c"
+prompt_tokens = 7361
+completion_tokens = 2995
+finish_reason = "stop"
+seconds = 73.4
+
+[[session]]
+n = 2
+kind = "report"
+seed = 1
+prompt_sha256 = "8a90233a62d922078637b3b8a717bc039c51369db15e57215f830283e0b67ce7"
+prompt_tokens = 10338
+completion_tokens = 4096
+finish_reason = "length"
+seconds = 101.9
+
+[[attempt]]
+n = 1
+session = 1
+wrote_module = true
+sha256 = "89297f4715f25dcdea3d0ac991a2a696353a46248952bf3e3d1f42fc818964d1"
+evaluations_passed = 15
+evaluations_failed = 0
+evaluations_errors = 0

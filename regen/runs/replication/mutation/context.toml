@@ -1,0 +1,1281 @@
+unit = "babregen.context"
+babregen_version = "0.0.1"
+base = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+dirty = false
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+timeout_s = 120.0
+evaluations = ["tests/test_regen_eval_context.py"]
+baseline_passed = 22
+planted = 141
+killed = 138
+
+[[mutant]]
+id = "M001"
+line = 40
+operator = "operator"
+original = "spec.root / rel"
+mutated = "spec.root * rel"
+killed = true
+detail = "22 failed"
+
+[[mutant]]
+id = "M002"
+line = 42
+operator = "return"
+original = "return ast.parse(path.read_text(encoding='utf-8'), filename=str(path))"
+mutated = "return None"
+killed = true
+detail = "22 failed"
+
+[[mutant]]
+id = "M003"
+line = 44
+operator = "raise"
+original = "raise SyntaxError(f'{rel}:{exc.lineno}: {exc.msg}') from None"
+mutated = "pass"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M004"
+line = 46
+operator = "raise"
+original = "raise SyntaxError(f'{rel}: not valid UTF-8 ({exc.reason})') from None"
+mutated = "pass"
+killed = false
+detail = "survived"
+
+[[mutant]]
+id = "M005"
+line = 50
+operator = "return"
+original = "return isinstance(node, ast.Expr) and isinstance(node.value, ast.Co..."
+mutated = "return None"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M006"
+line = 51
+operator = "boolean"
+original = "isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)..."
+mutated = "isinstance(node, ast.Expr) or isinstance(node.value, ast.Constant) ..."
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M007"
+line = 63
+operator = "condition"
+original = "if isinstance(node, ast.Assign)"
+mutated = "if not isinstance(node, ast.Assign)"
+killed = true
+detail = "10 failed"
+
+[[mutant]]
+id = "M008"
+line = 64
+operator = "negation"
+original = "not all((isinstance(t, ast.Name) for t in node.targets))"
+mutated = "all((isinstance(t, ast.Name) for t in node.targets))"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M009"
+line = 66
+operator = "return"
+original = "return ast.copy_location(ast.Assign(node.targets, _ELLIPSIS), node)"
+mutated = "return None"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M010"
+line = 67
+operator = "negation"
+original = "not isinstance(node.target, ast.Name)"
+mutated = "isinstance(node.target, ast.Name)"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M011"
+line = 69
+operator = "compare"
+original = "node.value is None"
+mutated = "node.value is not None"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M012"
+line = 70
+operator = "return"
+original = "return ast.copy_location(ast.AnnAssign(node.target, node.annotation..."
+mutated = "return None"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M013"
+line = 85
+operator = "constant"
+original = "False"
+mutated = "True"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M014"
+line = 87
+operator = "operator"
+original = "body + [ast.Expr(_ELLIPSIS)]"
+mutated = "body - [ast.Expr(_ELLIPSIS)]"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M015"
+line = 89
+operator = "condition"
+original = "if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))"
+mutated = "if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))"
+killed = true
+detail = "11 failed"
+
+[[mutant]]
+id = "M016"
+line = 90
+operator = "statement"
+original = "strip(node)"
+mutated = "pass"
+killed = true
+detail = "9 failed"
+
+[[mutant]]
+id = "M017"
+line = 91
+operator = "condition"
+original = "if isinstance(node, ast.ClassDef)"
+mutated = "if not isinstance(node, ast.ClassDef)"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M018"
+line = 94
+operator = "condition"
+original = "if index == 0 and _is_docstring(child)"
+mutated = "if not (index == 0 and _is_docstring(child))"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M019"
+line = 94
+operator = "boolean"
+original = "index == 0 and _is_docstring(child)"
+mutated = "index == 0 or _is_docstring(child)"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M020"
+line = 94
+operator = "compare"
+original = "index == 0"
+mutated = "index != 0"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M021"
+line = 94
+operator = "constant"
+original = "0"
+mutated = "1"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M022"
+line = 95
+operator = "statement"
+original = "kept.append(child)"
+mutated = "pass"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M023"
+line = 96
+operator = "condition"
+original = "if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))"
+mutated = "if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))"
+killed = true
+detail = "10 failed"
+
+[[mutant]]
+id = "M024"
+line = 97
+operator = "condition"
+original = "if not child.name.startswith('_') or child.name == '__init__' or ch..."
+mutated = "if not (not child.name.startswith('_') or child.name == '__init__' ..."
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M025"
+line = 98
+operator = "boolean"
+original = "not child.name.startswith('_') or child.name == '__init__' or child..."
+mutated = "not child.name.startswith('_') and child.name == '__init__' and chi..."
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M026"
+line = 98
+operator = "negation"
+original = "not child.name.startswith('_')"
+mutated = "child.name.startswith('_')"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M027"
+line = 99
+operator = "compare"
+original = "child.name == '__init__'"
+mutated = "child.name != '__init__'"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M028"
+line = 102
+operator = "statement"
+original = "strip(child)"
+mutated = "pass"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M029"
+line = 103
+operator = "statement"
+original = "kept.append(child)"
+mutated = "pass"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M030"
+line = 104
+operator = "condition"
+original = "if isinstance(child, (ast.AnnAssign, ast.Assign))"
+mutated = "if not isinstance(child, (ast.AnnAssign, ast.Assign))"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M031"
+line = 106
+operator = "compare"
+original = "stub is not None"
+mutated = "stub is None"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M032"
+line = 107
+operator = "statement"
+original = "kept.append(stub)"
+mutated = "pass"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M033"
+line = 108
+operator = "boolean"
+original = "kept or [ast.Expr(_ELLIPSIS)]"
+mutated = "kept and [ast.Expr(_ELLIPSIS)]"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M034"
+line = 109
+operator = "return"
+original = "return node"
+mutated = "return None"
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M035"
+line = 114
+operator = "condition"
+original = "if isinstance(node, ast.Assign)"
+mutated = "if not isinstance(node, ast.Assign)"
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M036"
+line = 115
+operator = "return"
+original = "return [t.id for t in node.targets if isinstance(t, ast.Name)]"
+mutated = "return None"
+killed = true
+detail = "11 failed"
+
+[[mutant]]
+id = "M037"
+line = 116
+operator = "condition"
+original = "if isinstance(node, (ast.AnnAssign, ast.AugAssign)) and isinstance(..."
+mutated = "if not (isinstance(node, (ast.AnnAssign, ast.AugAssign)) and isinst..."
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M038"
+line = 116
+operator = "boolean"
+original = "isinstance(node, (ast.AnnAssign, ast.AugAssign)) and isinstance(nod..."
+mutated = "isinstance(node, (ast.AnnAssign, ast.AugAssign)) or isinstance(node..."
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M039"
+line = 119
+operator = "return"
+original = "return [node.target.id]"
+mutated = "return None"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M040"
+line = 120
+operator = "condition"
+original = "if isinstance(node, ast.TypeAlias)"
+mutated = "if not isinstance(node, ast.TypeAlias)"
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M041"
+line = 121
+operator = "return"
+original = "return [node.name.id]"
+mutated = "return None"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M042"
+line = 122
+operator = "return"
+original = "return []"
+mutated = "return None"
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M043"
+line = 136
+operator = "compare"
+original = "n in names"
+mutated = "n not in names"
+killed = true
+detail = "9 failed"
+
+[[mutant]]
+id = "M044"
+line = 137
+operator = "negation"
+original = "not bound"
+mutated = "bound"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M045"
+line = 139
+operator = "condition"
+original = "if isinstance(node, ast.AugAssign) or any((n in many for n in bound))"
+mutated = "if not (isinstance(node, ast.AugAssign) or any((n in many for n in ..."
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M046"
+line = 139
+operator = "boolean"
+original = "isinstance(node, ast.AugAssign) or any((n in many for n in bound))"
+mutated = "isinstance(node, ast.AugAssign) and any((n in many for n in bound))"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M047"
+line = 139
+operator = "compare"
+original = "n in many"
+mutated = "n not in many"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M048"
+line = 141
+operator = "return"
+original = "return ast.copy_location(ast.Assign(targets, _ELLIPSIS), node)"
+mutated = "return None"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M049"
+line = 142
+operator = "condition"
+original = "if isinstance(node, ast.TypeAlias)"
+mutated = "if not isinstance(node, ast.TypeAlias)"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M050"
+line = 143
+operator = "return"
+original = "return node"
+mutated = "return None"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M051"
+line = 144
+operator = "condition"
+original = "if isinstance(node, ast.AnnAssign)"
+mutated = "if not isinstance(node, ast.AnnAssign)"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M052"
+line = 145
+operator = "boolean"
+original = "node.value is None or is_literal(node.value)"
+mutated = "node.value is None and is_literal(node.value)"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M053"
+line = 145
+operator = "compare"
+original = "node.value is None"
+mutated = "node.value is not None"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M054"
+line = 147
+operator = "return"
+original = "return ast.copy_location(ast.AnnAssign(node.target, node.annotation..."
+mutated = "return None"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M055"
+line = 152
+operator = "return"
+original = "return ast.copy_location(ast.Assign([t for t in node.targets if isi..."
+mutated = "return None"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M056"
+line = 154
+operator = "boolean"
+original = "isinstance(t, ast.Name) and t.id in names"
+mutated = "isinstance(t, ast.Name) or t.id in names"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M057"
+line = 154
+operator = "compare"
+original = "t.id in names"
+mutated = "t.id not in names"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M058"
+line = 169
+operator = "operator"
+original = "set(names) - {n.name for n in body if isinstance(n, (ast.FunctionDe..."
+mutated = "set(names) + {n.name for n in body if isinstance(n, (ast.FunctionDe..."
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M059"
+line = 174
+operator = "compare"
+original = "n in wanted"
+mutated = "n not in wanted"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M060"
+line = 175
+operator = "compare"
+original = "c > 1"
+mutated = "c >= 1"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M061"
+line = 175
+operator = "constant"
+original = "1"
+mutated = "2"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M062"
+line = 178
+operator = "condition"
+original = "if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Cla..."
+mutated = "if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, as..."
+killed = true
+detail = "14 failed"
+
+[[mutant]]
+id = "M063"
+line = 179
+operator = "boolean"
+original = "isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassD..."
+mutated = "isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassD..."
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M064"
+line = 180
+operator = "compare"
+original = "node.name in names"
+mutated = "node.name not in names"
+killed = true
+detail = "14 failed"
+
+[[mutant]]
+id = "M065"
+line = 182
+operator = "statement"
+original = "blocks.append((ast.unparse(_contract_stub(node)), False))"
+mutated = "pass"
+killed = true
+detail = "13 failed"
+
+[[mutant]]
+id = "M066"
+line = 182
+operator = "constant"
+original = "False"
+mutated = "True"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M067"
+line = 183
+operator = "compare"
+original = "(stub := _assigned_stub(node, wanted, many)) is not None"
+mutated = "(stub := _assigned_stub(node, wanted, many)) is None"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M068"
+line = 184
+operator = "statement"
+original = "blocks.append((ast.unparse(stub), True))"
+mutated = "pass"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M069"
+line = 184
+operator = "constant"
+original = "True"
+mutated = "False"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M070"
+line = 185
+operator = "statement"
+original = "wanted.difference_update(_bound(node))"
+mutated = "pass"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M071"
+line = 186
+operator = "return"
+original = "return blocks"
+mutated = "return None"
+killed = true
+detail = "21 failed"
+
+[[mutant]]
+id = "M072"
+line = 192
+operator = "constant"
+original = "False"
+mutated = "True"
+killed = false
+detail = "survived"
+
+[[mutant]]
+id = "M073"
+line = 194
+operator = "condition"
+original = "if index"
+mutated = "if not index"
+killed = true
+detail = "10 failed"
+
+[[mutant]]
+id = "M074"
+line = 195
+operator = "operator"
+original = "text += '\\n' if assigned and previous else '\\n\\n\\n'"
+mutated = "text -= '\\n' if assigned and previous else '\\n\\n\\n'"
+killed = true
+detail = "19 failed"
+
+[[mutant]]
+id = "M075"
+line = 195
+operator = "boolean"
+original = "assigned and previous"
+mutated = "assigned or previous"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M076"
+line = 196
+operator = "operator"
+original = "text += source"
+mutated = "text -= source"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M077"
+line = 198
+operator = "return"
+original = "return text + '\\n'"
+mutated = "return None"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M078"
+line = 198
+operator = "operator"
+original = "text + '\\n'"
+mutated = "text - '\\n'"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M079"
+line = 218
+operator = "operator"
+original = "spec.root / module_path(spec.root, arch.source_dir, arch.package, n..."
+mutated = "spec.root * module_path(spec.root, arch.source_dir, arch.package, n..."
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M080"
+line = 219
+operator = "return"
+original = "return path if path.is_file() else None"
+mutated = "return None"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M081"
+line = 222
+operator = "condition"
+original = "if path is None and '.' in entry"
+mutated = "if not (path is None and '.' in entry)"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M082"
+line = 222
+operator = "boolean"
+original = "path is None and '.' in entry"
+mutated = "path is None or '.' in entry"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M083"
+line = 222
+operator = "compare"
+original = "path is None"
+mutated = "path is not None"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M084"
+line = 222
+operator = "compare"
+original = "'.' in entry"
+mutated = "'.' not in entry"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M085"
+line = 225
+operator = "compare"
+original = "path is None"
+mutated = "path is not None"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M086"
+line = 226
+operator = "raise"
+original = "raise FileNotFoundError(f\"depends_on entry '{entry}': module '{entr..."
+mutated = "pass"
+killed = false
+detail = "survived"
+
+[[mutant]]
+id = "M087"
+line = 230
+operator = "compare"
+original = "path is None"
+mutated = "path is not None"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M088"
+line = 231
+operator = "raise"
+original = "raise FileNotFoundError(f\"depends_on entry '{entry}': module '{entr..."
+mutated = "pass"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M089"
+line = 235
+operator = "compare"
+original = "name is not None"
+mutated = "name is None"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M090"
+line = 237
+operator = "compare"
+original = "entry in spec.units"
+mutated = "entry not in spec.units"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M091"
+line = 242
+operator = "condition"
+original = "if name is not None and (not blocks)"
+mutated = "if not (name is not None and (not blocks))"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M092"
+line = 242
+operator = "boolean"
+original = "name is not None and (not blocks)"
+mutated = "name is not None or not blocks"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M093"
+line = 242
+operator = "compare"
+original = "name is not None"
+mutated = "name is None"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M094"
+line = 242
+operator = "negation"
+original = "not blocks"
+mutated = "blocks"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M095"
+line = 243
+operator = "raise"
+original = "raise SpecError(f\"depends_on entry '{entry}': no module '{entry}' e..."
+mutated = "pass"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M096"
+line = 247
+operator = "return"
+original = "return blocks"
+mutated = "return None"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M097"
+line = 285
+operator = "constant"
+original = "False"
+mutated = "True"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M098"
+line = 286
+operator = "condition"
+original = "if doc"
+mutated = "if not doc"
+killed = true
+detail = "9 failed"
+
+[[mutant]]
+id = "M099"
+line = 287
+operator = "statement"
+original = "blocks.append((f'\"\"\"{doc}\"\"\"', False))"
+mutated = "pass"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M100"
+line = 287
+operator = "constant"
+original = "False"
+mutated = "True"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M101"
+line = 288
+operator = "operator"
+original = "blocks += _stubs(tree, unit.public)"
+mutated = "blocks -= _stubs(tree, unit.public)"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M102"
+line = 289
+operator = "return"
+original = "return _join(blocks)"
+mutated = "return None"
+killed = true
+detail = "20 failed"
+
+[[mutant]]
+id = "M103"
+line = 294
+operator = "statement"
+original = "lines.append(f'- status: {decision.status}, date {decision.date.iso..."
+mutated = "pass"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M104"
+line = 297
+operator = "statement"
+original = "lines.append(f'- driver: {decision.driver}')"
+mutated = "pass"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M105"
+line = 298
+operator = "statement"
+original = "lines.append(f'- decision: {decision.decision}')"
+mutated = "pass"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M106"
+line = 300
+operator = "statement"
+original = "lines.append(f'- rejected: {alt.option} ({alt.rejected_because})')"
+mutated = "pass"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M107"
+line = 302
+operator = "statement"
+original = "lines.append(f'- evidence: {ref}')"
+mutated = "pass"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M108"
+line = 304
+operator = "statement"
+original = "lines.append(f'- assumes: {assumption}')"
+mutated = "pass"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M109"
+line = 305
+operator = "return"
+original = "return lines + ['']"
+mutated = "return None"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M110"
+line = 305
+operator = "operator"
+original = "lines + ['']"
+mutated = "lines - ['']"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M111"
+line = 342
+operator = "constant"
+original = "1"
+mutated = "2"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M112"
+line = 343
+operator = "negation"
+original = "not unit.pace"
+mutated = "unit.pace"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M113"
+line = 345
+operator = "compare"
+original = "unit.pace not in PACES"
+mutated = "unit.pace in PACES"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M114"
+line = 350
+operator = "operator"
+original = "lines += [f'Write `{unit.path}` from scratch. You do not get the cu..."
+mutated = "lines -= [f'Write `{unit.path}` from scratch. You do not get the cu..."
+killed = true
+detail = "17 failed"
+
+[[mutant]]
+id = "M115"
+line = 365
+operator = "boolean"
+original = "', '.join(arch.allowed.get(sub, ())) or 'nothing inside the package'"
+mutated = "', '.join(arch.allowed.get(sub, ())) and 'nothing inside the package'"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M116"
+line = 366
+operator = "boolean"
+original = "', '.join(unit.depends_on) or 'nothing inside the package'"
+mutated = "', '.join(unit.depends_on) and 'nothing inside the package'"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M117"
+line = 368
+operator = "operator"
+original = "lines += [f'- convention: {c}' for c in arch.conventions]"
+mutated = "lines -= [f'- convention: {c}' for c in arch.conventions]"
+killed = true
+detail = "17 failed"
+
+[[mutant]]
+id = "M118"
+line = 369
+operator = "operator"
+original = "lines += [f'- open choice: {c}' for c in arch.open_choices]"
+mutated = "lines -= [f'- open choice: {c}' for c in arch.open_choices]"
+killed = true
+detail = "17 failed"
+
+[[mutant]]
+id = "M119"
+line = 370
+operator = "operator"
+original = "lines += ['', '## Intent', '']"
+mutated = "lines -= ['', '## Intent', '']"
+killed = true
+detail = "17 failed"
+
+[[mutant]]
+id = "M120"
+line = 372
+operator = "operator"
+original = "lines += [f'### {item.id}', '', f'- scope: {item.scope}', f'- invar..."
+mutated = "lines -= [f'### {item.id}', '', f'- scope: {item.scope}', f'- invar..."
+killed = true
+detail = "17 failed"
+
+[[mutant]]
+id = "M121"
+line = 382
+operator = "condition"
+original = "if decisions"
+mutated = "if not decisions"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M122"
+line = 383
+operator = "operator"
+original = "lines += ['## Provenance', '']"
+mutated = "lines -= ['## Provenance', '']"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M123"
+line = 385
+operator = "compare"
+original = "key in spec.decisions"
+mutated = "key not in spec.decisions"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M124"
+line = 386
+operator = "operator"
+original = "lines += _decision_markdown(spec.decisions[key])"
+mutated = "lines -= _decision_markdown(spec.decisions[key])"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M125"
+line = 387
+operator = "operator"
+original = "lines += ['## Public contract (signatures and docstrings, no bodies..."
+mutated = "lines -= ['## Public contract (signatures and docstrings, no bodies..."
+killed = true
+detail = "17 failed"
+
+[[mutant]]
+id = "M126"
+line = 392
+operator = "operator"
+original = "lines += [public_contract(spec, unit.name).rstrip(), '```', '']"
+mutated = "lines -= [public_contract(spec, unit.name).rstrip(), '```', '']"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M127"
+line = 393
+operator = "condition"
+original = "if unit.depends_on"
+mutated = "if not unit.depends_on"
+killed = true
+detail = "8 failed"
+
+[[mutant]]
+id = "M128"
+line = 394
+operator = "operator"
+original = "lines += ['## Contracts of dependencies', '']"
+mutated = "lines -= ['## Contracts of dependencies', '']"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M129"
+line = 396
+operator = "operator"
+original = "lines += [f'### {entry}', '']"
+mutated = "lines -= [f'### {entry}', '']"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M130"
+line = 398
+operator = "condition"
+original = "if stubs"
+mutated = "if not stubs"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M131"
+line = 399
+operator = "operator"
+original = "lines += ['```python', _join(stubs).rstrip(), '```', '']"
+mutated = "lines -= ['```python', _join(stubs).rstrip(), '```', '']"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M132"
+line = 401
+operator = "operator"
+original = "lines += ['No public name.', '']"
+mutated = "lines -= ['No public name.', '']"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M133"
+line = 402
+operator = "operator"
+original = "lines += ['## Durable evaluations', '']"
+mutated = "lines -= ['## Durable evaluations', '']"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M134"
+line = 404
+operator = "operator"
+original = "spec.root / rel"
+mutated = "spec.root * rel"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M135"
+line = 405
+operator = "negation"
+original = "not path.is_file()"
+mutated = "path.is_file()"
+killed = true
+detail = "16 failed"
+
+[[mutant]]
+id = "M136"
+line = 406
+operator = "raise"
+original = "raise FileNotFoundError(f'unit {unit.name}: evaluation file {rel} d..."
+mutated = "pass"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M137"
+line = 409
+operator = "operator"
+original = "lines += [f'`{rel}`', '', '```python', path.read_text(encoding='utf..."
+mutated = "lines -= [f'`{rel}`', '', '```python', path.read_text(encoding='utf..."
+killed = true
+detail = "15 failed"
+
+[[mutant]]
+id = "M138"
+line = 417
+operator = "operator"
+original = "lines += ['## Consumers (must keep working)', '']"
+mutated = "lines -= ['## Consumers (must keep working)', '']"
+killed = true
+detail = "15 failed"
+
+[[mutant]]
+id = "M139"
+line = 418
+operator = "operator"
+original = "lines += [f'- `{c.ref}` ({c.kind}): {c.note}' for c in unit.consumers]"
+mutated = "lines -= [f'- `{c.ref}` ({c.kind}): {c.note}' for c in unit.consumers]"
+killed = true
+detail = "15 failed"
+
+[[mutant]]
+id = "M140"
+line = 419
+operator = "return"
+original = "return '\\n'.join(lines) + '\\n'"
+mutated = "return None"
+killed = true
+detail = "15 failed"
+
+[[mutant]]
+id = "M141"
+line = 419
+operator = "operator"
+original = "'\\n'.join(lines) + '\\n'"
+mutated = "'\\n'.join(lines) - '\\n'"
+killed = true
+detail = "15 failed"

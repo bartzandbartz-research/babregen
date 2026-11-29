@@ -1,0 +1,1234 @@
+FFFFFFFFFFFFFFF..F.F.F                                                   [100%]
+=================================== FAILURES ===================================
+______________ test_no_body_text_of_the_module_reaches_the_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_body_text_of_the_modul0/repo')
+
+    def test_no_body_text_of_the_module_reaches_the_bundle(root: Path):
+        """CTX-1: only the module docstring and the public signatures and docstrings."""
+        rich(root)
+        spec = load_spec(root)
+        contract = public_contract(spec, UNIT)
+        bundle = build_context(spec, UNIT)
+        assert "SECRET" not in contract
+        assert "SECRET" not in bundle
+        assert contract in bundle
+        for kept in (
+            '"""Calculator.',
+            "def add(a: int, b: int=0, *, scale: float=1.0) -> int:",
+            "Args:",
+            "async def fetch(n: int) -> int:",
+            "start: int = ...",
+            "def __init__(self, n: int=0) -> None:",
+            "def __len__(self) -> int:",
+            "def bump(self) -> int:",
+            '"""Bump."""',
+            "class Empty:",
+        ):
+>           assert kept in contract, kept
+E           AssertionError: """Calculator.
+E           assert '"""Calculator.' in "'Calculator.\\n\\nAdds numbers.\\n'\n@functools.cache\ndef add(a: int, b: int, *, scale: float=1.0) -> int:\n    'Add......    def __len__(self) -> int:\n        ...    def bump(self) -> int:\n    'Bump.'\n    ...\nclass Empty:\n    ...\n"
+
+tests/test_regen_eval_context.py:284: AssertionError
+_________ test_no_expression_outside_the_signature_reaches_the_bundle __________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_expression_outside_the0/repo')
+
+    def test_no_expression_outside_the_signature_reaches_the_bundle(root: Path):
+        """CTX-1: an expression survives only in the signature (parameters, annotations,
+        default values, decorators, base classes) and in a docstring; every other
+        expression of the stub, a class-level value included, is `...`."""
+        put(root, "src/samplepkg/core/calc.py", LEAKY_MODULE)
+        swap(root, RECORD, 'public = ["add"]', 'public = ["add", "Box"]')
+        spec = load_spec(root)
+        contract = public_contract(spec, UNIT)
+        bundle = build_context(spec, UNIT)
+        assert "SECRET" not in contract
+        assert "SECRET" not in bundle
+        assert contract in bundle
+        for kept in (
+            '"""Calculator."""',
+            "@tag('DECORATOR-KEPT')",
+            "@functools.cache",
+            "def add(a: int, b: 'int'=len('DEFAULT-KEPT'), *, scale: float=1.0) -> int:",
+            '"""Add two numbers."""',
+            "class Box(dict):",
+            '"""A box."""',
+            "def method(self, n: int=len('DEFAULT-KEPT')) -> int:",
+            '"""Method."""',
+            "@staticmethod",
+            "def make() -> 'Box':",
+        ):
+>           assert kept in contract, kept
+E           AssertionError: """Calculator."""
+E           assert '"""Calculator."""' in "'Calculator.'\n@tag('DECORATOR-KEPT')\n@functools.cache\ndef add(a: int, b: 'int', *, scale: float=1.0) -> int:\n    ...f, n: int) -> int:\n    'Method.'\n    ...    @staticmethod\n@tag('DECORATOR-KEPT')\ndef make() -> 'Box':\n        ..."
+
+tests/test_regen_eval_context.py:379: AssertionError
+_________________ test_the_contract_of_a_rich_module_is_pinned _________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_a_rich_mo0/repo')
+
+    def test_the_contract_of_a_rich_module_is_pinned(root: Path):
+        """CTX-1, CTX-2: the stubs are rendered the same way, byte for byte."""
+        rich(root)
+>       assert public_contract(load_spec(root), UNIT) == RICH_CONTRACT
+E       assert "'Calculator....y:\n    ...\n" == '"""Calculato...y:\n    ...\n'
+E         
+E         - """Calculator.
+E         + 'Calculator.\n\nAdds numbers.\n'
+E         + @functools.cache
+E         + def add(a: int, b: int, *, scale: float=1.0) -> int:
+E         +     'Add two numbers.\n\n    Args:\n        a: First.\n        b: Second.\n    '
+E         +     ......
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:396: AssertionError
+__________ test_a_public_name_bound_by_assignment_is_in_the_contract ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_bound_by_as0/repo')
+
+    def test_a_public_name_bound_by_assignment_is_in_the_contract(root: Path):
+        """CTX-7: `NAME = <literal>` or `NAME = ...`, annotation kept; CTX-1 stays: no
+        other value of the module, and no class-level value, however literal."""
+        assigned(root)
+        spec = load_spec(root)
+        contract = public_contract(spec, UNIT)
+        bundle = build_context(spec, UNIT)
+        assert "SECRET" not in contract and "SECRET" not in bundle
+        assert contract in bundle
+        for stub in (
+            "\nLIMIT = 3\n",
+            "\nRULE: str = 'accept/1'\n",
+            "\nERRORS = ...\n",
+            "\nTABLE: dict[str, tuple[int, ...]] = {'a': (1, 2), 'b': ()}\n",
+            "\nNEGATIVE = -1.5\n",
+            "\nNOTHING = None\n",
+            "\nCOMPUTED = ...\n",
+            "\nANNOTATED: int = ...\n",
+            "\nBARE: int\n",
+            "\nPAIR = 'paired'\n",
+        ):
+>           assert stub in contract, stub
+E           AssertionError: 
+E             PAIR = 'paired'
+E             
+E           assert "\nPAIR = 'paired'\n" in "'Settings.'\nLIMIT = 3\nRULE: str = 'accept/1'\nERRORS = ...\nTABLE: dict[str, tuple[int, ...]] = {'a': (1, 2), 'b': ... int, b: int) -> int:\n    'Add.'\n    ...\nLATE = 'late'\nclass Box:\n'A box.'\n    size = ...\n    name: str = ...\n"
+
+tests/test_regen_eval_context.py:510: AssertionError
+_____________ test_the_contract_of_public_assigned_names_is_pinned _____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_public_as0/repo')
+
+    def test_the_contract_of_public_assigned_names_is_pinned(root: Path):
+        """CTX-7, CTX-2: the order and the bytes of the stubs of assigned names: assignments
+        that follow each other are one block, every def and class is set off by two blank
+        lines."""
+        assigned(root)
+>       assert public_contract(load_spec(root), UNIT) == ASSIGNED_CONTRACT
+E       assert "'Settings.'\...: str = ...\n" == '"""Settings....: str = ...\n'
+E         
+E         + 'Settings.'
+E         - """Settings."""
+E         - 
+E         - 
+E           LIMIT = 3
+E           RULE: str = 'accept/1'...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:523: AssertionError
+_______________ test_a_public_name_has_exactly_one_stub_or_none ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_has_exactly0/repo')
+
+    def test_a_public_name_has_exactly_one_stub_or_none(root: Path):
+        """CTX-7: a name bound more than once at the top level is `NAME = ...`, once, at its
+        first binding; an alias is shown as written; a def keeps its own stub and a later
+        assignment of its name has none; an import and a binding inside `if` or `try` have no
+        stub."""
+        put(root, "src/samplepkg/core/calc.py", REBOUND_MODULE)
+        names = ", ".join(f'"{n}"' for n in REBOUND_PUBLIC)
+        swap(root, RECORD, 'public = ["add"]', f"public = [{names}]")
+>       assert public_contract(load_spec(root), UNIT) == REBOUND_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:581: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_has_exactly0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_has_exactly0/repo/regen/decisions/why-add.toml'))})
+name = 'samplepkg.core.calc'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+        # Resolve unit name
+        candidates = [u for un, u in spec.units.items() if un == name or (name in un and len(name.split('.')) > 0)]
+    
+        if not candidates:
+            raise SpecError(f"no unit named '{name}' exists")
+        if len(candidates) > 1:
+            raise SpecError(f"ambiguous unit name '{name}'")
+    
+        unit = candidates[0]
+    
+        # Read module source
+        mod_path = spec.root / unit.path
+        if not mod_path.exists():
+            raise FileNotFoundError(f"module '{unit.name}' does not exist")
+    
+        source = mod_path.read_text()
+    
+        try:
+            tree = ast.parse(source)
+        except SyntaxError as e:
+            # Format error message: "src/pkg/m.py:3: invalid syntax"
+            msg = f"{mod_path}:{e.lineno}: {e.msg}"
+            raise SyntaxError(msg) from e
+    
+        # Collect public names from unit.public
+        public_names_list = list(unit.public)
+    
+        # Pre-scan to find all names and their binding counts/types
+        name_bindings = {} # name -> list of (node_type, node)
+    
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef):
+                name = node.name
+                if name in public_names_list:
+                    if name not in name_bindings: name_bindings[name] = []
+                    name_bindings[name].append(("def", node))
+            elif isinstance(node, ast.ClassDef):
+                name = node.name
+                if name in public_names_list:
+                    if name not in name_bindings: name_bindings[name] = []
+                    name_bindings[name].append(("class", node))
+            elif isinstance(node, ast.TypeAlias):
+>               if isinstance(node.target, ast.Name):
+                              ^^^^^^^^^^^
+E               AttributeError: 'TypeAlias' object has no attribute 'target'
+
+src/babregen/context.py:534: AttributeError
+_______ test_a_class_assignment_with_a_target_that_is_no_name_is_dropped _______
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_class_assignment_with_a0/repo')
+
+    def test_a_class_assignment_with_a_target_that_is_no_name_is_dropped(root: Path):
+        """CTX-1: `a, b = 1, 2`, `self.x = 1`, `d[k] = 1` and a chain that has one such target
+        are dropped with their values; a chain of names stays, with `...`."""
+        put(
+            root,
+            "src/samplepkg/core/calc.py",
+            "class C:\n    a, b = 1, 2\n    d[1] = 2\n    p = q = 3\n    r = s.t = 4\n"
+            "    z: int = 5\n",
+        )
+        swap(root, RECORD, 'public = ["add"]', 'public = ["C"]')
+>       assert public_contract(load_spec(root), UNIT) == (
+            "class C:\n    p = q = ...\n    z: int = ...\n"
+        )
+E       AssertionError: assert 'class C:\n  ...: int = ...\n' == 'class C:\n  ...: int = ...\n'
+E         
+E           class C:
+E         +     (a, b) = ...
+E         -     p = q = ...
+E         ?        ----
+E         +     p, q = ...
+E         ?      +++
+E         +     r = ...
+E               z: int = ...
+
+tests/test_regen_eval_context.py:594: AssertionError
+__________ test_the_bundle_carries_the_contracts_of_its_dependencies ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo')
+
+    def test_the_bundle_carries_the_contracts_of_its_dependencies(root: Path):
+        """CTX-8: the stubs of what the unit may import, by the rules of CTX-1 and CTX-7."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:836: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo/regen/decisions/why-add.toml'))})
+entry = 'samplepkg.core.names'
+
+    def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+        """The contract stubs of one ``depends_on`` entry.
+    
+        A ``module.name`` entry gives the one name; a module that is a unit gives its
+        ``public``; any other module or package gives its ``__all__`` or else its public
+        top-level functions and classes. The module docstring is not part of it.
+    
+        Raises:
+            FileNotFoundError: If the entry names no module of the package; the message says
+                that the module does not exist.
+            SyntaxError: If the module does not parse.
+            SpecError: If a ``module.name`` entry names something the module does not define;
+                ``check`` reports both errors as ``COMPILE08``.
+        """
+        # Check if entry is a known unit (exact match or unique suffix)
+        matched_unit = None
+        candidates = [u for un, u in spec.units.items() if un == entry or (entry in un and len(entry.split('.')) > 0)]
+    
+        if len(candidates) == 1:
+            matched_unit = candidates[0]
+        elif len(candidates) > 1:
+            # Ambiguous? The spec says "An entry that names no unit, or more than one, yields ... SpecError"
+            # But for dependency_stubs, the entry comes from depends_on which should be valid.
+            # If it's ambiguous, we raise SpecError? Or just pick the first?
+            # The bundle says: "An entry that names no module ... yields FileNotFoundError"
+            # Let's assume the caller ensures it's resolvable. If not, raise SpecError.
+            # But we need to know the module path to import it.
+            raise SpecError(f"ambiguous unit name '{entry}'")
+    
+        if matched_unit:
+            # It's a unit, so we want its 'public' names
+            module_file = spec.root / matched_unit.path
+            if not module_file.exists():
+                raise FileNotFoundError(f"module '{matched_unit.name}' does not exist")
+    
+            tree = ast.parse(module_file.read_text())
+            public_names_list = list(matched_unit.public)
+    
+            stubs = []
+            # Map name to node
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    name = node.name
+                    if name in public_names_list:
+                        stub_text = _render_stub(node)
+                        if stub_text:
+                            # Check if it's an assignment (bool=False for function/class)
+                            is_assign = False
+                            stubs.append((stub_text, is_assign))
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    # Check targets
+                    for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                        if isinstance(t, ast.Name):
+                            name = t.id
+                            if name in public_names_list:
+                                stub_text = _render_stub(node)
+                                if stub_text:
+                                    is_assign = True
+                                    stubs.append((stub_text, is_assign))
+    
+            return stubs
+    
+        # If not a unit, treat as module.path or just module
+        parts = entry.split(".")
+        is_specific_name = len(parts) > 1
+    
+        # Find module file
+        source_dir = spec.architecture.source_dir.rstrip("/")
+    
+        def find_module_path(module_name: str) -> Path | None:
+            # Convert dotted name to path
+            parts = module_name.split(".")
+    
+            # Try as package (has __init__.py) or module (.py)
+            path = Path(source_dir)
+            for part in parts:
+                path = path / part
+    
+            # Check if file exists or directory with __init__.py
+            mod_path = path / "__init__.py"
+            if (spec.root / mod_path).exists():
+                return spec.root / mod_path
+    
+            py_path = path.with_suffix(".py")
+            if (spec.root / py_path).exists():
+                return spec.root / py_path
+    
+            # If neither, maybe it's a subpackage?
+            return None
+    
+        # Determine target module path and name to extract
+        if is_specific_name:
+            base_module = ".".join(parts[:-1])
+            name_part = parts[-1]
+        else:
+            base_module = entry
+            name_part = None
+    
+        module_file = find_module_path(base_module)
+    
+        if not module_file:
+            raise FileNotFoundError(f"module '{base_module}' does not exist")
+    
+        tree = ast.parse(module_file.read_text())
+    
+        if is_specific_name and name_part:
+            # Find specific name in tree
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if node.name == name_part:
+                        stub = _render_stub(node)
+                        return [(stub, False)] if stub else []
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for t in targets:
+                        if isinstance(t, ast.Name) and t.id == name_part:
+                            stub = _render_stub(node)
+                            return [(stub, True)] if stub else []
+>           raise SpecError(f"no module '{base_module}' exists, and '{base_module}' defines no top-level '{name_part}'", path=module_file)
+E           babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 'names'
+
+src/babregen/context.py:424: SpecError
+________________ test_the_section_of_the_dependencies_is_pinned ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo')
+
+    def test_the_section_of_the_dependencies_is_pinned(root: Path):
+        """CTX-8, CTX-3, CTX-2: the bytes and the place of the section; none without
+        `depends_on`, as the pinned sample bundle shows."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:834: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:836: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo/regen/decisions/why-add.toml'))})
+entry = 'samplepkg.core.names'
+
+    def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+        """The contract stubs of one ``depends_on`` entry.
+    
+        A ``module.name`` entry gives the one name; a module that is a unit gives its
+        ``public``; any other module or package gives its ``__all__`` or else its public
+        top-level functions and classes. The module docstring is not part of it.
+    
+        Raises:
+            FileNotFoundError: If the entry names no module of the package; the message says
+                that the module does not exist.
+            SyntaxError: If the module does not parse.
+            SpecError: If a ``module.name`` entry names something the module does not define;
+                ``check`` reports both errors as ``COMPILE08``.
+        """
+        # Check if entry is a known unit (exact match or unique suffix)
+        matched_unit = None
+        candidates = [u for un, u in spec.units.items() if un == entry or (entry in un and len(entry.split('.')) > 0)]
+    
+        if len(candidates) == 1:
+            matched_unit = candidates[0]
+        elif len(candidates) > 1:
+            # Ambiguous? The spec says "An entry that names no unit, or more than one, yields ... SpecError"
+            # But for dependency_stubs, the entry comes from depends_on which should be valid.
+            # If it's ambiguous, we raise SpecError? Or just pick the first?
+            # The bundle says: "An entry that names no module ... yields FileNotFoundError"
+            # Let's assume the caller ensures it's resolvable. If not, raise SpecError.
+            # But we need to know the module path to import it.
+            raise SpecError(f"ambiguous unit name '{entry}'")
+    
+        if matched_unit:
+            # It's a unit, so we want its 'public' names
+            module_file = spec.root / matched_unit.path
+            if not module_file.exists():
+                raise FileNotFoundError(f"module '{matched_unit.name}' does not exist")
+    
+            tree = ast.parse(module_file.read_text())
+            public_names_list = list(matched_unit.public)
+    
+            stubs = []
+            # Map name to node
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    name = node.name
+                    if name in public_names_list:
+                        stub_text = _render_stub(node)
+                        if stub_text:
+                            # Check if it's an assignment (bool=False for function/class)
+                            is_assign = False
+                            stubs.append((stub_text, is_assign))
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    # Check targets
+                    for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                        if isinstance(t, ast.Name):
+                            name = t.id
+                            if name in public_names_list:
+                                stub_text = _render_stub(node)
+                                if stub_text:
+                                    is_assign = True
+                                    stubs.append((stub_text, is_assign))
+    
+            return stubs
+    
+        # If not a unit, treat as module.path or just module
+        parts = entry.split(".")
+        is_specific_name = len(parts) > 1
+    
+        # Find module file
+        source_dir = spec.architecture.source_dir.rstrip("/")
+    
+        def find_module_path(module_name: str) -> Path | None:
+            # Convert dotted name to path
+            parts = module_name.split(".")
+    
+            # Try as package (has __init__.py) or module (.py)
+            path = Path(source_dir)
+            for part in parts:
+                path = path / part
+    
+            # Check if file exists or directory with __init__.py
+            mod_path = path / "__init__.py"
+            if (spec.root / mod_path).exists():
+                return spec.root / mod_path
+    
+            py_path = path.with_suffix(".py")
+            if (spec.root / py_path).exists():
+                return spec.root / py_path
+    
+            # If neither, maybe it's a subpackage?
+            return None
+    
+        # Determine target module path and name to extract
+        if is_specific_name:
+            base_module = ".".join(parts[:-1])
+            name_part = parts[-1]
+        else:
+            base_module = entry
+            name_part = None
+    
+        module_file = find_module_path(base_module)
+    
+        if not module_file:
+            raise FileNotFoundError(f"module '{base_module}' does not exist")
+    
+        tree = ast.parse(module_file.read_text())
+    
+        if is_specific_name and name_part:
+            # Find specific name in tree
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if node.name == name_part:
+                        stub = _render_stub(node)
+                        return [(stub, False)] if stub else []
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for t in targets:
+                        if isinstance(t, ast.Name) and t.id == name_part:
+                            stub = _render_stub(node)
+                            return [(stub, True)] if stub else []
+>           raise SpecError(f"no module '{base_module}' exists, and '{base_module}' defines no top-level '{name_part}'", path=module_file)
+E           babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 'names'
+
+src/babregen/context.py:424: SpecError
+______________ test_dependency_stubs_gives_the_stubs_of_one_entry ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo')
+
+    def test_dependency_stubs_gives_the_stubs_of_one_entry(root: Path):
+        """CTX-8: `dependency_stubs` is the section's source: the stubs of one entry, each
+        flagged as an assignment or not."""
+        depend(root, ENTRIES)
+        spec = load_spec(root)
+>       assert dependency_stubs(spec, "samplepkg.core.rules.LIMIT") == [("LIMIT = 3", True)]
+E       AssertionError: assert [('LIMIT = 3\n', True)] == [('LIMIT = 3', True)]
+E         
+E         At index 0 diff: ('LIMIT = 3\n', True) != ('LIMIT = 3', True)
+E         Use -v to get more diff
+
+tests/test_regen_eval_context.py:863: AssertionError
+_________ test_an_entry_named_twice_is_printed_once_at_its_first_place _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo')
+
+    def test_an_entry_named_twice_is_printed_once_at_its_first_place(root: Path):
+        """CTX-8: the same string twice in `depends_on` gives one subsection; `rules` and
+        `rules.LIMIT` are different entries."""
+        depend(
+            root, ["samplepkg.core.rules", "samplepkg.core.names", "samplepkg.core.rules"]
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:877: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:836: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo/regen/decisions/why-add.toml'))})
+entry = 'samplepkg.core.names'
+
+    def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+        """The contract stubs of one ``depends_on`` entry.
+    
+        A ``module.name`` entry gives the one name; a module that is a unit gives its
+        ``public``; any other module or package gives its ``__all__`` or else its public
+        top-level functions and classes. The module docstring is not part of it.
+    
+        Raises:
+            FileNotFoundError: If the entry names no module of the package; the message says
+                that the module does not exist.
+            SyntaxError: If the module does not parse.
+            SpecError: If a ``module.name`` entry names something the module does not define;
+                ``check`` reports both errors as ``COMPILE08``.
+        """
+        # Check if entry is a known unit (exact match or unique suffix)
+        matched_unit = None
+        candidates = [u for un, u in spec.units.items() if un == entry or (entry in un and len(entry.split('.')) > 0)]
+    
+        if len(candidates) == 1:
+            matched_unit = candidates[0]
+        elif len(candidates) > 1:
+            # Ambiguous? The spec says "An entry that names no unit, or more than one, yields ... SpecError"
+            # But for dependency_stubs, the entry comes from depends_on which should be valid.
+            # If it's ambiguous, we raise SpecError? Or just pick the first?
+            # The bundle says: "An entry that names no module ... yields FileNotFoundError"
+            # Let's assume the caller ensures it's resolvable. If not, raise SpecError.
+            # But we need to know the module path to import it.
+            raise SpecError(f"ambiguous unit name '{entry}'")
+    
+        if matched_unit:
+            # It's a unit, so we want its 'public' names
+            module_file = spec.root / matched_unit.path
+            if not module_file.exists():
+                raise FileNotFoundError(f"module '{matched_unit.name}' does not exist")
+    
+            tree = ast.parse(module_file.read_text())
+            public_names_list = list(matched_unit.public)
+    
+            stubs = []
+            # Map name to node
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    name = node.name
+                    if name in public_names_list:
+                        stub_text = _render_stub(node)
+                        if stub_text:
+                            # Check if it's an assignment (bool=False for function/class)
+                            is_assign = False
+                            stubs.append((stub_text, is_assign))
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    # Check targets
+                    for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                        if isinstance(t, ast.Name):
+                            name = t.id
+                            if name in public_names_list:
+                                stub_text = _render_stub(node)
+                                if stub_text:
+                                    is_assign = True
+                                    stubs.append((stub_text, is_assign))
+    
+            return stubs
+    
+        # If not a unit, treat as module.path or just module
+        parts = entry.split(".")
+        is_specific_name = len(parts) > 1
+    
+        # Find module file
+        source_dir = spec.architecture.source_dir.rstrip("/")
+    
+        def find_module_path(module_name: str) -> Path | None:
+            # Convert dotted name to path
+            parts = module_name.split(".")
+    
+            # Try as package (has __init__.py) or module (.py)
+            path = Path(source_dir)
+            for part in parts:
+                path = path / part
+    
+            # Check if file exists or directory with __init__.py
+            mod_path = path / "__init__.py"
+            if (spec.root / mod_path).exists():
+                return spec.root / mod_path
+    
+            py_path = path.with_suffix(".py")
+            if (spec.root / py_path).exists():
+                return spec.root / py_path
+    
+            # If neither, maybe it's a subpackage?
+            return None
+    
+        # Determine target module path and name to extract
+        if is_specific_name:
+            base_module = ".".join(parts[:-1])
+            name_part = parts[-1]
+        else:
+            base_module = entry
+            name_part = None
+    
+        module_file = find_module_path(base_module)
+    
+        if not module_file:
+            raise FileNotFoundError(f"module '{base_module}' does not exist")
+    
+        tree = ast.parse(module_file.read_text())
+    
+        if is_specific_name and name_part:
+            # Find specific name in tree
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if node.name == name_part:
+                        stub = _render_stub(node)
+                        return [(stub, False)] if stub else []
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for t in targets:
+                        if isinstance(t, ast.Name) and t.id == name_part:
+                            stub = _render_stub(node)
+                            return [(stub, True)] if stub else []
+>           raise SpecError(f"no module '{base_module}' exists, and '{base_module}' defines no top-level '{name_part}'", path=module_file)
+E           babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 'names'
+
+src/babregen/context.py:424: SpecError
+_______________ test_a_dependency_without_a_public_name_says_so ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo')
+
+    def test_a_dependency_without_a_public_name_says_so(root: Path):
+        """CTX-8: an entry with no stub is named, with a sentence in place of the block."""
+        put(root, "src/samplepkg/core/bare.py", "def _only():\n    return 1\n")
+        set_entries(root, ["samplepkg.core.bare"])
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:891: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:836: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo/regen/decisions/why-add.toml'))})
+entry = 'samplepkg.core.bare'
+
+    def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+        """The contract stubs of one ``depends_on`` entry.
+    
+        A ``module.name`` entry gives the one name; a module that is a unit gives its
+        ``public``; any other module or package gives its ``__all__`` or else its public
+        top-level functions and classes. The module docstring is not part of it.
+    
+        Raises:
+            FileNotFoundError: If the entry names no module of the package; the message says
+                that the module does not exist.
+            SyntaxError: If the module does not parse.
+            SpecError: If a ``module.name`` entry names something the module does not define;
+                ``check`` reports both errors as ``COMPILE08``.
+        """
+        # Check if entry is a known unit (exact match or unique suffix)
+        matched_unit = None
+        candidates = [u for un, u in spec.units.items() if un == entry or (entry in un and len(entry.split('.')) > 0)]
+    
+        if len(candidates) == 1:
+            matched_unit = candidates[0]
+        elif len(candidates) > 1:
+            # Ambiguous? The spec says "An entry that names no unit, or more than one, yields ... SpecError"
+            # But for dependency_stubs, the entry comes from depends_on which should be valid.
+            # If it's ambiguous, we raise SpecError? Or just pick the first?
+            # The bundle says: "An entry that names no module ... yields FileNotFoundError"
+            # Let's assume the caller ensures it's resolvable. If not, raise SpecError.
+            # But we need to know the module path to import it.
+            raise SpecError(f"ambiguous unit name '{entry}'")
+    
+        if matched_unit:
+            # It's a unit, so we want its 'public' names
+            module_file = spec.root / matched_unit.path
+            if not module_file.exists():
+                raise FileNotFoundError(f"module '{matched_unit.name}' does not exist")
+    
+            tree = ast.parse(module_file.read_text())
+            public_names_list = list(matched_unit.public)
+    
+            stubs = []
+            # Map name to node
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    name = node.name
+                    if name in public_names_list:
+                        stub_text = _render_stub(node)
+                        if stub_text:
+                            # Check if it's an assignment (bool=False for function/class)
+                            is_assign = False
+                            stubs.append((stub_text, is_assign))
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    # Check targets
+                    for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                        if isinstance(t, ast.Name):
+                            name = t.id
+                            if name in public_names_list:
+                                stub_text = _render_stub(node)
+                                if stub_text:
+                                    is_assign = True
+                                    stubs.append((stub_text, is_assign))
+    
+            return stubs
+    
+        # If not a unit, treat as module.path or just module
+        parts = entry.split(".")
+        is_specific_name = len(parts) > 1
+    
+        # Find module file
+        source_dir = spec.architecture.source_dir.rstrip("/")
+    
+        def find_module_path(module_name: str) -> Path | None:
+            # Convert dotted name to path
+            parts = module_name.split(".")
+    
+            # Try as package (has __init__.py) or module (.py)
+            path = Path(source_dir)
+            for part in parts:
+                path = path / part
+    
+            # Check if file exists or directory with __init__.py
+            mod_path = path / "__init__.py"
+            if (spec.root / mod_path).exists():
+                return spec.root / mod_path
+    
+            py_path = path.with_suffix(".py")
+            if (spec.root / py_path).exists():
+                return spec.root / py_path
+    
+            # If neither, maybe it's a subpackage?
+            return None
+    
+        # Determine target module path and name to extract
+        if is_specific_name:
+            base_module = ".".join(parts[:-1])
+            name_part = parts[-1]
+        else:
+            base_module = entry
+            name_part = None
+    
+        module_file = find_module_path(base_module)
+    
+        if not module_file:
+            raise FileNotFoundError(f"module '{base_module}' does not exist")
+    
+        tree = ast.parse(module_file.read_text())
+    
+        if is_specific_name and name_part:
+            # Find specific name in tree
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if node.name == name_part:
+                        stub = _render_stub(node)
+                        return [(stub, False)] if stub else []
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for t in targets:
+                        if isinstance(t, ast.Name) and t.id == name_part:
+                            stub = _render_stub(node)
+                            return [(stub, True)] if stub else []
+>           raise SpecError(f"no module '{base_module}' exists, and '{base_module}' defines no top-level '{name_part}'", path=module_file)
+E           babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 'bare'
+
+src/babregen/context.py:424: SpecError
+____________ test_a_dependency_that_cannot_be_read_yields_no_bundle ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo')
+
+    def test_a_dependency_that_cannot_be_read_yields_no_bundle(root: Path):
+        """CTX-8: no bundle that silently lacks a contract it names."""
+        depend(root, ["samplepkg.core.names"])
+>       assert "class Name:" in build_context(load_spec(root), UNIT)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:901: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:836: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo/regen/decisions/why-add.toml'))})
+entry = 'samplepkg.core.names'
+
+    def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+        """The contract stubs of one ``depends_on`` entry.
+    
+        A ``module.name`` entry gives the one name; a module that is a unit gives its
+        ``public``; any other module or package gives its ``__all__`` or else its public
+        top-level functions and classes. The module docstring is not part of it.
+    
+        Raises:
+            FileNotFoundError: If the entry names no module of the package; the message says
+                that the module does not exist.
+            SyntaxError: If the module does not parse.
+            SpecError: If a ``module.name`` entry names something the module does not define;
+                ``check`` reports both errors as ``COMPILE08``.
+        """
+        # Check if entry is a known unit (exact match or unique suffix)
+        matched_unit = None
+        candidates = [u for un, u in spec.units.items() if un == entry or (entry in un and len(entry.split('.')) > 0)]
+    
+        if len(candidates) == 1:
+            matched_unit = candidates[0]
+        elif len(candidates) > 1:
+            # Ambiguous? The spec says "An entry that names no unit, or more than one, yields ... SpecError"
+            # But for dependency_stubs, the entry comes from depends_on which should be valid.
+            # If it's ambiguous, we raise SpecError? Or just pick the first?
+            # The bundle says: "An entry that names no module ... yields FileNotFoundError"
+            # Let's assume the caller ensures it's resolvable. If not, raise SpecError.
+            # But we need to know the module path to import it.
+            raise SpecError(f"ambiguous unit name '{entry}'")
+    
+        if matched_unit:
+            # It's a unit, so we want its 'public' names
+            module_file = spec.root / matched_unit.path
+            if not module_file.exists():
+                raise FileNotFoundError(f"module '{matched_unit.name}' does not exist")
+    
+            tree = ast.parse(module_file.read_text())
+            public_names_list = list(matched_unit.public)
+    
+            stubs = []
+            # Map name to node
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    name = node.name
+                    if name in public_names_list:
+                        stub_text = _render_stub(node)
+                        if stub_text:
+                            # Check if it's an assignment (bool=False for function/class)
+                            is_assign = False
+                            stubs.append((stub_text, is_assign))
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    # Check targets
+                    for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                        if isinstance(t, ast.Name):
+                            name = t.id
+                            if name in public_names_list:
+                                stub_text = _render_stub(node)
+                                if stub_text:
+                                    is_assign = True
+                                    stubs.append((stub_text, is_assign))
+    
+            return stubs
+    
+        # If not a unit, treat as module.path or just module
+        parts = entry.split(".")
+        is_specific_name = len(parts) > 1
+    
+        # Find module file
+        source_dir = spec.architecture.source_dir.rstrip("/")
+    
+        def find_module_path(module_name: str) -> Path | None:
+            # Convert dotted name to path
+            parts = module_name.split(".")
+    
+            # Try as package (has __init__.py) or module (.py)
+            path = Path(source_dir)
+            for part in parts:
+                path = path / part
+    
+            # Check if file exists or directory with __init__.py
+            mod_path = path / "__init__.py"
+            if (spec.root / mod_path).exists():
+                return spec.root / mod_path
+    
+            py_path = path.with_suffix(".py")
+            if (spec.root / py_path).exists():
+                return spec.root / py_path
+    
+            # If neither, maybe it's a subpackage?
+            return None
+    
+        # Determine target module path and name to extract
+        if is_specific_name:
+            base_module = ".".join(parts[:-1])
+            name_part = parts[-1]
+        else:
+            base_module = entry
+            name_part = None
+    
+        module_file = find_module_path(base_module)
+    
+        if not module_file:
+            raise FileNotFoundError(f"module '{base_module}' does not exist")
+    
+        tree = ast.parse(module_file.read_text())
+    
+        if is_specific_name and name_part:
+            # Find specific name in tree
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if node.name == name_part:
+                        stub = _render_stub(node)
+                        return [(stub, False)] if stub else []
+                elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    for t in targets:
+                        if isinstance(t, ast.Name) and t.id == name_part:
+                            stub = _render_stub(node)
+                            return [(stub, True)] if stub else []
+>           raise SpecError(f"no module '{base_module}' exists, and '{base_module}' defines no top-level '{name_part}'", path=module_file)
+E           babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 'names'
+
+src/babregen/context.py:424: SpecError
+______________ test_a_module_that_does_not_parse_yields_no_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo')
+
+    def test_a_module_that_does_not_parse_yields_no_bundle(root: Path):
+        """CTX-1: no bundle without a contract."""
+        put(root, "src/samplepkg/core/calc.py", "def add(a, b:\n    return a + b\n")
+        spec = load_spec(root)
+        for build in (public_contract, build_context):
+>           with pytest.raises(
+                SyntaxError, match=r"^src/samplepkg/core/calc\.py:\d+: \S"
+            ) as e:
+E           AssertionError: Regex pattern did not match.
+E             Expected regex: '^src/samplepkg/core/calc\\.py:\\d+: \\S'
+E             Actual message: "<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed"
+
+tests/test_regen_eval_context.py:941: AssertionError
+________________ test_the_sample_bundle_is_pinned_byte_for_byte ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_sample_bundle_is_pinn0/repo')
+
+    def test_the_sample_bundle_is_pinned_byte_for_byte(root: Path):
+        """CTX-2: the bundle and its SHA-256 are a stability contract."""
+        spec = load_spec(root)
+        bundle = build_context(spec, UNIT)
+>       assert bundle == SAMPLE_BUNDLE
+E       AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+E         
+E         Skipping 344 identical leading characters in diff, use -v to show
+E           rget)
+E           
+E         - - `core` may import from: nothing inside the package
+E         ?    ^^^
+E         + - `samplepkg` may import from: nothing inside the package...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:952: AssertionError
+________ test_a_unit_without_cited_decisions_has_no_provenance_section _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_unit_without_cited_deci0/repo')
+
+    def test_a_unit_without_cited_decisions_has_no_provenance_section(root: Path):
+        """CTX-3: the section appears only when an intent item cites a decision."""
+        swap(root, RECORD, 'decisions = ["why-add"]', "decisions = []")
+        bundle = build_context(load_spec(root), UNIT)
+        assert "## Provenance" not in bundle
+        assert "why-add" not in bundle
+>       assert bundle == SAMPLE_BUNDLE.replace(
+            SAMPLE_BUNDLE[
+                SAMPLE_BUNDLE.index("## Provenance") : SAMPLE_BUNDLE.index(
+                    "## Public contract"
+                )
+            ],
+            "",
+        )
+E       AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+E         
+E         Skipping 344 identical leading characters in diff, use -v to show
+E           rget)
+E           
+E         - - `core` may import from: nothing inside the package
+E         ?    ^^^
+E         + - `samplepkg` may import from: nothing inside the package...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:1026: AssertionError
+__________ test_only_the_evaluation_files_are_copied_into_the_bundle ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_only_the_evaluation_files0/repo')
+
+    def test_only_the_evaluation_files_are_copied_into_the_bundle(root: Path):
+        """CTX-4: evaluations verbatim in record order; unit tests and consumers never."""
+        put(root, "tests/test_calc.py", "def test_unit_add():\n    assert 'UNIT-TEST'\n")
+        put(
+            root,
+            "tests/test_regen_eval_more.py",
+            "import pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            "def test_more():\n    assert 'MORE-EVALUATION'\n\n\n",
+        )
+        swap(
+            root,
+            RECORD,
+            'evaluations = ["tests/test_regen_eval_calc.py"]',
+            'evaluations = ["tests/test_regen_eval_calc.py", '
+            '"tests/test_regen_eval_more.py"]\nunit_tests = ["tests/test_calc.py"]',
+        )
+        bundle = build_context(load_spec(root), UNIT)
+        assert "UNIT-TEST" not in bundle and "test_unit_add" not in bundle
+        assert "result = add(result, value)" not in bundle  # a consumer's source
+        assert "Use `samplepkg.core.calc` to add numbers." not in bundle  # a document
+        calc = "`tests/test_regen_eval_calc.py`"
+        more = "`tests/test_regen_eval_more.py`"
+        assert bundle.index(calc) < bundle.index(more) < bundle.index("## Consumers")
+>       assert (
+            f"{more}\n\n{FENCE}python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            f"def test_more():\n    assert 'MORE-EVALUATION'\n{FENCE}\n" in bundle
+        )
+E       assert "`tests/test_regen_eval_more.py`\n\n```python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\ndef test_more():\n    assert 'MORE-EVALUATION'\n```\n" in '# Regeneration bundle: samplepkg.core.calc\n\nWrite `src/samplepkg/core/calc.py` from scratch. You do not get the cur...t keep working)\n\n- `src/samplepkg/app/main.py` (code): sums values with add\n- `docs/guide.qmd` (doc): teaches add\n'
+
+tests/test_regen_eval_context.py:1081: AssertionError
+______________ test_an_unknown_or_ambiguous_unit_yields_no_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo')
+
+    def test_an_unknown_or_ambiguous_unit_yields_no_bundle(root: Path):
+        """CTX-5: SpecError, which the command line maps to exit code 2."""
+        put(
+            root,
+            "regen/units/app.calc.toml",
+            'summary = "x"\npace = "fast"\n\n'
+            '[[intent]]\nid = "A-1"\nscope = "x"\ninvariant = "x"\nreason = "x"\n'
+            'evaluations = ["test_add"]\n',
+        )
+        spec = load_spec(root)
+        for name in ("nope", "samplepkg.core", "calc"):
+>           with pytest.raises(SpecError):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^
+E           Failed: DID NOT RAISE SpecError
+
+tests/test_regen_eval_context.py:1109: Failed
+=========================== short test summary info ============================
+FAILED tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+FAILED tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+FAILED tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+FAILED tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none
+FAILED tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+FAILED tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies
+FAILED tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned
+FAILED tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry
+FAILED tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place
+FAILED tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so
+FAILED tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle
+FAILED tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle
+FAILED tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte
+FAILED tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section
+FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle
+FAILED tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle
+18 failed, 4 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+    tests/test_regen_eval_context.py:284: AssertionError: """Calculator.
+    assert '"""Calculator.' in "'Calculator.\\n\\nAdds numbers.\\n'\n@functools.cache\ndef add(a: int, b: int, *, scale: float=1.0) -> int:\n    'Add......    def __len__(self) -> int:\n        ...    def bump(self) -> int:\n    'Bump.'\n    ..
+FAILED tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+    tests/test_regen_eval_context.py:379: AssertionError: """Calculator."""
+    assert '"""Calculator."""' in "'Calculator.'\n@tag('DECORATOR-KEPT')\n@functools.cache\ndef add(a: int, b: 'int', *, scale: float=1.0) -> int:\n    ...f, n: int) -> int:\n    'Method.'\n    ...    @staticmethod\n@tag('DECORATOR-KEPT')\ndef 
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+    tests/test_regen_eval_context.py:396: assert "'Calculator....y:\n    ...\n" == '"""Calculato...y:\n    ...\n'
+      
+      - """Calculator.
+      + 'Calculator.\n\nAdds numbers.\n'
+      + @functools.cache
+      + def add(a: int, b: int, *, scale: float=1.0) -> int:
+      +     'Add two numbers.\n\n    Args:\n        a: First.\n        b: Second.\n    '
+      +     ......
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+    tests/test_regen_eval_context.py:510: AssertionError: 
+      PAIR = 'paired'
+      
+    assert "\nPAIR = 'paired'\n" in "'Settings.'\nLIMIT = 3\nRULE: str = 'accept/1'\nERRORS = ...\nTABLE: dict[str, tuple[int, ...]] = {'a': (1, 2), 'b': ... int, b: int) -> int:\n    'Add.'\n    ...\nLATE = 'late'\nclass Box:\n'A box.'\n    si
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+    tests/test_regen_eval_context.py:523: assert "'Settings.'\...: str = ...\n" == '"""Settings....: str = ...\n'
+      
+      + 'Settings.'
+      - """Settings."""
+      - 
+      - 
+        LIMIT = 3
+        RULE: str = 'accept/1'...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none
+    src/babregen/context.py:534: AttributeError: 'TypeAlias' object has no attribute 'target'
+FAILED tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+    tests/test_regen_eval_context.py:594: AssertionError: assert 'class C:\n  ...: int = ...\n' == 'class C:\n  ...: int = ...\n'
+      
+        class C:
+      +     (a, b) = ...
+      -     p = q = ...
+      ?        ----
+      +     p, q = ...
+      ?      +++
+      +     r = ...
+            z: int = ...
+FAILED tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies
+    src/babregen/context.py:424: babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 
+FAILED tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned
+    src/babregen/context.py:424: babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 
+FAILED tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry
+    tests/test_regen_eval_context.py:863: AssertionError: assert [('LIMIT = 3\n', True)] == [('LIMIT = 3', True)]
+      
+      At index 0 diff: ('LIMIT = 3\n', True) != ('LIMIT = 3', True)
+      Use -v to get more diff
+FAILED tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place
+    src/babregen/context.py:424: babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 
+FAILED tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so
+    src/babregen/context.py:424: babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 
+FAILED tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle
+    src/babregen/context.py:424: babregen.spec.SpecError: <tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo/src/samplepkg/core/__init__.py: no module 'samplepkg.core' exists, and 'samplepkg.core' defines no top-level 
+FAILED tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle
+    tests/test_regen_eval_context.py:941: AssertionError: Regex pattern did not match.
+      Expected regex: '^src/samplepkg/core/calc\\.py:\\d+: \\S'
+      Actual message: "<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed"
+FAILED tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte
+    tests/test_regen_eval_context.py:952: AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+      
+      Skipping 344 identical leading characters in diff, use -v to show
+        rget)
+        
+      - - `core` may import from: nothing inside the package
+      ?    ^^^
+      + - `samplepkg` may import from: nothing inside the package...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section
+    tests/test_regen_eval_context.py:1026: AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+      
+      Skipping 344 identical leading characters in diff, use -v to show
+        rget)
+        
+      - - `core` may import from: nothing inside the package
+      ?    ^^^
+      + - `samplepkg` may import from: nothing inside the package...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle
+    tests/test_regen_eval_context.py:1081: assert "`tests/test_regen_eval_more.py`\n\n```python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\ndef test_more():\n    assert 'MORE-EVALUATION'\n```\n" in '# Regeneration bundle: samplepkg.co
+FAILED tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle
+    tests/test_regen_eval_context.py:1109: Failed: DID NOT RAISE SpecError

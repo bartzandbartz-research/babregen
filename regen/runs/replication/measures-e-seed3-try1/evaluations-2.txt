@@ -1,0 +1,10 @@
+ImportError while loading conftest '<worktree>/tests/conftest.py'.
+tests/conftest.py:15: in <module>
+    from babregen import make_sample_repo
+src/babregen/__init__.py:29: in <module>
+    from babregen.measures import (
+src/babregen/measures.py:25: in <module>
+    from babregen.scan.defined_evaluations import defined_evaluations
+E   ModuleNotFoundError: No module named 'babregen.scan.defined_evaluations'; 'babregen.scan' is not a package
+
+babregen: pytest exited with status 4

@@ -1,0 +1,309 @@
+unit = "babregen.measures"
+babregen_version = "0.0.1"
+base = "ff43667f0ca2d36240a76e3a4070f770adf69717"
+dirty = false
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "fcd90867a70eb46d5e2907086ac6eb80fdac6148849855fd5f518435922aba9c"
+timeout_s = 120.0
+evaluations = ["tests/test_regen_eval_measures.py"]
+baseline_passed = 15
+planted = 33
+killed = 32
+
+[[mutant]]
+id = "M001"
+line = 83
+operator = "return"
+original = "return self.covered_items / self.intent_items if self.intent_items ..."
+mutated = "return None"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M002"
+line = 83
+operator = "operator"
+original = "self.covered_items / self.intent_items"
+mutated = "self.covered_items * self.intent_items"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M003"
+line = 83
+operator = "constant"
+original = "1.0"
+mutated = "2.0"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M004"
+line = 88
+operator = "return"
+original = "return self.unit_record_lines + self.decision_lines + self.evaluati..."
+mutated = "return None"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M005"
+line = 88
+operator = "operator"
+original = "self.unit_record_lines + self.decision_lines + self.evaluation_lines"
+mutated = "self.unit_record_lines + self.decision_lines - self.evaluation_lines"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M006"
+line = 88
+operator = "operator"
+original = "self.unit_record_lines + self.decision_lines"
+mutated = "self.unit_record_lines - self.decision_lines"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M007"
+line = 93
+operator = "negation"
+original = "not self.implementation_lines"
+mutated = "self.implementation_lines"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M008"
+line = 94
+operator = "return"
+original = "return 0.0"
+mutated = "return None"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M009"
+line = 94
+operator = "constant"
+original = "0.0"
+mutated = "1.0"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M010"
+line = 95
+operator = "return"
+original = "return round(self.specification_lines / self.implementation_lines, 1)"
+mutated = "return None"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M011"
+line = 95
+operator = "operator"
+original = "self.specification_lines / self.implementation_lines"
+mutated = "self.specification_lines * self.implementation_lines"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M012"
+line = 95
+operator = "constant"
+original = "1"
+mutated = "2"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M013"
+line = 36
+operator = "constant"
+original = "True"
+mutated = "False"
+killed = false
+detail = "survived"
+
+[[mutant]]
+id = "M014"
+line = 99
+operator = "negation"
+original = "not path.is_file()"
+mutated = "path.is_file()"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M015"
+line = 100
+operator = "return"
+original = "return 0"
+mutated = "return None"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M016"
+line = 100
+operator = "constant"
+original = "0"
+mutated = "1"
+killed = true
+detail = "1 failed"
+
+[[mutant]]
+id = "M017"
+line = 102
+operator = "return"
+original = "return sum((1 for _ in handle))"
+mutated = "return None"
+killed = true
+detail = "14 failed"
+
+[[mutant]]
+id = "M018"
+line = 102
+operator = "constant"
+original = "1"
+mutated = "2"
+killed = true
+detail = "6 failed"
+
+[[mutant]]
+id = "M019"
+line = 136
+operator = "constant"
+original = "1"
+mutated = "2"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M020"
+line = 138
+operator = "boolean"
+original = "item.evaluations and all((e in defined for e in item.evaluations))"
+mutated = "item.evaluations or all((e in defined for e in item.evaluations))"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M021"
+line = 138
+operator = "compare"
+original = "e in defined"
+mutated = "e not in defined"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M022"
+line = 141
+operator = "return"
+original = "return UnitMeasures(unit=unit.name, pace=unit.pace, intent_items=le..."
+mutated = "return None"
+killed = true
+detail = "13 failed"
+
+[[mutant]]
+id = "M023"
+line = 148
+operator = "operator"
+original = "root / unit.path"
+mutated = "root * unit.path"
+killed = true
+detail = "14 failed"
+
+[[mutant]]
+id = "M024"
+line = 153
+operator = "compare"
+original = "d in spec.decisions"
+mutated = "d not in spec.decisions"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M025"
+line = 155
+operator = "operator"
+original = "root / rel"
+mutated = "root * rel"
+killed = true
+detail = "14 failed"
+
+[[mutant]]
+id = "M026"
+line = 171
+operator = "return"
+original = "return UnitMeasures(unit='total', pace='-', intent_items=sum((m.int..."
+mutated = "return None"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M027"
+line = 211
+operator = "return"
+original = "return [unit_measures(spec, unit) for unit in units]"
+mutated = "return None"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M028"
+line = 224
+operator = "return"
+original = "return (measures.unit, measures.pace or 'none', f'{measures.covered..."
+mutated = "return None"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M029"
+line = 226
+operator = "boolean"
+original = "measures.pace or 'none'"
+mutated = "measures.pace and 'none'"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M030"
+line = 274
+operator = "statement"
+original = "lines.append('| ' + ' | '.join(_measure_cells(row)) + ' |')"
+mutated = "pass"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M031"
+line = 274
+operator = "operator"
+original = "'| ' + ' | '.join(_measure_cells(row)) + ' |'"
+mutated = "'| ' + ' | '.join(_measure_cells(row)) - ' |'"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M032"
+line = 274
+operator = "operator"
+original = "'| ' + ' | '.join(_measure_cells(row))"
+mutated = "'| ' - ' | '.join(_measure_cells(row))"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M033"
+line = 275
+operator = "return"
+original = "return '\\n'.join(lines)"
+mutated = "return None"
+killed = true
+detail = "4 failed"

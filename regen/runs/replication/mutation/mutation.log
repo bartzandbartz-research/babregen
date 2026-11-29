@@ -1,0 +1,4 @@
+tools: exit 0 planted = 10 killed = 10
+reports: exit 0 planted = 25 killed = 25
+measures: exit 1 planted = 33 killed = 32
+context: exit 1 planted = 141 killed = 138

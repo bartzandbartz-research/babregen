@@ -1,0 +1,33 @@
+PASS import babregen
+PASS import babregen.checks
+PASS import babregen.commands.context
+PASS import babregen.judge
+FAIL docstring example public_contract #1
+    Traceback (most recent call last):
+      File "<string>", line 8, in <module>
+        print(public_contract(spec, "core.calc"))
+              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+      File "<worktree>/src/babregen/context.py", line 616, in public_contract
+        return _process_module_tree(tree, public_names_set)
+      File "<worktree>/src/babregen/context.py", line 371, in _process_module_tree
+        rendered = _render_public_def(node, is_public=True)
+      File "<worktree>/src/babregen/context.py", line 231, in _render_public_def
+        default_idx = len(args.args) - args.defaults
+                      ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+    TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+FAIL docstring example build_context #1
+    Traceback (most recent call last):
+      File "<string>", line 8, in <module>
+        bundle = build_context(spec, "core.calc")
+      File "<worktree>/src/babregen/context.py", line 761, in build_context
+        public_contract_text = public_contract(spec, unit.name)
+      File "<worktree>/src/babregen/context.py", line 616, in public_contract
+        return _process_module_tree(tree, public_names_set)
+      File "<worktree>/src/babregen/context.py", line 371, in _process_module_tree
+        rendered = _render_public_def(node, is_public=True)
+      File "<worktree>/src/babregen/context.py", line 231, in _render_public_def
+        default_idx = len(args.args) - args.defaults
+                      ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+    TypeError: unsupported operand type(s) for -: 'int' and 'list'
+

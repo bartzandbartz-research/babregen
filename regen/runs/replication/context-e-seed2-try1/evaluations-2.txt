@@ -1,0 +1,1035 @@
+FFFFFFFFFFFFF.FFFFFFFF                                                   [100%]
+=================================== FAILURES ===================================
+______________ test_no_body_text_of_the_module_reaches_the_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_body_text_of_the_modul0/repo')
+
+    def test_no_body_text_of_the_module_reaches_the_bundle(root: Path):
+        """CTX-1: only the module docstring and the public signatures and docstrings."""
+        rich(root)
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:267: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...ls', ctx=Load(...)), attr='cache', ctx=Load())], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_________ test_no_expression_outside_the_signature_reaches_the_bundle __________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_expression_outside_the0/repo')
+
+    def test_no_expression_outside_the_signature_reaches_the_bundle(root: Path):
+        """CTX-1: an expression survives only in the signature (parameters, annotations,
+        default values, decorators, base classes) and in a docstring; every other
+        expression of the stub, a class-level value included, is `...`."""
+        put(root, "src/samplepkg/core/calc.py", LEAKY_MODULE)
+        swap(root, RECORD, 'public = ["add"]', 'public = ["add", "Box"]')
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:361: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...ls', ctx=Load(...)), attr='cache', ctx=Load())], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_________________ test_the_contract_of_a_rich_module_is_pinned _________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_a_rich_mo0/repo')
+
+    def test_the_contract_of_a_rich_module_is_pinned(root: Path):
+        """CTX-1, CTX-2: the stubs are rendered the same way, byte for byte."""
+        rich(root)
+>       assert public_contract(load_spec(root), UNIT) == RICH_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...ls', ctx=Load(...)), attr='cache', ctx=Load())], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+__________ test_a_public_name_bound_by_assignment_is_in_the_contract ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_bound_by_as0/repo')
+
+    def test_a_public_name_bound_by_assignment_is_in_the_contract(root: Path):
+        """CTX-7: `NAME = <literal>` or `NAME = ...`, annotation kept; CTX-1 stays: no
+        other value of the module, and no class-level value, however literal."""
+        assigned(root)
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:494: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_____________ test_the_contract_of_public_assigned_names_is_pinned _____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_public_as0/repo')
+
+    def test_the_contract_of_public_assigned_names_is_pinned(root: Path):
+        """CTX-7, CTX-2: the order and the bytes of the stubs of assigned names: assignments
+        that follow each other are one block, every def and class is set off by two blank
+        lines."""
+        assigned(root)
+>       assert public_contract(load_spec(root), UNIT) == ASSIGNED_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:523: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_______________ test_a_public_name_has_exactly_one_stub_or_none ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_has_exactly0/repo')
+
+    def test_a_public_name_has_exactly_one_stub_or_none(root: Path):
+        """CTX-7: a name bound more than once at the top level is `NAME = ...`, once, at its
+        first binding; an alias is shown as written; a def keeps its own stub and a later
+        assignment of its name has none; an import and a binding inside `if` or `try` have no
+        stub."""
+        put(root, "src/samplepkg/core/calc.py", REBOUND_MODULE)
+        names = ", ".join(f'"{n}"' for n in REBOUND_PUBLIC)
+        swap(root, RECORD, 'public = ["add"]', f"public = [{names}]")
+>       assert public_contract(load_spec(root), UNIT) == REBOUND_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:581: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='f', args=arguments(posonlyargs=[], args=[arg(arg='x', annotation=None, type_comment=None)], vararg=N..., body=[Return(value=Name(id='x', ctx=Load(...)))], decorator_list=[], returns=None, type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_______ test_a_class_assignment_with_a_target_that_is_no_name_is_dropped _______
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_class_assignment_with_a0/repo')
+
+    def test_a_class_assignment_with_a_target_that_is_no_name_is_dropped(root: Path):
+        """CTX-1: `a, b = 1, 2`, `self.x = 1`, `d[k] = 1` and a chain that has one such target
+        are dropped with their values; a chain of names stays, with `...`."""
+        put(
+            root,
+            "src/samplepkg/core/calc.py",
+            "class C:\n    a, b = 1, 2\n    d[1] = 2\n    p = q = 3\n    r = s.t = 4\n"
+            "    z: int = 5\n",
+        )
+        swap(root, RECORD, 'public = ["add"]', 'public = ["C"]')
+>       assert public_contract(load_spec(root), UNIT) == (
+            "class C:\n    p = q = ...\n    z: int = ...\n"
+        )
+E       AssertionError: assert 'class C:\n  ... z: int = ...' == 'class C:\n  ...: int = ...\n'
+E         
+E           class C:
+E               p = q = ...
+E         -     z: int = ...
+E         ?                 -
+E         +     z: int = ...
+
+tests/test_regen_eval_context.py:594: AssertionError
+__________ test_the_bundle_carries_the_contracts_of_its_dependencies ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo')
+
+    def test_the_bundle_carries_the_contracts_of_its_dependencies(root: Path):
+        """CTX-8: the stubs of what the unit may import, by the rules of CTX-1 and CTX-7."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+________________ test_the_section_of_the_dependencies_is_pinned ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo')
+
+    def test_the_section_of_the_dependencies_is_pinned(root: Path):
+        """CTX-8, CTX-3, CTX-2: the bytes and the place of the section; none without
+        `depends_on`, as the pinned sample bundle shows."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:834: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+______________ test_dependency_stubs_gives_the_stubs_of_one_entry ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo')
+
+    def test_dependency_stubs_gives_the_stubs_of_one_entry(root: Path):
+        """CTX-8: `dependency_stubs` is the section's source: the stubs of one entry, each
+        flagged as an assignment or not."""
+        depend(root, ENTRIES)
+        spec = load_spec(root)
+>       assert dependency_stubs(spec, "samplepkg.core.rules.LIMIT") == [("LIMIT = 3", True)]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:863: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:565: in dependency_stubs
+    rendered_stub = _render_public_def(stmt, is_public=True)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='check', args=arguments(posonlyargs=[], args=[arg(arg='value', annotation=Name(...), type_comment=Non... comparators=[Call(...)]))], decorator_list=[], returns=Name(id='bool', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_________ test_an_entry_named_twice_is_printed_once_at_its_first_place _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo')
+
+    def test_an_entry_named_twice_is_printed_once_at_its_first_place(root: Path):
+        """CTX-8: the same string twice in `depends_on` gives one subsection; `rules` and
+        `rules.LIMIT` are different entries."""
+        depend(
+            root, ["samplepkg.core.rules", "samplepkg.core.names", "samplepkg.core.rules"]
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:877: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_______________ test_a_dependency_without_a_public_name_says_so ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo')
+
+    def test_a_dependency_without_a_public_name_says_so(root: Path):
+        """CTX-8: an entry with no stub is named, with a sentence in place of the block."""
+        put(root, "src/samplepkg/core/bare.py", "def _only():\n    return 1\n")
+        set_entries(root, ["samplepkg.core.bare"])
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:891: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+____________ test_a_dependency_that_cannot_be_read_yields_no_bundle ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo')
+
+    def test_a_dependency_that_cannot_be_read_yields_no_bundle(root: Path):
+        """CTX-8: no bundle that silently lacks a contract it names."""
+        depend(root, ["samplepkg.core.names"])
+>       assert "class Name:" in build_context(load_spec(root), UNIT)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:901: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+________________ test_the_sample_bundle_is_pinned_byte_for_byte ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_sample_bundle_is_pinn0/repo')
+
+    def test_the_sample_bundle_is_pinned_byte_for_byte(root: Path):
+        """CTX-2: the bundle and its SHA-256 are a stability contract."""
+        spec = load_spec(root)
+>       bundle = build_context(spec, UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:951: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_________ test_the_bundle_does_not_depend_on_place_or_unrelated_files __________
+
+tmp_path = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_does_not_depen0')
+
+    def test_the_bundle_does_not_depend_on_place_or_unrelated_files(tmp_path: Path):
+        """CTX-2: same records, module and evaluations give the same bytes."""
+        first = make_sample_repo(tmp_path / "a")
+        second = make_sample_repo(tmp_path / "deeper" / "b")
+        put(second, "src/samplepkg/core/other.py", "def other():\n    return 1\n")
+        put(second, "docs/other.qmd", "samplepkg.core.calc\n")
+        put(second, "regen/runs/2026-10-01-core.calc/run.toml", 'unit = "core.calc"\n')
+        put(second, "tests/test_calc.py", "def test_x():\n    assert True\n")
+>       one = build_context(load_spec(first), UNIT)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:966: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+______________ test_sections_and_provenance_come_in_a_fixed_order ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_sections_and_provenance_c0/repo')
+
+    def test_sections_and_provenance_come_in_a_fixed_order(root: Path):
+        """CTX-3: headings, intent items, decisions and consumers in a fixed order."""
+        with (root / RECORD).open("a", encoding="utf-8") as f:
+            f.write(
+                '\n[[intent]]\nid = "C-0"\nscope = "add"\ninvariant = "add(a, 0) == a"\n'
+                'reason = "identity"\nevaluations = ["test_add"]\n'
+                'decisions = ["a-rule", "why-add"]\n'
+            )
+        put(
+            root,
+            "regen/decisions/a-rule.toml",
+            'title = "A rule"\ndate = 2026-02-01\nstatus = "active"\ndriver = "d"\n'
+            'decision = "x"\napproved_by = "tester"\n'
+            'evidence = ["file:src/samplepkg/core/calc.py", "url:https://example.org"]\n'
+            'assumes = ["a1", "a2"]\nreview_after = 2099-01-01\n\n'
+            '[[alternatives]]\noption = "opt"\nrejected_because = "because"\n',
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:989: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+________ test_a_unit_without_cited_decisions_has_no_provenance_section _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_unit_without_cited_deci0/repo')
+
+    def test_a_unit_without_cited_decisions_has_no_provenance_section(root: Path):
+        """CTX-3: the section appears only when an intent item cites a decision."""
+        swap(root, RECORD, 'decisions = ["why-add"]', "decisions = []")
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1023: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+__________ test_the_pace_line_names_the_policy_or_says_none_declared ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_pace_line_names_the_p0/repo')
+
+    def test_the_pace_line_names_the_policy_or_says_none_declared(root: Path):
+        """CTX-6: `Pace: <pace> (<policy>).`, or `Pace: none declared.`; no risk, no
+        decision invariant."""
+        spec = load_spec(root)
+>       bundle = build_context(spec, UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1040: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+__________ test_only_the_evaluation_files_are_copied_into_the_bundle ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_only_the_evaluation_files0/repo')
+
+    def test_only_the_evaluation_files_are_copied_into_the_bundle(root: Path):
+        """CTX-4: evaluations verbatim in record order; unit tests and consumers never."""
+        put(root, "tests/test_calc.py", "def test_unit_add():\n    assert 'UNIT-TEST'\n")
+        put(
+            root,
+            "tests/test_regen_eval_more.py",
+            "import pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            "def test_more():\n    assert 'MORE-EVALUATION'\n\n\n",
+        )
+        swap(
+            root,
+            RECORD,
+            'evaluations = ["tests/test_regen_eval_calc.py"]',
+            'evaluations = ["tests/test_regen_eval_calc.py", '
+            '"tests/test_regen_eval_more.py"]\nunit_tests = ["tests/test_calc.py"]',
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+_______________ test_a_missing_evaluation_file_yields_no_bundle ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_missing_evaluation_file0/repo')
+
+    def test_a_missing_evaluation_file_yields_no_bundle(root: Path):
+        """CTX-4: a bundle never silently lacks an evaluation (exit code 2 in the CLI)."""
+        (root / "tests/test_regen_eval_calc.py").unlink()
+        with pytest.raises(FileNotFoundError) as caught:
+>           build_context(load_spec(root), UNIT)
+
+tests/test_regen_eval_context.py:1091: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:805: in build_context
+    public_contract_text = public_contract(spec, unit.name)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:660: in public_contract
+    return _process_module_tree(tree, public_names_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:415: in _process_module_tree
+    rendered = _render_public_def(node, is_public=True)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+node = FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(arg='a', annotation=Name(...), type_comment=None), ar...Add(...), right=Name(...)))], decorator_list=[], returns=Name(id='int', ctx=Load()), type_comment=None, type_params=[])
+is_public = True
+
+    def _render_public_def(node: ast.FunctionDef | ast.AsyncFunctionDef, is_public: bool) -> str:
+        """Render a public function/method for the stub."""
+        # Build decorators
+        decorator_lines = []
+        for dec in node.decorator_list:
+            decorator_lines.append(ast.unparse(dec))
+    
+        # Build signature
+        args = node.args
+        params = []
+    
+        # Regular positional args
+        for i, arg in enumerate(args.args):
+>           default_idx = len(args.args) - args.defaults
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unsupported operand type(s) for -: 'int' and 'list'
+
+src/babregen/context.py:275: TypeError
+______________ test_an_unknown_or_ambiguous_unit_yields_no_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo')
+
+    def test_an_unknown_or_ambiguous_unit_yields_no_bundle(root: Path):
+        """CTX-5: SpecError, which the command line maps to exit code 2."""
+        put(
+            root,
+            "regen/units/app.calc.toml",
+            'summary = "x"\npace = "fast"\n\n'
+            '[[intent]]\nid = "A-1"\nscope = "x"\ninvariant = "x"\nreason = "x"\n'
+            'evaluations = ["test_add"]\n',
+        )
+        spec = load_spec(root)
+        for name in ("nope", "samplepkg.core", "calc"):
+            with pytest.raises(SpecError):
+>               build_context(spec, name)
+
+tests/test_regen_eval_context.py:1110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo/regen/decisions/why-add.toml'))})
+name = 'nope'
+
+    def build_context(spec: RegenSpec, name: str) -> str:
+        """The regeneration bundle of one unit, as Markdown.
+    
+        The bundle is everything a generator needs and nothing it must not copy: the
+        architecture (allowed dependencies, conventions, open choices), the unit's purpose
+        with its pace and the policy of that pace, its intent, the decisions behind it, the
+        public contract without implementation bodies, the contracts of the modules it may
+        import (``depends_on``), the source of its durable evaluations and the list of its
+        consumers. Whether a regenerated file is accepted is decided by the rule ``accept/1``,
+        `babregen.judge.accept`, and by nothing else.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: The Markdown bundle.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import build_context, load_spec, make_sample_repo
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                bundle = build_context(spec, "core.calc")
+                print(bundle.splitlines()[0])
+                print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+            ```
+        """
+        unit = None
+        for key in spec.units:
+            if key == name or (name not in spec.units and any(k.endswith("." + name) for k in spec.units)):
+                matches = [k for k in spec.units if k == name or k.endswith("." + name)]
+                if len(matches) == 1:
+                    unit = spec.units[matches[0]]
+                    break
+        if unit is None:
+>           raise SpecError(f"Unit '{name}' not found or ambiguous", path=None, line=None)
+                  ^^^^^^^^^
+E           NameError: name 'SpecError' is not defined
+
+src/babregen/context.py:703: NameError
+=========================== short test summary info ============================
+FAILED tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+FAILED tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+FAILED tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+FAILED tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none
+FAILED tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+FAILED tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies
+FAILED tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned
+FAILED tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry
+FAILED tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place
+FAILED tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so
+FAILED tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle
+FAILED tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte
+FAILED tests/test_regen_eval_context.py::test_the_bundle_does_not_depend_on_place_or_unrelated_files
+FAILED tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order
+FAILED tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section
+FAILED tests/test_regen_eval_context.py::test_the_pace_line_names_the_policy_or_says_none_declared
+FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle
+FAILED tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle
+FAILED tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle
+21 failed, 1 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+    tests/test_regen_eval_context.py:594: AssertionError: assert 'class C:\n  ... z: int = ...' == 'class C:\n  ...: int = ...\n'
+      
+        class C:
+            p = q = ...
+      -     z: int = ...
+      ?                 -
+      +     z: int = ...
+FAILED tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_the_bundle_does_not_depend_on_place_or_unrelated_files
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_the_pace_line_names_the_policy_or_says_none_declared
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle
+    src/babregen/context.py:275: TypeError: unsupported operand type(s) for -: 'int' and 'list'
+FAILED tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle
+    src/babregen/context.py:703: NameError: name 'SpecError' is not defined
