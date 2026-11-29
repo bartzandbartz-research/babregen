@@ -284,7 +284,6 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         _table(
             "survivor",
             (
-                _t("key"),
                 _t("unit"),
                 _t("id"),
                 _t("module"),
@@ -294,7 +293,6 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _t("original", blank=True),
                 _t("mutated", blank=True),
                 _t("diff"),
-                _i("first_line"),
                 _t("excerpt"),
             ),
         ),
@@ -319,7 +317,6 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         _FORMAT,
         _t("salt", pattern=_SHA),
         _i("survivors"),
-        _i("drawn"),
         _table(
             "drawn_mutant",
             (
@@ -374,7 +371,6 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             (
                 *_UNIT_ID_VERDICT,
                 _t("reason"),
-                _t("from", vocab=("second", "third")),
                 _b("drawn"),
             ),
         ),

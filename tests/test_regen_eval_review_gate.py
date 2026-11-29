@@ -45,7 +45,10 @@ def test_start_writes_the_survivors_with_the_enclosing_definition_and_marked_lin
     assert [s["id"] for s in data["survivor"]] == ["M002", "M003", "M004"]
     assert data["report"][0]["path"] == REPORT
     first = data["survivor"][0]  # a + b in add(): the whole function, line 6 marked
-    assert (first["first_line"], first["key"]) == (4, f"{UNIT}:M002")
+    assert (
+        "key" not in first and "first_line" not in first
+    )  # both follow from other keys
+    assert (first["unit"], first["id"]) == (UNIT, "M002")
     lines = first["excerpt"].splitlines()
     assert lines[0].startswith("     4  def add(")
     assert [ln for ln in lines if ln.startswith(">")] == [
@@ -213,7 +216,8 @@ def test_seal_draws_the_count_of_the_rule_and_shows_second_only_for_the_drawn(
     seal = load(flow.dir / "seal.toml", "gate-seal")
     key = load(flow.sealed("key"), "gate-key")
     assert (seal["survivors"], seal["drawn"]) == (survivors, drawn_count(survivors))
-    assert key["drawn"] == len(key.get("drawn_mutant", ())) == drawn_count(survivors)
+    assert len(key.get("drawn_mutant", ())) == seal["drawn"] == drawn_count(survivors)
+    assert key["survivors"] == survivors and "drawn" not in key
     shown = {p["id"]: p for p in load(flow.sealed("shown"), "gate-shown")["proposal"]}
     drawn = {d["id"] for d in key.get("drawn_mutant", ())}
     for ident, row in shown.items():
@@ -583,18 +587,13 @@ def test_the_verdicts_are_the_third_rating_for_the_drawn_and_the_second_for_the_
     assert verdicts["rater"] == "fixture-rater"
     for ident, row in by_id.items():
         if ident in drawn:
-            assert (row["from"], row["drawn"], row["verdict"]) == (
-                "third",
-                True,
-                "equivalent",
-            )
+            assert (row["drawn"], row["verdict"]) == (True, "equivalent")
+            source = "third"
         else:
-            assert (row["from"], row["drawn"], row["verdict"]) == (
-                "second",
-                False,
-                "output",
-            )
-        assert row["reason"].startswith(f"RATING-{row['from']}-{ident}")
+            assert (row["drawn"], row["verdict"]) == (False, "output")
+            source = "second"
+        assert "from" not in row  # it is "third" exactly when drawn
+        assert row["reason"].startswith(f"RATING-{source}-{ident}")
     assert (
         "SECONDMARK" not in (flow.dir / "verdicts.toml").read_text()
     )  # no proposal is a verdict
@@ -616,7 +615,8 @@ def test_with_one_survivor_nothing_is_drawn_there_is_no_third_stage_and_the_seco
 ):
     flow = Flow(tmp_path, survivors=1)
     flow.sealed_session()
-    assert load(flow.sealed("key"), "gate-key")["drawn"] == 0
+    key = load(flow.sealed("key"), "gate-key")
+    assert key["survivors"] == 1 and "drawn_mutant" not in key and "drawn" not in key
     flow.stage("blind", {"M004": "gap"})
     flow.page("second")
     text = page_text(flow, "second")
@@ -628,11 +628,7 @@ def test_with_one_survivor_nothing_is_drawn_there_is_no_third_stage_and_the_seco
     )
     assert done.verdicts == {"equivalent": 1}
     (row,) = load(flow.dir / "verdicts.toml", "gate-verdicts")["verdict"]
-    assert (row["from"], row["drawn"], row["verdict"]) == (
-        "second",
-        False,
-        "equivalent",
-    )
+    assert (row["drawn"], row["verdict"]) == (False, "equivalent")
     with pytest.raises(
         ConfigurationError, match="every stage is taken in .*no third stage"
     ):

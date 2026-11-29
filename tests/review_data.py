@@ -161,7 +161,6 @@ DATA: dict[str, dict] = {
         ],
         "survivor": [
             {
-                "key": "mathregen.primes:M003",
                 "unit": "mathregen.primes",
                 "id": "M003",
                 "module": "src/mathregen/primes.py",
@@ -171,7 +170,6 @@ DATA: dict[str, dict] = {
                 "original": "return False",
                 "mutated": "return None",
                 "diff": "-x\n+y\n",
-                "first_line": 6,
                 "excerpt": "   6  def f():\n>  9      return None\n",
             }
         ],
@@ -205,7 +203,6 @@ DATA: dict[str, dict] = {
     "gate-key": {
         "salt": H["a"],
         "survivors": 3,
-        "drawn": 1,
         "drawn_mutant": [
             {
                 "unit": "mathregen.primes",
@@ -257,7 +254,6 @@ DATA: dict[str, dict] = {
                 "id": "M003",
                 "verdict": "output",
                 "reason": "fixture reason",
-                "from": "third",
                 "drawn": True,
             }
         ],

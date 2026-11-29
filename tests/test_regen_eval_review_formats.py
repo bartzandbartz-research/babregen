@@ -225,6 +225,25 @@ def test_the_gate_draws_nothing_for_one_survivor():
     assert [drawn_count(n) for n in (1, 2, 5, 10, 14, 15, 31)] == [0, 1, 1, 1, 1, 2, 3]
 
 
+def test_no_file_stores_a_value_that_it_holds_a_second_time():
+    def keys(kind, table=None):
+        fields = FIELDS[kind]
+        if table:
+            (fields,) = [f.items for f in fields if f.key == table]
+        return {f.key for f in fields}
+
+    assert not {"key", "first_line"} & keys("gate", "survivor")
+    assert "drawn" not in keys("gate-key")
+    assert "from" not in keys("gate-verdicts", "verdict")
+    # what stays summarises another file, and `check` compares it with its source
+    assert {"survivors", "drawn"} <= keys("gate-seal")
+    assert "survivors" in keys("gate-key") and "drawn" in keys(
+        "gate-verdicts", "verdict"
+    )
+    assert "has_report" in keys("coding", "run")
+    assert {"evaluations_failed", "evaluations_total"} <= keys("proposal")
+
+
 def test_the_drawn_rule_is_an_expression_of_integers_that_a_reader_computes_alike():
     from babregen.review.vocab import DRAWN_RULE
 

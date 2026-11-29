@@ -43,8 +43,13 @@ tree. There is no new regen/reviews/.
 fields) and holds one table of the fields of every file kind. Every file starts with
 `format = 1` and is written and read through that table: a reader refuses an unknown key, a
 wrong type, a value outside its vocabulary or another format number, and a writer writes
-the keys in the order of the table, so the bytes are stable. No file holds a value that can
-be computed from the file (revised, followed, seconds per step).
+the keys in the order of the table, so the bytes are stable. A reader also refuses a text of
+white space only and a time stamp that is no date of the calendar. No file holds a value that
+can be computed from the same file or from a rule alone (revised, followed, seconds per step,
+the key of a survivor, the first line of its excerpt, the stage of a verdict, the number of
+rows of the key). A value that sums up another file is kept only where check compares it with
+its source: survivors and drawn in seal.toml, survivors in key.toml, drawn in verdicts.toml,
+has_report in coding.toml, evaluations_failed and evaluations_total in a proposal.
 (4) Pages are offline, deterministic and make no choice for the rater. A page is one HTML
 file with its style and script inlined and the data as JSON in one block; it loads nothing
 from a network, names no absolute path of the root, pre-selects no answer, and contains no

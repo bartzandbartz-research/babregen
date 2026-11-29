@@ -248,7 +248,7 @@ class _Session:
 
     @property
     def names(self) -> list[str]:
-        return [str(s["key"]) for s in self.survivors]
+        return [_name(str(s["unit"]), str(s["id"])) for s in self.survivors]
 
     def path(self, *parts: str) -> Path:
         return self.dir.joinpath(*parts)
@@ -434,10 +434,9 @@ def start(
         alive = [m for m in report.get("mutant", ()) if not m["killed"]]  # type: ignore[attr-defined]
         source = _module_source(root, report) if alive else ""
         for mutant in alive:
-            first, text = excerpt(source, mutant["line"], mutant["end_line"])
+            _, text = excerpt(source, mutant["line"], mutant["end_line"])
             survivors.append(
                 {
-                    "key": _name(unit, mutant["id"]),
                     "unit": unit,
                     "id": mutant["id"],
                     "module": report["module"],
@@ -447,7 +446,6 @@ def start(
                     "original": mutant["original"],
                     "mutated": mutant["mutated"],
                     "diff": mutant["diff"],
-                    "first_line": first,
                     "excerpt": text,
                 }
             )
@@ -602,7 +600,6 @@ def seal(spec: RegenSpec, directory: Path | str) -> tuple[int, int]:
         {
             "salt": secrets.token_hex(32),
             "survivors": n,
-            "drawn": k,
             "drawn_mutant": key_rows,
         },
     )
@@ -673,7 +670,9 @@ def _stage_inputs(s: _Session, seal_data: dict[str, object], stage: str) -> _Sta
     if stage == "third":
         key = _sealed_file(s, seal_data, "key", "gate-key")
         out.key = {_name(d["unit"], d["id"]): d for d in key.get("drawn_mutant", ())}  # type: ignore[attr-defined]
-        out.items = [row for row in s.survivors if row["key"] in out.key]
+        out.items = [
+            row for row in s.survivors if _name(row["unit"], row["id"]) in out.key
+        ]
         for earlier in ("blind", "second"):
             rows = _rating(s, earlier)["rating"]
             out.ratings[earlier] = {_name(r["unit"], r["id"]): r for r in rows}  # type: ignore[attr-defined]
@@ -791,7 +790,7 @@ def _page_spec(
     n = len(stage.items)
     items = []
     for number, row in enumerate(stage.items, start=1):
-        key = str(row["key"])
+        key = _name(str(row["unit"]), str(row["id"]))
         body = _facts_html(row, facts[str(row["unit"])])
         consts: dict[str, str | int | bool] = {
             "unit": str(row["unit"]),
@@ -1185,7 +1184,6 @@ def _write_verdicts(s: _Session, seal_data: dict[str, object]) -> dict[str, int]
                 "id": mutant,
                 "verdict": row["verdict"],
                 "reason": row["reason"],
-                "from": source,
                 "drawn": key in drawn,
             }
         )
@@ -1431,8 +1429,11 @@ def _verdict_problems(
         rated = by[source].get(key)
         if rated is None:
             continue
-        if row["from"] != source or row["drawn"] != (key in third):
-            out.append(f"verdicts.toml: {key}: must come from the {source} rating")
+        if row["drawn"] != (key in third):
+            out.append(
+                f"verdicts.toml: {key}: drawn is {str(row['drawn']).lower()}, so it "
+                f"must come from the {source} rating"
+            )
         if row["verdict"] != rated["verdict"] or row["reason"] != rated["reason"]:
             out.append(f"verdicts.toml: {key}: is not the {source} rating")
     return out
@@ -1457,13 +1458,26 @@ def _plant_problems(
             "sealed/assignment.toml: it does not hold exactly one verdict for every survivor"
         )
     n = len(s.names)
-    if key["survivors"] != n or key["drawn"] != vocab.drawn_count(n):
-        out.append("sealed/key.toml: survivors or drawn is not what the rule gives")
-    key_rows = {_name(d["unit"], d["id"]): d for d in key.get("drawn_mutant", ())}  # type: ignore[attr-defined]
-    drawn.update(key_rows)
-    if len(key_rows) != key["drawn"] or not drawn <= set(s.names):
+    if key["survivors"] != n:
         out.append(
-            "sealed/key.toml: drawn_mutant does not hold the drawn count of survivors"
+            f"sealed/key.toml: survivors is {key['survivors']}, gate.toml holds {n}"
+        )
+    rows = list(key.get("drawn_mutant", ()))  # type: ignore[call-overload]
+    key_rows = {_name(d["unit"], d["id"]): d for d in rows}
+    drawn.update(key_rows)
+    if len(rows) != vocab.drawn_count(n):
+        out.append(
+            f"sealed/key.toml: drawn_mutant holds {len(rows)} mutants, the rule gives "
+            f"{vocab.drawn_count(n)}"
+        )
+    if len(rows) != seal_data["drawn"]:
+        out.append(
+            f"sealed/key.toml: drawn_mutant holds {len(rows)} mutants, seal.toml says "
+            f"{seal_data['drawn']}"
+        )
+    if len(key_rows) != len(rows) or not drawn <= set(s.names):
+        out.append(
+            "sealed/key.toml: drawn_mutant names a mutant twice or one that is no survivor"
         )
     shown_rows = {_name(p["unit"], p["id"]): p for p in shown["proposal"]}  # type: ignore[attr-defined]
     for name in s.names:

@@ -511,7 +511,6 @@ def page_sha256(spec: PageSpec) -> str:
                  Column("written_at", "meta", "exported_at")),
             columns=(Column("unit", "item"), Column("id", "item"),
                      Column("verdict", "state"), Column("reason", "state"),
-                     Column("from", "const", value="second"),
                      Column("drawn", "const", value=False)),
         )
         print(len(page_sha256(spec)))
@@ -556,7 +555,6 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
                  Column("written_at", "meta", "exported_at")),
             columns=(Column("unit", "item"), Column("id", "item"),
                      Column("verdict", "state"), Column("reason", "state"),
-                     Column("from", "const", value="second"),
                      Column("drawn", "const", value=False)),
         )
         page = build_page(spec)

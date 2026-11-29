@@ -117,8 +117,12 @@ fields of every file kind, generated from the table that the reader uses, are in
 formats of the two human steps](schema.qmd#sec-review-files).
 
 Every file starts with `format = 1`. A file never holds a value that can be computed from
-the file: whether an answer was revised, whether it followed the proposal and the seconds
-that a step took are computed by the commands and stored nowhere.
+the same file or from a rule alone: whether an answer was revised, whether it followed the
+proposal, the seconds that a step took, the key of a survivor and the stage that a verdict
+comes from are computed by the commands and stored nowhere. A value that sums up another
+file is kept only where `check` compares it with its source: the numbers of survivors and
+of drawn mutants in `seal.toml`, `drawn` in `verdicts.toml`, `has_report` in `coding.toml`
+and the counts of evaluations in a proposal.
 
 ## What the rater sees
 

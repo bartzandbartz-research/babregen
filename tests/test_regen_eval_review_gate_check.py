@@ -357,7 +357,6 @@ def forge(
             {
                 "salt": secrets.token_hex(32),
                 "survivors": 3,
-                "drawn": count,
                 "drawn_mutant": key_rows,
             },
         ),
@@ -423,7 +422,15 @@ def test_a_drawn_count_that_the_rule_does_not_give_is_named(tmp_path):
     forge(flow, drawn=["M002", "M003"])
     finish(flow)
     says(flow, "seal.toml: drawn is 2, the rule gives 1")
-    says(flow, "sealed/key.toml", "survivors or drawn is not what the rule gives")
+    says(flow, "sealed/key.toml", "drawn_mutant holds 2 mutants, the rule gives 1")
+
+
+def test_a_key_that_holds_other_rows_than_the_seal_says_is_named(done):
+    data = load(done.sealed("key"), "gate-key")
+    data["drawn_mutant"] = [*data["drawn_mutant"], *data["drawn_mutant"]]
+    done.sealed("key").write_text(dump("gate-key", data), encoding="utf-8")
+    says(done, "sealed/key.toml", "drawn_mutant holds 2 mutants, seal.toml says 1")
+    says(done, "sealed/key.toml", "drawn_mutant names a mutant twice")
 
 
 def test_a_second_proposal_that_does_not_argue_for_the_assignment_is_named(tmp_path):
@@ -489,7 +496,6 @@ def test_a_verdict_of_a_drawn_mutant_that_comes_from_the_second_rating_is_named(
                 reason=rows[drawn]["reason"],
                 drawn=False,
             )
-            row["from"] = "second"
 
     rewrite_verdicts(done, change)
     says(done, "verdicts.toml", drawn, "must come from the third rating")
@@ -501,7 +507,7 @@ def test_a_verdict_of_an_undrawn_mutant_that_comes_from_the_third_stage_is_named
 
     def change(row):
         if row["id"] == other:
-            row["from"] = "third"
+            row["drawn"] = True
 
     rewrite_verdicts(done, change)
     says(done, "verdicts.toml", other, "must come from the second rating")
@@ -547,7 +553,6 @@ def test_verdicts_that_exist_before_every_stage_is_taken_in_are_named(tmp_path):
                         "id": "M002",
                         "verdict": "gap",
                         "reason": "r",
-                        "from": "second",
                         "drawn": False,
                     }
                 ],
