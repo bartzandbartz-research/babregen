@@ -28,9 +28,10 @@ from coding_project import (
 from conftest import edit, git, write
 from review_data import T0, T2
 
+from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256
-from babregen.review import _briefs_coding, coding, dump, load, vocab
+from babregen.review import _briefs_coding, _engine, coding, dump, load, vocab
 
 pytestmark = pytest.mark.regen
 
@@ -668,6 +669,45 @@ def page_hash(project: Project) -> str:
 
 def intake(project: Project, path: Path):
     return coding.intake(project.root, project.coding, path)
+
+
+def test_another_version_checks_all_but_the_page_and_refuses_page_and_intake(
+    started, tmp_path, monkeypatch
+):
+    proposal = write_proposal(started)
+    file = downloaded(
+        started, tmp_path, answers(started, page_hash(started), sha256(proposal))
+    )
+    assert intake(started, file)[0] == []
+    # the wording of the page changed after the session was started: its hash is another
+    monkeypatch.setattr(coding, "page_sha256", lambda spec: "0" * 64)
+    assert any("page_sha256 is not that of the page" in p for p in problems_of(started))
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    notes: list[str] = []
+    assert coding.check(started.root, started.coding, notes=notes) == []
+    assert len(notes) == 1
+    assert f"started with babregen {__version__}" in notes[0]
+    assert "this is babregen 9.9.9" in notes[0]
+    assert f"check with babregen {__version__} for that" in notes[0]
+    # what does not depend on the rendering is still checked
+    (started.coding / "proposals" / f"{RUN_NAME}.toml").write_text(
+        proposal.read_text().replace("evaluations_total = ", "evaluations_total = 1")
+    )
+    assert problems_of(started)
+    with pytest.raises(ConfigurationError, match=f"use babregen {__version__}"):
+        coding.page(started.root, started.coding)
+    (started.coding / "answers.toml").unlink()
+    with pytest.raises(ConfigurationError, match=f"use babregen {__version__}"):
+        intake(started, file)
+    assert not (started.coding / "answers.toml").exists()
+
+
+def test_a_check_without_answers_has_no_note_for_another_version(started, monkeypatch):
+    write_proposal(started)
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    notes: list[str] = []
+    assert coding.check(started.root, started.coding, notes=notes) == []
+    assert notes == []
 
 
 def test_intake_copies_the_bytes_and_prints_the_derived_values(started, tmp_path):

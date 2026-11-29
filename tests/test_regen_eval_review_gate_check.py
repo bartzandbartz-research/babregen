@@ -18,7 +18,8 @@ import pytest
 from conftest import git
 from gate_project import DIR, REPORT, Flow, sha
 
-from babregen.review import dump, formats, gate, load
+from babregen import __version__
+from babregen.review import _engine, dump, formats, gate, load
 
 pytestmark = pytest.mark.regen
 
@@ -462,6 +463,59 @@ def test_a_time_that_is_no_date_of_the_calendar_in_an_archived_rating_is_a_probl
         path.read_text().replace("2026-13-45T25:61:61Z", "2026-02-31T00:00:00Z")
     )
     says(done, "rating-blind.toml", "exported_at", "not a date and time")
+
+
+# --- another version of babregen ---------------------------------------------------------
+
+
+def reworded(monkeypatch) -> None:
+    """The wording of every page changed after the session: another hash, another file."""
+    monkeypatch.setattr(gate, "page_sha256", lambda spec: "0" * 64)
+    monkeypatch.setattr(gate, "build_page", lambda spec, root=None: "<p>reworded</p>")
+
+
+def test_the_same_version_names_a_page_that_is_not_the_rebuild(done, monkeypatch):
+    reworded(monkeypatch)
+    says(done, "rating-blind.toml", "page_sha256 is not the hash of the page")
+    says(done, "gate-blind.html", "is not the page that the files give")
+
+
+def test_another_version_checks_all_but_the_pages_and_names_the_version_for_those(
+    done, monkeypatch
+):
+    reworded(monkeypatch)
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    result = gate.check(done.spec, done.dir)
+    assert result.problems == [] and result.reached == "complete"
+    (note,) = result.notes
+    assert f"started with babregen {__version__}" in note
+    assert "this is babregen 9.9.9" in note
+    assert f"check with babregen {__version__} for that" in note
+
+
+def test_another_version_still_checks_hashes_chain_rules_and_commits(done, monkeypatch):
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    text = done.sealed("first").read_text(encoding="utf-8")
+    done.sealed("first").write_text(text + "# x\n", encoding="utf-8")
+    says(done, "sealed/first.toml", "changed since the seal")
+    path = done.dir / "rating-second.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            sha(done.dir / "rating-blind.toml"), "0" * 64
+        )
+    )
+    says(done, "rating-second.toml", "previous_sha256")
+    rewrite_verdicts(done, lambda row: row.update(drawn=not row["drawn"]))
+    says(done, "verdicts.toml", "must come from the")
+
+
+def test_another_version_has_nothing_to_note_before_a_rating_exists(
+    tmp_path, monkeypatch
+):
+    flow = Flow(tmp_path)
+    flow.sealed_session()
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    assert gate.check(flow.spec, flow.dir) == gate.Checked([], [], "sealed")
 
 
 # --- tampering with the verdicts -----------------------------------------------------------

@@ -121,7 +121,16 @@ these steps is reported with these limits.
 (10) Archiving and files. The generated pages are committed to the archive, because they are
 deterministic and check rebuilds and compares them (Q9). The briefs are files that start
 writes, so that the archive keeps the exact text the agents got (Q11). A project that wants
-to code a run archives it under regen/runs/ first (babregen score FILE --out DIR).
+to code a run archives it under regen/runs/ first (babregen score FILE --out DIR). A page is
+verifiable with the babregen version that built it, because page_sha256 covers the wording
+and the markup of the page, so a later change of a sentence or of the style gives another
+hash and another file. gate.toml and coding.toml record babregen_version. When the running
+version differs, check still verifies everything that does not depend on the rendering (the
+hashes of the sealed files, the chain of previous_sha256, the order of the commits, the rules,
+the vocabularies and the order of the times) and prints a note that names the version needed
+for the page comparison, instead of failing on page_sha256 and on the page file; the exit
+code is decided by the remaining checks. page and intake refuse with exit 2 and name the
+version: a page is built and taken in by the version that built it.
 (11) The file of babregen mutate --out is part of the contract as format 1: it starts with
 format, then unit, module and module_sha256, and each mutant has end_line and diff besides
 the keys that exist. The keys that exist keep their meaning. The failing-evaluations block of

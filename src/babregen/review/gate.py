@@ -43,7 +43,6 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
 
-from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
 from babregen.review import _engine, _git, formats, vocab
@@ -460,7 +459,7 @@ def start(
         path / "gate.toml",
         "gate",
         {
-            "babregen_version": __version__,
+            "babregen_version": _engine.running_version(),
             "created": utc_now(),
             "vocabulary": vocab.GATE_VOCABULARY,
             "drawn_rule": vocab.DRAWN_RULE,
@@ -944,6 +943,7 @@ def page(spec: RegenSpec, directory: Path | str) -> Paged:
         ```
     """
     s = _session(spec, directory)
+    _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
     seal_path = s.path("seal.toml")
     if not seal_path.is_file():
         raise ConfigurationError(f"{s.dir}: not sealed (run assign and seal first)")
@@ -1121,6 +1121,7 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
         ```
     """
     s = _session(spec, directory)
+    _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
     seal_path = s.path("seal.toml")
     if not seal_path.is_file():
         raise ConfigurationError(f"{s.dir}: not sealed (run assign and seal first)")
@@ -1224,7 +1225,9 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
     is checked (the assignment differs from the first proposal, the shown proposal is the
     second for a drawn mutant and the first for the others, the drawn count follows
     `vocab.drawn_count`) and the verdicts (the second rating if not drawn, the third if
-    drawn).
+    drawn). A page is verifiable with the babregen that built it: if the running version is
+    not the ``babregen_version`` of ``gate.toml``, the page hashes and the page files are
+    not compared, the other checks run, and a note names the version needed.
 
     Returns:
         Checked: What fails, what could not be verified here, and the stage reached.
@@ -1339,6 +1342,8 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
                     f"{after}: its commit does not descend from the commit of {before}"
                 )
     # ratings, the chain, the pages, the times
+    other = _engine.other_version(str(s.gate["babregen_version"]))
+    noted = False
     ratings: dict[str, dict[str, object]] = {}
     for index, st in enumerate(stages):
         path = s.path(f"rating-{st}.toml")
@@ -1358,7 +1363,12 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
         except ConfigurationError as exc:
             problems.append(str(exc))
             continue
-        if opened or st == "blind":
+        if other:
+            want.shown = want.honest = None
+            if not noted:
+                notes.append(other)
+                noted = True
+        elif opened or st == "blind":
             try:
                 variants = _rebuilds(s, seal_path, st)
             except (Failed, ConfigurationError) as exc:

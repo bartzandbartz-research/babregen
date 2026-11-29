@@ -226,6 +226,24 @@ show a plausible order and nothing more.
 
 One rater serves each review directory. If two people rate, use two directories.
 
+## Which version of babregen verifies an archive
+
+A page holds its wording, its vocabulary tables and its markup, and `page_sha256` is the
+hash of all of it. A later release that rewords a sentence or changes the style therefore
+gives another hash and another file for the same inputs. So a page is verifiable with the
+babregen that built it, and every session records that version as `babregen_version` in
+`gate.toml` or `coding.toml`.
+
+With another version, `gate check` and `coding check` still verify everything that does not
+depend on how a page is rendered: the hashes of the sealed files, the chain of
+`previous_sha256`, the order of the commits, the rules of the plant and of the verdicts, the
+vocabularies, the order of the times, every quote and every number. They do not compare
+`page_sha256` with a rebuild and do not compare the page files. They print one note that
+names the version needed for that, `note: the session was started with babregen 0.2.0, this
+is babregen 0.3.0: ... check with babregen 0.2.0 for that`, and the exit code is decided by
+the checks that remain. `page` and `intake` refuse under another version, with exit 2 and the
+version to use: a page is built and taken in by the version that built it.
+
 ## Exit codes
 
 Every subcommand uses the same codes. Exit 0 is success. Exit 1 means that content which was

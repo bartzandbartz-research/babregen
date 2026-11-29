@@ -30,7 +30,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 
-from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
 from babregen.review import _engine, _git, formats, vocab
@@ -134,6 +133,7 @@ class _Coding:
     path: Path
     rel: str
     manifest_text: str
+    version: str
     entries: tuple[_Entry, ...]
 
     def rel_of(self, *parts: str) -> str:
@@ -230,7 +230,7 @@ def start(
     manifest = formats.dump(
         "coding",
         {
-            "babregen_version": __version__,
+            "babregen_version": _engine.running_version(),
             "created": utc_now(),
             "vocabulary": vocab.CODING_VOCABULARY,
             "run": tables,
@@ -264,7 +264,12 @@ def _open(root: Path, directory: Path | str) -> _Coding:
             raise ConfigurationError(f"{rel}: the run {table['path']} has no run.toml")
         entries.append(_Entry(table, read_run(run_path), index))
     return _Coding(
-        root.resolve(), path, rel, manifest.read_text(encoding="utf-8"), tuple(entries)
+        root.resolve(),
+        path,
+        rel,
+        manifest.read_text(encoding="utf-8"),
+        str(data["babregen_version"]),
+        tuple(entries),
     )
 
 
@@ -923,7 +928,7 @@ def _answer_problems(
     path: Path,
     rel: str,
     found: dict[str, Evidence],
-    digest: str,
+    digest: str | None,
 ) -> list[Problem]:
     """Validate an answers file (a downloaded file or ``answers.toml``) against the inputs."""
     problems: list[Problem] = []
@@ -935,7 +940,7 @@ def _answer_problems(
     def bad(line: int, message: str) -> None:
         problems.append(Problem(rel, line, message))
 
-    if data["page_sha256"] != digest:
+    if digest is not None and data["page_sha256"] != digest:
         bad(
             lines.key("page_sha256"),
             "page_sha256 is not that of the page rebuilt from the inputs; the page, a "
@@ -1087,13 +1092,24 @@ def summary_table(data: dict[str, object], found: dict[str, Evidence]) -> str:
 # --- the commands ----------------------------------------------------------------
 
 
-def check(root: Path, directory: Path | str, run: str | None = None) -> list[Problem]:
+def check(
+    root: Path,
+    directory: Path | str,
+    run: str | None = None,
+    *,
+    notes: list[str] | None = None,
+) -> list[Problem]:
     """Check the proposals, the checks of second agents and, if present, ``answers.toml``.
 
     Args:
         root: The project root.
         directory: The review directory.
         run: Only this run's proposal; ``answers.toml`` is then not checked.
+        notes: A list that `check` appends to: what it could not verify here. If the
+            running babregen is not the one that started the session, ``page_sha256`` of
+            ``answers.toml`` is not compared with a rebuild of the page (a page is
+            verifiable with the version that built it), and a note names that version;
+            everything that does not depend on the rendering is still checked.
 
     Returns:
         list[Problem]: What fails; empty if everything holds.
@@ -1129,8 +1145,16 @@ def check(root: Path, directory: Path | str, run: str | None = None) -> list[Pro
     if run is not None and run not in {e.name for e in ctx.entries}:
         names = ", ".join(e.name for e in ctx.entries)
         raise ConfigurationError(f"{ctx.rel}: no run named {run}; the runs are {names}")
-    spec, problems, found = _build(ctx, run)
     answers = ctx.path / ANSWERS
+    if _engine.other_version(ctx.version):
+        # the page is not rebuilt: its hash is the one of the version that built it
+        found, problems = _evidence(ctx, _Reader(ctx.root), run)
+        if not problems and run is None and answers.is_file():
+            problems += _answer_problems(ctx, answers, ctx.rel_of(ANSWERS), found, None)
+            if notes is not None:
+                notes.append(_engine.other_version(ctx.version))
+        return problems
+    spec, problems, found = _build(ctx, run)
     if spec is not None and answers.is_file():
         problems += _answer_problems(
             ctx, answers, ctx.rel_of(ANSWERS), found, page_sha256(spec)
@@ -1179,6 +1203,7 @@ def page(root: Path, directory: Path | str) -> tuple[Path | None, list[Problem]]
         ```
     """
     ctx = _open(root, directory)
+    _engine.require_version(ctx.version, ctx.rel_of(MANIFEST))
     spec, problems, _ = _build(ctx)
     if spec is None:
         return None, problems
@@ -1217,6 +1242,7 @@ def intake(
         ```
     """
     ctx = _open(root, directory)
+    _engine.require_version(ctx.version, ctx.rel_of(MANIFEST))
     target = ctx.path / ANSWERS
     if target.exists():
         raise ConfigurationError(

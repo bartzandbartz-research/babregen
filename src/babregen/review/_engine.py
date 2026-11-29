@@ -16,6 +16,7 @@ import hashlib
 import html
 from pathlib import Path
 
+from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.review import formats
 
@@ -24,7 +25,10 @@ __all__ = [
     "below_runs",
     "esc",
     "load",
+    "other_version",
+    "require_version",
     "review_dir",
+    "running_version",
     "sha256_bytes",
     "split_lines",
 ]
@@ -32,6 +36,41 @@ __all__ = [
 
 class Invalid(Exception):
     """A review file that is there fails its format: the exit code of the command is 1."""
+
+
+def running_version() -> str:
+    """The version of babregen that runs, as a session records it in its manifest."""
+    return __version__
+
+
+def other_version(recorded: str) -> str:
+    """The note for a check that cannot compare pages, or ``""`` if the versions agree.
+
+    A page is verifiable with the babregen that built it: its hash covers the wording and
+    the markup of that version. A check with another version verifies everything that does
+    not depend on how a page is rendered, and names the version that the rest needs.
+    """
+    if recorded == running_version():
+        return ""
+    return (
+        f"the session was started with babregen {recorded}, this is babregen "
+        f"{running_version()}: the page hashes and the page files are not compared; "
+        f"check with babregen {recorded} for that"
+    )
+
+
+def require_version(recorded: str, where: str) -> None:
+    """Refuse a step that builds or takes in a page under another version than the session's.
+
+    Raises:
+        ConfigurationError: If `recorded` is not the running version.
+    """
+    if recorded != running_version():
+        raise ConfigurationError(
+            f"{where}: the session was started with babregen {recorded}, this is babregen "
+            f"{running_version()}; a page is built and taken in by the version that built "
+            f"it: use babregen {recorded}"
+        )
 
 
 def esc(text: object) -> str:

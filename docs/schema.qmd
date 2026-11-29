@@ -628,6 +628,12 @@ CHANGELOG entry and a new minor version:
 * that `babregen explain` has an explanation for every check ID and `babregen example` an
   example record for each of the three record kinds.
 
+* that a page is verifiable with the babregen that built it: `page_sha256` covers the wording
+  and the markup of the page. `gate.toml` and `coding.toml` record `babregen_version`; with
+  another version `check` verifies everything that does not depend on the rendering and
+  prints a note that names the version needed for the page comparison, and `page` and
+  `intake` refuse (exit 2).
+
 Not part of the contract: message texts, the texts of `explain` and `example`, line
 numbers and the look of the pages of the two human steps (their markup, style and script).
 A new key needs a release of its own, because the schema is strict.

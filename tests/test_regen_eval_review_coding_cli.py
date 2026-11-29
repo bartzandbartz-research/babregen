@@ -23,10 +23,11 @@ from coding_project import (
     write_proposal,
 )
 
+from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.commands import coding as command
 from babregen.judge import sha256
-from babregen.review import dump
+from babregen.review import _engine, dump
 from babregen.spec import load_spec
 
 pytestmark = pytest.mark.regen
@@ -152,6 +153,29 @@ def test_intake_copies_prints_the_summary_and_refuses_a_second_time(
     code, out, err = run(project, capsys, "intake", str(project.coding), str(file))
     assert (code, out) == (2, "") and "an intake is taken once" in err
     assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
+
+
+def test_check_prints_the_note_of_another_version_and_the_commands_refuse_it(
+    project, capsys, tmp_path, monkeypatch
+):
+    started(project, capsys)
+    digest = sha256(write_proposal(project))
+    run(project, capsys, "page", str(project.coding))
+    page = (project.coding / "coding.html").read_text()
+    page_hash = re.search(r'name="page-sha256" content="([0-9a-f]{64})"', page).group(1)
+    file = tmp_path / "coding-download.toml"
+    file.write_text(dump("coding-answers", answers(project, page_hash, digest)))
+    assert run(project, capsys, "intake", str(project.coding), str(file))[0] == 0
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    code, out, _ = run(project, capsys, "check", str(project.coding))
+    assert code == 0
+    first, last = out.splitlines()
+    assert first.startswith(
+        f"note: the session was started with babregen {__version__}"
+    )
+    assert last == "ok"
+    assert run(project, capsys, "page", str(project.coding))[0] == 2
+    assert run(project, capsys, "intake", str(project.coding), str(file))[0] == 2
 
 
 def test_intake_exits_1_for_invalid_answers_and_2_for_a_missing_file(

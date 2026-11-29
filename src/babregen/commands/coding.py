@@ -36,7 +36,10 @@ def _start(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 
 def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
-    problems = coding.check(spec.root, args.dir, args.run)
+    notes: list[str] = []
+    problems = coding.check(spec.root, args.dir, args.run, notes=notes)
+    for note in notes:
+        print(f"note: {note}")
     if not problems:
         print("ok")
     return _report(problems)

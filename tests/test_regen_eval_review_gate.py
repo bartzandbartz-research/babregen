@@ -17,9 +17,10 @@ from conftest import git
 from gate_project import DIR, MODULE, REPORT, UNIT, Flow, page_facts, sha
 from test_regen_eval_review_page import needs_node, run_node
 
+from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import utc_now
-from babregen.review import dump, gate, load
+from babregen.review import _engine, dump, gate, load
 from babregen.review.vocab import drawn_count
 
 pytestmark = pytest.mark.regen
@@ -574,6 +575,24 @@ def test_a_reason_of_white_space_only_is_refused_at_intake(flow):
     file.write_text(text, encoding="utf-8")
     with pytest.raises(gate.Failed, match="reason: must not be only white space"):
         gate.intake(flow.spec, flow.dir, file)
+
+
+def test_a_page_is_built_and_taken_in_by_the_version_that_started_the_session(
+    flow, monkeypatch
+):
+    flow.sealed_session()
+    flow.page("blind")
+    file = flow.export("blind")
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    with pytest.raises(
+        ConfigurationError, match=f"started with babregen {__version__}"
+    ):
+        gate.intake(flow.spec, flow.dir, file)
+    assert not (flow.dir / "rating-blind.toml").exists()
+    (flow.dir / "gate-blind.html").unlink()
+    with pytest.raises(ConfigurationError, match=f"use babregen {__version__}"):
+        gate.page(flow.spec, flow.dir)
+    assert not (flow.dir / "gate-blind.html").exists()
 
 
 # --- the verdicts -----------------------------------------------------------------------
