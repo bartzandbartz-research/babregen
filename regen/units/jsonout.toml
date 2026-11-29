@@ -24,8 +24,11 @@ of the text output; each has `path`, `line`, `level`, `id`, `message` and `sugge
 this order, with `line` and `suggestion` None where the finding has none. The message is
 the message of the finding without the suggestion."""
 reason = """
-Tools read the document instead of scraping the text. The order, the names and the null
-values are what they depend on, so they are fixed and carry a format number."""
+Tools read the document instead of scraping the text. A reader that parses it and reads
+keys by name does not depend on the order; the printed text does, because it is shown,
+archived and compared as text. The names, the order, the null values and the meaning are
+therefore fixed, and a change of any of them needs a new format number
+(jsonout-provenance)."""
 evaluations = [
     "test_the_document_of_a_clean_repository_has_the_three_keys_in_order",
     "test_the_summary_counts_are_those_of_the_summary_line",
@@ -42,14 +45,15 @@ id = "JSN-2"
 scope = "error_document"
 invariant = """
 The document of a failed load is a dict with the keys `format` (the integer 1) and `error`,
-which has `path`, `line`, `message` and `suggestion`. The path is relative to the root when
-it lies below it, else as given, and None for an error that has no file; the line and the
+which has `path`, `line`, `message` and `suggestion`, in this order. The path is relative to
+the root when it lies below it, is given unchanged when it lies outside it, and is None for an error that has no file; the line and the
 suggestion are None where there are none; the message is the `detail` of a SpecError (the
 text without path, line and suggestion, for a syntax error and a non-UTF-8 file too) and
 the text of any other error."""
 reason = """
 A tool that asked for JSON must get JSON also when the records do not load, and the same
-error that the text format prints on stderr must be there in parts."""
+error that the text format prints on stderr must be there in parts, in the order that the
+printed document fixes."""
 evaluations = [
     "test_the_error_document_has_the_path_line_message_and_suggestion",
     "test_an_error_without_a_file_has_a_null_path",

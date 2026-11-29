@@ -133,6 +133,8 @@ def test_errors_and_warnings_are_counted_apart(root: Path):
 
 
 def test_the_whole_document_of_a_broken_repository_is_pinned(root: Path):
+    """The expected text holds the messages of `checks`, so a change of one of them
+    changes this pin as well; the pin is of the printed document of that repository."""
     spec, findings = more_errors_than_warnings(root)
     document = check_document(spec, findings)
     assert json.dumps(document, indent=2) == DOCUMENT_OF_THE_BROKEN_REPOSITORY
