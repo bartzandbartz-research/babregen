@@ -84,6 +84,13 @@ and prints one line per finding, `{path}:{line}: {level} {id} {message}`, and a 
 `--strict` also fails on warnings. `--format json` prints one document instead (see [JSON
 output](schema.qmd#sec-json)). The IDs are explained by [`explain`](#explain).
 
+A strict check and an archive of runs in the working tree do not go together. Once a run
+is archived under `regen/runs/`, every edit of the module gives `PROV09` and every edit of
+a record gives `PROV08`, both warnings, so that `check --strict` exits 1, and nothing
+acknowledges an old run: the only clean way is a new scored run after each edit. Keep the
+archives on an archive branch (as babregen keeps those of its studies on `archive/v1`),
+and run the strict check, where one is a guard, on a tree that has none.
+
 ```{python}
 babregen("check")
 babregen("check", "--format", "json", head=9)
