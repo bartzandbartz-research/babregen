@@ -33,6 +33,12 @@ then works in the same subfolder of the worktree, and only the project's own fol
 for "the working tree is dirty". Without a repository or without a commit the command
 stops with exit code 2 and says so.
 
+Only `local` refuses a dirty working tree. `score` makes no such check: it judges the base
+commit in a scratch worktree and reads the candidate from the file you name, which is
+normally an untracked file of the project. What it judges is the commit and that file, not
+your uncommitted edits to the records or to other modules; commit them first if the verdict
+is to count them.
+
 The candidate is copied into a scratch git worktree of a base commit in which the
 original was deleted. The worktree lies outside the repository, so the working tree is
 never written, and it is removed afterwards, also after an error. The unit's evaluations
@@ -379,7 +385,7 @@ archive was changed.
 
 0 if the candidate is accepted by `accept/1`, 1 if not; 2 for a spec, unit, option or
 missing-tool error (no `git` or `lsof`, a non-local endpoint, an `--allow` file outside
-the repository, a time limit that is not positive and finite, a dirty working tree, an
+the repository, a time limit that is not positive and finite, a dirty working tree (`local` only), an
 existing run directory, an unknown or superseded `--protocol`, an unlisted model, a scoring
 environment that cannot be probed or fails the original module)
 and for an aborted run of `local` (see the classes above).
