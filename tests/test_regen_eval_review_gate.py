@@ -63,12 +63,12 @@ def test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_st
         "X = 1\n\nclass K:\n    A = 2\n\n    def f(self):\n        return 1\n\n"
         "    def g(self):\n        return 2\n\nY = 3\n"
     )
-    assert gate._excerpt(source, 7, 7)[0] == 6
-    assert gate._excerpt(source, 10, 10)[0] == 9
-    first, text = gate._excerpt(source, 12, 12)  # module level: a window
+    assert gate.excerpt(source, 7, 7)[0] == 6
+    assert gate.excerpt(source, 10, 10)[0] == 9
+    first, text = gate.excerpt(source, 12, 12)  # module level: a window
     assert first == 4 and text.splitlines()[-1].startswith(">   12  Y = 3")
     assert (
-        gate._excerpt(source, 4, 4)[0] == 1
+        gate.excerpt(source, 4, 4)[0] == 1
     )  # class attribute: a window, not the class
 
 

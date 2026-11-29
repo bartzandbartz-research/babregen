@@ -18,7 +18,7 @@ import pytest
 from conftest import git
 from gate_project import DIR, REPORT, Flow, sha
 
-from babregen.review import dump, gate, load
+from babregen.review import dump, formats, gate, load
 
 pytestmark = pytest.mark.regen
 
@@ -56,13 +56,13 @@ def test_check_follows_the_session_stage_by_stage_and_never_reads_sealed_before_
     tmp_path, monkeypatch
 ):
     opened = []
-    real = gate.formats.load
+    real = formats.load
 
     def spy(path, kind):
         opened.append(Path(path))
         return real(path, kind)
 
-    monkeypatch.setattr(gate.formats, "load", spy)
+    monkeypatch.setattr(formats, "load", spy)
     flow = Flow(tmp_path)
     reached = []
 

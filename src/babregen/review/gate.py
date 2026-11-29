@@ -72,6 +72,7 @@ __all__ = [
     "Started",
     "assign",
     "check",
+    "excerpt",
     "intake",
     "page",
     "seal",
@@ -366,12 +367,27 @@ def _definition(body: Sequence[ast.stmt], line: int) -> tuple[int, int] | None:
     return None
 
 
-def _excerpt(source: str, line: int, end_line: int) -> tuple[int, str]:
+def excerpt(source: str, line: int, end_line: int) -> tuple[int, str]:
     """The definition that holds the changed lines, numbered, the changed lines marked ``>``.
+
+    Args:
+        source: The text of the module.
+        line: The first changed line, from 1.
+        end_line: The last changed line.
 
     Returns:
         tuple[int, str]: The first line shown and the text. Without an enclosing
-        definition (a module-level statement) a window of a few lines around the change.
+            definition (a module-level statement) a window of a few lines around the change.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import excerpt
+
+        source = "X = 1\\n\\ndef f():\\n    return 1\\n"
+        first, text = excerpt(source, 4, 4)
+        print(first)
+        print(text)
+        ```
     """
     lines = source.splitlines()
     span = _definition(ast.parse(source).body, line)
@@ -443,7 +459,7 @@ def start(
         alive = [m for m in report.get("mutant", ()) if not m["killed"]]  # type: ignore[attr-defined]
         source = _module_source(root, report) if alive else ""
         for mutant in alive:
-            first, text = _excerpt(source, mutant["line"], mutant["end_line"])
+            first, text = excerpt(source, mutant["line"], mutant["end_line"])
             survivors.append(
                 {
                     "key": _name(unit, mutant["id"]),

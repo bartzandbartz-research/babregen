@@ -61,6 +61,8 @@ from babregen.review.runs import (
 )
 
 __all__ = [
+    "ANSWERS",
+    "Evidence",
     "Problem",
     "check",
     "intake",
@@ -71,6 +73,7 @@ __all__ = [
 
 MANIFEST = "coding.toml"
 ANSWERS = "answers.toml"
+"""The name of the answers file that `intake` writes into the review directory."""
 PAGE = "coding.html"
 PROPOSALS = "proposals"
 SKEW = timedelta(seconds=120)
@@ -414,8 +417,21 @@ def _quote_problem(reader: _Reader, run: Run, quote: dict[str, object]) -> str:
 
 
 @dataclass(frozen=True)
-class _Evidence:
-    """A proposal of a run that passed, its hash and the check of a second agent."""
+class Evidence:
+    """A proposal of a run that passed, its hash and the check of a second agent.
+
+    Attributes:
+        proposal (dict[str, object] | None): The proposal as loaded, or None.
+        proposal_sha256 (str): The hash of the proposal file, or the empty string.
+        second (dict[str, object] | None): The check of a second agent, or None.
+
+    Examples:
+        ```{python}
+        from babregen.review.coding import Evidence
+
+        print(Evidence().proposal, Evidence().proposal_sha256 == "")
+        ```
+    """
 
     proposal: dict[str, object] | None = None
     proposal_sha256: str = ""
@@ -565,10 +581,10 @@ def _second_problems(
 
 def _evidence(
     ctx: _Coding, reader: _Reader, only: str | None
-) -> tuple[dict[str, _Evidence], list[Problem]]:
+) -> tuple[dict[str, Evidence], list[Problem]]:
     """Check the manifest against the run directories and every proposal and second check."""
     problems: list[Problem] = []
-    found: dict[str, _Evidence] = {}
+    found: dict[str, Evidence] = {}
     manifest = _Lines(ctx.manifest_text)
     names = {entry.name for entry in ctx.entries}
     folder = ctx.path / PROPOSALS
@@ -617,7 +633,7 @@ def _evidence(
             if second is not None:
                 problems += _second_problems(entry, second, data, digest, second_rel)
         if len(problems) == before:
-            found[entry.name] = _Evidence(data, digest, second)
+            found[entry.name] = Evidence(data, digest, second)
     return found, problems
 
 
@@ -765,7 +781,7 @@ def _quote_html(quote: dict[str, object]) -> str:
     return f'<p class="small"><strong>{_e(label)}</strong></p><pre>{_e(quote["text"])}</pre>'
 
 
-def _after(entry: _Entry, evidence: _Evidence) -> str:
+def _after(entry: _Entry, evidence: Evidence) -> str:
     """The block revealed after the own answer: the proposal and the second agent."""
     data = evidence.proposal
     assert data is not None
@@ -853,11 +869,11 @@ def _intro() -> str:
     )
 
 
-def _spec(ctx: _Coding, reader: _Reader, found: dict[str, _Evidence]) -> PageSpec:
+def _spec(ctx: _Coding, reader: _Reader, found: dict[str, Evidence]) -> PageSpec:
     items = []
     count = len(ctx.entries)
     for number, entry in enumerate(ctx.entries, 1):
-        evidence = found.get(entry.name, _Evidence())
+        evidence = found.get(entry.name, Evidence())
         summary, facts = _facts(entry, reader)
         items.append(
             Item(
@@ -934,7 +950,7 @@ def _spec(ctx: _Coding, reader: _Reader, found: dict[str, _Evidence]) -> PageSpe
 
 def _build(
     ctx: _Coding, only: str | None = None
-) -> tuple[PageSpec | None, list[Problem], dict[str, _Evidence]]:
+) -> tuple[PageSpec | None, list[Problem], dict[str, Evidence]]:
     reader = _Reader(ctx.root)
     found, problems = _evidence(ctx, reader, only)
     if problems or only is not None:
@@ -956,7 +972,7 @@ def _answer_problems(
     ctx: _Coding,
     path: Path,
     rel: str,
-    found: dict[str, _Evidence],
+    found: dict[str, Evidence],
     digest: str,
 ) -> list[Problem]:
     """Validate an answers file (a downloaded file or ``answers.toml``) against the inputs."""
@@ -990,7 +1006,7 @@ def _answer_problems(
         bad(lines.key("exported_at"), "exported_at is not a time in the past")
     for entry, row in zip(ctx.entries, rows, strict=True):
         at, name = lines.table("run", entry.index), entry.name
-        evidence = found.get(name, _Evidence())
+        evidence = found.get(name, Evidence())
 
         def wrong(key: str, message: str, at: int = at, name: str = name) -> None:
             bad(lines.key(key, at), f"{name}: {message}")
@@ -1058,7 +1074,7 @@ def _seconds(start: str, end: str) -> str:
     )
 
 
-def summary_table(data: dict[str, object], found: dict[str, _Evidence]) -> str:
+def summary_table(data: dict[str, object], found: dict[str, Evidence]) -> str:
     """The table printed after an intake: answers and the values derived from them.
 
     The derived values are computed here and stored nowhere: ``revised`` (the final
@@ -1068,7 +1084,7 @@ def summary_table(data: dict[str, object], found: dict[str, _Evidence]) -> str:
 
     Args:
         data: The parsed answers file.
-        found: The checked proposals by run name (an internal mapping).
+        found: The checked proposals by run name.
 
     Returns:
         str: The table as text, one row per run.
@@ -1093,7 +1109,7 @@ def summary_table(data: dict[str, object], found: dict[str, _Evidence]) -> str:
     )
     rows = [header]
     for row in data["run"]:  # type: ignore[attr-defined]
-        proposal = found.get(row["name"], _Evidence()).proposal
+        proposal = found.get(row["name"], Evidence()).proposal
         has = proposal is not None and bool(row["final_category"])
         theirs = str(proposal["category"]) if proposal else "-"
         rows.append(

@@ -696,7 +696,7 @@ def test_the_derived_values_are_computed_and_never_stored(started, tmp_path):
         assert word not in text
     table = coding.summary_table(
         tomllib.loads(text),
-        {RUN_NAME: coding._Evidence(valid_proposal(started), sha256(proposal))},
+        {RUN_NAME: coding.Evidence(valid_proposal(started), sha256(proposal))},
     )
     assert columns(table.splitlines()[1]) == [
         RUN_NAME,
