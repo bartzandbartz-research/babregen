@@ -1,0 +1,5 @@
+tools: exit 0 planted = 10 killed = 10
+jsonout: exit 0 planted = 6 killed = 6
+reports: exit 0 planted = 27 killed = 27
+measures: exit 0 planted = 34 killed = 34
+context: exit 1 planted = 152 killed = 150

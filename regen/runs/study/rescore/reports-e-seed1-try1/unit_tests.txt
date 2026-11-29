@@ -1,0 +1,87 @@
+FFF......                                                                [100%]
+=================================== FAILURES ===================================
+_________ test_golden_measures_and_deletion_report_on_the_clean_sample _________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_measures_and_delet0/repo')
+
+    def test_golden_measures_and_deletion_report_on_the_clean_sample(repo):
+        spec = load_spec(repo)
+        assert measures_table(spec) + "\n" == golden("clean-measures.txt")
+>       assert deletion_test(spec, "core.calc").markdown + "\n" == golden(
+            "clean-deletion-test.txt"
+        )
+E       AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+E         
+E         Skipping 306 identical leading characters in diff, use -v to show
+E         -  | test | yes | evaluation |
+E         ?           ^^^
+E         +  | test | no | evaluation |
+E         ?           ^^
+E           ...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_reports.py:24: AssertionError
+___________________ test_golden_reports_on_the_broken_sample ___________________
+
+broken_repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_reports_on_the_bro0/repo')
+
+    def test_golden_reports_on_the_broken_sample(broken_repo):
+        spec = load_spec(broken_repo)
+        assert measures_table(spec) + "\n" == golden("broken-measures.txt")
+>       assert deletion_test(spec, "core.calc").markdown + "\n" == golden(
+            "broken-deletion-test.txt"
+        )
+E       AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+E         
+E         Skipping 226 identical leading characters in diff, use -v to show
+E         -  | code | NO |  |
+E         ?           ^^
+E         +  | code | no |  |
+E         ?           ^^
+E           | `src/samplepkg/app/main.py` | code | yes | sums values with add |...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_reports.py:32: AssertionError
+__________________ test_deletion_report_verdict_follows_gaps ___________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_deletion_report_verdict_f0/repo')
+
+    def test_deletion_report_verdict_follows_gaps(repo):
+        assert (
+            "Verdict: regenerable" in deletion_test(load_spec(repo), "core.calc").markdown
+        )
+        write(repo, "scripts/use_it.py", "from samplepkg.core.calc import add\n")
+        report = deletion_test(load_spec(repo), "core.calc").markdown
+        assert "NOT regenerable" in report
+>       assert "| `scripts/use_it.py` | code | NO |" in report
+E       AssertionError: assert '| `scripts/use_it.py` | code | NO |' in '# Deletion test: samplepkg.core.calc\n\nFile `src/samplepkg/core/calc.py`, pace fast.\n\n## Blast radius\n\n| consume...LETE01: scripts/use_it.py depends on the unit but is not a declared consumer\n\nVerdict: NOT regenerable yet (1 gaps).'
+
+tests/test_reports.py:44: AssertionError
+3 failed, 6 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_reports.py::test_golden_measures_and_deletion_report_on_the_clean_sample
+    tests/test_reports.py:24: AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+      
+      Skipping 306 identical leading characters in diff, use -v to show
+      -  | test | yes | evaluation |
+      ?           ^^^
+      +  | test | no | evaluation |
+      ?           ^^
+        ...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_reports.py::test_golden_reports_on_the_broken_sample
+    tests/test_reports.py:32: AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+      
+      Skipping 226 identical leading characters in diff, use -v to show
+      -  | code | NO |  |
+      ?           ^^
+      +  | code | no |  |
+      ?           ^^
+        | `src/samplepkg/app/main.py` | code | yes | sums values with add |...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_reports.py::test_deletion_report_verdict_follows_gaps
+    tests/test_reports.py:44: AssertionError: assert '| `scripts/use_it.py` | code | NO |' in '# Deletion test: samplepkg.core.calc\n\nFile `src/samplepkg/core/calc.py`, pace fast.\n\n## Blast radius\n\n| consume...LETE01: scripts/use_it.py dep

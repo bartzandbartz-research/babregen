@@ -1,0 +1,10 @@
+tools positive: exit 0 accepted = true
+tools negative: exit 1 accepted = false
+jsonout positive: exit 0 accepted = true
+jsonout negative: exit 1 accepted = false
+reports positive: exit 0 accepted = true
+reports negative: exit 1 accepted = false
+measures positive: exit 0 accepted = true
+measures negative: exit 1 accepted = false
+context positive: exit 0 accepted = true
+context negative: exit 1 accepted = false

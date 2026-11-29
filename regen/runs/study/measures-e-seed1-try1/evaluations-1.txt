@@ -1,0 +1,11 @@
+ImportError while loading conftest '<worktree>/tests/conftest.py'.
+tests/conftest.py:15: in <module>
+    from babregen import make_sample_repo
+src/babregen/__init__.py:29: in <module>
+    from babregen.measures import (
+src/babregen/measures.py:26: in <module>
+    @dataclass(frozen=True)
+     ^^^^^^^^^
+E   NameError: name 'dataclass' is not defined
+
+babregen: pytest exited with status 4

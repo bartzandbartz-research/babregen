@@ -1,0 +1,44 @@
+.....F.....                                                              [100%]
+=================================== FAILURES ===================================
+_______ test_the_table_lists_slow_medium_fast_then_no_pace_then_by_name ________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_table_lists_slow_medi0/repo')
+
+    def test_the_table_lists_slow_medium_fast_then_no_pace_then_by_name(repo):
+        add_unit(repo, "app.main", "slow")
+        add_unit(repo, "app.b", "fast")
+        add_unit(repo, "app.a", "medium")
+        add_unit(repo, "core.nopace", None)
+        add_unit(repo, "core.warp", "warp")
+        assert [m.unit for m in measure_units(load_spec(repo))] == [
+            "samplepkg.app.main",
+            "samplepkg.app.a",
+            "samplepkg.app.b",
+            "samplepkg.core.calc",
+            "samplepkg.core.nopace",
+            "samplepkg.core.warp",
+        ]
+        rows = [
+            line.split(" | ")[:2] for line in measures_table(load_spec(repo)).splitlines()
+        ]
+>       assert [(r[0].removeprefix("| "), r[1]) for r in rows[2:-1]] == [
+            ("samplepkg.app.main", "slow"),
+            ("samplepkg.app.a", "medium"),
+            ("samplepkg.app.b", "fast"),
+            ("samplepkg.core.calc", "fast"),
+            ("samplepkg.core.nopace", "none"),
+            ("samplepkg.core.warp", "warp"),
+        ]
+E       AssertionError: assert [('samplepkg....arp', 'warp')] == [('samplepkg....arp', 'warp')]
+E         
+E         At index 4 diff: ('samplepkg.core.nopace', '') != ('samplepkg.core.nopace', 'none')
+E         Use -v to get more diff
+
+tests/test_measures.py:125: AssertionError
+1 failed, 10 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_measures.py::test_the_table_lists_slow_medium_fast_then_no_pace_then_by_name
+    tests/test_measures.py:125: AssertionError: assert [('samplepkg....arp', 'warp')] == [('samplepkg....arp', 'warp')]
+      
+      At index 4 diff: ('samplepkg.core.nopace', '') != ('samplepkg.core.nopace', 'none')
+      Use -v to get more diff

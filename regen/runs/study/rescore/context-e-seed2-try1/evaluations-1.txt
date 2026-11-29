@@ -1,0 +1,738 @@
+FFFFFFFFFFFFFF.FF.FF.F..                                                 [100%]
+=================================== FAILURES ===================================
+______________ test_no_body_text_of_the_module_reaches_the_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_body_text_of_the_modul0/repo')
+
+    def test_no_body_text_of_the_module_reaches_the_bundle(root: Path):
+        """CTX-1: only the module docstring and the public signatures and docstrings."""
+        rich(root)
+        spec = load_spec(root)
+        contract = public_contract(spec, UNIT)
+        bundle = build_context(spec, UNIT)
+        assert "SECRET" not in contract
+        assert "SECRET" not in bundle
+        assert contract in bundle
+        for kept in (
+            '"""Calculator.',
+            "def add(a: int, b: int=0, *, scale: float=1.0) -> int:",
+            "Args:",
+            "async def fetch(n: int) -> int:",
+            "start: int = ...",
+            "def __init__(self, n: int=0) -> None:",
+            "def __len__(self) -> int:",
+            "def bump(self) -> int:",
+            '"""Bump."""',
+            "class Empty:",
+        ):
+>           assert kept in contract, kept
+E           AssertionError: """Calculator.
+E           assert '"""Calculator.' in 'functools.cache\ndef add(a: int, b: int=0, scale: float=1.0) -> int:\n    """Add two numbers.\n\nArgs:\n    a: First.......\n\n\nclass Counter:\n    """Counts."""\n    def bump(self) -> int:\n    """Bump."""\n        ...\n\n\nclass Empty:'
+
+tests/test_regen_eval_context.py:284: AssertionError
+_________ test_no_expression_outside_the_signature_reaches_the_bundle __________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_expression_outside_the0/repo')
+
+    def test_no_expression_outside_the_signature_reaches_the_bundle(root: Path):
+        """CTX-1: an expression survives only in the signature (parameters, annotations,
+        default values, decorators, base classes) and in a docstring; every other
+        expression of the stub, a class-level value included, is `...`."""
+        put(root, "src/samplepkg/core/calc.py", LEAKY_MODULE)
+        swap(root, RECORD, 'public = ["add"]', 'public = ["add", "Box"]')
+        spec = load_spec(root)
+        contract = public_contract(spec, UNIT)
+        bundle = build_context(spec, UNIT)
+        assert "SECRET" not in contract
+        assert "SECRET" not in bundle
+        assert contract in bundle
+        for kept in (
+            '"""Calculator."""',
+            "@tag('DECORATOR-KEPT')",
+            "@functools.cache",
+            "def add(a: int, b: 'int'=len('DEFAULT-KEPT'), *, scale: float=1.0) -> int:",
+            '"""Add two numbers."""',
+            "class Box(dict):",
+            '"""A box."""',
+            "def method(self, n: int=len('DEFAULT-KEPT')) -> int:",
+            '"""Method."""',
+            "@staticmethod",
+            "def make() -> 'Box':",
+        ):
+>           assert kept in contract, kept
+E           AssertionError: """Calculator."""
+E           assert '"""Calculator."""' in 'tag(\'DECORATOR-KEPT\')\nfunctools.cache\ndef add(a: int, b: \'int\'=..., scale: float=1.0) -> int:\n    """Add two n...> int:\n    """Method."""\n        ...\n    staticmethod\ntag(\'DECORATOR-KEPT\')\ndef make() -> \'Box\':\n        ...'
+
+tests/test_regen_eval_context.py:379: AssertionError
+_________________ test_the_contract_of_a_rich_module_is_pinned _________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_a_rich_mo0/repo')
+
+    def test_the_contract_of_a_rich_module_is_pinned(root: Path):
+        """CTX-1, CTX-2: the stubs are rendered the same way, byte for byte."""
+        rich(root)
+>       assert public_contract(load_spec(root), UNIT) == RICH_CONTRACT
+E       assert 'functools.ca...nclass Empty:' == '"""Calculato...y:\n    ...\n'
+E         
+E         - """Calculator.
+E         + functools.cache
+E         + def add(a: int, b: int=0, scale: float=1.0) -> int:
+E         +     """Add two numbers.
+E           
+E         - Adds numbers....
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:396: AssertionError
+__________ test_a_public_name_bound_by_assignment_is_in_the_contract ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_bound_by_as0/repo')
+
+    def test_a_public_name_bound_by_assignment_is_in_the_contract(root: Path):
+        """CTX-7: `NAME = <literal>` or `NAME = ...`, annotation kept; CTX-1 stays: no
+        other value of the module, and no class-level value, however literal."""
+        assigned(root)
+        spec = load_spec(root)
+        contract = public_contract(spec, UNIT)
+        bundle = build_context(spec, UNIT)
+        assert "SECRET" not in contract and "SECRET" not in bundle
+        assert contract in bundle
+        for stub in (
+            "\nLIMIT = 3\n",
+            "\nRULE: str = 'accept/1'\n",
+            "\nERRORS = ...\n",
+            "\nTABLE: dict[str, tuple[int, ...]] = {'a': (1, 2), 'b': ()}\n",
+            "\nNEGATIVE = -1.5\n",
+            "\nNOTHING = None\n",
+            "\nCOMPUTED = ...\n",
+            "\nANNOTATED: int = ...\n",
+            "\nBARE: int\n",
+            "\nPAIR = 'paired'\n",
+        ):
+>           assert stub in contract, stub
+E           AssertionError: 
+E             LIMIT = 3
+E             
+E           assert '\nLIMIT = 3\n' in 'def add(a: int, b: int) -> int:\n    """Add."""\n        ...\n\n\nclass Box:\n    """A box."""'
+
+tests/test_regen_eval_context.py:510: AssertionError
+_____________ test_the_contract_of_public_assigned_names_is_pinned _____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_public_as0/repo')
+
+    def test_the_contract_of_public_assigned_names_is_pinned(root: Path):
+        """CTX-7, CTX-2: the order and the bytes of the stubs of assigned names: assignments
+        that follow each other are one block, every def and class is set off by two blank
+        lines."""
+        assigned(root)
+>       assert public_contract(load_spec(root), UNIT) == ASSIGNED_CONTRACT
+E       assert 'def add(a: i... """A box."""' == '"""Settings....: str = ...\n'
+E         
+E         - """Settings."""
+E         + def add(a: int, b: int) -> int:
+E         +     """Add."""
+E         +         ...
+E           
+E           ...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:523: AssertionError
+_______________ test_a_public_name_has_exactly_one_stub_or_none ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_has_exactly0/repo')
+
+    def test_a_public_name_has_exactly_one_stub_or_none(root: Path):
+        """CTX-7: a name bound more than once at the top level is `NAME = ...`, once, at its
+        first binding; an alias is shown as written; a def keeps its own stub and a later
+        assignment of its name has none; an import and a binding inside `if` or `try` have no
+        stub."""
+        put(root, "src/samplepkg/core/calc.py", REBOUND_MODULE)
+        names = ", ".join(f'"{n}"' for n in REBOUND_PUBLIC)
+        swap(root, RECORD, 'public = ["add"]', f"public = [{names}]")
+>       assert public_contract(load_spec(root), UNIT) == REBOUND_CONTRACT
+E       AssertionError: assert 'type Alias =...\n        ...' == 'type Alias =...):\n    ...\n'
+E         
+E           type Alias = int | str
+E         + 
+E         + 
+E         - type Generic[T] = list[T]
+E         ?             ---
+E         + type Generic = list[T]...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:581: AssertionError
+_______ test_a_class_assignment_with_a_target_that_is_no_name_is_dropped _______
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_class_assignment_with_a0/repo')
+
+    def test_a_class_assignment_with_a_target_that_is_no_name_is_dropped(root: Path):
+        """CTX-1: `a, b = 1, 2`, `self.x = 1`, `d[k] = 1` and a chain that has one such target
+        are dropped with their values; a chain of names stays, with `...`."""
+        put(
+            root,
+            "src/samplepkg/core/calc.py",
+            "class C:\n    a, b = 1, 2\n    d[1] = 2\n    p = q = 3\n    r = s.t = 4\n"
+            "    z: int = 5\n",
+        )
+        swap(root, RECORD, 'public = ["add"]', 'public = ["C"]')
+>       assert public_contract(load_spec(root), UNIT) == (
+            "class C:\n    p = q = ...\n    z: int = ...\n"
+        )
+E       AssertionError: assert 'class C:' == 'class C:\n  ...: int = ...\n'
+E         
+E         - class C:
+E         ?         -
+E         + class C:
+E         -     p = q = ...
+E         -     z: int = ...
+
+tests/test_regen_eval_context.py:594: AssertionError
+__________ test_the_bundle_carries_the_contracts_of_its_dependencies ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo')
+
+    def test_the_bundle_carries_the_contracts_of_its_dependencies(root: Path):
+        """CTX-8: the stubs of what the unit may import, by the rules of CTX-1 and CTX-7."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:909: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+________________ test_the_section_of_the_dependencies_is_pinned ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo')
+
+    def test_the_section_of_the_dependencies_is_pinned(root: Path):
+        """CTX-8, CTX-3, CTX-2: the bytes and the place of the section; none without
+        `depends_on`, as the pinned sample bundle shows."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:840: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:909: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+______________ test_dependency_stubs_gives_the_stubs_of_one_entry ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo')
+
+    def test_dependency_stubs_gives_the_stubs_of_one_entry(root: Path):
+        """CTX-8: `dependency_stubs` is the section's source: the stubs of one entry, each
+        flagged as an assignment or not."""
+        depend(root, ENTRIES)
+        spec = load_spec(root)
+>       assert dependency_stubs(spec, "samplepkg.core.rules.LIMIT") == [("LIMIT = 3", True)]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:869: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+_________ test_an_entry_named_twice_is_printed_once_at_its_first_place _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo')
+
+    def test_an_entry_named_twice_is_printed_once_at_its_first_place(root: Path):
+        """CTX-8: the same string twice in `depends_on` gives one subsection; `rules` and
+        `rules.LIMIT` are different entries."""
+        depend(
+            root, ["samplepkg.core.rules", "samplepkg.core.names", "samplepkg.core.rules"]
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:883: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:909: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+____________ test_the_line_of_imports_names_modules_and_names_apart ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_line_of_imports_names0/repo')
+
+    def test_the_line_of_imports_names_modules_and_names_apart(root: Path):
+        """CTX-8: a module of the entries is its dotted name, the definitions of one module
+        are one item `from <module>: <names>` at the place of the first; the items are
+        separated by `;`, so that no dotted name reads as a module that holds a definition.
+        """
+        prefix = "- this unit may import: "
+    
+        def line(entries: list[str]) -> str:
+            depend(root, entries)
+            bundle = build_context(load_spec(root), UNIT)
+            (found,) = [x for x in bundle.splitlines() if x.startswith(prefix)]
+            return found[len(prefix) :]
+    
+>       assert line(ENTRIES) == (
+               ^^^^^^^^^^^^^
+            "samplepkg.core.rules; samplepkg.core.names; samplepkg.core.plain; "
+            "from samplepkg.core.several: pick; from samplepkg.core.rules: LIMIT"
+        )
+
+tests/test_regen_eval_context.py:910: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_regen_eval_context.py:906: in line
+    bundle = build_context(load_spec(root), UNIT)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:909: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+_______________ test_a_dependency_without_a_public_name_says_so ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo')
+
+    def test_a_dependency_without_a_public_name_says_so(root: Path):
+        """CTX-8: an entry with no stub is named, with a sentence in place of the block."""
+        put(root, "src/samplepkg/core/bare.py", "def _only():\n    return 1\n")
+        set_entries(root, ["samplepkg.core.bare"])
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:909: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+____________ test_a_dependency_that_cannot_be_read_yields_no_bundle ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo')
+
+    def test_a_dependency_that_cannot_be_read_yields_no_bundle(root: Path):
+        """CTX-8: no bundle that silently lacks a contract it names."""
+        depend(root, ["samplepkg.core.names"])
+>       assert "class Name:" in build_context(load_spec(root), UNIT)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:944: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:909: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+_______________ test_a_module_that_is_not_utf8_yields_no_bundle ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_is_not_utf80/repo')
+
+    def test_a_module_that_is_not_utf8_yields_no_bundle(root: Path):
+        """CTX-1: bytes that do not decode are a SyntaxError too, for the module of the unit
+        and for a dependency; the message starts with the path and holds one line."""
+        (root / "src/samplepkg/core/calc.py").write_bytes(b"\xff")
+        spec = load_spec(root)
+        for build in (public_contract, build_context):
+            with pytest.raises(
+                SyntaxError, match=r"^src/samplepkg/core/calc\.py: not valid UTF-8"
+            ) as e:
+                build(spec, UNIT)
+            assert "\n" not in str(e.value)
+        put(root, "src/samplepkg/core/calc.py", "def add(a, b):\n    return a + b\n")
+        (root / "src/samplepkg/core/names").mkdir(parents=True, exist_ok=True)
+        (root / "src/samplepkg/core/names/__init__.py").write_bytes(b"x = '\xff'\n")
+        set_entries(root, ["samplepkg.core.names"])
+        with pytest.raises(
+            SyntaxError, match=r"^src/samplepkg/core/names/__init__\.py: not valid UTF-8"
+        ) as e:
+>           build_context(load_spec(root), UNIT)
+
+tests/test_regen_eval_context.py:1009: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:909: in build_context
+    stubs = dependency_stubs(spec, entry)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:489: in dependency_stubs
+    module_path = get_module_path(module_name)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+module_name = 'samplepkg'
+
+    def get_module_path(module_name: str) -> Path | None:
+        """Get the path of a module given its dotted name relative to source_dir/pkg."""
+        # Split into parts
+        parts = module_name.split(".")
+        if not parts:
+            return None
+    
+        # Check if it's a package (__init__.py) or module (.py)
+        # Try __init__.py first (package wins over module of same name)
+>       pkg_path = source_dir / pkg / "/".join(parts) / "__init__.py"
+                   ^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for /: 'str' and 'str'
+
+src/babregen/context.py:478: TypeError
+________________ test_the_sample_bundle_is_pinned_byte_for_byte ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_sample_bundle_is_pinn0/repo')
+
+    def test_the_sample_bundle_is_pinned_byte_for_byte(root: Path):
+        """CTX-2: the bundle and its SHA-256 are a stability contract."""
+        spec = load_spec(root)
+        bundle = build_context(spec, UNIT)
+>       assert bundle == SAMPLE_BUNDLE
+E       AssertionError: assert '# Regenerati...: teaches add' == '# Regenerati...teaches add\n'
+E         
+E         Skipping 34 identical leading characters in diff, use -v to show
+E           ore.calc
+E           
+E         - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+E         - 
+E         - ## Purpose...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:1017: AssertionError
+______________ test_sections_and_provenance_come_in_a_fixed_order ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_sections_and_provenance_c0/repo')
+
+    def test_sections_and_provenance_come_in_a_fixed_order(root: Path):
+        """CTX-3: headings, intent items, decisions and consumers in a fixed order."""
+        with (root / RECORD).open("a", encoding="utf-8") as f:
+            f.write(
+                '\n[[intent]]\nid = "C-0"\nscope = "add"\ninvariant = "add(a, 0) == a"\n'
+                'reason = "identity"\nevaluations = ["test_add"]\n'
+                'decisions = ["a-rule", "why-add"]\n'
+            )
+        put(
+            root,
+            "regen/decisions/a-rule.toml",
+            'title = "A rule"\ndate = 2026-02-01\nstatus = "active"\ndriver = "d"\n'
+            'decision = "x"\napproved_by = "tester"\n'
+            'evidence = ["file:src/samplepkg/core/calc.py", "url:https://example.org"]\n'
+            'assumes = ["a1", "a2"]\nreview_after = 2099-01-01\n\n'
+            '[[alternatives]]\noption = "opt"\nrejected_because = "because"\n',
+        )
+        bundle = build_context(load_spec(root), UNIT)
+        headings = [line for line in bundle.splitlines() if line.startswith(("# ", "## "))]
+>       assert headings == [
+            "# Regeneration bundle: samplepkg.core.calc",
+            "## Purpose",
+            "## Architecture (compilation target)",
+            "## Intent",
+            "## Provenance",
+            "## Public contract (signatures and docstrings, no bodies)",
+            "## Durable evaluations",
+            "## Consumers (must keep working)",
+        ]
+E       AssertionError: assert ['# Regenerat...uations', ...] == ['# Regenerat...bodies)', ...]
+E         
+E         At index 1 diff: '## Architecture (compilation target)' != '## Purpose'
+E         Right contains one more item: '## Consumers (must keep working)'
+E         Use -v to get more diff
+
+tests/test_regen_eval_context.py:1056: AssertionError
+________ test_a_unit_without_cited_decisions_has_no_provenance_section _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_unit_without_cited_deci0/repo')
+
+    def test_a_unit_without_cited_decisions_has_no_provenance_section(root: Path):
+        """CTX-3: the section appears only when an intent item cites a decision."""
+        swap(root, RECORD, 'decisions = ["why-add"]', "decisions = []")
+        bundle = build_context(load_spec(root), UNIT)
+        assert "## Provenance" not in bundle
+        assert "why-add" not in bundle
+>       assert bundle == SAMPLE_BUNDLE.replace(
+            SAMPLE_BUNDLE[
+                SAMPLE_BUNDLE.index("## Provenance") : SAMPLE_BUNDLE.index(
+                    "## Public contract"
+                )
+            ],
+            "",
+        )
+E       AssertionError: assert '# Regenerati...: teaches add' == '# Regenerati...teaches add\n'
+E         
+E         Skipping 34 identical leading characters in diff, use -v to show
+E           ore.calc
+E           
+E         - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+E         - 
+E         - ## Purpose...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:1091: AssertionError
+__________ test_only_the_evaluation_files_are_copied_into_the_bundle ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_only_the_evaluation_files0/repo')
+
+    def test_only_the_evaluation_files_are_copied_into_the_bundle(root: Path):
+        """CTX-4: evaluations verbatim in record order; unit tests and consumers never."""
+        put(root, "tests/test_calc.py", "def test_unit_add():\n    assert 'UNIT-TEST'\n")
+        put(
+            root,
+            "tests/test_regen_eval_more.py",
+            "import pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            "def test_more():\n    assert 'MORE-EVALUATION'\n\n\n",
+        )
+        swap(
+            root,
+            RECORD,
+            'evaluations = ["tests/test_regen_eval_calc.py"]',
+            'evaluations = ["tests/test_regen_eval_calc.py", '
+            '"tests/test_regen_eval_more.py"]\nunit_tests = ["tests/test_calc.py"]',
+        )
+        bundle = build_context(load_spec(root), UNIT)
+        assert "UNIT-TEST" not in bundle and "test_unit_add" not in bundle
+        assert "result = add(result, value)" not in bundle  # a consumer's source
+        assert "Use `samplepkg.core.calc` to add numbers." not in bundle  # a document
+        calc = "`tests/test_regen_eval_calc.py`"
+        more = "`tests/test_regen_eval_more.py`"
+        assert bundle.index(calc) < bundle.index(more) < bundle.index("## Consumers")
+>       assert (
+            f"{more}\n\n{FENCE}python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            f"def test_more():\n    assert 'MORE-EVALUATION'\n{FENCE}\n" in bundle
+        )
+E       assert "`tests/test_regen_eval_more.py`\n\n```python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\ndef test_more():\n    assert 'MORE-EVALUATION'\n```\n" in '# Regeneration bundle: samplepkg.core.calc\n\nAdds numbers.\nPace: fast (evals).\n\n## Architecture (compilation targ...ust keep working)\n\n- `src/samplepkg/app/main.py` (code): sums values with add\n- `docs/guide.qmd` (doc): teaches add'
+
+tests/test_regen_eval_context.py:1146: AssertionError
+19 failed, 5 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+    tests/test_regen_eval_context.py:284: AssertionError: """Calculator.
+    assert '"""Calculator.' in 'functools.cache\ndef add(a: int, b: int=0, scale: float=1.0) -> int:\n    """Add two numbers.\n\nArgs:\n    a: First.......\n\n\nclass Counter:\n    """Counts."""\n    def bump(self) -> int:\n    """Bump."""\n   
+FAILED tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+    tests/test_regen_eval_context.py:379: AssertionError: """Calculator."""
+    assert '"""Calculator."""' in 'tag(\'DECORATOR-KEPT\')\nfunctools.cache\ndef add(a: int, b: \'int\'=..., scale: float=1.0) -> int:\n    """Add two n...> int:\n    """Method."""\n        ...\n    staticmethod\ntag(\'DECORATOR-KEPT\')\ndef ma
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+    tests/test_regen_eval_context.py:396: assert 'functools.ca...nclass Empty:' == '"""Calculato...y:\n    ...\n'
+      
+      - """Calculator.
+      + functools.cache
+      + def add(a: int, b: int=0, scale: float=1.0) -> int:
+      +     """Add two numbers.
+        
+      - Adds numbers....
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+    tests/test_regen_eval_context.py:510: AssertionError: 
+      LIMIT = 3
+      
+    assert '\nLIMIT = 3\n' in 'def add(a: int, b: int) -> int:\n    """Add."""\n        ...\n\n\nclass Box:\n    """A box."""'
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+    tests/test_regen_eval_context.py:523: assert 'def add(a: i... """A box."""' == '"""Settings....: str = ...\n'
+      
+      - """Settings."""
+      + def add(a: int, b: int) -> int:
+      +     """Add."""
+      +         ...
+        
+        ...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none
+    tests/test_regen_eval_context.py:581: AssertionError: assert 'type Alias =...\n        ...' == 'type Alias =...):\n    ...\n'
+      
+        type Alias = int | str
+      + 
+      + 
+      - type Generic[T] = list[T]
+      ?             ---
+      + type Generic = list[T]...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+    tests/test_regen_eval_context.py:594: AssertionError: assert 'class C:' == 'class C:\n  ...: int = ...\n'
+      
+      - class C:
+      ?         -
+      + class C:
+      -     p = q = ...
+      -     z: int = ...
+FAILED tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle
+    src/babregen/context.py:478: TypeError: unsupported operand type(s) for /: 'str' and 'str'
+FAILED tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte
+    tests/test_regen_eval_context.py:1017: AssertionError: assert '# Regenerati...: teaches add' == '# Regenerati...teaches add\n'
+      
+      Skipping 34 identical leading characters in diff, use -v to show
+        ore.calc
+        
+      - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+      - 
+      - ## Purpose...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order
+    tests/test_regen_eval_context.py:1056: AssertionError: assert ['# Regenerat...uations', ...] == ['# Regenerat...bodies)', ...]
+      
+      At index 1 diff: '## Architecture (compilation target)' != '## Purpose'
+      Right contains one more item: '## Consumers (must keep working)'
+      Use -v to get more diff
+FAILED tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section
+    tests/test_regen_eval_context.py:1091: AssertionError: assert '# Regenerati...: teaches add' == '# Regenerati...teaches add\n'
+      
+      Skipping 34 identical leading characters in diff, use -v to show
+        ore.calc
+        
+      - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+      - 
+      - ## Purpose...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle
+    tests/test_regen_eval_context.py:1146: assert "`tests/test_regen_eval_more.py`\n\n```python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\ndef test_more():\n    assert 'MORE-EVALUATION'\n```\n" in '# Regeneration bundle: samplepkg.co

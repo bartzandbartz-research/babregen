@@ -1,0 +1,68 @@
+FF.......                                                                [100%]
+=================================== FAILURES ===================================
+_________ test_golden_measures_and_deletion_report_on_the_clean_sample _________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_measures_and_delet0/repo')
+
+    def test_golden_measures_and_deletion_report_on_the_clean_sample(repo):
+        spec = load_spec(repo)
+        assert measures_table(spec) + "\n" == golden("clean-measures.txt")
+>       assert deletion_test(spec, "core.calc").markdown + "\n" == golden(
+            "clean-deletion-test.txt"
+        )
+E       AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+E         
+E         Skipping 151 identical leading characters in diff, use -v to show
+E         Skipping 257 identical trailing characters in diff, use -v to show
+E           -|---|
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `docs/guide.qmd` | doc | yes | teaches add |
+E         - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           |
+
+tests/test_reports.py:24: AssertionError
+___________________ test_golden_reports_on_the_broken_sample ___________________
+
+broken_repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_reports_on_the_bro0/repo')
+
+    def test_golden_reports_on_the_broken_sample(broken_repo):
+        spec = load_spec(broken_repo)
+        assert measures_table(spec) + "\n" == golden("broken-measures.txt")
+>       assert deletion_test(spec, "core.calc").markdown + "\n" == golden(
+            "broken-deletion-test.txt"
+        )
+E       AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+E         
+E         Skipping 151 identical leading characters in diff, use -v to show
+E         Skipping 302 identical trailing characters in diff, use -v to show
+E           -|---|
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `docs/guide.qmd` | doc | yes | teaches add |
+E           | `scripts/use_it.py` | code | NO |  |
+E         - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `tes
+
+tests/test_reports.py:32: AssertionError
+2 failed, 7 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_reports.py::test_golden_measures_and_deletion_report_on_the_clean_sample
+    tests/test_reports.py:24: AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+      
+      Skipping 151 identical leading characters in diff, use -v to show
+      Skipping 257 identical trailing characters in diff, use -v to show
+        -|---|
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `docs/guide.qmd` | doc | yes | teaches add |
+      - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        |
+FAILED tests/test_reports.py::test_golden_reports_on_the_broken_sample
+    tests/test_reports.py:32: AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+      
+      Skipping 151 identical leading characters in diff, use -v to show
+      Skipping 302 identical trailing characters in diff, use -v to show
+        -|---|
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `docs/guide.qmd` | doc | yes | teaches add |
+        | `scripts/use_it.py` | code | NO |  |
+      - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `tes

@@ -1,0 +1,1003 @@
+FFFFFFFFFFFFFFFFFFFFFFFF                                                 [100%]
+=================================== FAILURES ===================================
+______________ test_no_body_text_of_the_module_reaches_the_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_body_text_of_the_modul0/repo')
+
+    def test_no_body_text_of_the_module_reaches_the_bundle(root: Path):
+        """CTX-1: only the module docstring and the public signatures and docstrings."""
+        rich(root)
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:267: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.\n\nAdds numbers.\n', kind=None)), ..., If(test=Constant(value=True...[Return(...)], decorator_list=[], returns=Name(...), type_comment=None, type_params=[])], orelse=[])], type_ignores=[])
+public_set = {'Counter', 'Empty', 'add', 'fetch'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_________ test_no_expression_outside_the_signature_reaches_the_bundle __________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_expression_outside_the0/repo')
+
+    def test_no_expression_outside_the_signature_reaches_the_bundle(root: Path):
+        """CTX-1: an expression survives only in the signature (parameters, annotations,
+        default values, decorators, base classes) and in a docstring; every other
+        expression of the stub, a class-level value included, is `...`."""
+        put(root, "src/samplepkg/core/calc.py", LEAKY_MODULE)
+        swap(root, RECORD, 'public = ["add"]', 'public = ["add", "Box"]')
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:361: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., ClassDef(name='Box', bases=[Name(id='dict', ct.....)], returns=Constant(...), type_comment=None, type_params=[])], decorator_list=[], type_params=[])], type_ignores=[])
+public_set = {'Box', 'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_________________ test_the_contract_of_a_rich_module_is_pinned _________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_a_rich_mo0/repo')
+
+    def test_the_contract_of_a_rich_module_is_pinned(root: Path):
+        """CTX-1, CTX-2: the stubs are rendered the same way, byte for byte."""
+        rich(root)
+>       assert public_contract(load_spec(root), UNIT) == RICH_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.\n\nAdds numbers.\n', kind=None)), ..., If(test=Constant(value=True...[Return(...)], decorator_list=[], returns=Name(...), type_comment=None, type_params=[])], orelse=[])], type_ignores=[])
+public_set = {'Counter', 'Empty', 'add', 'fetch'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+__________ test_a_public_name_bound_by_assignment_is_in_the_contract ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_bound_by_as0/repo')
+
+    def test_a_public_name_bound_by_assignment_is_in_the_contract(root: Path):
+        """CTX-7: `NAME = <literal>` or `NAME = ...`, annotation kept; CTX-1 stays: no
+        other value of the module, and no class-level value, however literal."""
+        assigned(root)
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:494: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Settings.', kind=None)), ..., ClassDef(name='Box', bases=[], keywords=[], body...Name(...), annotation=Name(...), value=Constant(...), simple=1)], decorator_list=[], type_params=[])], type_ignores=[])
+public_set = {'ANNOTATED', 'BARE', 'Box', 'COMPUTED', 'ERRORS', 'LABEL', ...}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_____________ test_the_contract_of_public_assigned_names_is_pinned _____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_public_as0/repo')
+
+    def test_the_contract_of_public_assigned_names_is_pinned(root: Path):
+        """CTX-7, CTX-2: the order and the bytes of the stubs of assigned names: assignments
+        that follow each other are one block, every def and class is set off by two blank
+        lines."""
+        assigned(root)
+>       assert public_contract(load_spec(root), UNIT) == ASSIGNED_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:523: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Settings.', kind=None)), ..., ClassDef(name='Box', bases=[], keywords=[], body...Name(...), annotation=Name(...), value=Constant(...), simple=1)], decorator_list=[], type_params=[])], type_ignores=[])
+public_set = {'ANNOTATED', 'BARE', 'Box', 'COMPUTED', 'ERRORS', 'LABEL', ...}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_______________ test_a_public_name_has_exactly_one_stub_or_none ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_has_exactly0/repo')
+
+    def test_a_public_name_has_exactly_one_stub_or_none(root: Path):
+        """CTX-7: a name bound more than once at the top level is `NAME = ...`, once, at its
+        first binding; an alias is shown as written; a def keeps its own stub and a later
+        assignment of its name has none; an import and a binding inside `if` or `try` have no
+        stub."""
+        put(root, "src/samplepkg/core/calc.py", REBOUND_MODULE)
+        names = ", ".join(f'"{n}"' for n in REBOUND_PUBLIC)
+        swap(root, RECORD, 'public = ["add"]', f"public = [{names}]")
+>       assert public_contract(load_spec(root), UNIT) == REBOUND_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:581: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Import(names=[alias(name='os', asname=None)]), ..., Assign(targets=[Name(id='f', ctx=Store(...))], value=Call(func=Name(...), args=[Name(...)], keywords=[]), type_comment=None)], type_ignores=[])
+public_set = {'A', 'Alias', 'Aug', 'B', 'COND', 'Generic', ...}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_______ test_a_class_assignment_with_a_target_that_is_no_name_is_dropped _______
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_class_assignment_with_a0/repo')
+
+    def test_a_class_assignment_with_a_target_that_is_no_name_is_dropped(root: Path):
+        """CTX-1: `a, b = 1, 2`, `self.x = 1`, `d[k] = 1` and a chain that has one such target
+        are dropped with their values; a chain of names stays, with `...`."""
+        put(
+            root,
+            "src/samplepkg/core/calc.py",
+            "class C:\n    a, b = 1, 2\n    d[1] = 2\n    p = q = 3\n    r = s.t = 4\n"
+            "    z: int = 5\n",
+        )
+        swap(root, RECORD, 'public = ["add"]', 'public = ["C"]')
+>       assert public_contract(load_spec(root), UNIT) == (
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "class C:\n    p = q = ...\n    z: int = ...\n"
+        )
+
+tests/test_regen_eval_context.py:594: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[ClassDef(name='C', bases=[], keywords=[], body=[Assign(targets=[Tuple(...)], value=Tuple(...), type_comme...Name(...), annotation=Name(...), value=Constant(...), simple=1)], decorator_list=[], type_params=[])], type_ignores=[])
+public_set = {'C'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+__________ test_the_bundle_carries_the_contracts_of_its_dependencies ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo')
+
+    def test_the_bundle_carries_the_contracts_of_its_dependencies(root: Path):
+        """CTX-8: the stubs of what the unit may import, by the rules of CTX-1 and CTX-7."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+________________ test_the_section_of_the_dependencies_is_pinned ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo')
+
+    def test_the_section_of_the_dependencies_is_pinned(root: Path):
+        """CTX-8, CTX-3, CTX-2: the bytes and the place of the section; none without
+        `depends_on`, as the pinned sample bundle shows."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:840: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+______________ test_dependency_stubs_gives_the_stubs_of_one_entry ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo')
+
+    def test_dependency_stubs_gives_the_stubs_of_one_entry(root: Path):
+        """CTX-8: `dependency_stubs` is the section's source: the stubs of one entry, each
+        flagged as an assignment or not."""
+        depend(root, ENTRIES)
+        spec = load_spec(root)
+>       assert dependency_stubs(spec, "samplepkg.core.rules.LIMIT") == [("LIMIT = 3", True)]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:869: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo/regen/decisions/why-add.toml'))})
+entry = 'samplepkg.core.rules.LIMIT'
+
+    def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+        """The contract stubs of one ``depends_on`` entry.
+    
+        A ``module.name`` entry gives the one name; a module that is a unit gives its
+        ``public``; any other module or package gives its ``__all__`` or else its public
+        top-level functions and classes. The module docstring is not part of it.
+    
+        Raises:
+            FileNotFoundError: If the entry names no module of the package; the message says
+                that the module does not exist.
+            SyntaxError: If the module does not parse.
+            SpecError: If a ``module.name`` entry names something the module does not define;
+                ``check`` reports both errors as ``COMPILE08``.
+        """
+        parts = entry.split(".")
+        module_name = ".".join(parts)
+        target_name = None
+    
+        # Check if it's a module.name entry (last part is the name)
+        # But we need to distinguish: if the module exists, and last part is a name in it
+        # Strategy: try to resolve as module first. If that fails, maybe it's module.name
+        # Actually, the spec says: "module.name" where module is a module or package.
+        # So we try to import the full string as a module? No, it's "module.name" meaning
+        # definition 'name' in 'module'.
+    
+        # Determine if entry is "module.name" or just "module"
+        # If it's a unit, treat as module -> public names
+        # If it's not a unit, try to load the module
+    
+        is_module_name_entry = False
+        if len(parts) > 1:
+            # Could be module.name or just a deeply nested module name
+            # We check if the prefix is a known unit or exists as module
+            possible_module = ".".join(parts[:-1])
+            target_name = parts[-1]
+    
+            # Check if possible_module is a unit
+            is_unit = any(u.name == possible_module for u in spec.units.values())
+    
+            # Try to find the module
+            mod_path = _find_module_path(spec, possible_module)
+            if mod_path:
+                is_module_name_entry = True
+    
+        if not is_module_name_entry and entry in spec.units:
+            # Entry is a unit -> use its public names
+            unit = spec.units[entry]
+            mod_path = _find_module_path(spec, entry)
+            if not mod_path:
+                raise FileNotFoundError(f"module '{entry}' does not exist")
+    
+            tree = _parse_module(mod_path, entry)
+            public_set = set(unit.public)
+            stubs: list[tuple[str, bool]] = []
+    
+            # Render each public name
+            processed = set()
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if node.name in public_set and node.name not in processed:
+                        stubs.append((_render_function_stub(node), False))
+                        processed.add(node.name)
+                elif isinstance(node, ast.ClassDef):
+                    if node.name in public_set and node.name not in processed:
+                        stubs.append((_render_class_stub(node, public_set), False))
+                        processed.add(node.name)
+                elif isinstance(node, (ast.AnnAssign, ast.Assign, ast.TypeAlias)):
+                    res = _is_public_name_binding(node)
+                    if res:
+                        targets, value = res
+                        for t in targets:
+                            if t in public_set and t not in processed:
+                                stub = _render_public_assignment(t, value, None)
+                                if isinstance(node, ast.AnnAssign):
+                                    stub = _render_public_assignment(t, value, node.annotation)
+                                stubs.append((stub, True))
+                                processed.add(t)
+    
+            return stubs
+    
+        # Not a unit -> try to load as module
+        mod_path = _find_module_path(spec, entry)
+        if not mod_path:
+>           raise FileNotFoundError(f"module '{entry}' does not exist")
+E           FileNotFoundError: module 'samplepkg.core.rules.LIMIT' does not exist
+
+src/babregen/context.py:481: FileNotFoundError
+_________ test_an_entry_named_twice_is_printed_once_at_its_first_place _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo')
+
+    def test_an_entry_named_twice_is_printed_once_at_its_first_place(root: Path):
+        """CTX-8: the same string twice in `depends_on` gives one subsection; `rules` and
+        `rules.LIMIT` are different entries."""
+        depend(
+            root, ["samplepkg.core.rules", "samplepkg.core.names", "samplepkg.core.rules"]
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:883: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+____________ test_the_line_of_imports_names_modules_and_names_apart ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_line_of_imports_names0/repo')
+
+    def test_the_line_of_imports_names_modules_and_names_apart(root: Path):
+        """CTX-8: a module of the entries is its dotted name, the definitions of one module
+        are one item `from <module>: <names>` at the place of the first; the items are
+        separated by `;`, so that no dotted name reads as a module that holds a definition.
+        """
+        prefix = "- this unit may import: "
+    
+        def line(entries: list[str]) -> str:
+            depend(root, entries)
+            bundle = build_context(load_spec(root), UNIT)
+            (found,) = [x for x in bundle.splitlines() if x.startswith(prefix)]
+            return found[len(prefix) :]
+    
+>       assert line(ENTRIES) == (
+               ^^^^^^^^^^^^^
+            "samplepkg.core.rules; samplepkg.core.names; samplepkg.core.plain; "
+            "from samplepkg.core.several: pick; from samplepkg.core.rules: LIMIT"
+        )
+
+tests/test_regen_eval_context.py:910: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_regen_eval_context.py:906: in line
+    bundle = build_context(load_spec(root), UNIT)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_______________ test_a_dependency_without_a_public_name_says_so ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo')
+
+    def test_a_dependency_without_a_public_name_says_so(root: Path):
+        """CTX-8: an entry with no stub is named, with a sentence in place of the block."""
+        put(root, "src/samplepkg/core/bare.py", "def _only():\n    return 1\n")
+        set_entries(root, ["samplepkg.core.bare"])
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+____________ test_a_dependency_that_cannot_be_read_yields_no_bundle ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo')
+
+    def test_a_dependency_that_cannot_be_read_yields_no_bundle(root: Path):
+        """CTX-8: no bundle that silently lacks a contract it names."""
+        depend(root, ["samplepkg.core.names"])
+>       assert "class Name:" in build_context(load_spec(root), UNIT)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:944: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+______________ test_a_module_that_does_not_parse_yields_no_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo')
+
+    def test_a_module_that_does_not_parse_yields_no_bundle(root: Path):
+        """CTX-1: no bundle without a contract."""
+        put(root, "src/samplepkg/core/calc.py", "def add(a, b:\n    return a + b\n")
+        spec = load_spec(root)
+        for build in (public_contract, build_context):
+>           with pytest.raises(
+                SyntaxError, match=r"^src/samplepkg/core/calc\.py:\d+: \S"
+            ) as e:
+E           AssertionError: Regex pattern did not match.
+E             Expected regex: '^src/samplepkg/core/calc\\.py:\\d+: \\S'
+E             Actual message: "<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed"
+
+tests/test_regen_eval_context.py:984: AssertionError
+_______________ test_a_module_that_is_not_utf8_yields_no_bundle ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_is_not_utf80/repo')
+
+    def test_a_module_that_is_not_utf8_yields_no_bundle(root: Path):
+        """CTX-1: bytes that do not decode are a SyntaxError too, for the module of the unit
+        and for a dependency; the message starts with the path and holds one line."""
+        (root / "src/samplepkg/core/calc.py").write_bytes(b"\xff")
+        spec = load_spec(root)
+        for build in (public_contract, build_context):
+            with pytest.raises(
+                SyntaxError, match=r"^src/samplepkg/core/calc\.py: not valid UTF-8"
+            ) as e:
+                build(spec, UNIT)
+            assert "\n" not in str(e.value)
+        put(root, "src/samplepkg/core/calc.py", "def add(a, b):\n    return a + b\n")
+        (root / "src/samplepkg/core/names").mkdir(parents=True, exist_ok=True)
+        (root / "src/samplepkg/core/names/__init__.py").write_bytes(b"x = '\xff'\n")
+        set_entries(root, ["samplepkg.core.names"])
+        with pytest.raises(
+            SyntaxError, match=r"^src/samplepkg/core/names/__init__\.py: not valid UTF-8"
+        ) as e:
+>           build_context(load_spec(root), UNIT)
+
+tests/test_regen_eval_context.py:1009: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[FunctionDef(name='add', args=arguments(posonlyargs=[], args=[arg(...), arg(...)], vararg=None, kwonlyargs...body=[Return(value=BinOp(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+________________ test_the_sample_bundle_is_pinned_byte_for_byte ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_sample_bundle_is_pinn0/repo')
+
+    def test_the_sample_bundle_is_pinned_byte_for_byte(root: Path):
+        """CTX-2: the bundle and its SHA-256 are a stability contract."""
+        spec = load_spec(root)
+>       bundle = build_context(spec, UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1016: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_________ test_the_bundle_does_not_depend_on_place_or_unrelated_files __________
+
+tmp_path = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_does_not_depen0')
+
+    def test_the_bundle_does_not_depend_on_place_or_unrelated_files(tmp_path: Path):
+        """CTX-2: same records, module and evaluations give the same bytes."""
+        first = make_sample_repo(tmp_path / "a")
+        second = make_sample_repo(tmp_path / "deeper" / "b")
+        put(second, "src/samplepkg/core/other.py", "def other():\n    return 1\n")
+        put(second, "docs/other.qmd", "samplepkg.core.calc\n")
+        put(second, "regen/runs/2026-10-01-core.calc/run.toml", 'unit = "core.calc"\n')
+        put(second, "tests/test_calc.py", "def test_x():\n    assert True\n")
+>       one = build_context(load_spec(first), UNIT)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1031: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+______________ test_sections_and_provenance_come_in_a_fixed_order ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_sections_and_provenance_c0/repo')
+
+    def test_sections_and_provenance_come_in_a_fixed_order(root: Path):
+        """CTX-3: headings, intent items, decisions and consumers in a fixed order."""
+        with (root / RECORD).open("a", encoding="utf-8") as f:
+            f.write(
+                '\n[[intent]]\nid = "C-0"\nscope = "add"\ninvariant = "add(a, 0) == a"\n'
+                'reason = "identity"\nevaluations = ["test_add"]\n'
+                'decisions = ["a-rule", "why-add"]\n'
+            )
+        put(
+            root,
+            "regen/decisions/a-rule.toml",
+            'title = "A rule"\ndate = 2026-02-01\nstatus = "active"\ndriver = "d"\n'
+            'decision = "x"\napproved_by = "tester"\n'
+            'evidence = ["file:src/samplepkg/core/calc.py", "url:https://example.org"]\n'
+            'assumes = ["a1", "a2"]\nreview_after = 2099-01-01\n\n'
+            '[[alternatives]]\noption = "opt"\nrejected_because = "because"\n',
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1054: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+________ test_a_unit_without_cited_decisions_has_no_provenance_section _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_unit_without_cited_deci0/repo')
+
+    def test_a_unit_without_cited_decisions_has_no_provenance_section(root: Path):
+        """CTX-3: the section appears only when an intent item cites a decision."""
+        swap(root, RECORD, 'decisions = ["why-add"]', "decisions = []")
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1088: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+__________ test_the_pace_line_names_the_policy_or_says_none_declared ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_pace_line_names_the_p0/repo')
+
+    def test_the_pace_line_names_the_policy_or_says_none_declared(root: Path):
+        """CTX-6: `Pace: <pace> (<policy>).`, or `Pace: none declared.`; no risk, no
+        decision invariant."""
+        spec = load_spec(root)
+>       bundle = build_context(spec, UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+__________ test_only_the_evaluation_files_are_copied_into_the_bundle ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_only_the_evaluation_files0/repo')
+
+    def test_only_the_evaluation_files_are_copied_into_the_bundle(root: Path):
+        """CTX-4: evaluations verbatim in record order; unit tests and consumers never."""
+        put(root, "tests/test_calc.py", "def test_unit_add():\n    assert 'UNIT-TEST'\n")
+        put(
+            root,
+            "tests/test_regen_eval_more.py",
+            "import pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            "def test_more():\n    assert 'MORE-EVALUATION'\n\n\n",
+        )
+        swap(
+            root,
+            RECORD,
+            'evaluations = ["tests/test_regen_eval_calc.py"]',
+            'evaluations = ["tests/test_regen_eval_calc.py", '
+            '"tests/test_regen_eval_more.py"]\nunit_tests = ["tests/test_calc.py"]',
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:1139: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+_______________ test_a_missing_evaluation_file_yields_no_bundle ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_missing_evaluation_file0/repo')
+
+    def test_a_missing_evaluation_file_yields_no_bundle(root: Path):
+        """CTX-4: a bundle never silently lacks an evaluation (exit code 2 in the CLI)."""
+        (root / "tests/test_regen_eval_calc.py").unlink()
+        with pytest.raises(FileNotFoundError) as caught:
+>           build_context(load_spec(root), UNIT)
+
+tests/test_regen_eval_context.py:1156: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:790: in build_context
+    contract = public_contract(spec, unit.name)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:395: in public_contract
+    return _render_module_stub(tree, public_set)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tree = Module(body=[Expr(value=Constant(value='Calculator.', kind=None)), ..., FunctionDef(name='_helper', args=arguments(pos...y=[Return(value=Constant(...))], decorator_list=[], returns=None, type_comment=None, type_params=[])], type_ignores=[])
+public_set = {'add'}
+
+    def _render_module_stub(tree: ast.Module, public_set: set[str]) -> str:
+        """Render the module stub: docstring, public assignments, defs, classes."""
+        lines = []
+    
+        # Module docstring
+>       if tree.docstring:
+           ^^^^^^^^^^^^^^
+E       AttributeError: 'Module' object has no attribute 'docstring'
+
+src/babregen/context.py:262: AttributeError
+______________ test_an_unknown_or_ambiguous_unit_yields_no_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo')
+
+    def test_an_unknown_or_ambiguous_unit_yields_no_bundle(root: Path):
+        """CTX-5: SpecError, which the command line maps to exit code 2."""
+        put(
+            root,
+            "regen/units/app.calc.toml",
+            'summary = "x"\npace = "fast"\n\n'
+            '[[intent]]\nid = "A-1"\nscope = "x"\ninvariant = "x"\nreason = "x"\n'
+            'evaluations = ["test_add"]\n',
+        )
+        spec = load_spec(root)
+        for name in ("nope", "samplepkg.core", "calc"):
+            with pytest.raises(SpecError):
+>               build_context(spec, name)
+
+tests/test_regen_eval_context.py:1175: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo/regen/decisions/why-add.toml'))})
+name = 'nope'
+
+    def build_context(spec: RegenSpec, name: str) -> str:
+        """The regeneration bundle of one unit, as Markdown.
+    
+        The bundle is everything a generator needs and nothing it must not copy: the
+        architecture (allowed dependencies, conventions, open choices), the unit's purpose
+        with its pace and the policy of that pace, its intent, the decisions behind it, the
+        public contract without implementation bodies, the contracts of the modules it may
+        import (``depends_on``), the source of its durable evaluations and the list of its
+        consumers. Whether a regenerated file is accepted is decided by the rule ``accept/1``,
+        `babregen.judge.accept`, and by nothing else.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: The Markdown bundle.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import build_context, load_spec, make_sample_repo
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                bundle = build_context(spec, "core.calc")
+                print(bundle.splitlines()[0])
+                print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+            ```
+        """
+        unit = spec.units.get(name)
+        if not unit:
+            # Try to find by suffix
+>           candidates = [u for u in spec.units if name == u.name or u.name.endswith("." + name)]
+                                                           ^^^^^^
+E           AttributeError: 'str' object has no attribute 'name'
+
+src/babregen/context.py:632: AttributeError
+24 failed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry
+    src/babregen/context.py:481: FileNotFoundError: module 'samplepkg.core.rules.LIMIT' does not exist
+FAILED tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle
+    tests/test_regen_eval_context.py:984: AssertionError: Regex pattern did not match.
+      Expected regex: '^src/samplepkg/core/calc\\.py:\\d+: \\S'
+      Actual message: "<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed"
+FAILED tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_bundle_does_not_depend_on_place_or_unrelated_files
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_the_pace_line_names_the_policy_or_says_none_declared
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle
+    src/babregen/context.py:262: AttributeError: 'Module' object has no attribute 'docstring'
+FAILED tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle
+    src/babregen/context.py:632: AttributeError: 'str' object has no attribute 'name'

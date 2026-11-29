@@ -1,0 +1,14 @@
+M001 killed (4 failed)
+M002 killed (2 failed)
+M003 killed (7 failed)
+M004 killed (3 failed)
+M005 killed (5 failed)
+M006 killed (5 failed)
+# Mutation score: babregen.jsonout
+
+12 evaluations in tests/test_regen_eval_jsonout.py, 6 mutants.
+
+Base commit `a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d`, working tree clean; Python 3.14.2, pytest 9.2.0.
+
+Mutation score: 6/6 (100 %).
+wrote regen/runs/study/mutation/jsonout.toml

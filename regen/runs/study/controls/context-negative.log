@@ -1,0 +1,43 @@
+unit = "context"
+protocol = "score"
+babregen_version = "0.1.0"
+started = "2026-11-29T18:16:10Z"
+finished = "2026-11-29T18:16:12Z"
+status = "completed"
+accepted = false
+rule = "accept/1"
+
+[base]
+commit = "a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "ad9794a186730c7d49e47c82c9518f4a7ed9b7b1a048ca93639857aba0c8ab73"
+scoring_timeout_s = 120.0
+
+[inputs]
+bundle_sha256 = "aa02733252684aab35095f67cd4d7958b3dedd139d64b6ba288f72b26fa2b762"
+module_sha256 = "978b26d9476c4fe562a59a72fac3f4a10c51c66c9d709985081834149e1e443c"
+allowed = []
+allowed_sha256 = []
+candidate_sha256 = "8f418a8e142d8d79eb5b8729faf0e3c372754fddde2435af43d12fc5670ad6c6"
+
+[final]
+attempt = 1
+sha256 = "8f418a8e142d8d79eb5b8729faf0e3c372754fddde2435af43d12fc5670ad6c6"
+unit_tests_passed = 0
+unit_tests_failed = 0
+unit_tests_errors = 1
+dependents_passed = 0
+dependents_failed = 6
+
+[[attempt]]
+n = 1
+wrote_module = true
+sha256 = "8f418a8e142d8d79eb5b8729faf0e3c372754fddde2435af43d12fc5670ad6c6"
+evaluations_passed = 0
+evaluations_failed = 0
+evaluations_errors = 1
+
+run directory: /Users/USER/workspace/babregen-study-0.1.0/regen/runs/study/controls/context-negative

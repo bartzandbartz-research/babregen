@@ -1,0 +1,111 @@
+unit = "_tools"
+protocol = "regeneration"
+protocol_record = "study-protocol"
+babregen_version = "0.1.0"
+host = "maans14"
+started = "2026-11-29T18:26:28Z"
+status = "completed"
+accepted = true
+rule = "accept/1"
+finished = "2026-11-29T18:28:30Z"
+
+[base]
+commit = "a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "ad9794a186730c7d49e47c82c9518f4a7ed9b7b1a048ca93639857aba0c8ab73"
+scoring_timeout_s = 120.0
+
+[generator]
+model = "qwen3.5-122b-a10b"
+model_sha256 = "d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39"
+context_length = 131072
+endpoint = "http://127.0.0.1:1234/v1/completions"
+harness = "babregen 0.1.0 local (standard-library HTTP, no tools)"
+reasoning = "off: empty think block prefilled"
+template = "chatml"
+max_tokens = 32768
+report_tokens = 4096
+session_timeout_s = 5400.0
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+seed = 3
+failure_chars = 12000
+
+[control]
+evaluations_passed = 25
+evaluations_failed = 0
+evaluations_errors = 0
+dependents_passed = 9
+dependents_failed = 0
+
+[inputs]
+bundle_sha256 = "e5c993512a52944bd1f5b591404a2e4c9c9e706ccf01e249e9db85644e1fea5a"
+module_sha256 = "b947b3f37f8f9b2de2632d95da063c6069296fcb101e94dba7fd62c8e6ea1134"
+allowed = []
+allowed_sha256 = []
+
+[final]
+attempt = 2
+sha256 = "29f50e8c4b2d54d08cd22b9e118541b609433188d31890d5020b58f150ffad93"
+unit_tests_passed = 123
+unit_tests_failed = 0
+unit_tests_errors = 0
+dependents_passed = 9
+dependents_failed = 0
+
+[egress]
+lsof_period_s = 0.25
+lsof_samples = 443
+remotes = ["127.0.0.1:1234"]
+
+[[session]]
+n = 1
+kind = "generate"
+seed = 3
+prompt_sha256 = "074e36947b63dd3be4219c781e3996b838368551eb0abc15f8039a78281c4b6d"
+prompt_tokens = 3632
+completion_tokens = 818
+finish_reason = "stop"
+seconds = 15.4
+
+[[session]]
+n = 2
+kind = "repair"
+seed = 4
+prompt_sha256 = "331cdd6892599722266242bed5e391074443a1affdd8ba3628c1c1862fcc4656"
+prompt_tokens = 4571
+completion_tokens = 858
+finish_reason = "stop"
+seconds = 26.5
+
+[[session]]
+n = 3
+kind = "report"
+seed = 3
+prompt_sha256 = "b8c5e12d710b7897bda5f5616a32ea57773c1a5b6c6eee0eb2356fa44ec6a663"
+prompt_tokens = 4471
+completion_tokens = 2276
+finish_reason = "stop"
+seconds = 53.2
+
+[[attempt]]
+n = 1
+session = 1
+wrote_module = true
+sha256 = "f97dc6ca81dabb3404f8bf9d640e488580ea3db9f698a650dec1346270bab195"
+evaluations_passed = 24
+evaluations_failed = 1
+evaluations_errors = 0
+
+[[attempt]]
+n = 2
+session = 2
+wrote_module = true
+sha256 = "29f50e8c4b2d54d08cd22b9e118541b609433188d31890d5020b58f150ffad93"
+evaluations_passed = 25
+evaluations_failed = 0
+evaluations_errors = 0

@@ -1,0 +1,67 @@
+F.........FF...........F.                                                [100%]
+=================================== FAILURES ===================================
+_______________________ test_the_public_names_are_pinned _______________________
+
+    def test_the_public_names_are_pinned():
+>       assert sorted(_tools.__all__) == [
+                      ^^^^^^^^^^^^^^
+            "ConfigurationError",
+            "DEFAULT_TIMEOUT",
+            "ExternalToolError",
+            "require_executable",
+            "require_timeout",
+        ]
+E       AttributeError: module 'babregen._tools' has no attribute '__all__'. Did you mean: '__file__'?
+
+tests/test_regen_eval__tools.py:40: AttributeError
+____________ test_a_positive_finite_limit_is_returned_unchanged[1] _____________
+
+value = 1
+
+    @pytest.mark.parametrize("value", [0.001, 1, 5, 120.0, 1e9])
+    def test_a_positive_finite_limit_is_returned_unchanged(value):
+        result = require_timeout(value, "--timeout")
+        assert result == value
+>       assert type(result) is type(value)
+E       AssertionError: assert <class 'float'> is <class 'int'>
+E        +  where <class 'float'> = type(1.0)
+E        +  and   <class 'int'> = type(1)
+
+tests/test_regen_eval__tools.py:111: AssertionError
+____________ test_a_positive_finite_limit_is_returned_unchanged[5] _____________
+
+value = 5
+
+    @pytest.mark.parametrize("value", [0.001, 1, 5, 120.0, 1e9])
+    def test_a_positive_finite_limit_is_returned_unchanged(value):
+        result = require_timeout(value, "--timeout")
+        assert result == value
+>       assert type(result) is type(value)
+E       AssertionError: assert <class 'float'> is <class 'int'>
+E        +  where <class 'float'> = type(5.0)
+E        +  and   <class 'int'> = type(5)
+
+tests/test_regen_eval__tools.py:111: AssertionError
+__________________ test_a_bool_is_taken_as_the_integer_it_is ___________________
+
+    def test_a_bool_is_taken_as_the_integer_it_is():
+>       assert require_timeout(True, "--timeout") is True
+E       AssertionError: assert 1.0 is True
+E        +  where 1.0 = require_timeout(True, '--timeout')
+
+tests/test_regen_eval__tools.py:145: AssertionError
+4 failed, 21 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval__tools.py::test_the_public_names_are_pinned
+    tests/test_regen_eval__tools.py:40: AttributeError: module 'babregen._tools' has no attribute '__all__'. Did you mean: '__file__'?
+FAILED tests/test_regen_eval__tools.py::test_a_positive_finite_limit_is_returned_unchanged[1]
+    tests/test_regen_eval__tools.py:111: AssertionError: assert <class 'float'> is <class 'int'>
+     +  where <class 'float'> = type(1.0)
+     +  and   <class 'int'> = type(1)
+FAILED tests/test_regen_eval__tools.py::test_a_positive_finite_limit_is_returned_unchanged[5]
+    tests/test_regen_eval__tools.py:111: AssertionError: assert <class 'float'> is <class 'int'>
+     +  where <class 'float'> = type(5.0)
+     +  and   <class 'int'> = type(5)
+FAILED tests/test_regen_eval__tools.py::test_a_bool_is_taken_as_the_integer_it_is
+    tests/test_regen_eval__tools.py:145: AssertionError: assert 1.0 is True
+     +  where 1.0 = require_timeout(True, '--timeout')

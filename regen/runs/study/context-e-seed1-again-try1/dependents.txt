@@ -1,0 +1,23 @@
+PASS import babregen
+PASS import babregen.checks
+PASS import babregen.commands.context
+PASS import babregen.judge
+FAIL docstring example public_contract #1
+    Traceback (most recent call last):
+      File "<string>", line 8, in <module>
+        print(public_contract(spec, "core.calc"))
+              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+      File "<worktree>/src/babregen/context.py", line 356, in public_contract
+        unit = spec.units[name]
+               ~~~~~~~~~~^^^^^^
+    KeyError: 'core.calc'
+
+FAIL docstring example build_context #1
+    Traceback (most recent call last):
+      File "<string>", line 8, in <module>
+        bundle = build_context(spec, "core.calc")
+      File "<worktree>/src/babregen/context.py", line 761, in build_context
+        unit = spec.units[name]
+               ~~~~~~~~~~^^^^^^
+    KeyError: 'core.calc'
+

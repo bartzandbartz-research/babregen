@@ -1,0 +1,84 @@
+.....FF....                                                              [100%]
+=================================== FAILURES ===================================
+_______ test_the_table_lists_slow_medium_fast_then_no_pace_then_by_name ________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_table_lists_slow_medi0/repo')
+
+    def test_the_table_lists_slow_medium_fast_then_no_pace_then_by_name(repo):
+        add_unit(repo, "app.main", "slow")
+        add_unit(repo, "app.b", "fast")
+        add_unit(repo, "app.a", "medium")
+        add_unit(repo, "core.nopace", None)
+        add_unit(repo, "core.warp", "warp")
+>       assert [m.unit for m in measure_units(load_spec(repo))] == [
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "samplepkg.app.main",
+            "samplepkg.app.a",
+            "samplepkg.app.b",
+            "samplepkg.core.calc",
+            "samplepkg.core.nopace",
+            "samplepkg.core.warp",
+        ]
+
+tests/test_measures.py:114: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_table_lists_slow_medi0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_table_lists_slow_medi0/repo/regen/decisions/why-add.toml'))})
+
+    def measure_units(spec: RegenSpec) -> list[UnitMeasures]:
+        """The measures of every unit, the rows of ``babregen measures``.
+    
+        Args:
+            spec: The loaded spec.
+    
+        Returns:
+            list[UnitMeasures]: One entry per unit, ordered by pace from slow to fast, then
+                units without a valid pace, and by name within a pace.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, measure_units
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print([m.unit for m in measure_units(spec)])
+            ```
+        """
+        measures = [unit_measures(spec, unit) for unit in spec.units.values()]
+>       return sorted(measures, key=_pace_sort_key)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: '<' not supported between instances of 'int' and 'str'
+
+src/babregen/measures.py:241: TypeError
+__________ test_the_table_has_the_columns_of_the_adr_and_a_total_row ___________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_table_has_the_columns0/repo')
+capsys = <_pytest.capture.CaptureFixture object at 0x<addr>>
+
+    def test_the_table_has_the_columns_of_the_adr_and_a_total_row(repo, capsys):
+        add_unit(repo, "app.main", "slow", consumers=3)
+        table = measures_table(load_spec(repo))
+        lines = table.splitlines()
+        assert lines[0] == HEAD and lines[1].count("|") == lines[0].count("|")
+>       assert (
+            lines[2]
+            == "| samplepkg.app.main | slow | 0/0 | 0 | 3 | 8 | 14 | 0 | 0 | 14 | 1.8 |"
+        )
+E       AssertionError: assert '| samplepkg.... | 41 | 4.1 |' == '| samplepkg.... | 14 | 1.8 |'
+E         
+E         - | samplepkg.app.main | slow | 0/0 | 0 | 3 | 8 | 14 | 0 | 0 | 14 | 1.8 |
+E         + | samplepkg.core.calc | fast | 1/1 | 1 | 2 | 10 | 23 | 9 | 9 | 41 | 4.1 |
+
+tests/test_measures.py:140: AssertionError
+2 failed, 9 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_measures.py::test_the_table_lists_slow_medium_fast_then_no_pace_then_by_name
+    src/babregen/measures.py:241: TypeError: '<' not supported between instances of 'int' and 'str'
+FAILED tests/test_measures.py::test_the_table_has_the_columns_of_the_adr_and_a_total_row
+    tests/test_measures.py:140: AssertionError: assert '| samplepkg.... | 41 | 4.1 |' == '| samplepkg.... | 14 | 1.8 |'
+      
+      - | samplepkg.app.main | slow | 0/0 | 0 | 3 | 8 | 14 | 0 | 0 | 14 | 1.8 |
+      + | samplepkg.core.calc | fast | 1/1 | 1 | 2 | 10 | 23 | 9 | 9 | 41 | 4.1 |

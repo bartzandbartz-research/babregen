@@ -1,0 +1,18 @@
+M001 killed (1 failed)
+M002 killed (6 failed)
+M003 killed (4 failed)
+M004 killed (2 failed)
+M005 killed (16 failed)
+M006 killed (8 failed)
+M007 killed (4 failed)
+M008 killed (3 failed)
+M009 killed (10 failed)
+M010 killed (7 failed)
+# Mutation score: babregen._tools
+
+25 evaluations in tests/test_regen_eval__tools.py, 10 mutants.
+
+Base commit `a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d`, working tree clean; Python 3.14.2, pytest 9.2.0.
+
+Mutation score: 10/10 (100 %).
+wrote regen/runs/study/mutation/tools.toml

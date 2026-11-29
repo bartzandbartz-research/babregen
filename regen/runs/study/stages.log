@@ -1,0 +1,16 @@
+== 2026-11-29T18:09:29Z pytest start
+== 2026-11-29T18:15:12Z pytest exit 1
+== 2026-11-29T18:15:32Z controls start
+== 2026-11-29T18:16:12Z controls exit 0
+== 2026-11-29T18:16:12Z mutation start
+== 2026-11-29T18:17:29Z mutation exit 0
+== 2026-11-29T18:17:44Z manifest start
+== 2026-11-29T18:20:52Z manifest exit 0
+== 2026-11-29T18:20:52Z overlong start
+== 2026-11-29T18:20:53Z overlong exit 0
+== 2026-11-29T18:20:53Z canary start
+== 2026-11-29T18:21:14Z canary exit 0
+== 2026-11-29T18:21:32Z runs start
+== 2026-11-29T20:00:11Z runs exit 0
+== 2026-11-29T20:00:11Z rescore start
+== 2026-11-29T20:01:50Z rescore exit 0

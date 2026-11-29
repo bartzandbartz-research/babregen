@@ -1,0 +1,44 @@
+$ /Users/USER/workspace/babregen-study-0.1.0/.venv/bin/babregen score babregen.jsonout regen/runs/study/jsonout-e-seed2-try1/jsonout-1.py --base a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d --timeout 120.0 --out regen/runs/study/rescore/jsonout-e-seed2-try1
+unit = "jsonout"
+protocol = "score"
+babregen_version = "0.1.0"
+started = "2026-11-29T20:00:21Z"
+finished = "2026-11-29T20:00:22Z"
+status = "completed"
+accepted = true
+rule = "accept/1"
+
+[base]
+commit = "a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "ad9794a186730c7d49e47c82c9518f4a7ed9b7b1a048ca93639857aba0c8ab73"
+scoring_timeout_s = 120.0
+
+[inputs]
+bundle_sha256 = "7f5a88fb9a8b441309c3e96b606747a2d96ce6fe8949753bbccb35c6f30726b1"
+module_sha256 = "181e111bb102d234e514ee764904c077e0d74893a2397c6163aeb29282df74f6"
+allowed = []
+allowed_sha256 = []
+candidate_sha256 = "93563bfdd940889b2ddfe163f4d6d02426d6a03d0406b12715dc83997c786653"
+
+[final]
+attempt = 1
+sha256 = "93563bfdd940889b2ddfe163f4d6d02426d6a03d0406b12715dc83997c786653"
+unit_tests_passed = 0
+unit_tests_failed = 0
+unit_tests_errors = 0
+dependents_passed = 4
+dependents_failed = 0
+
+[[attempt]]
+n = 1
+wrote_module = true
+sha256 = "93563bfdd940889b2ddfe163f4d6d02426d6a03d0406b12715dc83997c786653"
+evaluations_passed = 12
+evaluations_failed = 0
+evaluations_errors = 0
+
+run directory: /Users/USER/workspace/babregen-study-0.1.0/regen/runs/study/rescore/jsonout-e-seed2-try1

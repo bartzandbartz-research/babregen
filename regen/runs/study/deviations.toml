@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Deviations from regen/decisions/study-protocol.toml, defects found after the freeze, the
+# hashes of clause (16) and findings of the machine part, in the form of deviations.toml of
+# the pilot. Written by the agent that operated the runs (Claude Fable 5.2 in Claude Code),
+# 2026-11-29. It states what the tool and the server put out; it gives no verdict on a
+# mutant and no category or cause of a rejected run. Entries of the human part (clauses 6,
+# 12, 14) are added by those who carry it out.
+
+[[deviation]]
+id = "S1"
+clause = 8
+text = "The test suite of the tag in the venv of the clone ended with 1 failed, 1397 passed, 1 skipped (setup/pytest.log). The failing test is tests/test_downstream_surface.py::test_the_version_and_the_module_entry_point; pytest shows the comparison of 'babregen 0.1.0\\n' with 'babregen 0.0.1\\n'. This is a defect found after the freeze: it is entered here and not fixed, as clause (1) says. The file is no durable evaluation and no unit test of the five units of clause (2); regen/units/context.toml names it as a consumer of kind test. Clause (8) names no stop for the test suite, the ten controls of clause (4) came out as they must, and the operating agent went on with the runs."
+
+[[deviation]]
+id = "S2"
+clause = 8
+text = "The assumes list says that the manifest hash is recomputed on the run machine before the freeze. For this study it was computed on the run machine on 2026-11-29 from 18:17 to 18:20 UTC, after the tag was pushed and before the canary and the first run, as clause (8) says; the pilot had computed the same value on the same machine on the morning of that day. The value is d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39, equal to the one under assumes."
+
+[[finding]]
+id = "H1"
+clause = 16
+text = "Home directory. After the last run the home directory of the run machine was written as /Users/USER in 58 archived text files: the logs of the driver, of the controls and of the reproduction, runs.log, canary-e.launch.log, setup/pytest.log, 5 files dependents.txt, 5 files evaluations-<n>.txt, 1 file unit_tests.txt and context-e-seed1-again-try1/sessions.jsonl. No other byte was changed; no bundle, candidate module or run.toml held a home path, and none was touched. Two recorded hashes bind a changed text; each is the hash of the text before the replacement. The hashes of all other prompts, of every bundle and of every candidate were recomputed from the archive after the replacement and are equal to the recorded ones."
+hashes = [
+    { file = "context-e-seed1-again-try1/run.toml", key = "session 2 (repair) prompt_sha256", value = "4300a7062d9d8b4cedcab235a41376e7a5cf8fe709916b06317f5c5a288b2c4d", binds = "the prompt of session 2 in context-e-seed1-again-try1/sessions.jsonl, before the replacement" },
+    { file = "context-e-seed1-again-try1/run.toml", key = "session 3 (repair) prompt_sha256", value = "67c7563401c256b309e82a9a7fabb532b962105ca98ba0d7b8b65bbe8eff9884", binds = "the prompt of session 3 in context-e-seed1-again-try1/sessions.jsonl, before the replacement" },
+]
+sessions_jsonl_sha256_before = "26ffee76b48d30ce19de50ad54e7693218db12d8e008fb2063c6cd824a78cbd6"
+sessions_jsonl_sha256_after = "41969ab8aaaa88e2c60e40b4aca263d698c439256af2109429d31ca74cc22ebe"
+
+[[finding]]
+id = "F1"
+clause = 16
+text = "The two repair prompts of H1 held the home directory of the run machine: the failure text that the driver puts into a repair prompt showed, 8 times in each of the two prompts, a path of the Python installation below the home directory (lines of the standard library in a traceback). The replies of the two sessions and the candidates do not hold the path. The same lines are in context-e-seed1-again-try1/evaluations-1.txt and evaluations-2.txt."
+
+[[finding]]
+id = "F2"
+clause = 8
+text = "The prompt longer than the context length (setup/overlong.py: 200,000 repetitions of one word, 1,000,006 characters, max_tokens 8) was answered after 0.4 s with HTTP status 400, no completion and no usage, and the body {\"error\":\"The number of tokens to keep from the initial prompt is greater than the context length. Try to load the model with a larger context length, or provide a shorter input\"} (setup/overlong.toml). The largest session of the runs had 50,038 tokens (prompt plus reply) of 131,072."
+
+[[finding]]
+id = "F3"
+clause = 9
+text = "The second run of seed 1 of babregen.context sent the same first prompt as the first run (prompt_sha256 314a83027b30daf08046b78fcee9f0ac25309c230454b9add78eaa2fa37eab89, seed 1) and got another reply (7,284 and 12,402 completion tokens, different SHA-256 of the reply text)."
+
+[[finding]]
+id = "F4"
+clause = 5
+text = "`babregen mutate` ended with exit code 0 for _tools, jsonout, reports and measures and with 1 for context (mutation/mutation.log); no call ended with 2."
+
+[[finding]]
+id = "F5"
+clause = 8
+text = "stages.log shows the order of the machine part: test suite, controls, mutation analysis, manifest, over-long prompt, canary, runs, reproduction. The chain of stage.sh stops at a stage that does not end with 0; it stopped after the test suite (S1) and was started again with the controls 20 seconds later."
+
+[[finding]]
+id = "F6"
+clause = 10
+text = "The accepted runs measures-e-seed1-try1 and measures-e-seed3-try1 have unit_tests_failed = 2 and 1 in [final] of run.toml. Unit tests are no criterion of accept/1."

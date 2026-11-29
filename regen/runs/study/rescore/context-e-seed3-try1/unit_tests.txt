@@ -1,0 +1,281 @@
+FFFFF..                                                                  [100%]
+=================================== FAILURES ===================================
+__________ test_golden_bundle_is_byte_identical_to_the_pre_port_tool ___________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_bundle_is_byte_ide0/repo')
+broken_repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_bundle_is_byte_ide0/repo')
+
+    def test_golden_bundle_is_byte_identical_to_the_pre_port_tool(repo, broken_repo):
+        spec = load_spec(repo)
+>       bundle = build_context(spec, "core.calc")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_context.py:21: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_bundle_is_byte_ide0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_golden_bundle_is_byte_ide0/repo/regen/decisions/why-add.toml'))})
+name = 'core.calc'
+
+    def build_context(spec: RegenSpec, name: str) -> str:
+        """The regeneration bundle of one unit, as Markdown.
+    
+        The bundle is everything a generator needs and nothing it must not copy: the
+        architecture (allowed dependencies, conventions, open choices), the unit's purpose
+        with its pace and the policy of that pace, its intent, the decisions behind it, the
+        public contract without implementation bodies, the contracts of the modules it may
+        import (``depends_on``), the source of its durable evaluations and the list of its
+        consumers. Whether a regenerated file is accepted is decided by the rule ``accept/1``,
+        `babregen.judge.accept`, and by nothing else.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: The Markdown bundle.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import build_context, load_spec, make_sample_repo
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                bundle = build_context(spec, "core.calc")
+                print(bundle.splitlines()[0])
+                print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+            ```
+        """
+        unit = spec.units.get(name)
+        if not unit:
+            # Try to find by suffix
+>           candidates = [u for u in spec.units if name == u.name or u.name.endswith("." + name)]
+                                                           ^^^^^^
+E           AttributeError: 'str' object has no attribute 'name'
+
+src/babregen/context.py:645: AttributeError
+________________ test_bundle_has_contract_but_no_implementation ________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_bundle_has_contract_but_n0/repo')
+
+    def test_bundle_has_contract_but_no_implementation(repo):
+        spec = load_spec(repo)
+>       bundle = build_context(spec, "core.calc")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_context.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_bundle_has_contract_but_n0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_bundle_has_contract_but_n0/repo/regen/decisions/why-add.toml'))})
+name = 'core.calc'
+
+    def build_context(spec: RegenSpec, name: str) -> str:
+        """The regeneration bundle of one unit, as Markdown.
+    
+        The bundle is everything a generator needs and nothing it must not copy: the
+        architecture (allowed dependencies, conventions, open choices), the unit's purpose
+        with its pace and the policy of that pace, its intent, the decisions behind it, the
+        public contract without implementation bodies, the contracts of the modules it may
+        import (``depends_on``), the source of its durable evaluations and the list of its
+        consumers. Whether a regenerated file is accepted is decided by the rule ``accept/1``,
+        `babregen.judge.accept`, and by nothing else.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: The Markdown bundle.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import build_context, load_spec, make_sample_repo
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                bundle = build_context(spec, "core.calc")
+                print(bundle.splitlines()[0])
+                print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+            ```
+        """
+        unit = spec.units.get(name)
+        if not unit:
+            # Try to find by suffix
+>           candidates = [u for u in spec.units if name == u.name or u.name.endswith("." + name)]
+                                                           ^^^^^^
+E           AttributeError: 'str' object has no attribute 'name'
+
+src/babregen/context.py:645: AttributeError
+_____________________ test_bundle_sections_follow_the_unit _____________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_bundle_sections_follow_th0/repo')
+
+    def test_bundle_sections_follow_the_unit(repo):
+        edit(repo, UNIT_FILE, 'decisions = ["why-add"]', "decisions = []")
+        bundle = build_context(load_spec(repo), "samplepkg.core.calc")
+        assert bundle.startswith("# Regeneration bundle: samplepkg.core.calc\n")
+        assert "## Provenance" not in bundle
+>       assert "- `core` may import from: nothing inside the package" in bundle
+E       AssertionError: assert '- `core` may import from: nothing inside the package' in '# Regeneration bundle: samplepkg.core.calc\n\n## Purpose\n\nAdds numbers.\n\nPace: fast (evals).\n\n## Architecture (...ust keep working)\n\n- `src/samplepkg/app/main.py` (code): sums values with add\n- `docs/guide.qmd` (doc): teaches add'
+
+tests/test_context.py:47: AssertionError
+______ test_contract_stub_keeps_public_methods_attributes_and_docstrings _______
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_contract_stub_keeps_publi0/repo')
+
+    def test_contract_stub_keeps_public_methods_attributes_and_docstrings(repo):
+        write(
+            repo,
+            "src/samplepkg/core/calc.py",
+            '''
+            """Calculator."""
+    
+    
+            class Counter:
+                """Counts."""
+    
+                start = 0
+    
+                def __init__(self, n=0):
+                    self.n = n
+    
+                def bump(self):
+                    """Bump."""
+                    self.n += 1
+                    return self.n
+    
+                def _private(self):
+                    return 42
+    
+    
+            def add(a, b):
+                """Add."""
+                return a + b
+    
+    
+            def hidden():
+                return "x"
+            ''',
+        )
+        edit(repo, UNIT_FILE, 'public = ["add"]', 'public = ["add", "Counter"]')
+>       contract = public_contract(load_spec(repo), "core.calc")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_context.py:88: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_contract_stub_keeps_publi0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_contract_stub_keeps_publi0/repo/regen/decisions/why-add.toml'))})
+name = 'core.calc'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+        unit = spec.units.get(name)
+        if not unit:
+            # Try to find by suffix
+>           candidates = [u for u in spec.units if name == u.name or u.name.endswith("." + name)]
+                                                           ^^^^^^
+E           AttributeError: 'str' object has no attribute 'name'
+
+src/babregen/context.py:377: AttributeError
+____________________ test_unparsable_implementation_raises _____________________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_unparsable_implementation0/repo')
+
+    def test_unparsable_implementation_raises(repo):
+        write(repo, "src/samplepkg/core/calc.py", "def broken(:\n")
+        with pytest.raises(SyntaxError):
+>           public_contract(load_spec(repo), "core.calc")
+
+tests/test_context.py:104: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_unparsable_implementation0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_unparsable_implementation0/repo/regen/decisions/why-add.toml'))})
+name = 'core.calc'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+        unit = spec.units.get(name)
+        if not unit:
+            # Try to find by suffix
+>           candidates = [u for u in spec.units if name == u.name or u.name.endswith("." + name)]
+                                                           ^^^^^^
+E           AttributeError: 'str' object has no attribute 'name'
+
+src/babregen/context.py:377: AttributeError
+5 failed, 2 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_context.py::test_golden_bundle_is_byte_identical_to_the_pre_port_tool
+    src/babregen/context.py:645: AttributeError: 'str' object has no attribute 'name'
+FAILED tests/test_context.py::test_bundle_has_contract_but_no_implementation
+    src/babregen/context.py:645: AttributeError: 'str' object has no attribute 'name'
+FAILED tests/test_context.py::test_bundle_sections_follow_the_unit
+    tests/test_context.py:47: AssertionError: assert '- `core` may import from: nothing inside the package' in '# Regeneration bundle: samplepkg.core.calc\n\n## Purpose\n\nAdds numbers.\n\nPace: fast (evals).\n\n## Architecture (...ust keep wor
+FAILED tests/test_context.py::test_contract_stub_keeps_public_methods_attributes_and_docstrings
+    src/babregen/context.py:377: AttributeError: 'str' object has no attribute 'name'
+FAILED tests/test_context.py::test_unparsable_implementation_raises
+    src/babregen/context.py:377: AttributeError: 'str' object has no attribute 'name'

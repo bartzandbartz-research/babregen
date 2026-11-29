@@ -1,0 +1,127 @@
+[[run]]
+name = "context-e-seed1-again-try1"
+result = "reproduced"
+accepted = false
+final_attempt = 2
+candidate = "context-e-seed1-again-try1/context-2.py"
+exit_code = 1
+
+[[run]]
+name = "context-e-seed1-try1"
+result = "reproduced"
+accepted = false
+final_attempt = 3
+candidate = "context-e-seed1-try1/context-3.py"
+exit_code = 1
+
+[[run]]
+name = "context-e-seed2-try1"
+result = "reproduced"
+accepted = false
+final_attempt = 3
+candidate = "context-e-seed2-try1/context-3.py"
+exit_code = 1
+
+[[run]]
+name = "context-e-seed3-try1"
+result = "reproduced"
+accepted = false
+final_attempt = 3
+candidate = "context-e-seed3-try1/context-3.py"
+exit_code = 1
+
+[[run]]
+name = "jsonout-e-seed1-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 1
+candidate = "jsonout-e-seed1-try1/jsonout-1.py"
+exit_code = 0
+
+[[run]]
+name = "jsonout-e-seed2-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 1
+candidate = "jsonout-e-seed2-try1/jsonout-1.py"
+exit_code = 0
+
+[[run]]
+name = "jsonout-e-seed3-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 1
+candidate = "jsonout-e-seed3-try1/jsonout-1.py"
+exit_code = 0
+
+[[run]]
+name = "measures-e-seed1-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 3
+candidate = "measures-e-seed1-try1/measures-3.py"
+exit_code = 0
+
+[[run]]
+name = "measures-e-seed2-try1"
+result = "reproduced"
+accepted = false
+final_attempt = 2
+candidate = "measures-e-seed2-try1/measures-2.py"
+exit_code = 1
+
+[[run]]
+name = "measures-e-seed3-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 2
+candidate = "measures-e-seed3-try1/measures-2.py"
+exit_code = 0
+
+[[run]]
+name = "reports-e-seed1-try1"
+result = "reproduced"
+accepted = false
+final_attempt = 3
+candidate = "reports-e-seed1-try1/reports-3.py"
+exit_code = 1
+
+[[run]]
+name = "reports-e-seed2-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 1
+candidate = "reports-e-seed2-try1/reports-1.py"
+exit_code = 0
+
+[[run]]
+name = "reports-e-seed3-try1"
+result = "reproduced"
+accepted = false
+final_attempt = 3
+candidate = "reports-e-seed3-try1/reports-3.py"
+exit_code = 1
+
+[[run]]
+name = "tools-e-seed1-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 2
+candidate = "tools-e-seed1-try1/_tools-2.py"
+exit_code = 0
+
+[[run]]
+name = "tools-e-seed2-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 2
+candidate = "tools-e-seed2-try1/_tools-2.py"
+exit_code = 0
+
+[[run]]
+name = "tools-e-seed3-try1"
+result = "reproduced"
+accepted = true
+final_attempt = 2
+candidate = "tools-e-seed3-try1/_tools-2.py"
+exit_code = 0

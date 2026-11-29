@@ -1,0 +1,172 @@
+FF......F.F.....                                                         [100%]
+=================================== FAILURES ===================================
+________ test_the_unmodified_sample_repository_gives_the_golden_report _________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_unmodified_sample_rep0/repo')
+
+    def test_the_unmodified_sample_repository_gives_the_golden_report(repo):
+        expected = (GOLDEN / "clean-deletion-test.txt").read_text(encoding="utf-8")
+>       assert report(repo).markdown + "\n" == expected
+E       AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+E         
+E         Skipping 151 identical leading characters in diff, use -v to show
+E         Skipping 257 identical trailing characters in diff, use -v to show
+E           -|---|
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `docs/guide.qmd` | doc | yes | teaches add |
+E         - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           |
+
+tests/test_regen_eval_reports.py:73: AssertionError
+_______ test_a_repository_with_a_hidden_consumer_gives_the_golden_report _______
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_repository_with_a_hidde0/repo')
+
+    def test_a_repository_with_a_hidden_consumer_gives_the_golden_report(repo):
+        (repo / "src/samplepkg/core").joinpath("bad.py").write_text(
+            "from samplepkg.app import main\n", encoding="utf-8"
+        )
+        (repo / "scripts").mkdir(exist_ok=True)
+        (repo / "scripts/use_it.py").write_text(
+            "from samplepkg.core import calc\n", encoding="utf-8"
+        )
+        (repo / "docs/guide.qmd").write_text("nothing here\n", encoding="utf-8")
+        expected = (GOLDEN / "broken-deletion-test.txt").read_text(encoding="utf-8")
+>       assert report(repo).markdown + "\n" == expected
+E       AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+E         
+E         Skipping 151 identical leading characters in diff, use -v to show
+E         Skipping 302 identical trailing characters in diff, use -v to show
+E           -|---|
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `docs/guide.qmd` | doc | yes | teaches add |
+E           | `scripts/use_it.py` | code | NO |  |
+E         - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `tes
+
+tests/test_regen_eval_reports.py:86: AssertionError
+___ test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number ____
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_undeclared_consumer_is0/repo')
+
+    def test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number(repo):
+        (repo / "scripts").mkdir()
+        (repo / "scripts/use_it.py").write_text(
+            "from samplepkg.core.calc import add\n", encoding="utf-8"
+        )
+        result = report(repo)
+        assert result.regenerable is False
+        assert len(result.gaps) == 1
+        gap = result.gaps[0]
+        assert type(gap).__name__ == "Finding"
+        assert (gap.id, gap.level) == ("DELETE01", "error")
+        assert gap.message == (
+            "scripts/use_it.py depends on the unit but is not a declared consumer"
+        )
+        expected = (
+            HEAD.format(pace="fast")
+            + CALL_ROWS
+            + "| `scripts/use_it.py` | code | NO |  |\n"
+            + MAIN_ROW
+            + EVAL_ROW
+            + KNOWLEDGE
+            + "| C-1 | 1 | why-add |\n"
+            + "\n## Gaps\n\n"
+            + "- DELETE01: scripts/use_it.py depends on the unit but is not a declared "
+            + "consumer\n\n"
+            + "Verdict: NOT regenerable yet (1 gaps)."
+        )
+>       assert result.markdown == expected
+E       AssertionError: assert '# Deletion t...yet (1 gaps).' == '# Deletion t...yet (1 gaps).'
+E         
+E         Skipping 151 identical leading characters in diff, use -v to show
+E         Skipping 301 identical trailing characters in diff, use -v to show
+E           -|---|
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `docs/guide.qmd` | doc | yes | teaches add |
+E           | `scripts/use_it.py` | code | NO |  |
+E         - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `tes
+
+tests/test_regen_eval_reports.py:160: AssertionError
+________ test_a_declared_external_consumer_is_listed_and_does_not_block ________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_declared_external_consu0/repo')
+
+    def test_a_declared_external_consumer_is_listed_and_does_not_block(repo):
+        with (repo / RECORD).open("a", encoding="utf-8") as fh:
+            fh.write(
+                '\n[[consumers]]\nref = "downstream:src/use.py"\nkind = "external"\n'
+                'note = "reads add"\n'
+            )
+        result = report(repo)
+        expected = (
+            HEAD.format(pace="fast")
+            + CALL_ROWS
+            + "| `downstream:src/use.py` | external | yes | reads add |\n"
+            + MAIN_ROW
+            + EVAL_ROW
+            + KNOWLEDGE
+            + "| C-1 | 1 | why-add |\n"
+            + "\n"
+            + "Verdict: regenerable. 1 intent items, all evaluated; "
+            + "4 dependents, all declared."
+        )
+>       assert result.markdown == expected
+E       AssertionError: assert '# Deletion t...all declared.' == '# Deletion t...all declared.'
+E         
+E         Skipping 151 identical leading characters in diff, use -v to show
+E         Skipping 256 identical trailing characters in diff, use -v to show
+E           -|---|
+E         + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           | `docs/guide.qmd` | doc | yes | teaches add |
+E           | `downstream:src/use.py` | external | yes | reads add |
+E         - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+E           |
+
+tests/test_regen_eval_reports.py:191: AssertionError
+4 failed, 12 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report
+    tests/test_regen_eval_reports.py:73: AssertionError: assert '# Deletion t...l declared.\n' == '# Deletion t...l declared.\n'
+      
+      Skipping 151 identical leading characters in diff, use -v to show
+      Skipping 257 identical trailing characters in diff, use -v to show
+        -|---|
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `docs/guide.qmd` | doc | yes | teaches add |
+      - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        |
+FAILED tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report
+    tests/test_regen_eval_reports.py:86: AssertionError: assert '# Deletion t...t (1 gaps).\n' == '# Deletion t...t (1 gaps).\n'
+      
+      Skipping 151 identical leading characters in diff, use -v to show
+      Skipping 302 identical trailing characters in diff, use -v to show
+        -|---|
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `docs/guide.qmd` | doc | yes | teaches add |
+        | `scripts/use_it.py` | code | NO |  |
+      - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `tes
+FAILED tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number
+    tests/test_regen_eval_reports.py:160: AssertionError: assert '# Deletion t...yet (1 gaps).' == '# Deletion t...yet (1 gaps).'
+      
+      Skipping 151 identical leading characters in diff, use -v to show
+      Skipping 301 identical trailing characters in diff, use -v to show
+        -|---|
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `docs/guide.qmd` | doc | yes | teaches add |
+        | `scripts/use_it.py` | code | NO |  |
+      - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `tes
+FAILED tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block
+    tests/test_regen_eval_reports.py:191: AssertionError: assert '# Deletion t...all declared.' == '# Deletion t...all declared.'
+      
+      Skipping 151 identical leading characters in diff, use -v to show
+      Skipping 256 identical trailing characters in diff, use -v to show
+        -|---|
+      + | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        | `docs/guide.qmd` | doc | yes | teaches add |
+        | `downstream:src/use.py` | external | yes | reads add |
+      - | `src/samplepkg/app/main.py` | code | yes | sums values with add |
+        |

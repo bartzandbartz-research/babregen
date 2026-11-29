@@ -1,0 +1,92 @@
+unit = "jsonout"
+protocol = "regeneration"
+protocol_record = "study-protocol"
+babregen_version = "0.1.0"
+host = "maans14"
+started = "2026-11-29T18:31:06Z"
+status = "completed"
+accepted = true
+rule = "accept/1"
+finished = "2026-11-29T18:32:23Z"
+
+[base]
+commit = "a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "ad9794a186730c7d49e47c82c9518f4a7ed9b7b1a048ca93639857aba0c8ab73"
+scoring_timeout_s = 120.0
+
+[generator]
+model = "qwen3.5-122b-a10b"
+model_sha256 = "d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39"
+context_length = 131072
+endpoint = "http://127.0.0.1:1234/v1/completions"
+harness = "babregen 0.1.0 local (standard-library HTTP, no tools)"
+reasoning = "off: empty think block prefilled"
+template = "chatml"
+max_tokens = 32768
+report_tokens = 4096
+session_timeout_s = 5400.0
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+seed = 3
+failure_chars = 12000
+
+[control]
+evaluations_passed = 12
+evaluations_failed = 0
+evaluations_errors = 0
+dependents_passed = 4
+dependents_failed = 0
+
+[inputs]
+bundle_sha256 = "7f5a88fb9a8b441309c3e96b606747a2d96ce6fe8949753bbccb35c6f30726b1"
+module_sha256 = "181e111bb102d234e514ee764904c077e0d74893a2397c6163aeb29282df74f6"
+allowed = []
+allowed_sha256 = []
+
+[final]
+attempt = 1
+sha256 = "b68fbb0da569616d18ded9dd5c03b4de808a9d23418dd33b1d4949a55ac620bb"
+unit_tests_passed = 0
+unit_tests_failed = 0
+unit_tests_errors = 0
+dependents_passed = 4
+dependents_failed = 0
+
+[egress]
+lsof_period_s = 0.25
+lsof_samples = 279
+remotes = ["127.0.0.1:1234"]
+
+[[session]]
+n = 1
+kind = "generate"
+seed = 3
+prompt_sha256 = "41594204dfeac0269b7320d2951cfd1a237e0e6770057c5e4f343d20e6ebbba1"
+prompt_tokens = 6950
+completion_tokens = 1147
+finish_reason = "stop"
+seconds = 21.9
+
+[[session]]
+n = 2
+kind = "report"
+seed = 3
+prompt_sha256 = "0d50868296bc774dfe01a2e7eec6bd0bde65a6e3e846ef063abf7f04d9f74e25"
+prompt_tokens = 8079
+completion_tokens = 1840
+finish_reason = "stop"
+seconds = 52.9
+
+[[attempt]]
+n = 1
+session = 1
+wrote_module = true
+sha256 = "b68fbb0da569616d18ded9dd5c03b4de808a9d23418dd33b1d4949a55ac620bb"
+evaluations_passed = 12
+evaluations_failed = 0
+evaluations_errors = 0

@@ -1,0 +1,6 @@
+PASS import babregen
+PASS import babregen.checks
+PASS import babregen.commands.context
+PASS import babregen.judge
+PASS docstring example public_contract #1
+PASS docstring example build_context #1

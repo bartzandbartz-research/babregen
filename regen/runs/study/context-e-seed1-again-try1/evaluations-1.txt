@@ -1,0 +1,1221 @@
+FFFFFFFFFFFFFFFFF..F.FFF                                                 [100%]
+=================================== FAILURES ===================================
+______________ test_no_body_text_of_the_module_reaches_the_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_body_text_of_the_modul0/repo')
+
+    def test_no_body_text_of_the_module_reaches_the_bundle(root: Path):
+        """CTX-1: only the module docstring and the public signatures and docstrings."""
+        rich(root)
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:267: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:487: in public_contract
+    new_body.append(ast.parse(_render_class_stub(node, set(public_list))).body[0])
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:265: in _render_class_stub
+    return ast.unparse(new_node)
+           ^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:415: in visit_ClassDef
+    self._write_docstring_and_traverse_body(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:199: in _write_docstring_and_traverse_body
+    self.traverse(node.body[1:])
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:182: in traverse
+    self.traverse(item)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = <[AttributeError("'AnnAssign' object has no attribute 'simple'") raised in repr()] AnnAssign object at 0x<addr>>
+
+    def visit_AnnAssign(self, node):
+        self.fill()
+>       with self.delimit_if("(", ")", not node.simple and isinstance(node.target, Name)):
+                                           ^^^^^^^^^^^
+E       AttributeError: 'AnnAssign' object has no attribute 'simple'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:271: AttributeError
+_________ test_no_expression_outside_the_signature_reaches_the_bundle __________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_no_expression_outside_the0/repo')
+
+    def test_no_expression_outside_the_signature_reaches_the_bundle(root: Path):
+        """CTX-1: an expression survives only in the signature (parameters, annotations,
+        default values, decorators, base classes) and in a docstring; every other
+        expression of the stub, a class-level value included, is `...`."""
+        put(root, "src/samplepkg/core/calc.py", LEAKY_MODULE)
+        swap(root, RECORD, 'public = ["add"]', 'public = ["add", "Box"]')
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:361: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:487: in public_contract
+    new_body.append(ast.parse(_render_class_stub(node, set(public_list))).body[0])
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:265: in _render_class_stub
+    return ast.unparse(new_node)
+           ^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:415: in visit_ClassDef
+    self._write_docstring_and_traverse_body(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:199: in _write_docstring_and_traverse_body
+    self.traverse(node.body[1:])
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:182: in traverse
+    self.traverse(item)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:260: in visit_Assign
+    if type_comment := self.get_type_comment(node):
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = Assign(targets=[Name(id='limit', ctx=Store())], value=Constant(value=Ellipsis, kind=None), type_comment=None)
+
+    def get_type_comment(self, node):
+>       comment = self._type_ignores.get(node.lineno) or node.type_comment
+                                         ^^^^^^^^^^^
+E       AttributeError: 'Assign' object has no attribute 'lineno'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError
+_________________ test_the_contract_of_a_rich_module_is_pinned _________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_a_rich_mo0/repo')
+
+    def test_the_contract_of_a_rich_module_is_pinned(root: Path):
+        """CTX-1, CTX-2: the stubs are rendered the same way, byte for byte."""
+        rich(root)
+>       assert public_contract(load_spec(root), UNIT) == RICH_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:396: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:487: in public_contract
+    new_body.append(ast.parse(_render_class_stub(node, set(public_list))).body[0])
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:265: in _render_class_stub
+    return ast.unparse(new_node)
+           ^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:415: in visit_ClassDef
+    self._write_docstring_and_traverse_body(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:199: in _write_docstring_and_traverse_body
+    self.traverse(node.body[1:])
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:182: in traverse
+    self.traverse(item)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = <[AttributeError("'AnnAssign' object has no attribute 'simple'") raised in repr()] AnnAssign object at 0x<addr>>
+
+    def visit_AnnAssign(self, node):
+        self.fill()
+>       with self.delimit_if("(", ")", not node.simple and isinstance(node.target, Name)):
+                                           ^^^^^^^^^^^
+E       AttributeError: 'AnnAssign' object has no attribute 'simple'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:271: AttributeError
+__________ test_a_public_name_bound_by_assignment_is_in_the_contract ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_bound_by_as0/repo')
+
+    def test_a_public_name_bound_by_assignment_is_in_the_contract(root: Path):
+        """CTX-7: `NAME = <literal>` or `NAME = ...`, annotation kept; CTX-1 stays: no
+        other value of the module, and no class-level value, however literal."""
+        assigned(root)
+        spec = load_spec(root)
+>       contract = public_contract(spec, UNIT)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:494: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:487: in public_contract
+    new_body.append(ast.parse(_render_class_stub(node, set(public_list))).body[0])
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:265: in _render_class_stub
+    return ast.unparse(new_node)
+           ^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:415: in visit_ClassDef
+    self._write_docstring_and_traverse_body(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:199: in _write_docstring_and_traverse_body
+    self.traverse(node.body[1:])
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:182: in traverse
+    self.traverse(item)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:260: in visit_Assign
+    if type_comment := self.get_type_comment(node):
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = Assign(targets=[Name(id='size', ctx=Store())], value=Constant(value=Ellipsis, kind=None), type_comment=None)
+
+    def get_type_comment(self, node):
+>       comment = self._type_ignores.get(node.lineno) or node.type_comment
+                                         ^^^^^^^^^^^
+E       AttributeError: 'Assign' object has no attribute 'lineno'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError
+_____________ test_the_contract_of_public_assigned_names_is_pinned _____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_contract_of_public_as0/repo')
+
+    def test_the_contract_of_public_assigned_names_is_pinned(root: Path):
+        """CTX-7, CTX-2: the order and the bytes of the stubs of assigned names: assignments
+        that follow each other are one block, every def and class is set off by two blank
+        lines."""
+        assigned(root)
+>       assert public_contract(load_spec(root), UNIT) == ASSIGNED_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:523: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:487: in public_contract
+    new_body.append(ast.parse(_render_class_stub(node, set(public_list))).body[0])
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:265: in _render_class_stub
+    return ast.unparse(new_node)
+           ^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:415: in visit_ClassDef
+    self._write_docstring_and_traverse_body(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:199: in _write_docstring_and_traverse_body
+    self.traverse(node.body[1:])
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:182: in traverse
+    self.traverse(item)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:260: in visit_Assign
+    if type_comment := self.get_type_comment(node):
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = Assign(targets=[Name(id='size', ctx=Store())], value=Constant(value=Ellipsis, kind=None), type_comment=None)
+
+    def get_type_comment(self, node):
+>       comment = self._type_ignores.get(node.lineno) or node.type_comment
+                                         ^^^^^^^^^^^
+E       AttributeError: 'Assign' object has no attribute 'lineno'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError
+_______________ test_a_public_name_has_exactly_one_stub_or_none ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_public_name_has_exactly0/repo')
+
+    def test_a_public_name_has_exactly_one_stub_or_none(root: Path):
+        """CTX-7: a name bound more than once at the top level is `NAME = ...`, once, at its
+        first binding; an alias is shown as written; a def keeps its own stub and a later
+        assignment of its name has none; an import and a binding inside `if` or `try` have no
+        stub."""
+        put(root, "src/samplepkg/core/calc.py", REBOUND_MODULE)
+        names = ", ".join(f'"{n}"' for n in REBOUND_PUBLIC)
+        swap(root, RECORD, 'public = ["add"]', f"public = [{names}]")
+>       assert public_contract(load_spec(root), UNIT) == REBOUND_CONTRACT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:581: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:554: in public_contract
+    return ast.unparse(stub_tree)
+           ^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:209: in visit_Module
+    self._write_docstring_and_traverse_body(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:201: in _write_docstring_and_traverse_body
+    self.traverse(node.body)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:182: in traverse
+    self.traverse(item)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:260: in visit_Assign
+    if type_comment := self.get_type_comment(node):
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = Assign(targets=[Name(id='M', ctx=Store())], value=Constant(value=Ellipsis, kind=None), type_comment=None)
+
+    def get_type_comment(self, node):
+>       comment = self._type_ignores.get(node.lineno) or node.type_comment
+                                         ^^^^^^^^^^^
+E       AttributeError: 'Assign' object has no attribute 'lineno'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError
+_______ test_a_class_assignment_with_a_target_that_is_no_name_is_dropped _______
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_class_assignment_with_a0/repo')
+
+    def test_a_class_assignment_with_a_target_that_is_no_name_is_dropped(root: Path):
+        """CTX-1: `a, b = 1, 2`, `self.x = 1`, `d[k] = 1` and a chain that has one such target
+        are dropped with their values; a chain of names stays, with `...`."""
+        put(
+            root,
+            "src/samplepkg/core/calc.py",
+            "class C:\n    a, b = 1, 2\n    d[1] = 2\n    p = q = 3\n    r = s.t = 4\n"
+            "    z: int = 5\n",
+        )
+        swap(root, RECORD, 'public = ["add"]', 'public = ["C"]')
+>       assert public_contract(load_spec(root), UNIT) == (
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "class C:\n    p = q = ...\n    z: int = ...\n"
+        )
+
+tests/test_regen_eval_context.py:594: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:487: in public_contract
+    new_body.append(ast.parse(_render_class_stub(node, set(public_list))).body[0])
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:265: in _render_class_stub
+    return ast.unparse(new_node)
+           ^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:415: in visit_ClassDef
+    self._write_docstring_and_traverse_body(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:201: in _write_docstring_and_traverse_body
+    self.traverse(node.body)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:182: in traverse
+    self.traverse(item)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:260: in visit_Assign
+    if type_comment := self.get_type_comment(node):
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = Assign(targets=[Name(id='p', ctx=Store())], value=Constant(value=Ellipsis, kind=None), type_comment=None)
+
+    def get_type_comment(self, node):
+>       comment = self._type_ignores.get(node.lineno) or node.type_comment
+                                         ^^^^^^^^^^^
+E       AttributeError: 'Assign' object has no attribute 'lineno'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError
+__________ test_the_bundle_carries_the_contracts_of_its_dependencies ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo')
+
+    def test_the_bundle_carries_the_contracts_of_its_dependencies(root: Path):
+        """CTX-8: the stubs of what the unit may import, by the rules of CTX-1 and CTX-7."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:1054: in build_context
+    public_contract_str = public_contract(spec, name)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_bundle_carries_the_co0/repo/regen/decisions/why-add.toml'))})
+name = 'LIMIT'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+>       unit = spec.units[name]
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'LIMIT'
+
+src/babregen/context.py:422: KeyError
+________________ test_the_section_of_the_dependencies_is_pinned ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo')
+
+    def test_the_section_of_the_dependencies_is_pinned(root: Path):
+        """CTX-8, CTX-3, CTX-2: the bytes and the place of the section; none without
+        `depends_on`, as the pinned sample bundle shows."""
+        depend(root, ENTRIES)
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:840: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:1054: in build_context
+    public_contract_str = public_contract(spec, name)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_section_of_the_depend0/repo/regen/decisions/why-add.toml'))})
+name = 'LIMIT'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+>       unit = spec.units[name]
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'LIMIT'
+
+src/babregen/context.py:422: KeyError
+______________ test_dependency_stubs_gives_the_stubs_of_one_entry ______________
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo/regen/decisions/why-add.toml'))})
+entry = 'samplepkg.core.rules.LIMIT'
+
+    def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+        """The contract stubs of one ``depends_on`` entry.
+    
+        A ``module.name`` entry gives the one name; a module that is a unit gives its
+        ``public``; any other module or package gives its ``__all__`` or else its public
+        top-level functions and classes. The module docstring is not part of it.
+    
+        Raises:
+            FileNotFoundError: If the entry names no module of the package; the message says
+                that the module does not exist.
+            SyntaxError: If the module does not parse.
+            SpecError: If a ``module.name`` entry names something the module does not define;
+                ``check`` reports both errors as ``COMPILE08``.
+        """
+        parts = entry.split(".")
+    
+        # Check if it's a module.name or just a module
+        is_module_name = len(parts) > 1
+    
+        # Resolve the module path
+        # If entry is "a.b.c", it could be a module "a.b" with name "c", or a module "a.b.c".
+        # The spec says: "for `module.name` where `module` is a module or package of the source tree, the one top-level def, class or assignment `name`"
+        # So we try to import the module part.
+    
+        module_path_str = ".".join(parts[:-1]) if is_module_name else entry
+    
+        # Check if module exists in spec (units) or as a file
+        # We need to find the source path of the module.
+    
+        # Strategy: Try to resolve as a unit first? Or as a file in the source tree.
+        # The spec says: "for `module.name` where `module` is a module or package of the source tree"
+        # "for a module that is a unit, the names of its `public`"
+    
+        # Check if entry (without last part) is a unit
+        potential_unit_name = module_path_str
+    
+        # Check if it's a unit
+        is_unit = potential_unit_name in spec.units
+    
+        if is_unit:
+            # Unit: use public names
+            unit = spec.units[potential_unit_name]
+            module_path_str = str(spec.root / unit.path)
+    
+            # If it's a unit, and entry is just the module name (no .name), then we need all public names.
+            # But if entry is "module.name", then we need the specific name?
+            # Spec: "for `module.name` where `module` is a module or package ... the one top-level def, class or assignment `name`"
+            # "for a module that is a unit, the names of its `public`" -> This implies if it's a unit, we use public.
+            # But what if entry is "unit.module"? The spec says "module.name" -> one name.
+            # So if it's a unit, and entry is "unit.name", we look for `name` in public?
+            # Or if it's a unit, we always show all public?
+            # "for `module.name` where `module` is a module or package of the source tree, the one top-level def, class or assignment `name`"
+            # "for a module that is a unit, the names of its `public`" -> This seems to override: if it's a unit, show public.
+            # But what about "unit.name"?
+            # The spec says: "a dotted name whose last part is a definition must not be read as a module"
+            # So if entry is "a.b", and "a" is a unit, then "b" is the name?
+            # Or if "a.b" is a unit, then we show public of "a.b".
+    
+            # Let's assume: if the module part (before last dot) is a unit, we show all public of that unit.
+            # If the entry is "unit.name", and "unit" is a unit, then we show public of "unit"?
+            # Or do we look for `name` in unit.public?
+            # The spec says: "for a module that is a unit, the names of its `public`"
+            # It doesn't say "the name in public". So if entry is "unit.name", and unit is a unit, we show all public of unit?
+            # But then "unit.name" and "unit" would be the same?
+            # The spec says: "`a` and `a.b` are two entries". So they are different.
+            # If "a" is a unit, then "a.b" means the name `b` from unit `a`?
+            # But then "for a module that is a unit, the names of its `public`" -> does it mean we show all public for "a", and only `b` for "a.b"?
+            # This is ambiguous. Let's look at the test:
+            # "### LIMIT (from samplepkg.core.rules)" -> here rules is a unit, and LIMIT is in public.
+            # So for "samplepkg.core.rules.LIMIT", we show only LIMIT?
+            # And for "samplepkg.core.rules", we show all public of rules.
+    
+            unit_obj = spec.units[potential_unit_name]
+    
+            if is_module_name:
+                # Entry is "unit.name", show only `name` if in public
+                target_name = parts[-1]
+                if target_name not in unit_obj.public:
+                    raise SpecError(f"no module '{potential_unit_name}' exists, and '{potential_unit_name}' defines no top-level '{target_name}'", path=unit_obj.source)
+    
+                # Render the specific name
+                source_path = spec.root / unit_obj.path
+                text = source_path.read_text(encoding="utf-8")
+                tree = ast.parse(text, filename=str(source_path))
+    
+                # Find the node for target_name
+                found = False
+                stubs = []
+    
+                # Check if it's a def/class/assignment in public
+                for node in tree.body:
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        if node.name == target_name:
+                            stubs.append((ast.unparse(ast.parse(_render_function_stub(node, set(unit_obj.public))).body[0]), False))
+                            found = True
+                            break
+                    elif isinstance(node, ast.ClassDef):
+                        if node.name == target_name:
+                            stubs.append((ast.unparse(ast.parse(_render_class_stub(node, set(unit_obj.public))).body[0]), False))
+                            found = True
+                            break
+                    elif isinstance(node, ast.Assign):
+                        for t in node.targets:
+                            if isinstance(t, ast.Name) and t.id == target_name:
+                                # Render assignment
+                                try:
+                                    ast.literal_eval(node.value)
+>                                   stubs.append((ast.unparse(ast.Assign(targets=[t], value=node.value)), True))
+                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+src/babregen/context.py:664: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:260: in visit_Assign
+    if type_comment := self.get_type_comment(node):
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = Assign(targets=[Name(id='LIMIT', ctx=Store())], value=Constant(value=3, kind=None), type_comment=None)
+
+    def get_type_comment(self, node):
+>       comment = self._type_ignores.get(node.lineno) or node.type_comment
+                                         ^^^^^^^^^^^
+E       AttributeError: 'Assign' object has no attribute 'lineno'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError
+
+During handling of the above exception, another exception occurred:
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_dependency_stubs_gives_th0/repo')
+
+    def test_dependency_stubs_gives_the_stubs_of_one_entry(root: Path):
+        """CTX-8: `dependency_stubs` is the section's source: the stubs of one entry, each
+        flagged as an assignment or not."""
+        depend(root, ENTRIES)
+        spec = load_spec(root)
+>       assert dependency_stubs(spec, "samplepkg.core.rules.LIMIT") == [("LIMIT = 3", True)]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:869: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:666: in dependency_stubs
+    stubs.append((ast.unparse(ast.Assign(targets=[t], value=ast.Constant(...))), True))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:624: in unparse
+    return unparser.visit(ast_obj)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:193: in visit
+    self.traverse(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:184: in traverse
+    super().visit(node)
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/ast.py:506: in visit
+    return visitor(node)
+           ^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:260: in visit_Assign
+    if type_comment := self.get_type_comment(node):
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_ast_unparse.Unparser object at 0x<addr>>
+node = Assign(targets=[Name(id='LIMIT', ctx=Store())], value=Constant(value=Ellipsis, kind=None), type_comment=None)
+
+    def get_type_comment(self, node):
+>       comment = self._type_ignores.get(node.lineno) or node.type_comment
+                                         ^^^^^^^^^^^
+E       AttributeError: 'Assign' object has no attribute 'lineno'
+
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError
+_________ test_an_entry_named_twice_is_printed_once_at_its_first_place _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo')
+
+    def test_an_entry_named_twice_is_printed_once_at_its_first_place(root: Path):
+        """CTX-8: the same string twice in `depends_on` gives one subsection; `rules` and
+        `rules.LIMIT` are different entries."""
+        depend(
+            root, ["samplepkg.core.rules", "samplepkg.core.names", "samplepkg.core.rules"]
+        )
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:883: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:1054: in build_context
+    public_contract_str = public_contract(spec, name)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_entry_named_twice_is_p0/repo/regen/decisions/why-add.toml'))})
+name = 'rules'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+>       unit = spec.units[name]
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'rules'
+
+src/babregen/context.py:422: KeyError
+____________ test_the_line_of_imports_names_modules_and_names_apart ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_line_of_imports_names0/repo')
+
+    def test_the_line_of_imports_names_modules_and_names_apart(root: Path):
+        """CTX-8: a module of the entries is its dotted name, the definitions of one module
+        are one item `from <module>: <names>` at the place of the first; the items are
+        separated by `;`, so that no dotted name reads as a module that holds a definition.
+        """
+        prefix = "- this unit may import: "
+    
+        def line(entries: list[str]) -> str:
+            depend(root, entries)
+            bundle = build_context(load_spec(root), UNIT)
+            (found,) = [x for x in bundle.splitlines() if x.startswith(prefix)]
+            return found[len(prefix) :]
+    
+>       assert line(ENTRIES) == (
+               ^^^^^^^^^^^^^
+            "samplepkg.core.rules; samplepkg.core.names; samplepkg.core.plain; "
+            "from samplepkg.core.several: pick; from samplepkg.core.rules: LIMIT"
+        )
+
+tests/test_regen_eval_context.py:910: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_regen_eval_context.py:906: in line
+    bundle = build_context(load_spec(root), UNIT)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/babregen/context.py:1054: in build_context
+    public_contract_str = public_contract(spec, name)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_line_of_imports_names0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_line_of_imports_names0/repo/regen/decisions/why-add.toml'))})
+name = 'LIMIT'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+>       unit = spec.units[name]
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'LIMIT'
+
+src/babregen/context.py:422: KeyError
+_______________ test_a_dependency_without_a_public_name_says_so ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo')
+
+    def test_a_dependency_without_a_public_name_says_so(root: Path):
+        """CTX-8: an entry with no stub is named, with a sentence in place of the block."""
+        put(root, "src/samplepkg/core/bare.py", "def _only():\n    return 1\n")
+        set_entries(root, ["samplepkg.core.bare"])
+>       bundle = build_context(load_spec(root), UNIT)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:1054: in build_context
+    public_contract_str = public_contract(spec, name)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_without_a_pu0/repo/regen/decisions/why-add.toml'))})
+name = 'bare'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+>       unit = spec.units[name]
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'bare'
+
+src/babregen/context.py:422: KeyError
+____________ test_a_dependency_that_cannot_be_read_yields_no_bundle ____________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo')
+
+    def test_a_dependency_that_cannot_be_read_yields_no_bundle(root: Path):
+        """CTX-8: no bundle that silently lacks a contract it names."""
+        depend(root, ["samplepkg.core.names"])
+>       assert "class Name:" in build_context(load_spec(root), UNIT)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_regen_eval_context.py:944: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:1054: in build_context
+    public_contract_str = public_contract(spec, name)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_dependency_that_cannot_0/repo/regen/decisions/why-add.toml'))})
+name = 'names'
+
+    def public_contract(spec: RegenSpec, name: str) -> str:
+        """The public contract of a unit: module docstring, signatures and docstrings, no bodies.
+    
+        Every expression other than a parameter, an annotation, a default value, a decorator,
+        a base class or a docstring is replaced by ``...``; a class-level assignment keeps its
+        targets and annotation and has ``...`` for its value. A name of ``public`` that a
+        top-level assignment binds is shown as ``NAME = <value>`` when the value is a literal
+        (``ast.literal_eval`` accepts it) and as ``NAME = ...`` otherwise, with its annotation;
+        that value is contract because the name is declared public. A name has one stub or
+        none: a name that is bound more than once is ``NAME = ...`` at its first binding, a
+        type alias is shown as written, and a name that only an import or a statement inside
+        ``if`` or ``try`` binds has no stub.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: Python source of the contract stubs.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import load_spec, make_sample_repo, public_contract
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                print(public_contract(spec, "core.calc"))
+            ```
+        """
+>       unit = spec.units[name]
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'names'
+
+src/babregen/context.py:422: KeyError
+______________ test_a_module_that_does_not_parse_yields_no_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo')
+
+    def test_a_module_that_does_not_parse_yields_no_bundle(root: Path):
+        """CTX-1: no bundle without a contract."""
+        put(root, "src/samplepkg/core/calc.py", "def add(a, b:\n    return a + b\n")
+        spec = load_spec(root)
+        for build in (public_contract, build_context):
+>           with pytest.raises(
+                SyntaxError, match=r"^src/samplepkg/core/calc\.py:\d+: \S"
+            ) as e:
+E           AssertionError: Regex pattern did not match.
+E             Expected regex: '^src/samplepkg/core/calc\\.py:\\d+: \\S'
+E             Actual message: "<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed"
+
+tests/test_regen_eval_context.py:984: AssertionError
+_______________ test_a_module_that_is_not_utf8_yields_no_bundle ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_is_not_utf80/repo')
+
+    def test_a_module_that_is_not_utf8_yields_no_bundle(root: Path):
+        """CTX-1: bytes that do not decode are a SyntaxError too, for the module of the unit
+        and for a dependency; the message starts with the path and holds one line."""
+        (root / "src/samplepkg/core/calc.py").write_bytes(b"\xff")
+        spec = load_spec(root)
+        for build in (public_contract, build_context):
+            with pytest.raises(
+                SyntaxError, match=r"^src/samplepkg/core/calc\.py: not valid UTF-8"
+            ) as e:
+>               build(spec, UNIT)
+
+tests/test_regen_eval_context.py:1000: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/babregen/context.py:427: in public_contract
+    text = source_path.read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/pathlib/__init__.py:788: in read_text
+    return f.read()
+           ^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <encodings.utf_8.IncrementalDecoder object at 0x<addr>>
+input = b'\xff', final = True
+
+>   ???
+E   UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+
+<frozen codecs>:325: UnicodeDecodeError
+________________ test_the_sample_bundle_is_pinned_byte_for_byte ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_sample_bundle_is_pinn0/repo')
+
+    def test_the_sample_bundle_is_pinned_byte_for_byte(root: Path):
+        """CTX-2: the bundle and its SHA-256 are a stability contract."""
+        spec = load_spec(root)
+        bundle = build_context(spec, UNIT)
+>       assert bundle == SAMPLE_BUNDLE
+E       AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+E         
+E         Skipping 34 identical leading characters in diff, use -v to show
+E           ore.calc
+E         - 
+E         - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+E           
+E           ## Purpose...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:1017: AssertionError
+________ test_a_unit_without_cited_decisions_has_no_provenance_section _________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_unit_without_cited_deci0/repo')
+
+    def test_a_unit_without_cited_decisions_has_no_provenance_section(root: Path):
+        """CTX-3: the section appears only when an intent item cites a decision."""
+        swap(root, RECORD, 'decisions = ["why-add"]', "decisions = []")
+        bundle = build_context(load_spec(root), UNIT)
+        assert "## Provenance" not in bundle
+        assert "why-add" not in bundle
+>       assert bundle == SAMPLE_BUNDLE.replace(
+            SAMPLE_BUNDLE[
+                SAMPLE_BUNDLE.index("## Provenance") : SAMPLE_BUNDLE.index(
+                    "## Public contract"
+                )
+            ],
+            "",
+        )
+E       AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+E         
+E         Skipping 34 identical leading characters in diff, use -v to show
+E           ore.calc
+E         - 
+E         - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+E           
+E           ## Purpose...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_regen_eval_context.py:1091: AssertionError
+__________ test_only_the_evaluation_files_are_copied_into_the_bundle ___________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_only_the_evaluation_files0/repo')
+
+    def test_only_the_evaluation_files_are_copied_into_the_bundle(root: Path):
+        """CTX-4: evaluations verbatim in record order; unit tests and consumers never."""
+        put(root, "tests/test_calc.py", "def test_unit_add():\n    assert 'UNIT-TEST'\n")
+        put(
+            root,
+            "tests/test_regen_eval_more.py",
+            "import pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            "def test_more():\n    assert 'MORE-EVALUATION'\n\n\n",
+        )
+        swap(
+            root,
+            RECORD,
+            'evaluations = ["tests/test_regen_eval_calc.py"]',
+            'evaluations = ["tests/test_regen_eval_calc.py", '
+            '"tests/test_regen_eval_more.py"]\nunit_tests = ["tests/test_calc.py"]',
+        )
+        bundle = build_context(load_spec(root), UNIT)
+        assert "UNIT-TEST" not in bundle and "test_unit_add" not in bundle
+        assert "result = add(result, value)" not in bundle  # a consumer's source
+        assert "Use `samplepkg.core.calc` to add numbers." not in bundle  # a document
+        calc = "`tests/test_regen_eval_calc.py`"
+        more = "`tests/test_regen_eval_more.py`"
+        assert bundle.index(calc) < bundle.index(more) < bundle.index("## Consumers")
+>       assert (
+            f"{more}\n\n{FENCE}python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\n"
+            f"def test_more():\n    assert 'MORE-EVALUATION'\n{FENCE}\n" in bundle
+        )
+E       assert "`tests/test_regen_eval_more.py`\n\n```python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\ndef test_more():\n    assert 'MORE-EVALUATION'\n```\n" in '# Regeneration bundle: samplepkg.core.calc\n\n## Purpose\n\nAdds numbers.\n\nPace: fast (evals).\n\n## Architecture (...t keep working)\n\n- `src/samplepkg/app/main.py` (code): sums values with add\n- `docs/guide.qmd` (doc): teaches add\n'
+
+tests/test_regen_eval_context.py:1146: AssertionError
+_______________ test_a_missing_evaluation_file_yields_no_bundle ________________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_a_missing_evaluation_file0/repo')
+
+    def test_a_missing_evaluation_file_yields_no_bundle(root: Path):
+        """CTX-4: a bundle never silently lacks an evaluation (exit code 2 in the CLI)."""
+        (root / "tests/test_regen_eval_calc.py").unlink()
+        with pytest.raises(FileNotFoundError) as caught:
+            build_context(load_spec(root), UNIT)
+        message = str(caught.value)
+        assert "\n" not in message and "Errno" not in message
+>       assert UNIT in message and "tests/test_regen_eval_calc.py" in message
+E       AssertionError: assert ('samplepkg.core.calc' in 'Evaluation file not found: tests/test_regen_eval_calc.py')
+
+tests/test_regen_eval_context.py:1159: AssertionError
+______________ test_an_unknown_or_ambiguous_unit_yields_no_bundle ______________
+
+root = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo')
+
+    def test_an_unknown_or_ambiguous_unit_yields_no_bundle(root: Path):
+        """CTX-5: SpecError, which the command line maps to exit code 2."""
+        put(
+            root,
+            "regen/units/app.calc.toml",
+            'summary = "x"\npace = "fast"\n\n'
+            '[[intent]]\nid = "A-1"\nscope = "x"\ninvariant = "x"\nreason = "x"\n'
+            'evaluations = ["test_add"]\n',
+        )
+        spec = load_spec(root)
+        for name in ("nope", "samplepkg.core", "calc"):
+            with pytest.raises(SpecError):
+>               build_context(spec, name)
+
+tests/test_regen_eval_context.py:1175: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+spec = RegenSpec(root=PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo'), architecture...sixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_an_unknown_or_ambiguous_u0/repo/regen/decisions/why-add.toml'))})
+name = 'nope'
+
+    def build_context(spec: RegenSpec, name: str) -> str:
+        """The regeneration bundle of one unit, as Markdown.
+    
+        The bundle is everything a generator needs and nothing it must not copy: the
+        architecture (allowed dependencies, conventions, open choices), the unit's purpose
+        with its pace and the policy of that pace, its intent, the decisions behind it,
+        the public contract without implementation bodies, the contracts of the modules it may
+        import (``depends_on``), the source of its durable evaluations and the list of its
+        consumers. Whether a regenerated file is accepted is decided by the rule ``accept/1``,
+        `babregen.judge.accept`, and by nothing else.
+    
+        Args:
+            spec: The loaded spec.
+            name: Dotted module name, or its unique suffix.
+    
+        Returns:
+            str: The Markdown bundle.
+    
+        Examples:
+            ```{python}
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+    
+            from babregen import build_context, load_spec, make_sample_repo
+    
+            with TemporaryDirectory() as tmp:
+                spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+                bundle = build_context(spec, "core.calc")
+                print(bundle.splitlines()[0])
+                print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+            ```
+        """
+>       unit = spec.units[name]
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'nope'
+
+src/babregen/context.py:888: KeyError
+=============================== warnings summary ===============================
+tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+  <worktree>/src/babregen/context.py:183: DeprecationWarning: AnnAssign.__init__ missing 1 required positional argument: 'simple'. This will become an error in Python 3.15.
+    new_body.append(ast.AnnAssign(target=item.target, annotation=item.annotation, value=ast.Constant(...)))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+21 failed, 3 passed, 7 warnings in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:271: AttributeError: 'AnnAssign' object has no attribute 'simple'
+FAILED tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:271: AttributeError: 'AnnAssign' object has no attribute 'simple'
+FAILED tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'
+FAILED tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'
+FAILED tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'
+FAILED tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'
+FAILED tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies
+    src/babregen/context.py:422: KeyError: 'LIMIT'
+FAILED tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned
+    src/babregen/context.py:422: KeyError: 'LIMIT'
+FAILED tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry
+    /Users/USER/.local/share/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/_ast_unparse.py:175: AttributeError: 'Assign' object has no attribute 'lineno'
+FAILED tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place
+    src/babregen/context.py:422: KeyError: 'rules'
+FAILED tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart
+    src/babregen/context.py:422: KeyError: 'LIMIT'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so
+    src/babregen/context.py:422: KeyError: 'bare'
+FAILED tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle
+    src/babregen/context.py:422: KeyError: 'names'
+FAILED tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle
+    tests/test_regen_eval_context.py:984: AssertionError: Regex pattern did not match.
+      Expected regex: '^src/samplepkg/core/calc\\.py:\\d+: \\S'
+      Actual message: "<tmp>/pytest-of-<user>/pytest-<n>/test_a_module_that_does_not_pa0/repo/src/samplepkg/core/calc.py:1: '(' was never closed"
+FAILED tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle
+    <frozen codecs>:325: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+FAILED tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte
+    tests/test_regen_eval_context.py:1017: AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+      
+      Skipping 34 identical leading characters in diff, use -v to show
+        ore.calc
+      - 
+      - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+        
+        ## Purpose...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section
+    tests/test_regen_eval_context.py:1091: AssertionError: assert '# Regenerati...teaches add\n' == '# Regenerati...teaches add\n'
+      
+      Skipping 34 identical leading characters in diff, use -v to show
+        ore.calc
+      - 
+      - Write `src/samplepkg/core/calc.py` from scratch. You do not get the current implementation. Keep every public name and signature of the contract below, satisfy every intent item, and import nothing outside `depends_on`.
+        
+        ## Purpose...
+      
+      ...Full output truncated, use '-vv' to show
+FAILED tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle
+    tests/test_regen_eval_context.py:1146: assert "`tests/test_regen_eval_more.py`\n\n```python\nimport pytest\n\npytestmark = pytest.mark.regen\n\n\ndef test_more():\n    assert 'MORE-EVALUATION'\n```\n" in '# Regeneration bundle: samplepkg.co
+FAILED tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle
+    tests/test_regen_eval_context.py:1159: AssertionError: assert ('samplepkg.core.calc' in 'Evaluation file not found: tests/test_regen_eval_calc.py')
+FAILED tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle
+    src/babregen/context.py:888: KeyError: 'nope'

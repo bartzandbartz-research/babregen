@@ -1,0 +1,4 @@
+PASS import babregen.cli
+PASS import babregen.commands.check
+PASS docstring example check_document #1
+PASS docstring example error_document #1

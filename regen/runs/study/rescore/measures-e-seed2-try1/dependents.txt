@@ -1,0 +1,6 @@
+PASS import babregen
+PASS import babregen.commands.measures
+PASS docstring example UnitMeasures #1
+PASS docstring example unit_measures #1
+PASS docstring example measure_units #1
+PASS docstring example measures_table #1

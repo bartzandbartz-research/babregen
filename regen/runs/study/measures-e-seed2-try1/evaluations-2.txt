@@ -1,0 +1,54 @@
+................FF                                                       [100%]
+=================================== FAILURES ===================================
+_____________ test_rows_run_slow_then_medium_then_fast_and_by_name _____________
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_rows_run_slow_then_medium0/demo')
+
+    def test_rows_run_slow_then_medium_then_fast_and_by_name(repo):
+        _add_unit(repo, "zeta", "slow")
+        _add_unit(repo, "alpha", "slow")
+        _add_unit(repo, "mid", "medium")
+        spec = load_spec(repo)
+>       assert [m.unit for m in measure_units(spec)] == [
+            "samplepkg.core.alpha",
+            "samplepkg.core.zeta",
+            "samplepkg.core.mid",
+            UNIT,
+        ]
+E       AssertionError: assert ['samplepkg.c...kg.core.zeta'] == ['samplepkg.c...kg.core.calc']
+E         
+E         At index 0 diff: 'samplepkg.core.calc' != 'samplepkg.core.alpha'
+E         Use -v to get more diff
+
+tests/test_regen_eval_measures.py:211: AssertionError
+______ test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums ______
+
+repo = PosixPath('<tmp>/pytest-of-<user>/pytest-<n>/test_the_total_row_sums_the_co0/demo')
+
+    def test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums(repo):
+        _add_unit(repo, "zeta", "slow", code="X = 1\nY = 2\n")
+        table = measures_table(load_spec(repo)).splitlines()
+        assert table[:2] == [HEAD, RULE]
+>       assert [line.split(" | ")[0] for line in table[2:]] == [
+            "| samplepkg.core.zeta",
+            "| samplepkg.core.calc",
+            "| total",
+        ]
+E       AssertionError: assert ['| samplepkg...a', '| total'] == ['| samplepkg...c', '| total']
+E         
+E         At index 0 diff: '| samplepkg.core.calc' != '| samplepkg.core.zeta'
+E         Use -v to get more diff
+
+tests/test_regen_eval_measures.py:223: AssertionError
+2 failed, 16 passed in <time>
+babregen: failing evaluations
+FAILED tests/test_regen_eval_measures.py::test_rows_run_slow_then_medium_then_fast_and_by_name
+    tests/test_regen_eval_measures.py:211: AssertionError: assert ['samplepkg.c...kg.core.zeta'] == ['samplepkg.c...kg.core.calc']
+      
+      At index 0 diff: 'samplepkg.core.calc' != 'samplepkg.core.alpha'
+      Use -v to get more diff
+FAILED tests/test_regen_eval_measures.py::test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums
+    tests/test_regen_eval_measures.py:223: AssertionError: assert ['| samplepkg...a', '| total'] == ['| samplepkg...c', '| total']
+      
+      At index 0 diff: '| samplepkg.core.calc' != '| samplepkg.core.zeta'
+      Use -v to get more diff

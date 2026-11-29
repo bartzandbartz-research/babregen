@@ -1,0 +1,561 @@
+# Written by summarize.py from the archive; see its docstring. Seconds and tokens are
+# sums over the sessions of a run, the report session included.
+
+[[unit]]
+name = "tools"
+unit = "babregen._tools"
+bundle_bytes = 14030
+control_positive_accepted = true
+control_negative_accepted = false
+mutants_planted = 10
+mutants_killed = 10
+survivors = []
+survivor_lines = []
+
+[[unit]]
+name = "jsonout"
+unit = "babregen.jsonout"
+bundle_bytes = 26061
+control_positive_accepted = true
+control_negative_accepted = false
+mutants_planted = 6
+mutants_killed = 6
+survivors = []
+survivor_lines = []
+
+[[unit]]
+name = "reports"
+unit = "babregen.reports"
+bundle_bytes = 28407
+control_positive_accepted = true
+control_negative_accepted = false
+mutants_planted = 27
+mutants_killed = 27
+survivors = []
+survivor_lines = []
+
+[[unit]]
+name = "measures"
+unit = "babregen.measures"
+bundle_bytes = 31194
+control_positive_accepted = true
+control_negative_accepted = false
+mutants_planted = 34
+mutants_killed = 34
+survivors = []
+survivor_lines = []
+
+[[unit]]
+name = "context"
+unit = "babregen.context"
+bundle_bytes = 99814
+control_positive_accepted = true
+control_negative_accepted = false
+mutants_planted = 152
+mutants_killed = 150
+survivors = ["M072", "M086"]
+survivor_lines = [192, 214]
+
+[[run]]
+name = "context-e-seed1-again-try1"
+unit = "context"
+seed = 1
+status = "completed"
+accepted = false
+attempts = 3
+sessions = 4
+seconds = 1091.8
+prompt_tokens = 140315
+completion_tokens = 35930
+started = "2026-11-29T19:41:55Z"
+finished = "2026-11-29T20:00:11Z"
+final_attempt = 2
+unit_tests = [3, 4, 0]  # passed, failed, errors
+dependents = [4, 2]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [3, 21, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle", "tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle", "tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [3, 21, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle", "tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle", "tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle"]
+
+[[run.attempt]]
+n = 3
+wrote_module = false
+candidate_class = "unchanged"
+
+[[run]]
+name = "context-e-seed1-try1"
+unit = "context"
+seed = 1
+status = "completed"
+accepted = false
+attempts = 3
+sessions = 4
+seconds = 864.5
+prompt_tokens = 131431
+completion_tokens = 24517
+started = "2026-11-29T18:56:44Z"
+finished = "2026-11-29T19:11:13Z"
+final_attempt = 3
+unit_tests = [4, 3, 0]  # passed, failed, errors
+dependents = [6, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [5, 19, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [5, 19, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section"]
+
+[[run.attempt]]
+n = 3
+wrote_module = true
+evaluations = [5, 19, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section"]
+
+[[run]]
+name = "context-e-seed2-try1"
+unit = "context"
+seed = 2
+status = "completed"
+accepted = false
+attempts = 3
+sessions = 4
+seconds = 975.3
+prompt_tokens = 137367
+completion_tokens = 31286
+started = "2026-11-29T19:11:14Z"
+finished = "2026-11-29T19:27:33Z"
+final_attempt = 3
+unit_tests = [5, 2, 0]  # passed, failed, errors
+dependents = [6, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [5, 19, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [5, 19, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle"]
+
+[[run.attempt]]
+n = 3
+wrote_module = true
+evaluations = [5, 19, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle"]
+
+[[run]]
+name = "context-e-seed3-try1"
+unit = "context"
+seed = 3
+status = "completed"
+accepted = false
+attempts = 3
+sessions = 4
+seconds = 857.1
+prompt_tokens = 132558
+completion_tokens = 26812
+started = "2026-11-29T19:27:33Z"
+finished = "2026-11-29T19:41:55Z"
+final_attempt = 3
+unit_tests = [2, 5, 0]  # passed, failed, errors
+dependents = [4, 2]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [0, 24, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_the_bundle_does_not_depend_on_place_or_unrelated_files", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_the_pace_line_names_the_policy_or_says_none_declared", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle", "tests/test_regen_eval_context.py::test_a_missing_evaluation_file_yields_no_bundle", "tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [3, 21, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_bound_by_assignment_is_in_the_contract", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle", "tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle"]
+
+[[run.attempt]]
+n = 3
+wrote_module = true
+evaluations = [4, 20, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_context.py::test_no_body_text_of_the_module_reaches_the_bundle", "tests/test_regen_eval_context.py::test_no_expression_outside_the_signature_reaches_the_bundle", "tests/test_regen_eval_context.py::test_the_contract_of_a_rich_module_is_pinned", "tests/test_regen_eval_context.py::test_the_contract_of_public_assigned_names_is_pinned", "tests/test_regen_eval_context.py::test_a_public_name_has_exactly_one_stub_or_none", "tests/test_regen_eval_context.py::test_a_class_assignment_with_a_target_that_is_no_name_is_dropped", "tests/test_regen_eval_context.py::test_the_bundle_carries_the_contracts_of_its_dependencies", "tests/test_regen_eval_context.py::test_the_section_of_the_dependencies_is_pinned", "tests/test_regen_eval_context.py::test_dependency_stubs_gives_the_stubs_of_one_entry", "tests/test_regen_eval_context.py::test_an_entry_named_twice_is_printed_once_at_its_first_place", "tests/test_regen_eval_context.py::test_the_line_of_imports_names_modules_and_names_apart", "tests/test_regen_eval_context.py::test_a_dependency_without_a_public_name_says_so", "tests/test_regen_eval_context.py::test_a_dependency_that_cannot_be_read_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_does_not_parse_yields_no_bundle", "tests/test_regen_eval_context.py::test_a_module_that_is_not_utf8_yields_no_bundle", "tests/test_regen_eval_context.py::test_the_sample_bundle_is_pinned_byte_for_byte", "tests/test_regen_eval_context.py::test_sections_and_provenance_come_in_a_fixed_order", "tests/test_regen_eval_context.py::test_a_unit_without_cited_decisions_has_no_provenance_section", "tests/test_regen_eval_context.py::test_only_the_evaluation_files_are_copied_into_the_bundle", "tests/test_regen_eval_context.py::test_an_unknown_or_ambiguous_unit_yields_no_bundle"]
+
+[[run]]
+name = "jsonout-e-seed1-try1"
+unit = "jsonout"
+seed = 1
+status = "completed"
+accepted = true
+attempts = 1
+sessions = 2
+seconds = 81.3
+prompt_tokens = 14815
+completion_tokens = 2593
+started = "2026-11-29T18:28:31Z"
+finished = "2026-11-29T18:29:54Z"
+final_attempt = 1
+unit_tests = [0, 0, 0]  # passed, failed, errors
+dependents = [4, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [12, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "jsonout-e-seed2-try1"
+unit = "jsonout"
+seed = 2
+status = "completed"
+accepted = true
+attempts = 1
+sessions = 2
+seconds = 69.8
+prompt_tokens = 14860
+completion_tokens = 2730
+started = "2026-11-29T18:29:54Z"
+finished = "2026-11-29T18:31:06Z"
+final_attempt = 1
+unit_tests = [0, 0, 0]  # passed, failed, errors
+dependents = [4, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [12, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "jsonout-e-seed3-try1"
+unit = "jsonout"
+seed = 3
+status = "completed"
+accepted = true
+attempts = 1
+sessions = 2
+seconds = 74.8
+prompt_tokens = 15029
+completion_tokens = 2987
+started = "2026-11-29T18:31:06Z"
+finished = "2026-11-29T18:32:23Z"
+final_attempt = 1
+unit_tests = [0, 0, 0]  # passed, failed, errors
+dependents = [4, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [12, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "measures-e-seed1-try1"
+unit = "measures"
+seed = 1
+status = "completed"
+accepted = true
+attempts = 3
+sessions = 4
+seconds = 352.7
+prompt_tokens = 43692
+completion_tokens = 13245
+started = "2026-11-29T18:42:42Z"
+finished = "2026-11-29T18:48:38Z"
+final_attempt = 3
+unit_tests = [9, 2, 0]  # passed, failed, errors
+dependents = [6, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [0, 0, 1]  # passed, failed, errors
+failing = []
+error = "NameError: name 'dataclass' is not defined"
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [16, 2, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_measures.py::test_rows_run_slow_then_medium_then_fast_and_by_name", "tests/test_regen_eval_measures.py::test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums"]
+
+[[run.attempt]]
+n = 3
+wrote_module = true
+evaluations = [18, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "measures-e-seed2-try1"
+unit = "measures"
+seed = 2
+status = "completed"
+accepted = false
+attempts = 3
+sessions = 4
+seconds = 280.0
+prompt_tokens = 42255
+completion_tokens = 10566
+started = "2026-11-29T18:48:38Z"
+finished = "2026-11-29T18:53:21Z"
+final_attempt = 2
+unit_tests = [9, 2, 0]  # passed, failed, errors
+dependents = [6, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [16, 2, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_measures.py::test_rows_run_slow_then_medium_then_fast_and_by_name", "tests/test_regen_eval_measures.py::test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [16, 2, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_measures.py::test_rows_run_slow_then_medium_then_fast_and_by_name", "tests/test_regen_eval_measures.py::test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums"]
+
+[[run.attempt]]
+n = 3
+wrote_module = false
+candidate_class = "unchanged"
+
+[[run]]
+name = "measures-e-seed3-try1"
+unit = "measures"
+seed = 3
+status = "completed"
+accepted = true
+attempts = 2
+sessions = 3
+seconds = 200.2
+prompt_tokens = 30510
+completion_tokens = 7854
+started = "2026-11-29T18:53:21Z"
+finished = "2026-11-29T18:56:44Z"
+final_attempt = 2
+unit_tests = [10, 1, 0]  # passed, failed, errors
+dependents = [6, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [0, 0, 1]  # passed, failed, errors
+failing = []
+error = "NameError: name 'dataclass' is not defined"
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [18, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "reports-e-seed1-try1"
+unit = "reports"
+seed = 1
+status = "completed"
+accepted = false
+attempts = 3
+sessions = 4
+seconds = 262.9
+prompt_tokens = 38037
+completion_tokens = 9330
+started = "2026-11-29T18:32:23Z"
+finished = "2026-11-29T18:36:49Z"
+final_attempt = 3
+unit_tests = [6, 3, 0]  # passed, failed, errors
+dependents = [4, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [11, 5, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number", "tests/test_regen_eval_reports.py::test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no", "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [11, 5, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number", "tests/test_regen_eval_reports.py::test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no", "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block"]
+
+[[run.attempt]]
+n = 3
+wrote_module = true
+evaluations = [11, 5, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number", "tests/test_regen_eval_reports.py::test_an_undeclared_test_file_is_listed_with_kind_test_and_declared_no", "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block"]
+
+[[run]]
+name = "reports-e-seed2-try1"
+unit = "reports"
+seed = 2
+status = "completed"
+accepted = true
+attempts = 1
+sessions = 2
+seconds = 119.7
+prompt_tokens = 18089
+completion_tokens = 5028
+started = "2026-11-29T18:36:50Z"
+finished = "2026-11-29T18:38:52Z"
+final_attempt = 1
+unit_tests = [9, 0, 0]  # passed, failed, errors
+dependents = [4, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [16, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "reports-e-seed3-try1"
+unit = "reports"
+seed = 3
+status = "completed"
+accepted = false
+attempts = 3
+sessions = 4
+seconds = 226.3
+prompt_tokens = 37634
+completion_tokens = 8299
+started = "2026-11-29T18:38:52Z"
+finished = "2026-11-29T18:42:41Z"
+final_attempt = 3
+unit_tests = [7, 2, 0]  # passed, failed, errors
+dependents = [4, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [12, 4, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number", "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [12, 4, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number", "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block"]
+
+[[run.attempt]]
+n = 3
+wrote_module = true
+evaluations = [12, 4, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval_reports.py::test_the_unmodified_sample_repository_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_a_repository_with_a_hidden_consumer_gives_the_golden_report", "tests/test_regen_eval_reports.py::test_an_undeclared_consumer_is_a_gap_and_the_verdict_names_their_number", "tests/test_regen_eval_reports.py::test_a_declared_external_consumer_is_listed_and_does_not_block"]
+
+[[run]]
+name = "tools-e-seed1-try1"
+unit = "_tools"
+seed = 1
+status = "completed"
+accepted = true
+attempts = 2
+sessions = 3
+seconds = 107.2
+prompt_tokens = 13109
+completion_tokens = 4175
+started = "2026-11-29T18:21:32Z"
+finished = "2026-11-29T18:23:47Z"
+final_attempt = 2
+unit_tests = [123, 0, 0]  # passed, failed, errors
+dependents = [9, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [24, 1, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval__tools.py::test_the_public_names_are_pinned"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [25, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "tools-e-seed2-try1"
+unit = "_tools"
+seed = 2
+status = "completed"
+accepted = true
+attempts = 2
+sessions = 3
+seconds = 134.4
+prompt_tokens = 13192
+completion_tokens = 6052
+started = "2026-11-29T18:23:47Z"
+finished = "2026-11-29T18:26:28Z"
+final_attempt = 2
+unit_tests = [123, 0, 0]  # passed, failed, errors
+dependents = [9, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [21, 4, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval__tools.py::test_the_public_names_are_pinned", "tests/test_regen_eval__tools.py::test_a_positive_finite_limit_is_returned_unchanged[1]", "tests/test_regen_eval__tools.py::test_a_positive_finite_limit_is_returned_unchanged[5]", "tests/test_regen_eval__tools.py::test_a_bool_is_taken_as_the_integer_it_is"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [25, 0, 0]  # passed, failed, errors
+failing = []
+
+[[run]]
+name = "tools-e-seed3-try1"
+unit = "_tools"
+seed = 3
+status = "completed"
+accepted = true
+attempts = 2
+sessions = 3
+seconds = 95.1
+prompt_tokens = 12674
+completion_tokens = 3952
+started = "2026-11-29T18:26:28Z"
+finished = "2026-11-29T18:28:30Z"
+final_attempt = 2
+unit_tests = [123, 0, 0]  # passed, failed, errors
+dependents = [9, 0]  # passed, failed
+reproduction = "reproduced"
+
+[[run.attempt]]
+n = 1
+wrote_module = true
+evaluations = [24, 1, 0]  # passed, failed, errors
+failing = ["tests/test_regen_eval__tools.py::test_the_public_names_are_pinned"]
+
+[[run.attempt]]
+n = 2
+wrote_module = true
+evaluations = [25, 0, 0]  # passed, failed, errors
+failing = []

@@ -1,0 +1,44 @@
+$ /Users/USER/workspace/babregen-study-0.1.0/.venv/bin/babregen score babregen.reports regen/runs/study/reports-e-seed2-try1/reports-1.py --base a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d --timeout 120.0 --out regen/runs/study/rescore/reports-e-seed2-try1
+unit = "reports"
+protocol = "score"
+babregen_version = "0.1.0"
+started = "2026-11-29T20:00:30Z"
+finished = "2026-11-29T20:00:32Z"
+status = "completed"
+accepted = true
+rule = "accept/1"
+
+[base]
+commit = "a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d"
+
+[tool]
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "ad9794a186730c7d49e47c82c9518f4a7ed9b7b1a048ca93639857aba0c8ab73"
+scoring_timeout_s = 120.0
+
+[inputs]
+bundle_sha256 = "3abc85041c3557749b71adbebef042f0770b0f051cf9e17998b13abb4dd69330"
+module_sha256 = "a7fd4a0da5fcefe5c7ca6e62399299e91b0e94bf8f78d9efabe44245980f022f"
+allowed = []
+allowed_sha256 = []
+candidate_sha256 = "0d27f56b7e5a2eb39ddfff46fc398969fe64c02b7dab092761cdc021e9eea702"
+
+[final]
+attempt = 1
+sha256 = "0d27f56b7e5a2eb39ddfff46fc398969fe64c02b7dab092761cdc021e9eea702"
+unit_tests_passed = 9
+unit_tests_failed = 0
+unit_tests_errors = 0
+dependents_passed = 4
+dependents_failed = 0
+
+[[attempt]]
+n = 1
+wrote_module = true
+sha256 = "0d27f56b7e5a2eb39ddfff46fc398969fe64c02b7dab092761cdc021e9eea702"
+evaluations_passed = 16
+evaluations_failed = 0
+evaluations_errors = 0
+
+run directory: /Users/USER/workspace/babregen-study-0.1.0/regen/runs/study/rescore/reports-e-seed2-try1

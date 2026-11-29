@@ -1,0 +1,23 @@
+PASS import babregen
+PASS import babregen.checks
+PASS import babregen.commands.context
+PASS import babregen.judge
+FAIL docstring example public_contract #1
+    Traceback (most recent call last):
+      File "<string>", line 8, in <module>
+        print(public_contract(spec, "core.calc"))
+              ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+      File "<worktree>/src/babregen/context.py", line 377, in public_contract
+        candidates = [u for u in spec.units if name == u.name or u.name.endswith("." + name)]
+                                                       ^^^^^^
+    AttributeError: 'str' object has no attribute 'name'
+
+FAIL docstring example build_context #1
+    Traceback (most recent call last):
+      File "<string>", line 8, in <module>
+        bundle = build_context(spec, "core.calc")
+      File "<worktree>/src/babregen/context.py", line 645, in build_context
+        candidates = [u for u in spec.units if name == u.name or u.name.endswith("." + name)]
+                                                       ^^^^^^
+    AttributeError: 'str' object has no attribute 'name'
+

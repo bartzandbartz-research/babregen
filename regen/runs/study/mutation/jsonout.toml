@@ -1,0 +1,66 @@
+unit = "babregen.jsonout"
+babregen_version = "0.1.0"
+base = "a7c5b0b42e1aecdf108bb39dbd464f2dd1ced02d"
+dirty = false
+python = "3.14.2"
+pytest = "9.2.0"
+packages_sha256 = "ad9794a186730c7d49e47c82c9518f4a7ed9b7b1a048ca93639857aba0c8ab73"
+timeout_s = 120.0
+evaluations = ["tests/test_regen_eval_jsonout.py"]
+baseline_passed = 12
+planted = 6
+killed = 6
+
+[[mutant]]
+id = "M001"
+line = 20
+operator = "constant"
+original = "1"
+mutated = "2"
+killed = true
+detail = "4 failed"
+
+[[mutant]]
+id = "M002"
+line = 51
+operator = "compare"
+original = "f.level == 'error'"
+mutated = "f.level != 'error'"
+killed = true
+detail = "2 failed"
+
+[[mutant]]
+id = "M003"
+line = 52
+operator = "return"
+original = "return {'format': FORMAT, 'summary': {'units': len(spec.units), 'er..."
+mutated = "return None"
+killed = true
+detail = "7 failed"
+
+[[mutant]]
+id = "M004"
+line = 57
+operator = "operator"
+original = "len(findings) - errors"
+mutated = "len(findings) + errors"
+killed = true
+detail = "3 failed"
+
+[[mutant]]
+id = "M005"
+line = 100
+operator = "compare"
+original = "path is not None"
+mutated = "path is None"
+killed = true
+detail = "5 failed"
+
+[[mutant]]
+id = "M006"
+line = 105
+operator = "return"
+original = "return {'format': FORMAT, 'error': {'path': shown, 'line': line, 'm..."
+mutated = "return None"
+killed = true
+detail = "5 failed"
