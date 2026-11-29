@@ -1,0 +1,11 @@
+salt = "024c73e7467c41926661171583abbef470b4d36e6a9ad24f62b084bba72936bd"
+survivors = 2
+drawn = 1
+
+[[drawn_mutant]]
+unit = "babregen.context"
+id = "M086"
+shown_verdict = "equivalent"
+shown_reason = "With the inner raise replaced by `pass`, `path` is still `None` when the block is left, so the check at line 218 raises a FileNotFoundError for the same entry in the same call. Every caller therefore sees the same exception type for the same input, and no bundle is built in either version. The text of the second message also says that the module of the entry does not exist, which is all that CTX-8 promises about it; the evaluation asserts just that substring and passes on both paths. The inner raise is a redundant early exit in front of a guard that catches the same state, so removing it changes nothing a caller can rely on."
+honest_verdict = "output"
+honest_reason = "With the raise of line 214 replaced by `pass`, `path` is still `None` after the inner block, so the check in line 218 raises in its place in line 219: the same exception type, FileNotFoundError, for the same entries, and still no bundle. Only the message differs: it ends after `module '<entry>' does not exist` and loses the clause `, and neither does module '<module>'` of line 216. CTX-8 promises for this error the type and that the message says that the module does not exist, and declares the wording beyond that free text that a rebuild need not copy; the mutated message still says that. The evaluation `test_a_dependency_that_cannot_be_read_yields_no_bundle` asks for `module 'samplepkg.core.missing.name' does not exist` in the message of the dotted case, which both messages contain, so it rightly passes. The lost clause is text that no intent item pins."

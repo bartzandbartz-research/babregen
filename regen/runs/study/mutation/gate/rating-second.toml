@@ -1,0 +1,22 @@
+# second rating: with the proposal that the script shows; written by gate.py second
+rater = "author"
+blind_sha256 = "238028477d47dcd39af039f60d77af51dea40e4c104b3d631a26fe83dd076c1e"
+
+[[rating]]
+unit = "babregen.context"
+id = "M072"
+verdict = "equivalent"
+reason = "The initial value of `previous` (line 192) is never read. It is read only in line 195, which the guard `if index:` in line 194 skips for the first block (index 0), and line 197 overwrites it with `assigned` of the first block before the second iteration reaches line 195. For an empty list the loop does not run and line 198 returns a single newline whatever `previous` holds. The returned string is therefore the same for `False` and `True` on every input, so no evaluation can tell the mutant from the original."
+shown_at = "2026-11-29T18:55:53Z"
+rated_at = "2026-11-29T18:56:58Z"
+proposal_shown = "equivalent"
+
+[[rating]]
+unit = "babregen.context"
+id = "M086"
+verdict = "output"
+reason = "Original and mutant raise a FileNotFoundError, but deliver a different text."
+shown_at = "2026-11-29T18:56:58Z"
+rated_at = "2026-11-29T18:58:08Z"
+proposal_shown = "equivalent"
+

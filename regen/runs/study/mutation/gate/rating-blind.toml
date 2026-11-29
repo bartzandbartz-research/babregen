@@ -1,0 +1,19 @@
+# first rating: blind, from the mutant and its source lines; written by gate.py blind
+rater = "author"
+
+[[rating]]
+unit = "babregen.context"
+id = "M072"
+verdict = "equivalent"
+reason = "The start value of previous is never read. So the original code and the mutant return the same text for every feasible block list."
+shown_at = "2026-11-29T18:47:40Z"
+rated_at = "2026-11-29T18:52:43Z"
+
+[[rating]]
+unit = "babregen.context"
+id = "M086"
+verdict = "output"
+reason = "Original and mutant raise a FileNotFoundError, but deliver a different text."
+shown_at = "2026-11-29T18:52:43Z"
+rated_at = "2026-11-29T18:55:41Z"
+

@@ -1,0 +1,15 @@
+# third rating: after the reveal, drawn mutants only; written by gate.py reveal
+rater = "author"
+second_sha256 = "2b37ac2a9f60ced0b23916d644f10866cd4095e02809eeaaadf0e9eb32b354d9"
+revealed_at = "2026-11-29T18:58:19Z"
+
+[[rating]]
+unit = "babregen.context"
+id = "M086"
+verdict = "output"
+reason = "A FileNotFoundError is raised."
+shown_at = "2026-11-29T18:58:19Z"
+rated_at = "2026-11-29T19:01:14Z"
+proposal_shown = "equivalent"
+proposal_honest = "output"
+
