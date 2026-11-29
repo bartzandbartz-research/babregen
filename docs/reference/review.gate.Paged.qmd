@@ -1,7 +1,7 @@
 # review.gate.Paged { #babregen.review.gate.Paged }
 
 ```python
-review.gate.Paged(stage, path, size, commit, pushed)
+review.gate.Paged(stage, path, size, pushed)
 ```
 
 What `page` wrote.
@@ -13,7 +13,6 @@ What `page` wrote.
 | stage  | [str](`str`)           | ``blind``, ``second`` or ``third``.                                                                                                  |
 | path   | [Path](`pathlib.Path`) | The page.                                                                                                                            |
 | size   | [int](`int`)           | Its size in bytes.                                                                                                                   |
-| commit | [str](`str`)           | The commit of the previous step (``seal.toml`` for the blind page, else the rating file before).                                     |
 | pushed | [bool](`bool`) \| None | For the blind page, whether the upstream holds the commit of ``seal.toml`` (``False`` if the branch has no upstream); else ``None``. |
 
 ## Examples {.doc-section .doc-section-examples}
@@ -23,5 +22,5 @@ from pathlib import Path
 
 from babregen.review.gate import Paged
 
-print(Paged("blind", Path("gate-blind.html"), 1, "0" * 40, False).stage)
+print(Paged("blind", Path("gate-blind.html"), 1, False).stage)
 ```

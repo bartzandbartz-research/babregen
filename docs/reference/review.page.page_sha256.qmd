@@ -47,7 +47,6 @@ spec = PageSpec(
          Column("written_at", "meta", "exported_at")),
     columns=(Column("unit", "item"), Column("id", "item"),
              Column("verdict", "state"), Column("reason", "state"),
-             Column("from", "const", value="second"),
              Column("drawn", "const", value=False)),
 )
 print(len(page_sha256(spec)))

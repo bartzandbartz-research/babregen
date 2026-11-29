@@ -1,0 +1,31 @@
+# review.formats.parse_time { #babregen.review.formats.parse_time }
+
+```python
+review.formats.parse_time(stamp)
+```
+
+The moment a time stamp of the files names, in UTC; ``None`` if it names none.
+
+The one parser of every time in the review files. A stamp has the shape
+``2026-01-31T09:30:00Z`` and must also be a date of the calendar, so
+``2026-13-45T25:61:61Z`` is ``None``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description               | Default    |
+|--------|--------------|---------------------------|------------|
+| stamp  | [str](`str`) | The text of a time field. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                    | Description                                                        |
+|--------|-----------------------------------------|--------------------------------------------------------------------|
+|        | [datetime](`datetime.datetime`) \| None | datetime \| None: The moment, with the time zone UTC, or ``None``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.formats import parse_time
+
+print(parse_time("2026-01-31T09:30:00Z"), parse_time("2026-13-45T25:61:61Z"))
+```

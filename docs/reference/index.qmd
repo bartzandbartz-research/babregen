@@ -162,6 +162,7 @@ and the steps of the coding and of the gate.
 | [review.formats.Field](review.formats.Field.qmd#babregen.review.formats.Field) | One key of a file kind. |
 | [review.formats.dump](review.formats.dump.qmd#babregen.review.formats.dump) | Write a file of `kind` as TOML text: the one writer of all review files. |
 | [review.formats.load](review.formats.load.qmd#babregen.review.formats.load) | Read a review file strictly. |
+| [review.formats.parse_time](review.formats.parse_time.qmd#babregen.review.formats.parse_time) | The moment a time stamp of the files names, in UTC; ``None`` if it names none. |
 | [review.formats.validate](review.formats.validate.qmd#babregen.review.formats.validate) | Check `data` against the table of `kind`. |
 | [review.vocab.Term](review.vocab.Term.qmd#babregen.review.vocab.Term) | One word of a vocabulary with its definition and a reading hint. |
 | [review.vocab.names](review.vocab.names.qmd#babregen.review.vocab.names) | The words of a vocabulary. |

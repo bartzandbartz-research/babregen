@@ -23,5 +23,5 @@ The number of drawn survivors, by `DRAWN_RULE`.
 ```{python}
 from babregen.review.vocab import drawn_count
 
-print([drawn_count(n) for n in (1, 2, 3, 5, 15, 31)])
+print([drawn_count(n) for n in (1, 2, 3, 5, 15, 25, 31)])
 ```

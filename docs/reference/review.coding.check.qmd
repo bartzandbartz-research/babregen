@@ -1,18 +1,19 @@
 # review.coding.check { #babregen.review.coding.check }
 
 ```python
-review.coding.check(root, directory, run=None)
+review.coding.check(root, directory, run=None, *, notes=None)
 ```
 
 Check the proposals, the checks of second agents and, if present, ``answers.toml``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name      | Type                                   | Description                                                     | Default    |
-|-----------|----------------------------------------|-----------------------------------------------------------------|------------|
-| root      | [Path](`pathlib.Path`)                 | The project root.                                               | _required_ |
-| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory.                                           | _required_ |
-| run       | [str](`str`) \| None                   | Only this run's proposal; ``answers.toml`` is then not checked. | `None`     |
+| Name      | Type                                   | Description                                                                                                                                                                                                                                                                                                                                                             | Default    |
+|-----------|----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                 | The project root.                                                                                                                                                                                                                                                                                                                                                       | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory.                                                                                                                                                                                                                                                                                                                                                   | _required_ |
+| run       | [str](`str`) \| None                   | Only this run's proposal; ``answers.toml`` is then not checked.                                                                                                                                                                                                                                                                                                         | `None`     |
+| notes     | [list](`list`)\[[str](`str`)\] \| None | A list that `check` appends to: what it could not verify here. If the running babregen is not the one that started the session, ``page_sha256`` of ``answers.toml`` is not compared with a rebuild of the page (a page is verifiable with the version that built it), and a note names that version; everything that does not depend on the rendering is still checked. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 
