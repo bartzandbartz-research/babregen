@@ -105,9 +105,26 @@ def test_the_draft_names_what_the_tree_shows(repo):
     kinds = {c.ref: c.kind for c in unit.consumers}
     assert kinds["src/samplepkg/app/main.py"] == "code"
     assert kinds["scripts/use_it.py"] == "code"
-    assert kinds["tests/helper.py"] == kinds["tests/test_regen_eval_calc.py"] == "test"
+    assert kinds["tests/helper.py"] == "test"
+    assert "tests/test_regen_eval_calc.py" not in kinds
+    assert unit.evaluations == ("tests/test_regen_eval_calc.py",)
     assert kinds["docs/guide.qmd"] == "doc"
     assert not re.search(r"^(unit|path|risk) =", text, re.MULTILINE)
+
+
+def test_the_evaluation_file_of_the_module_is_an_evaluation_of_the_draft(repo):
+    (repo / UNIT_FILE).unlink()
+    spec = load_spec(repo)
+    target, text = scaffold_unit(spec, "core.calc", "slow")
+    target.write_text(text, encoding="utf-8")
+    unit = load_unit(target, spec.architecture)
+    assert unit.evaluations == ("tests/test_regen_eval_calc.py",)
+    assert "tests/test_regen_eval_calc.py" not in [c.ref for c in unit.consumers]
+    # Without such a file the draft says where to write one.
+    target.unlink()
+    (repo / "tests/test_regen_eval_calc.py").unlink()
+    _, text = scaffold_unit(load_spec(repo), "core.calc", "slow")
+    assert "evaluations = []  # e.g. tests/test_regen_eval_calc.py" in text
 
 
 def test_the_draft_refuses_what_cannot_be_drafted(repo):

@@ -536,7 +536,8 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
     module docstring as summary, the public names (``__all__``, else public defs,
     classes and upper-case constants), the package imports as ``depends_on``, and every
     file that references the module as a consumer (test files named after the module as
-    ``unit_tests``). The record names neither the unit nor its path: both follow from the
+    ``unit_tests``, and ``tests/test_regen_eval_<module>.py``, which the unit's durable
+    evaluations are written in, as ``evaluations``). The record names neither the unit nor its path: both follow from the
     file name. What only a person can supply is left open: the intent items, the
     evaluations, the decisions and the external consumers. The
     draft therefore fails ``check`` with ``INTENT01`` until at least one intent item is
@@ -601,6 +602,7 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
         }
     )
     leaf = name.rpartition(".")[2]
+    evaluations: list[str] = []
     unit_tests: list[str] = []
     consumers: list[tuple[str, str]] = []
     importers = find_importers(
@@ -612,7 +614,9 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
         doc_globs=arch.doc_globs,
     )
     for ref in importers:
-        if (
+        if ref == f"tests/test_regen_eval_{leaf}.py":
+            evaluations.append(ref)
+        elif (
             ref.endswith(".py")
             and ref.split("/", 1)[0] == "tests"
             and Path(ref).stem.startswith(f"test_{leaf}")
@@ -631,7 +635,11 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
         f"pace = {toml_string(pace)}",
         _toml_list("public", public),
         _toml_list("depends_on", depends_on),
-        f"evaluations = []  # e.g. tests/test_regen_eval_{leaf}.py, marked pytest.mark.regen",
+        (
+            _toml_list("evaluations", evaluations)
+            if evaluations
+            else f"evaluations = []  # e.g. tests/test_regen_eval_{leaf}.py, marked pytest.mark.regen"
+        ),
         _toml_list("unit_tests", unit_tests),
         "",
         '# Intent: what must stay true for any implementation, and why. Ask "what would a',

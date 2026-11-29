@@ -29,17 +29,21 @@ invariant = """
 The draft of a module is filled in from the tree: the first paragraph of the module
 docstring as summary, public_names as public, the package imports as depends_on, and every
 file that references the module as a consumer of the kind that add-consumer infers (test
-files named after the module are unit_tests). It names neither the unit nor its path, loads
+files named after the module are unit_tests, and `tests/test_regen_eval_<module>.py` is
+listed as an evaluation and not as a consumer). It names neither the unit nor its path, loads
 with the strict loader and fails the check only with INTENT01, so that a scaffold never
 passes unreviewed. The package itself is drafted as __init__.toml. A module that has a
 record, a pace outside the three, no file or a file that does not parse is refused."""
 reason = """
 The draft is the first record of a unit, and what the tree can tell must not be typed
 again. What only a person can supply stays open and is reported, so a draft cannot be taken
-for a finished record."""
+for a finished record. A file that is both an evaluation and a consumer of the same unit
+says the same thing twice, and `check` does not object, so the draft does not put it in
+both places."""
 evaluations = [
     "test_the_draft_of_a_module_loads_and_fails_only_with_intent01",
     "test_the_draft_names_what_the_tree_shows",
+    "test_the_evaluation_file_of_the_module_is_an_evaluation_of_the_draft",
     "test_the_draft_refuses_what_cannot_be_drafted",
 ]
 decisions = ["regen-tool-babregen"]

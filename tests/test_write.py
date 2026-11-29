@@ -36,7 +36,9 @@ def test_new_unit_drafts_a_record_from_the_tree(repo):
     assert unit.unit_tests == ("tests/test_calc.py",)
     kinds = {c.ref: c.kind for c in unit.consumers}
     assert kinds["src/samplepkg/app/main.py"] == "code"
-    assert kinds["tests/test_regen_eval_calc.py"] == "test"
+    # The evaluation file of the unit is an evaluation of the draft, not a consumer.
+    assert unit.evaluations == ("tests/test_regen_eval_calc.py",)
+    assert "tests/test_regen_eval_calc.py" not in kinds
     assert kinds["docs/guide.qmd"] == "doc" and kinds["docs/extra.qmd"] == "doc"
     # Every dependent is declared; only the missing intent keeps the draft from passing the check.
     assert ids(check_unit(spec, unit)) == ["INTENT01"]
@@ -68,8 +70,17 @@ def test_the_package_itself_is_drafted_as_init(repo):
     assert (unit.name, unit.path) == ("samplepkg", "src/samplepkg/__init__.py")
 
 
+def test_the_draft_lists_the_evaluation_file_that_exists(repo):
+    (repo / UNIT_FILE).unlink()
+    _, text = scaffold_unit(load_spec(repo), "core.calc", "fast")
+    assert 'evaluations = ["tests/test_regen_eval_calc.py"]' in text
+    assert not re.search(r"^evaluations = \[\]", text, re.MULTILINE)
+    assert 'ref = "tests/test_regen_eval_calc.py"' not in text
+
+
 def test_draft_header_names_babregen_and_is_dated(repo):
     (repo / UNIT_FILE).unlink()
+    (repo / "tests/test_regen_eval_calc.py").unlink()  # none to name: a comment says so
     _, text = scaffold_unit(load_spec(repo), "core.calc", "fast")
     assert re.search(
         r"^# Drafted by `babregen new-unit` on \d{4}-\d\d-\d\d\. ", text, re.MULTILINE

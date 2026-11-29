@@ -40,7 +40,9 @@ has no record yet; the file name is the unit name without the package. Everythin
 tree can tell is filled in: the first docstring paragraph as summary, the public names (`__all__`, else public
 definitions and constants), the package imports as `depends_on`, and every file that
 references the module as a consumer. What only a person can supply is left open: the
-intent items, the evaluations, the decisions and the external consumers.
+intent items, the decisions and the external consumers. A file `tests/test_regen_eval_<module>.py`
+is listed under `evaluations`, not under `consumers`; a unit without such a file keeps
+`evaluations = []` and a comment that says where to write one.
 
 :::
 
@@ -87,18 +89,14 @@ a draft never passes unreviewed.
 
 Ask what a competent stranger would get wrong, state it with its reason, and name the
 evaluation that checks it and the decision record behind it. Here the sample already has an
-evaluation, `test_add`, and a decision, `why-add`. The draft lists no evaluation file yet, so
-name it first; then `add-intent` appends the item. It takes the prose as options, checks that
+evaluation, `test_add`, in `tests/test_regen_eval_calc.py`, which the draft already lists, and a
+decision, `why-add`. `add-intent` appends the item. It takes the prose as options, checks that
 the evaluation and the decision exist before it writes, and prints what the check says about the
 record afterwards. A misspelled name is refused with the name it probably meant.
 
 ```{python}
 unit = root / "regen" / "units" / "core.calc.toml"
-unit.write_text(
-    unit.read_text().replace(
-        "evaluations = []", 'evaluations = ["tests/test_regen_eval_calc.py"]', 1
-    )
-)
+assert 'evaluations = ["tests/test_regen_eval_calc.py"]' in unit.read_text()
 item = [
     "--scope", "add", "--invariant", "add(a, b) == a + b",
     "--reason", "Callers rely on plain arithmetic.",

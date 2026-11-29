@@ -77,14 +77,12 @@ regen check: 0 units, 0 errors, 0 warnings
 
 Nothing is recorded yet. `new-unit` drafts the record of a module from the tree: the
 summary from its docstring, the public names, the imports and the files that use it. The
-draft fails the check until the first intent item is written, so it never passes
-unreviewed. Name the evaluation file in the record: edit `regen/units/util.toml` and change
-`evaluations = []` to `evaluations = ["tests/test_regen_eval_util.py"]`, or let `sed` do it:
+evaluation file `tests/test_regen_eval_util.py` is listed under `evaluations`, because it
+carries the name the durable evaluations of a unit have. The draft fails the check until
+the first intent item is written, so it never passes unreviewed.
 
 ```bash
 babregen new-unit util --pace fast
-sed 's|^evaluations = \[\].*|evaluations = ["tests/test_regen_eval_util.py"]|' regen/units/util.toml > util.tmp
-mv util.tmp regen/units/util.toml
 ```
 
 ```
