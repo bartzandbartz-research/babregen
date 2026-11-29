@@ -26,6 +26,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 
 from babregen._tools import ConfigurationError
@@ -48,11 +49,9 @@ __all__ = [
 
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*")
 _SOURCES = ("const", "meta", "item", "state")
-_RESOURCE = re.compile(
-    r"""(?:\b(?:src|href|action|data|poster)\s*=\s*["']?\s*(?:https?:)?//"""
-    r"""|url\(\s*["']?\s*(?:https?:)?//|@import)""",
-    re.IGNORECASE,
-)
+_URL_ATTRIBUTES = ("src", "href", "action", "data", "poster")
+_REMOTE = re.compile(r"\s*(?:https?:)?//", re.IGNORECASE)
+_REMOTE_STYLE = re.compile(r"""url\(\s*["']?\s*(?:https?:)?//|@import""", re.IGNORECASE)
 _PRESELECTED = re.compile(
     r"<(?:input|option)\b[^>]*\b(?:checked|selected)\b", re.IGNORECASE
 )
@@ -238,6 +237,47 @@ class PageSpec:
     final: bool = False
     revisions_key: str = ""
     meta: tuple[MetaField, ...] = ()
+
+
+class _Resources(HTMLParser):
+    """Finds what a browser would load from a network: the elements and the style of a page.
+
+    Only real markup counts: an attribute that points to a remote address, a ``style``
+    attribute or ``<style>`` element that loads one. Text content, escaped or not, is
+    never a resource, so code that mentions ``@importlib`` or ``url(//x)`` is fine. The
+    content of ``<script>`` is the script of the engine and the JSON data block.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.remote = False
+        self._style = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._style = tag == "style"
+        for name, value in attrs:
+            if value is None:
+                continue
+            if name.lower() in _URL_ATTRIBUTES and _REMOTE.match(value):
+                self.remote = True
+            if name.lower() == "style" and _REMOTE_STYLE.search(value):
+                self.remote = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "style":
+            self._style = False
+
+    def handle_data(self, data: str) -> None:
+        if self._style and _REMOTE_STYLE.search(data):
+            self.remote = True
+
+
+def _loads_resource(markup: str) -> bool:
+    """Whether `markup` loads a resource from a network."""
+    found = _Resources()
+    found.feed(markup)
+    found.close()
+    return found.remote
 
 
 def terms_table(terms: tuple[Term, ...], hints: bool = True) -> str:
@@ -586,7 +626,7 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
     for piece in (raw, text):
         if _PRESELECTED.search(piece):
             raise ConfigurationError("the page pre-selects an answer")
-        if _RESOURCE.search(piece.replace(JS, "").replace(CSS, "")):
+        if _loads_resource(piece.replace(JS, "").replace(CSS, "")):
             raise ConfigurationError("the page loads an external resource")
     if root is not None and str(root.resolve()) in text:
         raise ConfigurationError(

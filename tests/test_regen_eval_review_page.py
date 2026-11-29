@@ -320,6 +320,13 @@ def test_a_page_with_bad_items_or_questions_is_refused():
             build_page(replace(spec, first=first))
 
 
+def with_second_set(spec: PageSpec) -> PageSpec:
+    """The spec with a second field set, which an item with a revealed block needs."""
+    return replace(
+        spec, second=(Question("final", "Final", choices=VERDICTS),), second_key="saved"
+    )
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -328,6 +335,11 @@ def test_a_page_with_bad_items_or_questions_is_refused():
         '<img src="https://example.org/x.png">',
         '<a href="//example.org/">x</a>',
         '<div style="background:url(https://example.org/x)">x</div>',
+        '<object data="//example.org/x.swf"></object>',
+        '<style>@import "https://example.org/x.css";</style>',
+        "<style>p{background:url(//example.org/x)}</style>",
+        '<script src="//example.org/x.js"></script>',
+        '<IMG SRC=" HTTP://example.org/x.png">',
     ],
 )
 def test_pre_selection_and_external_resources_are_refused(bad: str):
@@ -336,8 +348,27 @@ def test_pre_selection_and_external_resources_are_refused(bad: str):
     with pytest.raises(ConfigurationError):
         build_page(replace(spec, items=(item,)))
     hidden = replace(spec.items[0], after_html=bad)
-    with pytest.raises(ConfigurationError):
-        build_page(replace(spec, items=(hidden,)))
+    with pytest.raises(ConfigurationError, match="pre-selects|external resource"):
+        build_page(with_second_set(replace(spec, items=(hidden,))))
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "from importlib import import_module  # @importlib",
+        "css = 'background: url(//x)'",
+        'page = \'<object data=//x src="//x" href="http://x">\'',
+        "@import something",
+    ],
+)
+def test_code_that_mentions_a_resource_as_text_does_not_refuse_the_page(code: str):
+    spec = gate_spec()
+    from babregen.review._engine import esc
+
+    shown = f"<pre>{esc(code)}</pre>"
+    item = replace(spec.items[0], facts_html=shown, after_html=shown)
+    page = build_page(with_second_set(replace(spec, items=(item,))))
+    assert esc(code) in page
 
 
 def test_a_url_as_text_is_fine_but_the_project_root_is_not(tmp_path: Path):
