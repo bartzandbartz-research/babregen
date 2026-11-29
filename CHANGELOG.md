@@ -1,4 +1,40 @@
 
+## Unreleased
+
+
+### Bug Fixes
+
+* **regen:** list the types that reports and measures read in depends_on ([22f335d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/22f335d8a4995de92fab072802c42314092ba042))
+* **commands:** create the directory of -o FILE for schema and context ([b73ac02](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b73ac0238419de9cdeb8c041fbf9de63c56688a0))
+* **local:** no absolute path in the canary prompt, and say when host is empty ([ceaaf83](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ceaaf83cf9ad6f114e08064520bab9106f6e92a9))
+* **write:** list tests/test_regen_eval_<module>.py as an evaluation of the draft ([8d03783](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8d0378333657fc6fb95128120df8aa3593c6078d))
+* **write:** no leading blank line and a summary that closes on its last text line ([3437e09](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3437e09baa2302a3568a6a1d3a54bda5a561ce5a))
+* **write:** print wrote, next, then what is still open ([cc57d0b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/cc57d0b79af9661c4ebda3d0822e21689cec455d))
+* **write:** say that the unit lists no evaluation file ([40aac5a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/40aac5ab20d82f1128978bc922d788791fc70176))
+* **judge:** name a failing test once in the output of the evaluations ([a24c4da](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a24c4da07c9eb903bb44225d159449c4bd999522))
+* **cli:** add the missing help texts of options and arguments ([cd11220](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/cd1122083d55e8fafa29723e65759d94fb2c35a6))
+
+
+### Documentation
+
+* remove the guide on running pi locally, which is not part of babregen ([bc3e15e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bc3e15e3c4eefbe46b568030926896319f36bc5a))
+* remove the cache files of the removed guide ([751fa9f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/751fa9f23bf615ef87476dec1dbe9931495d9e5e))
+* **tutorials:** add "babregen step by step", its exercise sheet and the walkthrough ([97874f8](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/97874f8de1dc6c7f20f6f6e1426b008cc9dcc300))
+* freeze the output of the three step-by-step pages and of the landing page ([ed88b78](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ed88b78329f576e7e60a1800ab14d1df1cccc4f5))
+* **plan:** add the plan of 0.1.0 with the decisions at gate 1 ([b41391d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b41391d904a08a2f2dee0b0984934a05cb42dcfb))
+* **plan:** keep the plan under docs/adr, where the check does not read it as a consumer ([c48f446](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c48f4469cac2ee7f7348724a7aebdc86edf4fa7b))
+* **drivers:** say that only local refuses a dirty working tree ([145b25f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/145b25fac7d059736914e7aa7efba52186cbcca8))
+* **commands:** say that a strict check and an archive in the tree do not go together ([22dadd0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/22dadd0d93c8b60dfa48ef9d92e0b276591f75db))
+* **regen:** bring regen/README.md up to date ([f22593a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f22593a07cc47a2735c1d8b062dcaf79d2fffc79))
+* **api:** regenerate quartodoc reference stubs ([ad8833e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ad8833e65dda2073c3aa700585f129aa3a6fb5cc))
+* refreeze the pages whose output the fixes changed ([0f40aea](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0f40aea1e09ece7b7d1c35c5e9d2e5cc1851af80))
+
+
+### Features
+
+* **BREAKING:** **context:** name the allowed imports as modules and names ([2fc0772](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2fc0772cb38046063b9bc5133ef60ae41765a7c8))
+
+
 ## [0.0.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.0.0...v0.0.1) (2026-11-28)
 
 
