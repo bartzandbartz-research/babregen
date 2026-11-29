@@ -59,7 +59,7 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 
 ## Decisions
 
-Eleven decision records, all active.
+Twelve decision records, all active.
 
 | Record | What it records |
 |---|---|
@@ -72,6 +72,7 @@ Eleven decision records, all active.
 | `writers-only-append` | the writers only create a file or append one block, and take their prose as options |
 | `tools-provenance`, `reports-provenance`, `measures-provenance` | the provenance of three units, written by hand by the maintainer |
 | `jsonout-provenance` | the provenance of `jsonout`: a draft by an agent whose `approved_by` the maintainer sets |
+| `study-protocol` | the protocol of the study on 0.1.0: five units, one generator, one human rater; the freeze is the release tag |
 
 ## Runs
 

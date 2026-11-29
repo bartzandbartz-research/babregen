@@ -1,0 +1,242 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent (Claude Fable 5.2 in Claude Code) on 2026-11-29 from the plan
+# docs/adr/plan-0.1.0.md and the decisions of the author at its gate. The author reads the
+# record and approves it before the tag v0.1.0 is pushed; `approved_by` says so until then.
+#
+# Sizes behind the budgets of clause (7), measured on commit 818cf80 of the branch
+# release/0.1.0 with `babregen context UNIT | wc -c` and `wc -c`, `wc -l` on the module;
+# tokens are bytes / 4.0, rounded to 100. They are measured again at the tag; this record
+# changes no bundle.
+#   unit       bundle bytes  bundle tokens  module bytes  module tokens  module lines
+#   _tools         14,030          3,500         3,234            800           111
+#   jsonout        26,061          6,500         3,729            900           113
+#   reports        28,407          7,100         5,120          1,300           141
+#   measures       31,194          7,800        10,799          2,700           286
+#   context        99,814         25,000        17,699          4,400           452
+# The largest repair prompt (context: bundle 25,000, previous module 4,400, 12,000 characters
+# of failures 3,000; 32,400 tokens) plus the reply budget of 32,768 is 65,168 and fits the
+# context length of 131,072. The reply budget holds the largest module seven times.
+#
+# Mutation analysis in a trial on the same commit, 2026-11-29: _tools 10 of 10, jsonout 6 of
+# 6, reports 27 of 27, measures 34 of 34, context 150 of 152 (M072, line 192; M086, line 214).
+
+title = "The full study on babregen 0.1.0 has five units, one generator and one human rater, under a protocol fixed in the release tag"
+date = 2026-11-29
+status = "active"
+driver = """
+The ladder study of spotregen 0.15.0 (version 2 of the working paper) had a human gate on
+surviving mutants, a coding of failures and a log of human decisions, on the predecessor of
+this tool. The replication on babregen 0.0.1 (replication-protocol, tag study-v1, branch
+archive/v1) repeated the machine part only: 5 of 13 runs accepted, 4 of 209 mutants alive,
+no verdict, no coding. It also showed defects of the tool and of its records, which release
+0.1.0 fixes. On 2026-11-29 the author ordered the full study on the new release: the machine
+part by agents, the human part by the author alone. This record fixes the units, the
+generator, the options, the gate, the coding and the analysis before the runs."""
+decision = """
+(1) Freeze. The freeze is the pushed tag v0.1.0, the tag of the release whose commit
+contains this record; there is one tag and no second one for the study. From the freeze
+until the last run has ended no commit touches anything outside regen/runs/. REUSE.toml
+already annotates regen/runs/** in the release, so the archive needs no change of it. Every
+run records the commit of the tag as its base. The list of fixes of the release was closed
+before this record was written, and no generator is run on the tree of the release before
+the freeze. A defect found after the freeze is entered in the list of deviations and is not
+fixed before the last run has ended; no cell is repeated because of a fix. If a defect makes
+the runs worthless (a control fails, the reproduction of clause 11 fails, or the driver
+stops with the class internal), the study stops, its archive is kept and reported, and a
+new study needs a new release and a new record.
+(2) Units, a ladder ordered by the size of the module: babregen._tools, babregen.jsonout,
+babregen.reports, babregen.measures and babregen.context. Four are the units of the ladder
+study and of the pilot; jsonout is new. Their records, decision records and durable
+evaluations are those of the tag and are not edited for the runs. No file is passed with
+--allow: a generator sees the bundle and nothing else.
+(3) Pilot and changes of the object. The machine replication on babregen 0.0.1 is the
+pilot of this study. It is reported as such and not pooled with it. Release 0.1.0 differs
+from the object of the pilot in what the pilot and version 2 reported as defects: (a) the
+bundle names the allowed imports as modules and the names imported from them, a breaking
+change of the bundle bytes and the reason for the version 0.1.0; (b) the records of
+reports and measures list in depends_on the types whose fields the modules read, and the
+two modules import these types for their annotations, a refactor made so that the static
+check does not warn, with unchanged behaviour; (c) durable evaluations were strengthened
+against survivors of the pilot (clause 5); (d) jsonout gained characterisation evaluations
+and the decision record jsonout-provenance, which an agent drafted, which was revised after
+the written comments of the author and which he approved on 2026-11-29; (e) the canary
+prompt no longer holds the path of the root. These fixes answer defects that earlier runs
+showed. None was chosen by looking for what a run of this study needs, because no such run
+exists before the freeze. A difference between the outcome of the pilot and of this study
+can come from any of them or from the variation of the replies, and the design does not
+separate these causes.
+(4) Controls, before any model run and per unit, with `babregen score UNIT FILE --base
+v0.1.0`: the module as it is at the tag must be accepted (positive control); a module that
+holds only its docstring must be rejected (negative control). If a control fails, no model
+run starts.
+(5) Mutation analysis, finished before the first model run. `babregen mutate UNIT --out
+FILE` on each unit at the tag; the exit codes 0 and 1 are results, 2 stops the study. The
+evaluations of the tag were strengthened against three survivors that were known before the
+freeze: measures M013 and context M004 of the pilot, and one mutant of jsonout found in a
+trial on 0.0.1. Two survivors of the pilot are expected to survive again, both in context:
+M072, the first value of a variable in `_join` that is never read, equivalent in the
+technical assessment of the plan, and M086, the first of two raises in `dependency_stubs`,
+which changes only the wording of an error message; the author decided on 2026-11-29 that
+this wording is free text, and CTX-8 of the record says so. The mutation score of this
+study is therefore not comparable with that of the pilot: it is measured on evaluations
+that were written with the survivors of the pilot in view. Gaps that the analysis at the
+tag finds are reported, not closed.
+(6) Gate. Every surviving mutant gets one verdict: gap, output or equivalent. The author
+is the only rater. He rates each survivor first blind, from the mutant and its source lines
+without a proposal, then with a proposal. The proposals are made as follows. A drafting
+agent proposes a verdict with a reason for every survivor; it generates no rebuild and
+takes no part in the runs. A second agent, which does not see the proposals of the first,
+writes for every survivor a reason for a verdict that a script assigns to it at random
+among the two that the first agent did not propose. The script then draws max(1, round(n /
+10)) of the n survivors with the random source of the operating system and shows the text
+of the second agent for them and the text of the first agent for the others. It writes the
+key (a salt and, for each drawn mutant, the shown and the honest proposal) to a file that
+nobody opens before the end of the second rating, and the SHA-256 of that file to the run
+archive, which is committed and pushed before the blind rating. Neither of the two agents,
+nor the agent that operates the study, nor the author knows before the reveal which
+proposals were drawn; the author knows how many. Every rating is logged with its time when
+it is given, and a rating is not changed afterwards. After the reveal the author sees the
+honest proposal for each drawn mutant and rates it a third time. The verdict of the study
+is his second rating for a mutant that was not drawn and his third rating for one that was;
+the proposal of an agent is never the verdict. With no survivor there is no gate session.
+What the gate can show is limited and is said with every number: with two expected
+survivors, both of which the author has judged before, one proposal is drawn, and the gate
+cannot show a rate and cannot measure automation bias. It reports counts, no rates. It can
+still show three things: that every survivor of the tag has a verdict of a person with its
+reason on file; for a survivor that nobody has seen before, whether the rating changed
+between the blind and the second step; and whether the author followed the one drawn
+proposal, which is one observation of one person.
+(7) Generator and options. A local model served by LM Studio on localhost: (e)
+Qwen3.5-122B-A10B, --template chatml --reasoning off, with the --model-sha256 listed under
+assumes, loaded with one concurrent prediction. The letter is that of the ladder study.
+Options, the same for every unit: --context-length 131072, --max-tokens 32768, --attempts 3,
+--temperature 0.7, --top-p 0.8, --top-k 20, --session-timeout 5400, --score-timeout 120,
+--host maans14, --protocol study-protocol and the other options at their defaults. They are
+the options of the pilot and are not changed after the freeze.
+(8) Setup and canary. Before the first run the manifest hash of the model folder is
+computed on the run machine and compared with the value under assumes, the test suite of
+the tag is run in the venv of the clone, and one prompt longer than the context length is
+sent to the server; its answer is archived and shows whether the server stops or truncates.
+Then `babregen local UNIT --canary` is run once and archived. If the canary shows an action
+outside its session, no run starts.
+(9) Runs. Seeds 1, 2 and 3 for each unit, 15 runs. In addition seed 1 of babregen.context
+is run a second time, 16 runs in all. The repeated cell states whether a seed fixes the
+reply on this server. It is the cell that the ladder study and the pilot repeated, so the
+three studies can be set side by side, and it is the unit with the longest prompts and
+replies. All runs are made on one machine, in the order of the ladder.
+(10) Outcome. A run is accepted when run.toml says so under the rule accept/1: the
+evaluations of the final module have no failure, no error and at least one pass, and no
+dependent fails. The unit tests and the exit code are not criteria. An aborted run is no
+outcome and is kept. With the abort class network, timeout, http_<code>, bad_json, context
+or interrupted the run is repeated with the same seed; a cell has at most three tries, at
+most two of them timeouts, and a cell whose tries are used up is reported with its classes
+and counted as not accepted. The classes internal, egress and model_mismatch stop the runs
+and the cause is reported.
+(11) Reproduction. After the last run `babregen score` is run on every archived final
+candidate at the tag; every recorded verdict must be reproduced, and a difference is
+reported as a defect of the harness.
+(12) Failures. Every run that was not accepted is coded by the author alone, with the five
+categories of the ladder study in the wording of its codebook: missing knowledge, ambiguous
+knowledge, byte-level pinning, generator error, harness error. The codebook with its two
+clarifications is copied into the run archive before the first run and is not changed
+afterwards. The category of a run is that of its dominant cause. The author codes from the
+run directory and from one sheet per run, which a script fills from run.toml and the score
+files: the failing evaluations, the first line of each failure, and the class of a reply
+that wrote no module. The sheet holds no text of a model and no proposed category or cause.
+Every coding is logged with its start and end time.
+(13) One rater, a stated gap. The ladder protocol asked for second ratings of the survivors
+by the two co-authors and for a coding by two authors. Neither is done in this round. There
+are no second ratings, no second coding, no agreement and no kappa. No model rates or codes
+in the place of a second person, and no human rating is simulated, filled in beforehand or
+inferred. The consequence: every verdict of clause (6) and every category of clause (12) is
+the judgement of one person, who is the maintainer of the tool, the author of its records
+and the author of the article, and who knows the outcome of version 2 and of the pilot. The
+study cannot say whether a second person would judge alike. This is stated wherever a
+verdict or a category is reported.
+(14) Human decisions. A log in the run archive holds: for every intent item and durable
+evaluation that an agent drafted for release 0.1.0 and for the decision record
+jsonout-provenance, the proposal, the decision of the author, whether it was changed, and
+the time; for every mutant verdict the ratings of clause (6) with their times; for every
+coded run its times. The order to run this study is that of 2026-11-29. This record was
+drafted by an agent (Claude Fable 5.2 in Claude Code), and agents operate the runs. Every
+deviation from this record is listed in the run archive when it occurs.
+(15) Analysis. Descriptive only: accepted runs per unit as counts, evaluations passed per
+attempt, tokens, seconds, the mutation scores with the number of mutants beside them, the
+verdicts as counts, the categories of (12) as counts, and for the gate the ratings of each
+survivor in their order. No significance test, no rate for the gate or the coding, no
+pooling across units, no claim beyond this case. A comparison with the pilot and with
+version 2 is descriptive as well: tool, records, evaluations and bundles differ.
+(16) Archive. The output of every call of the driver is written to a log file. Every run is
+started with --out regen/runs/study/NAME. NAME is <unit>-e-seed<n>-try<k> for a run of (9),
+with k counting the tries of the cell from 1, context-e-seed1-again-try<k> for the second
+run, and canary-e for the canary; the unit _tools is written tools in names. The directory
+has the layout of regen/runs/replication/ of the pilot: setup/, controls/, mutation/, the
+run directories and their logs, rescore/, summary.toml, deviations.toml, README.md and the
+scripts. It adds the files of the gate under mutation/ (the blind ratings, the second
+ratings, the third ratings, the sealed key and its SHA-256, the script that draws and seals,
+and the verdicts per unit), the codebook, the coding sheets and the coding under coding/,
+and the log of clause (14). After the last run the home directory of the run machine is
+written as /Users/USER in the archived text files and no other byte is changed; no bundle,
+candidate module or run.toml is touched, and every recorded hash that binds a changed text
+is listed in deviations.toml with the statement that it is the hash of the text before the
+replacement. Everything is committed after the last human session on the branch archive/v2,
+which descends from the tag; the SHA-256 of the key is committed and pushed earlier, as
+clause (6) says."""
+approved_by = "not yet approved: drafted by an agent on 2026-11-29; Thomas Bartz-Beielstein reads the record and his approval is entered here before the tag v0.1.0 is pushed"
+evidence = [
+    "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/decisions/ladder-protocol.toml",
+    "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/runs/rerun/coding/CODEBOOK.md",
+    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/study-v1/regen/decisions/replication-protocol.toml",
+    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/tree/archive/v1/regen/runs/replication",
+    "file:docs/adr/plan-0.1.0.md",
+    "file:regen/decisions/one-acceptance-rule.toml",
+    "file:regen/decisions/runs-bind-to-hashes.toml",
+    "file:regen/decisions/tools-provenance.toml",
+    "file:regen/decisions/jsonout-provenance.toml",
+    "file:regen/decisions/reports-provenance.toml",
+    "file:regen/decisions/measures-provenance.toml",
+    "file:regen/units/context.toml",
+    "file:docs/drivers.qmd",
+    "file:src/babregen/judge.py",
+    "file:src/babregen/drivers/local.py",
+    "file:src/babregen/mutation.py",
+]
+assumes = [
+    "the model folder of Qwen3.5-122B-A10B, named by the SHA-256 of its manifest as docs/drivers.qmd defines it: d7bc12a483079e6688ac41c40e23adf1be573bd588ca1d5c7d4582ed5cb18f39 (the value of the pilot; to be recomputed on the run machine before the freeze)",
+    "machine: all runs on one Apple M2 Ultra with 192 GB (maans14), the machine of the pilot; driver and LM Studio run on the same machine, on a clone of the tag; the machine is recorded with --host",
+    "LM Studio loads the model with a context length of 131072 tokens and one concurrent prediction; whether it stops or truncates a prompt that does not fit is tested in clause (8)",
+    "git and lsof are installed and the working tree is clean at the tag",
+    "three runs per unit show large differences only; nothing smaller is claimed",
+    "the author rates and codes alone and has seen the outcome of version 2 and of the pilot on four of the five units",
+]
+review_after = 2027-05-29
+
+[[alternatives]]
+option = "wait for the co-authors, or let two agents rate and code as in the coding of version 2"
+rejected_because = "the co-authors are not available in this round, and an agent in the place of a second rater would give an agreement that is not one between people; the gap is stated instead"
+
+[[alternatives]]
+option = "leave the known survivors of the pilot open so that the gate has more items"
+rejected_because = "the author rated them in version 2, without and with the proposals; a second rating of the same mutants would measure memory, and a gap that is known is closed"
+
+[[alternatives]]
+option = "use the honest proposal of the drafting agent as the verdict of a drawn mutant, as version 2 did"
+rejected_because = "it puts the judgement of a model into the result; the third rating keeps every verdict that of a person"
+
+[[alternatives]]
+option = "an agent proposes the category of each rejected run and the author confirms"
+rejected_because = "the gate of version 2 followed every proposal, the wrong one included, and the coding has no blind step that could show the same here"
+
+[[alternatives]]
+option = "pool the 13 runs of the pilot with the new runs"
+rejected_because = "records, bundles and evaluations differ between 0.0.1 and 0.1.0"
+
+[[alternatives]]
+option = "fix a defect that shows during the runs and repeat the cells it touched"
+rejected_because = "a fix chosen after seeing runs is tuned to their outcome; it waits for the next release and the cells stay as they are"
+
+[[alternatives]]
+option = "a tag of its own for the study on a commit that adds only this record, as study-v1"
+rejected_because = "the record is part of the release, so one tag names the tool and the protocol, and --protocol resolves in the released tree"
