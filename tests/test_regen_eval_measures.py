@@ -13,6 +13,7 @@ of the rows, the rounding of the ratio and the error for an unknown unit.
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -102,6 +103,15 @@ def test_the_sample_unit_has_exact_counts(repo):
     assert m.intent_coverage == 1.0
     assert m.specification_lines == 41
     assert m.ratio == 4.1
+
+
+@pytest.mark.parametrize("field", ["unit", "intent_items", "covered_items"])
+def test_the_measures_of_a_unit_are_frozen(repo, field):
+    m = unit_measures(load_spec(repo), UNIT)
+    before = getattr(m, field)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        setattr(m, field, "changed")
+    assert getattr(m, field) == before
 
 
 def test_the_table_of_the_sample_repository_is_exact(repo):

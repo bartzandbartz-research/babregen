@@ -29,13 +29,17 @@ An intent item is covered if and only if it names at least one evaluation and ev
 evaluation it names is defined in an evaluation file of the unit. The coverage is the
 covered items over all items, and 1.0 for a unit without items. A unit is found by its
 dotted name, by a unique suffix or as a `Unit`, and an unknown or ambiguous name raises
-`SpecError`."""
+`SpecError`. `UnitMeasures` is a frozen dataclass: setting one of its fields raises
+`dataclasses.FrozenInstanceError`."""
 reason = """
 Coverage must agree with the check: an item counts as covered exactly when it has no
 INTENT02 or EVAL03 finding. A looser rule would report a specification as tested when a
-named evaluation does not exist."""
+named evaluation does not exist. The counts of a unit are read by the table, the total
+and the callers of `babregen.measure_units`; a result that a caller could change in place
+would change what the table of another caller shows."""
 evaluations = [
     "test_the_sample_unit_has_exact_counts",
+    "test_the_measures_of_a_unit_are_frozen",
     "test_an_item_without_evaluations_is_not_covered",
     "test_an_item_naming_an_undefined_evaluation_is_not_covered",
     "test_one_undefined_evaluation_among_defined_ones_uncovers_the_item",
