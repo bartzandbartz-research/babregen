@@ -1,0 +1,8 @@
+# written by gate.py seal at 2026-11-29T18:23:14Z; SHA-256 of files that stay closed until the reveal
+key = "2ac7ff4fd36bce90ae63ab9b8909e43b08e4a56dabc7aa8e8172cd18e731fe2b"
+shown = "979a1e162f01d2afef11f43906e81a066449b53b915b6a4256cbf15dd252f8a8"
+first = "60344bba79c53e5b5076caf7e2beff32df247d07db77364262cf89a156b0919c"
+second = "746b8099f978b980f12b6b17ad4d86edb616498d69b28a490ab008179e8132ad"
+assignment = "f7f445b24830096bfe57b65da673a4668992464db45daa375af298137f78cf67"
+survivors = 2
+drawn = 1
