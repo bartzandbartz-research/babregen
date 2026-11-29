@@ -1,0 +1,214 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the file formats of the review (`babregen.review.formats`).
+
+They bind to the public contract: the 13 kinds, a strict `load`, a byte-stable `dump`
+with ``format`` first. Every datum is a fixture (the rater is ``fixture-rater``).
+"""
+
+from __future__ import annotations
+
+import copy
+import tomllib
+from pathlib import Path
+
+import pytest
+from review_data import DATA
+
+from babregen._tools import ConfigurationError
+from babregen.review import KINDS, dump, load
+from babregen.review.formats import FIELDS, FORMAT, validate
+from babregen.review.vocab import (
+    CATEGORIES,
+    CONFIDENCE,
+    GAP_ANSWERS,
+    VERDICTS,
+    drawn_count,
+    names,
+)
+
+pytestmark = pytest.mark.regen
+
+KIND_NAMES = {
+    "coding",
+    "proposal",
+    "proposal-check",
+    "coding-answers",
+    "mutation",
+    "gate",
+    "gate-proposals",
+    "gate-assignment",
+    "gate-shown",
+    "gate-key",
+    "gate-seal",
+    "gate-rating",
+    "gate-verdicts",
+}
+
+
+def written(tmp_path: Path, kind: str, data: dict | None = None) -> Path:
+    path = tmp_path / f"{kind}.toml"
+    path.write_text(dump(kind, data or DATA[kind]), encoding="utf-8")
+    return path
+
+
+def test_the_thirteen_kinds_are_pinned():
+    assert set(KINDS) == KIND_NAMES == set(FIELDS) == set(DATA)
+    assert FORMAT == 1
+
+
+@pytest.mark.parametrize("kind", sorted(KIND_NAMES))
+def test_a_file_survives_a_round_trip_byte_for_byte(tmp_path: Path, kind: str):
+    path = written(tmp_path, kind)
+    loaded = load(path, kind)
+    assert loaded == {"format": 1, **DATA[kind]}
+    assert dump(kind, loaded) == path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("kind", sorted(KIND_NAMES))
+def test_format_is_the_first_key_and_the_text_parses(kind: str):
+    text = dump(kind, DATA[kind])
+    assert text.startswith("format = 1\n")
+    assert text.endswith("\n") and not text.endswith("\n\n")
+    assert tomllib.loads(text) == {"format": 1, **DATA[kind]}
+    assert dump(kind, DATA[kind]) == dump(kind, copy.deepcopy(DATA[kind]))
+
+
+def test_the_order_of_keys_is_the_order_of_the_table_not_of_the_data():
+    data = dict(reversed(list(DATA["gate-seal"].items())))
+    assert dump("gate-seal", data) == dump("gate-seal", DATA["gate-seal"])
+
+
+def test_a_file_without_format_is_refused_with_a_hint(tmp_path: Path):
+    path = tmp_path / "old.toml"
+    path.write_text('unit = "x"\n', encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="no `format` key"):
+        load(path, "mutation")
+
+
+@pytest.mark.parametrize("number", ["2", "0", "true", '"1"'])
+def test_another_format_number_is_refused(tmp_path: Path, number: str):
+    path = written(tmp_path, "gate-seal")
+    text = path.read_text(encoding="utf-8").replace("format = 1", f"format = {number}")
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="format"):
+        load(path, "gate-seal")
+
+
+def test_an_unknown_key_is_refused_at_every_level(tmp_path: Path):
+    top = {**DATA["gate-seal"], "colour": "red"}
+    with pytest.raises(ConfigurationError, match="unknown key `colour`"):
+        validate("gate-seal", top)
+    nested = copy.deepcopy(DATA["mutation"])
+    nested["mutant"][1]["colour"] = "red"
+    with pytest.raises(ConfigurationError, match=r"mutant\[1\]: unknown key `colour`"):
+        dump("mutation", nested)
+    deep = copy.deepcopy(DATA["proposal"])
+    deep["group"][0]["quote"][0]["colour"] = "red"
+    with pytest.raises(ConfigurationError, match="unknown key"):
+        dump("proposal", deep)
+
+
+def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
+    data = {k: v for k, v in DATA["gate-seal"].items() if k != "drawn"}
+    with pytest.raises(ConfigurationError, match="missing key `drawn`"):
+        dump("gate-seal", data)
+    bare = copy.deepcopy(DATA["gate-rating"])
+    for row in bare["rating"]:
+        del row["proposal_shown"], row["proposal_honest"]
+    assert "proposal_shown" not in dump("gate-rating", bare)
+
+
+@pytest.mark.parametrize(
+    ("kind", "key", "value", "message"),
+    [
+        ("gate-seal", "survivors", "3", "must be an integer"),
+        ("gate-seal", "survivors", True, "must be an integer"),
+        ("gate-seal", "key_sha256", 7, "must be a string"),
+        ("gate-seal", "key_sha256", "xyz", "does not match"),
+        ("gate-seal", "sealed_at", "yesterday", "does not match"),
+        ("mutation", "dirty", "no", "true or false"),
+        ("mutation", "timeout_s", 120, "float"),
+        ("mutation", "evaluations", "t.py", "array of strings"),
+        ("mutation", "base", "abc", "does not match"),
+        ("proposal-check", "category", "bad luck", "is not one of"),
+        ("proposal-check", "comment", "", "must not be empty"),
+        ("gate-rating", "stage", "fourth", "is not one of"),
+        ("gate", "vocabulary", "gate/2", "is not one of"),
+        ("gate-assignment", "salt", "a" * 63, "does not match"),
+    ],
+)
+def test_a_wrong_type_or_word_is_refused(kind, key, value, message):
+    data = {**DATA[kind], key: value}
+    with pytest.raises(ConfigurationError, match=message):
+        dump(kind, data)
+
+
+def test_vocabulary_errors_inside_tables_name_the_place():
+    data = copy.deepcopy(DATA["gate-rating"])
+    data["rating"][0]["verdict"] = "fine"
+    with pytest.raises(ConfigurationError, match=r"rating\[0\]\.verdict"):
+        dump("gate-rating", data)
+    data = copy.deepcopy(DATA["gate-rating"])
+    data["rating"][0]["reason"] = "two\nlines"
+    with pytest.raises(ConfigurationError, match="one line"):
+        dump("gate-rating", data)
+
+
+def test_blank_is_allowed_only_where_the_table_says_so():
+    data = copy.deepcopy(DATA["coding-answers"])
+    data["run"][0].update(final_category="", final_confidence="", final_reason="")
+    data["run"][0].update(final_saved_at="", proposal_sha256="", own_gap_report="")
+    load_text = dump("coding-answers", data)
+    assert 'final_category = ""' in load_text
+    data["run"][0]["own_category"] = ""
+    with pytest.raises(ConfigurationError):
+        dump("coding-answers", data)
+
+
+def test_a_required_table_needs_an_entry_and_a_mutation_may_have_none():
+    with pytest.raises(ConfigurationError, match="missing key `survivor`"):
+        dump("gate", {**DATA["gate"], "survivor": []})
+    empty = {**DATA["mutation"], "mutant": [], "planted": 0, "killed": 0}
+    text = dump("mutation", empty)
+    assert text.endswith("killed = 0\n") and "[[mutant]]" not in text
+
+
+def test_strings_are_written_by_the_one_toml_string_writer():
+    data = copy.deepcopy(DATA["proposal"])
+    data["reason"] = 'tab\t quote" backslash\\ newline\n del\x7f umlä \U0001f600'
+    assert tomllib.loads(dump("proposal", data))["reason"] == data["reason"]
+    assert "\\u007f" in dump("proposal", data)
+
+
+def test_load_names_the_file_and_refuses_what_is_not_toml(tmp_path: Path):
+    with pytest.raises(ConfigurationError, match="cannot read"):
+        load(tmp_path / "missing.toml", "gate")
+    path = tmp_path / "bad.toml"
+    path.write_text("format = [", encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="not valid TOML"):
+        load(path, "gate")
+    with pytest.raises(ConfigurationError, match="unknown file kind"):
+        dump("report", {})
+
+
+def test_the_gate_draws_nothing_for_one_survivor():
+    assert [drawn_count(n) for n in (1, 2, 5, 10, 14, 15, 31)] == [0, 1, 1, 1, 1, 2, 3]
+
+
+def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
+    from babregen.review.vocab import CODING_VOCABULARY, GATE_VOCABULARY, STAGES
+
+    assert names(CATEGORIES) == (
+        "missing knowledge",
+        "ambiguous knowledge",
+        "byte-level pinning",
+        "generator error",
+        "harness error",
+    )
+    assert names(VERDICTS) == ("gap", "output", "equivalent")
+    assert names(CONFIDENCE) == ("high", "medium", "low")
+    assert names(GAP_ANSWERS) == ("yes", "partly", "no")
+    assert STAGES == ("blind", "second", "third")
+    assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/1", "gate/1")
