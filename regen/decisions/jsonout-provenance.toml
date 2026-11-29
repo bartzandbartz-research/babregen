@@ -1,46 +1,53 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent, for the maintainer's approval (plan of 0.1.0, section B). The maintainer
-# rewrites driver and decision from what he knows of the module and then sets approved_by;
-# nobody else does. Until then approved_by names the open step.
+# Drafted by an agent and revised on 2026-11-29 after the maintainer's written comments, which
+# asked three questions: who needs the fixed order of the keys, when the format number
+# changes, and whether the document of an error can be rebuilt from the record. The maintainer
+# sets approved_by; nobody else does.
 
-title = "The JSON documents of check are a numbered format with fixed keys, in a fixed order"
+title = "The JSON documents of check are printed text with fixed keys in a fixed order, under one format number"
 date = 2026-11-29
 status = "active"
 driver = """
-babregen check --format json (commit 6f4f5e6, 2026-11-28) was added so that tools read the
-findings of a check instead of scraping the text, and so that the same holds when the
-records do not load. A reader of the document depends on the names of the keys, on their
-order, on null for a missing line or suggestion, and on a count that agrees with the
-summary line of the text format. A change of any of these would break the reader without
-a sign in the text format."""
+babregen check --format json was added on 2026-11-28 (ADR 0001, decision 9) so that a tool
+reads the findings of a check as data, also when the records do not load. The stability
+contract has fixed the JSON format since 0.0.1: the keys, their order and their meaning
+(docs/schema.qmd, Stability contract). A reader that parses the document and reads keys by
+name does not need the order. The order is fixed for another reason: the document is printed
+text, and the printed text is what the documentation shows, what an archive keeps and what
+two outputs are compared by. No consumer that needs the order is known today. The order is
+kept because it is in the released contract and because releasing it would be a breaking
+change with no gain. Its cost is stated here: a rebuild of the module must produce the keys
+in this order to be accepted."""
 decision = """
-The document of a check has the keys format, summary and findings, in this order, and the
-document of a failed load has format and error. The key format holds an integer that
-changes only with the stability contract (docs/schema.qmd, Stability contract). summary
-holds units, errors and warnings as integers that equal those of the summary line, and
-a finding has path, line, level, id, message and suggestion, in this order, with null where
-the check has no line or no suggestion; the message does not repeat the suggestion. The
-error document gives the path relative to the root when the file lies below it, and the
-detail of a SpecError without path, line and suggestion. The module builds plain dicts
-and prints nothing; the command prints them with an indent of 2 and a trailing newline."""
+The document of a check has the keys format, summary and findings, in this order. summary
+has units, errors and warnings as integers that equal those of the summary line of the text
+format. A finding has path, line, level, id, message and suggestion, in this order; line and
+suggestion are null where the check has none, and the message does not repeat the
+suggestion. The document of a failed load has format and error, in this order, and error has
+path, line, message and suggestion, in this order. The path is relative to the root when the
+file lies below it, is given unchanged when it lies outside it, and is null for an error
+that names no file. The message is the detail of a SpecError, without path, line and
+suggestion, and the text of any other error. A change of the order alone is a change of the
+format: like a new key, a removed key or a changed meaning it needs a breaking commit, a new
+minor version and a new value of format; no key is added under the same number. The
+evaluations therefore compare the order of the keys and the printed document, not only the
+parsed values. The module builds plain dicts and prints nothing. The command prints them
+with an indent of 2 and a trailing newline, and every character outside ASCII is escaped."""
 approved_by = "TODO: Thomas Bartz-Beielstein, date and time, set by the maintainer"
 evidence = [
-    "file:src/babregen/jsonout.py",
+    "file:docs/adr/0001-babregen-package.md",
     "file:docs/schema.qmd",
+    "file:src/babregen/jsonout.py",
     "file:tests/test_regen_eval_jsonout.py",
 ]
 assumes = [
-    "readers of the document parse it as JSON and read keys by name",
     "the text format of check stays the default and keeps its own contract",
+    "no reader depends on anything that this record does not name",
 ]
 review_after = 2027-06-03
 
 [[alternatives]]
-option = "no format number and keys that may change in any release"
-rejected_because = "a tool that reads the document would break silently; the number makes a change visible"
-
-[[alternatives]]
-option = "JSON Lines, one finding per line"
-rejected_because = "the summary and the error document need a frame, and one document is read by one json.loads"
+option = "the order of the keys is a convention of presentation, and only names and values are fixed"
+rejected_because = "the contract of 0.0.1 names the order, the documentation and the evaluations show the printed document, and two archived outputs could then differ as text without a change of the format number; it would spare a rebuild one constraint and is the option to take up if the order ever has to change"
