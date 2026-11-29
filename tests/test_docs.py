@@ -266,7 +266,13 @@ def test_the_readme_and_the_commands_page_name_every_step_of_coding_and_gate():
 
 def test_the_review_page_states_the_three_stages_and_the_limit_of_the_gate():
     page = text("docs/review.qmd")
-    for word in ("blind", "second", "third", "own answer first", "separating the roles"):
+    for word in (
+        "blind",
+        "second",
+        "third",
+        "own answer first",
+        "separating the roles",
+    ):
         assert word in page.lower() or word in page, word
     assert "spotregen" not in page.lower()
     assert "**" not in page
