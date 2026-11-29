@@ -10,7 +10,8 @@ Everything that can be read from the tree is filled in: the first paragraph of t
 module docstring as summary, the public names (``__all__``, else public defs,
 classes and upper-case constants), the package imports as ``depends_on``, and every
 file that references the module as a consumer (test files named after the module as
-``unit_tests``). The record names neither the unit nor its path: both follow from the
+``unit_tests``, and ``tests/test_regen_eval_<module>.py``, which the unit's durable
+evaluations are written in, as ``evaluations``). The record names neither the unit nor its path: both follow from the
 file name. What only a person can supply is left open: the intent items, the
 evaluations, the decisions and the external consumers. The
 draft therefore fails ``check`` with ``INTENT01`` until at least one intent item is
