@@ -1,0 +1,11 @@
+# written by gate.py assign at 2026-11-29T18:22:24Z; the verdict to argue for, per survivor
+
+[[assignment]]
+unit = "babregen.context"
+id = "M072"
+verdict = "gap"
+
+[[assignment]]
+unit = "babregen.context"
+id = "M086"
+verdict = "equivalent"

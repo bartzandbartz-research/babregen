@@ -1,0 +1,11 @@
+[[proposal]]
+unit = "babregen.context"
+id = "M072"
+verdict = "equivalent"
+reason = "The initial value of `previous` (line 192) is never read. It is read only in line 195, which the guard `if index:` in line 194 skips for the first block (index 0), and line 197 overwrites it with `assigned` of the first block before the second iteration reaches line 195. For an empty list the loop does not run and line 198 returns a single newline whatever `previous` holds. The returned string is therefore the same for `False` and `True` on every input, so no evaluation can tell the mutant from the original."
+
+[[proposal]]
+unit = "babregen.context"
+id = "M086"
+verdict = "equivalent"
+reason = "With the inner raise replaced by `pass`, `path` is still `None` when the block is left, so the check at line 218 raises a FileNotFoundError for the same entry in the same call. Every caller therefore sees the same exception type for the same input, and no bundle is built in either version. The text of the second message also says that the module of the entry does not exist, which is all that CTX-8 promises about it; the evaluation asserts just that substring and passes on both paths. The inner raise is a redundant early exit in front of a guard that catches the same state, so removing it changes nothing a caller can rely on."

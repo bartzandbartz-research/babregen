@@ -1,0 +1,15 @@
+# verdicts of the gate, the ratings of one person; written by gate.py reveal at 2026-11-29T19:01:14Z
+
+[[verdict]]
+id = "M072"
+verdict = "equivalent"
+reason = "The initial value of `previous` (line 192) is never read. It is read only in line 195, which the guard `if index:` in line 194 skips for the first block (index 0), and line 197 overwrites it with `assigned` of the first block before the second iteration reaches line 195. For an empty list the loop does not run and line 198 returns a single newline whatever `previous` holds. The returned string is therefore the same for `False` and `True` on every input, so no evaluation can tell the mutant from the original."
+rating = "second"
+drawn = false
+
+[[verdict]]
+id = "M086"
+verdict = "output"
+reason = "A FileNotFoundError is raised."
+rating = "third"
+drawn = true

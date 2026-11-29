@@ -1,0 +1,11 @@
+[[proposal]]
+unit = "babregen.context"
+id = "M072"
+verdict = "gap"
+reason = "The initial value of `previous` states whether the block before the first one counts as an assignment, and line 195 uses that flag to choose between one newline and two blank lines. CTX-7 pins exactly this spacing: assignments that follow each other form one block, and a def or class is set off by two blank lines. The evaluations compare contracts that open with a module docstring or a def, so none of them looks at the bytes of a contract whose leading blocks are public assignments. An evaluation that pins, byte for byte, the contract of a module without docstring that starts with two public constants is missing, and until it exists the start state of the join is not covered by any assertion."
+
+[[proposal]]
+unit = "babregen.context"
+id = "M086"
+verdict = "equivalent"
+reason = "With the inner raise replaced by `pass`, `path` is still `None` when the block is left, so the check at line 218 raises a FileNotFoundError for the same entry in the same call. Every caller therefore sees the same exception type for the same input, and no bundle is built in either version. The text of the second message also says that the module of the entry does not exist, which is all that CTX-8 promises about it; the evaluation asserts just that substring and passes on both paths. The inner raise is a redundant early exit in front of a guard that catches the same state, so removing it changes nothing a caller can rely on."

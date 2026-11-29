@@ -1,0 +1,53 @@
+# written by gate.py prepare at 2026-11-29T18:21:10Z from the mutation reports of v0.1.0
+
+[[report]]
+unit = "babregen._tools"
+sha256 = "74e3a0484b28e717ded38b15febceff2cce09647a597c8e0cd608c938876efe1"
+planted = 10
+killed = 10
+
+[[report]]
+unit = "babregen.jsonout"
+sha256 = "c15a62e505e79e8953770174e1e6c6ca97ffd9a70ccb627b1b661c20d8faf0d2"
+planted = 6
+killed = 6
+
+[[report]]
+unit = "babregen.reports"
+sha256 = "e3e8f5d209cf5e5acf9a72a31d0ed8918c9ebf4a340b781236cdf3a438f0ff6c"
+planted = 27
+killed = 27
+
+[[report]]
+unit = "babregen.measures"
+sha256 = "87a431f4822e2bb7624bca4642fb5e32a7adc86e7d541e4dceeac03eb563416a"
+planted = 34
+killed = 34
+
+[[report]]
+unit = "babregen.context"
+sha256 = "25e2bbc7294ca9382cedbafc1b2780be87eeade84eadaa9fbc54b82f9388618c"
+planted = 152
+killed = 150
+
+[[survivor]]
+unit = "babregen.context"
+id = "M072"
+file = "src/babregen/context.py"
+line = 192
+operator = "constant"
+original = "False"
+mutated = "True"
+first_line = 189
+source = "   189  def _join(blocks: list[tuple[str, bool]]) -> str:\n   190      \"\"\"Join stubs: assignments that follow each other by a newline, all else by two blank lines.\"\"\"\n   191      text = \"\"\n>  192      previous = False\n   193      for index, (source, assigned) in enumerate(blocks):\n   194          if index:\n   195              text += \"\\n\" if assigned and previous else \"\\n\\n\\n\"\n   196          text += source\n   197          previous = assigned\n   198      return text + \"\\n\""
+
+[[survivor]]
+unit = "babregen.context"
+id = "M086"
+file = "src/babregen/context.py"
+line = 214
+operator = "raise"
+original = "raise FileNotFoundError(f\"depends_on entry '{entry}': module '{entr..."
+mutated = "pass"
+first_line = 201
+source = "   201  def _locate_entry(spec: RegenSpec, entry: str) -> tuple[Path, str, str | None]:\n   202      \"\"\"The file, the module and the name (or ``None``) that a ``depends_on`` entry denotes.\"\"\"\n   203      arch = spec.architecture\n   204  \n   205      def module_file(name: str) -> Path | None:\n   206          path = spec.root / module_path(spec.root, arch.source_dir, arch.package, name)\n   207          return path if path.is_file() else None\n   208  \n   209      path, module, name = module_file(entry), entry, None\n   210      if path is None and \".\" in entry:\n   211          module, _, name = entry.rpartition(\".\")\n   212          path = module_file(module)\n   213          if path is None:\n>  214              raise FileNotFoundError(\n   215                  f\"depends_on entry '{entry}': module '{entry}' does not exist, \"\n   216                  f\"and neither does module '{module}'\"\n   217              )\n   218      if path is None:\n   219          raise FileNotFoundError(\n   220              f\"depends_on entry '{entry}': module '{entry}' does not exist\"\n   221          )\n   222      return path, module, name"
