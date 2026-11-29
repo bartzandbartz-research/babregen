@@ -34,8 +34,9 @@ author (clauses 6 and 12), who is the only rater and coder (clause 13).
 | `<name>-e-seed<n>-try1/`, `.log` | the 15 runs; `context-e-seed1-again-try1` is the second run of seed 1 | (9) |
 | `runs.log` | the calls of the driver and how each cell ended | (10) |
 | `rescore.py`, `rescore/` | the reproduction: a run directory and a log per run, `summary.toml`, `rescore.log` | (11) |
-| `coding/CODEBOOK-original.md` | the codebook of the ladder study with its two clarifications, copied before the first run from `regen/runs/rerun/coding/CODEBOOK.md` of spotregen at `v0.15.0`, byte for byte (SHA-256 `87bb36503a7c0c7aff1b6a405fc0a4018c92705b0c601f05e210352529b26069`) | (12) |
-| `coding/CODEBOOK.md` | the codebook that the author codes from: the original with the paths and names of this study, written on 2026-11-29 after the last run and before the first coding, by decision of the author (deviation C1) | (12) |
+| `coding/CODEBOOK.md` | the codebook that the author codes from: the categories, the procedure and the two clarifications of the codebook of version 2, with the paths and names of this study (deviation C1) | (12) |
+| `coding/GUIDE.md` | the steps of the coding, with a link to every file of every rejected run | (12) |
+| `coding/coding-author.toml` | the coding: one block per rejected run, filled in by the author | (12) |
 | `sheets.py`, `coding/sheets/<run>.md` | one sheet per rejected run, filled from `run.toml` and the score files: the failing evaluations, the first line of each failure, the class of a reply that wrote no module; no text of a model, no proposed category or cause | (12) |
 | `summarize.py`, `summary.toml` | per unit and per run what the tables below show, and per attempt the failing evaluations; copied and summed from the files above | (15) |
 | `stage.sh`, `stages.log` | the order of the stages with start, end and exit code | |
