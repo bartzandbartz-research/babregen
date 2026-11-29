@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""What the commands that print a text to be saved share: the text, byte for byte."""
+"""What the commands that print or save a text share: the text, byte for byte."""
 
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 
 def print_exact(text: str) -> None:
@@ -23,3 +24,13 @@ def print_exact(text: str) -> None:
     stdout.flush()
     buffer.write(text.encode("utf-8"))
     buffer.flush()
+
+
+def write_file(path: Path, text: str) -> None:
+    """Write `text` to `path` as UTF-8, creating the directories above the file.
+
+    ``-o regen/schemas/unit.json`` names a file in a directory that a new repository does
+    not have yet.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")

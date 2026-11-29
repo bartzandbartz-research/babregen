@@ -54,17 +54,19 @@ decisions = ["regen-tool-babregen"]
 
 [[intent]]
 id = "CLI-3"
-scope = "main, babregen schema"
+scope = "main, babregen schema, babregen context"
 invariant = """
 `babregen schema {architecture,unit,decision}` prints the schema of that kind (the text of
 schema_text) and exits 0; with -o FILE it writes the file and prints its name. An unknown
-kind is an argument error."""
+kind is an argument error. `-o FILE` of `schema` and of `context` creates the directories
+above FILE when they do not exist."""
 reason = """
 The committed schema files and the editor read this output, so it must not depend on
 the repository the command is run in."""
 evaluations = [
     "test_the_schema_command_prints_the_schema_text",
     "test_the_schema_command_writes_a_file_with_o",
+    "test_o_creates_the_directories_above_the_file",
     "test_an_unknown_kind_is_an_argument_error",
 ]
 decisions = ["regen-tool-babregen"]

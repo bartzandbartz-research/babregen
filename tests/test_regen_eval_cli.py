@@ -80,6 +80,18 @@ def test_the_schema_command_writes_a_file_with_o(tmp_path, capsys):
     assert json.loads(target.read_text(encoding="utf-8"))["type"] == "object"
 
 
+def test_o_creates_the_directories_above_the_file(tmp_path, capsys):
+    schema = tmp_path / "regen" / "schemas" / "unit.json"
+    assert main(["schema", "unit", "-o", str(schema)]) == 0
+    assert schema.read_text(encoding="utf-8") == schema_text("unit")
+    assert capsys.readouterr().out == f"wrote {schema}\n"
+    root = make_sample_repo(tmp_path / "demo")
+    bundle = tmp_path / "out" / "deep" / "bundle.md"
+    assert main(["--root", str(root), "context", "core.calc", "-o", str(bundle)]) == 0
+    assert bundle.read_text(encoding="utf-8").startswith("# Regeneration bundle: ")
+    assert capsys.readouterr().out == f"wrote {bundle}\n"
+
+
 def test_an_unknown_kind_is_an_argument_error(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["schema", "run"])

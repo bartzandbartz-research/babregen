@@ -9,6 +9,7 @@ import argparse
 from pathlib import Path
 
 from babregen.commands import add_command, position
+from babregen.commands._output import write_file
 from babregen.schema import schema_text
 from babregen.spec import FIELDS, RegenSpec
 
@@ -18,7 +19,7 @@ __all__ = ["register"]
 def _run(args: argparse.Namespace, spec: RegenSpec | None) -> int:
     text = schema_text(args.kind)
     if args.output:
-        args.output.write_text(text, encoding="utf-8")
+        write_file(args.output, text)
         print(f"wrote {args.output}")
     else:
         print(text, end="")

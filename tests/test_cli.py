@@ -91,6 +91,13 @@ def test_summary_and_line_formats_are_pinned(broken_repo, capsys):
     ]
 
 
+def test_context_creates_the_directory_of_the_file(repo, capsys, tmp_path):
+    target = tmp_path / "missing" / "b.md"
+    assert run(repo, "context", "core.calc", "-o", str(target)) == 0
+    assert target.read_text(encoding="utf-8") == golden("clean-context.txt")
+    assert capsys.readouterr().out == f"wrote {target}\n"
+
+
 def test_context_writes_a_file_and_reports_it(repo, capsys, tmp_path):
     target = tmp_path / "bundle.md"
     assert run(repo, "context", "core.calc", "-o", str(target)) == 0
