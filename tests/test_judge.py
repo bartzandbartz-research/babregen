@@ -498,6 +498,20 @@ def test_run_pytest_counts_and_declines_empty_test_lists(tmp_path):
     )
 
 
+def test_a_failing_test_is_named_once_in_the_output(tmp_path):
+    (tmp_path / "test_a.py").write_text(
+        "def test_one():\n    assert 1 == 2\n"
+        "def test_two():\n    assert False\n"
+        "def test_ok():\n    pass\n",
+        encoding="utf-8",
+    )
+    tally, out = run_pytest(tmp_path, ["test_a.py"], PY, "src", 60)
+    assert tally == Tally(1, 2, 0)
+    failed = [line for line in out.splitlines() if line.startswith("FAILED ")]
+    assert failed == ["FAILED test_a.py::test_one", "FAILED test_a.py::test_two"]
+    assert "2 failed, 1 passed" in out
+
+
 def test_run_pytest_ignores_output_that_looks_like_a_summary(tmp_path):
     (tmp_path / "test_a.py").write_text(
         "import atexit\nimport pytest\n"

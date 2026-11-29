@@ -680,6 +680,7 @@ def run_pytest(
                 str(runner),
                 str(report),
                 "-q",
+                "-rN",
                 "--color=no",
                 "-p",
                 "no:cacheprovider",
