@@ -15,6 +15,11 @@
 * **cli:** add the missing help texts of options and arguments ([cd11220](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/cd1122083d55e8fafa29723e65759d94fb2c35a6))
 
 
+### Code Refactoring
+
+* **BREAKING:** **write:** write_unit returns a Written - write_unit(spec, module, pace) returns Written, not tuple[Path, list[Finding]]. ([6945ff9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6945ff9527031e4bc2340e639ae974374982b719))
+
+
 ### Documentation
 
 * remove the guide on running pi locally, which is not part of babregen ([bc3e15e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bc3e15e3c4eefbe46b568030926896319f36bc5a))
@@ -28,11 +33,18 @@
 * **regen:** bring regen/README.md up to date ([f22593a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f22593a07cc47a2735c1d8b062dcaf79d2fffc79))
 * **api:** regenerate quartodoc reference stubs ([ad8833e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ad8833e65dda2073c3aa700585f129aa3a6fb5cc))
 * refreeze the pages whose output the fixes changed ([0f40aea](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0f40aea1e09ece7b7d1c35c5e9d2e5cc1851af80))
+* **changelog:** refresh the Unreleased preview for 0.1.0 ([8787b1b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8787b1be985372b53346227ee41bbe7812fddd4e))
+* **regen:** revise the provenance of jsonout after the maintainer's comments ([4615b5a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4615b5a454a065295b92509e324e4693ae882eaa))
+* **regen:** record the maintainer's approval of the provenance of jsonout ([c6ee679](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c6ee67997552bd00fc5e350612c323b5e94cfe68))
+* **regen:** align JSN-1 and JSN-2 with the provenance of jsonout ([114b11d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/114b11d865760fe433796c7a8803fe7b618c4f68))
+* **regen:** rationale only in CTX-8 and MSR-1, free message text, order of names ([b7d9a22](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b7d9a2288437ee7187d7b23aea04c2ba4fbd48e1))
+* **regen:** reports and measures import the types they read, for their annotations ([377ba87](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/377ba8746a52f2ae3a3924509a43e634337e174f))
+* refreeze every page whose cells call a command that changed ([94c55df](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/94c55df451458d585ceb5331f8dab4b3e71ee267))
 
 
 ### Features
 
-* **BREAKING:** **context:** name the allowed imports as modules and names ([2fc0772](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2fc0772cb38046063b9bc5133ef60ae41765a7c8))
+* **BREAKING:** **context:** name the allowed imports as modules and names - the bytes of the context bundle change for every unit whose depends_on has a module.name entry; archived runs of those units report PROV08. The stability contract (docs/schema.qmd) names the new text. ([2fc0772](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2fc0772cb38046063b9bc5133ef60ae41765a7c8))
 
 
 ## [0.0.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.0.0...v0.0.1) (2026-11-28)
