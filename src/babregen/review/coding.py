@@ -28,7 +28,7 @@ import re
 import tomllib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
@@ -327,8 +327,7 @@ class _Reader:
 
     def lines(self, run: Run, name: str) -> list[str] | None:
         """The lines of `name` (``None`` if there is no such file)."""
-        pure = PurePosixPath(name)
-        if not name or pure.is_absolute() or ".." in pure.parts or "\\" in name:
+        if not _engine.inside_project(name):
             return None
         pinned = name.startswith(_PINNED)
         key = (run.base if pinned else str(run.path), name)

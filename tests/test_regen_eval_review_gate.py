@@ -14,7 +14,16 @@ import tomllib
 
 import pytest
 from conftest import git
-from gate_project import DIR, MODULE, REPORT, UNIT, Flow, page_facts, sha
+from gate_project import (
+    DIR,
+    MODULE,
+    REPORT,
+    UNIT,
+    Flow,
+    mutation_report,
+    page_facts,
+    sha,
+)
 from test_regen_eval_review_page import needs_node, run_node
 
 from babregen import __version__
@@ -121,6 +130,30 @@ def test_start_reads_the_module_at_base_when_the_working_tree_moved_on(flow):
         module.read_text().replace("Add two", "Sum two"), encoding="utf-8"
     )
     assert flow.start().survivors == 3  # the hash matches the file at base
+
+
+@pytest.mark.parametrize("where", ["../outside.py", "ABSOLUTE", "src/../../outside.py"])
+def test_start_refuses_a_module_that_leaves_the_project(tmp_path, where):
+    flow = Flow(tmp_path)
+    outside = flow.root.parent / "outside.py"
+    outside.write_text((flow.root / MODULE).read_text(encoding="utf-8"))
+    module = str(outside) if where == "ABSOLUTE" else where
+    report = {**mutation_report(flow.root), "module": module}
+    (flow.root / REPORT).write_text(dump("mutation", report), encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="a path inside the project"):
+        flow.start()
+    assert not flow.dir.exists()
+
+
+def test_start_does_not_read_a_link_that_leads_out_of_the_project(tmp_path):
+    flow = Flow(tmp_path)
+    outside = flow.root.parent / "outside.py"
+    outside.write_text((flow.root / MODULE).read_text(encoding="utf-8"))
+    (flow.root / "src" / "link.py").symlink_to(outside)
+    report = {**mutation_report(flow.root), "module": "src/link.py"}
+    (flow.root / REPORT).write_text(dump("mutation", report), encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="neither the working tree nor commit"):
+        flow.start()
 
 
 def test_start_refuses_zero_survivors_a_filled_directory_and_a_bad_place(tmp_path):

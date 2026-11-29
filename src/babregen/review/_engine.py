@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import html
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
@@ -24,6 +24,7 @@ __all__ = [
     "Invalid",
     "below_runs",
     "esc",
+    "inside_project",
     "load",
     "other_version",
     "require_version",
@@ -109,6 +110,16 @@ def load(path: Path, kind: str) -> dict[str, object]:
         return formats.load(path, kind)
     except ConfigurationError as exc:
         raise Invalid(str(exc)) from None
+
+
+def inside_project(name: str) -> bool:
+    """Whether `name` is a relative path of the project with ``/`` separators.
+
+    ``False`` for an empty name, an absolute path, a path with a ``..`` part and a name with
+    a backslash: nothing a file of the evidence may use to leave the project.
+    """
+    pure = PurePosixPath(name)
+    return bool(name) and not (pure.is_absolute() or ".." in pure.parts or "\\" in name)
 
 
 def below_runs(root: Path, given: Path | str, what: str) -> tuple[Path, str]:

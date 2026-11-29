@@ -307,8 +307,12 @@ def _module_source(root: Path, report: dict[str, object]) -> str:
     """The module the mutants were made from: the working tree if its hash matches,
     else the file at ``base``; otherwise an error."""
     rel, want = str(report["module"]), str(report["module_sha256"])
+    if not _engine.inside_project(rel):
+        raise ConfigurationError(
+            f"{rel}: the module of a mutation file must be a path inside the project"
+        )
     file = root / rel
-    if file.is_file() and sha256(file) == want:
+    if file.is_file() and file.resolve().is_relative_to(root) and sha256(file) == want:
         return file.read_text(encoding="utf-8")
     try:
         text = file_at(root, str(report["base"]), rel)
