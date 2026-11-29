@@ -1,5 +1,5 @@
 
-## Unreleased
+## [0.1.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.0.1...v0.1.0) (2026-11-29)
 
 
 ### Bug Fixes
@@ -40,6 +40,9 @@
 * **regen:** rationale only in CTX-8 and MSR-1, free message text, order of names ([b7d9a22](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b7d9a2288437ee7187d7b23aea04c2ba4fbd48e1))
 * **regen:** reports and measures import the types they read, for their annotations ([377ba87](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/377ba8746a52f2ae3a3924509a43e634337e174f))
 * refreeze every page whose cells call a command that changed ([94c55df](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/94c55df451458d585ceb5331f8dab4b3e71ee267))
+* **changelog:** refresh the Unreleased preview for 0.1.0 ([818cf80](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/818cf80eee0fd995bb4e8d0de6e49a4775b59864))
+* **regen:** add the protocol record of the study on 0.1.0 ([175c056](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/175c0564e62eb68e77d67dce9d1fc9d16d1e8cc3))
+* **regen:** record the maintainer's approval of the protocol of the study ([cc76080](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/cc76080dc717e20ba66ee7973bd29df246718419))
 
 
 ### Features
