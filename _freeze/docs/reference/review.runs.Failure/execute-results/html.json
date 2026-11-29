@@ -1,0 +1,12 @@
+{
+  "hash": "984b57384c0c7272e85eb77fb24210fe",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.runs.Failure\n---\n\n\n\n```python\nreview.runs.Failure(kind, nodeid, crash)\n```\n\nOne failing evaluation as the runner printed it.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type                                  | Description                                        |\n|--------|---------------------------------------|----------------------------------------------------|\n| kind   | [str](`str`)                          | ``FAILED`` or ``ERROR``.                           |\n| nodeid | [str](`str`)                          | The pytest node id.                                |\n| crash  | [tuple](`tuple`)\\[[str](`str`), ...\\] | The crash lines, at most 10, without their indent. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#9fa4b296 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.runs import failing_evaluations\n\ntext = \"5 failed in <time>\\nbabregen: failing evaluations\\nFAILED t.py::a\\n    t.py:3: assert 1 == 2\\n\"\nprint(failing_evaluations(text))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n(Failure(kind='FAILED', nodeid='t.py::a', crash=('t.py:3: assert 1 == 2',)),)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.runs.Failure_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

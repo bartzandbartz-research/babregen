@@ -1,0 +1,12 @@
+{
+  "hash": "ab977a25b0b6d73ca87cadd75c269bf1",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.gate.intake\n---\n\n\n\n```python\nreview.gate.intake(spec, directory, file)\n```\n\nTake in the downloaded rating file of the next stage.\n\nThe file is copied byte for byte to ``rating-<stage>.toml`` after these checks: the\nstage is the next one, its ``page_sha256`` is the hash of a rebuild of the page, its\n``seal_sha256`` is the hash of ``seal.toml``, its ``previous_sha256`` is the hash of\nthe rating file before it, every mutant of the page is rated once, the times are in\norder, and the proposals it names are the ones the page showed. After the last stage\n``verdicts.toml`` is written (the second rating for a mutant that was not drawn, the\nthird for one that was) and ``.gitignore`` is removed, so that ``sealed/`` can be\ncommitted with the ratings.\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name    | Type                                      | Description                                          |\n|---------|-------------------------------------------|------------------------------------------------------|\n| Intaken | [Intaken](`babregen.review.gate.Intaken`) | The stage, the number of ratings and their verdicts. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                                                                                                                  |\n|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the file is missing, the stage was taken in already, or it is not the next stage, or the step before it is not committed. |\n|        | [Failed](`babregen.review.gate.Failed`)                    | If the file is invalid.                                                                                                      |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#370e21f5 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.gate import intake\n\nprint(intake.__name__)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nintake\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.gate.intake_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

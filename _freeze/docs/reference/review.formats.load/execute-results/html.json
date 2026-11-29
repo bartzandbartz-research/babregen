@@ -1,0 +1,12 @@
+{
+  "hash": "aaa3440bce9161dba3cd275893aba598",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.formats.load\n---\n\n\n\n```python\nreview.formats.load(path, kind)\n```\n\nRead a review file strictly.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description     | Default    |\n|--------|------------------------|-----------------|------------|\n| path   | [Path](`pathlib.Path`) | The file.       | _required_ |\n| kind   | [str](`str`)           | One of `KINDS`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                                              |\n|--------|----------------------------------------------------|----------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [object](`object`)\\] | dict[str, object]: The parsed file, ``format`` included. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                                                                                                        |\n|--------|------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the file is missing or not TOML, has no ``format`` or another format number than `FORMAT`, or fails `validate`. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#72e6d91c .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.review.formats import dump, load\n\ndata = {\"run\": \"x\", \"checked_by\": \"fixture-rater\", \"proposal_sha256\": \"0\" * 64,\n        \"agrees\": True, \"category\": \"generator error\", \"comment\": \"ok\"}\nwith TemporaryDirectory() as tmp:\n    path = Path(tmp) / \"x.check.toml\"\n    path.write_text(dump(\"proposal-check\", data), encoding=\"utf-8\")\n    print(load(path, \"proposal-check\")[\"agrees\"])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nTrue\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.formats.load_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

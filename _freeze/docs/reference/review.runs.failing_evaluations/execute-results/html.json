@@ -1,0 +1,12 @@
+{
+  "hash": "8b1c4ffe1a0f4a62ed9edc6b90f2ee4f",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.runs.failing_evaluations\n---\n\n\n\n```python\nreview.runs.failing_evaluations(text)\n```\n\nParse the block of failing evaluations of an ``evaluations-<n>.txt``.\n\nThe block opens with the line `SUMMARY` (the last one counts) and holds lines\n``FAILED <nodeid>`` or ``ERROR <nodeid>``, each followed by indented crash lines.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                             | Default    |\n|--------|--------------|-----------------------------------------|------------|\n| text   | [str](`str`) | The content of ``evaluations-<n>.txt``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                               | Description                                                                         |\n|--------|--------------------------------------------------------------------|-------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[Failure](`babregen.review.runs.Failure`), ...\\] | tuple[Failure, ...]: The failures in the order printed; empty if there is no block. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#5fff094f .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.runs import failing_evaluations\n\ntext = \"babregen: failing evaluations\\nERROR t.py\\n    ImportError: no module\\n\"\nprint(failing_evaluations(text)[0].crash)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n('ImportError: no module',)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.runs.failing_evaluations_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

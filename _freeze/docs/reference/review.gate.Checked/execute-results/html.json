@@ -1,0 +1,12 @@
+{
+  "hash": "fa680119a369963679ddb45008da4d2b",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.gate.Checked\n---\n\n\n\n```python\nreview.gate.Checked(problems, notes, reached)\n```\n\nWhat `check` found.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name     | Type                           | Description                                                                                                     |\n|----------|--------------------------------|-----------------------------------------------------------------------------------------------------------------|\n| problems | [list](`list`)\\[[str](`str`)\\] | What fails, one line each; empty if the gate is in order.                                                       |\n| notes    | [list](`list`)\\[[str](`str`)\\] | What `check` could not verify here, and why.                                                                    |\n| reached  | [str](`str`)                   | The stage reached: ``started``, ``sealed``, ``blind rated``, ``second rated``, ``third rated`` or ``complete``. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#f0e4e4e1 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.gate import Checked\n\nprint(Checked([], [], \"sealed\").reached)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nsealed\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.gate.Checked_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

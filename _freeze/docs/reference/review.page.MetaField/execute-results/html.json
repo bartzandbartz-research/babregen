@@ -1,0 +1,12 @@
+{
+  "hash": "6c1a3a4fcf8e32daca14ab9920d994b1",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.page.MetaField\n---\n\n\n\n```python\nreview.page.MetaField(key, label)\n```\n\nA text the person types once for the whole page, such as the rater's name.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type         | Description                             |\n|--------|--------------|-----------------------------------------|\n| key    | [str](`str`) | The meta name that export columns read. |\n| label  | [str](`str`) | The label as shown.                     |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#94d05066 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.page import MetaField\n\nprint(MetaField(\"rater\", \"Your name\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nMetaField(key='rater', label='Your name')\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.page.MetaField_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
