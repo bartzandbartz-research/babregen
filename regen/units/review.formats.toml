@@ -154,3 +154,13 @@ evaluations = [
     "test_strings_are_written_by_the_one_toml_string_writer",
 ]
 decisions = ["review-pages"]
+
+[[consumers]]
+ref = "docs/schema.qmd"
+kind = "doc"
+note = "renders the fields of every file kind from `FIELDS`"
+
+[[consumers]]
+ref = "tests/test_docs.py"
+kind = "test"
+note = "checks that the schema page has a row for every kind in `KINDS`"
