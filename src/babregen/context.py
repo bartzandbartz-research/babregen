@@ -198,20 +198,8 @@ def _join(blocks: list[tuple[str, bool]]) -> str:
     return text + "\n"
 
 
-def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
-    """The contract stubs of one ``depends_on`` entry.
-
-    A ``module.name`` entry gives the one name; a module that is a unit gives its
-    ``public``; any other module or package gives its ``__all__`` or else its public
-    top-level functions and classes. The module docstring is not part of it.
-
-    Raises:
-        FileNotFoundError: If the entry names no module of the package; the message says
-            that the module does not exist.
-        SyntaxError: If the module does not parse.
-        SpecError: If a ``module.name`` entry names something the module does not define;
-            ``check`` reports both errors as ``COMPILE08``.
-    """
+def _locate_entry(spec: RegenSpec, entry: str) -> tuple[Path, str, str | None]:
+    """The file, the module and the name (or ``None``) that a ``depends_on`` entry denotes."""
     arch = spec.architecture
 
     def module_file(name: str) -> Path | None:
@@ -231,6 +219,50 @@ def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
         raise FileNotFoundError(
             f"depends_on entry '{entry}': module '{entry}' does not exist"
         )
+    return path, module, name
+
+
+def _import_phrase(spec: RegenSpec, entries: list[str]) -> str:
+    """What the unit may import, as the bundle says it: modules and names apart.
+
+    A whole-module entry is its dotted name (``babregen.spec``). The entries that name
+    a definition of one module are one item ``from <module>: <name>, <name>``, set at the
+    place of the first of them. Items are separated by ``; ``, so that a dotted name is
+    never read as a module that holds a package or a definition.
+    """
+    groups: dict[str, list[str]] = {}  # module -> names, in order of first appearance
+    items: list[tuple[str, bool]] = []  # (module, whether it is a group of names)
+    for entry in dict.fromkeys(entries):
+        _, module, name = _locate_entry(spec, entry)
+        if name is None:
+            items.append((module, False))
+            continue
+        if module not in groups:
+            groups[module] = []
+            items.append((module, True))
+        groups[module].append(name)
+    phrase = [
+        f"from {module}: {', '.join(groups[module])}" if grouped else module
+        for module, grouped in items
+    ]
+    return "; ".join(phrase) or "nothing inside the package"
+
+
+def dependency_stubs(spec: RegenSpec, entry: str) -> list[tuple[str, bool]]:
+    """The contract stubs of one ``depends_on`` entry.
+
+    A ``module.name`` entry gives the one name; a module that is a unit gives its
+    ``public``; any other module or package gives its ``__all__`` or else its public
+    top-level functions and classes. The module docstring is not part of it.
+
+    Raises:
+        FileNotFoundError: If the entry names no module of the package; the message says
+            that the module does not exist.
+        SyntaxError: If the module does not parse.
+        SpecError: If a ``module.name`` entry names something the module does not define;
+            ``check`` reports both errors as ``COMPILE08``.
+    """
+    path, module, name = _locate_entry(spec, entry)
     tree = _parse(spec, path.relative_to(spec.root).as_posix())
     if name is not None:
         names = {name}
@@ -363,7 +395,7 @@ def build_context(spec: RegenSpec, name: str) -> str:
         "## Architecture (compilation target)",
         "",
         f"- `{sub}` may import from: {', '.join(arch.allowed.get(sub, ())) or 'nothing inside the package'}",
-        f"- this unit may import: {', '.join(unit.depends_on) or 'nothing inside the package'}",
+        f"- this unit may import: {_import_phrase(spec, unit.depends_on)}",
     ]
     lines += [f"- convention: {c}" for c in arch.conventions]
     lines += [f"- open choice: {c}" for c in arch.open_choices]
@@ -393,7 +425,8 @@ def build_context(spec: RegenSpec, name: str) -> str:
     if unit.depends_on:
         lines += ["## Contracts of dependencies", ""]
         for entry in dict.fromkeys(unit.depends_on):
-            lines += [f"### {entry}", ""]
+            _, module, name = _locate_entry(spec, entry)
+            lines += [f"### {entry if name is None else f'{name} (from {module})'}", ""]
             stubs = dependency_stubs(spec, entry)
             if stubs:
                 lines += ["```python", _join(stubs).rstrip(), "```", ""]

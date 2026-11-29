@@ -206,8 +206,13 @@ id = "CTX-8"
 scope = "build_context, dependency_stubs"
 invariant = """
 When the unit has a `depends_on` entry, the bundle has the section `## Contracts of
-dependencies` after the public contract, with one subsection `### <entry>` for every
-entry, in the order of the record, and a fenced block of stubs in it. An entry that the
+dependencies` after the public contract, with one subsection for every entry, in the
+order of the record, and a fenced block of stubs in it: `### <module>` for an entry that
+names a module, `### <name> (from <module>)` for an entry `module.name` that names a
+definition of a module. The line `- this unit may import:` of the Architecture section
+names the same entries: a module as its dotted name, the definitions of one module
+together as `from <module>: <name>, <name>` at the place of the first of them, the items
+separated by `; `, and `nothing inside the package` without an entry. An entry that the
 record lists twice, as the same string, has one subsection, at its first place; `a` and
 `a.b` are two entries. The stubs of an entry are, for `module.name` where `module`
 is a module or package of the source tree, the one top-level def, class or assignment
@@ -233,7 +238,12 @@ dependencies, and the protocol of that study had to pass their source with --all
 implementation of the dependency, as a per-run option outside the bundle (pilot-gaps-0.13).
 The contracts belong to the bytes of the bundle (CTX-2): when the signature of a
 dependency changes, the archived runs of its dependants age (PROV08), which is right,
-because what they judged is no longer what a generator would receive. A bundle that
+because what they judged is no longer what a generator would receive. The bundle of
+0.0.1 wrote an entry `babregen.scan.defined_evaluations` as it stood in the record, and
+generators answered with `from babregen.scan.defined_evaluations import ...`, which fails
+with `'babregen.scan' is not a package`: a dotted name whose last part is a definition
+was read as a module (E04 of docs/adr/plan-0.1.0.md). Modules and names are named apart
+now, and a rebuild writes the import that the line shows. A bundle that
 silently lacked a contract it names would let a run pass against less than the
 specification, as for an evaluation file (CTX-4)."""
 evaluations = [
@@ -243,6 +253,7 @@ evaluations = [
     "test_an_entry_named_twice_is_printed_once_at_its_first_place",
     "test_a_dependency_without_a_public_name_says_so",
     "test_a_dependency_that_cannot_be_read_yields_no_bundle",
+    "test_the_line_of_imports_names_modules_and_names_apart",
 ]
 decisions = ["regen-tool-babregen", "pilot-gaps-0.13"]
 

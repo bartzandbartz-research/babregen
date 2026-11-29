@@ -753,7 +753,7 @@ class Klass:
         ...
 {FENCE}
 
-### samplepkg.core.several.pick
+### pick (from samplepkg.core.several)
 
 {FENCE}python
 def pick(items: list[int], index: int=0) -> int:
@@ -761,7 +761,7 @@ def pick(items: list[int], index: int=0) -> int:
     ...
 {FENCE}
 
-### samplepkg.core.rules.LIMIT
+### LIMIT (from samplepkg.core.rules)
 
 {FENCE}python
 LIMIT = 3
@@ -817,7 +817,13 @@ def test_the_bundle_carries_the_contracts_of_its_dependencies(root: Path):
     assert '"""Rules."""' not in bundle.split("## Contracts")[1]  # no module docstring
     # Where the entries come in the record, they come in the bundle, one subsection each.
     headings = [line for line in section.splitlines() if line.startswith("### ")]
-    assert headings == [f"### {entry}" for entry in ENTRIES]
+    assert headings == [
+        "### samplepkg.core.rules",
+        "### samplepkg.core.names",
+        "### samplepkg.core.plain",
+        "### pick (from samplepkg.core.several)",
+        "### LIMIT (from samplepkg.core.rules)",
+    ]
     # The public contract of the unit itself is still above.
     assert bundle.index("## Public contract") < bundle.index(
         "## Contracts of dependencies"
@@ -881,7 +887,34 @@ def test_an_entry_named_twice_is_printed_once_at_its_first_place(root: Path):
     assert headings == ["### samplepkg.core.rules", "### samplepkg.core.names"]
     depend(root, ["samplepkg.core.rules", "samplepkg.core.rules.LIMIT"])
     bundle = build_context(load_spec(root), UNIT)
-    assert bundle.count("### samplepkg.core.rules") == 2
+    headings = [line for line in bundle.splitlines() if line.startswith("### ")]
+    assert headings[-2:] == [
+        "### samplepkg.core.rules",
+        "### LIMIT (from samplepkg.core.rules)",
+    ]
+
+
+def test_the_line_of_imports_names_modules_and_names_apart(root: Path):
+    """CTX-8: a module of the entries is its dotted name, the definitions of one module
+    are one item `from <module>: <names>` at the place of the first; the items are
+    separated by `;`, so that no dotted name reads as a module that holds a definition."""
+    prefix = "- this unit may import: "
+
+    def line(entries: list[str]) -> str:
+        depend(root, entries)
+        bundle = build_context(load_spec(root), UNIT)
+        (found,) = [x for x in bundle.splitlines() if x.startswith(prefix)]
+        return found[len(prefix) :]
+
+    assert line(ENTRIES) == (
+        "samplepkg.core.rules; samplepkg.core.names; samplepkg.core.plain; "
+        "from samplepkg.core.several: pick; from samplepkg.core.rules: LIMIT"
+    )
+    assert line(
+        ["samplepkg.core.rules.LIMIT", "samplepkg.core.names", "samplepkg.core.rules.check"]
+    ) == "from samplepkg.core.rules: LIMIT, check; samplepkg.core.names"
+    assert line(["samplepkg.core.rules.LIMIT"] * 2) == "from samplepkg.core.rules: LIMIT"
+    assert "babregen.scan.defined_evaluations" not in line(ENTRIES)
 
 
 def test_a_dependency_without_a_public_name_says_so(root: Path):

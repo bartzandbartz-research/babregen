@@ -109,10 +109,19 @@ done = subprocess.run(
     text=True,
     check=True,
 )
+print([x for x in done.stdout.splitlines() if "may import:" in x and "unit" in x])
 start = done.stdout.index("## Contracts of dependencies")
 print(done.stdout[start : done.stdout.index("## Durable evaluations")])
 print("implementation leaked:", "return value <= limit" in done.stdout)
 ```
+
+The line `- this unit may import:` of the architecture section names the same entries, a
+module as its dotted name and the definitions of one module together, as in
+`from samplepkg.core.limits: LIMIT, within` for the entries `samplepkg.core.limits.LIMIT` and
+`samplepkg.core.limits.within`; the subsection of such an entry is headed
+`### LIMIT (from samplepkg.core.limits)`. A dotted name whose last part is a definition is
+therefore never read as a module, and a generator writes `from samplepkg.core.limits import
+LIMIT`.
 
 The bundle size grows with the contracts. A model with a small context window needs a
 narrower `depends_on` (`module.name` entries) or a shorter `public` list: that is a change
