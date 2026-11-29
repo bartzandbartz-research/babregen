@@ -164,3 +164,8 @@ note = "renders the fields of every file kind from `FIELDS`"
 ref = "tests/test_docs.py"
 kind = "test"
 note = "checks that the schema page has a row for every kind in `KINDS`"
+
+[[consumers]]
+ref = "CONTRIBUTING.md"
+kind = "doc"
+note = "names `FIELDS` as the table of the file formats"
