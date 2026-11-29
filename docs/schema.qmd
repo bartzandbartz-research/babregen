@@ -363,7 +363,9 @@ format is the default and is unchanged. The document has the keys `format`, `sum
 }
 ```
 
-* `format` is the integer 1. It changes only with the stability contract.
+* `format` is the integer 1. It changes only with the stability contract: a new, a removed
+  or a reordered key, or a changed meaning of a key, needs a breaking commit, a new minor
+  version and a new number. No key is added under the same number.
 * `summary` holds the three integers of the summary line.
 * `findings` lists the findings in the order of the text output. Each has the six keys
   `path`, `line`, `level`, `id`, `message` and `suggestion`, in this order. `line` is null
@@ -385,7 +387,8 @@ When the records do not load, the exit code is 2 and the document is
 ```
 
 with `path` relative to the repository root (the one found upwards or given with `--root`,
-not the working directory) where it lies below it, `path` and `line` null for an error
+not the working directory) where it lies below it and unchanged where it lies outside it,
+the keys of `error` in the order `path`, `line`, `message`, `suggestion`, `path` and `line` null for an error
 that names no file or line (no `regen/architecture.toml`, an unknown unit), and nothing on
 stderr. The message is the error without its path, line and suggestion (for a TOML syntax
 error and a file that is not UTF-8 as well). The JSON is ASCII: every other character is
@@ -501,12 +504,15 @@ CHANGELOG entry and a new minor version:
   rule that an unknown key or a value of the wrong type is an error;
 * the bytes of the context bundle for given records, module, evaluation files and
   dependency modules: archived runs record the SHA-256 of the bundle they were given
-  (`bundle_sha256`). Since 0.1.0 the bundle names what a unit may import as modules and
-  names apart: the line `- this unit may import:` shows a module as its dotted name and
-  the definitions of one module as `from <module>: <name>, <name>`, and the subsection of
-  a definition in "Contracts of dependencies" is headed `### <name> (from <module>)`. The
-  bundles of every unit with such an entry changed with 0.1.0 and archived runs of those
-  units report `PROV08`;
+  (`bundle_sha256`). Since 0.1.0 the bundle names what a unit may import as modules and names apart. The
+  line `- this unit may import:` lists the entries of `depends_on` in the order of the
+  record, a repeated entry once, separated by `; `: a whole module as its dotted name
+  (`babregen.spec`), and the entries that name a definition of one module together as
+  `from <module>: <name>, <name>`, at the place of the first of them and with the names in
+  the order of the record; it reads `nothing inside the package` without an entry. The
+  subsection of a definition in "Contracts of dependencies" is headed
+  `### <name> (from <module>)`, that of a module `### <module>`. The bundles of every unit
+  with such an entry changed with 0.1.0, and archived runs of those units report `PROV08`;
 * the acceptance rule `accept/1`;
 * the Markdown of `deletion-test` and `measures`;
 * the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`;

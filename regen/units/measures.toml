@@ -34,9 +34,9 @@ dotted name, by a unique suffix or as a `Unit`, and an unknown or ambiguous name
 reason = """
 Coverage must agree with the check: an item counts as covered exactly when it has no
 INTENT02 or EVAL03 finding. A looser rule would report a specification as tested when a
-named evaluation does not exist. The counts of a unit are read by the table, the total
-and the callers of `babregen.measure_units`; a result that a caller could change in place
-would change what the table of another caller shows."""
+named evaluation does not exist. A result is a value that callers share: the table, the
+total and every caller of `babregen.measure_units` read it, so it must not change in
+place."""
 evaluations = [
     "test_the_sample_unit_has_exact_counts",
     "test_the_measures_of_a_unit_are_frozen",

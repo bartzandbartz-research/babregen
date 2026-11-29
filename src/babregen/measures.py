@@ -108,7 +108,12 @@ def _is_covered(item: IntentItem, defined: Container[str]) -> bool:
 
 
 def _decision_lines(decision: Decision) -> int:
-    """The lines of the file a decision record was read from."""
+    """The lines of the file a decision record was read from.
+
+    The helper exists for its annotation: `Decision` is in `depends_on` so that a rebuild
+    sees the type whose `source` it reads, and `check` (COMPACT04) wants every entry
+    imported, which a type that is only read through an attribute is not.
+    """
     return _lines(decision.source)
 
 

@@ -125,8 +125,8 @@ done = babregen("new-decision", "why-sub", *options)
 assert (root / "regen/decisions/why-sub.toml").is_file()
 ```
 
-The command prints what the check says about the new file. The decision is not cited yet,
-and the next step cites it.
+The command prints `wrote` and the `next:` line, then what is still open: what the check says
+about the new file. The decision is not cited yet, and the next step cites it.
 
 ## Write the intent item and read a suggestion
 

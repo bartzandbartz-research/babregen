@@ -214,8 +214,9 @@ order of the record, and a fenced block of stubs in it: `### <module>` for an en
 names a module, `### <name> (from <module>)` for an entry `module.name` that names a
 definition of a module. The line `- this unit may import:` of the Architecture section
 names the same entries: a module as its dotted name, the definitions of one module
-together as `from <module>: <name>, <name>` at the place of the first of them, the items
-separated by `; `, and `nothing inside the package` without an entry. An entry that the
+together as `from <module>: <name>, <name>` at the place of the first of them, the names of
+a group in the order of the record, the items separated by `; `, a repeated entry once, and
+`nothing inside the package` without an entry. An entry that the
 record lists twice, as the same string, has one subsection, at its first place; `a` and
 `a.b` are two entries. The stubs of an entry are, for `module.name` where `module`
 is a module or package of the source tree, the one top-level def, class or assignment
@@ -232,22 +233,17 @@ no such section. An entry that names no module, a module that does not parse and
 that the module does not define at its top level (also `pkg.missing`, when `pkg` is a
 module) yield no bundle but a FileNotFoundError, a SyntaxError and a SpecError; the
 message of the first says that the module does not exist, that of the third that neither
-the module nor the name exists. `check` reports the first and the third as COMPILE08
+the module nor the name exists. The types of these errors are promised and the wording of
+their messages beyond that is free text: a rebuild need not copy it. `check` reports the first and the third as COMPILE08
 (CHK-2), so a `depends_on` that `context` cannot build is never clean."""
 reason = """
-The bundle named the modules that a unit may import and carried none of their contracts,
-so a generator that received the bundle alone had to guess the signatures of its
-dependencies, and the protocol of that study had to pass their source with --allow: the
-implementation of the dependency, as a per-run option outside the bundle (pilot-gaps-0.13).
-The contracts belong to the bytes of the bundle (CTX-2): when the signature of a
-dependency changes, the archived runs of its dependants age (PROV08), which is right,
-because what they judged is no longer what a generator would receive. The bundle of
-0.0.1 wrote an entry `babregen.scan.defined_evaluations` as it stood in the record, and
-generators answered with `from babregen.scan.defined_evaluations import ...`, which fails
-with `'babregen.scan' is not a package`: a dotted name whose last part is a definition
-was read as a module (E04 of docs/adr/plan-0.1.0.md). Modules and names are named apart
-now, and a rebuild writes the import that the line shows. A bundle that
-silently lacked a contract it names would let a run pass against less than the
+A generator that gets the bundle alone must not guess the signatures of what the unit may
+import, so the contracts of its dependencies are in the bytes of the bundle (CTX-2). When
+the signature of a dependency changes, the archived runs of its dependants age (PROV08),
+which is right, because what they judged is no longer what a generator would receive. A
+dotted name whose last part is a definition must not be read as a module: modules and
+names are named apart, so that the import a rebuild writes is the one the line shows. A
+bundle that silently lacked a contract it names would let a run pass against less than the
 specification, as for an evaluation file (CTX-4)."""
 evaluations = [
     "test_the_bundle_carries_the_contracts_of_its_dependencies",
