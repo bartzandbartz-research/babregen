@@ -108,7 +108,7 @@ def test_public_names_come_from_all_or_from_public_definitions(repo):
         '"""Doc.\n\nSecond paragraph."""\n__all__ = ["only"]\n\n\ndef only(): ...\n\n\ndef other(): ...\n',
     )
     _, text = scaffold_unit(load_spec(repo), "core.calc", "fast")
-    assert 'public = ["only"]' in text and 'summary = """\nDoc.\n"""' in text
+    assert 'public = ["only"]' in text and 'summary = "Doc."' in text
     write(
         repo,
         "src/samplepkg/core/calc.py",
@@ -117,6 +117,35 @@ def test_public_names_come_from_all_or_from_public_definitions(repo):
     _, text = scaffold_unit(load_spec(repo), "core.calc", "fast")
     assert 'public = ["LIMIT", "f", "K"]' in text
     assert "TODO: what samplepkg.core.calc is for." in text
+
+
+def test_a_draft_without_spdx_lines_has_no_leading_blank_line(repo):
+    (repo / UNIT_FILE).unlink()
+    arch = repo / "regen/architecture.toml"
+    arch.write_text(
+        "".join(
+            line
+            for line in arch.read_text(encoding="utf-8").splitlines(keepends=True)
+            if not line.startswith("# SPDX-")
+        ),
+        encoding="utf-8",
+    )
+    _, text = scaffold_unit(load_spec(repo), "core.calc", "fast")
+    assert text.startswith("# Drafted by `babregen new-unit`")
+    assert "SPDX" not in text
+
+
+def test_a_long_summary_closes_on_its_last_text_line(repo):
+    (repo / UNIT_FILE).unlink()
+    words = " ".join(f"word{i}" for i in range(40))
+    write(repo, "src/samplepkg/core/calc.py", f'"""{words}."""\n\n\ndef f(): ...\n')
+    spec = load_spec(repo)
+    target, text = scaffold_unit(spec, "core.calc", "fast")
+    block = text.split('summary = """\n', 1)[1].split('"""', 1)[0]
+    assert not block.endswith("\n") and block.count("\n") >= 1
+    assert " ".join(block.split()) == f"{words}."
+    target.write_text(text, encoding="utf-8")
+    assert load_unit(target, spec.architecture).summary == f"{words}."
 
 
 def test_long_lists_wrap_one_item_per_line(repo):

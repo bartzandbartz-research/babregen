@@ -625,35 +625,38 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
         else:
             consumers.append((ref, _kind_of(ref, arch.source_dir)))
 
-    body = "\n".join(_wrap(_canon(summary, "summary"), _WIDTH))
-    lines = _header(spec) + [
-        "",
-        f"# Drafted by `babregen new-unit` on {datetime.now(UTC).date().isoformat()}. Review every field;",
-        "# `babregen check` fails with INTENT01 until the first [[intent]] item is written.",
-        "",
-        f'summary = """\n{body}\n"""',
-        f"pace = {toml_string(pace)}",
-        _toml_list("public", public),
-        _toml_list("depends_on", depends_on),
-        (
-            _toml_list("evaluations", evaluations)
-            if evaluations
-            else f"evaluations = []  # e.g. tests/test_regen_eval_{leaf}.py, marked pytest.mark.regen"
-        ),
-        _toml_list("unit_tests", unit_tests),
-        "",
-        '# Intent: what must stay true for any implementation, and why. Ask "what would a',
-        '# competent stranger get wrong?" and turn every incident that touched the module into',
-        "# an item with an evaluation and a decision record. `babregen add-intent` appends one.",
-        "#",
-        "# [[intent]]",
-        f'# id = "{leaf[:3].upper()}-1"',
-        '# scope = ""  # where the requirement applies',
-        '# invariant = ""  # what must remain true',
-        '# reason = ""  # why the invariant matters',
-        "# evaluations = []  # test functions in the evaluation files above",
-        "# decisions = []  # ids of regen/decisions/<id>.toml",
-    ]
+    header = _header(spec)
+    lines = (
+        header
+        + [""] * bool(header)
+        + [
+            f"# Drafted by `babregen new-unit` on {datetime.now(UTC).date().isoformat()}. Review every field;",
+            "# `babregen check` fails with INTENT01 until the first [[intent]] item is written.",
+            "",
+            _prose("summary", summary),
+            f"pace = {toml_string(pace)}",
+            _toml_list("public", public),
+            _toml_list("depends_on", depends_on),
+            (
+                _toml_list("evaluations", evaluations)
+                if evaluations
+                else f"evaluations = []  # e.g. tests/test_regen_eval_{leaf}.py, marked pytest.mark.regen"
+            ),
+            _toml_list("unit_tests", unit_tests),
+            "",
+            '# Intent: what must stay true for any implementation, and why. Ask "what would a',
+            '# competent stranger get wrong?" and turn every incident that touched the module into',
+            "# an item with an evaluation and a decision record. `babregen add-intent` appends one.",
+            "#",
+            "# [[intent]]",
+            f'# id = "{leaf[:3].upper()}-1"',
+            '# scope = ""  # where the requirement applies',
+            '# invariant = ""  # what must remain true',
+            '# reason = ""  # why the invariant matters',
+            "# evaluations = []  # test functions in the evaluation files above",
+            "# decisions = []  # ids of regen/decisions/<id>.toml",
+        ]
+    )
     for ref, kind in consumers:
         lines += [
             "",
