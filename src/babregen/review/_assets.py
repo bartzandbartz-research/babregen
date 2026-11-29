@@ -7,15 +7,20 @@ They are strings and not data files so that nothing depends on how the build bac
 packages non-Python files. The script holds no field names: items, questions and the
 export table come from the JSON data of the page. The function ``exportToml`` between
 ``/*export:begin*/`` and ``/*export:end*/`` is pure (no DOM), so a test can run it alone
-and compare its output byte for byte with `babregen.review.formats.dump`.
+and compare its output byte for byte with `babregen.review.formats.dump`. So is
+``createStore`` between ``/*store:begin*/`` and ``/*store:end*/``: it keeps the answers in
+memory and in the storage of the browser where that works, and a test runs it with a storage
+that is blocked or throws.
 """
 
 from __future__ import annotations
 
-__all__ = ["CSS", "EXPORT_BEGIN", "EXPORT_END", "JS"]
+__all__ = ["CSS", "EXPORT_BEGIN", "EXPORT_END", "JS", "STORE_BEGIN", "STORE_END"]
 
 EXPORT_BEGIN = "/*export:begin*/"
 EXPORT_END = "/*export:end*/"
+STORE_BEGIN = "/*store:begin*/"
+STORE_END = "/*store:end*/"
 
 CSS = """\
 body{font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#f6f6f4;margin:0}
@@ -41,6 +46,7 @@ fieldset{border:0;padding:0;margin:.7rem 0}legend{font-weight:600;padding:0}
 fieldset label{display:inline-block;margin:.2rem 1.1rem .2rem 0}
 label.text{display:block;font-weight:600;margin:.7rem 0}
 input[type=text],textarea{display:block;width:100%;box-sizing:border-box;font:inherit;margin-top:.2rem}
+.storage{margin:0;padding:.4rem 1.5rem;background:#fff3cd;color:#664d03}
 .error{color:#a01818;font-weight:600}.saved{color:#1d6b2f;font-weight:600;margin-left:.6rem}
 """
 
@@ -86,12 +92,32 @@ function exportToml(table, meta, items, states) {
 }
 /*export:end*/
 
+/*store:begin*/
+function createStore(getStorage, key) {
+  const kept = { saved: true, state: {} };
+  let storage = null;
+  try { storage = getStorage(); } catch (e) { kept.saved = false; }
+  if (storage) {
+    let raw = null;
+    try { raw = storage.getItem(key); } catch (e) { kept.saved = false; }
+    try { kept.state = JSON.parse(raw || "{}"); } catch (e) { kept.state = {}; }
+  }
+  if (!kept.state || typeof kept.state !== "object") kept.state = {};
+  kept.save = function () {
+    if (!storage || !kept.saved) { kept.saved = false; return; }
+    try { storage.setItem(key, JSON.stringify(kept.state)); } catch (e) { kept.saved = false; }
+  };
+  return kept;
+}
+/*store:end*/
+
 const steps = data.steps;
-let state = {};
-try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state = {}; }
+const kept = createStore(() => window.localStorage, KEY);
+const state = kept.state;
 state.meta = state.meta || {};
 state.items = state.items || {};
-const store = () => localStorage.setItem(KEY, JSON.stringify(state));
+const notice = () => { find(document, "[data-storage]").hidden = kept.saved; };
+const store = () => { kept.save(); notice(); };
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
 const find = (root, selector) => root.querySelector(selector);
 
@@ -139,6 +165,7 @@ function progress() {
   const filled = data.meta.every(field => (state.meta[field.key] || "").trim() !== "");
   find(document, "[data-progress]").textContent = done + " of " + data.items.length + " done";
   find(document, "[data-export]").disabled = !(done === data.items.length && filled);
+  notice();
 }
 function render(item, section) {
   const st = state.items[item.id];

@@ -618,6 +618,9 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
         f"<title>{esc(spec.title)}</title>\n<style>\n{CSS}</style></head><body>\n"
         f'<div class="bar"><strong data-progress></strong>{bar}'
         '<button type="button" data-export disabled>Download</button></div>\n'
+        '<p class="storage" data-storage hidden>Your answers are not kept across reloads: '
+        "this browser does not let the page store them. Keep this page open until you "
+        "have downloaded the file.</p>\n"
         f"<main>\n<h1>{esc(spec.title)}</h1>\n{body}\n</main>\n"
         f'<script type="application/json" id="data">{safe}</script>\n'
         f"<script>{JS}</script>\n</body></html>\n"

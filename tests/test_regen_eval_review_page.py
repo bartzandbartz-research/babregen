@@ -25,7 +25,7 @@ from review_data import RATER, T0, T1, T2, T3, H
 from babregen._tools import ConfigurationError
 from babregen.review import build_page, dump, formats
 from babregen.review import page as page_module
-from babregen.review._assets import EXPORT_BEGIN, EXPORT_END
+from babregen.review._assets import EXPORT_BEGIN, EXPORT_END, STORE_BEGIN, STORE_END
 from babregen.review.page import (
     Column,
     Item,
@@ -545,3 +545,77 @@ def test_the_export_function_holds_no_field_names():
     source = export_source(page)
     for word in ("category", "verdict", "reason", "coder", "rater", "revisions"):
         assert word not in source
+
+
+STORE_DRIVER = """
+const fs = require("fs");
+const createStore = new Function(fs.readFileSync(process.argv[2], "utf8") + "; return createStore;")();
+const blocked = () => { throw new Error("blocked"); };
+const result = {};
+let store = createStore(blocked, "k");        // the storage cannot even be reached
+store.state.meta = { a: 1 };
+store.save();
+result.blocked = [store.saved, store.state.meta.a];
+const full = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
+store = createStore(() => full, "k");         // writing fails
+store.state.x = 1;
+store.save();
+store.state.x = 2;
+store.save();
+result.quota = [store.saved, store.state.x];
+const unreadable = { getItem: () => { throw new Error("denied"); }, setItem: () => {} };
+store = createStore(() => unreadable, "k");   // reading fails
+store.save();
+result.unreadable = [store.saved, Object.keys(store.state).length];
+const memory = {};
+const works = { getItem: k => (k in memory ? memory[k] : null), setItem: (k, v) => { memory[k] = v; } };
+store = createStore(() => works, "k");
+store.state.x = 3;
+store.save();
+store = createStore(() => works, "k");
+result.works = [store.saved, store.state.x];
+memory.k = "{not json";                        // garbage that an old page left
+store = createStore(() => works, "k");
+result.garbage = [store.saved, Object.keys(store.state).length];
+memory.k = "7";                                // valid JSON that is no state
+store = createStore(() => works, "k");
+result.number = [store.saved, Object.keys(store.state).length];
+process.stdout.write(JSON.stringify(result));
+"""
+
+
+def store_source(page: str) -> str:
+    head = page.index(STORE_BEGIN) + len(STORE_BEGIN)
+    return page[head : page.index(STORE_END)]
+
+
+@needs_node
+def test_a_blocked_or_throwing_storage_keeps_the_answers_in_memory(tmp_path: Path):
+    (tmp_path / "store.js").write_text(
+        store_source(build_page(coding_spec())), encoding="utf-8"
+    )
+    (tmp_path / "driver.js").write_text(STORE_DRIVER, encoding="utf-8")
+    done = subprocess.run(
+        [NODE, str(tmp_path / "driver.js"), str(tmp_path / "store.js")],
+        capture_output=True,
+        check=True,
+        timeout=60,
+        encoding="utf-8",
+    )
+    assert json.loads(done.stdout) == {
+        "blocked": [False, 1],
+        "quota": [False, 2],
+        "unreadable": [False, 0],
+        "works": [True, 3],
+        "garbage": [True, 0],
+        "number": [True, 0],
+    }
+
+
+def test_the_script_touches_the_storage_only_through_the_guarded_store():
+    page = build_page(coding_spec())
+    script = re.search(r"<script>(.*?)</script>", page, re.DOTALL).group(1)
+    assert script.count("localStorage") == 1 and "window.localStorage" in script
+    assert script.count(".setItem(") == 1 and script.count(".getItem(") == 1
+    assert "data-storage hidden>Your answers are not kept across reloads" in page
+    assert 'find(document, "[data-storage]").hidden = kept.saved' in script
