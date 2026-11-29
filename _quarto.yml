@@ -91,10 +91,6 @@ website:
             file: docs/tutorials/vectors.qmd
       - text: "Scoring and regeneration"
         file: docs/drivers.qmd
-      # Nested book rendered by `make pi-doc` into _site/pi-documentation/ (not part
-      # of the render allowlist above).
-      - text: "Running pi locally"
-        href: pi-documentation/index.html
       - section: "API Reference"
         contents:
           - text: "Overview"

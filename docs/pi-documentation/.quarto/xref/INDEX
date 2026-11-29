@@ -1,0 +1,32 @@
+{
+  "index.qmd": {
+    "index.html": "06257232"
+  },
+  "01_introduction_to_pi.qmd": {
+    "01_introduction_to_pi.html": "92a7d608"
+  },
+  "02_installing_local_backend.qmd": {
+    "02_installing_local_backend.html": "6b07dd36"
+  },
+  "03_installing_pi.qmd": {
+    "03_installing_pi.html": "1bc76692"
+  },
+  "04_local_model.qmd": {
+    "04_local_model.html": "df1ec01d"
+  },
+  "05_first_session.qmd": {
+    "05_first_session.html": "5922fdde"
+  },
+  "06_context_and_sessions.qmd": {
+    "06_context_and_sessions.html": "7333662c"
+  },
+  "07_server_rpc_mode.qmd": {
+    "07_server_rpc_mode.html": "13d6fef0"
+  },
+  "08_troubleshooting.qmd": {
+    "08_troubleshooting.html": "f96877bc"
+  },
+  "references.qmd": {
+    "references.html": "93db3047"
+  }
+}

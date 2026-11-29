@@ -28,10 +28,6 @@ junit.xml
 /objects.json
 /_variables.yml
 /.release-notes.md
-# Nested pi guide (docs/pi-documentation): rendered by make pi-doc
-/docs/pi-documentation/_book/
-/docs/pi-documentation/.quarto/
-/docs/pi-documentation/*_files/
 
 # Secrets and local files
 .pypirc

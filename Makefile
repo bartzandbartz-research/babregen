@@ -86,7 +86,7 @@ CONVENTIONAL_RE := ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|rever
 
 .DEFAULT_GOAL := help
 .PHONY: help sync test test-fast format lint lint-report guard no-runtime-deps \
-        check-quarto doc pi-doc pi-doc-html doc-publish build verify preflight check-commits \
+        check-quarto doc doc-publish build verify preflight check-commits \
         docs-stubs changelog-preview release release-commit ship publish publish-test gitlab-release \
         freeze-commit clean regen-check regen-eval
 
@@ -225,30 +225,10 @@ doc: sync check-quarto  ## Build the API reference and render the Quarto site in
 	uv run python docs/quartodoc_build.py
 	uv run quartodoc interlinks
 	uv run quarto render --no-cache
-	@$(MAKE) --no-print-directory pi-doc IN_PIPELINE=1
 	@test -n "$(IN_PIPELINE)$(filter verify doc-publish,$(MAKECMDGOALS))" || { \
 		echo ""; \
 		echo "==> Next: preview $(SITE)/index.html locally,"; \
 		echo "    then publish with: make doc-publish   (DRY_RUN=1 to preview the rsync)"; }
-
-# The pi guide is a nested Quarto BOOK (HTML + PDF) under docs/pi-documentation with
-# its own _quarto.yml; the website's render allowlist excludes it. A full website
-# render cleans $(SITE)/, so the book is rendered into its own _book/ and copied into
-# $(SITE)/pi-documentation/ AFTER `quarto render` (see `doc`), never before.
-PI_DOC_DIR := docs/pi-documentation
-
-pi-doc: sync check-quarto  ## Render the pi guide (HTML + PDF) and copy it into _site/pi-documentation/
-	uv run quarto render $(PI_DOC_DIR)
-	@mkdir -p $(SITE)/pi-documentation
-	@rsync -a --delete $(PI_DOC_DIR)/_book/ $(SITE)/pi-documentation/
-	@test -n "$(IN_PIPELINE)" || { \
-		echo ""; \
-		echo "==> Next: preview $(PI_DOC_DIR)/_book/index.html, or run make doc for the whole site"; }
-
-pi-doc-html: sync check-quarto  ## Render the pi guide as HTML only (no LaTeX) for quick iteration
-	uv run quarto render $(PI_DOC_DIR) --to html
-	@echo ""
-	@echo "==> Next: make pi-doc    # HTML + PDF, copied into $(SITE)/pi-documentation/"
 
 doc-publish: doc  ## Render and rsync _site/ to the web server (DRY_RUN=1 to preview)
 	rsync $(RSYNC_FLAGS) $(SITE)/ $(DEPLOY_USER)@$(DEPLOY_HOST):$(DEPLOY_PATH)/
@@ -514,4 +494,3 @@ freeze-commit:  ## Commit and push freeze-cache churn left by a render
 
 clean:  ## Remove build, render and SBOM artifacts (keeps the _freeze cache)
 	rm -rf $(SITE) .quarto dist artifacts junit.xml
-	rm -rf $(PI_DOC_DIR)/_book $(PI_DOC_DIR)/.quarto $(PI_DOC_DIR)/*_files
