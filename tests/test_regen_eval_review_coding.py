@@ -243,8 +243,9 @@ def test_a_wrong_line_number_fails_and_a_blank_or_zero_line_is_refused(started):
     assert "bundle.md:18 reads" in problems_of(started)[0]
     edited_quote(started, 0, 1, line=0)
     assert "lines count from 1" in problems_of(started)[0]
-    edited_quote(started, 0, 1, text="\n")
-    assert "must not be blank" in problems_of(started)[0]
+    path = edited_quote(started, 0, 1, text="BLANKME")
+    path.write_text(path.read_text().replace('"BLANKME"', '"\\n"'))
+    assert "quote[1].text: must not be only white space" in problems_of(started)[0]
     assert path.is_file()
 
 
@@ -761,7 +762,6 @@ def test_intake_checks_the_page_hash_against_a_rebuild(started, tmp_path):
             {"final_saved_at": T0},
             "final_saved_at must be a time not before own_saved_at",
         ),
-        ({"own_reason": " "}, "own_reason is empty"),
         ({"final_reason": ""}, "final_reason is required"),
         ({"final_category": ""}, "final_category is missing"),
         ({"own_gap_report": "yes"}, "own_gap_report is asked exactly when"),
@@ -791,6 +791,11 @@ def test_intake_refuses_answers_that_break_a_rule(started, tmp_path, row, messag
             'own_reason = "fixture reason"',
             'own_reason = "two\\nlines"',
             "must be one line",
+        ),
+        (
+            'own_reason = "fixture reason"',
+            'own_reason = "   "',
+            "own_reason: must not be only white space",
         ),
         ('own_confidence = "high"', 'own_confidence = "sure"', "'sure' is not one of"),
         ("revisions = 0", "revisions = 1.5", "must be an integer"),

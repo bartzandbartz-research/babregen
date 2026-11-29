@@ -438,6 +438,25 @@ def test_a_second_proposal_that_does_not_argue_for_the_assignment_is_named(tmp_p
     says(flow, "sealed/second.toml", "changed since the seal")
 
 
+def test_a_time_that_is_no_date_of_the_calendar_in_an_archived_rating_is_a_problem(
+    done,
+):
+    path = done.dir / "rating-blind.toml"
+    path.write_text(
+        re.sub(
+            r'exported_at = "[^"]+"',
+            'exported_at = "2026-13-45T25:61:61Z"',
+            path.read_text(),
+        ),
+        encoding="utf-8",
+    )
+    says(done, "rating-blind.toml", "exported_at", "not a date and time")
+    path.write_text(
+        path.read_text().replace("2026-13-45T25:61:61Z", "2026-02-31T00:00:00Z")
+    )
+    says(done, "rating-blind.toml", "exported_at", "not a date and time")
+
+
 # --- tampering with the verdicts -----------------------------------------------------------
 
 

@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 import tomllib
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,16 @@ from babregen._tools import ConfigurationError
 from babregen.review import vocab
 from babregen.spec import toml_string
 
-__all__ = ["FIELDS", "FORMAT", "KINDS", "Field", "dump", "load", "validate"]
+__all__ = [
+    "FIELDS",
+    "FORMAT",
+    "KINDS",
+    "Field",
+    "dump",
+    "load",
+    "parse_time",
+    "validate",
+]
 
 FORMAT = 1
 """The number of the format every review file starts with, as ``format = 1``."""
@@ -31,6 +41,33 @@ FORMAT = 1
 _SHA = r"[0-9a-f]{64}"
 _COMMIT = r"[0-9a-f]{40}"
 _TIME = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def parse_time(stamp: str) -> datetime | None:
+    """The moment a time stamp of the files names, in UTC; ``None`` if it names none.
+
+    The one parser of every time in the review files. A stamp has the shape
+    ``2026-01-31T09:30:00Z`` and must also be a date of the calendar, so
+    ``2026-13-45T25:61:61Z`` is ``None``.
+
+    Args:
+        stamp: The text of a time field.
+
+    Returns:
+        datetime | None: The moment, with the time zone UTC, or ``None``.
+
+    Examples:
+        ```{python}
+        from babregen.review.formats import parse_time
+
+        print(parse_time("2026-01-31T09:30:00Z"), parse_time("2026-13-45T25:61:61Z"))
+        ```
+    """
+    try:
+        return datetime.strptime(stamp, _TIME_FORMAT).replace(tzinfo=UTC)
+    except ValueError:
+        return None
 
 
 @dataclass(frozen=True)
@@ -46,10 +83,12 @@ class Field:
         vocab (tuple[str, ...]): The allowed words of a ``text``; empty if any text
             is allowed.
         blank (bool): Whether the empty string is allowed. A ``text`` that is present
-            is otherwise not empty.
+            is otherwise not empty, and none is only white space.
         oneline (bool): Whether a ``text`` must stay on one line.
         pattern (str): A regular expression the whole ``text`` must match (a hash, a
             time); empty if none.
+        time (bool): Whether the ``text`` is a time stamp, which must also be a date of
+            the calendar (see `parse_time`).
         items (tuple[Field, ...]): The keys of the tables of a ``table``.
 
     Examples:
@@ -67,6 +106,7 @@ class Field:
     blank: bool = False
     oneline: bool = False
     pattern: str = ""
+    time: bool = False
     items: tuple[Field, ...] = ()
 
 
@@ -91,7 +131,7 @@ def _sha(key: str, **kw: Any) -> Field:
 
 
 def _time(key: str, **kw: Any) -> Field:
-    return _t(key, pattern=_TIME, **kw)
+    return _t(key, pattern=_TIME, time=True, **kw)
 
 
 _FORMAT = _i("format")
@@ -359,12 +399,16 @@ def _kind(kind: str) -> tuple[Field, ...]:
 def _text_problem(field: Field, value: str) -> str:
     if not value:
         return "" if field.blank else "must not be empty"
+    if not value.strip():
+        return "must not be only white space"
     if field.vocab and value not in field.vocab:
         return f"{value!r} is not one of {', '.join(field.vocab)}"
     if field.oneline and ("\n" in value or "\r" in value):
         return "must be one line"
     if field.pattern and not re.fullmatch(field.pattern, value):
         return f"{value!r} does not match {field.pattern}"
+    if field.time and parse_time(value) is None:
+        return f"{value!r} is not a date and time of the calendar"
     return ""
 
 

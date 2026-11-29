@@ -18,7 +18,7 @@ from review_data import DATA
 
 from babregen._tools import ConfigurationError
 from babregen.review import KINDS, dump, load
-from babregen.review.formats import FIELDS, FORMAT, validate
+from babregen.review.formats import FIELDS, FORMAT, parse_time, validate
 from babregen.review.vocab import (
     CATEGORIES,
     CONFIDENCE,
@@ -128,6 +128,11 @@ def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
         ("gate-seal", "key_sha256", 7, "must be a string"),
         ("gate-seal", "key_sha256", "xyz", "does not match"),
         ("gate-seal", "sealed_at", "yesterday", "does not match"),
+        ("gate-seal", "sealed_at", "2026-13-45T25:61:61Z", "not a date and time"),
+        ("gate-seal", "sealed_at", "2026-02-30T10:00:00Z", "not a date and time"),
+        ("gate-seal", "sealed_at", "2026-01-01T10:00:60Z", "not a date and time"),
+        ("proposal-check", "comment", "  \t ", "only white space"),
+        ("gate-proposals", "proposed_by", " ", "only white space"),
         ("mutation", "dirty", "no", "true or false"),
         ("mutation", "timeout_s", 120, "float"),
         ("mutation", "evaluations", "t.py", "array of strings"),
@@ -143,6 +148,29 @@ def test_a_wrong_type_or_word_is_refused(kind, key, value, message):
     data = {**DATA[kind], key: value}
     with pytest.raises(ConfigurationError, match=message):
         dump(kind, data)
+
+
+def test_white_space_alone_is_no_text_in_any_kind_and_in_a_nested_table():
+    rating = copy.deepcopy(DATA["gate-rating"])
+    rating["rating"][0]["reason"] = "   "
+    with pytest.raises(ConfigurationError, match=r"rating\[0\]\.reason.*white space"):
+        dump("gate-rating", rating)
+    verdicts = copy.deepcopy(DATA["gate-verdicts"])
+    verdicts["verdict"][0]["reason"] = "\n"
+    with pytest.raises(ConfigurationError, match="white space"):
+        dump("gate-verdicts", verdicts)
+    answers = copy.deepcopy(DATA["coding-answers"])
+    answers["run"][0]["note"] = " "
+    with pytest.raises(ConfigurationError, match="white space"):
+        dump("coding-answers", answers)
+
+
+def test_parse_time_accepts_the_calendar_only():
+    assert parse_time("2026-02-28T23:59:59Z").isoformat() == "2026-02-28T23:59:59+00:00"
+    assert parse_time("2024-02-29T00:00:00Z") is not None
+    assert parse_time("2026-02-29T00:00:00Z") is None
+    assert parse_time("2026-13-45T25:61:61Z") is None
+    assert parse_time("2026-01-01 00:00:00") is None
 
 
 def test_vocabulary_errors_inside_tables_name_the_place():

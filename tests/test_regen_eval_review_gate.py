@@ -527,6 +527,29 @@ def test_a_file_that_is_not_a_rating_is_a_failure_and_a_missing_file_a_usage_err
         gate.intake(flow.spec, flow.dir, flow.tmp / "none.toml")
 
 
+def test_a_time_that_is_no_date_of_the_calendar_is_a_failure_and_no_traceback(flow):
+    flow.sealed_session()
+    flow.page("blind")
+    file = flow.export("blind")
+    text = re.sub(
+        r'rated_at = "[^"]+"', 'rated_at = "2026-13-45T25:61:61Z"', file.read_text()
+    )
+    file.write_text(text, encoding="utf-8")
+    with pytest.raises(gate.Failed, match="rated_at.*not a date and time"):
+        gate.intake(flow.spec, flow.dir, file)
+    assert not (flow.dir / "rating-blind.toml").exists()
+
+
+def test_a_reason_of_white_space_only_is_refused_at_intake(flow):
+    flow.sealed_session()
+    flow.page("blind")
+    file = flow.export("blind")
+    text = re.sub(r'reason = "[^"]+"', 'reason = "   "', file.read_text(), count=1)
+    file.write_text(text, encoding="utf-8")
+    with pytest.raises(gate.Failed, match="reason: must not be only white space"):
+        gate.intake(flow.spec, flow.dir, file)
+
+
 # --- the verdicts -----------------------------------------------------------------------
 
 

@@ -389,8 +389,6 @@ def _quote_problem(reader: _Reader, run: Run, quote: dict[str, object]) -> str:
     low, high = _QUOTE_LINES
     if not low <= len(wanted) <= high:
         return f"a quote has {low} to {high} lines, this one {len(wanted)}"
-    if not any(wanted):
-        return "a quote must not be blank"
     if number < 1:
         return f"line {number} does not exist; lines count from 1"
     lines = reader.lines(run, name)
@@ -469,9 +467,6 @@ def _proposal_problems(
             lines.key("final_attempt"),
             f"final_attempt is {data.get('final_attempt')!r}, run.toml says {run.final_attempt!r}",
         )
-    for key in ("proposed_by", "dominant_cause", "reason"):
-        if _blank(data[key]):
-            bad(lines.key(key), f"{key} is empty")
     final = run.final
     failed = final.evaluations_failed + final.evaluations_errors if final else 0
     total = failed + final.evaluations_passed if final else 0
@@ -493,8 +488,6 @@ def _proposal_problems(
         for key in ("gap_report", "gap_report_comment"):
             if key not in data:
                 bad(1, f"missing key `{key}`: the run has a report.md")
-        if "gap_report_comment" in data and _blank(data["gap_report_comment"]):
-            bad(lines.key("gap_report_comment"), "gap_report_comment is empty")
         if data.get("gap_report") in ("yes", "partly") and not quotes:
             bad(
                 lines.key("gap_report"),
@@ -534,9 +527,6 @@ def _proposal_problems(
         )
     for index, group in enumerate(groups):
         at, tag = lines.table("group", index), f"group {index + 1}"
-        for key in ("title", "expected", "delivered"):
-            if _blank(group[key]):
-                bad(lines.key(key, at), f"{tag}: {key} is empty")
         if len(group["tests"]) != group["evaluations"]:  # type: ignore[arg-type]
             bad(at, f"{tag}: tests and evaluations differ in number")
         grouped: list[dict[str, object]] = list(group.get("quote", []))  # type: ignore[call-overload]
@@ -574,8 +564,6 @@ def _second_problems(
         found.append(
             "agrees must be true exactly when category is the category of the proposal"
         )
-    if _blank(data["checked_by"]) or _blank(data["comment"]):
-        found.append("checked_by and comment must not be empty")
     return [Problem(rel, 1, message) for message in found]
 
 
@@ -1023,8 +1011,6 @@ def _answer_problems(
             wrong("started_at", "started_at and own_saved_at must be times")
         elif times[0] > times[1]:  # type: ignore[operator]
             wrong("own_saved_at", "own_saved_at is before started_at")
-        if _blank(row["own_reason"]):
-            wrong("own_reason", "own_reason is empty")
         if bool(row["own_gap_report"]) != entry.run.has_report:
             wrong(
                 "own_gap_report",
