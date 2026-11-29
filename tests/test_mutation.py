@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import re
 import sys
 import tomllib
@@ -86,6 +87,34 @@ def test_annotations_docstrings_all_imports_and_type_checking_are_left_alone():
         ("constant", "1", "2"),
         ("return", "return x", "return None"),
     ]
+
+
+def test_every_mutant_has_an_end_line_and_a_diff_that_applies_to_the_unparsed_original():
+    source = "def f(x):\n    y = (\n        x +\n        1\n    )\n    return x < y\n"
+    baseline = ast.unparse(ast.parse(source)).splitlines()
+    for m in generate_mutants(source):
+        assert m.end_line >= m.line
+        lines = m.diff.splitlines()
+        assert lines[:2] == ["--- original", f"+++ {m.id}"]
+        assert m.diff.endswith("\n")
+        removed = [x[1:] for x in lines[2:] if x[:1] in "- " and not x.startswith("@@")]
+        added = [x[1:] for x in lines[2:] if x[:1] in "+ " and not x.startswith("@@")]
+        # Context lines are in both; the changed lines make the two sides differ.
+        assert all(r in baseline for r in removed)
+        assert all(a in m.source.splitlines() for a in added)
+        assert removed != added
+    spanning = [m for m in generate_mutants(source) if m.end_line > m.line]
+    assert spanning and spanning[0].line == 3 and spanning[0].end_line == 4
+
+
+def test_two_mutants_on_one_line_are_told_apart_by_their_diff():
+    source = "def f(x):\n    if x:\n        return False\n    return 1\n"
+    same_line = [m for m in generate_mutants(source) if m.line == 3]
+    assert [m.operator for m in same_line] == ["return", "constant"]
+    assert same_line[0].line == same_line[1].line
+    assert same_line[0].diff != same_line[1].diff
+    assert "+        return None" in same_line[0].diff
+    assert "+        return True" in same_line[1].diff
 
 
 def test_generation_is_deterministic():
@@ -232,7 +261,10 @@ def test_score_toml_has_exactly_the_keys_of_adr_0003_and_the_facts_of_the_run(
         if not isinstance(v, list) or not v or not isinstance(v[0], dict)
     ) == sorted(
         [
+            "format",
             "unit",
+            "module",
+            "module_sha256",
             "babregen_version",
             "base",
             "dirty",
@@ -256,15 +288,23 @@ def test_score_toml_has_exactly_the_keys_of_adr_0003_and_the_facts_of_the_run(
     )
     assert re.fullmatch(r"[0-9a-f]{64}", data["packages_sha256"])
     assert data["timeout_s"] == 90.0 and data["babregen_version"] == version("babregen")
-    assert set(data["mutant"][0]) == {
+    assert list(data)[:4] == ["format", "unit", "module", "module_sha256"]
+    assert data["format"] == 1 and data["module"] == "src/samplepkg/core/calc.py"
+    assert (
+        data["module_sha256"]
+        == hashlib.sha256((git_repo / data["module"]).read_bytes()).hexdigest()
+    )
+    assert list(data["mutant"][0]) == [
         "id",
         "line",
+        "end_line",
         "operator",
         "original",
         "mutated",
+        "diff",
         "killed",
         "detail",
-    }
+    ]
     # The mutants are made from the working tree: a change of it is recorded as dirty.
     write(git_repo, "scratch.txt", "x\n")
     assert main([*argv, "--out", str(out)]) == 1

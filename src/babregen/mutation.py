@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import difflib
 import shutil
 import subprocess
 import tempfile
@@ -43,6 +44,7 @@ from babregen.judge import (
     head_state,
     resolve_python,
     run_pytest,
+    sha256,
     tool_versions,
 )
 from babregen.spec import RegenSpec, Unit, resolve_unit, toml_string
@@ -89,10 +91,14 @@ class Mutant:
     Attributes:
         id: ``M001``, ``M002``, ... in source order.
         line: Line of the changed node in the original module.
+        end_line: Last line of the changed node.
         operator: ``compare``, ``boolean``, ``negation``, ``condition``,
             ``constant``, ``operator``, ``statement``, ``raise`` or ``return``.
         original: The changed expression or statement before the change.
         mutated: The same after the change.
+        diff: Unified diff, two lines of context, between the unparsed original and the
+            mutated module (headers ``--- original`` and ``+++ <id>``). It tells two
+            mutants on one line apart, which the cut ``original`` and ``mutated`` may not.
         source: The whole mutated module.
 
     Examples:
@@ -106,9 +112,11 @@ class Mutant:
 
     id: str
     line: int
+    end_line: int
     operator: str
     original: str
     mutated: str
+    diff: str
     source: str = field(repr=False)
 
 
@@ -141,6 +149,8 @@ class ScoreReport:
 
     Attributes:
         unit: Dotted module name.
+        module: Path of the module, relative to the project root.
+        module_sha256: SHA-256 of the module file that the mutants were made from.
         evaluations: The evaluation files that were run.
         baseline_passed: Evaluations that pass on the unchanged module.
         results: One result per mutant, in source order.
@@ -160,12 +170,14 @@ class ScoreReport:
         results = (MutantResult(mutants[0], True, "1 failed"),
                    MutantResult(mutants[1], False, "survived"))
         facts = ("0" * 40, False, "3.14.0", "9.0.0", "0" * 64, 120.0)
-        report = ScoreReport("pkg.f", ("tests/test_f.py",), 1, results, *facts)
+        report = ScoreReport("pkg.f", "src/pkg/f.py", "0" * 64, ("tests/test_f.py",), 1, results, *facts)
         print(report.killed, report.planted, report.score)
         ```
     """
 
     unit: str
+    module: str
+    module_sha256: str
     evaluations: tuple[str, ...]
     baseline_passed: int
     results: tuple[MutantResult, ...]
@@ -337,15 +349,17 @@ def generate_mutants(source: str) -> list[Mutant]:
             print(m.id, m.line, m.operator, m.original, "->", m.mutated)
         ```
     """
-    plan: list[tuple[int, int, int, str, str]] = (
+    plan: list[tuple[int, int, int, int, str, str]] = (
         []
-    )  # (site, alternative, line, op, original)
+    )  # (site, alternative, line, end line, op, original)
     for s, node in enumerate(_sites(ast.parse(source))):
+        line = getattr(node, "lineno", 0)
+        end_line = getattr(node, "end_lineno", None) or line
         for a, (operator, _) in enumerate(_alternatives(node)):
-            plan.append((s, a, getattr(node, "lineno", 0), operator, _short(node)))
+            plan.append((s, a, line, end_line, operator, _short(node)))
     baseline = ast.unparse(ast.parse(source))
     mutants: list[Mutant] = []
-    for s, a, line, operator, original in plan:
+    for s, a, line, end_line, operator, original in plan:
         tree = ast.parse(source)
         target = next(n for k, n in enumerate(_sites(tree)) if k == s)
         _, change = list(_alternatives(target))[a]
@@ -355,13 +369,24 @@ def generate_mutants(source: str) -> list[Mutant]:
         text = ast.unparse(tree)
         if text == baseline:
             continue
+        mutant_id = f"M{len(mutants) + 1:03d}"
+        diff = difflib.unified_diff(
+            baseline.splitlines(),
+            text.splitlines(),
+            fromfile="original",
+            tofile=mutant_id,
+            n=2,
+            lineterm="",
+        )
         mutants.append(
             Mutant(
-                id=f"M{len(mutants) + 1:03d}",
+                id=mutant_id,
                 line=line,
+                end_line=end_line,
                 operator=operator,
                 original=original,
                 mutated=_short(changed),
+                diff="\n".join(diff) + "\n",
                 source=text + "\n",
             )
         )
@@ -478,6 +503,7 @@ def mutation_score(
     py_version, pytest_version, packages = tool_versions(
         interpreter, source_dir, timeout
     )
+    module_sha256 = sha256(root / unit.path)
     original = (root / unit.path).read_text(encoding="utf-8")
     mutants = generate_mutants(original)
     if max_mutants is not None:
@@ -509,6 +535,8 @@ def mutation_score(
                 progress(result)
     return ScoreReport(
         unit.name,
+        unit.path,
+        module_sha256,
         tuple(tests),
         passed,
         tuple(results),
@@ -542,7 +570,7 @@ def score_markdown(report: ScoreReport) -> str:
         results = (MutantResult(mutants[0], True, "1 failed"),
                    MutantResult(mutants[1], False, "survived"))
         facts = ("0" * 40, False, "3.14.0", "9.0.0", "0" * 64, 120.0)
-        print(score_markdown(ScoreReport("pkg.f", ("t.py",), 1, results, *facts)))
+        print(score_markdown(ScoreReport("pkg.f", "src/pkg/f.py", "0" * 64, ("t.py",), 1, results, *facts)))
         ```
     """
     lines = [
@@ -590,9 +618,13 @@ def score_toml(report: ScoreReport) -> str:
         report: The result of `mutation_score`.
 
     Returns:
-        str: TOML text with ``unit``, ``babregen_version``, ``base`` (the full SHA),
+        str: TOML text that starts with ``format = 1`` and has ``unit``, ``module``
+            (relative to the root), ``module_sha256`` (of the module the mutants were made
+            from), ``babregen_version``, ``base`` (the full SHA),
             ``dirty``, ``python``, ``pytest``, ``packages_sha256``, ``timeout_s``, ``evaluations``,
-            ``baseline_passed``, ``planted``, ``killed`` and the mutants.
+            ``baseline_passed``, ``planted``, ``killed`` and the mutants (each with ``end_line``
+            and ``diff`` besides ``id``, ``line``, ``operator``, ``original``, ``mutated``,
+            ``killed`` and ``detail``).
 
     Examples:
         ```{python}
@@ -605,12 +637,15 @@ def score_toml(report: ScoreReport) -> str:
         mutants = generate_mutants("X = 1\\n")
         results = (MutantResult(mutants[0], True, "1 failed"),)
         facts = ("0" * 40, False, "3.14.0", "9.0.0", "0" * 64, 120.0)
-        report = ScoreReport("pkg.x", ("t.py",), 1, results, *facts)
+        report = ScoreReport("pkg.x", "src/pkg/x.py", "0" * 64, ("t.py",), 1, results, *facts)
         print(tomllib.loads(score_toml(report))["killed"])
         ```
     """
     lines = [
+        "format = 1",
         f"unit = {toml_string(report.unit)}",
+        f"module = {toml_string(report.module)}",
+        f"module_sha256 = {toml_string(report.module_sha256)}",
         f"babregen_version = {toml_string(__version__)}",
         f"base = {toml_string(report.base)}",
         f"dirty = {'true' if report.dirty else 'false'}",
@@ -630,9 +665,11 @@ def score_toml(report: ScoreReport) -> str:
             "[[mutant]]",
             f"id = {toml_string(m.id)}",
             f"line = {m.line}",
+            f"end_line = {m.end_line}",
             f"operator = {toml_string(m.operator)}",
             f"original = {toml_string(m.original)}",
             f"mutated = {toml_string(m.mutated)}",
+            f"diff = {toml_string(m.diff)}",
             f"killed = {'true' if r.killed else 'false'}",
             f"detail = {toml_string(r.detail)}",
             "",
