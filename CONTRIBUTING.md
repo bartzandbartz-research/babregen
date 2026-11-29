@@ -34,6 +34,11 @@ make test-fast       # tests without the slow end-to-end tests
   itself: `mutate` and `local` import modules that only `cli` may import, and the options of
   `local` are defined there, so that building the parser and `babregen local --help` load no
   driver module.
+* `babregen.review` is the engine of the two human steps (`coding` and `gate`). It builds on
+  `_tools`, `judge` and `spec` only, and only the commands `coding` and `gate` import it. Its
+  modules with durable evaluations (`formats`, `page`, `runs`, `coding`, `gate`) each have a
+  unit record; the file formats are the table `babregen.review.formats.FIELDS`, and a change
+  of a file kind or of a vocabulary is a change of the stability contract.
 * The `local` driver is non-deterministic and never belongs in `make guard`. No core
   module imports `babregen.drivers`; `judge` holds what `local`, `score` and `mutate`
   share.
