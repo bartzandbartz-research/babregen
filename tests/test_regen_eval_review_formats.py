@@ -225,6 +225,16 @@ def test_the_gate_draws_nothing_for_one_survivor():
     assert [drawn_count(n) for n in (1, 2, 5, 10, 14, 15, 31)] == [0, 1, 1, 1, 1, 2, 3]
 
 
+def test_the_drawn_rule_is_an_expression_of_integers_that_a_reader_computes_alike():
+    from babregen.review.vocab import DRAWN_RULE
+
+    assert DRAWN_RULE == "0 if n == 1 else max(1, (n + 5) // 10)"
+    assert [drawn_count(n) for n in (24, 25, 26, 35, 45, 100)] == [2, 3, 3, 4, 5, 10]
+    for n in range(1, 400):
+        assert drawn_count(n) == eval(DRAWN_RULE, {}, {"n": n})  # the recorded text
+        assert drawn_count(n) == (0 if n == 1 else max(1, int(n / 10 + 0.5)))
+
+
 def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
     from babregen.review.vocab import CODING_VOCABULARY, GATE_VOCABULARY, STAGES
 

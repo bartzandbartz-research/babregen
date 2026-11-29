@@ -82,8 +82,10 @@ sealed/ directory that .gitignore excludes. As built, the last intake of the gat
 that .gitignore, so that sealed/ can be committed with the ratings and a reader can verify
 the hashes of seal.toml. assign draws, for each survivor, a verdict that
 differs from the verdict of the first agent; seal commits to the first, second and assigned
-proposals and to the key. The draw is max(1, round(n / 10)) of the n survivors with the
-random source of the operating system, and the page says "k of n". With one survivor no
+proposals and to the key. The draw is, for n survivors, the integer expression
+`0 if n == 1 else max(1, (n + 5) // 10)` (a tenth, rounded half up, at least one; 25 survivors
+give 3), recorded in this form as drawn_rule in gate.toml and made with the random source of
+the operating system, and the page says "k of n". With one survivor no
 proposal is drawn: a plant that is told "1 of 1" controls nothing, so the page says that
 none was drawn (Q5, changed after the design). As built, with zero drawn there is no third
 stage: the second rating is the verdict of every survivor, and the page of the third stage

@@ -118,10 +118,13 @@ VERDICTS: tuple[Term, ...] = (
 )
 """The verdicts on a surviving mutant."""
 
-DRAWN_RULE = "0 if n == 1 else max(1, round(n / 10))"
+DRAWN_RULE = "0 if n == 1 else max(1, (n + 5) // 10)"
 """How many of ``n`` survivors get a proposal that was written for a verdict assigned at
-random. With one survivor no proposal is drawn: a plant that is told "1 of 1" controls
-nothing. Recorded as ``drawn_rule`` in ``gate.toml``."""
+random: about a tenth, rounded half up, and at least one. The rule is an expression of
+integers, so that a reader computes the same number as the tool: 25 survivors give 3. (The
+``round`` of Python rounds half to even and would give 2.) With one survivor no proposal is
+drawn: a plant that is told "1 of 1" controls nothing. Recorded as ``drawn_rule`` in
+``gate.toml``."""
 
 PROTOCOLS = ("score", "regeneration")
 """The protocols of the runs that can be coded."""
@@ -165,7 +168,7 @@ def drawn_count(survivors: int) -> int:
         ```{python}
         from babregen.review.vocab import drawn_count
 
-        print([drawn_count(n) for n in (1, 2, 3, 5, 15, 31)])
+        print([drawn_count(n) for n in (1, 2, 3, 5, 15, 25, 31)])
         ```
     """
-    return 0 if survivors == 1 else max(1, round(survivors / 10))
+    return 0 if survivors == 1 else max(1, (survivors + 5) // 10)

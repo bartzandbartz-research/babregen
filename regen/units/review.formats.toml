@@ -95,7 +95,7 @@ single table FIELDS (thirteen kinds), and the table is the only list of their ke
 starts with `format = 1`. The words that the table allows are the vocabularies of the codebook
 `coding/1` and of the gate `gate/1`: five categories, three confidence levels, three answers
 about the gap report, three verdicts and three stages, and the draw rule is 0 for one survivor
-and max(1, round(n / 10)) otherwise."""
+and max(1, (n + 5) // 10) otherwise."""
 reason = """
 A reader of an archive must be able to tell what a file may hold without running the tool that
 wrote it, and counts of different projects stay comparable only while the words are the same. A

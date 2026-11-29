@@ -148,7 +148,7 @@ DATA: dict[str, dict] = {
         "babregen_version": "0.2.0",
         "created": T0,
         "vocabulary": "gate/1",
-        "drawn_rule": "0 if n == 1 else max(1, round(n / 10))",
+        "drawn_rule": "0 if n == 1 else max(1, (n + 5) // 10)",
         "report": [
             {
                 "path": "regen/runs/mutation/primes.toml",

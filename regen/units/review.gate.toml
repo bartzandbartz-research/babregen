@@ -86,7 +86,7 @@ id = "GAT-2"
 scope = "assign, seal"
 invariant = """
 assign draws, for every survivor, a verdict that differs from the verdict of the first agent.
-seal draws max(1, round(n / 10)) of the n survivors and none for one survivor, then commits to
+seal draws max(1, (n + 5) // 10) of the n survivors and none for one survivor, then commits to
 the first, second and assigned proposals and to the key by salted hashes, so that equal content
 gives different hashes. The second proposal has to argue for the assigned verdict, a file that
 does not fit the survivors is refused, and a seal is not repeated. With one survivor there is no

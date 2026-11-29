@@ -174,8 +174,9 @@ The third page comes after `rating-second.toml` is taken in and committed. It ho
 drawn survivors only. For each it shows the proposal that the person saw, the honest
 proposal of the first agent, and the two earlier ratings. The person rates once more.
 
-The number drawn is 0 for one survivor and otherwise `max(1, round(n / 10))` for `n`
-survivors, and the pages say "k of n". With one survivor there is nothing to plant: a plant
+The number drawn is the integer expression `0 if n == 1 else max(1, (n + 5) // 10)` for `n`
+survivors: a tenth, rounded half up, and at least one (25 survivors give 3). The pages say
+"k of n". With one survivor there is nothing to plant: a plant
 that is told "1 of 1" controls nothing. With zero drawn there is no third stage, and
 `gate page` does not build it. The verdict of a survivor is the third rating if it was drawn
 and the second rating if it was not. A proposal is never a verdict.
