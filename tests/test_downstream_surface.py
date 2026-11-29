@@ -14,7 +14,7 @@ once and is listed below.
 What changed, and what a document has to do instead (the rest is unchanged):
 
 * ``spotregen`` becomes ``babregen`` in every command line, in ``python -m`` and in imports; the
-  version is ``babregen 0.0.1``.
+  version output is ``babregen <installed version>``, compared with ``babregen.__version__``.
 * ``run.toml`` of a new run records ``babregen_version``; archived runs keep ``spotregen_version``.
 * The text of a finding about a wrong evaluation or decision name gains
   ``; a similar name exists: 'X'`` where a similar name exists, and ``PROV01`` and ``EVAL03`` are at
@@ -44,6 +44,7 @@ from pathlib import Path
 
 import pytest
 
+import babregen
 from babregen import (
     build_context,
     find_importers,
@@ -275,7 +276,9 @@ def test_every_command_line_of_the_documents_parses(line):
 def test_the_version_and_the_module_entry_point(tmp_path):
     for command in ([sys.executable, "-m", "babregen", "--version"],):
         done = subprocess.run(command, capture_output=True, text=True, check=False)
-        assert done.returncode == 0 and done.stdout == "babregen 0.0.1\n"
+        assert (
+            done.returncode == 0 and done.stdout == f"babregen {babregen.__version__}\n"
+        )
 
 
 def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
