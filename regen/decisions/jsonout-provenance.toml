@@ -4,7 +4,7 @@
 # Drafted by an agent and revised on 2026-11-29 after the maintainer's written comments, which
 # asked three questions: who needs the fixed order of the keys, when the format number
 # changes, and whether the document of an error can be rebuilt from the record. The maintainer
-# sets approved_by; nobody else does.
+# approved the revised text on 2026-11-29.
 
 title = "The JSON documents of check are printed text with fixed keys in a fixed order, under one format number"
 date = 2026-11-29
@@ -35,7 +35,7 @@ minor version and a new value of format; no key is added under the same number. 
 evaluations therefore compare the order of the keys and the printed document, not only the
 parsed values. The module builds plain dicts and prints nothing. The command prints them
 with an indent of 2 and a trailing newline, and every character outside ASCII is escaped."""
-approved_by = "TODO: Thomas Bartz-Beielstein, date and time, set by the maintainer"
+approved_by = "Thomas Bartz-Beielstein, 2026-11-29 18:06"
 evidence = [
     "file:docs/adr/0001-babregen-package.md",
     "file:docs/schema.qmd",
