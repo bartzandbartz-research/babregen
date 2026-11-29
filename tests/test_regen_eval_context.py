@@ -897,7 +897,8 @@ def test_an_entry_named_twice_is_printed_once_at_its_first_place(root: Path):
 def test_the_line_of_imports_names_modules_and_names_apart(root: Path):
     """CTX-8: a module of the entries is its dotted name, the definitions of one module
     are one item `from <module>: <names>` at the place of the first; the items are
-    separated by `;`, so that no dotted name reads as a module that holds a definition."""
+    separated by `;`, so that no dotted name reads as a module that holds a definition.
+    """
     prefix = "- this unit may import: "
 
     def line(entries: list[str]) -> str:
@@ -910,10 +911,19 @@ def test_the_line_of_imports_names_modules_and_names_apart(root: Path):
         "samplepkg.core.rules; samplepkg.core.names; samplepkg.core.plain; "
         "from samplepkg.core.several: pick; from samplepkg.core.rules: LIMIT"
     )
-    assert line(
-        ["samplepkg.core.rules.LIMIT", "samplepkg.core.names", "samplepkg.core.rules.check"]
-    ) == "from samplepkg.core.rules: LIMIT, check; samplepkg.core.names"
-    assert line(["samplepkg.core.rules.LIMIT"] * 2) == "from samplepkg.core.rules: LIMIT"
+    assert (
+        line(
+            [
+                "samplepkg.core.rules.LIMIT",
+                "samplepkg.core.names",
+                "samplepkg.core.rules.check",
+            ]
+        )
+        == "from samplepkg.core.rules: LIMIT, check; samplepkg.core.names"
+    )
+    assert (
+        line(["samplepkg.core.rules.LIMIT"] * 2) == "from samplepkg.core.rules: LIMIT"
+    )
     assert "babregen.scan.defined_evaluations" not in line(ENTRIES)
 
 

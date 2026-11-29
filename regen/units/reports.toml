@@ -13,7 +13,10 @@ depends_on = [
     "babregen.checks.Finding",
     "babregen.checks.check_unit",
     "babregen.scan.spec_importers",
+    "babregen.spec.Consumer",
+    "babregen.spec.IntentItem",
     "babregen.spec.RegenSpec",
+    "babregen.spec.Unit",
     "babregen.spec.resolve_unit",
 ]
 evaluations = ["tests/test_regen_eval_reports.py"]

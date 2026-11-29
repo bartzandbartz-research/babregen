@@ -11,6 +11,8 @@ pace = "slow"
 public = ["UnitMeasures", "measure_units", "measures_table", "unit_measures"]
 depends_on = [
     "babregen.scan.defined_evaluations",
+    "babregen.spec.Decision",
+    "babregen.spec.IntentItem",
     "babregen.spec.PACES",
     "babregen.spec.RegenSpec",
     "babregen.spec.Unit",

@@ -308,3 +308,8 @@ kind = "test"
 note = """
 pins the name _stubs, the section headings of the bundle, the pace line, the user errors of an
 unknown unit, and that a wrapped record gives the same bundle as a folded one"""
+
+[[consumers]]
+ref = "tests/test_records_of_the_units.py"
+kind = "test"
+note = "builds the bundles of reports, measures and jsonout from the records of this repository and asserts that they show the types the modules read"

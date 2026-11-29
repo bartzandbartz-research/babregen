@@ -534,3 +534,8 @@ note = "calls `load_spec` to show a folded summary"
 ref = "docs/tutorials/step-by-step.qmd"
 kind = "doc"
 note = "calls `fold` to show the reason of an intent item of the example as it is loaded"
+
+[[consumers]]
+ref = "tests/test_records_of_the_units.py"
+kind = "test"
+note = "loads the records of this repository to build the bundles of three units"

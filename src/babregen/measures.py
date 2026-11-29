@@ -16,12 +16,12 @@ the evaluations against planted mutants and is the command ``babregen mutate``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from babregen.scan import defined_evaluations
-from babregen.spec import PACES, RegenSpec, Unit, resolve_unit
+from babregen.spec import PACES, Decision, IntentItem, RegenSpec, Unit, resolve_unit
 
 __all__ = [
     "UnitMeasures",
@@ -102,6 +102,16 @@ def _lines(path: Path) -> int:
         return sum(1 for _ in handle)
 
 
+def _is_covered(item: IntentItem, defined: Container[str]) -> bool:
+    """Whether the item names an evaluation and every evaluation it names is defined."""
+    return bool(item.evaluations) and all(e in defined for e in item.evaluations)
+
+
+def _decision_lines(decision: Decision) -> int:
+    """The lines of the file a decision record was read from."""
+    return _lines(decision.source)
+
+
 def unit_measures(spec: RegenSpec, name: str | Unit) -> UnitMeasures:
     """Measure the intent coverage and the specification size of one unit.
 
@@ -132,11 +142,7 @@ def unit_measures(spec: RegenSpec, name: str | Unit) -> UnitMeasures:
     unit = name if isinstance(name, Unit) else resolve_unit(spec, name)
     root = spec.root
     defined = defined_evaluations(root, unit)
-    covered = sum(
-        1
-        for item in unit.intent
-        if item.evaluations and all(e in defined for e in item.evaluations)
-    )
+    covered = sum(_is_covered(item, defined) for item in unit.intent)
     cited = {d for item in unit.intent for d in item.decisions}
     return UnitMeasures(
         unit=unit.name,
@@ -148,7 +154,7 @@ def unit_measures(spec: RegenSpec, name: str | Unit) -> UnitMeasures:
         implementation_lines=_lines(root / unit.path),
         unit_record_lines=_lines(unit.source),
         decision_lines=sum(
-            _lines(spec.decisions[d].source)
+            _decision_lines(spec.decisions[d])
             for d in sorted(cited)
             if d in spec.decisions
         ),

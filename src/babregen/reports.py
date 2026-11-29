@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from babregen.checks import Finding, check_unit
 from babregen.scan import spec_importers
-from babregen.spec import RegenSpec, resolve_unit
+from babregen.spec import Consumer, IntentItem, RegenSpec, Unit, resolve_unit
 
 __all__ = ["DeletionResult", "deletion_test"]
 
@@ -47,6 +47,26 @@ class DeletionResult:
     markdown: str
     regenerable: bool
     gaps: tuple[Finding, ...] = ()
+
+
+def _blast_row(ref: str, consumer: Consumer | None, unit: Unit) -> str:
+    """One row of the blast radius: a declared consumer or a file that references the unit."""
+    kind = (
+        consumer.kind if consumer else ("test" if ref.startswith("tests/") else "code")
+    )
+    own = ref in unit.evaluations or ref in unit.unit_tests
+    status = "yes" if consumer or own else "NO"
+    note = (
+        consumer.note if consumer else ("evaluation" if ref in unit.evaluations else "")
+    )
+    return f"| `{ref}` | {kind} | {status} | {note} |"
+
+
+def _knowledge_row(item: IntentItem) -> str:
+    """One row of the knowledge outside the implementation: an intent item."""
+    return (
+        f"| {item.id} | {len(item.evaluations)} | {', '.join(item.decisions) or '-'} |"
+    )
 
 
 def deletion_test(spec: RegenSpec, name: str) -> DeletionResult:
@@ -99,20 +119,7 @@ def deletion_test(spec: RegenSpec, name: str) -> DeletionResult:
         "|---|---|---|---|",
     ]
     for ref in sorted(set(importers) | set(declared)):
-        consumer = declared.get(ref)
-        kind = (
-            consumer.kind
-            if consumer
-            else ("test" if ref.startswith("tests/") else "code")
-        )
-        own = ref in unit.evaluations or ref in unit.unit_tests
-        status = "yes" if consumer or own else "NO"
-        note = (
-            consumer.note
-            if consumer
-            else ("evaluation" if ref in unit.evaluations else "")
-        )
-        lines.append(f"| `{ref}` | {kind} | {status} | {note} |")
+        lines.append(_blast_row(ref, declared.get(ref), unit))
     lines += [
         "",
         "## Knowledge outside the implementation",
@@ -120,10 +127,7 @@ def deletion_test(spec: RegenSpec, name: str) -> DeletionResult:
         "| intent | evaluations | decisions |",
     ]
     lines.append("|---|---|---|")
-    for item in unit.intent:
-        lines.append(
-            f"| {item.id} | {len(item.evaluations)} | {', '.join(item.decisions) or '-'} |"
-        )
+    lines += [_knowledge_row(item) for item in unit.intent]
     errors = tuple(f for f in check_unit(spec, unit) if f.level == "error")
     lines += [""]
     if errors:
