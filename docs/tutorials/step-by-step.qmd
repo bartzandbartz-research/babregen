@@ -32,8 +32,8 @@ from babregen.spec import fold
 from _mathregen_demo import EXAMPLES_REF, MATHREGEN, RUNS, Clone, Sandbox, run_dir, run_record, show_file
 
 sb = Sandbox()
-# The archive of the model runs was made with the release that the tag of the example names.
-ARCHIVE_VERSION = EXAMPLES_REF.removeprefix("babregen-v")
+# The archive of the model runs was made with babregen 0.0.1; the runs are not repeated.
+ARCHIVE_VERSION = "0.0.1"
 ```
 
 ::: {#nte-execution .callout-note}

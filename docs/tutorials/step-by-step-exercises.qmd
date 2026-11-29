@@ -73,7 +73,7 @@ against the babregen release of that number, and work on a branch of your own:
 ```bash
 mkdir ~/regen-exercise
 cd ~/regen-exercise
-git clone --branch babregen-v0.0.1 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.1.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c exercise
 git rm -r -q regen/runs
