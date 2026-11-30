@@ -222,7 +222,7 @@ def test_a_slow_commit_is_stopped(clone, monkeypatch):
 def test_git_gets_no_terminal_no_date_and_batch_ssh(clone, monkeypatch):
     monkeypatch.setenv("GIT_COMMITTER_DATE", "2001-01-01T00:00:00")
     monkeypatch.setenv("GIT_AUTHOR_DATE", "2001-01-01T00:00:00")
-    env = commit._env()
+    env = commit._env(clone)
     assert (
         env["GIT_TERMINAL_PROMPT"] == "0" and "BatchMode=yes" in env["GIT_SSH_COMMAND"]
     )
@@ -542,3 +542,24 @@ def test_a_failed_count_of_the_commits_is_an_error_not_zero(clone, monkeypatch):
         commit.plan_push(clone)
     with pytest.raises(ConfigurationError, match="could not count"):
         commit.run_push(clone, "0" * 40)
+
+
+def test_a_configured_ssh_command_is_kept_and_only_batch_mode_is_added(
+    clone, monkeypatch
+):
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    monkeypatch.delenv("GIT_SSH", raising=False)
+    assert commit._env(clone)["GIT_SSH_COMMAND"] == "ssh -o BatchMode=yes"
+    git(clone, "config", "core.sshCommand", "ssh -i /keys/deploy -F /etc/ssh/special")
+    assert (
+        commit._env(clone)["GIT_SSH_COMMAND"]
+        == "ssh -i /keys/deploy -F /etc/ssh/special -o BatchMode=yes"
+    )
+    monkeypatch.setenv(
+        "GIT_SSH_COMMAND", "my-ssh --flag"
+    )  # the environment wins, as it does in git
+    assert commit._env(clone)["GIT_SSH_COMMAND"] == "my-ssh --flag -o BatchMode=yes"
+    monkeypatch.delenv("GIT_SSH_COMMAND")
+    git(clone, "config", "--unset", "core.sshCommand")
+    monkeypatch.setenv("GIT_SSH", "/opt/my ssh/bin")
+    assert commit._env(clone)["GIT_SSH_COMMAND"] == "'/opt/my ssh/bin' -o BatchMode=yes"

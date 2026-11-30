@@ -23,6 +23,7 @@ import fnmatch
 import hashlib
 import os
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -112,10 +113,34 @@ class PushPlan:
     count: int
 
 
-def _env() -> dict[str, str]:
+_BATCH = " -o BatchMode=yes"
+
+
+def _ssh_command(root: Path, env: dict[str, str]) -> str:
+    """The ssh command of the push with ``BatchMode`` added, so that it never asks.
+
+    The command that the person has configured stays: ``GIT_SSH_COMMAND`` of the
+    environment, else ``core.sshCommand`` of the repository, else the program of ``GIT_SSH``,
+    else plain ``ssh``; only ``-o BatchMode=yes`` is appended.
+    """
+    if env.get("GIT_SSH_COMMAND"):
+        return env["GIT_SSH_COMMAND"] + _BATCH
+    done = subprocess.run(
+        ["git", "config", "--get", "core.sshCommand"], cwd=root, env=env,
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False,
+    )  # fmt: skip
+    configured = done.stdout.strip() if done.returncode == 0 else ""
+    if configured:
+        return configured + _BATCH
+    if env.get("GIT_SSH"):
+        return shlex.quote(env["GIT_SSH"]) + _BATCH
+    return "ssh" + _BATCH
+
+
+def _env(root: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k not in _UNSET}
     env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
+    env["GIT_SSH_COMMAND"] = _ssh_command(root, env)
     env["GCM_INTERACTIVE"] = "never"
     return env
 
@@ -126,7 +151,7 @@ def _git(root: Path, *args: str, timeout: int | None = None, literal: bool = Fal
     command = ["git", *(["--literal-pathspecs"] if literal else []), *args]
     try:
         return subprocess.run(
-            command, cwd=root, env=_env(), stdin=subprocess.DEVNULL, capture_output=True,
+            command, cwd=root, env=_env(root), stdin=subprocess.DEVNULL, capture_output=True,
             text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
         )  # fmt: skip
     except subprocess.TimeoutExpired as exc:

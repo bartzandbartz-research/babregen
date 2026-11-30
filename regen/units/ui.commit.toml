@@ -72,6 +72,7 @@ evaluations = [
     "test_a_hook_that_changes_the_message_is_reported",
     "test_a_slow_commit_is_stopped",
     "test_git_gets_no_terminal_no_date_and_batch_ssh",
+    "test_a_configured_ssh_command_is_kept_and_only_batch_mode_is_added",
 ]
 decisions = ["browser-interface"]
 
