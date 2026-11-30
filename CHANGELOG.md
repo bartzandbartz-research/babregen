@@ -1,4 +1,17 @@
 
+## [0.3.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.3.0...v0.3.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ui:** tell the operator of a gate what to run ([3c68fd9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3c68fd98522bc232e41b034814394eb67943dce2))
+
+
+### Documentation
+
+* refresh freeze cache after the release render ([ea0867f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ea0867fe16f20701b10933e661dac316a32f2f2f))
+
+
 ## [0.3.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.2.0...v0.3.0) (2026-11-30)
 
 
