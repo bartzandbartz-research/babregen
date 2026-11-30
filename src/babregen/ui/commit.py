@@ -25,11 +25,13 @@ import os
 import re
 import shlex
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from babregen._tools import ConfigurationError, require_executable
 from babregen.ui.jobs import Job, Outcome
+from babregen.ui.project import below_project
 
 __all__ = [
     "CHAINS",
@@ -40,8 +42,11 @@ __all__ = [
     "chain_conflict",
     "message_for",
     "plan_commit",
+    "plan_files",
     "plan_push",
     "run_commit",
+    "run_files",
+    "run_plan",
     "run_push",
 ]
 
@@ -265,43 +270,96 @@ def _identity(root: Path) -> None:
         )
 
 
+def _mask(rel: str) -> str:
+    """A path for a message; a file below ``sealed/`` is never named."""
+    return "(a sealed file)" if "sealed" in PurePosixPath(rel).parts else rel
+
+
+def _is_deleted(root: Path, rel: str) -> bool:
+    """Whether a path that is not on disk is one that ``HEAD`` holds: a deletion to commit."""
+    if (root / rel).exists() or (root / rel).is_symlink():
+        return False
+    held = _git(root, "ls-tree", "--name-only", "HEAD", "--", rel, literal=True)
+    return held.returncode == 0 and bool(held.stdout.strip())
+
+
+def plan_files(root: Path, files: Sequence[str], message: str) -> Plan:
+    """What a commit of `files` with `message` would do, with the hashes of the files now.
+
+    A path that is not on disk but in ``HEAD`` is a deletion: it has the hash ``deleted``
+    and no blob, and the commit holds its removal.
+
+    Raises:
+        ConfigurationError: If there is no file, a file is not a file below the project and
+            no tracked one that was removed, two files of an evidence chain are named, the
+            head is detached, a merge or rebase is in progress, or git has no identity.
+    """
+    if not files:
+        raise ConfigurationError("there is nothing to commit")
+    conflict = chain_conflict(files)
+    if conflict:
+        raise ConfigurationError(conflict)
+    contents: dict[str, bytes | None] = {}
+    for rel in files:  # each file is read once
+        if _is_deleted(root, rel) and below_project(rel):
+            contents[rel] = None
+        else:
+            contents[rel] = _safe(root, rel)
+    entries = tuple(
+        (rel, "deleted" if data is None else hashlib.sha256(data).hexdigest())
+        for rel, data in contents.items()
+    )
+    blobs = tuple(
+        (rel, "" if data is None else blob_id(data)) for rel, data in contents.items()
+    )
+    branch = _branch(root)
+    _identity(root)
+    digest = _digest(entries, branch, message)
+    return Plan(entries, message, branch, _upstream(root), digest, blobs)
+
+
 def plan_commit(root: Path, job: Job) -> Plan:
     """What the commit button of `job` would do, with the hashes of the files now.
 
     Raises:
-        ConfigurationError: If the job has no commit message or no file, a file is not a
-            file below the project, two files of an evidence chain are named, the head is
-            detached, a merge or rebase is in progress, or git has no identity.
+        ConfigurationError: If the job has no commit message or no file, or `plan_files`
+            refuses.
     """
     message = message_for(job)
     if message is None:
         raise ConfigurationError("this job has nothing to commit")
-    conflict = chain_conflict(job.files)
-    if conflict:
-        raise ConfigurationError(conflict)
-    contents = {rel: _safe(root, rel) for rel in job.files}  # each file is read once
-    files = tuple(
-        (rel, hashlib.sha256(data).hexdigest()) for rel, data in contents.items()
-    )
-    blobs = tuple((rel, blob_id(data)) for rel, data in contents.items())
-    branch = _branch(root)
-    _identity(root)
-    digest = _digest(files, branch, message)
-    return Plan(files, message, branch, _upstream(root), digest, blobs)
+    return plan_files(root, job.files, message)
 
 
 def run_commit(root: Path, job: Job, offered: str) -> Outcome:
-    """Commit the files of `job` and verify the commit.
+    """Commit the files of `job` and verify the commit; see `run_files`."""
+    return run_plan(root, plan_commit(root, job), offered)
+
+
+def run_files(root: Path, files: Sequence[str], message: str, offered: str) -> Outcome:
+    """Commit `files` with `message` and verify the commit; see `run_plan`."""
+    return run_plan(root, plan_files(root, files, message), offered)
+
+
+def run_plan(root: Path, plan: Plan, offered: str) -> Outcome:
+    """Commit what `plan` says and verify the commit.
+
+    Args:
+        root: The project root.
+        plan: The plan made just now from the files as they are.
+        offered: The digest that the page showed (`Plan.digest`).
+
+    Returns:
+        Outcome: ``ok`` with the files committed and the commit in the message.
 
     Raises:
         ConfigurationError: With the reason, if a rule refuses, the files are not what the
             page showed, git fails (a hook may refuse) or the verification fails. A commit
             that was made and then fails the verification stays; nothing is undone.
     """
-    plan = plan_commit(root, job)
     if plan.digest != offered:
         raise ConfigurationError(
-            "A file changed since the page was shown; reload the job page."
+            "A file changed since the page was shown; reload the page."
         )
     paths = [p for p, _ in plan.files]
     expected = dict(plan.blobs)  # from the very bytes that the digest was made from
@@ -310,11 +368,13 @@ def run_commit(root: Path, job: Job, offered: str) -> Outcome:
     if added.returncode != 0:
         raise ConfigurationError(f"git add failed: {_shown(added)}")
     prefix = _text(root, "rev-parse", "--show-prefix") or ""
-    for p in paths:  # the index holds the bytes that were hashed
-        held = _text(root, "rev-parse", f":{prefix}{p}")
+    for (
+        p
+    ) in paths:  # the index holds the bytes that were hashed (a deletion holds none)
+        held = _text(root, "rev-parse", f":{prefix}{p}") or ""
         if held != expected[p]:
             raise ConfigurationError(
-                f"{p} changed while it was staged; nothing was committed"
+                f"{_mask(p)} changed while it was staged; nothing was committed"
             )
     done = _git(
         root, "commit", "--only", "-m", plan.message, "--", *paths, literal=True
@@ -334,7 +394,7 @@ def run_commit(root: Path, job: Job, offered: str) -> Outcome:
         "ok",
         f"committed {head[:12]}",
         message=f"{plan.message} ({head[:12]}) on {plan.branch}.",
-        files=tuple(paths),
+        files=tuple(p for p in paths if "sealed" not in PurePosixPath(p).parts),
         next=({"text": "Back to the overview", "href": "/overview"},),
     )
 
@@ -353,12 +413,18 @@ def _verify(
     changed = {x for x in done.stdout.split("\0") if x}
     wanted = {prefix + p for p in expected}
     if changed != wanted:
-        problems.append(f"it holds {sorted(changed)}, not {sorted(wanted)}")
+        problems.append(
+            f"it holds {sorted(_mask(c) for c in changed)}, not "
+            f"{sorted(_mask(w) for w in wanted)}"
+        )
     for p, blob in expected.items():
-        if _text(root, "rev-parse", f"{head}:{prefix}{p}") != blob:
-            problems.append(f"{p} in the commit is not what was hashed")
+        if (_text(root, "rev-parse", f"{head}:{prefix}{p}") or "") != blob:
+            problems.append(f"{_mask(p)} in the commit is not what was hashed")
+        elif blob == "":
+            if (root / p).exists():
+                problems.append(f"{_mask(p)} is back on disk after its removal")
         elif blob_id((root / p).read_bytes()) != blob:
-            problems.append(f"{p} on disk differs from the commit")
+            problems.append(f"{_mask(p)} on disk differs from the commit")
     if (_text(root, "log", "-1", "--format=%B", head) or "").strip() != plan.message:
         problems.append("the message was changed")
     return "; ".join(problems)

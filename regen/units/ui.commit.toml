@@ -16,8 +16,11 @@ public = [
     "chain_conflict",
     "message_for",
     "plan_commit",
+    "plan_files",
     "plan_push",
     "run_commit",
+    "run_files",
+    "run_plan",
     "run_push",
 ]
 depends_on = [
@@ -25,6 +28,7 @@ depends_on = [
     "babregen._tools.require_executable",
     "babregen.ui.jobs.Job",
     "babregen.ui.jobs.Outcome",
+    "babregen.ui.project.below_project",
 ]
 evaluations = ["tests/test_regen_eval_ui_commit.py"]
 unit_tests = []
@@ -128,6 +132,30 @@ evaluations = [
     "test_the_commit_and_push_buttons_on_the_job_pages",
     "test_the_button_routes_refuse_what_is_not_a_job_of_theirs",
     "test_no_upstream_shows_the_reason_on_the_commit_job",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UICMT-6"
+scope = "plan_files, run_plan"
+invariant = """
+A commit of a list of files that the server derived, not a job, works as a commit of a job. A tracked
+file that is gone is committed as its removal and verified so. An unchanged path alone is refused by git
+and nothing is made; a directory and a path that was never there are refused. A file below sealed/ is
+committed only when nothing ignores it any more, is never listed on a page, and is never named in a
+message."""
+reason = """
+The evidence chain of a gate and of a coding is committed from the page of its directory, with the files
+that the step names, among them the removal of .gitignore and the sealed files of the last stage. What
+the ADR left unverified is pinned here."""
+evaluations = [
+    "test_a_staged_deletion_is_committed_as_a_removal_and_verified",
+    "test_a_path_that_is_neither_on_disk_nor_in_head_is_refused",
+    "test_an_unchanged_path_alone_is_refused_by_git_and_nothing_is_made",
+    "test_an_unchanged_path_among_changed_ones_stays_out_of_the_commit_if_the_caller_filters_it",
+    "test_files_below_sealed_are_committed_once_the_ignore_file_is_gone_and_never_named",
+    "test_a_sealed_file_that_is_still_ignored_cannot_be_staged_and_no_name_is_shown",
+    "test_a_sealed_file_that_changes_while_staged_is_not_named_in_the_message",
 ]
 decisions = ["browser-interface"]
 

@@ -563,3 +563,99 @@ def test_a_configured_ssh_command_is_kept_and_only_batch_mode_is_added(
     git(clone, "config", "--unset", "core.sshCommand")
     monkeypatch.setenv("GIT_SSH", "/opt/my ssh/bin")
     assert commit._env(clone)["GIT_SSH_COMMAND"] == "'/opt/my ssh/bin' -o BatchMode=yes"
+
+
+# -- the cases that the ADR lists as not verified yet: a deletion, an unchanged path, sealed/
+
+
+def test_a_staged_deletion_is_committed_as_a_removal_and_verified(clone):
+    write(clone, "regen/old.toml", "x = 1\n")
+    git(clone, "add", ".")
+    git(clone, "commit", "-q", "-m", "tracked")
+    (clone / "regen" / "old.toml").unlink()
+    plan = commit.plan_files(clone, ["regen/old.toml"], "chore: remove the file")
+    assert plan.files == (("regen/old.toml", "deleted"),) and plan.blobs == (
+        ("regen/old.toml", ""),
+    )
+    done = commit.run_plan(clone, plan, plan.digest)
+    assert done.files == ("regen/old.toml",)
+    assert (
+        git(clone, "show", "--name-status", "--format=", "HEAD") == "D\tregen/old.toml"
+    )
+    assert git(clone, "status", "--porcelain") == ""
+
+
+def test_a_path_that_is_neither_on_disk_nor_in_head_is_refused(clone):
+    with pytest.raises(ConfigurationError, match="is not a file"):
+        commit.plan_files(clone, ["regen/never.toml"], "m")
+    (clone / "somedir").mkdir()
+    with pytest.raises(ConfigurationError, match="is not a file"):
+        commit.plan_files(clone, ["somedir"], "m")  # a directory is never a commit path
+
+
+def test_an_unchanged_path_alone_is_refused_by_git_and_nothing_is_made(clone):
+    before = commits(clone)
+    plan = commit.plan_files(clone, ["regen/architecture.toml"], "m")
+    with pytest.raises(ConfigurationError, match="git commit failed"):
+        commit.run_plan(clone, plan, plan.digest)
+    assert commits(clone) == before
+
+
+def test_an_unchanged_path_among_changed_ones_stays_out_of_the_commit_if_the_caller_filters_it(
+    clone,
+):
+    write(clone, "regen/new.toml", "n = 1\n")
+    plan = commit.plan_files(clone, ["regen/new.toml"], "m")
+    commit.run_plan(clone, plan, plan.digest)
+    assert git(clone, "show", "--name-only", "--format=", "HEAD") == "regen/new.toml"
+
+
+def test_files_below_sealed_are_committed_once_the_ignore_file_is_gone_and_never_named(
+    clone,
+):
+    write(clone, ".gitignore", "sealed/\n")
+    git(clone, "add", ".gitignore")
+    git(clone, "commit", "-q", "-m", "ignore sealed")
+    write(clone, "regen/sealed/first.toml", "SEALEDMARK = 1\n")
+    write(clone, "regen/sealed/key.toml", "SEALEDMARK = 2\n")
+    files = ["regen/sealed/first.toml", "regen/sealed/key.toml", ".gitignore"]
+    (clone / ".gitignore").unlink()  # the last stage of a gate removes it
+    plan = commit.plan_files(clone, files, "gate(x): complete")
+    done = commit.run_plan(clone, plan, plan.digest)
+    assert sorted(
+        git(clone, "show", "--name-only", "--format=", "HEAD").splitlines()
+    ) == sorted(files)
+    assert done.files == (".gitignore",)  # the sealed files are committed, not listed
+    assert "SEALEDMARK" not in repr(done) and "sealed" not in done.message
+
+
+def test_a_sealed_file_that_is_still_ignored_cannot_be_staged_and_no_name_is_shown(
+    clone,
+):
+    write(clone, ".gitignore", "sealed/\n")
+    git(clone, "add", ".gitignore")
+    git(clone, "commit", "-q", "-m", "ignore sealed")
+    write(clone, "regen/sealed/first.toml", "SEALEDMARK = 1\n")
+    plan = commit.plan_files(clone, ["regen/sealed/first.toml"], "m")
+    with pytest.raises(ConfigurationError, match="git add failed"):
+        commit.run_plan(clone, plan, plan.digest)
+
+
+def test_a_sealed_file_that_changes_while_staged_is_not_named_in_the_message(
+    clone, monkeypatch
+):
+    write(clone, "regen/sealed/first.toml", "SEALEDMARK = 1\n")
+    plan = commit.plan_files(clone, ["regen/sealed/first.toml"], "m")
+    real = commit._git
+
+    def changing(root, *args, **kw):
+        if args[0] == "add":
+            write(clone, "regen/sealed/first.toml", "SEALEDMARK = 2\n")
+        return real(root, *args, **kw)
+
+    monkeypatch.setattr(commit, "_git", changing)
+    with pytest.raises(ConfigurationError) as refused:
+        commit.run_plan(clone, plan, plan.digest)
+    assert "(a sealed file)" in str(refused.value) and "first.toml" not in str(
+        refused.value
+    )
