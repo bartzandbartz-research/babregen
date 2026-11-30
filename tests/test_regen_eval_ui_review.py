@@ -1395,7 +1395,10 @@ def test_a_program_of_the_repository_is_bound_by_its_content_and_an_unbound_file
     assert "Run the proposing agent" not in cweb.get(address).body
     note.write_text("a file that is only a literal argument\n")
     tool.write_text("#!/bin/sh\nexit 1\n")  # the program of the repository changed
-    assert cweb.post(f"{address}agent", {"role": "coding-propose"}).status == 403
+    refused = cweb.post(f"{address}agent", {"role": "coding-propose"})
+    assert refused.status == 403
+    # the reason names the three things an approval is bound to, the PATH among them
+    assert "a file of the project" in refused.body and "same PATH" in refused.body
     tool.write_text("#!/bin/sh\nexit 0\n")
     done = wait_job(cweb, press(cweb, address, "agent"))
     assert done.argv[0] == str(

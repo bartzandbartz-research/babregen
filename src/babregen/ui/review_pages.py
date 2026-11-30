@@ -215,8 +215,10 @@ def _approval(root: Path, agent: agents.Agent) -> str:
 
 _APPROVAL_WORDS = {
     "no": (
-        "is not approved, or it changed since it was approved. Run "
-        "<code>babregen ui --approve</code> in a terminal."
+        "is not approved, or something changed since it was approved: the command, a file of "
+        "the project that it names, or the program that its first word resolves to in the "
+        "environment of this server. Run <code>babregen ui --approve</code> in a terminal that "
+        "has the same PATH as the one that started the server."
     ),
     "unreadable": (
         "cannot be checked: the file of the approvals cannot be read. Run "
