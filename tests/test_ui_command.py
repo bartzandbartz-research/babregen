@@ -10,7 +10,7 @@ import threading
 import webbrowser
 
 import pytest
-from ui_client import Client, running
+from ui_client import Client
 
 from babregen import ui
 from babregen._tools import ConfigurationError
@@ -97,8 +97,11 @@ def test_without_a_browser_the_address_with_the_token_is_printed(git_repo, capsy
 
 
 def test_a_taken_port_ends_serve_with_the_reason(git_repo):
-    with (
-        running(git_repo) as first,
-        pytest.raises(ConfigurationError, match="not available"),
-    ):
-        ui.serve(git_repo, first.port, False, ready=lambda s: pytest.fail("served"))
+    import socket
+
+    with socket.socket() as holder:
+        holder.bind(("127.0.0.1", 0))
+        holder.listen()
+        port = holder.getsockname()[1]
+        with pytest.raises(ConfigurationError, match="not available"):
+            ui.serve(git_repo, port, False, ready=lambda s: pytest.fail("served"))

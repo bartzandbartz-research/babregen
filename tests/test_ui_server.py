@@ -57,11 +57,14 @@ def test_the_server_listens_on_the_loopback_address_only(live):
 
 
 def test_a_taken_port_is_an_error_and_no_other_port_is_chosen(git_repo):
-    with (
-        running(git_repo) as first,
-        pytest.raises(ConfigurationError, match=f"port {first.port} .* not available"),
-    ):
-        server.create_server(Project.open(git_repo), first.port)
+    with socket.socket() as holder:
+        holder.bind(("127.0.0.1", 0))
+        holder.listen()
+        port = holder.getsockname()[1]
+        with pytest.raises(ConfigurationError, match=f"port {port} .* not available"):
+            server.create_server(Project.open(git_repo), port)
+    # the refused server gave its lock up again
+    server.create_server(Project.open(git_repo), 0).server_close()
 
 
 def test_the_launch_token_is_valid_once_and_sets_the_session_cookie(live):

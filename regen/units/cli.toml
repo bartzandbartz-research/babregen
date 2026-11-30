@@ -227,3 +227,8 @@ note = "calls or imports `main`"
 ref = "tests/test_ui_command.py"
 kind = "test"
 note = "runs the command through `main`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_runner.py"
+kind = "test"
+note = ""

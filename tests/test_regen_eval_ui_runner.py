@@ -352,3 +352,44 @@ def test_a_second_long_start_over_the_socket_answers_409_with_a_link(
         )  # a step that reads goes on
         srv.app.store.runner.cancel(first.id)
         wait(srv.app.store, first)
+
+
+def test_a_second_server_for_the_same_project_is_refused_and_the_job_of_the_first_lives(
+    tmp_path, git_repo
+):
+    from babregen._tools import ConfigurationError
+    from babregen.ui.project import Project
+    from babregen.ui.server import create_server
+
+    with running(git_repo) as first:
+        job = first.app.store.runner.start(
+            "mutate",
+            "Long job",
+            {},
+            program("import time; time.sleep(60)"),
+            git_repo,
+            lambda c: Outcome(),
+        )
+        with pytest.raises(ConfigurationError) as refused:
+            create_server(Project.open(git_repo), 0)
+        assert f"already runs for this project at {first.origin}/" in str(refused.value)
+        assert "launch" not in str(refused.value)  # the address carries no token
+        assert (
+            alive(job.pid) and first.app.store.get(job.id).running
+        )  # nothing was recovered
+        with pytest.raises(ConfigurationError, match="already runs"):
+            create_server(Project.open(git_repo), first.port + 1)
+        first.app.store.runner.grace = 0.5
+        first.app.store.runner.cancel(job.id)
+        wait(first.app.store, job)
+    # the first server is gone, its lock with it: a new one takes over
+    create_server(Project.open(git_repo), 0).server_close()
+
+
+def test_the_command_ends_with_code_2_naming_the_running_server(git_repo, capsys):
+    from babregen.cli import main
+
+    with running(git_repo) as first:
+        assert main(["--root", str(git_repo), "ui", "--no-browser", "--port", "0"]) == 2
+    err = capsys.readouterr().err
+    assert "already runs for this project at " + first.origin in err

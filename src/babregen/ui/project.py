@@ -12,6 +12,7 @@ path, it names one of these.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,7 +31,8 @@ class Project:
     Attributes:
         root (Path): The project root, the directory that holds ``regen/``.
         git_dir (Path): The absolute git directory of the clone.
-        key (str): A stable name of the project inside the repository.
+        key (str): A stable name of the project inside the repository, different for every
+            position (a readable part and a hash of the position).
 
     """
 
@@ -62,7 +64,11 @@ class Project:
             )
         git_dir = Path(done.stdout.strip())
         shown = _git.prefix(root).strip("/")
-        key = re.sub(r"[^A-Za-z0-9._-]", "_", shown.replace("/", "-")) or "root"
+        # A readable name, and a hash of the position so that ``a/b`` and ``a-b`` never share
+        # a state directory; the top of the repository is ``root``, which no position takes.
+        slug = re.sub(r"[^A-Za-z0-9._-]", "_", shown.replace("/", "-"))
+        digest = hashlib.sha256(shown.encode("utf-8")).hexdigest()[:8]
+        key = f"{slug}-{digest}" if shown else "root"
         return cls(root, git_dir, key)
 
 

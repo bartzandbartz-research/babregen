@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from conftest import git, write
 
@@ -32,7 +34,7 @@ def test_the_key_comes_from_the_position_inside_the_repository(git_repo):
     (inner / "demo").mkdir()
     (inner / "demo" / "a.txt").write_text("x")
     found = project.Project.open(inner / "demo")
-    assert found.key == "demo"
+    assert re.fullmatch(r"demo-[0-9a-f]{8}", found.key)
     assert found.git_dir == inner.resolve() / ".git"
 
 
@@ -79,3 +81,15 @@ def test_the_modules_of_the_pilots_are_listed_once_in_the_order_chosen(repo):
         spec, ("samplepkg.core", "samplepkg.app", "samplepkg.core", "gone")
     )
     assert modules == ("samplepkg.core.calc", "samplepkg.app.main")
+
+
+def test_two_positions_never_share_a_state_directory(git_repo):
+    """``a/b`` and ``a-b`` give the same readable name but not the same key."""
+    keys = set()
+    for name in ("a/b", "a-b", "a_b", "root"):
+        place = git_repo / name
+        place.mkdir(parents=True)
+        (place / "x.txt").write_text("x")
+        keys.add(project.Project.open(place).key)
+    assert len(keys) == 4 and "root" not in keys
+    assert project.Project.open(git_repo).key == "root"

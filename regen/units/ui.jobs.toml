@@ -135,6 +135,24 @@ evaluations = [
 ]
 decisions = ["browser-interface"]
 
+[[intent]]
+id = "UIJOB-7"
+scope = "ServerLock, UiServer"
+invariant = """
+One server runs per project: it holds an exclusive lock on server.lock in the state directory for its
+life, takes it before any job is recovered, and writes its address without the token into the file. A
+second server for the project stops with exit code 2 and a message that names the first, and the long
+job of the first goes on. The state directory of a project is different for every position of the
+project in the repository."""
+reason = """
+A second server recovers the jobs that it finds running, which would stop the long job of the first.
+Two positions that share a state directory would share jobs and a lock."""
+evaluations = [
+    "test_a_second_server_for_the_same_project_is_refused_and_the_job_of_the_first_lives",
+    "test_the_command_ends_with_code_2_naming_the_running_server",
+]
+decisions = ["browser-interface"]
+
 [[consumers]]
 ref = "src/babregen/ui/routes.py"
 kind = "code"

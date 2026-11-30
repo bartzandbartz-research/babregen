@@ -332,7 +332,8 @@ def raw_report(sub, **change):
     path = fixture_report(sub)
     text = path.read_text()
     for key, value in change.items():
-        text = re.sub(rf"^{key} = .*$", lambda m: f"{key} = {value}", text, flags=re.M)
+        pattern, line = rf"^{key} = .*$", f"{key} = {value}"
+        text = re.sub(pattern, lambda _m, line=line: line, text, flags=re.MULTILINE)
     path.write_text(text)
     return path
 

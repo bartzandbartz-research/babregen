@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import secrets
 import sys
 import threading
 import traceback
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import cast
 from urllib.parse import parse_qs, urlsplit
 
@@ -30,6 +32,11 @@ from babregen._tools import ConfigurationError
 from babregen.ui import html, routes
 from babregen.ui.jobs import JobStore
 from babregen.ui.project import Project
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - a system without fcntl
+    fcntl = None  # type: ignore[assignment]
 
 __all__ = [
     "MAX_BODY",
@@ -55,6 +62,56 @@ _DRAIN = 1024 * 1024
 _PRINTABLE = frozenset(range(0x21, 0x7F))
 
 
+class ServerLock:
+    """The lock that makes one server per project: ``server.lock`` in the state directory.
+
+    The lock is an exclusive ``flock`` that lives as long as the process: a server that is
+    killed leaves a file that nobody holds, and the next server takes it. The file holds the
+    address of the server that holds it, without the launch token, so that a second server
+    can say which one runs. On a system without ``fcntl`` nothing is locked.
+    """
+
+    def __init__(self, state_dir: Path) -> None:
+        self.path = state_dir / "server.lock"
+        self._fd: int | None = None
+
+    def acquire(self) -> None:
+        """Take the lock.
+
+        Raises:
+            ConfigurationError: If another server of this project holds it; the message
+                names the address that it announced.
+        """
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
+        if fcntl is not None:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                said = os.read(descriptor, 400).decode("utf-8", "replace").split()
+                os.close(descriptor)
+                where = f" at {said[0]}" if said else ""
+                raise ConfigurationError(
+                    f"babregen ui already runs for this project{where}. Stop it first; it "
+                    "keeps its long job, which a second server would stop."
+                ) from None
+        self._fd = descriptor
+
+    def announce(self, address: str) -> None:
+        """Write the address of the server that holds the lock."""
+        if self._fd is not None:
+            os.ftruncate(self._fd, 0)
+            os.lseek(self._fd, 0, os.SEEK_SET)
+            os.write(self._fd, f"{address}\n{os.getpid()}\n".encode())
+
+    def release(self) -> None:
+        """Give the lock up; harmless if it is not held."""
+        if self._fd is not None:
+            os.close(self._fd)
+            self._fd = None
+
+
 class UiServer(ThreadingHTTPServer):
     """The server of one project.
 
@@ -70,7 +127,14 @@ class UiServer(ThreadingHTTPServer):
     allow_reuse_address = False  # a port that is taken is an error, not a shared port
 
     def __init__(self, project: Project, port: int) -> None:
-        store = JobStore(project.state_dir)
+        # The lock comes first: only the one server of a project may recover its jobs.
+        self.lock = ServerLock(project.state_dir)
+        self.lock.acquire()
+        try:
+            store = JobStore(project.state_dir)
+        except BaseException:
+            self.lock.release()
+            raise
         self.app = routes.App(project, store)
         self.launch_token: str | None = secrets.token_urlsafe(32)
         self.sessions: set[str] = set()
@@ -80,10 +144,18 @@ class UiServer(ThreadingHTTPServer):
         try:
             super().__init__(("127.0.0.1", port), _Handler)
         except OSError as exc:
+            self.lock.release()
             raise ConfigurationError(
                 f"port {port} on 127.0.0.1 is not available ({exc.strerror}). "
                 "Stop what uses it, or choose the port with --port or in the settings."
             ) from exc
+
+        self.lock.announce(f"{self.origin}/")
+
+    def server_close(self) -> None:
+        """Close the socket and give up the lock of the project."""
+        super().server_close()
+        self.lock.release()
 
     @property
     def port(self) -> int:
