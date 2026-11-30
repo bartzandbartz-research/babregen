@@ -614,3 +614,13 @@ note = "calls or imports `load_spec`"
 ref = "src/babregen/review/coding.py"
 kind = "code"
 note = "calls or imports `RegenSpec`"
+
+[[consumers]]
+ref = "src/babregen/ui/steps.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_steps.py"
+kind = "test"
+note = ""

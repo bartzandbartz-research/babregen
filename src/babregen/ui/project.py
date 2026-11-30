@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-import babregen._git as _git
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.spec import RegenSpec, SpecError, load_spec
 
@@ -25,13 +25,7 @@ __all__ = ["Loaded", "Package", "Project", "load", "packages", "pilot_modules"]
 
 @dataclass(frozen=True)
 class Project:
-    """A project inside a git repository.
-
-    Attributes:
-        root (Path): The project root, the directory that holds ``regen/``.
-        git_dir (Path): The absolute git directory of the clone.
-        key (str): A stable name of the project inside the repository.
-    """
+    """A project inside a git repository."""
 
     root: Path
     git_dir: Path
@@ -39,12 +33,10 @@ class Project:
 
     @property
     def name(self) -> str:
-        """The name of the project directory."""
         return self.root.name
 
     @property
     def state_dir(self) -> Path:
-        """``<git-dir>/babregen-ui/<key>/``: where this clone keeps what the server writes."""
         return self.git_dir / "babregen-ui" / self.key
 
     @classmethod
@@ -69,15 +61,7 @@ class Project:
 
 @dataclass(frozen=True)
 class Package:
-    """A package directory that can be a pilot.
-
-    Attributes:
-        name (str): The dotted name, for example ``mathregen`` or ``mathregen.core``.
-        path (str): The POSIX path below the project root.
-        modules (tuple[str, ...]): The dotted names of the modules directly in it; each
-            is a unit that can be recorded.
-        recorded (tuple[str, ...]): The modules of `modules` that have a unit record.
-    """
+    """A package directory that can be a pilot."""
 
     name: str
     path: str
@@ -87,14 +71,7 @@ class Package:
 
 @dataclass(frozen=True)
 class Loaded:
-    """The records of a project, or the reason they could not be read.
-
-    Attributes:
-        spec (RegenSpec | None): The records; ``None`` if they did not load.
-        problem (str): Why not; empty if they did.
-        missing (bool): Whether the reason is that ``regen/architecture.toml`` does not
-            exist.
-    """
+    """The records of a project, or the reason they could not be read."""
 
     spec: RegenSpec | None
     problem: str = ""
@@ -102,21 +79,7 @@ class Loaded:
 
 
 def load(root: Path) -> Loaded:
-    """Load the records of the project at `root` without raising.
-
-    Examples:
-        ```{python}
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-
-        from babregen import make_sample_repo
-        from babregen.ui.project import load
-
-        with TemporaryDirectory() as tmp:
-            print(load(make_sample_repo(Path(tmp) / "demo")).problem == "")
-            print(load(Path(tmp)).missing)
-        ```
-    """
+    """Load the records of the project at `root` without raising."""
     try:
         return Loaded(load_spec(root))
     except FileNotFoundError:
@@ -130,13 +93,6 @@ def packages(spec: RegenSpec) -> tuple[Package, ...]:
 
     A subpackage is a directory with an ``__init__.py`` whose name is an identifier.
     Links to directories are not followed.
-
-    Args:
-        spec: The loaded records.
-
-    Returns:
-        tuple[Package, ...]: One entry per package directory; none if the directory of
-        the package does not exist.
     """
     architecture = spec.architecture
     base = (spec.root / architecture.source_dir / architecture.package).resolve()

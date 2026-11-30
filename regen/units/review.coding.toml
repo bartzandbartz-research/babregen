@@ -311,3 +311,13 @@ decisions = ["review-pages"]
 ref = "docs/review.qmd"
 kind = "doc"
 note = "names `status`, `rebuild_page`"
+
+[[consumers]]
+ref = "src/babregen/ui/status.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_status.py"
+kind = "test"
+note = ""

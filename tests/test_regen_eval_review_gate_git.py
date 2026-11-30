@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 from conftest import git
 
-import babregen._git as _git
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen.review import dump, load
 from babregen.review.formats import validate
 

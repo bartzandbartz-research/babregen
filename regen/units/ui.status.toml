@@ -2,14 +2,32 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The overview of the browser interface: one entry per pilot with one row per module and
-whether the unit has a record. It is the seam for the full status model, which adds the state
-of the check, the deletion test, the mutation report, the gate, the run and the coding to a
-row, each with the reason shown when it is blocked."""
+The overview of the browser interface: one entry per pilot with one row per module, the
+state of the record, the check, the deletion test, the mutation report, the gate, the run and
+the coding, what comes next and why it is blocked, and the gate and coding directories of the
+project through the two status functions of the review engine. Nothing below sealed/ or
+proposals/ is read."""
 pace = "slow"
-public = ["PilotStatus", "UnitRow", "pilot_status"]
+public = [
+    "CODING_NEXT",
+    "COLUMNS",
+    "GATE_NEXT",
+    "Cell",
+    "PilotStatus",
+    "ReviewDir",
+    "Results",
+    "UnitRow",
+    "find_results",
+    "pilot_status",
+    "review_dirs",
+]
 depends_on = [
+    "babregen._tools.ConfigurationError",
+    "babregen.checks.check_unit",
+    "babregen.reports.deletion_test",
+    "babregen.review",
     "babregen.spec.RegenSpec",
+    "babregen.spec.SpecError",
     "babregen.ui.project.packages",
 ]
 evaluations = ["tests/test_regen_eval_ui_status.py"]
@@ -26,6 +44,49 @@ reason = """
 The person decides from this table what to do next. A pilot that disappeared must be said,
 not dropped, and a module without a record is the first thing to do."""
 evaluations = ["test_the_status_rows_say_whether_a_record_exists"]
+decisions = ["browser-interface"]
+
+
+[[intent]]
+id = "UISTA-2"
+scope = "pilot_status, UnitRow"
+invariant = """
+The first step that is not done decides the line of a unit and says what comes next; the
+steps after it show waits. A missing record or an error of the record blocks every step and
+shows its reason with a file and line; mutation and gate are proposed before the regeneration.
+A result that is found (a mutation report, a run) is shown as it is found."""
+reason = """
+The person decides from this table what to do next. It blocks only on a real precondition."""
+evaluations = [
+    "test_a_unit_without_a_record_waits_for_new_unit",
+    "test_a_clean_unit_proposes_the_mutation_before_anything_else",
+    "test_a_record_with_an_error_blocks_the_rest_with_its_reason",
+    "test_an_undeclared_dependent_is_a_gap_that_blocks_with_its_reason",
+    "test_a_mutation_report_that_is_found_is_shown_with_its_survivors",
+    "test_a_run_and_a_coding_directory_are_found_by_their_manifests",
+    "test_the_overview_page_shows_the_table_the_reasons_and_the_review_directories",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UISTA-3"
+scope = "review_dirs, find_results"
+invariant = """
+Every gate and coding directory below regen/runs/ is listed with the stage, the next step in
+plain words and the reason, all from the two status functions and the words of the step
+vocabularies. A directory whose status cannot be made shows as unreadable with the reason.
+A directory named sealed or proposals is never entered."""
+reason = """
+The overview shows what the page of the current stage shows and nothing more; a second source
+for the reasons would drift from the commands that refuse."""
+evaluations = [
+    "test_a_gate_directory_shows_stage_next_step_and_the_reason_of_status",
+    "test_the_text_of_the_overview_is_the_text_of_the_status",
+    "test_a_gate_of_another_version_says_why",
+    "test_a_review_directory_that_cannot_be_read_is_shown_not_hidden",
+    "test_the_words_cover_every_step_of_the_status_vocabularies",
+    "test_nothing_below_sealed_or_proposals_is_entered",
+]
 decisions = ["browser-interface"]
 
 [[consumers]]

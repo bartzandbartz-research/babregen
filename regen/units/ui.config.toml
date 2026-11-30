@@ -105,3 +105,18 @@ note = ""
 ref = "tests/test_ui_pages.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_commit.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_status.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_steps.py"
+kind = "test"
+note = ""

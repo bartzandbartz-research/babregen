@@ -1,19 +1,225 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Durable evaluations of the unit babregen.ui.status (regen/units/ui.status.toml).
-
-The overview rows of the pilots: one row per module, and whether a unit record exists.
-"""
+"""The overview: the state of every unit of the pilots and of the review directories."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
+from conftest import UNIT_FILE, edit, git
+from gate_project import REPORT, UNIT, Flow, write_report
+from ui_client import Client, running
 
 from babregen import load_spec
-from babregen.ui import status
+from babregen.review import _engine, coding, gate, vocab
+from babregen.ui import config, status
 
 pytestmark = pytest.mark.regen
+
+
+def rows(spec, pilots=("samplepkg.core", "samplepkg.app"), reviews=()):
+    found = status.find_results(spec.root)
+    reviews = reviews or status.review_dirs(spec, found)
+    out = status.pilot_status(spec, pilots, reviews, found)
+    return {r.module: r for p in out for r in p.rows}
+
+
+def cells(row):
+    return dict(zip(status.COLUMNS, row.cells, strict=True))
+
+
+def test_a_unit_without_a_record_waits_for_new_unit(repo):
+    row = rows(load_spec(repo))["samplepkg.app.main"]
+    assert cells(row)["record"] == status.Cell("none", "result", "new-unit")
+    assert [c.text for c in row.cells[1:]] == ["waits"] * 6
+    assert (
+        row.next == "write the unit record of samplepkg.app.main" and not row.has_record
+    )
+
+
+def test_a_clean_unit_proposes_the_mutation_before_anything_else(repo):
+    row = rows(load_spec(repo))[UNIT]
+    c = cells(row)
+    assert (c["record"].text, c["check"].text, c["deletion"].text) == (
+        "ok",
+        "ok",
+        "regenerable",
+    )
+    assert c["mutation"].text == "not run" and c["run"].text == "not run"
+    assert row.next.startswith("run the mutation analysis: babregen mutate core.calc")
+    assert row.record == "regen/units/core.calc.toml" and not row.blocked
+    assert c["check"].step == "check" and c["deletion"].step == "deletion-test"
+
+
+def test_a_record_with_an_error_blocks_the_rest_with_its_reason(repo):
+    edit(repo, UNIT_FILE, 'evaluations = ["test_add"]', 'evaluations = ["test_nope"]')
+    row = rows(load_spec(repo))[UNIT]
+    c = cells(row)
+    assert c["check"].text == "1 errors" and c["check"].kind == "failed"
+    assert [x.text for x in row.cells[2:]] == ["waits"] * 5
+    assert re.fullmatch(
+        r"check finds 1 errors in regen/units/core\.calc\.toml\. The first is at line \d+: "
+        r"EVAL03 .*\. Fix it in VS Code, then run check\.",
+        row.blocked,
+    )
+    assert row.where[0] == "regen/units/core.calc.toml" and row.where[1]
+
+
+def test_an_undeclared_dependent_is_a_gap_that_blocks_with_its_reason(repo):
+    (repo / "scripts").mkdir()
+    (repo / "scripts" / "use_it.py").write_text("from samplepkg.core import calc\n")
+    row = rows(load_spec(repo))[UNIT]
+    assert cells(row)["check"].kind == "failed"
+    assert "DELETE01" in row.blocked and "scripts/use_it.py" in row.blocked
+    assert row.next == "fix the record" and row.where[0]
+
+
+def test_a_mutation_report_that_is_found_is_shown_with_its_survivors(tmp_path):
+    flow = Flow(tmp_path)
+    write_report(
+        flow.root, 3, "regen/runs/mutate/2026-01-01-core.calc-abcdef123456.toml"
+    )
+    row = rows(flow.spec)[UNIT]
+    assert (
+        cells(row)["mutation"].text.endswith(" of 4")
+        and cells(row)["mutation"].kind == "result"
+    )
+    assert "start the gate for the 3 survivors of core.calc" in row.next
+    assert "come with a later stage" in row.next
+    write_report(
+        flow.root, 0, "regen/runs/mutate/2026-01-02-core.calc-abcdef123456.toml"
+    )
+    assert cells(rows(flow.spec)[UNIT])["gate"] == status.Cell("none needed", "ok")
+
+
+def test_a_gate_directory_shows_stage_next_step_and_the_reason_of_status(tmp_path):
+    flow = Flow(tmp_path)
+    write_report(
+        flow.root, 3, "regen/runs/mutate/2026-01-01-core.calc-abcdef123456.toml"
+    )
+    flow.start()
+    spec = flow.spec
+    (review,) = status.review_dirs(spec)
+    truth = gate.status(spec, spec.root / review.path)
+    assert (review.kind, review.stage) == ("gate", "started") == ("gate", truth.stage)
+    assert (
+        review.next == status.GATE_NEXT["write-first"]
+        and review.blocked == truth.blocked
+    )
+    assert review.blocked == "The first agent has not written its proposal yet."
+    assert review.facts == (
+        "3 survivors",
+    )  # the number of drawn mutants waits for stage two
+    row = rows(spec, reviews=(review,))[UNIT]
+    assert cells(row)["gate"].text == "started"
+    assert row.next == f"gate: {review.next}" and row.blocked == review.blocked
+
+
+def test_the_text_of_the_overview_is_the_text_of_the_status(tmp_path):
+    flow = Flow(tmp_path)
+    flow.start()
+    flow.write_first()
+    spec = flow.spec
+    (review,) = status.review_dirs(spec)
+    assert review.stage == "first-written" and review.blocked == ""
+    assert review.next == status.GATE_NEXT["assign"]
+    for sealed in (flow.dir / "sealed").iterdir():
+        sealed.unlink()
+    assert status.review_dirs(spec)[0].stage == "started"
+
+
+def test_a_gate_of_another_version_says_why(tmp_path):
+    flow = Flow(tmp_path)
+    flow.start()
+    gate_toml = flow.dir / "gate.toml"
+    gate_toml.write_text(
+        gate_toml.read_text().replace(
+            re.search(r'babregen_version = "([^"]+)"', gate_toml.read_text()).group(1),
+            "0.0.1",
+        )
+    )
+    (review,) = status.review_dirs(flow.spec)
+    assert review.stage == "other-version"
+    assert review.blocked == gate.status(flow.spec, flow.root / review.path).blocked
+    assert "use babregen 0.0.1" in review.blocked
+
+
+def test_a_review_directory_that_cannot_be_read_is_shown_not_hidden(tmp_path):
+    flow = Flow(tmp_path)
+    flow.start()
+    (flow.dir / "gate.toml").write_text("format = 1\nsurprise = 1\n")
+    (review,) = status.review_dirs(flow.spec)
+    assert review.stage == "unreadable" and review.blocked
+
+
+def test_the_words_cover_every_step_of_the_status_vocabularies():
+    assert set(status.GATE_NEXT) == set(vocab.GATE_STEPS)
+    assert set(status.CODING_NEXT) == set(vocab.CODING_STEPS)
+    assert all(
+        text and text[0].islower()
+        for text in (*status.GATE_NEXT.values(), *status.CODING_NEXT.values())
+    )
+
+
+def test_nothing_below_sealed_or_proposals_is_entered(tmp_path):
+    flow = Flow(tmp_path)
+    flow.start()
+    for banned in ("sealed", "proposals"):
+        trap = flow.dir / banned / "deep"
+        trap.mkdir(parents=True, exist_ok=True)
+        (trap / "run.toml").write_text('unit = "calc"\n')
+        (trap / "gate.toml").write_text("format = 1\n")
+    found = status.find_results(flow.root)
+    assert found.runs == [] and found.gates == [
+        flow.dir.relative_to(flow.root).as_posix()
+    ]
+
+
+def test_a_run_and_a_coding_directory_are_found_by_their_manifests(repo):
+    (repo / "regen" / "runs" / "2026-01-01-calc-score-c").mkdir(parents=True)
+    (repo / "regen" / "runs" / "2026-01-01-calc-score-c" / "run.toml").write_text(
+        'unit = "core.calc"\nstatus = "completed"\naccepted = false\n'
+    )
+    (repo / "regen" / "runs" / "coding" / "d").mkdir(parents=True)
+    (repo / "regen" / "runs" / "coding" / "d" / "coding.toml").write_text(
+        "format = 1\n"
+    )
+    spec = load_spec(repo)
+    assert cells(rows(spec)[UNIT])["run"] == status.Cell("rejected", "result")
+    assert status.find_results(repo).codings == ["regen/runs/coding/d"]
+    (review,) = status.review_dirs(
+        spec
+    )  # a coding.toml that fails its format shows as unreadable
+    assert (review.kind, review.stage) == ("coding", "unreadable")
+    assert coding and _engine
+
+
+def test_the_overview_page_shows_the_table_the_reasons_and_the_review_directories(
+    tmp_path,
+):
+    flow = Flow(tmp_path)
+    config.write_ui(flow.root, config.UiConfig(("samplepkg.core", "samplepkg.app")))
+    write_report(
+        flow.root, 3, "regen/runs/mutate/2026-01-01-core.calc-abcdef123456.toml"
+    )
+    flow.start()
+    with running(flow.root) as srv:
+        browser = Client(srv)
+        browser.login()
+        page = browser.get("/overview").body
+    for column in status.COLUMNS:
+        assert f"<th>{column}</th>" in page
+    assert (
+        "next: gate: waiting for the operator: the first agent writes its proposal"
+        in page
+    )
+    assert "blocked: The first agent has not written its proposal yet." in page
+    assert "<h2>Review directories</h2>" in page and "regen/runs/gate" in page
+    assert "3 survivors" in page and "sealed" not in page.replace("sealed/", "")
+    assert "come with a later stage" in page
+    assert REPORT and git
 
 
 def test_the_status_rows_say_whether_a_record_exists(repo):

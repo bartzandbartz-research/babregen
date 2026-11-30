@@ -18,7 +18,7 @@ import pytest
 from conftest import git
 from gate_project import DIR, REPORT, Flow, sha
 
-import babregen._git as _git
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen import __version__
 from babregen.review import _engine, dump, formats, gate, load
 

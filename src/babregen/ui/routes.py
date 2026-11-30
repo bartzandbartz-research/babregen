@@ -19,10 +19,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import quote
 
-import babregen._git as _git
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
-from babregen.ui import config, html, status
+from babregen.ui import commit, config, html, status, steps
 from babregen.ui.jobs import JOB_ID, Busy, Job, JobStore, Outcome
 from babregen.ui.project import Loaded, Project, load, packages
 
@@ -33,12 +35,7 @@ HTML = "text/html; charset=utf-8"
 
 @dataclass
 class App:
-    """What the pages need: the project and its jobs.
-
-    Attributes:
-        project (Project): The project of this server.
-        store (JobStore): Its jobs.
-    """
+    """What the pages need: the project and its jobs."""
 
     project: Project
     store: JobStore
@@ -46,17 +43,7 @@ class App:
 
 @dataclass
 class Request:
-    """One request that passed the checks of the server.
-
-    Attributes:
-        method (str): ``GET`` or ``POST``.
-        path (str): The path as sent, without the query.
-        query (dict[str, list[str]]): The parsed query.
-        form (dict[str, list[str]]): The parsed form of a POST, without the token.
-        token (str): The token of this session, for the forms of a page.
-        app (App): The project and its jobs.
-        groups (tuple[str, ...]): The parts of the path that the pattern captured.
-    """
+    """One request that passed the checks of the server."""
 
     method: str
     path: str
@@ -73,14 +60,7 @@ class Request:
 
 @dataclass
 class Response:
-    """What a page function returns.
-
-    Attributes:
-        status (int): The HTTP status.
-        body (bytes): The content.
-        content_type (str): The media type.
-        location (str): For a redirect, the address to go to.
-    """
+    """What a page function returns."""
 
     status: int = 200
     body: bytes = b""
@@ -149,7 +129,6 @@ def _state_badge(state: str) -> html.Html:
 
 
 def _unreadable(request: Request, loaded: Loaded) -> str:
-    """The body for a project whose records do not load."""
     root = request.app.project.root
     if loaded.missing:
         hint = (
@@ -251,29 +230,65 @@ def post_pilots(request: Request) -> Response:
             request, 400, "Pilots", "These are not package directories of the list."
         )
     ordered = tuple(name for name in sorted(listed) if name in posted)
-    try:
-        job = app.store.run(
-            "pilots",
-            "Choose the pilots",
-            {"pilots": list(ordered)},
-            _pilots_job(app, ordered),
-        )
-    except Busy as exc:
-        return _problem(request, 409, "Busy", str(exc))
-    return redirect(f"/jobs/{job.id}")
+    return _start(
+        request,
+        "pilots",
+        "Choose the pilots",
+        {"pilots": list(ordered)},
+        _pilots_job(app, ordered),
+    )
 
 
 # --- overview --------------------------------------------------------------------
 
 
 def _not_committed(app: App) -> int:
-    """How many files that jobs wrote are not committed as they are."""
     written = {name for job in app.store.all() for name in job.files}
     return sum(1 for name in written if _git.state(app.project.root, name) != "clean")
 
 
+def _cell(unit: str, cell: status.Cell) -> html.Html:
+    if not cell.step:
+        return html.badge(cell.text, cell.kind)
+    key = "module" if cell.step == "new-unit" else "unit"
+    query = "" if cell.step == "check" else f"?{key}={quote(unit)}"
+    return html.link(
+        f"/step/{cell.step}{query}", cell.text, new_tab=True, kind=cell.kind
+    )
+
+
+def _unit_rows(root: Path, row: status.UnitRow) -> list[list[object]]:
+    first = (
+        html.editor_link(root / row.record, text=row.module)
+        if row.record
+        else row.module
+    )
+    cells: list[object] = [first, *(_cell(row.module, c) for c in row.cells)]
+    out: list[list[object]] = [cells]
+    if row.next:
+        why = html.esc(row.blocked)
+        if row.where[0]:
+            why = f"{why} {html.editor_link(root / row.where[0], row.where[1], 'open')}"
+        text = f"next: {html.esc(row.next)}" + (
+            f"<br>blocked: {why}" if row.blocked else ""
+        )
+        out.append([html.Html(""), html.Html(text)] + [""] * 6)
+    return out
+
+
+def _review_rows(reviews: tuple[status.ReviewDir, ...]) -> html.Html:
+    rows: list[list[object]] = []
+    for r in reviews:
+        text = html.esc(r.next) + (
+            f"<br>blocked: {html.esc(r.blocked)}" if r.blocked else ""
+        )
+        facts = ", ".join(r.facts)
+        rows.append([r.path, r.kind, html.badge(r.stage), html.Html(text), facts])
+    return html.table(["directory", "kind", "stage", "next", "facts"], rows)
+
+
 def overview_page(request: Request) -> Response:
-    """``GET /overview``: the pilots with their modules and records."""
+    """``GET /overview``: the state of every unit of the pilots and the review directories."""
     app = request.app
     loaded = load(app.project.root)
     chosen = config.load_ui(app.project.root)
@@ -288,34 +303,42 @@ def overview_page(request: Request) -> Response:
             f"{html.link('/', 'Choose the package directories')} first.</p>"
         )
         return _render(request, "Overview", body, counters=counters)
+    found = status.find_results(app.project.root)
+    reviews = status.review_dirs(loaded.spec, found)
     sections = []
-    for pilot in status.pilot_status(loaded.spec, chosen.pilots):
+    heads = ["unit", *status.COLUMNS]
+    for pilot in status.pilot_status(loaded.spec, chosen.pilots, reviews, found):
+        title = f"<h2>Pilot {html.esc(pilot.package)}</h2>"
         if pilot.problem:
-            sections.append(
-                f"<h2>Pilot {html.esc(pilot.package)}</h2>"
-                f'<p class="error">{html.esc(pilot.problem)}</p>'
-            )
+            sections.append(f'{title}<p class="error">{html.esc(pilot.problem)}</p>')
             continue
-        rows = []
-        for row in pilot.rows:
-            if row.has_record:
-                record = html.editor_link(
-                    app.project.root / row.record, text="ok: " + row.record
-                )
-            else:
-                record = html.Html(html.badge("none", "result"))
-            rows.append([row.module, record])
+        rows = [r for row in pilot.rows for r in _unit_rows(app.project.root, row)]
         sections.append(
-            f"<h2>Pilot {html.esc(pilot.package)}</h2>"
-            f'<p class="note">{html.esc(pilot.path)}</p>'
-            + html.table(["unit", "record"], rows)
+            f'{title}<p class="note">{html.esc(pilot.path)}</p>'
+            + html.table(heads, rows)
         )
-    note = (
-        '<p class="note">The state of each unit after the record (the check, the deletion '
-        "test, the mutation report, the gate, the run and the coding) and the step to "
-        "take next come with the step pages.</p>"
+    tools = " ".join(
+        html.link(f"/step/{name}", name, new_tab=True)
+        for name in (
+            "check",
+            "compact",
+            "measures",
+            "new-decision",
+            "schema",
+            "explain",
+            "example",
+        )
     )
-    return _render(request, "Overview", "".join(sections) + note, counters=counters)
+    sections.append(f"<h2>Steps without a unit</h2><p>{tools}</p>")
+    sections.append("<h2>Review directories</h2>")
+    if reviews:
+        sections.append(
+            _review_rows(reviews)
+            + '<p class="note">The pages of the gate and the coding come with a later stage.</p>'
+        )
+    else:
+        sections.append("<p>There is none below regen/runs/.</p>")
+    return _render(request, "Overview", "".join(sections), counters=counters)
 
 
 # --- jobs ------------------------------------------------------------------------
@@ -345,9 +368,72 @@ def jobs_page(request: Request) -> Response:
     return _render(request, "Jobs", body)
 
 
-def job_page(request: Request) -> Response:
-    """``GET /jobs/<id>``: the progress or the result of one job."""
+def _result_cell(value: object, root: Path) -> object:
+    if isinstance(value, dict) and "path" in value:
+        return html.editor_link(
+            root / str(value["path"]), value.get("line"), str(value["path"])
+        )
+    return value
+
+
+def _commit_section(request: Request, job: Job) -> str:
     app = request.app
+    root = app.project.root
+    if job.kind == "commit" and job.exit_class == "ok":
+        return _push_section(request, job)
+    if not job.files or commit.message_for(job) is None:
+        return ""
+    if all(_git.state(root, f) == "clean" for f in job.files):
+        return "<h2>Commit</h2><p>The files are committed as they are.</p>"
+    try:
+        plan = commit.plan_commit(root, job)
+    except ConfigurationError as exc:
+        return f'<h2>Commit</h2><p class="error">{html.esc(exc)}</p>'
+    rows = [[f, h[:16] + "..."] for f, h in plan.files]
+    upstream = (
+        f"{plan.branch} -> {plan.upstream}"
+        if plan.upstream
+        else f"{plan.branch} (no upstream: nothing is pushed)"
+    )
+    facts = [("branch", upstream), ("message", plan.message)]
+    dl = "".join(f"<dt>{html.esc(k)}</dt><dd>{html.esc(v)}</dd>" for k, v in facts)
+    body = html.Html(f'<input type="hidden" name="digest" value="{plan.digest}">')
+    button = html.form(f"/commit/{job.id}", request.token, body, "Commit")
+    return (
+        "<h2>Commit</h2>"
+        + html.table(["file", "sha256"], rows)
+        + f'<dl class="facts">{dl}</dl><p class="note">Other staged changes stay staged. '
+        f"The commit is verified afterwards; nothing is pushed by this button.</p>{button}"
+    )
+
+
+def _push_section(request: Request, job: Job) -> str:
+    try:
+        plan = commit.plan_push(request.app.project.root)
+    except ConfigurationError as exc:
+        return f"<h2>Push</h2><p>{html.esc(exc)}</p>"
+    if plan.count == 0:
+        return f"<h2>Push</h2><p>{html.esc(plan.upstream)} holds every commit.</p>"
+    listed = "".join(f"<li>{html.esc(c)}</li>" for c in plan.commits)
+    more = (
+        f" and {plan.count - len(plan.commits)} more"
+        if plan.count > len(plan.commits)
+        else ""
+    )
+    body = html.Html(f'<input type="hidden" name="head" value="{plan.head}">')
+    return (
+        f"<h2>Push</h2><p>The push sends every commit that {html.esc(plan.upstream)} lacks, "
+        f"not only this one:</p><ul>{listed}</ul><p>{more}</p>"
+        + html.form(f"/push/{job.id}", request.token, body, "Push")
+        + '<p class="note">The push is never forced. After a refusal nothing is pulled, '
+        "rebased or merged.</p>"
+    )
+
+
+def job_page(request: Request) -> Response:
+    """``GET /jobs/<id>``: the progress or the result of one job, and its commit button."""
+    app = request.app
+    root = app.project.root
     job = app.store.get(request.groups[0])
     if job is None:
         return _problem(request, 404, "Not found", "There is no such job.")
@@ -363,45 +449,62 @@ def job_page(request: Request) -> Response:
         + "".join(f"<dt>{html.esc(k)}</dt><dd>{html.cell(v)}</dd>" for k, v in facts)
         + "</dl>"
     ]
-    if job.inputs:
-        parts.append("<h2>Inputs</h2>")
+    shown = [
+        (k, ", ".join(v) if isinstance(v, list) else str(v))
+        for k, v in job.inputs.items()
+    ]
+    if shown:
         parts.append(
-            html.table(
-                ["name", "value"],
-                [
-                    [k, ", ".join(v) if isinstance(v, list) else str(v)]
-                    for k, v in job.inputs.items()
-                ],
-            )
+            "<h2>Inputs</h2>"
+            + html.table(["name", "value"], [[k, v[:200]] for k, v in shown])
         )
     result = app.store.result(job.id) if not job.running else None
     if result:
         if result.get("message"):
             parts.append(f"<p>{html.esc(result['message'])}</p>")
-        for shown in result.get("tables", []):
-            parts.append(f"<h2>{html.esc(shown.get('title', ''))}</h2>")
-            parts.append(html.table(shown.get("headers", []), shown.get("rows", [])))
+        for table in result.get("tables", []):
+            rows = [
+                [_result_cell(c, root) for c in row] for row in table.get("rows", [])
+            ]
+            parts.append(f"<h2>{html.esc(table.get('title', ''))}</h2>")
+            parts.append(html.table(table.get("headers", []), rows))
+        for block in result.get("texts", []):
+            parts.append(f"<h2>{html.esc(block.get('title', ''))}</h2>")
+            parts.append(f'<pre class="log">{html.esc(block.get("text", ""))}</pre>')
+        follow = result.get("form") or {}
+        name = str(follow.get("action", "")).removeprefix("/step/")
+        if name in steps.STEPS and follow.get("action", "").startswith("/step/"):
+            hidden = "".join(
+                f'<input type="hidden" name="{html.esc(k)}" value="{html.esc(x)}">'
+                for k, v in follow.get("fields", {}).items()
+                for x in (v if isinstance(v, list) else [str(v)])
+                if v is not False
+            )
+            parts.append(
+                html.form(
+                    follow["action"],
+                    request.token,
+                    hidden,
+                    str(follow.get("button", "Go")),
+                )
+            )
     if job.files:
         rows = [
-            [
-                html.editor_link(app.project.root / name, text=name),
-                _state_badge(_git.state(app.project.root, name)),
-            ]
-            for name in job.files
+            [html.editor_link(root / n, text=n), _state_badge(_git.state(root, n))]
+            for n in job.files
         ]
         parts.append("<h2>Files written</h2>" + html.table(["file", "git"], rows))
+    if not job.running:
+        parts.append(_commit_section(request, job))
     if result and result.get("next"):
         links = "".join(
-            f"<li>{html.link(str(item.get('href', '')), item.get('text', ''))}</li>"
-            for item in result["next"]
-            if isinstance(item, dict)
+            f"<li>{html.link(str(i.get('href', '')), i.get('text', ''))}</li>"
+            for i in result["next"]
+            if isinstance(i, dict)
         )
         parts.append(f"<h2>Next</h2><ul>{links}</ul>")
     return _render(
-        request,
-        f"Job {job.id}",
-        "".join(parts),
-        refresh=3 if job.running else 0,
+        request, f"Job {job.id}", "".join(parts), refresh=3 if job.running else 0
     )
 
 
@@ -488,6 +591,99 @@ def post_settings(request: Request) -> Response:
     return redirect(f"/jobs/{job.id}")
 
 
+# --- steps, commit and push -----------------------------------------------------
+
+
+def _start(
+    request: Request, kind: str, title: str, inputs: dict, work: Callable[[], Outcome]
+) -> Response:
+    try:
+        job = request.app.store.run(kind, title, inputs, work)
+    except Busy as exc:
+        return _problem(request, 409, "Busy", str(exc))
+    return redirect(f"/jobs/{job.id}")
+
+
+def _step(request: Request) -> tuple[steps.Step, steps.Context] | Response:
+    step = steps.STEPS.get(request.groups[0])
+    if step is None:
+        return _problem(request, 404, "Not found", "There is no such step.")
+    root = request.app.project.root
+    spec = load(root).spec
+    if spec is None:
+        return _problem(
+            request, 400, step.title, "The records do not load; see the start page."
+        )
+    return step, steps.Context(root, spec, config.load_ui(root).pilots)
+
+
+def step_page(request: Request) -> Response:
+    """``GET /step/<name>``: the form of a step; a query may preselect a listed unit."""
+    found = _step(request)
+    if isinstance(found, Response):
+        return found
+    step, context = found
+    chosen = {k: v[0] for k, v in request.query.items() if v}
+    return _render(
+        request,
+        step.title,
+        steps.form_html(step, context, request.token, chosen),
+    )
+
+
+def post_step(request: Request) -> Response:
+    """``POST /step/<name>``: run the step as a job, or show the preview of a writer."""
+    found = _step(request)
+    if isinstance(found, Response):
+        return found
+    step, context = found
+    phase = request.one("phase") if step.writes else "run"
+    if phase not in ("run", "preview", "write"):
+        return _problem(request, 400, step.title, "Unknown phase.")
+    form = dict(request.form)
+    try:
+        values = steps.read_values(step, context, form)
+    except ValueError as exc:
+        return _problem(request, 400, step.title, str(exc))
+    inputs = {
+        **{k: v for k, v in values.items() if v not in ("", False)},
+        "phase": phase,
+    }
+    return _start(
+        request, step.name, step.title, inputs, lambda: step.run(context, values, phase)
+    )
+
+
+def post_commit(request: Request) -> Response:
+    """``POST /commit/<job-id>``: commit the files of the job; a job of its own."""
+    app, root = request.app, request.app.project.root
+    job = app.store.get(request.groups[0])
+    if job is None or commit.message_for(job) is None:
+        return _problem(
+            request, 404, "Not found", "There is nothing to commit for this job."
+        )
+    digest = request.one("digest")
+    return _start(
+        request, "commit", f"Commit the files of {job.id}", {"job": job.id},
+        lambda: commit.run_commit(root, job, digest),
+    )  # fmt: skip
+
+
+def post_push(request: Request) -> Response:
+    """``POST /push/<job-id>``: push the branch to its upstream; a job of its own."""
+    app, root = request.app, request.app.project.root
+    job = app.store.get(request.groups[0])
+    if job is None or job.kind != "commit" or job.exit_class != "ok":
+        return _problem(
+            request, 404, "Not found", "There is no commit job with this id."
+        )
+    head = request.one("head")
+    return _start(
+        request, "push", f"Push after {job.id}", {"job": job.id},
+        lambda: commit.run_push(root, head),
+    )  # fmt: skip
+
+
 # --- static ----------------------------------------------------------------------
 
 
@@ -514,6 +710,10 @@ ROUTES: tuple[Route, ...] = (
     _route("GET", rf"/jobs/({JOB_ID.pattern})", job_page),
     _route("GET", r"/settings", settings_page),
     _route("POST", r"/settings", post_settings),
+    _route("GET", r"/step/([a-z-]+)", step_page),
+    _route("POST", r"/step/([a-z-]+)", post_step),
+    _route("POST", rf"/commit/({JOB_ID.pattern})", post_commit),
+    _route("POST", rf"/push/({JOB_ID.pattern})", post_push),
     _route("GET", r"/static/style\.css", style_sheet),
     _route("GET", r"/static/ui\.js", script),
 )
@@ -521,17 +721,7 @@ ROUTES: tuple[Route, ...] = (
 
 
 def resolve(method: str, path: str) -> tuple[Route, tuple[str, ...]] | list[str] | None:
-    """Find the route for a request.
-
-    Args:
-        method: The HTTP method.
-        path: The path as sent, without the query. It is matched as it is, never
-            decoded and never joined to a directory.
-
-    Returns:
-        The route and the captured groups; a list of the methods that this path allows
-        if it exists for another method; ``None`` if no route has this path.
-    """
+    """Find the route for a request."""
     allowed = []
     for route in ROUTES:
         match = route.pattern.fullmatch(path)

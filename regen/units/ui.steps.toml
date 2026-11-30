@@ -1,0 +1,104 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The step pages of the interface: one entry per command with its form, whose fields are chosen
+from lists that the server made, and what it runs. A step that only reads shows its result as
+tables; the four writers show a preview first and write only on a second request with the
+same fields."""
+pace = "medium"
+public = ["STEPS", "Context", "Field", "Step", "form_html", "read_values"]
+depends_on = [
+    "babregen.checks.Finding",
+    "babregen.checks.exit_code",
+    "babregen.checks.run_checks",
+    "babregen.checks.summary_line",
+    "babregen.compact.compaction_report",
+    "babregen.compact.compaction_summary",
+    "babregen.context.build_context",
+    "babregen.measures.measures_table",
+    "babregen.reports.deletion_test",
+    "babregen.spec.CONSUMER_KINDS",
+    "babregen.spec.DECISION_STATUSES",
+    "babregen.spec.PACES",
+    "babregen.spec.RegenSpec",
+    "babregen.ui",
+    "babregen.ui.jobs.Outcome",
+    "babregen.ui.project.pilot_modules",
+    "babregen.write.add_consumer",
+    "babregen.write.add_intent",
+    "babregen.write.new_decision",
+    "babregen.write.scaffold_unit",
+    "babregen.write.write_unit",
+]
+evaluations = ["tests/test_regen_eval_ui_steps.py"]
+unit_tests = []
+
+[[intent]]
+id = "UISTP-1"
+scope = "read_values, form_html, STEPS"
+invariant = """
+Every step has a form. A value is accepted only if it is one of the listed options (units,
+modules of the pilots, decisions, kinds, check IDs), a required text is not empty, and a text
+is short and free of control characters; anything else is refused before a job is made. A
+unit that the overview links is preselected only if it is listed."""
+reason = """
+No request carries a free path or a free argument. The lists are made by the server."""
+evaluations = [
+    "test_every_step_has_a_form_with_a_token_and_a_button",
+    "test_deletion_test_runs_for_a_listed_unit_only",
+    "test_a_preselected_unit_must_be_listed",
+    "test_an_unknown_step_and_a_step_without_records",
+    "test_the_overview_opens_a_step_in_a_new_tab",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UISTP-2"
+scope = "the steps that read"
+invariant = """
+check, deletion-test, context, compact and measures run as a job
+and show tables or text built from the values that the functions below the commands return.
+An exit code 1 of the command is the exit class result, not a failure. A file that a step
+writes is new: an existing file is never touched."""
+reason = """
+A result is a table with editor links, not captured terminal text, and a finding is a result
+of the tool and not a failure of the job."""
+evaluations = [
+    "test_check_shows_a_table_of_findings_with_editor_links",
+    "test_check_without_findings_is_ok",
+    "test_context_is_shown_and_saved_on_request",
+    "test_compact_and_measures_show_tables",
+    "test_the_steps_that_are_not_built_are_unknown",
+    "test_a_step_run_is_a_job_with_its_inputs",
+    "test_a_second_action_at_the_same_time_answers_409",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UISTP-3"
+scope = "new-unit, add-intent, add-consumer, new-decision"
+invariant = """
+The first request shows what would be written and writes nothing; the follow-up form holds the
+same fields and writes. The interface does what the writer does: it creates a record or
+appends to a unit record, validates names with the same functions, edits no source file and
+no other record, and reports a refusal of the writer as a failed job."""
+reason = """
+The person sees the text before it exists, and the interface stays a front of the commands."""
+evaluations = [
+    "test_new_unit_previews_then_writes",
+    "test_add_intent_and_add_consumer_append_to_the_record",
+    "test_new_decision_previews_then_writes",
+    "test_a_writer_does_not_touch_the_source_or_other_records",
+]
+decisions = ["browser-interface"]
+
+[[consumers]]
+ref = "src/babregen/ui/routes.py"
+kind = "code"
+note = "the step routes"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_steps.py"
+kind = "test"
+note = ""

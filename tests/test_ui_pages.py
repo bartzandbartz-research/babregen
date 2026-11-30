@@ -110,8 +110,10 @@ def test_the_overview_lists_the_pilots_with_their_modules(client, git_repo):
     job_of(client.post("/pilots", {"pilot": ["samplepkg.core", "samplepkg.app"]}))
     page = client.get("/overview").body
     assert "Pilot samplepkg.core" in page and "Pilot samplepkg.app" in page
-    assert "samplepkg.core.calc" in page and "ok: regen/units/core.calc.toml" in page
-    assert "samplepkg.app.main" in page and "none" in page
+    assert "samplepkg.core.calc" in page and "regen/units/core.calc.toml" in page
+    assert "samplepkg.app.main" in page and ">none<" in page
+    assert "/step/new-unit?module=samplepkg.app.main" in page
+    assert 'target="_blank" rel="noopener"' in page
     assert "vscode://file" in page and "units/core.calc.toml" in page
     assert "not committed: 1" in page  # regen/ui.toml was written and is not committed
     git(git_repo, "add", "regen/ui.toml")

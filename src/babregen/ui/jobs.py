@@ -4,17 +4,12 @@
 """The job store: every action of the interface is a job with an address.
 
 A job has an id and a directory ``<git-dir>/babregen-ui/<key>/jobs/<id>/`` below the git
-directory, so that no job is ever tracked or makes the tree dirty. ``job.toml`` records
-what was asked (the kind and the inputs), when it started and ended, how it ended (the exit
-class) and the files it wrote; ``result.json`` holds what the result page shows. A tab
-keeps the address ``/jobs/<id>``, which survives a restart of the server: a job without an
-end is shown as interrupted when the store opens.
-
-`JobStore.run` runs a function in the thread of the request under the project lock. A
-second changing action at the same time is refused (`Busy`) with the title of the one that
-runs; reading pages take no lock. A job that runs as a subprocess, or a commit that works
-from the list of `Job.files`, adds a way to run and finish a job; the record, the lock and
-the pages stay as they are.
+directory, so that no job is tracked or makes the tree dirty: ``job.toml`` (kind, inputs,
+start, end, exit class, the files written) and ``result.json`` (what the result page shows).
+A job without an end is interrupted when the store opens. `JobStore.run` runs a function in
+the thread of the request under the project lock; a second changing action is refused
+(`Busy`). A subprocess job adds a way to run and finish a job; the record, the lock and the
+pages stay as they are.
 """
 
 from __future__ import annotations
@@ -26,7 +21,7 @@ import threading
 import tomllib
 import traceback
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -69,20 +64,7 @@ class Busy(Exception):
 
 @dataclass(frozen=True)
 class Job:
-    """The record of one action.
-
-    Attributes:
-        id (str): The id, see `JOB_ID`.
-        kind (str): What was asked, for example ``pilots`` or ``settings``.
-        title (str): One line for the lists.
-        inputs (Mapping[str, str | int | bool | list[str]]): The values that were asked.
-        started (str): The start time.
-        ended (str): The end time; ``""`` while the job runs.
-        exit_class (str): One of `EXIT_CLASSES`.
-        files (tuple[str, ...]): The files the job wrote, as POSIX paths below the
-            project root. A commit button works from this list.
-        summary (str): One line on how it ended.
-    """
+    """The record of one action."""
 
     id: str
     kind: str
@@ -96,22 +78,12 @@ class Job:
 
     @property
     def running(self) -> bool:
-        """Whether the job has no end yet."""
         return not self.ended
 
 
 @dataclass(frozen=True)
 class Outcome:
-    """What a job function returns: how it ended and what the result page shows.
-
-    Attributes:
-        exit_class (str): ``ok``, ``result`` or ``failed``.
-        summary (str): One line, shown in the list of jobs.
-        message (str): A short paragraph on the result page.
-        tables (tuple[dict, ...]): Tables to show, each ``{"title", "headers", "rows"}``.
-        files (tuple[str, ...]): The files written, as POSIX paths below the project root.
-        next (tuple[dict, ...]): Links to the next steps, each ``{"text", "href"}``.
-    """
+    """What a job function returns: how it ended and what the result page shows."""
 
     exit_class: str = "ok"
     summary: str = ""
@@ -119,6 +91,8 @@ class Outcome:
     tables: tuple[dict[str, Any], ...] = ()
     files: tuple[str, ...] = ()
     next: tuple[dict[str, str], ...] = ()
+    texts: tuple[dict[str, str], ...] = ()
+    form: dict[str, Any] = field(default_factory=dict)
 
     def document(self) -> dict[str, Any]:
         """The content of ``result.json``."""
@@ -126,6 +100,8 @@ class Outcome:
             "message": self.message,
             "tables": list(self.tables),
             "next": list(self.next),
+            "texts": list(self.texts),
+            "form": self.form,
         }
 
 
@@ -194,9 +170,6 @@ class JobStore:
     """The jobs of one project, below its state directory.
 
     Opening the store marks every job without an end as interrupted.
-
-    Args:
-        state_dir: The state directory of the project; the jobs live in ``jobs/`` there.
     """
 
     def __init__(self, state_dir: Path) -> None:

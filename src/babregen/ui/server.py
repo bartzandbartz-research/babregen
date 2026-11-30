@@ -3,25 +3,14 @@
 
 """The server: ``http.server`` on ``127.0.0.1``, and the rules that protect it.
 
-The server can change files, so every request passes the same gate before a page function
-runs, in this order:
-
-1. The ``Host`` header is exactly ``127.0.0.1:<port>``. A foreign page that points a name
-   at this machine sends another host and is refused.
-2. ``GET /launch?token=…`` is the only request without a session. The launch token is
-   valid once; using it sets the session cookie (``HttpOnly``, ``SameSite=Strict``, named
-   with the port) and goes to ``/``.
-3. Every other request, also a GET, needs a valid session cookie.
-4. A POST needs the own ``Origin``, a form body of at most 64 KiB and the token of its
-   session in the field ``token``. No header allows another origin.
-5. The route table decides (`babregen.ui.routes`). A path is matched as sent and never
-   mapped to a file, so ``..`` and encoded variants are unknown paths.
-
-Every response, errors included, carries a content security policy that allows only the
-own style sheet and script, no framing, no base address and forms to the own origin, plus
-``X-Content-Type-Options: nosniff`` and ``Cache-Control: no-store``. A connection that is
-silent for 10 seconds is closed. The server never prints a request, because the launch
-address holds the token.
+Every request passes the same gate before a page function runs: the ``Host`` header is
+exactly ``127.0.0.1:<port>``; only ``GET /launch?token=...`` needs no session, and the launch
+token is valid once and sets the session cookie (``HttpOnly``, ``SameSite=Strict``, named
+with the port); every other request needs that cookie; a POST also needs the own ``Origin``,
+a form body of at most 64 KiB and the token of its session. The route table decides, and a
+path is never mapped to a file. Every response carries a content security policy,
+``nosniff`` and ``no-store``; a silent connection is closed after 10 seconds; nothing is
+printed, because the launch address holds the token.
 """
 
 from __future__ import annotations
@@ -67,14 +56,7 @@ _PRINTABLE = frozenset(range(0x21, 0x7F))
 
 
 class UiServer(ThreadingHTTPServer):
-    """The server of one project.
-
-    Attributes:
-        app (routes.App): The project and its jobs.
-        launch_token (str | None): The token of the launch address; ``None`` once used.
-        sessions (set[str]): The valid session cookies.
-        on_launch (Callable | None): Called once when the launch token was used.
-    """
+    """The server of one project."""
 
     daemon_threads = True
     allow_reuse_address = False  # a port that is taken is an error, not a shared port
@@ -97,27 +79,22 @@ class UiServer(ThreadingHTTPServer):
 
     @property
     def port(self) -> int:
-        """The port that the server listens on."""
         return self.server_address[1]
 
     @property
     def host(self) -> str:
-        """The only ``Host`` the server accepts."""
         return f"127.0.0.1:{self.port}"
 
     @property
     def origin(self) -> str:
-        """The own origin, the only ``Origin`` a POST may carry."""
         return f"http://{self.host}"
 
     @property
     def cookie_name(self) -> str:
-        """The name of the session cookie; it holds the port."""
         return f"babregen-ui-{self.port}"
 
     @property
     def launch_url(self) -> str | None:
-        """The address with the launch token; ``None`` once the token was used."""
         if self.launch_token is None:
             return None
         return f"{self.origin}/launch?token={self.launch_token}"
@@ -164,7 +141,6 @@ class _Handler(BaseHTTPRequestHandler):
 
     @property
     def ui(self) -> UiServer:
-        """The server that made this handler."""
         return cast(UiServer, self.server)
 
     def log_message(self, format: str, *args: object) -> None:
@@ -231,7 +207,6 @@ class _Handler(BaseHTTPRequestHandler):
             pass
 
     def _body(self) -> dict[str, list[str]] | None:
-        """The form of a POST, or ``None`` after the refusal was sent."""
         if "Transfer-Encoding" in self.headers:
             self._fail(411, "A request body needs a Content-Length.")
             return None

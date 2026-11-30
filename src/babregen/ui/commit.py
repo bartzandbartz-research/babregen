@@ -1,0 +1,371 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The commit and the push of the files that a job wrote (ADR 0002, section 6).
+
+A commit happens only when the person presses the button of a job page, for the files that
+the job recorded, with the message that the page showed. The request carries only the digest
+of the file hashes that the page showed. ``git --literal-pathspecs add -- PATH`` and ``git
+commit --only -m MESSAGE -- PATH``: never all changes, never a forced add, never an amended
+commit, never skipped hooks; other staged changes stay staged. The commit is verified
+afterwards (one new commit, exactly the paths, the hashed content, the message, the files
+unchanged on disk), because hooks can change all of them. One commit holds at most one file
+of an evidence chain. A detached head, a merge or rebase in progress and a missing identity
+refuse. Git is never asked on a terminal, date variables are removed, commit stops after 60
+seconds and push after 120. Push sends the branch to its own upstream, never forced, with
+every commit that the upstream lacks, which the page lists first; after a refusal nothing is
+pulled, rebased or merged. The page shows the hash of a file, never its content.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import os
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+from babregen._tools import ConfigurationError, require_executable
+from babregen.ui.jobs import Job, Outcome
+
+__all__ = [
+    "CHAINS",
+    "COMMIT_TIMEOUT",
+    "PUSH_TIMEOUT",
+    "Plan",
+    "PushPlan",
+    "chain_conflict",
+    "message_for",
+    "plan_commit",
+    "plan_push",
+    "run_commit",
+    "run_push",
+]
+
+COMMIT_TIMEOUT = 60
+"""Seconds that ``git add`` and ``git commit`` may take, hooks included."""
+
+PUSH_TIMEOUT = 120
+"""Seconds that ``git push`` may take."""
+
+CHAINS = (("seal.toml", "rating-*.toml"), ("answers-own.toml", "answers-final.toml"))
+"""Groups of evidence files of which one commit may hold only one: the checks reject two
+of them in one commit."""
+
+_UNSET = ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE")
+_MOVING = (
+    "MERGE_HEAD",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "rebase-merge",
+    "rebase-apply",
+)
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What a commit button would do."""
+
+    files: tuple[tuple[str, str], ...]
+    message: str
+    branch: str
+    upstream: str | None
+    digest: str
+
+
+@dataclass(frozen=True)
+class PushPlan:
+    """What a push button would send."""
+
+    branch: str
+    upstream: str
+    remote: str
+    ref: str
+    head: str
+    commits: tuple[str, ...]
+    count: int
+
+
+def _env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k not in _UNSET}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
+    env["GCM_INTERACTIVE"] = "never"
+    return env
+
+
+def _git(root: Path, *args: str, timeout: int | None = None, literal: bool = False):
+    require_executable("git", "the interface commits with git")
+    timeout = timeout or COMMIT_TIMEOUT
+    command = ["git", *(["--literal-pathspecs"] if literal else []), *args]
+    try:
+        return subprocess.run(
+            command, cwd=root, env=_env(), stdin=subprocess.DEVNULL, capture_output=True,
+            text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
+        )  # fmt: skip
+    except subprocess.TimeoutExpired as exc:
+        raise ConfigurationError(
+            f"git {args[0]} stopped after {timeout} seconds; nothing was retried"
+        ) from exc
+
+
+def _text(root: Path, *args: str) -> str | None:
+    done = _git(root, *args)
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def _shown(done) -> str:
+    return (done.stdout + done.stderr).strip()[-4000:]
+
+
+def blob_id(data: bytes) -> str:
+    """The id git gives a file with these bytes."""
+    return hashlib.sha1(
+        b"blob %d\0" % len(data) + data, usedforsecurity=False
+    ).hexdigest()
+
+
+def _one_line(text: object) -> str:
+    return re.sub(r"\s+", " ", str(text)).strip()[:80]
+
+
+def message_for(job: Job) -> str | None:
+    """The fixed message of the commit for a kind of job; ``None`` if it has none."""
+    i = job.inputs
+    kinds = {
+        "pilots": lambda: "chore(regen): choose the pilots of the interface",
+        "new-unit": lambda: f"feat(regen): add the unit record of {_one_line(i['module'])}",
+        "add-intent": lambda: f"feat(regen): add an intent item to {_one_line(i['unit'])}",
+        "add-consumer": lambda: f"feat(regen): add a consumer to {_one_line(i['unit'])}",
+        "new-decision": lambda: f"docs(regen): add the decision {_one_line(i['id'])}",
+        "context": lambda: f"chore(regen): save the context bundle of {_one_line(i['unit'])}",
+        "schema": lambda: f"chore(regen): save the schema of {_one_line(i['kind'])}",
+    }
+    make = kinds.get(job.kind)
+    return make() if make and job.files and job.exit_class == "ok" else None
+
+
+def chain_conflict(paths: list[str] | tuple[str, ...]) -> str | None:
+    """The reason that two files of one evidence chain may not share a commit, or ``None``."""
+    for chain in CHAINS:
+        hit = [
+            p
+            for p in paths
+            if any(fnmatch.fnmatch(PurePosixPath(p).name, c) for c in chain)
+        ]
+        if len(hit) > 1:
+            return f"one commit holds at most one of {', '.join(hit)}: commit them one at a time"
+    return None
+
+
+def _safe(root: Path, rel: str) -> bytes:
+    path = PurePosixPath(rel)
+    if (
+        not rel
+        or path.is_absolute()
+        or ".." in path.parts
+        or "\0" in rel
+        or "\n" in rel
+    ):
+        raise ConfigurationError(f"{rel!r} is not a path below the project")
+    target = root / rel
+    if target.is_symlink() or not target.is_file():
+        raise ConfigurationError(f"{rel} is not a file")
+    return target.read_bytes()
+
+
+def _digest(files: tuple[tuple[str, str], ...]) -> str:
+    return hashlib.sha256(
+        "\n".join(f"{p}\0{h}" for p, h in sorted(files)).encode()
+    ).hexdigest()
+
+
+def _branch(root: Path) -> str:
+    branch = _text(root, "symbolic-ref", "-q", "--short", "HEAD")
+    if not branch:
+        raise ConfigurationError("The head is detached; check out a branch first.")
+    gitdir = _text(root, "rev-parse", "--absolute-git-dir") or ""
+    for name in _MOVING:
+        if (Path(gitdir) / name).exists():
+            raise ConfigurationError(
+                "A merge, rebase or cherry-pick is in progress; finish it in a terminal first."
+            )
+    return branch
+
+
+def _upstream(root: Path) -> str | None:
+    return _text(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+
+
+def _identity(root: Path) -> None:
+    name = os.environ.get("GIT_AUTHOR_NAME") or _text(
+        root, "config", "--get", "user.name"
+    )
+    email = os.environ.get("GIT_AUTHOR_EMAIL") or _text(
+        root, "config", "--get", "user.email"
+    )
+    if not name or not email:
+        raise ConfigurationError(
+            "git has no identity: set user.name and user.email (git config) first."
+        )
+
+
+def plan_commit(root: Path, job: Job) -> Plan:
+    """What the commit button of `job` would do, with the hashes of the files now.
+
+    Raises:
+        ConfigurationError: If the job has no commit message or no file, a file is not a
+            file below the project, two files of an evidence chain are named, the head is
+            detached, a merge or rebase is in progress, or git has no identity.
+    """
+    message = message_for(job)
+    if message is None:
+        raise ConfigurationError("this job has nothing to commit")
+    conflict = chain_conflict(job.files)
+    if conflict:
+        raise ConfigurationError(conflict)
+    files = tuple(
+        (rel, hashlib.sha256(_safe(root, rel)).hexdigest()) for rel in job.files
+    )
+    branch = _branch(root)
+    _identity(root)
+    return Plan(files, message, branch, _upstream(root), _digest(files))
+
+
+def run_commit(root: Path, job: Job, offered: str) -> Outcome:
+    """Commit the files of `job` and verify the commit.
+
+    Raises:
+        ConfigurationError: With the reason, if a rule refuses, the files are not what the
+            page showed, git fails (a hook may refuse) or the verification fails. A commit
+            that was made and then fails the verification stays; nothing is undone.
+    """
+    plan = plan_commit(root, job)
+    if plan.digest != offered:
+        raise ConfigurationError(
+            "A file changed since the page was shown; reload the job page."
+        )
+    paths = [p for p, _ in plan.files]
+    expected = {p: blob_id(_safe(root, p)) for p in paths}
+    before = _text(root, "rev-parse", "-q", "--verify", "HEAD")
+    added = _git(root, "add", "--", *paths, literal=True)
+    if added.returncode != 0:
+        raise ConfigurationError(f"git add failed: {_shown(added)}")
+    for p in paths:  # the index holds the bytes that were hashed
+        held = _text(root, "rev-parse", f":{p}")
+        if held != expected[p]:
+            raise ConfigurationError(
+                f"{p} changed while it was staged; nothing was committed"
+            )
+    done = _git(
+        root, "commit", "--only", "-m", plan.message, "--", *paths, literal=True
+    )
+    if done.returncode != 0:
+        raise ConfigurationError(
+            "git commit failed (the files stay staged): " + _shown(done)
+        )
+    head = _text(root, "rev-parse", "HEAD") or ""
+    problems = _verify(root, plan, before, head, expected)
+    if problems:
+        raise ConfigurationError(
+            f"committed {head[:12]}, but the commit is not as shown: {problems}. "
+            "Nothing was undone; look at the commit in a terminal."
+        )
+    return Outcome(
+        "ok",
+        f"committed {head[:12]}",
+        message=f"{plan.message} ({head[:12]}) on {plan.branch}.",
+        files=tuple(paths),
+        next=({"text": "Back to the overview", "href": "/overview"},),
+    )
+
+
+def _verify(
+    root: Path, plan: Plan, before: str | None, head: str, expected: dict[str, str]
+) -> str:
+    problems = []
+    parents = (_text(root, "rev-list", "--parents", "-n", "1", head) or "").split()[1:]
+    if parents != ([before] if before else []):
+        problems.append("the head did not move by exactly one commit")
+    prefix = _text(root, "rev-parse", "--show-prefix") or ""
+    done = _git(
+        root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", head
+    )
+    changed = {x for x in done.stdout.split("\0") if x}
+    wanted = {prefix + p for p in expected}
+    if changed != wanted:
+        problems.append(f"it holds {sorted(changed)}, not {sorted(wanted)}")
+    for p, blob in expected.items():
+        if _text(root, "rev-parse", f"{head}:{prefix}{p}") != blob:
+            problems.append(f"{p} in the commit is not what was hashed")
+        elif blob_id((root / p).read_bytes()) != blob:
+            problems.append(f"{p} on disk differs from the commit")
+    if (_text(root, "log", "-1", "--format=%B", head) or "").strip() != plan.message:
+        problems.append("the message was changed")
+    return "; ".join(problems)
+
+
+def plan_push(root: Path) -> PushPlan:
+    """What a push would send.
+
+    Raises:
+        ConfigurationError: If the head is detached, a merge or rebase is in progress, or
+            the branch has no upstream (the reason says how to set one).
+    """
+    branch = _branch(root)
+    upstream = _upstream(root)
+    if upstream is None:
+        raise ConfigurationError(
+            f"The branch {branch} has no upstream, so there is nothing to push to. "
+            f"Set one in a terminal (git push -u <remote> {branch}), then reload this page."
+        )
+    remote = _text(root, "config", "--get", f"branch.{branch}.remote") or ""
+    ref = _text(root, "config", "--get", f"branch.{branch}.merge") or ""
+    if not remote or remote.startswith("-") or not ref.startswith("refs/heads/"):
+        raise ConfigurationError(
+            f"The upstream {upstream} of {branch} is not a branch of a remote."
+        )
+    head = _text(root, "rev-parse", "HEAD") or ""
+    log = _text(root, "log", "-n", "50", "--format=%h %s", "@{u}..HEAD") or ""
+    count = int(_text(root, "rev-list", "--count", "@{u}..HEAD") or 0)
+    return PushPlan(branch, upstream, remote, ref, head, tuple(log.splitlines()), count)
+
+
+def run_push(root: Path, offered_head: str) -> Outcome:
+    """Push the branch to its upstream, never forced; verify that the upstream has the head.
+
+    Raises:
+        ConfigurationError: With the reason, if the head is not the one that the page
+            showed, there is nothing to push, git refuses (for example the upstream is
+            ahead; the interface does not pull, rebase or merge) or the upstream does not
+            hold the head afterwards.
+    """
+    plan = plan_push(root)
+    if plan.head != offered_head:
+        raise ConfigurationError(
+            "The head moved since the page was shown; reload the job page."
+        )
+    if plan.count == 0:
+        raise ConfigurationError(
+            f"{plan.upstream} already holds every commit; nothing to push."
+        )
+    done = _git(
+        root, "push", "--", plan.remote, f"HEAD:{plan.ref}", timeout=PUSH_TIMEOUT
+    )
+    if done.returncode != 0:
+        raise ConfigurationError(
+            f"git push was refused or failed: {_shown(done)}. The interface does not pull, "
+            "rebase, merge or force; resolve it in a terminal."
+        )
+    if _git(root, "merge-base", "--is-ancestor", plan.head, "@{u}").returncode != 0:
+        raise ConfigurationError(
+            f"{plan.upstream} does not hold {plan.head[:12]} after the push"
+        )
+    return Outcome(
+        "ok",
+        f"pushed {plan.count} commits to {plan.upstream}",
+        message="Pushed: " + "; ".join(plan.commits),
+        next=({"text": "Back to the overview", "href": "/overview"},),
+    )

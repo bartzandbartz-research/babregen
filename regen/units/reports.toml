@@ -133,3 +133,13 @@ note = "the deletion-test command prints the report and exits by the verdict"
 ref = "tests/test_regen_eval_checks.py"
 kind = "test"
 note = "asserts on `deletion_test`"
+
+[[consumers]]
+ref = "src/babregen/ui/status.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/steps.py"
+kind = "code"
+note = ""

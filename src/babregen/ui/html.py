@@ -86,19 +86,15 @@ def cell(value: object) -> str:
     return value if isinstance(value, Html) else esc(value)
 
 
-def link(href: str, text: object, *, new_tab: bool = False) -> Html:
-    """A link to a route of the interface; the text is escaped.
-
-    Args:
-        href: An address that the server built, such as ``/jobs/<id>``. It must start
-            with ``/`` and not with ``//``; anything else is shown as plain text.
-        text: The visible text.
-        new_tab: Whether it opens in a new tab.
-    """
+def link(
+    href: str, text: object, *, new_tab: bool = False, kind: str | None = None
+) -> Html:
+    """A link to a route of the interface; the text is escaped."""
     if not href.startswith("/") or href.startswith("//"):
         return Html(esc(text))
     target = ' target="_blank" rel="noopener"' if new_tab else ""
-    return Html(f'<a href="{esc(href)}"{target}>{esc(text)}</a>')
+    look = f' class="badge {_kind(kind)}"' if kind is not None else ""
+    return Html(f'<a href="{esc(href)}"{look}{target}>{esc(text)}</a>')
 
 
 def editor_link(path: Path, line: int | None = None, text: str | None = None) -> Html:
@@ -113,11 +109,14 @@ def editor_link(path: Path, line: int | None = None, text: str | None = None) ->
     return Html(f'<a href="vscode://file{esc(where)}">{esc(text or path.name)}</a>')
 
 
+def _kind(kind: str) -> str:
+    return kind if kind in {"ok", "result", "failed", "interrupted", "running"} else ""
+
+
 def badge(text: str, kind: str = "") -> Html:
     """A small state label; `kind` picks the colour (``ok``, ``result``, ``failed``,
     ``interrupted`` or ``running``)."""
-    known = kind if kind in {"ok", "result", "failed", "interrupted", "running"} else ""
-    return Html(f'<span class="badge {known}">{esc(text)}</span>')
+    return Html(f'<span class="badge {_kind(kind)}">{esc(text)}</span>')
 
 
 def table(headers: Sequence[object], rows: Iterable[Sequence[object]]) -> Html:
@@ -130,14 +129,7 @@ def table(headers: Sequence[object], rows: Iterable[Sequence[object]]) -> Html:
 
 
 def form(action: str, token: str, inner: str, button: str = "Save") -> Html:
-    """A POST form with the hidden token and a submit button.
-
-    Args:
-        action: A fixed route of the server.
-        token: The token of the session; the server refuses a POST without it.
-        inner: The fields, as HTML that the caller built with this module.
-        button: The text of the button.
-    """
+    """A POST form with the hidden token and a submit button."""
     return Html(
         f'<form method="post" action="{esc(action)}">'
         f'<input type="hidden" name="token" value="{esc(token)}">'
@@ -153,18 +145,7 @@ def page(
     body: str,
     refresh: int = 0,
 ) -> str:
-    """One complete page: the sticky bar with the project name and counters, then ``<main>``.
-
-    Args:
-        title: The title of the page; escaped.
-        project: The name of the project; escaped.
-        counters: Label and value pairs for the right of the bar; both are escaped.
-        body: The content of ``<main>``, as HTML built with this module.
-        refresh: Seconds after which the page reloads itself; 0 for never.
-
-    Returns:
-        str: The document.
-    """
+    """One complete page: the sticky bar with the project name and counters, then ``<main>``."""
     shown = " &nbsp; ".join(f"{esc(label)}: {esc(value)}" for label, value in counters)
     return (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'

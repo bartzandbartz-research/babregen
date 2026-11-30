@@ -89,3 +89,23 @@ note = "the server opens the store of its project"
 ref = "tests/test_regen_eval_ui_jobs.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/commit.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/steps.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_commit.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_steps.py"
+kind = "test"
+note = ""

@@ -445,3 +445,13 @@ kind = "test"
 note = """
 pins that CHECKS stays a tuple of 39 triples that json.dumps accepts, and that the faults that
 the report plants give the IDs and counts it states"""
+
+[[consumers]]
+ref = "src/babregen/ui/status.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/steps.py"
+kind = "code"
+note = ""
