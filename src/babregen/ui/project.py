@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
@@ -31,6 +31,8 @@ class Project:
     Attributes:
         root (Path): The project root, the directory that holds ``regen/``.
         git_dir (Path): The absolute git directory of the clone.
+        prefix (str): The path of the project inside its repository, with a trailing slash;
+            ``""`` at the top.
         key (str): A stable name of the project inside the repository, different for every
             position (a readable part and a hash of the position).
 
@@ -39,6 +41,7 @@ class Project:
     root: Path
     git_dir: Path
     key: str
+    prefix: str = ""
 
     @property
     def name(self) -> str:
@@ -69,7 +72,19 @@ class Project:
         slug = re.sub(r"[^A-Za-z0-9._-]", "_", shown.replace("/", "-"))
         digest = hashlib.sha256(shown.encode("utf-8")).hexdigest()[:8]
         key = f"{slug}-{digest}" if shown else "root"
-        return cls(root, git_dir, key)
+        return cls(root, git_dir, key, _git.prefix(root))
+
+
+def below_project(rel: object) -> bool:
+    """Whether `rel` is a plain relative path below the project.
+
+    A value read from a file of the project (a report, a run record, a job record) must not
+    become a path outside it, or an option of a command that it is passed to.
+    """
+    if not isinstance(rel, str) or not rel or "\0" in rel or "\n" in rel:
+        return False
+    path = PurePosixPath(rel)
+    return not path.is_absolute() and ".." not in path.parts
 
 
 @dataclass(frozen=True)

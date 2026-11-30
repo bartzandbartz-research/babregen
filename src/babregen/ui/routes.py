@@ -29,7 +29,7 @@ from babregen._tools import ConfigurationError
 from babregen.spec import SpecError
 from babregen.ui import commit, config, html, status, steps
 from babregen.ui.jobs import JOB_ID, Busy, Job, JobStore, Outcome
-from babregen.ui.project import Loaded, Project, load, packages
+from babregen.ui.project import Loaded, Project, below_project, load, packages
 
 __all__ = ["ROUTES", "App", "Request", "Response", "Route", "resolve"]
 
@@ -271,9 +271,17 @@ def post_pilots(request: Request) -> Response:
 # --- overview --------------------------------------------------------------------
 
 
+def _file_states(app: App, names: list[str] | tuple[str, ...]) -> dict[str, str]:
+    """The git state of project files with one git call; a name that is not a plain path
+    below the project (a damaged record) is ``unreadable``."""
+    good = [n for n in names if below_project(n)]
+    found = _git.states(app.project.root, good, app.project.prefix)
+    return {n: found.get(n, "unreadable") for n in names}
+
+
 def _not_committed(app: App) -> int:
-    written = {name for job in app.store.all() for name in job.files}
-    return sum(1 for name in written if _git.state(app.project.root, name) != "clean")
+    written = sorted({name for job in app.store.all() for name in job.files})
+    return sum(1 for state in _file_states(app, written).values() if state != "clean")
 
 
 def _cell(unit: str, cell: status.Cell) -> html.Html:
@@ -409,14 +417,14 @@ def _result_cell(value: object, root: Path) -> object:
     return value
 
 
-def _commit_section(request: Request, job: Job) -> str:
+def _commit_section(request: Request, job: Job, states: dict[str, str]) -> str:
     app = request.app
     root = app.project.root
     if job.kind == "commit" and job.exit_class == "ok":
         return _push_section(request, job)
     if not job.files or commit.message_for(job) is None:
         return ""
-    if all(_git.state(root, f) == "clean" for f in job.files):
+    if all(states[f] == "clean" for f in job.files):
         return "<h2>Commit</h2><p>The files are committed as they are.</p>"
     try:
         plan = commit.plan_commit(root, job)
@@ -553,14 +561,15 @@ def job_page(request: Request) -> Response:
                     str(follow.get("button", "Go")),
                 )
             )
+    states = _file_states(app, job.files)  # one git call for the page
     if job.files:
         rows = [
-            [html.editor_link(root / n, text=n), _state_badge(_git.state(root, n))]
+            [html.editor_link(root / n, text=n), _state_badge(states[n])]
             for n in job.files
         ]
         parts.append("<h2>Files written</h2>" + html.table(["file", "git"], rows))
     if not job.running:
-        parts.append(_commit_section(request, job))
+        parts.append(_commit_section(request, job, states))
     if result and result.get("next"):
         links = "".join(
             f"<li>{html.link(str(i.get('href', '')), i.get('text', ''))}</li>"

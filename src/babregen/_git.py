@@ -9,7 +9,9 @@ project root, and the prefix of the project inside the repository is added.
 
 from __future__ import annotations
 
+import os
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 from babregen._tools import ConfigurationError, require_executable
@@ -23,12 +25,19 @@ __all__ = [
     "prefix",
     "run",
     "state",
+    "states",
     "upstream_contains",
 ]
 
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run ``git`` with `args` in `root`; the output is read as UTF-8.
+
+    Every call of this module only reads, so ``GIT_OPTIONAL_LOCKS=0`` is set: a ``git status``
+    or ``git diff`` of a page view then takes no ``index.lock`` and cannot make a commit that
+    runs at the same time fail. The commit and the push of the interface use their own runner
+    (``babregen.ui.commit``), which needs a time limit, no terminal, no date variables and
+    the lock.
 
     Raises:
         ConfigurationError: If git is missing or prints text that is not UTF-8.
@@ -38,6 +47,7 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["git", *args],
             cwd=root,
+            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -84,10 +94,17 @@ def state(root: Path, path: str) -> str:
     staged). ``modified`` means that it is in ``HEAD`` and the working tree or the index
     differs.
     """
-    held = run(root, "ls-tree", "--name-only", "HEAD", "--", path)
+    held = run(
+        root, "--literal-pathspecs", "ls-tree", "--name-only", "HEAD", "--", path
+    )
     if held.returncode != 0 or not held.stdout.strip():
         return "untracked"
-    same = run(root, "diff", "--quiet", "HEAD", "--", path).returncode == 0
+    same = (
+        run(
+            root, "--literal-pathspecs", "diff", "--quiet", "HEAD", "--", path
+        ).returncode
+        == 0
+    )
     return "clean" if same else "modified"
 
 
@@ -135,7 +152,15 @@ def added_in(root: Path, path: str) -> str:
         ConfigurationError: If the repository has no commit.
     """
     seen = _out(
-        root, "-c", "log.follow=false", "log", "--no-renames", "--format=%H", "--", path
+        root,
+        "--literal-pathspecs",
+        "-c",
+        "log.follow=false",
+        "log",
+        "--no-renames",
+        "--format=%H",
+        "--",
+        path,
     )
     return seen.splitlines()[-1] if seen else ""
 
@@ -147,3 +172,64 @@ def commit_time(root: Path, commit: str) -> int:
         ConfigurationError: If `commit` is not a commit.
     """
     return int(_out(root, "show", "-s", "--format=%ct", commit))
+
+
+_CHUNK = 500
+
+
+def states(
+    root: Path, paths: Sequence[str], inside: str | None = None
+) -> dict[str, str]:
+    """`state` of many project files with one ``git status`` per 500 files.
+
+    The answers are those of `state` for each path: ``clean``, ``modified`` or ``untracked``
+    (``HEAD`` holds no such file, also if it is staged, ignored or gone).
+
+    Args:
+        root: The project root.
+        paths: Project files, relative to `root`, taken as literal paths.
+        inside: The path of the project inside its repository, with a trailing slash, if
+            the caller knows it (`prefix`); asked of git otherwise.
+
+    Returns:
+        dict[str, str]: One entry per path.
+
+    Raises:
+        ConfigurationError: If git fails.
+    """
+    names = list(dict.fromkeys(paths))
+    if not names:
+        return {}
+    where = prefix(root) if inside is None else inside
+    code: dict[str, str] = {}
+    for start in range(0, len(names), _CHUNK):
+        done = run(
+            root,
+            "--literal-pathspecs",
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--ignored",
+            "--no-renames",
+            "--",
+            *names[start : start + _CHUNK],
+        )
+        if done.returncode != 0:
+            raise ConfigurationError(
+                f"{root}: {done.stderr.strip() or 'git status failed'}"
+            )
+        for entry in done.stdout.split("\0"):
+            if len(entry) > 3 and entry[2] == " ":
+                code[entry[3:]] = entry[:2]
+    result = {}
+    for path in names:
+        found = code.get(where + path)
+        if found is None:
+            # not listed: unchanged, or never in HEAD and not on disk either
+            result[path] = "clean" if os.path.lexists(root / path) else "untracked"
+        elif found in ("??", "!!") or found[0] == "A":
+            result[path] = "untracked"
+        else:
+            result[path] = "modified"
+    return result

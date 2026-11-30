@@ -23,7 +23,7 @@ import os
 import re
 import tomllib
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
@@ -31,7 +31,7 @@ from babregen.checks import check_unit
 from babregen.reports import deletion_test
 from babregen.review import coding, gate
 from babregen.spec import RegenSpec, SpecError
-from babregen.ui.project import packages
+from babregen.ui.project import below_project, packages
 
 __all__ = [
     "CODING_NEXT",
@@ -381,15 +381,6 @@ _OBJECT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 """A full object name: the only form of ``base`` that a mutation report may name."""
 
 
-def _below(rel: object) -> bool:
-    """Whether `rel` is a plain relative path below the project: a value read from a file
-    of the project must not become a path outside it."""
-    if not isinstance(rel, str) or not rel or "\0" in rel or "\n" in rel:
-        return False
-    path = PurePosixPath(rel)
-    return not path.is_absolute() and ".." not in path.parts
-
-
 def _stale_report(spec: RegenSpec, path: str, data: dict) -> str:
     """Why a mutation report no longer describes its module, or ``""`` if it still does.
 
@@ -407,7 +398,7 @@ def _stale_report(spec: RegenSpec, path: str, data: dict) -> str:
     day = Path(path).name[:10]
     when = f" of {day}" if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) else ""
     named = [module, *(evaluations if isinstance(evaluations, list) else [None])]
-    if not all(_below(x) for x in named):
+    if not all(below_project(x) for x in named):
         return (
             f"The mutation report{when} names a module or an evaluation that is not a "
             "path below the project, so it cannot be compared. Run mutate again."

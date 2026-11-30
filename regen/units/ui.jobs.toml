@@ -204,3 +204,8 @@ note = ""
 ref = "tests/test_regen_eval_ui_longsteps.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/test_ui_git_states.py"
+kind = "test"
+note = ""
