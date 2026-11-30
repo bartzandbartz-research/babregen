@@ -1,0 +1,12 @@
+{
+  "hash": "90fbceeb15d6b58a1b825187ddf9a7e5",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.coding.Paged\n---\n\n\n\n```python\nreview.coding.Paged(stage, path, size)\n```\n\nWhat `page` wrote.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type                   | Description           |\n|--------|------------------------|-----------------------|\n| stage  | [str](`str`)           | ``own`` or ``final``. |\n| path   | [Path](`pathlib.Path`) | The page.             |\n| size   | [int](`int`)           | Its size in bytes.    |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#8f2161eb .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.review.coding import Paged\n\nprint(Paged(\"own\", Path(\"coding-own.html\"), 1).stage)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nown\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.coding.Paged_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

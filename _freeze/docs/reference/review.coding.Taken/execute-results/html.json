@@ -1,0 +1,12 @@
+{
+  "hash": "a469e15130677e3ed5ca975faf4278e5",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.coding.Taken\n---\n\n\n\n```python\nreview.coding.Taken(stage, path, runs, summary)\n```\n\nWhat `intake` took in.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name    | Type                   | Description                                                             |\n|---------|------------------------|-------------------------------------------------------------------------|\n| stage   | [str](`str`)           | ``own`` or ``final``.                                                   |\n| path    | [Path](`pathlib.Path`) | The answers file that was written.                                      |\n| runs    | [int](`int`)           | The number of runs in it.                                               |\n| summary | [str](`str`)           | After the final stage the table of both answers, else the empty string. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#9ca94df4 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.review.coding import Taken\n\nprint(Taken(\"own\", Path(\"answers-own.toml\"), 1, \"\").runs)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n1\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.coding.Taken_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
