@@ -304,3 +304,8 @@ evaluations = [
     "test_the_rebuild_of_the_final_page_needs_the_own_answers",
 ]
 decisions = ["review-pages"]
+
+[[consumers]]
+ref = "docs/review.qmd"
+kind = "doc"
+note = "names `status`, `rebuild_page`"
