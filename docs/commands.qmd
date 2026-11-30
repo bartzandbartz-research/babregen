@@ -333,7 +333,8 @@ babregen("local", "--help", head=8)
 ## ui {#ui}
 
 `babregen ui [--port N] [--no-browser] [--approve] [--check]` starts a small server on this machine and
-opens a start page in the browser. In the interface, a **pilot** is a package directory whose
+opens a start page in the browser. [The browser interface](ui.qmd) is the guide, with
+pictures and a walk through one unit; this section is the reference. In the interface, a **pilot** is a package directory whose
 modules become units: the start page lists the package of `regen/architecture.toml` and its
 subpackages as check boxes, nothing ticked in advance, and posting the choice writes
 `regen/ui.toml`.

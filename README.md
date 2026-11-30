@@ -84,6 +84,7 @@ babregen gate seal DIR               #   offline pages
 babregen gate page DIR
 babregen gate intake DIR FILE
 babregen gate check DIR
+babregen ui [--port N] [--no-browser] # the steps as pages in a browser, served on this machine
 ```
 
 `--root DIR` selects the repository (default: search upwards for
@@ -97,6 +98,11 @@ babregen gate check DIR
 
 `coding` and `gate` are the two human steps of a study; see [The two human
 steps](docs/review.qmd).
+
+`babregen ui` starts a small server on `127.0.0.1` and opens an overview of the units in the
+browser. Every step is a button, a result is a table, and the files a step wrote are
+committed by a button that shows them first. It uses the standard library only and changes
+no command; see [The browser interface](docs/ui.qmd).
 
 `score`, `local` and `mutate` need a git repository with a commit; the project (the folder
 with `regen/`) may be the repository itself or a subfolder of it.

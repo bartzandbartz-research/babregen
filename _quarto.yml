@@ -73,6 +73,8 @@ website:
         file: docs/spotregen.qmd
       - text: "Commands"
         file: docs/commands.qmd
+      - text: "The browser interface"
+        file: docs/ui.qmd
       - text: "Schema and check IDs"
         file: docs/schema.qmd
       - text: "The two human steps"

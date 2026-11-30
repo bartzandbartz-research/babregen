@@ -275,6 +275,9 @@ The job takes about a second on the sample. Both survivors sit in the private fu
   needs the options `--model-sha256`, `--context-length` and `--protocol` (an active decision
   record), and archives the run under `regen/runs/`; every archived candidate can be scored
   again with `babregen score` (see the page on scoring and regeneration).
+* `babregen ui` shows the same steps as pages in a browser, with an overview of what is done
+  and what comes next for every unit:
+  [The browser interface](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/ui.html).
 * The project `mathregen` in the repository
   [babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples) is a
   complete example to clone and run.
