@@ -48,6 +48,7 @@ evaluations = [
     "test_a_job_can_only_name_files_below_the_project",
     "test_a_symbolic_link_is_not_committed",
     "test_a_changed_file_is_refused_after_the_page_was_shown",
+    "test_a_project_below_the_top_of_its_repository_commits_its_own_file",
 ]
 decisions = ["browser-interface"]
 

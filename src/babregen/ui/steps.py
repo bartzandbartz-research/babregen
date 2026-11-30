@@ -15,19 +15,32 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shlex
+import sys
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from babregen.checks import Finding, exit_code, run_checks, summary_line
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen.checks import CHECKS, Finding, exit_code, run_checks, summary_line
 from babregen.compact import compaction_report, compaction_summary
 from babregen.context import build_context
+from babregen.explain import EXAMPLES, example_text, explain_text
 from babregen.measures import measures_table
 from babregen.reports import deletion_test
-from babregen.spec import CONSUMER_KINDS, DECISION_STATUSES, PACES, RegenSpec
-from babregen.ui import html
+from babregen.schema import schema_text
+from babregen.spec import (
+    CONSUMER_KINDS,
+    DECISION_STATUSES,
+    FIELDS,
+    PACES,
+    RegenSpec,
+    resolve_unit,
+)
+from babregen.ui import html, results
+from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig
 from babregen.ui.jobs import Outcome
 from babregen.ui.project import pilot_modules
 from babregen.write import (
@@ -38,7 +51,16 @@ from babregen.write import (
     write_unit,
 )
 
-__all__ = ["STEPS", "Context", "Field", "Step", "form_html", "read_values"]
+__all__ = [
+    "STEPS",
+    "Context",
+    "Field",
+    "Plan",
+    "Step",
+    "form_html",
+    "preview",
+    "read_values",
+]
 
 MAX_TEXT = 20000
 """The longest text of a field, in characters."""
@@ -48,16 +70,61 @@ Values = dict[str, Any]
 
 @dataclass(frozen=True)
 class Context:
-    """What a step may look at: the project root, its loaded records and the chosen pilots."""
+    """What a step may look at.
+
+    Attributes:
+        root (Path): The project root.
+        spec (RegenSpec | None): The loaded records; ``None`` if they do not load.
+        pilots (tuple[str, ...]): The chosen pilots, as dotted package names.
+        machine (MachineConfig): The settings of this machine (the options of ``local``).
+        protocol (str): The default protocol of ``local``, from ``regen/ui.toml``.
+    """
 
     root: Path
-    spec: RegenSpec
+    spec: RegenSpec | None
     pilots: tuple[str, ...] = ()
+    machine: MachineConfig = field(default_factory=MachineConfig)
+    protocol: str = DEFAULT_PROTOCOL
+
+    @property
+    def records(self) -> RegenSpec:
+        """The loaded records, for a step that needs them."""
+        if self.spec is None:
+            raise ValueError("the records of this project do not load")
+        return self.spec
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What a long step would run.
+
+    Attributes:
+        argv (tuple[str, ...]): The program and its arguments: no shell is involved.
+        out (str): The path below the project root that the command is told to write, or
+            ``""`` for a command that chooses its own (``local``).
+        collect (Callable): Makes the collector of the result from the run, see
+            `babregen.ui.jobs.Runner.start`.
+    """
+
+    argv: tuple[str, ...]
+    out: str
+    collect: Callable[[], Callable[[int], Outcome]]
 
 
 @dataclass(frozen=True)
 class Field:
-    """One field of a form."""
+    """One field of a form.
+
+    Attributes:
+        name (str): The form field and the key in the job inputs.
+        label (str): The label.
+        kind (str): ``select`` (one of the options), ``pick`` (any of them), ``text``,
+            ``area`` (several lines), ``int`` (a whole number; `options` holds the bounds
+            as ``lo:hi``) or ``check``.
+        options (str): For ``select`` and ``pick`` the key in `LISTS`.
+        required (bool): Whether an empty value is refused.
+        help (str): A hint under the label.
+    """
 
     name: str
     label: str
@@ -69,9 +136,20 @@ class Field:
 
 @dataclass(frozen=True)
 class Step:
-    """A command in the interface: ``run(context, values, phase)`` returns the `Outcome`.
+    """A command in the interface.
 
-    `phase` is ``run`` for a step that only reads, ``preview`` or ``write`` for a writer.
+    Attributes:
+        name (str): The address ``/step/<name>``.
+        title (str): The heading.
+        fields (tuple[Field, ...]): The form.
+        run (Callable): ``run(context, values, phase)`` returns the `Outcome`; `phase` is
+            ``run`` for a step that only reads, ``preview`` or ``write`` for a writer.
+        writes (bool): Whether the step is a writer with a preview.
+        needs_spec (bool): Whether the records must load.
+        plan (Callable | None): For a long step, ``plan(context, values)`` returns the
+            `Plan`; the step is previewed (the command line is shown) and then started as a
+            subprocess, and `run` is not used.
+        blockers (Callable | None): For a step that cannot run yet, what is missing.
     """
 
     name: str
@@ -79,6 +157,9 @@ class Step:
     fields: tuple[Field, ...]
     run: Callable[[Context, Values, str], Outcome]
     writes: bool = False
+    needs_spec: bool = True
+    plan: Callable[[Context, Values], Plan] | None = None
+    blockers: Callable[[Context], list[str]] | None = None
 
 
 def _pairs(values) -> list[tuple[str, str]]:
@@ -86,11 +167,16 @@ def _pairs(values) -> list[tuple[str, str]]:
 
 
 LISTS: dict[str, Callable[[Context], list[tuple[str, str]]]] = {
-    "units": lambda c: _pairs(sorted(c.spec.units)),
-    "decisions": lambda c: _pairs(sorted(c.spec.decisions)),
+    "units": lambda c: _pairs(sorted(c.records.units)),
+    "decisions": lambda c: _pairs(sorted(c.records.decisions)),
     "unrecorded": lambda c: _pairs(
-        m for m in pilot_modules(c.spec, c.pilots) if m not in c.spec.units
+        m for m in pilot_modules(c.records, c.pilots) if m not in c.records.units
     ),
+    "schemas": lambda c: _pairs(sorted(FIELDS)),
+    "examples": lambda c: _pairs(sorted(EXAMPLES)),
+    "checks": lambda c: [(i, f"{i}: {text}") for i, _level, text in CHECKS],
+    "candidates": lambda c: _pairs(_tracked(c.root)),
+    "bases": lambda c: _bases(c.root),
     "paces": lambda c: _pairs(PACES),
     "kinds": lambda c: _pairs(CONSUMER_KINDS),
     "statuses": lambda c: _pairs(DECISION_STATUSES),
@@ -111,7 +197,8 @@ def read_values(step: Step, context: Context, form: Mapping[str, list[str]]) -> 
         if f.kind == "check":
             values[f.name] = got[:1] == ["on"]
             continue
-        options = {v for v, _ in LISTS[f.options](context)} if f.options else set()
+        listed = LISTS[f.options](context) if f.kind in ("select", "pick") else []
+        options = {v for v, _ in listed}
         if f.kind == "pick":
             if not set(got) <= options:
                 raise ValueError(f"{f.label}: choose from the list")
@@ -124,6 +211,11 @@ def read_values(step: Step, context: Context, form: Mapping[str, list[str]]) -> 
             )
         if f.required and not text:
             raise ValueError(f"{f.label}: fill this in")
+        if f.kind == "int" and text:
+            lo, hi = (int(x) for x in f.options.split(":"))
+            if not (text.isascii() and text.isdigit() and lo <= int(text) <= hi):
+                raise ValueError(f"{f.label}: a whole number from {lo} to {hi}")
+            text = str(int(text))
         if f.kind == "select" and text and text not in options:
             raise ValueError(f"{f.label}: choose from the list")
         values[f.name] = text
@@ -138,8 +230,12 @@ def form_html(
     for f in step.fields:
         e, name = html.esc, f.name
         hint = f'<span class="note">{e(f.help)}</span>' if f.help else ""
-        options = LISTS[f.options](context) if f.options else []
-        if f.kind == "check":
+        options = LISTS[f.options](context) if f.kind in ("select", "pick") else []
+        if f.kind == "int":
+            lo, hi = f.options.split(":")
+            field = f'<input type="number" name="{name}" min="{lo}" max="{hi}">'
+            rows.append(f'<label class="text">{e(f.label)}{field}{hint}</label>')
+        elif f.kind == "check":
             rows.append(
                 f'<label><input type="checkbox" name="{name}"> {e(f.label)}</label><br>'
             )
@@ -169,13 +265,17 @@ def form_html(
                 else f'<input type="text" name="{name}">'
             )
             rows.append(f'<label class="text">{e(f.label)}{field}{hint}</label>')
-    phase = '<input type="hidden" name="phase" value="preview">' if step.writes else ""
-    return html.form(
-        f"/step/{step.name}",
-        token,
-        "".join(rows) + phase,
-        "Preview" if step.writes else "Run",
-    )
+    missing = step.blockers(context) if step.blockers else []
+    if missing:
+        items = "".join(f"<li>{e(m)}</li>" for m in missing)
+        return html.Html(
+            f'<p class="error">This step cannot start yet. Missing:</p><ul>{items}</ul>'
+            f'<p>Set it on the {html.link("/settings", "settings page")}.</p>'
+        )
+    previews = step.writes or step.plan is not None
+    phase = '<input type="hidden" name="phase" value="preview">' if previews else ""
+    button = "Preview" if previews else "Run"
+    return html.form(f"/step/{step.name}", token, "".join(rows) + phase, button)
 
 
 # --- results as data: tables, text, files -----------------------------------------------
@@ -222,11 +322,10 @@ def _findings(findings: list[Finding], title: str = "Findings") -> dict:
 
 
 def _save(root: Path, rel_dir: str, stem: str, suffix: str, text: str) -> str:
+    """Create a new file below `rel_dir`, with ``-r2``, ``-r3`` for a name that is taken."""
     directory = root / rel_dir
     directory.mkdir(parents=True, exist_ok=True)
-    path, k = directory / f"{stem}{suffix}", 2
-    while path.exists():
-        path, k = directory / f"{stem}-r{k}{suffix}", k + 1
+    path = results.free_path(directory, stem, suffix)
     with path.open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
     return path.relative_to(root).as_posix()
@@ -236,14 +335,14 @@ def _save(root: Path, rel_dir: str, stem: str, suffix: str, text: str) -> str:
 
 
 def _check(c: Context, v: Values, phase: str) -> Outcome:
-    findings = run_checks(c.spec)
+    findings = run_checks(c.records)
     code = exit_code(findings, bool(v["strict"]))
-    summary = summary_line(c.spec, findings)
+    summary = summary_line(c.records, findings)
     return Outcome("result" if code else "ok", summary, tables=(_findings(findings),))
 
 
 def _deletion(c: Context, v: Values, phase: str) -> Outcome:
-    done = deletion_test(c.spec, str(v["unit"]))
+    done = deletion_test(c.records, str(v["unit"]))
     tables, text = _blocks(done.markdown)
     if done.gaps:
         tables.append(_findings(list(done.gaps), "Gaps"))
@@ -260,7 +359,7 @@ def _deletion(c: Context, v: Values, phase: str) -> Outcome:
 
 def _context(c: Context, v: Values, phase: str) -> Outcome:
     unit = str(v["unit"])
-    bundle = build_context(c.spec, unit)
+    bundle = build_context(c.records, unit)
     digest = hashlib.sha256(bundle.encode("utf-8")).hexdigest()
     files = (
         (_save(c.root, "regen/runs/context", f"{unit}-{digest[:12]}", ".md", bundle),)
@@ -273,14 +372,151 @@ def _context(c: Context, v: Values, phase: str) -> Outcome:
 
 
 def _compact(c: Context, v: Values, phase: str) -> Outcome:
-    findings = compaction_report(c.spec)
+    findings = compaction_report(c.records)
     return Outcome("ok", compaction_summary(findings), tables=(_findings(findings),))
 
 
 def _measures(c: Context, v: Values, phase: str) -> Outcome:
     return Outcome(
-        "ok", "measures of every unit", tables=tuple(_blocks(measures_table(c.spec))[0])
+        "ok",
+        "measures of every unit",
+        tables=tuple(_blocks(measures_table(c.records))[0]),
     )
+
+
+def _schema(c: Context, v: Values, phase: str) -> Outcome:
+    kind, text = str(v["kind"]), schema_text(str(v["kind"]))
+    files: tuple[str, ...] = ()
+    if v["write"]:
+        if (c.root / "regen" / "schemas" / f"{kind}.json").exists():
+            raise ValueError(
+                f"regen/schemas/{kind}.json exists; the interface never overwrites a file"
+            )
+        files = (_save(c.root, "regen/schemas", kind, ".json", text),)
+    texts = ({"title": f"Schema of {kind}", "text": text},)
+    return Outcome("ok", f"schema of {kind}", texts=texts, files=files)
+
+
+def _explain(c: Context, v: Values, phase: str) -> Outcome:
+    ident = str(v["id"])
+    return Outcome("ok", ident, texts=({"title": ident, "text": explain_text(ident)},))
+
+
+def _example(c: Context, v: Values, phase: str) -> Outcome:
+    kind = str(v["kind"])
+    texts = ({"title": f"Example {kind}", "text": example_text(kind)},)
+    return Outcome("ok", f"example {kind}", texts=texts)
+
+
+# --- the long steps: a command line that a subprocess runs -----------------------------
+
+
+def _tracked(root: Path) -> list[str]:
+    """The tracked Python files of the project, as the candidates of ``score``."""
+    done = _git.run(root, "ls-files", "-z", "--", "*.py")
+    names = [n for n in done.stdout.split("\0") if n] if done.returncode == 0 else []
+    return sorted(names)[:2000]
+
+
+def _bases(root: Path) -> list[tuple[str, str]]:
+    """``HEAD`` and the last ten commits, the revisions that ``score`` may judge against."""
+    found = [("HEAD", "HEAD (the current commit)")]
+    done = _git.run(root, "log", "-n", "10", "--format=%H %s")
+    for line in done.stdout.splitlines() if done.returncode == 0 else []:
+        sha, _, subject = line.partition(" ")
+        found.append((sha, f"{sha[:12]} {subject}"))
+    return found
+
+
+def _command(c: Context, *words: str) -> list[str]:
+    return [sys.executable, "-m", "babregen", "--root", str(c.root), *words]
+
+
+def _stem(c: Context, unit: str) -> str:
+    package = c.records.architecture.package
+    return resolve_unit(c.records, unit).name.removeprefix(package + ".")
+
+
+def _today() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%d")
+
+
+def _plan_mutate(c: Context, v: Values) -> Plan:
+    """``mutate`` writes its report to ``regen/runs/mutate/<date>-<unit>-<commit12>[-r<k>].toml``."""
+    unit = str(v["unit"])
+    stem = f"{_today()}-{_stem(c, unit)}-{_git.commit_of(c.root)[:12]}"
+    path = results.free_path(c.root / "regen" / "runs" / "mutate", stem, ".toml")
+    out = path.relative_to(c.root).as_posix()
+    argv = _command(c, "mutate", unit, "--out", out)
+    for key in ("max", "timeout"):
+        argv += [f"--{key}", v[key]] if v[key] else []
+    return Plan(tuple(argv), out, lambda: results.collect_mutate(c.root, out))
+
+
+def _plan_score(c: Context, v: Values) -> Plan:
+    """``score`` writes a new run directory ``regen/runs/<date>-<unit>-score-<candidate>[-r<k>]/``."""
+    unit, candidate = str(v["unit"]), str(v["candidate"])
+    stem = f"{_today()}-{_stem(c, unit)}-score-{Path(candidate).stem}"
+    path = results.free_path(c.root / "regen" / "runs", stem, "")
+    out = path.relative_to(c.root).as_posix()
+    shown = f"./{candidate}" if candidate.startswith("-") else candidate
+    argv = _command(c, "score", unit, shown, "--base", str(v["base"]), "--out", out)
+    return Plan(tuple(argv), out, lambda: results.collect_score(c.root, out))
+
+
+def _local_missing(c: Context) -> list[str]:
+    """What ``local`` still needs: the options of this machine and the protocol record."""
+    local = c.machine.local
+    wanted = (
+        ("model", local.model),
+        ("model_sha256", local.model_sha256),
+        ("context_length", local.context_length),
+    )
+    missing = [
+        f"{name} in the settings of this machine" for name, got in wanted if got is None
+    ]
+    if c.spec is not None and c.protocol not in c.spec.decisions:
+        missing.append(f"the decision record {c.protocol!r} that fixes the protocol")
+    return missing
+
+
+def _plan_local(c: Context, v: Values) -> Plan:
+    """``local`` chooses its own run directory; the new one is found after the job."""
+    local = c.machine.local
+    argv = _command(
+        c, "local", str(v["unit"]), "--model", str(local.model),
+        "--model-sha256", str(local.model_sha256), "--context-length", str(local.context_length),
+        "--protocol", c.protocol,
+    )  # fmt: skip
+    if local.endpoint:
+        argv += ["--endpoint", local.endpoint]
+    for key in ("attempts", "seed"):
+        argv += [f"--{key}", v[key]] if v[key] else []
+    argv += ["--canary"] if v["canary"] else []
+    before = results.run_dirs(c.root)
+    return Plan(tuple(argv), "", lambda: results.collect_local(c.root, before))
+
+
+def _never(c: Context, v: Values, phase: str) -> Outcome:
+    raise ValueError("a long step runs as a subprocess")
+
+
+def preview(step: Step, plan: Plan, values: Values) -> Outcome:
+    """What a long step would run, before the click: the command line and where it writes."""
+    out = f" It writes {plan.out}." if plan.out else " It writes a new run directory."
+    message = (
+        "The server runs exactly this command line, without a shell, in its own process "
+        f"group, and stops it when you cancel.{out}"
+    )
+    fields = {
+        "action": f"/step/{step.name}",
+        "button": "Start",
+        "fields": {**values, "phase": "start"},
+    }
+    return Outcome(
+        "ok", "preview: " + step.title, message=message,
+        texts=({"title": "Command line", "text": shlex.join(plan.argv)},), form=fields,
+    )  # fmt: skip
 
 
 # --- the writers: first a preview, then the write ------------------------------------------
@@ -298,7 +534,7 @@ def _writer(step: str, button: str):
 
     def build(make):
         def run(c: Context, v: Values, phase: str) -> Outcome:
-            path, text, then, found = make(c.spec, v, phase != "write")
+            path, text, then, found = make(c.records, v, phase != "write")
             rel = path.resolve().relative_to(c.root.resolve()).as_posix()
             if phase != "write":
                 form = {
@@ -397,6 +633,12 @@ STEPS: dict[str, Step] = {
         Step("context", "Context", _fields(_UNIT, "save|Save it below regen/runs/context/|check||*"), _context),
         Step("compact", "Compaction", (), _compact),
         Step("measures", "Measures", (), _measures),
+        Step("schema", "Schema", _fields("kind|Kind|select|schemas", "write|Write it to regen/schemas/ (never overwrites)|check||*"), _schema, needs_spec=False),
+        Step("explain", "Explain", _fields("id|Check|select|checks"), _explain, needs_spec=False),
+        Step("example", "Example", _fields("kind|Kind|select|examples"), _example, needs_spec=False),
+        Step("mutate", "Mutation analysis", _fields(_UNIT, "max|Maximum number of mutants|int|1:1000|*", "timeout|Seconds per evaluation run|int|1:3600|*"), _never, plan=_plan_mutate),
+        Step("score", "Score a candidate", _fields(_UNIT, "candidate|Candidate (a tracked Python file)|select|candidates", "base|Base revision|select|bases"), _never, plan=_plan_score),
+        Step("local", "Regenerate with a local model", _fields(_UNIT, "attempts|Attempts|int|1:10|*", "seed|Seed|int|0:1000000|*", "canary|Run the canary only|check||*"), _never, plan=_plan_local, blockers=_local_missing),
         Step("new-unit", "New unit", _fields("module|Module|select|unrecorded", "pace|Pace|select|paces"), _new_unit, writes=True),
         Step("add-intent", "Add an intent item", _fields(_UNIT, "scope|Scope", "invariant|Invariant|area", "reason|Reason|area", "id|Id|text||*", "evaluations|Evaluations (one test name per line)|area||*", "decisions|Decisions|pick|decisions|*"), _add_intent, writes=True),
         Step("add-consumer", "Add a consumer", _fields(_UNIT, "ref|Reference (a repository path, or text for external)", "kind|Kind|select|kinds|*", "note|Note|text||*"), _add_consumer, writes=True),

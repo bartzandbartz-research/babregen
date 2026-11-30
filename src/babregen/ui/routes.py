@@ -17,13 +17,16 @@ A step page of a later stage registers with one `Route` entry, builds its page w
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
+from babregen.spec import SpecError
 from babregen.ui import commit, config, html, status, steps
 from babregen.ui.jobs import JOB_ID, Busy, Job, JobStore, Outcome
 from babregen.ui.project import Loaded, Project, load, packages
@@ -35,7 +38,13 @@ HTML = "text/html; charset=utf-8"
 
 @dataclass
 class App:
-    """What the pages need: the project and its jobs."""
+    """What the pages need: the project and its jobs.
+
+    Attributes:
+        project (Project): The project of this server.
+        store (JobStore): Its jobs.
+
+    """
 
     project: Project
     store: JobStore
@@ -43,7 +52,18 @@ class App:
 
 @dataclass
 class Request:
-    """One request that passed the checks of the server."""
+    """One request that passed the checks of the server.
+
+    Attributes:
+        method (str): ``GET`` or ``POST``.
+        path (str): The path as sent, without the query.
+        query (dict[str, list[str]]): The parsed query.
+        form (dict[str, list[str]]): The parsed form of a POST, without the token.
+        token (str): The token of this session, for the forms of a page.
+        app (App): The project and its jobs.
+        groups (tuple[str, ...]): The parts of the path that the pattern captured.
+
+    """
 
     method: str
     path: str
@@ -60,7 +80,15 @@ class Request:
 
 @dataclass
 class Response:
-    """What a page function returns."""
+    """What a page function returns.
+
+    Attributes:
+        status (int): The HTTP status.
+        body (bytes): The content.
+        content_type (str): The media type.
+        location (str): For a redirect, the address to go to.
+
+    """
 
     status: int = 200
     body: bytes = b""
@@ -236,6 +264,7 @@ def post_pilots(request: Request) -> Response:
         "Choose the pilots",
         {"pilots": list(ordered)},
         _pilots_job(app, ordered),
+        True,
     )
 
 
@@ -269,7 +298,11 @@ def _unit_rows(root: Path, row: status.UnitRow) -> list[list[object]]:
         why = html.esc(row.blocked)
         if row.where[0]:
             why = f"{why} {html.editor_link(root / row.where[0], row.where[1], 'open')}"
-        text = f"next: {html.esc(row.next)}" + (
+        go = "".join(
+            f" {html.link(f'/step/{name}?unit={quote(row.module)}', name, new_tab=True, kind='')}"
+            for name in row.go
+        )
+        text = f"next: {html.esc(row.next)}{go}" + (
             f"<br>blocked: {why}" if row.blocked else ""
         )
         out.append([html.Html(""), html.Html(text)] + [""] * 6)
@@ -430,6 +463,38 @@ def _push_section(request: Request, job: Job) -> str:
     )
 
 
+def _elapsed(job: Job) -> str:
+    """How long the job has run, or ran, as ``1 min 12 s``."""
+    form = "%Y-%m-%dT%H:%M:%SZ"
+    start = datetime.strptime(job.started, form).replace(tzinfo=UTC)
+    end = (
+        datetime.strptime(job.ended, form).replace(tzinfo=UTC)
+        if job.ended
+        else datetime.now(UTC)
+    )
+    seconds = max(0, int((end - start).total_seconds()))
+    return f"{seconds // 60} min {seconds % 60} s" if seconds >= 60 else f"{seconds} s"
+
+
+def _process_section(request: Request, job: Job) -> str:
+    """The command line, the progress, the end of the log and the cancel button of a long job."""
+    if not job.argv:
+        return ""
+    runner = request.app.store.runner
+    parts = [f'<h2>Command</h2><pre class="log">{html.esc(shlex.join(job.argv))}</pre>']
+    if job.kind == "mutate":
+        done = sum(
+            1
+            for x in runner.tail(job.id, 100000, 1 << 20).splitlines()
+            if re.match(r"M\d+ ", x)
+        )
+        parts.append(f"<p>{done} mutants done.</p>")
+    parts.append(f'<h2>Log</h2><pre class="log">{html.esc(runner.tail(job.id))}</pre>')
+    if job.running:
+        parts.append(html.form(f"/jobs/{job.id}/cancel", request.token, "", "Cancel"))
+    return "".join(parts)
+
+
 def job_page(request: Request) -> Response:
     """``GET /jobs/<id>``: the progress or the result of one job, and its commit button."""
     app = request.app
@@ -441,6 +506,7 @@ def job_page(request: Request) -> Response:
         ("kind", job.kind),
         ("started", job.started),
         ("ended", job.ended or "still running"),
+        ("elapsed", _elapsed(job)),
         ("state", html.badge(job.exit_class, job.exit_class)),
         ("summary", job.summary),
     ]
@@ -458,6 +524,7 @@ def job_page(request: Request) -> Response:
             "<h2>Inputs</h2>"
             + html.table(["name", "value"], [[k, v[:200]] for k, v in shown])
         )
+    parts.append(_process_section(request, job))
     result = app.store.result(job.id) if not job.running else None
     if result:
         if result.get("message"):
@@ -594,13 +661,27 @@ def post_settings(request: Request) -> Response:
 # --- steps, commit and push -----------------------------------------------------
 
 
+def _busy(request: Request, exc: Busy) -> Response:
+    """The 409 for a refused action; it links to the long job that runs, if that is why."""
+    body = f'<p class="error">{html.esc(exc)}</p>'
+    if exc.job_id:
+        body += f"<p>{html.link(f'/jobs/{exc.job_id}', 'Open the running job')}</p>"
+    return _render(request, "Busy", body, status_code=409, counters=[])
+
+
 def _start(
-    request: Request, kind: str, title: str, inputs: dict, work: Callable[[], Outcome]
+    request: Request,
+    kind: str,
+    title: str,
+    inputs: dict,
+    work: Callable[[], Outcome],
+    writes: bool = False,
 ) -> Response:
+    """Run `work` as a job and redirect to its page; a busy project answers 409."""
     try:
-        job = request.app.store.run(kind, title, inputs, work)
+        job = request.app.store.run(kind, title, inputs, work, writes=writes)
     except Busy as exc:
-        return _problem(request, 409, "Busy", str(exc))
+        return _busy(request, exc)
     return redirect(f"/jobs/{job.id}")
 
 
@@ -610,11 +691,13 @@ def _step(request: Request) -> tuple[steps.Step, steps.Context] | Response:
         return _problem(request, 404, "Not found", "There is no such step.")
     root = request.app.project.root
     spec = load(root).spec
-    if spec is None:
+    if spec is None and step.needs_spec:
         return _problem(
             request, 400, step.title, "The records do not load; see the start page."
         )
-    return step, steps.Context(root, spec, config.load_ui(root).pilots)
+    ui = config.load_ui(root)
+    machine = config.load_machine(request.app.project.state_dir)
+    return step, steps.Context(root, spec, ui.pilots, machine, ui.protocol)
 
 
 def step_page(request: Request) -> Response:
@@ -631,27 +714,68 @@ def step_page(request: Request) -> Response:
     )
 
 
+def _long(
+    request: Request,
+    step: steps.Step,
+    context: steps.Context,
+    values: dict,
+    inputs: dict,
+):
+    """The two requests of a long step: the preview of its command line, then the start."""
+    missing = step.blockers(context) if step.blockers else []
+    if missing:
+        return _problem(request, 400, step.title, "Missing: " + "; ".join(missing))
+    try:
+        plan = step.plan(context, values)
+    except (ConfigurationError, SpecError, ValueError) as exc:
+        return _problem(request, 400, step.title, str(exc))
+    if inputs["phase"] == "preview":
+        work = lambda: steps.preview(step, plan, values)
+        return _start(request, step.name, step.title, inputs, work)
+    if plan.out:
+        inputs = {**inputs, "out": plan.out}
+    try:
+        job = request.app.store.runner.start(
+            step.name, step.title, inputs, list(plan.argv), context.root, plan.collect()
+        )
+    except Busy as exc:
+        return _busy(request, exc)
+    return redirect(f"/jobs/{job.id}")
+
+
 def post_step(request: Request) -> Response:
-    """``POST /step/<name>``: run the step as a job, or show the preview of a writer."""
+    """``POST /step/<name>``: run the step as a job, show the preview of a writer or of a
+    long step, or start a long step."""
     found = _step(request)
     if isinstance(found, Response):
         return found
     step, context = found
-    phase = request.one("phase") if step.writes else "run"
-    if phase not in ("run", "preview", "write"):
+    phases = ("preview", "write") if step.writes else ("preview", "start")
+    phase = request.one("phase") if (step.writes or step.plan) else "run"
+    if phase not in (*phases, "run") or (phase == "run" and (step.writes or step.plan)):
         return _problem(request, 400, step.title, "Unknown phase.")
-    form = dict(request.form)
     try:
-        values = steps.read_values(step, context, form)
+        values = steps.read_values(step, context, dict(request.form))
     except ValueError as exc:
         return _problem(request, 400, step.title, str(exc))
     inputs = {
         **{k: v for k, v in values.items() if v not in ("", False)},
         "phase": phase,
     }
-    return _start(
-        request, step.name, step.title, inputs, lambda: step.run(context, values, phase)
+    if step.plan:
+        return _long(request, step, context, values, inputs)
+    writes = (step.writes and phase == "write") or bool(
+        values.get("save") or values.get("write")
     )
+    work = lambda: step.run(context, values, phase)
+    return _start(request, step.name, step.title, inputs, work, writes)
+
+
+def post_cancel(request: Request) -> Response:
+    """``POST /jobs/<id>/cancel``: stop the running long job."""
+    if not request.app.store.runner.cancel(request.groups[0]):
+        return _busy(request, Busy("This job is not running."))
+    return redirect(f"/jobs/{request.groups[0]}")
 
 
 def post_commit(request: Request) -> Response:
@@ -665,7 +789,7 @@ def post_commit(request: Request) -> Response:
     digest = request.one("digest")
     return _start(
         request, "commit", f"Commit the files of {job.id}", {"job": job.id},
-        lambda: commit.run_commit(root, job, digest),
+        lambda: commit.run_commit(root, job, digest), True,
     )  # fmt: skip
 
 
@@ -680,7 +804,7 @@ def post_push(request: Request) -> Response:
     head = request.one("head")
     return _start(
         request, "push", f"Push after {job.id}", {"job": job.id},
-        lambda: commit.run_push(root, head),
+        lambda: commit.run_push(root, head), True,
     )  # fmt: skip
 
 
@@ -712,6 +836,7 @@ ROUTES: tuple[Route, ...] = (
     _route("POST", r"/settings", post_settings),
     _route("GET", r"/step/([a-z-]+)", step_page),
     _route("POST", r"/step/([a-z-]+)", post_step),
+    _route("POST", rf"/jobs/({JOB_ID.pattern})/cancel", post_cancel),
     _route("POST", rf"/commit/({JOB_ID.pattern})", post_commit),
     _route("POST", rf"/push/({JOB_ID.pattern})", post_push),
     _route("GET", r"/static/style\.css", style_sheet),
@@ -721,7 +846,18 @@ ROUTES: tuple[Route, ...] = (
 
 
 def resolve(method: str, path: str) -> tuple[Route, tuple[str, ...]] | list[str] | None:
-    """Find the route for a request."""
+    """Find the route for a request.
+
+    Args:
+        method: The HTTP method.
+        path: The path as sent, without the query. It is matched as it is, never
+            decoded and never joined to a directory.
+
+    Returns:
+        The route and the captured groups; a list of the methods that this path allows
+        if it exists for another method; ``None`` if no route has this path.
+
+    """
     allowed = []
     for route in ROUTES:
         match = route.pattern.fullmatch(path)

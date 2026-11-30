@@ -18,11 +18,14 @@ one is stale is judged by the step pages of a later stage.
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.checks import check_unit
 from babregen.reports import deletion_test
@@ -76,7 +79,13 @@ CODING_NEXT = {
 
 @dataclass(frozen=True)
 class Cell:
-    """One cell of a unit row."""
+    """One cell of a unit row.
+
+    Attributes:
+        text (str): What it shows.
+        kind (str): ``ok``, ``result``, ``failed`` or ``""`` for a plain state.
+        step (str): The step page that opens from the cell; ``""`` if there is none.
+    """
 
     text: str
     kind: str = ""
@@ -85,7 +94,19 @@ class Cell:
 
 @dataclass(frozen=True)
 class UnitRow:
-    """One module of a pilot."""
+    """One module of a pilot.
+
+    Attributes:
+        module (str): The dotted module name, which is also the name of its unit.
+        record (str): The path of the unit record below the project root, or ``""``.
+        cells (tuple[Cell, ...]): One cell per column of `COLUMNS`.
+        next (str): What comes next, in plain words; ``""`` if nothing does.
+        blocked (str): Why the next step cannot be taken, or why a result is stale; else ``""``.
+        where (tuple[str, int | None]): A file and line that the reason is about, for an
+            editor link; ``("", None)`` if none.
+        go (tuple[str, ...]): The step pages that the next step may be started from; the
+            overview shows each as a link.
+    """
 
     module: str
     record: str = ""
@@ -93,6 +114,7 @@ class UnitRow:
     next: str = ""
     blocked: str = ""
     where: tuple[str, int | None] = ("", None)
+    go: tuple[str, ...] = ()
 
     @property
     def has_record(self) -> bool:
@@ -101,7 +123,17 @@ class UnitRow:
 
 @dataclass(frozen=True)
 class ReviewDir:
-    """A gate or a coding directory of the project, as its ``status`` reports it."""
+    """A gate or a coding directory of the project, as its ``status`` reports it.
+
+    Attributes:
+        kind (str): ``gate`` or ``coding``.
+        path (str): The directory below the project root.
+        units (tuple[str, ...]): The units the directory is about, as its manifest names them.
+        stage (str): The stage reached; ``unreadable`` if the status could not be made.
+        next (str): The next step in plain words.
+        blocked (str): Why it cannot be taken; ``""`` if nothing blocks it.
+        facts (tuple[str, ...]): Counts that the pages show too.
+    """
 
     kind: str
     path: str
@@ -114,7 +146,14 @@ class ReviewDir:
 
 @dataclass(frozen=True)
 class PilotStatus:
-    """One pilot with its modules."""
+    """One pilot with its modules.
+
+    Attributes:
+        package (str): The dotted name of the package directory.
+        path (str): Its path below the project root; ``""`` if the directory is gone.
+        rows (tuple[UnitRow, ...]): One row per module.
+        problem (str): A reason shown instead of rows, for a pilot that is not found.
+    """
 
     package: str
     path: str
@@ -260,32 +299,49 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
     )
     stem = _stem(spec, module)
     reports = [(p, d) for p, d in found.mutations if d.get("unit") == module]
-    survivors = None
+    survivors, stale_report = None, ""
     if reports:
-        data = reports[-1][1]
+        path, data = reports[-1]
         planted, killed = int(data.get("planted", 0)), int(data.get("killed", 0))
         survivors = planted - killed
-        mutated = Cell(f"{killed} of {planted}", "ok" if not survivors else "result")
-    else:
-        mutated = Cell("not run")
-    mine = [r for r in reviews if r.kind == "gate" and _about(r.units, spec, module)]
-    gated = Cell(mine[-1].stage, "ok" if mine[-1].stage == "complete" else "result") if mine else (
-        Cell("none needed", "ok") if survivors == 0 else Cell("none")
-    )  # fmt: skip
-    runs = [d for p, d in found.runs if d.get("unit") in (stem, module)]
-    if runs:
-        last = runs[-1]
-        ran = (
-            Cell("accepted", "ok")
-            if last.get("accepted") is True
-            else (
-                Cell("rejected", "result")
-                if last.get("accepted") is False
-                else Cell(str(last.get("status", "found")))
-            )
+        stale_report = _stale_report(spec, path, data)
+        text = f"{killed} of {planted}"
+        mutated = (
+            Cell(f"stale: {text}", "result", "mutate")
+            if stale_report
+            else Cell(text, "ok" if not survivors else "result")
         )
     else:
-        ran = Cell("not run")
+        mutated = Cell("not run", "", "mutate")
+    mine = [r for r in reviews if r.kind == "gate" and _about(r.units, spec, module)]
+    gated = (
+        Cell(mine[-1].stage, "ok" if mine[-1].stage == "complete" else "result")
+        if mine
+        else Cell("none needed", "ok") if survivors == 0 else Cell("none")
+    )
+    runs = sorted(
+        (d for p, d in found.runs if d.get("unit") in (stem, module)),
+        key=lambda d: str(d.get("started", "")),
+    )
+    stale_run = [f for f in findings if f.id in ("PROV08", "PROV09")]
+    if runs:
+        accepted = runs[-1].get("accepted")
+        word = (
+            "accepted"
+            if accepted is True
+            else (
+                "rejected"
+                if accepted is False
+                else str(runs[-1].get("status", "found"))
+            )
+        )
+        ran = (
+            Cell(f"stale: {word}", "result", "score")
+            if stale_run
+            else Cell(word, "ok" if accepted is True else "result")
+        )
+    else:
+        ran = Cell("not run", "", "score")
     coded = [r for r in reviews if r.kind == "coding" and _about(r.units, spec, module)]
     coding_cell = (
         Cell(coded[-1].stage, "ok" if coded[-1].stage == "complete" else "result")
@@ -293,28 +349,66 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         else Cell("none needed", "ok") if runs and ran.text == "accepted" else Cell("waits" if not runs else "none")
     )  # fmt: skip
     cells = (Cell("ok"), checked, deleted, mutated, gated, ran, coding_cell)
+
+    def row(next_step: str, blocked: str = "", *go: str) -> UnitRow:
+        return UnitRow(module, rel, cells, next_step, blocked, ("", None), go)
+
     if not reports:
-        return UnitRow(
-            module, rel, cells,
-            f"run the mutation analysis: babregen mutate {stem} (the button comes with a later stage)",
-        )  # fmt: skip
+        return row(f"run the mutation analysis of {stem}", "", "mutate")
+    if stale_report:
+        return row(f"run the mutation analysis of {stem} again", stale_report, "mutate")
     if survivors and not mine:
-        return UnitRow(
-            module, rel, cells,
+        return row(
             f"start the gate for the {survivors} survivors of {stem}: babregen gate start "
-            "(the pages of this step come with a later stage)",
-        )  # fmt: skip
-    if mine and mine[-1].stage != "complete":
-        return UnitRow(module, rel, cells, f"gate: {mine[-1].next}", mine[-1].blocked)
-    if not runs:
-        return UnitRow(module, rel, cells, f"judge a candidate or regenerate {stem}: babregen score or local")  # fmt: skip
-    if ran.text == "rejected" and not coded:
-        return UnitRow(module, rel, cells, "code the failure of the rejected run: babregen coding start")  # fmt: skip
-    if coded and coded[-1].stage != "complete":
-        return UnitRow(
-            module, rel, cells, f"coding: {coded[-1].next}", coded[-1].blocked
+            "(the pages of this step come with a later stage)"
         )
+    if mine and mine[-1].stage != "complete":
+        return row(f"gate: {mine[-1].next}", mine[-1].blocked)
+    if not runs:
+        return row(f"judge a candidate or regenerate {stem}", "", "score", "local")
+    if stale_run:
+        return row(
+            f"judge or regenerate {stem} again", stale_run[0].message, "score", "local"
+        )
+    if ran.text == "rejected" and not coded:
+        return row("code the failure of the rejected run: babregen coding start")
+    if coded and coded[-1].stage != "complete":
+        return row(f"coding: {coded[-1].next}", coded[-1].blocked)
     return UnitRow(module, rel, cells)
+
+
+def _stale_report(spec: RegenSpec, path: str, data: dict) -> str:
+    """Why a mutation report no longer describes its module, or ``""`` if it still does.
+
+    A report is stale when it was made from a tree with uncommitted changes, when the
+    module no longer has the recorded hash, or when the module or its evaluations differ
+    from the recorded commit. The reason is worded for the person.
+    """
+    module = str(data.get("module", ""))
+    day = Path(path).name[:10]
+    when = f" of {day}" if re.fullmatch(r"\d{4}-\d\d-\d\d", day) else ""
+    name = Path(module).name or "the module"
+    if data.get("dirty"):
+        return (
+            f"The mutation report{when} was made from a tree with uncommitted changes. "
+            "Commit first, then run mutate again."
+        )
+    target = spec.root / module
+    recorded = data.get("module_sha256")
+    if target.is_file() and recorded != hashlib.sha256(target.read_bytes()).hexdigest():
+        return (
+            f"The mutation report{when} was made from another {name}. Run mutate again."
+        )
+    base = str(data.get("base", ""))
+    paths = [module, *(str(e) for e in data.get("evaluations", []))]
+    if base and module:
+        changed = _git.run(spec.root, "diff", "--quiet", base, "--", *paths)
+        if changed.returncode == 1:
+            return (
+                f"The module or its evaluations changed since the commit {base[:12]} that "
+                f"the mutation report{when} was made from. Run mutate again."
+            )
+    return ""
 
 
 def pilot_status(

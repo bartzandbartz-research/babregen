@@ -55,7 +55,7 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # _git holds the few git calls; review and ui build on it.
 # ui (ADR 0002, the browser interface) is imported only by the module `ui` of `commands`; it
 # builds on spec, _tools, _git and review, on the value-returning modules of the fast commands
-# (checks, compact, context, measures, reports, write) and never imports mutation or drivers (the steps that need them
+# (checks, compact, context, explain, measures, reports, schema, write) and never imports mutation or drivers (the steps that need them
 # run as a subprocess);
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
@@ -83,4 +83,4 @@ schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_pytest_runner", "_tools", "judge", "spec"]
 review = ["__init__", "_git", "_tools", "judge", "spec"]
-ui = ["_git", "_tools", "checks", "compact", "context", "measures", "reports", "review", "spec", "write"]
+ui = ["_git", "_tools", "checks", "compact", "context", "explain", "measures", "reports", "review", "schema", "spec", "write"]

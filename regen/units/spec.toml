@@ -624,3 +624,14 @@ note = ""
 ref = "tests/test_regen_eval_ui_steps.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/routes.py"
+kind = "code"
+note = ""
+
+
+[[consumers]]
+ref = "tests/ui_longhelp.py"
+kind = "test"
+note = ""

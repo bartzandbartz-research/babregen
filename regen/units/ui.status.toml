@@ -22,6 +22,7 @@ public = [
     "review_dirs",
 ]
 depends_on = [
+    "babregen._git",
     "babregen._tools.ConfigurationError",
     "babregen.checks.check_unit",
     "babregen.reports.deletion_test",
@@ -86,6 +87,28 @@ evaluations = [
     "test_a_review_directory_that_cannot_be_read_is_shown_not_hidden",
     "test_the_words_cover_every_step_of_the_status_vocabularies",
     "test_nothing_below_sealed_or_proposals_is_entered",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UISTA-4"
+scope = "the mutation and run columns"
+invariant = """
+A mutation report or a run that is found is shown, and it is marked stale, with the reason, when the
+module no longer has the recorded hash, the report says dirty, the module or its evaluations differ from
+the recorded commit, or the check says PROV08 or PROV09 for the run; for a run the overview uses the
+wording of the check. A stale result is not hidden and the next step proposes the rerun with a link to
+the step. The steps that the overview proposes are links."""
+reason = """
+A verdict that no longer describes the code must not be read as current, and the overview must agree with
+the check."""
+evaluations = [
+    "test_the_overview_links_the_steps_it_proposes",
+    "test_a_report_of_the_unchanged_module_is_current",
+    "test_a_changed_module_makes_the_report_stale_with_its_reason_and_proposes_the_rerun",
+    "test_a_report_of_a_dirty_tree_is_stale",
+    "test_changed_evaluations_since_the_recorded_commit_make_the_report_stale",
+    "test_a_run_is_stale_exactly_where_the_check_says_so_in_its_words",
 ]
 decisions = ["browser-interface"]
 

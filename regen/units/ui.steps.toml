@@ -7,7 +7,16 @@ from lists that the server made, and what it runs. A step that only reads shows 
 tables; the four writers show a preview first and write only on a second request with the
 same fields."""
 pace = "medium"
-public = ["STEPS", "Context", "Field", "Step", "form_html", "read_values"]
+public = [
+    "STEPS",
+    "Context",
+    "Field",
+    "Plan",
+    "Step",
+    "form_html",
+    "preview",
+    "read_values",
+]
 depends_on = [
     "babregen.checks.Finding",
     "babregen.checks.exit_code",
@@ -22,7 +31,17 @@ depends_on = [
     "babregen.spec.DECISION_STATUSES",
     "babregen.spec.PACES",
     "babregen.spec.RegenSpec",
+    "babregen._git",
+    "babregen.checks.CHECKS",
+    "babregen.explain.EXAMPLES",
+    "babregen.explain.example_text",
+    "babregen.explain.explain_text",
+    "babregen.schema.schema_text",
+    "babregen.spec.FIELDS",
+    "babregen.spec.resolve_unit",
     "babregen.ui",
+    "babregen.ui.config.DEFAULT_PROTOCOL",
+    "babregen.ui.config.MachineConfig",
     "babregen.ui.jobs.Outcome",
     "babregen.ui.project.pilot_modules",
     "babregen.write.add_consumer",
@@ -31,7 +50,7 @@ depends_on = [
     "babregen.write.scaffold_unit",
     "babregen.write.write_unit",
 ]
-evaluations = ["tests/test_regen_eval_ui_steps.py"]
+evaluations = ["tests/test_regen_eval_ui_steps.py", "tests/test_regen_eval_ui_longsteps.py"]
 unit_tests = []
 
 [[intent]]
@@ -57,7 +76,7 @@ decisions = ["browser-interface"]
 id = "UISTP-2"
 scope = "the steps that read"
 invariant = """
-check, deletion-test, context, compact and measures run as a job
+check, deletion-test, context, compact, measures, schema, explain and example run as a job
 and show tables or text built from the values that the functions below the commands return.
 An exit code 1 of the command is the exit class result, not a failure. A file that a step
 writes is new: an existing file is never touched."""
@@ -69,7 +88,8 @@ evaluations = [
     "test_check_without_findings_is_ok",
     "test_context_is_shown_and_saved_on_request",
     "test_compact_and_measures_show_tables",
-    "test_the_steps_that_are_not_built_are_unknown",
+    "test_schema_explain_and_example",
+    "test_the_steps_that_do_not_exist_are_unknown",
     "test_a_step_run_is_a_job_with_its_inputs",
     "test_a_second_action_at_the_same_time_answers_409",
 ]
@@ -93,6 +113,53 @@ evaluations = [
 ]
 decisions = ["browser-interface"]
 
+[[intent]]
+id = "UISTP-4"
+scope = "mutate, score, local"
+invariant = """
+A long step is previewed first: the first request shows the exact command line, which the server
+builds from listed values and bounded numbers only, and writes where it will write. The start runs that
+command as a subprocess. mutate writes a new report below regen/runs/mutate/, score a new run directory
+below regen/runs/, and a repeated run gets the suffix -r2, -r3 and never overwrites. local takes model,
+hash, context length and endpoint from the settings of the machine and says what is missing instead of
+offering the button. A candidate is one of the tracked files, and one that starts with a dash is not
+taken for an option."""
+reason = """
+The interface must not become a way to run a free command, and a result is evidence that is never
+overwritten."""
+evaluations = [
+    "test_the_forms_offer_listed_values_and_bounded_numbers",
+    "test_a_candidate_must_be_one_of_the_tracked_files_and_a_base_one_of_the_list",
+    "test_a_tracked_file_with_a_leading_dash_is_not_taken_for_an_option",
+    "test_the_preview_shows_the_command_line_and_starts_nothing",
+    "test_a_repeated_run_gets_the_suffix_and_never_overwrites",
+    "test_local_says_what_is_missing_instead_of_offering_the_button",
+    "test_local_uses_the_settings_of_the_machine_and_nothing_free",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UISTP-5"
+scope = "the results of the long steps"
+invariant = """
+The result page shows tables read from the files that the command wrote: the mutation report with killed
+of planted and the survivors with their diffs, and for score and local the attempts, the final module, the
+accepted verdict or the reason of the abort; it lists the written files for the commit button. An exit
+code 1 is a result. The commands run to the end in a project that lies below the top of its repository."""
+reason = """
+A result must not depend on terminal text, and it must be found again from the files after a restart."""
+evaluations = [
+    "test_the_mutation_report_becomes_tables_and_diffs",
+    "test_a_run_becomes_tables_and_lists_every_file_it_wrote",
+    "test_an_aborted_local_run_says_why_and_only_new_directories_count",
+    "test_the_exit_code_one_is_a_result_and_two_is_a_failure",
+    "test_a_real_mutate_runs_to_the_end_shows_its_result_and_its_report_can_be_committed",
+    "test_a_real_mutate_that_is_cancelled_leaves_no_process_and_says_cancelled",
+    "test_a_real_score_runs_and_a_second_run_gets_a_new_directory",
+    "test_a_real_local_run_against_a_fake_model_server",
+]
+decisions = ["browser-interface"]
+
 [[consumers]]
 ref = "src/babregen/ui/routes.py"
 kind = "code"
@@ -100,5 +167,10 @@ note = "the step routes"
 
 [[consumers]]
 ref = "tests/test_regen_eval_ui_steps.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/ui_longhelp.py"
 kind = "test"
 note = ""

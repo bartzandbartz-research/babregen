@@ -1,0 +1,417 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the unit babregen.ui.steps, long steps (regen/units/ui.steps.toml).
+
+``mutate``, ``score`` and ``local`` as subprocess jobs: the form, the command line that is
+shown before the click, the results read from the files, the names of the results, the
+and the commands themselves run to the end. A project that lies
+in a subdirectory of its repository is used throughout.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import sys
+import time
+import tomllib
+
+import pytest
+from conftest import GOOD_CALC, git
+from test_local import FakeServer, fenced
+from ui_client import Client, running
+from ui_longhelp import (
+    MODULE,
+    UNIT,
+    context,
+    finish,
+    fixture_report,
+    job_id,
+    run_toml,
+    values,
+)
+
+from babregen.ui import config, results, steps
+from babregen.ui.project import Project
+
+pytestmark = pytest.mark.regen
+
+
+# -- the forms
+
+
+def test_the_forms_offer_listed_values_and_bounded_numbers(browser):
+    page = browser.get("/step/mutate").body
+    assert (
+        'name="unit"' in page and 'type="number" name="max" min="1" max="1000"' in page
+    )
+    assert 'type="number" name="timeout" min="1" max="3600"' in page
+    score = browser.get("/step/score").body
+    assert 'value="src/samplepkg/core/calc.py"' in score and 'value="HEAD"' in score
+    assert "regen/units/core.calc.toml" not in score  # only tracked Python files
+    for fields in (
+        {"unit": "nope"},
+        {"unit": UNIT, "max": "0"},
+        {"unit": UNIT, "max": "1001"},
+        {"unit": UNIT, "max": "5; rm -rf"},
+        {"unit": UNIT, "timeout": "-1"},
+        {"unit": UNIT, "timeout": "99999"},
+    ):
+        assert (
+            browser.post("/step/mutate", {**fields, "phase": "preview"}).status == 400
+        ), fields
+    assert browser.post("/step/mutate", {"unit": UNIT}).status == 400  # no phase
+
+
+def test_a_candidate_must_be_one_of_the_tracked_files_and_a_base_one_of_the_list(
+    browser, sub
+):
+    (sub / "untracked.py").write_text("x = 1\n")
+    base = {"unit": UNIT, "base": "HEAD", "phase": "preview"}
+    for candidate in (
+        "untracked.py",
+        "../outside.py",
+        "/etc/passwd",
+        "regen/ui.toml",
+        "--help",
+    ):
+        assert (
+            browser.post("/step/score", {**base, "candidate": candidate}).status == 400
+        ), candidate
+    for odd in ("main", "--all", "HEAD~1", "0" * 40):
+        assert (
+            browser.post(
+                "/step/score", {**base, "candidate": MODULE, "base": odd}
+            ).status
+            == 400
+        ), odd
+    assert browser.post("/step/score", {**base, "candidate": MODULE}).status == 303
+
+
+def test_a_tracked_file_with_a_leading_dash_is_not_taken_for_an_option(sub):
+    (sub / "-odd.py").write_text("x = 1\n")
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "odd")
+    plan = steps.STEPS["score"].plan(
+        context(sub),
+        values(steps.STEPS["score"], unit=UNIT, candidate="-odd.py", base="HEAD"),
+    )
+    assert "./-odd.py" in plan.argv and "-odd.py" not in plan.argv
+
+
+def test_the_preview_shows_the_command_line_and_starts_nothing(browser, sub):
+    reply = browser.post(
+        "/step/mutate", {"unit": UNIT, "max": "3", "timeout": "5", "phase": "preview"}
+    )
+    page = browser.get(reply.headers["location"]).body
+    assert "Command line" in page and "<pre" in page
+    shown = page.split('<pre class="log">')[1].split("</pre>")[0]
+    assert shown.startswith(sys.executable) and "-m babregen --root" in shown
+    assert (
+        f" mutate {UNIT} --out regen/runs/mutate/" in shown
+        and "--max 3 --timeout 5" in shown
+    )
+    assert "without a shell" in page and 'action="/step/mutate"' in page
+    assert 'name="phase" value="start"' in page
+    assert (
+        not list((sub / "regen" / "runs").glob("mutate/*"))
+        and browser.server.app.store.runner.running() is None
+    )
+    record = (
+        Project.open(sub).state_dir / "jobs" / job_id(reply) / "job.toml"
+    ).read_text()
+    assert "pid = 0" in record
+
+
+# -- the names of the results and the tables
+
+
+def test_a_repeated_run_gets_the_suffix_and_never_overwrites(sub):
+    step = steps.STEPS["mutate"]
+    one = step.plan(context(sub), values(step, unit=UNIT))
+    commit12 = git(sub, "rev-parse", "HEAD")[:12]
+    assert re.fullmatch(
+        rf"regen/runs/mutate/\d{{4}}-\d\d-\d\d-core\.calc-{commit12}\.toml", one.out
+    )
+    (sub / one.out).parent.mkdir(parents=True)
+    (sub / one.out).write_text("taken\n")
+    two = step.plan(context(sub), values(step, unit=UNIT))
+    assert two.out == one.out.replace(".toml", "-r2.toml")
+    (sub / two.out).write_text("taken\n")
+    assert step.plan(context(sub), values(step, unit=UNIT)).out.endswith("-r3.toml")
+    score = steps.STEPS["score"]
+    a = score.plan(
+        context(sub), values(score, unit=UNIT, candidate=MODULE, base="HEAD")
+    )
+    assert re.fullmatch(r"regen/runs/\d{4}-\d\d-\d\d-core\.calc-score-calc", a.out)
+    (sub / a.out).mkdir(parents=True)
+    b = score.plan(
+        context(sub), values(score, unit=UNIT, candidate=MODULE, base="HEAD")
+    )
+    assert b.out == a.out + "-r2"
+
+
+def test_the_mutation_report_becomes_tables_and_diffs(sub):
+    path = fixture_report(sub)
+    outcome = results.collect_mutate(sub, path.relative_to(sub).as_posix())(1)
+    summary, survivors = outcome.tables
+    assert summary["rows"][0][:5] == [UNIT, MODULE, 4, 2, 2]
+    assert [row[0] for row in survivors["rows"]] == ["M003", "M004"]
+    assert outcome.summary == "2 of 4 mutants killed" and outcome.files == (
+        path.relative_to(sub).as_posix(),
+    )
+    assert len(outcome.texts) == 2 and outcome.texts[0]["title"].startswith(
+        "M003 at line"
+    )
+    assert "@@" in outcome.texts[0]["text"] or "---" in outcome.texts[0]["text"]
+    assert results.collect_mutate(sub, "regen/runs/mutate/none.toml")(2).files == ()
+
+
+def test_a_run_becomes_tables_and_lists_every_file_it_wrote(sub):
+    run_toml(sub / "regen/runs/2026-01-01-calc-score-x")
+    outcome = results.collect_score(sub, "regen/runs/2026-01-01-calc-score-x")(1)
+    run, attempts, final = outcome.tables
+    assert run["rows"][0][:5] == [
+        "core.calc",
+        "score",
+        "completed",
+        "False",
+        "accept/1",
+    ]
+    assert attempts["rows"] == [[1, True, 3, 1, 0]] and final["rows"][0][1:3] == [2, 0]
+    assert outcome.summary == "rejected"
+    assert outcome.files == (
+        "regen/runs/2026-01-01-calc-score-x/candidate.py",
+        "regen/runs/2026-01-01-calc-score-x/run.toml",
+    )
+
+
+def test_an_aborted_local_run_says_why_and_only_new_directories_count(sub):
+    old = sub / "regen/runs/2026-01-01-old"
+    run_toml(old)
+    before = results.run_dirs(sub)
+    new = sub / "regen/runs/2026-01-02-new"
+    run_toml(
+        new, status="aborted", abort_class="network", abort_reason="session 1: refused"
+    )
+    outcome = results.collect_local(sub, before)(2)
+    assert outcome.summary == "aborted: network" and "2026-01-02-new" in outcome.message
+    assert all("2026-01-01-old" not in f for f in outcome.files)
+    assert results.collect_local(sub, results.run_dirs(sub))(1).files == ()
+
+
+def test_the_exit_code_one_is_a_result_and_two_is_a_failure(sub, tmp_path):
+    from babregen.ui.jobs import JobStore
+
+    store = JobStore(tmp_path / "state")
+    for code, wanted in ((1, "result"), (2, "failed")):
+        job = store.runner.start(
+            "mutate",
+            "m",
+            {},
+            [sys.executable, "-c", f"import sys; sys.exit({code})"],
+            sub,
+            results.collect_mutate(sub, "none.toml"),
+        )
+        end = time.monotonic() + 10
+        while store.get(job.id).running and time.monotonic() < end:
+            time.sleep(0.02)
+        assert store.get(job.id).exit_class == wanted
+
+
+# -- local: what is missing
+
+
+def test_local_says_what_is_missing_instead_of_offering_the_button(browser, sub):
+    page = browser.get("/step/local").body
+    assert "cannot start yet" in page and "<button" not in page
+    for missing in (
+        "model in the settings",
+        "model_sha256 in the settings",
+        "context_length in the settings",
+        "decision record",
+    ):
+        assert missing in page
+    assert "/settings" in page
+    refused = browser.post("/step/local", {"unit": UNIT, "phase": "preview"})
+    assert refused.status == 400 and "Missing" in refused.body
+
+
+def test_local_uses_the_settings_of_the_machine_and_nothing_free(sub):
+    step = steps.STEPS["local"]
+    machine = config.MachineConfig(
+        None, config.LocalOptions("m", "cd" * 32, 4096, "http://127.0.0.1:1234")
+    )
+    ctx = context(sub, machine=machine, protocol="why-add")
+    assert step.blockers(ctx) == []
+    plan = step.plan(ctx, values(step, unit=UNIT, attempts="2", seed="7", canary=True))
+    assert plan.argv[3:5] == ("--root", str(sub)) and plan.argv[5:7] == ("local", UNIT)
+    assert plan.argv[7:] == (
+        "--model",
+        "m",
+        "--model-sha256",
+        "cd" * 32,
+        "--context-length",
+        "4096",
+        "--protocol",
+        "why-add",
+        "--endpoint",
+        "http://127.0.0.1:1234",
+        "--attempts",
+        "2",
+        "--seed",
+        "7",
+        "--canary",
+    )
+    assert plan.out == ""
+
+
+# -- the commands themselves, run to the end (slow)
+
+
+def start_job(browser, step: str, fields: dict) -> str:
+    """Preview, then press the start button of the follow-up form, as the browser does."""
+    page = browser.get(
+        job_id_location(browser.post(f"/step/{step}", {**fields, "phase": "preview"}))
+    ).body
+    form = re.search(
+        rf'<form method="post" action="/step/{step}">(.*?)</form>', page, re.DOTALL
+    ).group(1)
+    posted = dict(re.findall(r'name="([a-z_]+)" value="([^"]*)"', form))
+    posted.pop("token")
+    assert posted["phase"] == "start"
+    return job_id(browser.post(f"/step/{step}", posted))
+
+
+def job_id_location(reply) -> str:
+    assert reply.status == 303, reply.body
+    return reply.headers["location"]
+
+
+@pytest.mark.slow
+def test_a_real_mutate_runs_to_the_end_shows_its_result_and_its_report_can_be_committed(
+    browser, sub
+):
+    job = start_job(browser, "mutate", {"unit": UNIT})
+    assert (
+        "preview"
+        not in browser.get(f"/jobs/{job}").body.split("<dt>summary</dt>")[1][:40]
+    )
+    done = finish(browser, job)
+    assert done.exit_class in ("ok", "result") and done.files and done.pid > 0
+    report = done.files[0]
+    assert re.fullmatch(
+        r"regen/runs/mutate/\d{4}-\d\d-\d\d-core\.calc-[0-9a-f]{12}\.toml", report
+    )
+    data = tomllib.loads((sub / report).read_text())
+    page = browser.get(f"/jobs/{job}").body
+    assert (
+        "Mutation report" in page
+        and f"{data['killed']} of {data['planted']} mutants killed" in done.summary
+    )
+    assert "<h2>Command</h2>" in page and "mutants done" in page and report in page
+    assert "chore(regen): record the mutation analysis of samplepkg.core.calc" in page
+    # a second run never overwrites the first
+    second = finish(browser, start_job(browser, "mutate", {"unit": UNIT}))
+    assert (
+        second.files[0] == report.replace(".toml", "-r2.toml")
+        and (sub / report).is_file()
+    )
+    # the commit button of a project below the top of its repository
+    action = re.search(r'action="(/commit/[^"]+)"', page).group(1)
+    digest = re.search(r'name="digest" value="([0-9a-f]{64})"', page).group(1)
+    committed = finish(browser, job_id(browser.post(action, {"digest": digest})))
+    assert committed.exit_class == "ok", committed.summary
+    assert git(sub, "show", "--name-only", "--format=", "HEAD") == f"demo/{report}"
+    # the overview finds both again from the files alone, also after a restart of the server
+    with running(sub) as again:
+        later = Client(again)
+        later.login()
+        text = re.sub(r"<[^>]+>", " ", later.get("/overview").body)
+        assert f"{data['killed']} of {data['planted']}" in text and "stale" not in text
+
+
+@pytest.mark.slow
+def test_a_real_mutate_that_is_cancelled_leaves_no_process_and_says_cancelled(
+    browser, sub
+):
+    slow = sub / "tests" / "test_regen_eval_calc.py"
+    slow.write_text(
+        "import time\n\n"
+        + slow.read_text().replace(
+            "def test_add():", "def test_add():\n    time.sleep(1)", 1
+        )
+    )
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "a slow evaluation")
+    job = start_job(browser, "mutate", {"unit": UNIT})
+    store = browser.server.app.store
+    pid = store.get(job).pid
+    end = time.monotonic() + 60
+    while "M001" not in store.runner.tail(job) and time.monotonic() < end:
+        time.sleep(0.1)
+    reply = browser.post(f"/jobs/{job}/cancel", {})
+    assert reply.status == 303
+    done = finish(browser, job)
+    assert (done.exit_class, done.summary) == ("cancelled", "cancelled by the person")
+    import os
+
+    with pytest.raises(ProcessLookupError):
+        os.killpg(pid, 0)
+    assert not done.files and not list((sub / "regen" / "runs").glob("mutate/*"))
+
+
+@pytest.mark.slow
+def test_a_real_score_runs_and_a_second_run_gets_a_new_directory(browser, sub):
+    fields = {"unit": UNIT, "candidate": MODULE, "base": "HEAD"}
+    first = finish(browser, start_job(browser, "score", fields))
+    assert first.exit_class in ("ok", "result"), first.summary
+    page = browser.get(f"/jobs/{first.id}").body
+    assert "<h2>Run</h2>" in page and (
+        "accepted" in first.summary or "rejected" in first.summary
+    )
+    run = tomllib.loads(
+        (sub / first.files[0].rsplit("/", 1)[0] / "run.toml").read_text()
+    )
+    assert run["unit"] == "core.calc" and first.summary == (
+        "accepted" if run["accepted"] else "rejected"
+    )
+    second = finish(browser, start_job(browser, "score", fields))
+    assert {f.split("/")[2] for f in second.files} == {
+        f"{first.files[0].split('/')[2]}-r2"
+    }
+    assert (
+        "chore(regen): record the score run of samplepkg.core.calc"
+        in browser.get(f"/jobs/{second.id}").body
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(shutil.which("lsof") is None, reason="lsof missing")
+def test_a_real_local_run_against_a_fake_model_server(browser, sub):
+    replies = {"generate": [fenced(GOOD_CALC)], "report": ["1. nothing was ambiguous"]}
+    with FakeServer(replies) as server:
+        state = Project.open(sub).state_dir
+        config.write_machine(
+            state,
+            config.MachineConfig(
+                None, config.LocalOptions("fake-model", "ab" * 32, 32768, server.url)
+            ),
+        )
+        config.write_ui(sub, config.UiConfig(("samplepkg.core",), "why-add"))
+        git(sub, "add", "-A")
+        git(sub, "commit", "-q", "-m", "protocol")
+        assert "<button" in browser.get("/step/local").body
+        job = start_job(browser, "local", {"unit": UNIT, "attempts": "1", "seed": "3"})
+        done = finish(browser, job, 300)
+    assert done.exit_class in ("ok", "result"), done.summary
+    page = browser.get(f"/jobs/{job}").body
+    assert (
+        "<h2>Run</h2>" in page
+        and "<h2>Attempts</h2>" in page
+        and "--model fake-model" in page
+    )
+    assert any(f.endswith("run.toml") for f in done.files)
+    assert "chore(regen): record the local run of samplepkg.core.calc" in page
+    assert server.requests  # the model was asked, through the endpoint of the settings

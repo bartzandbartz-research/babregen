@@ -174,3 +174,9 @@ note = "checks that the schema page has a row for every kind in `KINDS`"
 ref = "CONTRIBUTING.md"
 kind = "doc"
 note = "names `FIELDS` as the table of the file formats"
+
+
+[[consumers]]
+ref = "tests/ui_longhelp.py"
+kind = "test"
+note = ""

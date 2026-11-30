@@ -5,14 +5,20 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 import pytest
-from conftest import UNIT_FILE, edit, git
+from conftest import GOOD_CALC, UNIT_FILE, edit, git
 from gate_project import REPORT, UNIT, Flow, write_report
 from ui_client import Client, running
+from ui_longhelp import (
+    MODULE,
+    fixture_report,
+    run_toml,
+)
 
-from babregen import load_spec
+from babregen import load_spec, run_checks
 from babregen.review import _engine, coding, gate, vocab
 from babregen.ui import config, status
 
@@ -47,8 +53,11 @@ def test_a_clean_unit_proposes_the_mutation_before_anything_else(repo):
         "ok",
         "regenerable",
     )
-    assert c["mutation"].text == "not run" and c["run"].text == "not run"
-    assert row.next.startswith("run the mutation analysis: babregen mutate core.calc")
+    assert c["mutation"] == status.Cell("not run", "", "mutate")
+    assert c["run"] == status.Cell("not run", "", "score")
+    assert row.next == "run the mutation analysis of core.calc" and row.go == (
+        "mutate",
+    )
     assert row.record == "regen/units/core.calc.toml" and not row.blocked
     assert c["check"].step == "check" and c["deletion"].step == "deletion-test"
 
@@ -233,3 +242,83 @@ def test_the_status_rows_say_whether_a_record_exists(repo):
     assert core.rows[0].has_record
     assert [r.has_record for r in app.rows] == [False]
     assert gone.problem and not gone.rows
+
+
+# -- staleness and the buttons on the overview
+
+
+def overview(browser) -> str:
+    return browser.get("/overview").body
+
+
+def test_the_overview_links_the_steps_it_proposes(browser):
+    page = overview(browser)
+    assert (
+        "/step/mutate?unit=samplepkg.core.calc" in page
+        and "/step/score?unit=samplepkg.core.calc" in page
+    )
+    assert "the button comes with a later stage" not in page
+    assert "run the mutation analysis of core.calc" in page
+
+
+def test_a_report_of_the_unchanged_module_is_current(browser, sub):
+    fixture_report(sub)
+    page = overview(browser)
+    assert "2 of 4" in page and "stale" not in page
+
+
+def test_a_changed_module_makes_the_report_stale_with_its_reason_and_proposes_the_rerun(
+    browser, sub
+):
+    fixture_report(sub)
+    (sub / MODULE).write_text(GOOD_CALC.replace("a + b", "b + a"))
+    page = overview(browser)
+    assert "stale: 2 of 4" in page
+    assert (
+        "The mutation report of 2026-01-01 was made from another calc.py. Run mutate again."
+        in page
+    )
+    assert (
+        "run the mutation analysis of core.calc again" in page
+        and "/step/mutate?unit=samplepkg.core.calc" in page
+    )
+
+
+def test_a_report_of_a_dirty_tree_is_stale(browser, sub):
+    fixture_report(sub, dirty=True)
+    assert "made from a tree with uncommitted changes" in overview(browser)
+
+
+def test_changed_evaluations_since_the_recorded_commit_make_the_report_stale(
+    browser, sub
+):
+    fixture_report(sub)
+    evaluation = sub / "tests" / "test_regen_eval_calc.py"
+    evaluation.write_text(evaluation.read_text() + "\n# a change\n")
+    page = overview(browser)
+    assert "changed since the commit" in page and "stale: 2 of 4" in page
+
+
+def test_a_run_is_stale_exactly_where_the_check_says_so_in_its_words(browser, sub):
+    fixture_report(sub, survivors=0)
+    run_toml(sub / "regen/runs/2026-01-01-calc-score-x")
+    path = sub / "regen/runs/2026-01-01-calc-score-x/run.toml"
+    path.write_text(
+        path.read_text() + '\n[inputs]\nmodule_sha256 = "' + "0" * 64 + '"\n'
+    )
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "a run")
+    spec = load_spec(sub)
+    finding = next(f for f in run_checks(spec) if f.id == "PROV09")
+    page = overview(browser)
+    assert "stale: rejected" in page and finding.message in page
+    assert "judge or regenerate core.calc again" in page
+    path.write_text(
+        path.read_text().replace(
+            "0" * 64, hashlib.sha256((sub / MODULE).read_bytes()).hexdigest()
+        )
+    )
+    page = overview(browser)
+    assert "stale" not in re.sub(r"<[^>]+>", " ", page), re.findall(
+        r".{60}stale.{60}", page
+    )

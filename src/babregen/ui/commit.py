@@ -66,7 +66,16 @@ _MOVING = (
 
 @dataclass(frozen=True)
 class Plan:
-    """What a commit button would do."""
+    """What a commit button would do.
+
+    Attributes:
+        files (tuple[tuple[str, str], ...]): Each file, as a POSIX path below the project
+            root, with the SHA-256 of its bytes now.
+        message (str): The commit message, one line.
+        branch (str): The current branch.
+        upstream (str | None): The upstream of the branch, or ``None``.
+        digest (str): One hash over the paths and hashes; the request carries it back.
+    """
 
     files: tuple[tuple[str, str], ...]
     message: str
@@ -77,7 +86,18 @@ class Plan:
 
 @dataclass(frozen=True)
 class PushPlan:
-    """What a push button would send."""
+    """What a push button would send.
+
+    Attributes:
+        branch (str): The current branch.
+        upstream (str): The upstream, such as ``origin/main``.
+        remote (str): The remote of the upstream.
+        ref (str): The branch ref on the remote, such as ``refs/heads/main``.
+        head (str): The full commit that the push sends.
+        commits (tuple[str, ...]): One line per commit that the upstream lacks, newest
+            first; at most 50.
+        count (int): How many commits the upstream lacks.
+    """
 
     branch: str
     upstream: str
@@ -142,9 +162,12 @@ def message_for(job: Job) -> str | None:
         "new-decision": lambda: f"docs(regen): add the decision {_one_line(i['id'])}",
         "context": lambda: f"chore(regen): save the context bundle of {_one_line(i['unit'])}",
         "schema": lambda: f"chore(regen): save the schema of {_one_line(i['kind'])}",
+        "mutate": lambda: f"chore(regen): record the mutation analysis of {_one_line(i['unit'])}",
+        "score": lambda: f"chore(regen): record the score run of {_one_line(i['unit'])}",
+        "local": lambda: f"chore(regen): record the local run of {_one_line(i['unit'])}",
     }
     make = kinds.get(job.kind)
-    return make() if make and job.files and job.exit_class == "ok" else None
+    return make() if make and job.files and job.exit_class in ("ok", "result") else None
 
 
 def chain_conflict(paths: list[str] | tuple[str, ...]) -> str | None:

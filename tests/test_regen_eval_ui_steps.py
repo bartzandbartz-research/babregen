@@ -42,6 +42,9 @@ def test_every_step_has_a_form_with_a_token_and_a_button(client):
     for name in steps.STEPS:
         reply = client.get(f"/step/{name}")
         assert reply.status == 200, name
+        if steps.STEPS[name].blockers:  # local says what is missing instead of a button
+            assert "cannot start yet" in reply.body and "<button" not in reply.body
+            continue
         assert 'name="token"' in reply.body and f'action="/step/{name}"' in reply.body
         assert "<button" in reply.body
 
@@ -98,17 +101,21 @@ def test_compact_and_measures_show_tables(client):
     assert "<table>" in page and "samplepkg.core.calc" in page
 
 
-def test_the_steps_that_are_not_built_are_unknown(client):
-    for name in (
-        "schema",
-        "explain",
-        "example",
-        "mutate",
-        "score",
-        "local",
-        "gate",
-        "coding",
-    ):
+def test_schema_explain_and_example(client, git_repo):
+    assert '"$schema"' in run(client, "schema", {"kind": "unit"}).replace("&quot;", '"')
+    assert "EVAL03" in run(client, "explain", {"id": "EVAL03"})
+    assert "intent" in run(client, "example", {"kind": "unit"})
+    assert client.post("/step/explain", {"id": "NOPE99"}).status == 400
+    assert client.post("/step/example", {"kind": "../x"}).status == 400
+    target = git_repo / "regen" / "schemas" / "unit.json"
+    page = run(client, "schema", {"kind": "unit", "write": "on"})
+    assert target.is_file() and "regen/schemas/unit.json" in page
+    again = run(client, "schema", {"kind": "unit", "write": "on"})
+    assert 'class="badge failed"' in again and "never overwrites" in again
+
+
+def test_the_steps_that_do_not_exist_are_unknown(client):
+    for name in ("gate", "coding", "nope", "intake"):
         assert client.get(f"/step/{name}").status == 404, name
 
 
@@ -118,6 +125,7 @@ def test_an_unknown_step_and_a_step_without_records(client, git_repo):
     assert client.get("/step/Check").status == 404
     (git_repo / "regen" / "architecture.toml").unlink()
     assert client.get("/step/check").status == 400
+    assert client.get("/step/explain").status == 200  # needs no records
 
 
 def test_a_preselected_unit_must_be_listed(client):

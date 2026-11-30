@@ -120,3 +120,18 @@ note = ""
 ref = "tests/test_regen_eval_ui_steps.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/steps.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_longsteps.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/conftest.py"
+kind = "test"
+note = ""

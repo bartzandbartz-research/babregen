@@ -14,6 +14,7 @@ public = [
     "Job",
     "JobStore",
     "Outcome",
+    "Runner",
     "stamp",
 ]
 depends_on = [
@@ -21,7 +22,7 @@ depends_on = [
     "babregen.spec.SpecError",
     "babregen.spec.toml_string",
 ]
-evaluations = ["tests/test_regen_eval_ui_jobs.py"]
+evaluations = ["tests/test_regen_eval_ui_jobs.py", "tests/test_regen_eval_ui_runner.py"]
 unit_tests = []
 
 [[intent]]
@@ -75,6 +76,64 @@ evaluations = [
 ]
 decisions = ["browser-interface"]
 
+[[intent]]
+id = "UIJOB-4"
+scope = "Runner.start, Runner.cancel, Runner.stop"
+invariant = """
+A long job runs an argument list as a subprocess, never through a shell, with no standard input, in its
+own process group, its output in log files of the job directory, and its argv, pid and start recorded in
+job.toml. Exit code 0 is ok, 1 is a result, any other code fails the job, and a signal interrupts it. One
+long job runs per project: a second is refused with the job that runs, a step that writes waits, and a
+step that only reads goes on. Cancelling terminates the group and kills it after the grace; the job says
+cancelled and no process of the group is left. Stopping the server stops the job the same way."""
+reason = """
+Parallel evaluation runs turn time limits into killed mutants, and `local` needs a clean tree. A person who
+cancels must be sure that nothing keeps running, and a shell would turn a value of a form into a command."""
+evaluations = [
+    "test_the_exit_code_decides_the_class",
+    "test_the_record_holds_the_argv_the_pid_and_the_start_and_the_logs_are_private",
+    "test_the_argument_list_never_goes_through_a_shell",
+    "test_a_second_long_job_is_refused_with_a_link_to_the_running_one",
+    "test_a_step_that_reads_stays_possible_and_one_that_writes_waits",
+    "test_cancel_ends_the_whole_process_group_and_says_cancelled",
+    "test_a_process_that_ignores_the_terminate_signal_is_killed_after_the_grace",
+    "test_a_job_killed_by_a_signal_is_interrupted",
+    "test_a_result_that_cannot_be_read_fails_the_job",
+    "test_stopping_the_server_stops_the_long_job_and_records_it",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UIJOB-5"
+scope = "Runner.recover"
+invariant = """
+When a server starts and finds a job that is recorded as running, it stops the group of its pid only if
+that pid still runs exactly the recorded argv; a process that reused the pid is left alone. The job is
+marked interrupted in every case."""
+reason = """
+A pid is reused by the system. Killing a foreign process would be worse than leaving a stale record."""
+evaluations = [
+    "test_a_restart_stops_the_group_of_a_job_whose_pid_is_still_that_job",
+    "test_a_restart_leaves_a_foreign_process_that_reused_the_pid_alone",
+    "test_a_restart_with_a_dead_pid_only_marks_the_job",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UIJOB-6"
+scope = "the page of a long job"
+invariant = """
+The page of a running long job refreshes itself and shows the elapsed time, the progress, the end of the
+log (escaped, bounded) and the cancel button; a second start over the socket answers 409 with a link to
+the running job, and the cancel route refuses a job that does not run."""
+reason = """
+A long job is watched from a browser tab. The tab must say what runs, for how long, and how to stop it."""
+evaluations = [
+    "test_the_job_page_of_a_running_job_shows_time_log_progress_and_cancel",
+    "test_a_second_long_start_over_the_socket_answers_409_with_a_link",
+]
+decisions = ["browser-interface"]
+
 [[consumers]]
 ref = "src/babregen/ui/routes.py"
 kind = "code"
@@ -107,5 +166,15 @@ note = ""
 
 [[consumers]]
 ref = "tests/test_regen_eval_ui_steps.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/results.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_longsteps.py"
 kind = "test"
 note = ""

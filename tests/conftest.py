@@ -118,3 +118,34 @@ def git_repo(repo):
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "init")
     return repo
+
+
+@pytest.fixture
+def sub(tmp_path):
+    """A sample project in the subdirectory ``demo`` of its repository (the interface)."""
+    from babregen.ui import config
+
+    outer = tmp_path / "outer"
+    outer.mkdir()
+    root = make_sample_repo(outer / "demo")
+    git(outer, "init", "-q", "-b", "main")
+    git(outer, "config", "user.name", "Rater")
+    git(outer, "config", "user.email", "rater@example.org")
+    git(outer, "add", ".")
+    git(outer, "commit", "-q", "-m", "init")
+    config.write_ui(root, config.UiConfig(("samplepkg.core",)))
+    git(outer, "add", ".")
+    git(outer, "commit", "-q", "-m", "pilots")
+    return root
+
+
+@pytest.fixture
+def browser(sub):
+    """A logged-in browser on a server for the project `sub`."""
+    from ui_client import Client, running
+
+    with running(sub) as srv:
+        srv.app.store.runner.grace = 0.5
+        who = Client(srv)
+        who.login()
+        yield who
