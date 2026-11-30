@@ -523,7 +523,7 @@ FILES = {
     "coding": ("`coding.toml`", "`coding start`"),
     "proposal": ("`proposals/<run>.toml`", "an agent"),
     "proposal-check": ("`proposals/<run>.check.toml`", "a second agent, optional"),
-    "coding-answers": ("`coding-<hash8>.toml` (downloaded), `answers.toml` (taken in)", "the page; `coding intake` copies the bytes"),
+    "coding-answers": ("`coding-<stage>-<hash8>.toml` (downloaded), `answers-<stage>.toml` (taken in)", "the page; `coding intake` copies the bytes"),
     "mutation": ("the file of `mutate --out`", "`babregen mutate`"),
     "gate": ("`gate.toml`", "`gate start`"),
     "gate-proposals": ("`sealed/first.toml`, `sealed/second.toml`", "the two agents; `gate seal` adds a salt"),
@@ -545,7 +545,7 @@ The fields of every kind follow, rendered from `babregen.review.formats.FIELDS`.
 says that the empty string is allowed. An array of tables is shown as `[[name]]` with its keys
 below it. The vocabularies are the codebook `coding/1` and the gate `gate/1`: five categories
 of a failure, three confidence levels, three answers about the gap report, three verdicts
-and three stages. The manifests record the vocabulary they were written with.
+the three stages of a gate and the two stages of a coding. The manifests record the vocabulary they were written with.
 
 ```{python}
 #| echo: false
@@ -583,7 +583,7 @@ block that lists what failed, because `run.toml` holds only the counts. The bloc
 with the line `babregen: failing evaluations`. After it come, in the order printed, the
 lines `FAILED <nodeid>` and `ERROR <nodeid>`, each followed by up to ten crash lines that
 are indented by four spaces. A reader takes the last such line in the file as the opening
-of the block, and a file without the line has no failures to read. The coding page shows the
+of the block, and a file without the line has no failures to read. The pages of the coding show the
 block as the failing evaluations of a run.
 
 ## Stability contract {#sec-stability}
@@ -620,7 +620,10 @@ CHANGELOG entry and a new minor version:
 * the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the
   files of the two human steps as `format = 1` ([the files of the two human
   steps](#sec-review-files)): the file kinds, their keys, types and vocabularies, and the
-  order of the keys;
+  order of the keys. `babregen coding` has two stages, `own` and `final`, each with a page
+  (`coding-own.html`, `coding-final.html`) and an archived answers file (`answers-own.toml`,
+  `answers-final.toml`) of the kind `coding-answers`, whose `stage` is `own` or `final`; the
+  final answers carry the hash of `answers-own.toml` as `previous_sha256`;
 * the block of failing evaluations of `evaluations-<n>.txt`
   ([its form](#sec-failing-evaluations));
 * the rule that a command that writes records only creates a file or appends one complete

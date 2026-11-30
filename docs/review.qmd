@@ -68,18 +68,31 @@ Coding, with the files that each step writes:
 | step | what happens | files |
 |:--|:--|:--|
 | `coding start DIR RUN...` | opens the directory for runs that were judged and rejected | `coding.toml`, `BRIEF.md`, `BRIEF-CHECK.md`, `proposals/` |
-| an agent proposes | for each run, from `BRIEF.md` | `proposals/<run>.toml` |
+| `coding page DIR` | the first page, built from the run directories only; no proposal is read or shown | `coding-own.html` |
+| the person answers | on their own, in a browser, then downloads the answers | `coding-own-<hash8>.toml` |
+| `coding intake DIR FILE` | takes the own answers in byte for byte | `answers-own.toml` |
+| commit `answers-own.toml` | with `git commit` | |
+| an agent proposes (before or after the own answers) | for each run, from `BRIEF.md` | `proposals/<run>.toml` |
 | a second agent checks (optional) | from `BRIEF-CHECK.md` | `proposals/<run>.check.toml` |
-| `coding check DIR [RUN]` | compares every quote of a proposal with its file | nothing |
-| `coding page DIR` | writes the page, only if every proposal passes the check | `coding.html` |
-| the person answers | in a browser, then downloads the answers | `coding-<hash8>.toml` |
-| `coding intake DIR FILE` | takes the file in byte for byte and prints a summary | `answers.toml` |
+| `coding check DIR [RUN]` | compares every quote of a proposal with its file; at any time verifies what exists | nothing |
+| `coding page DIR` | the second page, for the runs that have a proposal, only if every proposal passes the check | `coding-final.html` |
+| the person answers again | the final category, in a browser, then downloads the answers | `coding-final-<hash8>.toml` |
+| `coding intake DIR FILE` | takes the final answers in and prints a summary | `answers-final.toml` |
+| commit `answers-final.toml` | | |
 
 : The flow of `babregen coding`. {#tbl-coding-flow}
 
+Proposals may be written before or after the own answers: the first page and its
+answers do not depend on them, and building, checking and taking in the first stage read
+nothing below `proposals/`. `coding check DIR` reads the proposals only once the own answers
+are taken in; `coding check DIR RUN` reads the one it names, which is what the agent that
+writes the proposal runs.
+
 A run is coded if it was judged and rejected. `coding start` refuses a run that was accepted,
 a run that was aborted and a canary, and it refuses a directory that is not empty. A run
-that has no proposal is coded by the person alone. A project that wants to code a run first
+that has no proposal is coded by the person alone: it is finished after the first stage and
+does not appear on the second page. If no run has a proposal there is no second stage, and
+`coding page` says so. A project that wants to code a run first
 archives it with `babregen score FILE --out DIR`.
 
 Gate, with the files that each step writes:
@@ -135,31 +148,48 @@ inputs give the same bytes, so a reader can rebuild a page and compare. The answ
 in the browser under a key that contains the hash of the page, so two pages never share
 their state. When the person has answered everything, the page offers a file to download.
 
-The coding page has one section for each run. The section opens with a button. After the
+The first coding page has one section for each run. The section opens with a button. After the
 person has pressed it, the section shows the facts of the run so that no other file needs to
 be opened: the unit, the protocol, the history of the attempts, the failing evaluations of the
 final attempt with their crash lines, the counts of the dependents and unit tests, the files
-with line numbers and the definition of every category. Then the person answers.
+with line numbers and the definition of every category. Then the person answers. The second
+page has a section for each run that has a proposal; see below.
 
 The gate pages have one section for each survivor. A section shows the module and the line,
 the enclosing definition from the real source with the changed lines marked, the change as
 a diff, the evaluations that did not notice it and the intent items of the unit at the commit
 the mutants were made at. The person then chooses a verdict and writes one line of reason.
 
-## Own answer first
+## Own answer first: the two coding stages
 
-On the coding page the person answers on their own first: category, confidence, the answer
-about the gap report where the run has a report, and one line of reason. A button saves these
-answers, and they are then locked. Only after that does the section show the proposal of an
-agent, with every quote that `coding check` compared to its file, and the verdict of a second
-agent where there is one. Then it asks for a final answer. A reason is required where the
-final category differs from the own one. A run without a proposal has no second step.
+The coding has two stages, each with its own page, as the gate has.
 
-The proposal sits in the data block of the page, because a static page has nowhere else to
-put it. A person who reads the source of the page can see the proposal before they answer.
-So "own answer first" is recorded by times (the start of the run, the saving of the own
-answer, the saving of the final answer) and is no secret. The intake refuses times that are
-out of order or in the future.
+On the first page the person answers on their own: category, confidence, the answer about the
+gap report where the run has a report, and one line of reason, which is required. A button
+saves the answers, and a saved answer is final. The page is built from the run directories
+only and holds no proposal: the sentence of a proposal is in neither the markup nor the JSON
+block of the file, and the bytes and `page_sha256` of the page do not depend on the proposals.
+A proposal that is written or changed later invalidates neither the page nor its answers.
+
+`coding intake` takes the answers in as `answers-own.toml`. After that file is committed
+and unchanged, `coding page` builds the second page. It holds, for every run that has a
+proposal, the same facts, the own answer, the proposal with every quote that `coding check`
+compared to its file, and the verdict of a second agent where there is one. It asks for the
+final category and confidence, with a reason that is required where the final category
+differs from the own one. The second page is refused while a proposal fails `coding check`.
+The final answers carry the hash of `answers-own.toml` as `previous_sha256`, a chain that
+`coding intake` and `coding check` follow.
+
+`coding check` verifies what exists: both pages and both answers files against a rebuild,
+the chain, that the own answers were committed before, and not together with, the final
+answers, that a committed answers file is unchanged, the order of the times across the stages
+and the checks of the proposals. A file that waits for its commit is a note, not a problem.
+
+The limit: the first page does not contain the proposal, but a person who operates the
+commands and also rates could open `proposals/` in the file system. As for the gate, the roles
+should be separated: another person or an agent operates the commands and writes the
+proposals, and does not show them to the rater. The archive shows that the own answers were
+committed before the second page was built, not that the rater did not look.
 
 ## The three gate stages
 

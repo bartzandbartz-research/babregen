@@ -76,7 +76,7 @@ babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol I
                                       # regenerate with a local LM Studio model
 babregen coding start DIR RUN...     # code why rejected runs were rejected: steps start,
 babregen coding check DIR [RUN]      #   check, page and intake; the rater answers on an
-babregen coding page DIR             #   offline page, own answer first
+babregen coding page DIR             #   two offline pages: own answer, then final answer
 babregen coding intake DIR FILE
 babregen gate start DIR REPORT...    # rate the surviving mutants with a sealed plant: steps start,
 babregen gate assign DIR             #   assign, seal, page, intake and check, on three

@@ -267,9 +267,15 @@ babregen("check", "--strict")
 DIR` and `babregen coding intake DIR FILE` are the first of the two human steps: a person codes why rejected runs were rejected. `DIR` is a
 new directory below `regen/runs/` that holds no `run.toml`, and each `RUN` is the directory
 of a rejected run (`babregen score --out`). `start` writes `coding.toml`, two briefs for
-agents and an empty `proposals/`. `check` compares every quote of the proposals that agents
-wrote with the file it names. `page` writes `coding.html`, which the person opens in a
-browser, and `intake` takes the downloaded answers in as `answers.toml`. Exit 0 is success;
+agents and an empty `proposals/`. `check` verifies what exists: the proposals (every quote
+against the file it names), both pages and both answers files against a rebuild, the chain
+and the order of the commits; `check DIR RUN` checks the proposal of one run, which is what
+the agent that writes it runs. There are two stages, with one offline page each, as for the
+gate. `page` writes `coding-own.html`, built from the run directories only, which holds no
+proposal and reads nothing below `proposals/`; `intake` takes the downloaded answers in as
+`answers-own.toml`. After that file is committed, `page` writes `coding-final.html` for the
+runs that have a proposal, and `intake` takes the final answers in as `answers-final.toml`.
+If no run has a proposal there is no second stage, and `page` says so. Exit 0 is success;
 exit 1 means that content which was checked fails (a quote, a number, a hash, a file that
 breaks its format); exit 2 means a wrong argument, a missing file, a step taken out of
 order or a target that exists. A page is built, taken in and verified by the babregen that
