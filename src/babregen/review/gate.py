@@ -74,6 +74,7 @@ __all__ = [
     "check",
     "excerpt",
     "intake",
+    "next_stage",
     "page",
     "rebuild_pages",
     "seal",
@@ -938,6 +939,39 @@ def _next_stage(s: _Session, seal_data: dict[str, object]) -> str | None:
         if not s.path(f"rating-{stage}.toml").exists():
             return stage
     return None
+
+
+def next_stage(spec: RegenSpec, directory: Path | str) -> str:
+    """The stage whose page is the next one: the first stage of this gate whose rating is not
+    taken in.
+
+    A gate has the stages ``blind`` and ``second``, and ``third`` only if the seal drew a
+    mutant; the seal says which. Only the existence of the rating files is looked at.
+
+    Args:
+        spec: The loaded records of the project.
+        directory: The review directory.
+
+    Returns:
+        str: ``blind``, ``second`` or ``third``; ``""`` if the gate is not sealed or every
+        stage is taken in.
+
+    Raises:
+        ConfigurationError: If the directory is not a gate directory.
+        Failed: If ``gate.toml`` or ``seal.toml`` fails its format.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import next_stage
+
+        print(next_stage.__name__)
+        ```
+    """
+    s = _session(spec, directory)
+    seal_path = s.path("seal.toml")
+    if not seal_path.is_file():
+        return ""
+    return _next_stage(s, _load(seal_path, "gate-seal")) or ""
 
 
 def _blocked(

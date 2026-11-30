@@ -84,6 +84,7 @@ __all__ = [
     "Taken",
     "check",
     "intake",
+    "next_stage",
     "page",
     "rebuild_page",
     "start",
@@ -1284,6 +1285,30 @@ def _next_stage(ctx: _Coding) -> str | None:
         if not (ctx.path / _answers_file(stage)).exists():
             return stage
     return None
+
+
+def next_stage(root: Path, directory: Path | str) -> str:
+    """The stage whose page is the next one: ``own`` until ``answers-own.toml`` exists, then
+    ``final`` until ``answers-final.toml`` does. Only the existence of the files is looked at.
+
+    Args:
+        root: The project root.
+        directory: The review directory.
+
+    Returns:
+        str: ``own`` or ``final``; ``""`` if both are taken in.
+
+    Raises:
+        ConfigurationError: If the directory holds no ``coding.toml``.
+
+    Examples:
+        ```{python}
+        from babregen.review.coding import next_stage
+
+        print(next_stage.__name__)
+        ```
+    """
+    return _next_stage(_open(root, directory)) or ""
 
 
 def _no_proposal(ctx: _Coding) -> str:

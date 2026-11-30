@@ -352,3 +352,28 @@ def test_the_rebuild_of_a_complete_directory_and_the_check_of_it_still_pass(
         assert gate.rebuild_pages(flow.spec, flow.dir, stage)
     report = gate.check(flow.spec, flow.dir)
     assert not report.problems
+
+
+def test_the_next_stage_follows_the_seal_and_the_ratings_that_exist(flow, tmp_path):
+    flow.start()
+    assert gate.next_stage(flow.spec, flow.dir) == ""  # not sealed
+    one = Flow(tmp_path / "one", survivors=1)
+    one.sealed_session()
+    assert gate.next_stage(one.spec, one.dir) == "blind"
+    one.page("blind")
+    gate.intake(one.spec, one.dir, one.export("blind"))
+    one.commit("rating-blind.toml")
+    assert gate.next_stage(one.spec, one.dir) == "second"
+    one.page("second")
+    gate.intake(
+        one.spec, one.dir, one.export("second")
+    )  # one survivor: no mutant is drawn, no third stage
+    assert (one.dir / "verdicts.toml").is_file() and gate.next_stage(
+        one.spec, one.dir
+    ) == ""
+    many = Flow(tmp_path / "many", survivors=3)
+    many.sealed_session()
+    assert [gate.next_stage(many.spec, many.dir)] == ["blind"]
+    many.stage("blind")
+    many.stage("second")
+    assert gate.next_stage(many.spec, many.dir) == "third"

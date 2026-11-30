@@ -411,6 +411,8 @@ website:
                     file: docs/reference/review.coding.status.qmd
                   - text: "rebuild_page"
                     file: docs/reference/review.coding.rebuild_page.qmd
+                  - text: "next_stage"
+                    file: docs/reference/review.coding.next_stage.qmd
               - section: "review.gate"
                 contents:
                   - text: "start"
@@ -441,6 +443,8 @@ website:
                     file: docs/reference/review.gate.status.qmd
                   - text: "rebuild_pages"
                     file: docs/reference/review.gate.rebuild_pages.qmd
+                  - text: "next_stage"
+                    file: docs/reference/review.gate.next_stage.qmd
                   - text: "ReviewStatus"
                     file: docs/reference/review.gate.ReviewStatus.qmd
           - section: "Drivers"
@@ -647,6 +651,7 @@ quartodoc:
         - review.coding.Taken
         - review.coding.status
         - review.coding.rebuild_page
+        - review.coding.next_stage
         - review.gate.start
         - review.gate.assign
         - review.gate.seal
@@ -661,6 +666,7 @@ quartodoc:
         - review.gate.Failed
         - review.gate.status
         - review.gate.rebuild_pages
+        - review.gate.next_stage
         - review.gate.ReviewStatus
     - title: "Drivers"
       desc: |

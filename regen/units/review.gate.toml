@@ -8,6 +8,7 @@ whether a proposal sways the rating, and salted hashes in a committed seal let a
 afterwards that the commitments were made in time and kept."""
 pace = "slow"
 public = [
+    "next_stage",
     "Checked",
     "Failed",
     "Intaken",
@@ -297,6 +298,7 @@ evaluations = [
     "test_the_status_of_a_changed_gate_file_is_the_message_of_page",
     "test_a_directory_that_is_no_gate_is_refused",
     "test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage",
+    "test_the_next_stage_follows_the_seal_and_the_ratings_that_exist",
     "test_the_rebuild_demands_the_version_that_started_the_directory",
     "test_the_rebuild_of_a_directory_that_is_not_sealed_is_refused_as_page_does",
     "test_the_rebuild_demands_the_seal_committed",
@@ -337,4 +339,9 @@ note = ""
 [[consumers]]
 ref = "tests/test_regen_eval_ui_review.py"
 kind = "test"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/reviews.py"
+kind = "code"
 note = ""

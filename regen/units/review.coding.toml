@@ -9,7 +9,7 @@ own on it. Only after the own answers are taken in and committed does the second
 proposal of an agent (grouped causes with quotes that `check` compared with their files) and
 ask for a final answer."""
 pace = "slow"
-public = ["Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "rebuild_page", "start", "status", "summary_table"]
+public = ["next_stage", "Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "rebuild_page", "start", "status", "summary_table"]
 depends_on = [
     "babregen.review._engine",
     "babregen._git",
@@ -302,6 +302,7 @@ evaluations = [
     "test_malformed_proposals_after_the_commit_give_a_status_not_an_error",
     "test_a_directory_that_is_no_coding_is_refused",
     "test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage",
+    "test_the_next_stage_of_a_coding_follows_the_answers_that_exist",
     "test_the_rebuild_demands_the_version_that_started_the_directory",
     "test_the_rebuild_of_the_final_page_needs_the_own_answers",
     "test_the_rebuild_of_the_final_page_needs_the_own_answers_committed",
@@ -336,4 +337,9 @@ note = ""
 [[consumers]]
 ref = "tests/test_regen_eval_ui_review.py"
 kind = "test"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/reviews.py"
+kind = "code"
 note = ""

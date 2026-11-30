@@ -230,3 +230,17 @@ def test_the_rebuild_demands_the_version_that_started_the_directory(
     assert str(rebuilt.value) == str(
         paged.value
     ) and f"use babregen {__version__}" in str(rebuilt.value)
+
+
+def test_the_next_stage_of_a_coding_follows_the_answers_that_exist(project, tmp_path):
+    assert coding.next_stage(project.root, project.coding) == "own"
+    take_own_in(project, tmp_path)
+    project.commit("answers-own.toml")
+    assert coding.next_stage(project.root, project.coding) == "final"
+    write_proposal(project, valid_proposal(project))
+    proposal = project.coding / "proposals" / "fibonacci-score-binet.toml"
+    problems, taken = take_in_final(project, tmp_path, proposal)
+    assert problems == [] and taken is not None
+    assert coding.next_stage(project.root, project.coding) == ""
+    with pytest.raises(ConfigurationError, match="no coding.toml"):
+        coding.next_stage(project.root, project.root / "regen" / "runs" / "nowhere")
