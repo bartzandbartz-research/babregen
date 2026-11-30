@@ -29,6 +29,7 @@ refused).
 | [`coding`](#coding) | code the failures of rejected runs: briefs, a checked proposal, an offline page, the answers | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
 | [`local`](#local) | regenerate a unit with a local model | yes | a run directory |
+| [`ui`](#ui) | the browser interface on this machine | no | `regen/ui.toml`, and files below the git directory |
 
 : The commands. {#tbl-commands}
 
@@ -326,4 +327,29 @@ this page shows only its options; see [Scoring and regeneration](drivers.qmd).
 
 ```{python}
 babregen("local", "--help", head=8)
+```
+
+## ui {#ui}
+
+`babregen ui [--port N] [--no-browser] [--check]` starts a small server on this machine and
+opens a start page in the browser. In the interface, a **pilot** is a package directory whose
+modules become units: the start page lists the package of `regen/architecture.toml` and its
+subpackages as check boxes, nothing ticked in advance, and `POST`ing the choice writes
+`regen/ui.toml`. The overview lists the modules of the pilots and whether each has a unit
+record. Every action is a job with an address, `/jobs/<id>`, kept below the git directory
+(`<git-dir>/babregen-ui/<project>/jobs/`), so that it is never tracked and never makes the
+tree dirty. The settings page writes `machine.toml` in the same place: the port (default
+8765) and the options of `local` for this machine.
+
+The command needs a git repository and ends with exit code 2 otherwise. The server listens on
+`127.0.0.1` only and answers a request only with the exact host `127.0.0.1:<port>`, a session
+cookie, and for a change the own origin and a token of the form. The browser is started with the
+path of a file that only you can read and that holds the launch token, which is valid once;
+with `--no-browser` the address with the token is printed instead. A port that is taken is an
+error: no other port is chosen. `--check` loads `regen/ui.toml` and `machine.toml`, prints the
+address and serves nothing.
+
+```{python}
+babregen("ui", "--check")
+babregen("ui", "--check", "--port", "9000")
 ```

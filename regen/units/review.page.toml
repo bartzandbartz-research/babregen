@@ -13,6 +13,7 @@ public = [
     "MetaField",
     "PageSpec",
     "Question",
+    "STYLE",
     "build_page",
     "details",
     "page_sha256",
@@ -140,3 +141,8 @@ evaluations = [
     "test_a_reason_is_required_exactly_when_the_final_category_differs_from_the_own_one",
 ]
 decisions = ["review-pages"]
+
+[[consumers]]
+ref = "src/babregen/ui/html.py"
+kind = "code"
+note = "takes the style sheet `STYLE` of the review pages"

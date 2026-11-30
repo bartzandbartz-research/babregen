@@ -1,0 +1,104 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""``babregen ui``: the command, the launch file and the start of the server."""
+
+from __future__ import annotations
+
+import stat
+import threading
+import webbrowser
+
+import pytest
+from ui_client import Client, running
+
+from babregen import ui
+from babregen._tools import ConfigurationError
+from babregen.cli import main
+from babregen.ui import config
+from babregen.ui.project import Project
+
+
+def test_check_prints_the_address_and_serves_nothing(git_repo, capsys):
+    assert main(["--root", str(git_repo), "ui", "--check"]) == 0
+    assert capsys.readouterr().out == "http://127.0.0.1:8765/\n"
+    assert not (Project.open(git_repo).state_dir / "launch.html").exists()
+    assert not (Project.open(git_repo).state_dir / "jobs").exists()
+
+
+def test_check_takes_the_port_from_the_option_or_from_machine_toml(git_repo, capsys):
+    assert main(["--root", str(git_repo), "ui", "--check", "--port", "9001"]) == 0
+    assert capsys.readouterr().out == "http://127.0.0.1:9001/\n"
+    config.write_machine(Project.open(git_repo).state_dir, config.MachineConfig(9002))
+    assert main(["--root", str(git_repo), "ui", "--check"]) == 0
+    assert capsys.readouterr().out == "http://127.0.0.1:9002/\n"
+
+
+def test_check_loads_both_configuration_files(git_repo, capsys):
+    (git_repo / "regen" / "ui.toml").write_text("format = 1\nzzz = 1\n")
+    assert main(["--root", str(git_repo), "ui", "--check"]) == 2
+    err = capsys.readouterr().err
+    assert "ui.toml" in err and "unknown key 'zzz'" in err
+    (git_repo / "regen" / "ui.toml").unlink()
+    state = Project.open(git_repo).state_dir
+    state.mkdir(parents=True)
+    (state / "machine.toml").write_text("format = 1\nport = 0\n")
+    assert main(["--root", str(git_repo), "ui", "--check"]) == 2
+    assert "machine.toml" in capsys.readouterr().err
+
+
+def test_without_a_git_repository_the_command_ends_with_code_2(repo, capsys):
+    for arguments in (["ui"], ["ui", "--check"]):
+        assert main(["--root", str(repo), *arguments]) == 2
+        assert "needs a git repository" in capsys.readouterr().err
+
+
+def test_serve_writes_a_private_launch_file_and_hands_the_browser_its_path(
+    git_repo, monkeypatch
+):
+    opened: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
+    seen: dict = {}
+
+    def ready(server):
+        launch = Project.open(git_repo).state_dir / "launch.html"
+        seen["mode"] = stat.S_IMODE(launch.stat().st_mode)
+        seen["text"] = launch.read_text()
+        seen["url"] = server.launch_url
+
+        def browse():  # the server serves only after this function has returned
+            browser = Client(server)
+            browser.login()
+            seen["after"] = launch.exists()
+            seen["page"] = browser.get("/").status
+            server.shutdown()
+
+        threading.Thread(target=browse).start()
+
+    ui.serve(git_repo, 0, True, ready=ready)
+    assert opened == [(Project.open(git_repo).state_dir / "launch.html").as_uri()]
+    assert seen["url"].split("token=")[1] not in opened[0]
+    assert seen["mode"] == 0o600
+    assert f'url={seen["url"]}' in seen["text"]
+    assert seen["after"] is False  # forgotten once the token was used
+    assert seen["page"] == 200
+    assert not (Project.open(git_repo).state_dir / "launch.html").exists()
+
+
+def test_without_a_browser_the_address_with_the_token_is_printed(git_repo, capsys):
+    def ready(server):
+        threading.Thread(target=server.shutdown).start()
+
+    ui.serve(git_repo, 0, False, ready=ready)
+    out = capsys.readouterr().out
+    assert (
+        "http://127.0.0.1:" in out and "/launch?token=" in out and "valid once" in out
+    )
+
+
+def test_a_taken_port_ends_serve_with_the_reason(git_repo):
+    with (
+        running(git_repo) as first,
+        pytest.raises(ConfigurationError, match="not available"),
+    ):
+        ui.serve(git_repo, first.port, False, ready=lambda s: pytest.fail("served"))

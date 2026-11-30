@@ -22,6 +22,7 @@ Subcommands, in the order of ``--help``::
     babregen new-decision ID --title T --driver T --decision T --approved-by NAME
     babregen add-intent UNIT --scope T --invariant T --reason T
     babregen add-consumer UNIT REF [--kind K] [--note T]
+    babregen ui [--port N] [--no-browser] [--check]   # the browser interface, this machine only
 
 Every command is one module of `babregen.commands` with a ``register`` function, except two
 that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation` and

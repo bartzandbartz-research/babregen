@@ -222,3 +222,8 @@ report parses, and the source text of the local options that the report reads"""
 ref = "tests/test_regen_eval_review_coding_cli.py"
 kind = "test"
 note = "calls or imports `main`"
+
+[[consumers]]
+ref = "tests/test_ui_command.py"
+kind = "test"
+note = "runs the command through `main`"

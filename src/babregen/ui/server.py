@@ -1,0 +1,337 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The server: ``http.server`` on ``127.0.0.1``, and the rules that protect it.
+
+The server can change files, so every request passes the same gate before a page function
+runs, in this order:
+
+1. The ``Host`` header is exactly ``127.0.0.1:<port>``. A foreign page that points a name
+   at this machine sends another host and is refused.
+2. ``GET /launch?token=…`` is the only request without a session. The launch token is
+   valid once; using it sets the session cookie (``HttpOnly``, ``SameSite=Strict``, named
+   with the port) and goes to ``/``.
+3. Every other request, also a GET, needs a valid session cookie.
+4. A POST needs the own ``Origin``, a form body of at most 64 KiB and the token of its
+   session in the field ``token``. No header allows another origin.
+5. The route table decides (`babregen.ui.routes`). A path is matched as sent and never
+   mapped to a file, so ``..`` and encoded variants are unknown paths.
+
+Every response, errors included, carries a content security policy that allows only the
+own style sheet and script, no framing, no base address and forms to the own origin, plus
+``X-Content-Type-Options: nosniff`` and ``Cache-Control: no-store``. A connection that is
+silent for 10 seconds is closed. The server never prints a request, because the launch
+address holds the token.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+import sys
+import threading
+import traceback
+from http.cookies import CookieError, SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+from babregen._tools import ConfigurationError
+from babregen.ui import html, routes
+from babregen.ui.jobs import JobStore
+from babregen.ui.project import Project
+
+__all__ = [
+    "MAX_BODY",
+    "POLICY",
+    "TIMEOUT",
+    "UiServer",
+    "create_server",
+]
+
+POLICY = (
+    "default-src 'none'; style-src 'self'; script-src 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+"""The content security policy of every response."""
+
+MAX_BODY = 64 * 1024
+"""The largest body of a request, in bytes. A larger one is refused with 413."""
+
+TIMEOUT = 10
+"""Seconds a connection may stay silent before it is closed."""
+
+_DRAIN = 1024 * 1024
+_PRINTABLE = frozenset(range(0x21, 0x7F))
+
+
+class UiServer(ThreadingHTTPServer):
+    """The server of one project.
+
+    Attributes:
+        app (routes.App): The project and its jobs.
+        launch_token (str | None): The token of the launch address; ``None`` once used.
+        sessions (set[str]): The valid session cookies.
+        on_launch (Callable | None): Called once when the launch token was used.
+    """
+
+    daemon_threads = True
+    allow_reuse_address = False  # a port that is taken is an error, not a shared port
+
+    def __init__(self, project: Project, port: int) -> None:
+        store = JobStore(project.state_dir)
+        self.app = routes.App(project, store)
+        self.launch_token: str | None = secrets.token_urlsafe(32)
+        self.sessions: set[str] = set()
+        self.on_launch = None
+        self._secret = secrets.token_bytes(32)
+        self._guard = threading.Lock()
+        try:
+            super().__init__(("127.0.0.1", port), _Handler)
+        except OSError as exc:
+            raise ConfigurationError(
+                f"port {port} on 127.0.0.1 is not available ({exc.strerror}). "
+                "Stop what uses it, or choose the port with --port or in the settings."
+            ) from exc
+
+    @property
+    def port(self) -> int:
+        """The port that the server listens on."""
+        return self.server_address[1]
+
+    @property
+    def host(self) -> str:
+        """The only ``Host`` the server accepts."""
+        return f"127.0.0.1:{self.port}"
+
+    @property
+    def origin(self) -> str:
+        """The own origin, the only ``Origin`` a POST may carry."""
+        return f"http://{self.host}"
+
+    @property
+    def cookie_name(self) -> str:
+        """The name of the session cookie; it holds the port."""
+        return f"babregen-ui-{self.port}"
+
+    @property
+    def launch_url(self) -> str | None:
+        """The address with the launch token; ``None`` once the token was used."""
+        if self.launch_token is None:
+            return None
+        return f"{self.origin}/launch?token={self.launch_token}"
+
+    def token_for(self, session: str) -> str:
+        """The token that a form of this session carries."""
+        return hmac.new(self._secret, session.encode(), hashlib.sha256).hexdigest()
+
+    def use_launch_token(self, offered: str) -> str | None:
+        """Spend the launch token: a new session id if `offered` is the token, else ``None``."""
+        with self._guard:
+            expected = self.launch_token
+            if expected is None or not hmac.compare_digest(offered, expected):
+                return None
+            self.launch_token = None
+            session = secrets.token_urlsafe(32)
+            self.sessions.add(session)
+        if self.on_launch is not None:
+            self.on_launch()
+        return session
+
+    def valid_session(self, session: str) -> bool:
+        """Whether `session` is a session that the launch created."""
+        with self._guard:
+            return session in self.sessions
+
+
+def create_server(project: Project, port: int) -> UiServer:
+    """Bind the server of `project` on ``127.0.0.1:<port>``; port 0 picks a free one.
+
+    Raises:
+        ConfigurationError: If the port is not available.
+    """
+    return UiServer(project, port)
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server: UiServer
+    timeout = TIMEOUT
+    protocol_version = "HTTP/1.0"
+    server_version = "babregen-ui"
+    sys_version = ""
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Print nothing: the launch address holds the token."""
+
+    def end_headers(self) -> None:
+        self.send_header("Content-Security-Policy", POLICY)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_GET(self) -> None:
+        self._serve("GET")
+
+    def do_POST(self) -> None:
+        self._serve("POST")
+
+    # -- plumbing
+
+    def _send(self, response: routes.Response, cookie: str = "") -> None:
+        self.send_response(response.status)
+        self.send_header("Content-Type", response.content_type)
+        self.send_header("Content-Length", str(len(response.body)))
+        if response.location:
+            self.send_header("Location", response.location)
+        if cookie:
+            self.send_header(
+                "Set-Cookie",
+                f"{self.server.cookie_name}={cookie}; HttpOnly; SameSite=Strict; Path=/",
+            )
+        for name, value in response.headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(response.body)
+
+    def _fail(self, status: int, message: str, **headers: str) -> None:
+        body = html.page(
+            title=f"{status}",
+            project="",
+            counters=[],
+            body=f'<p class="error">{html.esc(message)}</p>',
+        )
+        self._send(routes.Response(status, body.encode("utf-8"), headers=headers))
+
+    def _session(self) -> str | None:
+        cookies = SimpleCookie()
+        try:
+            for header in self.headers.get_all("Cookie", []):
+                cookies.load(header)
+        except CookieError:
+            return None
+        morsel = cookies.get(self.server.cookie_name)
+        if morsel is not None and self.server.valid_session(morsel.value):
+            return morsel.value
+        return None
+
+    def _drain(self, size: int) -> None:
+        """Read and drop what a refused request already sent, so that the client can
+        read the refusal; it waits for 0.5 seconds at most for more."""
+        self.connection.settimeout(0.5)
+        try:
+            self.rfile.read(min(size, _DRAIN))
+        except OSError:
+            pass
+
+    def _body(self) -> dict[str, list[str]] | None:
+        """The form of a POST, or ``None`` after the refusal was sent."""
+        if "Transfer-Encoding" in self.headers:
+            self._fail(411, "A request body needs a Content-Length.")
+            return None
+        length = self.headers.get("Content-Length", "")
+        if not length.isascii() or not length.isdigit():
+            self._fail(411, "A request body needs a Content-Length.")
+            return None
+        size = int(length)
+        if size > MAX_BODY:
+            self._drain(size)
+            self._fail(413, f"The request is larger than {MAX_BODY} bytes.")
+            return None
+        content_type = (
+            self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        )
+        if content_type != "application/x-www-form-urlencoded":
+            self.rfile.read(size)
+            self._fail(
+                415, "Only a form (application/x-www-form-urlencoded) is accepted."
+            )
+            return None
+        raw = self.rfile.read(size)
+        try:
+            return parse_qs(
+                raw.decode("utf-8"), keep_blank_values=True, max_num_fields=200
+            )
+        except (UnicodeDecodeError, ValueError):
+            self._fail(400, "The form is not valid.")
+            return None
+
+    # -- the gate
+
+    def _serve(self, method: str) -> None:
+        try:
+            self._gate(method)
+        except TimeoutError:
+            self.close_connection = True
+            self._fail(408, "The request took too long.")
+        except (ConfigurationError, FileNotFoundError, ValueError) as exc:
+            self._fail(500, str(exc))
+        except Exception as exc:  # noqa: BLE001 - a page must not stop the server
+            self._fail(500, f"Internal error: {type(exc).__name__}.")
+            traceback.print_exception(exc, file=sys.stderr)
+
+    def _gate(self, method: str) -> None:
+        server = self.server
+        if self.headers.get_all("Host") != [server.host]:
+            self._fail(400, f"Use the address http://{server.host}/ exactly.")
+            return
+        raw = self.path
+        if not raw.startswith("/") or not all(ord(c) in _PRINTABLE for c in raw):
+            self._fail(400, "The address is not valid.")
+            return
+        parts = urlsplit(raw)
+        path = parts.path
+        if path == "/launch" and method == "GET":
+            self._launch(parse_qs(parts.query).get("token", [""])[0])
+            return
+        session = self._session()
+        if session is None:
+            self._fail(
+                403,
+                "No session. Open the interface with the launch file or the address "
+                "that babregen ui printed; its token is valid once.",
+            )
+            return
+        form: dict[str, list[str]] = {}
+        if method == "POST":
+            if self.headers.get_all("Origin") != [server.origin]:
+                self._fail(403, "The request does not come from this page.")
+                return
+            posted = self._body()
+            if posted is None:
+                return
+            offered = (posted.pop("token", [""]) or [""])[0]
+            if not hmac.compare_digest(offered, server.token_for(session)):
+                self._fail(403, "The form token is missing or wrong. Reload the page.")
+                return
+            form = posted
+        found = routes.resolve(method, path)
+        if found is None:
+            self._fail(404, "There is no such page.")
+            return
+        if isinstance(found, list):
+            self._fail(
+                405, "This page does not take this method.", Allow=", ".join(found)
+            )
+            return
+        route, groups = found
+        request = routes.Request(
+            method,
+            path,
+            parse_qs(parts.query, keep_blank_values=True),
+            form,
+            server.token_for(session),
+            server.app,
+            groups,
+        )
+        self._send(route.handler(request))
+
+    def _launch(self, offered: str) -> None:
+        session = self.server.use_launch_token(offered)
+        if session is None:
+            self._fail(
+                403,
+                "This launch address is wrong or was used. Start babregen ui again "
+                "for a new one.",
+            )
+            return
+        self._send(routes.redirect("/"), cookie=session)

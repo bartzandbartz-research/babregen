@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+A browser interface in the package, standard library only, reachable from this machine only"""
+date = 2026-11-30
+status = "active"
+driver = """
+The workflow is operated from a terminal. The owner asked for a way to choose the package
+directories, see the state of every unit and start the steps with buttons, without a new runtime
+dependency and without a web service that other machines or other pages can reach."""
+decision = """
+babregen ui starts a server of the standard library on 127.0.0.1 inside the package
+(src/babregen/ui, imported only by the command ui). Every request passes the same gate: the
+exact Host, a session cookie from a launch token that is valid once, for a change the own origin
+and a token, a fixed route table that maps no address to the disk, escaped values, a content
+security policy and limits on size and time. Every action is a job below the git directory, one
+changing action at a time. The configuration is regen/ui.toml (committed, written only by the
+interface) and machine.toml (below the git directory, never committed), both loaded strictly.
+The limit of ADR 0001 is amended by a limit: ui stays below 15 percent of the lines of src. The
+decisions of the owner of 2026-11-30 and the stages are in docs/adr/0002-browser-interface.md."""
+approved_by = "bartzbeielstein"
+evidence = ["file:docs/adr/0002-browser-interface.md"]
+assumes = ["The browser and the server run on the same machine and under the same user."]
+
+[[alternatives]]
+option = "A web framework or a second package for the interface"
+rejected_because = """
+A runtime dependency ends the argument of ADR 0001 for the checks; the standard library is
+enough for a few pages."""
+
+[[alternatives]]
+option = "A server on all interfaces with a password"
+rejected_because = """
+The server can start commands and commit; a port that other machines reach is a risk that the
+rules of section 6 do not cover."""

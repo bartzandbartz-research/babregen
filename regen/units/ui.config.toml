@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The two configuration files of the browser interface: regen/ui.toml (the chosen pilots and
+the default protocol of local; committed; only the interface writes it) and machine.toml
+(the port and the options of local for one clone on one machine; below the git directory;
+never committed). Both are loaded strictly, and a file is written in one step."""
+pace = "slow"
+public = [
+    "DEFAULT_PORT",
+    "DEFAULT_PROTOCOL",
+    "FORMAT",
+    "LocalOptions",
+    "MachineConfig",
+    "UiConfig",
+    "load_machine",
+    "load_ui",
+    "machine_from_fields",
+    "machine_path",
+    "ui_path",
+    "write_machine",
+    "write_ui",
+]
+depends_on = [
+    "babregen._tools.ConfigurationError",
+    "babregen.spec.toml_string",
+]
+evaluations = ["tests/test_regen_eval_ui_config.py"]
+unit_tests = []
+
+[[intent]]
+id = "UICFG-1"
+scope = "load_ui, load_machine"
+invariant = """
+A file that does not exist gives the defaults. A file that exists is accepted only with
+`format = 1`, the keys of its table (also in `[local]`), values of the right type and in
+range; anything else raises `ConfigurationError` with the path of the file in the message,
+and an unknown key is named."""
+reason = """
+The files steer a server that can change files. A typo that is silently ignored would run
+with the default, and a message without the file sends the person searching. The same
+refusal for both files keeps the two loaders from drifting apart."""
+evaluations = [
+    "test_a_missing_file_gives_the_defaults",
+    "test_machine_toml_is_strict_and_names_the_file",
+    "test_ui_toml_is_strict_and_names_the_file",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UICFG-2"
+scope = "write_ui, write_machine"
+invariant = """
+What is written loads again to an equal value. A key that is not set is left out of
+machine.toml. machine.toml is readable by the user only, and no temporary file stays
+behind."""
+reason = """
+The interface reads back what it wrote, and the port decides the origin that holds the
+stored answers of a review page. machine.toml may hold the address of a model server, which
+is nobody else's business."""
+evaluations = [
+    "test_ui_toml_round_trips",
+    "test_machine_toml_round_trips_and_is_private",
+    "test_unset_keys_are_left_out",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UICFG-3"
+scope = "machine_from_fields"
+invariant = """
+An empty field means not set; a field that is not a whole number, or a value out of range,
+raises `ConfigurationError` and builds nothing."""
+reason = """
+The settings form posts text. Whatever it accepts becomes machine.toml, so it must meet
+the same rules as the loader."""
+evaluations = [
+    "test_the_settings_form_means_not_set_by_an_empty_field",
+    "test_the_settings_form_refuses_a_value_that_is_not_in_range",
+]
+decisions = ["browser-interface"]
+
+[[consumers]]
+ref = "src/babregen/ui/__init__.py"
+kind = "code"
+note = "loads both files before it serves"
+
+[[consumers]]
+ref = "src/babregen/ui/routes.py"
+kind = "code"
+note = "the pilots and the settings pages read and write the files"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_config.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_ui_command.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_ui_pages.py"
+kind = "test"
+note = ""

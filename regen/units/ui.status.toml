@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The overview of the browser interface: one entry per pilot with one row per module and
+whether the unit has a record. It is the seam for the full status model, which adds the state
+of the check, the deletion test, the mutation report, the gate, the run and the coding to a
+row, each with the reason shown when it is blocked."""
+pace = "slow"
+public = ["PilotStatus", "UnitRow", "pilot_status"]
+depends_on = [
+    "babregen.spec.RegenSpec",
+    "babregen.ui.project.packages",
+]
+evaluations = ["tests/test_regen_eval_ui_status.py"]
+unit_tests = []
+
+[[intent]]
+id = "UISTA-1"
+scope = "pilot_status, UnitRow"
+invariant = """
+Every pilot gives one entry in the order chosen, and every module directly in its package
+directory gives one row that names the record of the unit if there is one. A pilot that is
+not a package directory any more gives an entry with a reason and no rows."""
+reason = """
+The person decides from this table what to do next. A pilot that disappeared must be said,
+not dropped, and a module without a record is the first thing to do."""
+evaluations = ["test_the_status_rows_say_whether_a_record_exists"]
+decisions = ["browser-interface"]
+
+[[consumers]]
+ref = "src/babregen/ui/routes.py"
+kind = "code"
+note = "the overview page renders the rows"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_status.py"
+kind = "test"
+note = ""

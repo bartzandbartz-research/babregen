@@ -1,0 +1,351 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The two configuration files of the browser interface, loaded strictly.
+
+``regen/ui.toml`` belongs to the project and is committed; only the interface writes it:
+the chosen pilots and the default protocol of ``local``. ``machine.toml`` belongs to one
+clone on one machine, lives below the git directory and can never be committed: the port of
+the server and the options of ``local``. Neither is a record. Both are read against a fixed
+table of keys: an unknown key, a wrong type or a value out of range is a
+`ConfigurationError` that names the file.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from babregen._tools import ConfigurationError
+from babregen.spec import toml_string
+
+__all__ = [
+    "DEFAULT_PORT",
+    "DEFAULT_PROTOCOL",
+    "FORMAT",
+    "LocalOptions",
+    "MachineConfig",
+    "UiConfig",
+    "load_machine",
+    "load_ui",
+    "machine_from_fields",
+    "machine_path",
+    "ui_path",
+    "write_machine",
+    "write_ui",
+]
+
+FORMAT = 1
+"""The number both files start with, as ``format = 1``."""
+
+DEFAULT_PORT = 8765
+"""The port of the server until the person changes it in the settings."""
+
+DEFAULT_PROTOCOL = "regen-protocol"
+"""The default ``--protocol`` of ``local``: the id of a decision record."""
+
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
+_PROTOCOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_SHA = re.compile(r"[0-9a-fA-F]{64}")
+_LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _oneline(label: str, value: object) -> str:
+    if not isinstance(value, str) or not value.strip() or "\n" in value:
+        raise ValueError(f"{label} must be one non-empty line of text")
+    return value
+
+
+@dataclass(frozen=True)
+class UiConfig:
+    """The content of ``regen/ui.toml``.
+
+    Attributes:
+        pilots (tuple[str, ...]): Dotted names of the package directories where babregen
+            is applied; each starts with the package of the architecture record.
+        protocol (str): The default ``--protocol`` of ``local``.
+    """
+
+    pilots: tuple[str, ...] = ()
+    protocol: str = DEFAULT_PROTOCOL
+
+    def __post_init__(self) -> None:
+        for pilot in self.pilots:
+            if not _NAME.fullmatch(pilot):
+                raise ValueError(f"pilot {pilot!r} is not a dotted package name")
+        if len(set(self.pilots)) != len(self.pilots):
+            raise ValueError("pilots lists a package twice")
+        if not _PROTOCOL.fullmatch(self.protocol):
+            raise ValueError(f"protocol {self.protocol!r} is not a decision id")
+
+
+@dataclass(frozen=True)
+class LocalOptions:
+    """The options of ``local`` that belong to this machine; ``None`` means not set.
+
+    Attributes:
+        model (str | None): Model identifier of the model server.
+        model_sha256 (str | None): SHA-256 of the model file, 64 hexadecimal digits.
+        context_length (int | None): Context length the model was loaded with.
+        endpoint (str | None): URL of the model server; only a local address.
+    """
+
+    model: str | None = None
+    model_sha256: str | None = None
+    context_length: int | None = None
+    endpoint: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.model is not None:
+            _oneline("model", self.model)
+        if self.model_sha256 is not None and not _SHA.fullmatch(self.model_sha256):
+            raise ValueError("model_sha256 must be 64 hexadecimal digits")
+        if self.context_length is not None and (
+            isinstance(self.context_length, bool)
+            or not isinstance(self.context_length, int)
+            or self.context_length < 1
+        ):
+            raise ValueError("context_length must be a positive integer")
+        if self.endpoint is not None:
+            parts = urlsplit(_oneline("endpoint", self.endpoint))
+            if parts.scheme not in ("http", "https") or (
+                parts.hostname not in _LOCAL_HOSTS
+            ):
+                raise ValueError(
+                    "endpoint must be an http(s) URL of this machine "
+                    "(127.0.0.1, localhost or ::1)"
+                )
+
+
+@dataclass(frozen=True)
+class MachineConfig:
+    """The content of ``machine.toml``.
+
+    Attributes:
+        port (int | None): The port of the server; ``None`` means `DEFAULT_PORT`.
+        local (LocalOptions): The options of ``local`` for this machine.
+    """
+
+    port: int | None = None
+    local: LocalOptions = field(default_factory=LocalOptions)
+
+    def __post_init__(self) -> None:
+        if self.port is not None and (
+            isinstance(self.port, bool)
+            or not isinstance(self.port, int)
+            or not 1 <= self.port <= 65535
+        ):
+            raise ValueError("port must be a number from 1 to 65535")
+
+    @property
+    def effective_port(self) -> int:
+        """The port to listen on: the stored one, else `DEFAULT_PORT`."""
+        return self.port if self.port is not None else DEFAULT_PORT
+
+
+def ui_path(root: Path) -> Path:
+    """The path of ``regen/ui.toml`` of the project at `root`."""
+    return root / "regen" / "ui.toml"
+
+
+def machine_path(state_dir: Path) -> Path:
+    """The path of ``machine.toml`` in the state directory of a project."""
+    return state_dir / "machine.toml"
+
+
+def _read(path: Path, keys: Mapping[str, type]) -> dict[str, Any]:
+    """Read a TOML file strictly: ``format = 1`` and only the keys of `keys`."""
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigurationError(f"{path}: invalid TOML ({exc})") from exc
+    except UnicodeDecodeError as exc:
+        raise ConfigurationError(f"{path}: not UTF-8 text ({exc.reason})") from exc
+    _strict(path, data, {"format": int, **keys}, "")
+    if data.get("format") != FORMAT:
+        raise ConfigurationError(f"{path}: format must be {FORMAT}")
+    return data
+
+
+def _strict(path: Path, data: Mapping[str, Any], keys: Mapping[str, type], where: str):
+    for key, value in data.items():
+        if key not in keys:
+            allowed = ", ".join(sorted(keys))
+            raise ConfigurationError(
+                f"{path}: unknown key {where}{key!r}; the keys are: {allowed}"
+            )
+        wanted = keys[key]
+        if not isinstance(value, wanted) or (wanted is int and isinstance(value, bool)):
+            raise ConfigurationError(f"{path}: {where}{key} must be {_TYPES[wanted]}")
+
+
+_TYPES = {int: "an integer", str: "a string", list: "an array", dict: "a table"}
+
+
+def load_ui(root: Path) -> UiConfig:
+    """Load ``regen/ui.toml`` of the project at `root`; the defaults if it does not exist.
+
+    Args:
+        root: The project root.
+
+    Returns:
+        UiConfig: The pilots and the protocol.
+
+    Raises:
+        ConfigurationError: If the file is not valid TOML, has no ``format = 1``, holds
+            an unknown key or a value of the wrong type.
+    """
+    path = ui_path(root)
+    if not path.is_file():
+        return UiConfig()
+    data = _read(path, {"pilots": list, "protocol": str})
+    pilots = data.get("pilots", [])
+    if not all(isinstance(p, str) for p in pilots):
+        raise ConfigurationError(f"{path}: pilots must be an array of strings")
+    try:
+        return UiConfig(tuple(pilots), data.get("protocol", DEFAULT_PROTOCOL))
+    except ValueError as exc:
+        raise ConfigurationError(f"{path}: {exc}") from exc
+
+
+def load_machine(state_dir: Path) -> MachineConfig:
+    """Load ``machine.toml`` from `state_dir`; the defaults if it does not exist.
+
+    Args:
+        state_dir: The state directory of the project below the git directory.
+
+    Returns:
+        MachineConfig: The port and the options of ``local``.
+
+    Raises:
+        ConfigurationError: If the file is not valid TOML, has no ``format = 1``, holds
+            an unknown key (also in ``[local]``) or a value out of range.
+    """
+    path = machine_path(state_dir)
+    if not path.is_file():
+        return MachineConfig()
+    data = _read(path, {"port": int, "local": dict})
+    local = data.get("local", {})
+    _strict(
+        path,
+        local,
+        {
+            "model": str,
+            "model_sha256": str,
+            "context_length": int,
+            "endpoint": str,
+        },
+        "local.",
+    )
+    try:
+        return MachineConfig(data.get("port"), LocalOptions(**local))
+    except ValueError as exc:
+        raise ConfigurationError(f"{path}: {exc}") from exc
+
+
+def machine_from_fields(fields: Mapping[str, str]) -> MachineConfig:
+    """Build the machine configuration from the text fields of the settings form.
+
+    An empty field means not set.
+
+    Args:
+        fields: ``port``, ``model``, ``model_sha256``, ``context_length`` and
+            ``endpoint`` as typed.
+
+    Returns:
+        MachineConfig: The validated configuration.
+
+    Raises:
+        ConfigurationError: If a field is not a number or out of range.
+    """
+
+    def get(name: str) -> str | None:
+        return fields.get(name, "").strip() or None
+
+    def number(name: str) -> int | None:
+        text = get(name)
+        if text is None:
+            return None
+        if not text.isascii() or not text.isdigit():
+            raise ConfigurationError(f"{name} must be a whole number")
+        return int(text)
+
+    try:
+        return MachineConfig(
+            number("port"),
+            LocalOptions(
+                get("model"),
+                get("model_sha256"),
+                number("context_length"),
+                get("endpoint"),
+            ),
+        )
+    except ValueError as exc:
+        raise ConfigurationError(str(exc)) from exc
+
+
+def dump_ui(config: UiConfig) -> str:
+    """The text of ``regen/ui.toml`` for `config`."""
+    pilots = ", ".join(toml_string(p) for p in config.pilots)
+    return (
+        "# Written by `babregen ui`; the choice is made on its start page.\n"
+        f"format = {FORMAT}\n"
+        f"pilots = [{pilots}]\n"
+        f"protocol = {toml_string(config.protocol)}\n"
+    )
+
+
+def dump_machine(config: MachineConfig) -> str:
+    """The text of ``machine.toml`` for `config`; keys that are not set are left out."""
+    lines = [f"format = {FORMAT}"]
+    if config.port is not None:
+        lines.append(f"port = {config.port}")
+    local = config.local
+    options = [
+        (key, value)
+        for key, value in (
+            ("model", local.model),
+            ("model_sha256", local.model_sha256),
+            ("context_length", local.context_length),
+            ("endpoint", local.endpoint),
+        )
+        if value is not None
+    ]
+    if options:
+        lines += ["", "[local]"]
+        for key, value in options:
+            shown = toml_string(value) if isinstance(value, str) else str(value)
+            lines.append(f"{key} = {shown}")
+    return "\n".join(lines) + "\n"
+
+
+def _write(path: Path, text: str, mode: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    os.replace(temporary, path)
+
+
+def write_ui(root: Path, config: UiConfig) -> Path:
+    """Write ``regen/ui.toml`` of the project at `root`; return its path.
+
+    The file is replaced in one step, so a reader never sees half of it.
+    """
+    path = ui_path(root)
+    _write(path, dump_ui(config), 0o644)
+    return path
+
+
+def write_machine(state_dir: Path, config: MachineConfig) -> Path:
+    """Write ``machine.toml`` in `state_dir`, readable by the user only; return its path."""
+    path = machine_path(state_dir)
+    _write(path, dump_machine(config), 0o600)
+    return path

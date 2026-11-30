@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The job store of the browser interface. Every action is a job with an id and a directory
+below the git directory, with job.toml (kind, inputs, start, end, exit class, the files
+written) and result.json (what the result page shows). One changing action runs at a time
+under the project lock; a job without an end is interrupted when the store is opened."""
+pace = "slow"
+public = [
+    "EXIT_CLASSES",
+    "JOB_ID",
+    "Busy",
+    "Job",
+    "JobStore",
+    "Outcome",
+    "stamp",
+]
+depends_on = [
+    "babregen._tools.ConfigurationError",
+    "babregen.spec.SpecError",
+    "babregen.spec.toml_string",
+]
+evaluations = ["tests/test_regen_eval_ui_jobs.py"]
+unit_tests = []
+
+[[intent]]
+id = "UIJOB-1"
+scope = "JobStore.run, JobStore.create, JobStore.get, JobStore.result, JobStore.all"
+invariant = """
+A job gets an id of the shape `JOB_ID`, a directory of its own with job.toml and
+result.json readable by the user only, and the list is newest first. An id of any other
+shape finds nothing, so a request cannot name a path."""
+reason = """
+The address /jobs/<id> comes from the browser. The shape of the id is the only way from
+a request to a directory, and a time-ordered id lets the list sort without reading files."""
+evaluations = [
+    "test_a_job_has_an_id_a_directory_and_two_files",
+    "test_ids_sort_by_time_and_the_list_is_newest_first",
+    "test_an_id_that_is_not_an_id_finds_nothing",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UIJOB-2"
+scope = "JobStore.run"
+invariant = """
+Only one changing action runs at a time: a second one raises `Busy` that names the first,
+and makes no job. A refusal of the input and a crash end the job as failed, with the text,
+and the lock is free again; a result of the tool such as survivors is not a failure."""
+reason = """
+Parallel pytest load turns time limits into killed mutants, local needs a clean tree and git
+locks its index. A page that fails must leave a record and must not stop the server."""
+evaluations = [
+    "test_a_refusal_and_a_crash_end_the_job_as_failed",
+    "test_a_result_of_the_tool_is_not_a_failure",
+    "test_an_unknown_exit_class_is_a_bug",
+    "test_a_second_action_is_refused_while_one_runs",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UIJOB-3"
+scope = "JobStore"
+invariant = """
+Opening the store ends every job that has no end as interrupted, with the text
+"interrupted: the server stopped". A record that cannot be read shows in the list as a failed
+job and raises `ConfigurationError` when it is asked for by id."""
+reason = """
+A tab keeps its address across a restart of the server. It must not show a job that runs
+for ever, and one damaged record must not hide the others."""
+evaluations = [
+    "test_a_job_without_an_end_is_interrupted_after_a_restart",
+    "test_an_unreadable_record_shows_as_a_failed_job",
+]
+decisions = ["browser-interface"]
+
+[[consumers]]
+ref = "src/babregen/ui/routes.py"
+kind = "code"
+note = "the pages create and show jobs"
+
+[[consumers]]
+ref = "src/babregen/ui/server.py"
+kind = "code"
+note = "the server opens the store of its project"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_jobs.py"
+kind = "test"
+note = ""

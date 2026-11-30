@@ -569,3 +569,38 @@ note = "imports the module"
 ref = "tests/test_regen_eval_review_coding_cli.py"
 kind = "test"
 note = "calls or imports `load_spec`"
+
+[[consumers]]
+ref = "src/babregen/commands/ui.py"
+kind = "code"
+note = "reads or writes records through the spec"
+
+[[consumers]]
+ref = "src/babregen/ui/config.py"
+kind = "code"
+note = "reads or writes records through the spec"
+
+[[consumers]]
+ref = "src/babregen/ui/jobs.py"
+kind = "code"
+note = "reads or writes records through the spec"
+
+[[consumers]]
+ref = "src/babregen/ui/project.py"
+kind = "code"
+note = "reads or writes records through the spec"
+
+[[consumers]]
+ref = "src/babregen/ui/status.py"
+kind = "code"
+note = "reads or writes records through the spec"
+
+[[consumers]]
+ref = "tests/test_ui_project.py"
+kind = "test"
+note = "reads or writes records through the spec"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_status.py"
+kind = "test"
+note = "reads records through the spec"

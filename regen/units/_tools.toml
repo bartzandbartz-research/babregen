@@ -221,3 +221,53 @@ note = "calls or imports `ConfigurationError`"
 ref = "tests/test_regen_eval_review_runs.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/ui/config.py"
+kind = "code"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/ui/jobs.py"
+kind = "code"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/ui/project.py"
+kind = "code"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/ui/routes.py"
+kind = "code"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/ui/server.py"
+kind = "code"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_ui_command.py"
+kind = "test"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_config.py"
+kind = "test"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_jobs.py"
+kind = "test"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_ui_project.py"
+kind = "test"
+note = "raises or catches `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_ui_server.py"
+kind = "test"
+note = "raises or catches `ConfigurationError`"

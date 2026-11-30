@@ -1,0 +1,186 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The page shell, tables, badges, forms and editor links of the interface.
+
+Pages are built with f-strings. Every dynamic value goes through `esc`, and the helpers
+here escape what they are given; text that is already HTML is wrapped in `Html` by the
+helper that made it and passes through unchanged. A function in this module never takes a
+free string as markup.
+
+The style sheet is that of the review pages (`babregen.review.page.STYLE`) plus a few
+rules for the navigation, badges and facts. Both are served from fixed routes of the same
+origin, so a page carries no inline style or script and the content security policy needs
+no hash.
+"""
+
+from __future__ import annotations
+
+import html as _html
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+from urllib.parse import quote
+
+from babregen.review.page import STYLE as REVIEW_STYLE
+
+__all__ = [
+    "EXTRA_STYLE",
+    "SCRIPT",
+    "Html",
+    "badge",
+    "cell",
+    "editor_link",
+    "esc",
+    "form",
+    "link",
+    "page",
+    "stylesheet",
+    "table",
+]
+
+EXTRA_STYLE = """\
+nav.nav a{color:#fff;margin-right:.9rem}
+.bar .count{margin-left:auto}
+.badge{display:inline-block;padding:0 .55rem;border-radius:1rem;font-size:.8rem;border:1px solid #888;background:#fff}
+.badge.ok{border-color:#1d6b2f;color:#1d6b2f}
+.badge.result{border-color:#8a5a00;color:#8a5a00}
+.badge.failed,.badge.interrupted{border-color:#a01818;color:#a01818}
+.badge.running{border-color:#1f3a5f;color:#1f3a5f}
+dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margin:.5rem 0}
+dl.facts dt{font-weight:600}dl.facts dd{margin:0}
+.log{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.note{color:#555;font-size:.9rem}
+input[type=number]{font:inherit}
+"""
+"""The rules that the interface adds to the style sheet of the review pages."""
+
+SCRIPT = """\
+(function () {
+"use strict";
+var seconds = Number(document.body.getAttribute("data-refresh") || 0);
+if (seconds > 0) {
+  window.setTimeout(function () { window.location.reload(); }, seconds * 1000);
+}
+})();
+"""
+"""The one script of the interface in this stage: it reloads a page that shows a running
+job. It reads no stored answer of a review page and sends nothing."""
+
+SCRIPT_PATH = "/static/ui.js"
+STYLE_PATH = "/static/style.css"
+
+
+class Html(str):
+    """Text that is already HTML. A helper of this module makes it; nothing else should."""
+
+    __slots__ = ()
+
+
+def esc(value: object) -> str:
+    """`value` as HTML text, quotes included."""
+    return _html.escape(str(value), quote=True)
+
+
+def cell(value: object) -> str:
+    """`value` as the content of a table cell: `Html` as it is, anything else escaped."""
+    return value if isinstance(value, Html) else esc(value)
+
+
+def link(href: str, text: object, *, new_tab: bool = False) -> Html:
+    """A link to a route of the interface; the text is escaped.
+
+    Args:
+        href: An address that the server built, such as ``/jobs/<id>``. It must start
+            with ``/`` and not with ``//``; anything else is shown as plain text.
+        text: The visible text.
+        new_tab: Whether it opens in a new tab.
+    """
+    if not href.startswith("/") or href.startswith("//"):
+        return Html(esc(text))
+    target = ' target="_blank" rel="noopener"' if new_tab else ""
+    return Html(f'<a href="{esc(href)}"{target}>{esc(text)}</a>')
+
+
+def editor_link(path: Path, line: int | None = None, text: str | None = None) -> Html:
+    """A link that opens a file in VS Code, at a line if given.
+
+    The address is built when the page is served from the absolute `path`; it is written
+    nowhere.
+    """
+    where = quote(path.resolve().as_posix(), safe="/:")
+    if line:
+        where += f":{int(line)}"
+    return Html(f'<a href="vscode://file{esc(where)}">{esc(text or path.name)}</a>')
+
+
+def badge(text: str, kind: str = "") -> Html:
+    """A small state label; `kind` picks the colour (``ok``, ``result``, ``failed``,
+    ``interrupted`` or ``running``)."""
+    known = kind if kind in {"ok", "result", "failed", "interrupted", "running"} else ""
+    return Html(f'<span class="badge {known}">{esc(text)}</span>')
+
+
+def table(headers: Sequence[object], rows: Iterable[Sequence[object]]) -> Html:
+    """A table; a cell that is not `Html` is escaped."""
+    head = "".join(f"<th>{esc(h)}</th>" for h in headers)
+    body = "".join(
+        "<tr>" + "".join(f"<td>{cell(c)}</td>" for c in row) + "</tr>" for row in rows
+    )
+    return Html(f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>")
+
+
+def form(action: str, token: str, inner: str, button: str = "Save") -> Html:
+    """A POST form with the hidden token and a submit button.
+
+    Args:
+        action: A fixed route of the server.
+        token: The token of the session; the server refuses a POST without it.
+        inner: The fields, as HTML that the caller built with this module.
+        button: The text of the button.
+    """
+    return Html(
+        f'<form method="post" action="{esc(action)}">'
+        f'<input type="hidden" name="token" value="{esc(token)}">'
+        f'{inner}<p><button type="submit">{esc(button)}</button></p></form>'
+    )
+
+
+def page(
+    *,
+    title: str,
+    project: str,
+    counters: Sequence[tuple[str, object]],
+    body: str,
+    refresh: int = 0,
+) -> str:
+    """One complete page: the sticky bar with the project name and counters, then ``<main>``.
+
+    Args:
+        title: The title of the page; escaped.
+        project: The name of the project; escaped.
+        counters: Label and value pairs for the right of the bar; both are escaped.
+        body: The content of ``<main>``, as HTML built with this module.
+        refresh: Seconds after which the page reloads itself; 0 for never.
+
+    Returns:
+        str: The document.
+    """
+    shown = " &nbsp; ".join(f"{esc(label)}: {esc(value)}" for label, value in counters)
+    return (
+        '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{esc(title)} - babregen</title>"
+        f'<link rel="stylesheet" href="{STYLE_PATH}"></head>'
+        f'<body data-refresh="{int(refresh)}">'
+        f'<div class="bar"><strong>babregen &middot; {esc(project)}</strong>'
+        '<nav class="nav"><a href="/">Start</a><a href="/overview">Overview</a>'
+        '<a href="/jobs">Jobs</a><a href="/settings">Settings</a></nav>'
+        f'<span class="count">{shown}</span></div>'
+        f"<main><h1>{esc(title)}</h1>\n{body}\n</main>"
+        f'<script src="{SCRIPT_PATH}"></script></body></html>\n'
+    )
+
+
+def stylesheet() -> str:
+    """The style sheet that ``/static/style.css`` serves."""
+    return REVIEW_STYLE + EXTRA_STYLE
