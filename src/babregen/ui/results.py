@@ -206,14 +206,16 @@ def collect_score(root: Path, out: str) -> Callable[[int], Outcome]:
 
 
 def run_dirs(root: Path) -> set[str]:
-    """The run directories directly below ``regen/runs/``: those with a ``run.toml``."""
+    """The directories directly below ``regen/runs/`` that are no fixed place of another
+    kind of result: the run directories, also one that a stopped command left without a
+    ``run.toml``."""
     base = root / "regen" / "runs"
     if not base.is_dir():
         return set()
     return {
         p.relative_to(root).as_posix()
         for p in base.iterdir()
-        if p.is_dir() and p.name not in _NOT_RUNS and (p / "run.toml").is_file()
+        if p.is_dir() and p.name not in _NOT_RUNS
     }
 
 

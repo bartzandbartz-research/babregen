@@ -404,3 +404,150 @@ def test_the_command_ends_with_code_2_naming_the_running_server(git_repo, capsys
         assert main(["--root", str(git_repo), "ui", "--no-browser", "--port", "0"]) == 2
     err = capsys.readouterr().err
     assert "already runs for this project at " + first.origin in err
+
+
+# -- the record of a long job never keeps the project busy, and a damaged record is survived
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_a_record_that_cannot_be_written_still_frees_the_project(
+    store, tmp_path, monkeypatch
+):
+    def broken(self, job, outcome):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(JobStore, "_close", broken)
+    job = start(store, tmp_path, "pass")
+    end = time.monotonic() + 10
+    while store.runner.running() is not None and time.monotonic() < end:
+        time.sleep(0.02)
+    assert store.runner.running() is None and store.current() is None
+    monkeypatch.undo()
+    assert start(store, tmp_path, "pass").pid > 0  # a new long job can start
+    assert job.id
+
+
+def test_the_lock_is_taken_before_the_long_job_is_asked_about(store, monkeypatch):
+    seen = []
+    real = store.runner.running
+
+    def spy():
+        seen.append(store._lock.locked())
+        return real()
+
+    monkeypatch.setattr(store.runner, "running", spy)
+    store.run("w", "writes", {}, Outcome, writes=True)
+    assert seen and all(seen)
+
+
+def test_a_program_that_cannot_start_or_a_log_that_cannot_be_opened_fails_the_job(
+    store, tmp_path, monkeypatch
+):
+    for argv in ([str(tmp_path / "no-such-program")], [sys.executable, "-c", "x\0y"]):
+        job = store.runner.start("demo", "t", {}, argv, tmp_path, lambda c: Outcome())
+        assert (
+            store.get(job.id).exit_class == "failed"
+            and "cannot start" in store.get(job.id).summary
+        )
+    real = os.open
+
+    def refusing(path, *args, **kw):
+        if str(path).endswith("stderr.log"):
+            raise OSError("no log for you")
+        return real(path, *args, **kw)
+
+    monkeypatch.setattr(os, "open", refusing)
+    job = store.runner.start(
+        "demo", "t", {}, program("pass"), tmp_path, lambda c: Outcome()
+    )
+    done = store.get(job.id)
+    assert done.exit_class == "failed" and "no log for you" in done.summary
+    assert store.runner.running() is None and store.current() is None
+
+
+def test_a_job_that_cannot_be_recorded_after_it_started_is_stopped(
+    store, tmp_path, monkeypatch
+):
+    from babregen.ui import jobs
+
+    real = jobs._write
+    calls = []
+
+    def failing(path, text):
+        calls.append(path.name)
+        if path.name == "job.toml" and len(calls) == 2:
+            raise OSError("read-only")
+        return real(path, text)
+
+    monkeypatch.setattr(jobs, "_write", failing)
+    job = store.runner.start(
+        "demo",
+        "t",
+        {},
+        program("import time; time.sleep(60)"),
+        tmp_path,
+        lambda c: Outcome(),
+    )
+    monkeypatch.undo()
+    assert (
+        store.get(job.id).exit_class == "failed"
+        and "cannot record the job" in store.get(job.id).summary
+    )
+    assert store.runner.running() is None
+
+
+def test_a_cancelled_job_keeps_the_files_it_had_written_so_far(store, tmp_path):
+    job = start(
+        store,
+        tmp_path,
+        "import time; time.sleep(60)",
+        collect=lambda c: Outcome(files=("regen/runs/x.toml",)),
+    )
+    store.runner.cancel(job.id)
+    done = wait(store, job)
+    assert done.exit_class == "cancelled" and done.files == ("regen/runs/x.toml",)
+
+
+@pytest.mark.parametrize(
+    "damage", ['pid = "x"', "pid = -5", "pid = 1", "argv = [1, 2]", "pid = true"]
+)
+def test_a_damaged_record_of_a_running_job_is_survived_and_signals_nobody(
+    tmp_path, monkeypatch, damage
+):
+    state = tmp_path / "state"
+    first = JobStore(state)
+    job = first.create("demo", "Left running", {})
+    path = first.directory / job.id / "job.toml"
+    text = path.read_text()
+    key = damage.split(" =")[0]
+    path.write_text(
+        re.sub(rf"^{key} = .*$", lambda _m: damage, text, flags=re.MULTILINE)
+    )
+    sent = []
+    monkeypatch.setattr(os, "killpg", lambda *a: sent.append(a))
+    monkeypatch.setattr(os, "kill", lambda *a: sent.append(a))
+    second = JobStore(state)
+    (shown,) = second.all()
+    assert shown.id == job.id and shown.exit_class in ("failed", "interrupted")
+    assert not [call for call in sent if call[0] in (-5, 1, 0)]
+
+
+def test_a_restart_stops_the_members_of_a_group_whose_leader_is_gone(tmp_path):
+    state = tmp_path / "state"
+    first = JobStore(state)
+    code = (
+        "import subprocess, sys; "
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+        "print(child.pid, flush=True)"
+    )
+    leader = subprocess.Popen(
+        program(code), start_new_session=True, stdout=subprocess.PIPE, text=True
+    )
+    child = int(leader.stdout.readline())
+    leader.wait()
+    assert not alive(leader.pid) or leader.poll() is not None
+    assert alive(child)  # the leader is gone, the member lives on in its group
+    job = record_as_running(first, program(code), leader.pid)
+    second = JobStore(state)
+    second.runner.grace = 0.5
+    assert gone(child) and second.get(job.id).exit_class == "interrupted"

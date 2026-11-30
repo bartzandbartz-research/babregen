@@ -186,6 +186,18 @@ def _write(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
+def _words(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+        raise ValueError("argv is not a list of strings")
+    return tuple(value)
+
+
+def _pid(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < 2**22:
+        raise ValueError("pid is not a process id")
+    return value
+
+
 def _read(path: Path) -> Job:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -203,8 +215,8 @@ def _read(path: Path) -> Job:
             exit_class=data["exit_class"],
             files=tuple(data["files"]),
             summary=data["summary"],
-            argv=tuple(data.get("argv", ())),
-            pid=int(data.get("pid", 0)),
+            argv=_words(data.get("argv", [])),
+            pid=_pid(data.get("pid", 0)),
         )
     except (OSError, KeyError, ValueError, TypeError) as exc:
         raise ConfigurationError(f"{path}: cannot read the job ({exc})") from exc
@@ -343,19 +355,22 @@ class JobStore:
             Busy: If another action runs, or a long job runs and `writes` is set; no job
                 is made.
         """
-        long = self.runner.running()
-        if writes and long:
-            raise Busy(
-                f"a long job is running: {long.job.title}. A step that writes files "
-                "waits until it ends.",
-                long.job.id,
-            )
         if not self._lock.acquire(blocking=False):
-            running = self._current
+            running = self.current()
             raise Busy(
                 "another action is running"
                 + (f": {running.title}" if running else "")
                 + ". Wait until it ends."
+            )
+        long = (
+            self.runner.running()
+        )  # asked after the lock, which a start holds while it spawns
+        if writes and long:
+            self._lock.release()
+            raise Busy(
+                f"a long job is running: {long.job.title}. A step that writes files "
+                "waits until it ends.",
+                long.job.id,
             )
         try:
             job = self.create(kind, title, inputs)
@@ -405,6 +420,17 @@ def _same_process(pid: int, argv: tuple[str, ...]) -> bool:
         check=False,
     )
     return done.returncode == 0 and done.stdout.strip() == " ".join(argv)
+
+
+def _alive(pid: int) -> bool:
+    """Whether a process with this id exists."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def _kill_group(pid: int, sig: int) -> bool:
@@ -504,19 +530,22 @@ class Runner:
             try:
                 job = self.store.create(kind, title, inputs)
                 directory = self.store.directory / job.id
-                logs = [
-                    os.fdopen(
-                        os.open(directory / name, os.O_WRONLY | os.O_CREAT, 0o600), "wb"
-                    )
-                    for name in ("stdout.log", "stderr.log")
-                ]
-                env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+                logs: list[Any] = []
                 try:
+                    for name in ("stdout.log", "stderr.log"):
+                        descriptor = os.open(
+                            directory / name, os.O_WRONLY | os.O_CREAT, 0o600
+                        )
+                        logs.append(os.fdopen(descriptor, "wb"))
+                    env = {**os.environ, "PYTHONUNBUFFERED": "1"}
                     process = subprocess.Popen(
                         argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=logs[0],
                         stderr=logs[1], env=env, start_new_session=True,
                     )  # fmt: skip
-                except OSError as exc:
+                except (
+                    OSError,
+                    ValueError,
+                ) as exc:  # no log, no program, a bad argument
                     return self.store.finish(
                         job, Outcome("failed", f"cannot start: {exc}")
                     )
@@ -524,7 +553,14 @@ class Runner:
                     for log in logs:
                         log.close()
                 job = replace(job, argv=tuple(argv), pid=process.pid)
-                _write(directory / "job.toml", _dump(job))
+                try:
+                    _write(directory / "job.toml", _dump(job))
+                except OSError as exc:  # a process that nobody records must not run on
+                    _kill_group(process.pid, signal.SIGKILL)
+                    process.wait()
+                    return self.store.finish(
+                        job, Outcome("failed", f"cannot record the job: {exc}")
+                    )
                 self._running = _Running(job, process, collect)
                 threading.Thread(
                     target=self._watch, args=(self._running,), daemon=True
@@ -534,20 +570,29 @@ class Runner:
                 self.store._lock.release()
 
     def _watch(self, run: _Running) -> None:
+        try:
+            self._end(run)
+        finally:  # whatever happens to the record, the project is free again
+            self._running = None
+            run.done.set()
+
+    def _end(self, run: _Running) -> None:
         code = run.process.wait()
         if run.cancelled or run.stopped:
             _kill_group(run.job.pid, signal.SIGKILL)  # what is left of the group
         tail = self.tail(run.job.id, 3).strip().splitlines()
         last = tail[-1] if tail else ""
         try:
-            if run.cancelled:
-                outcome = Outcome("cancelled", "cancelled by the person")
-            elif run.stopped:
-                outcome = Outcome("interrupted", "interrupted: the server stopped")
-            elif code < 0:
-                outcome = Outcome(
-                    "interrupted", f"interrupted: killed by signal {-code}"
-                )
+            if run.cancelled or run.stopped or code < 0:
+                if run.cancelled:
+                    outcome = Outcome("cancelled", "cancelled by the person")
+                elif run.stopped:
+                    outcome = Outcome("interrupted", "interrupted: the server stopped")
+                else:
+                    outcome = Outcome(
+                        "interrupted", f"interrupted: killed by signal {-code}"
+                    )
+                outcome = replace(outcome, files=self._written(run, code))
             else:
                 outcome = run.collect(code)
                 outcome = replace(outcome, exit_class=_CLASS.get(code, "failed"))
@@ -559,8 +604,14 @@ class Runner:
             outcome = Outcome("failed", f"cannot read the result: {exc}")
         with self._guard:
             self.store._close(run.job, outcome)
-            self._running = None
-        run.done.set()
+
+    @staticmethod
+    def _written(run: _Running, code: int) -> tuple[str, ...]:
+        """The files that a stopped job had written so far, as far as its collector sees them."""
+        try:
+            return run.collect(code).files
+        except Exception:  # noqa: BLE001 - a half-written result has nothing to list
+            return ()
 
     def cancel(self, job_id: str) -> bool:
         """Stop the long job `job_id`: terminate its group, kill it after `grace` seconds.
@@ -602,20 +653,28 @@ class Runner:
         run.done.wait(self.grace + 5)
 
     def recover(self, job: Job) -> None:
-        """For a job that was recorded as running when this server started: if its pid
-        still is that job, stop its group; a process that merely reused the pid is left
-        alone."""
-        if job.pid and job.argv and _same_process(job.pid, job.argv):
-            groups = _groups(job.pid)
-            for group in groups:
-                _kill_group(group, signal.SIGTERM)
-            deadline = time.monotonic() + self.grace
-            while time.monotonic() < deadline and any(
-                _kill_group(group, 0) for group in groups
-            ):
-                time.sleep(0.05)
-            for group in groups:
-                _kill_group(group, signal.SIGKILL)
+        """For a job that was recorded as running when this server started: stop what it left.
+
+        If its pid still is that job (the same command line), its group and its descendants
+        are stopped. If the leader is gone but its group still has members, they are stopped
+        too: the system does not give a number that is the id of a live group to a new group,
+        so such members are the ones of that job. A live process that merely reused the pid is
+        left alone.
+        """
+        if job.pid <= 1:
+            return
+        same = bool(job.argv) and _same_process(job.pid, job.argv)
+        leaderless = not _alive(job.pid) and _kill_group(job.pid, 0)
+        if not (same or leaderless):
+            return
+        groups = _groups(job.pid) if same else [job.pid]
+        for group in groups:
+            _kill_group(group, signal.SIGTERM)
+        deadline = time.monotonic() + self.grace
+        while time.monotonic() < deadline and any(_kill_group(g, 0) for g in groups):
+            time.sleep(0.05)
+        for group in groups:
+            _kill_group(group, signal.SIGKILL)
 
     def tail(self, job_id: str, lines: int = 25, size: int = 8192) -> str:
         """The last `lines` lines, at most `size` bytes of each log, of a job: the standard

@@ -101,6 +101,11 @@ evaluations = [
     "test_a_job_killed_by_a_signal_is_interrupted",
     "test_a_result_that_cannot_be_read_fails_the_job",
     "test_stopping_the_server_stops_the_long_job_and_records_it",
+    "test_a_record_that_cannot_be_written_still_frees_the_project",
+    "test_the_lock_is_taken_before_the_long_job_is_asked_about",
+    "test_a_program_that_cannot_start_or_a_log_that_cannot_be_opened_fails_the_job",
+    "test_a_job_that_cannot_be_recorded_after_it_started_is_stopped",
+    "test_a_cancelled_job_keeps_the_files_it_had_written_so_far",
 ]
 decisions = ["browser-interface"]
 
@@ -117,6 +122,8 @@ evaluations = [
     "test_a_restart_stops_the_group_of_a_job_whose_pid_is_still_that_job",
     "test_a_restart_leaves_a_foreign_process_that_reused_the_pid_alone",
     "test_a_restart_with_a_dead_pid_only_marks_the_job",
+    "test_a_damaged_record_of_a_running_job_is_survived_and_signals_nobody",
+    "test_a_restart_stops_the_members_of_a_group_whose_leader_is_gone",
 ]
 decisions = ["browser-interface"]
 
