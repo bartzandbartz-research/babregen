@@ -41,12 +41,18 @@
 * **api:** add the review modules to the reference and to the docstring test ([bb7c098](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bb7c098b03131caf37335c6783d58c8835d59c24))
 * **regen:** declare the schema page and its test as consumers of review.formats ([5d2774d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5d2774d4b53ce7e7ce9e04062205a13e4d8feed5))
 * **contributing:** say what babregen.review is and how it is recorded ([8a61cb0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8a61cb0e03f093bbb997a2a03141cd32dead5c9b))
+* **changelog:** release 0.2.0, with the breaking change of the mutation file and the contract stated ([a6ddf22](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a6ddf22e74e5698dee5914a5040b1a72cc1a7ece))
 * **regen:** declare CONTRIBUTING.md as a consumer of review.formats ([f705b4b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f705b4b7c4330fbee32f7fd60bd2b7afbac58d77))
+* **changelog:** list the last consumer declaration of 0.2.0 ([56ff2dd](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/56ff2dd582ba7fbe990ac0887c40d50fa0d1e64d))
 * **regen:** bring the unit records of the review in line with the engine, the new checks and the removed fields ([58ce058](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/58ce05841915947f3a3dcf8efd4f7a0a885a0304))
 * **api:** regenerate the reference stubs for parse_time and the changed review symbols ([ac3c537](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ac3c53785a719e9def766dbc0e0ac7a3326d63eb))
 * **commands:** say which babregen builds, takes in and verifies the pages of a session ([111fd1e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/111fd1ea3ebca217461eb8210dc6382296e00b91))
+* **changelog:** list the fixes of the review pages in 0.2.0 ([436125d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/436125d1a6978299b264d15990b5056411d54ca3))
+* refreeze the pages whose cells call a command or symbol that changed ([868ff16](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/868ff16dfc662a5508d22be30dd399115b9aed69))
 * **review:** say what the gate records about a proposal, in the maintainer's wording ([0fd9619](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0fd9619d9ba677e260b8d656dcccb375b3bfa995))
 * **review:** describe the two coding stages, their files and the limit of the first page ([f98cae5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f98cae57a48b406591e989985cf4b25378d8ffcf))
+* **changelog:** list the two-page coding in 0.2.0 ([dceca82](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/dceca827d67c32366a76341b2c9feee6007e82da))
+* refreeze the pages whose cells call a command or symbol that changed ([227de04](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/227de0482c6d50e4679299178e5a9b366eab2eb9))
 
 
 ### Features
