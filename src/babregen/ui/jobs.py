@@ -417,6 +417,38 @@ def _kill_group(pid: int, sig: int) -> bool:
     return True
 
 
+def _groups(pid: int) -> list[int]:
+    """The process group of the job `pid` and the groups of all its descendants.
+
+    A command may start a child in a session of its own (the evaluations of a mutant run
+    so, to be stopped at their time limit), and a signal to the group of the job does not
+    reach it: after the job is gone such a child would run on without the parent that
+    limits it. The groups are read from ``ps`` before the first signal, because a child
+    whose parent died no longer shows where it came from. The group of this server is
+    never one of them.
+    """
+    done = subprocess.run(
+        ["ps", "-axo", "pid=,ppid=,pgid="], capture_output=True, text=True, check=False
+    )
+    table = [
+        tuple(int(x) for x in line.split())
+        for line in done.stdout.splitlines()
+        if len(line.split()) == 3 and all(x.lstrip("-").isdigit() for x in line.split())
+    ]
+    family, groups = {pid}, [pid]
+    grown = True
+    while grown:
+        grown = False
+        for child, parent, group in table:
+            if parent in family and child not in family:
+                family.add(child)
+                grown = True
+                if group not in groups:
+                    groups.append(group)
+    own = os.getpgrp()
+    return [g for g in groups if g > 1 and g != own]
+
+
 class Runner:
     """Long jobs: a subprocess with an argument list, no shell, no standard input, in its
     own process group, its output in ``stdout.log`` and ``stderr.log`` of the job directory.
@@ -544,11 +576,19 @@ class Runner:
         return True
 
     def _terminate(self, run: _Running) -> None:
-        _kill_group(run.job.pid, signal.SIGTERM)
+        groups = _groups(run.job.pid)
+        for group in groups:
+            _kill_group(group, signal.SIGTERM)
 
         def later() -> None:
-            if not run.done.wait(self.grace):
-                _kill_group(run.job.pid, signal.SIGKILL)
+            run.done.wait(self.grace)
+            deadline = time.monotonic() + self.grace
+            while time.monotonic() < deadline and any(
+                _kill_group(group, 0) for group in groups
+            ):
+                time.sleep(0.05)
+            for group in groups:
+                _kill_group(group, signal.SIGKILL)
 
         threading.Thread(target=later, daemon=True).start()
 
@@ -566,11 +606,16 @@ class Runner:
         still is that job, stop its group; a process that merely reused the pid is left
         alone."""
         if job.pid and job.argv and _same_process(job.pid, job.argv):
-            _kill_group(job.pid, signal.SIGTERM)
+            groups = _groups(job.pid)
+            for group in groups:
+                _kill_group(group, signal.SIGTERM)
             deadline = time.monotonic() + self.grace
-            while time.monotonic() < deadline and _kill_group(job.pid, 0):
+            while time.monotonic() < deadline and any(
+                _kill_group(group, 0) for group in groups
+            ):
                 time.sleep(0.05)
-            _kill_group(job.pid, signal.SIGKILL)
+            for group in groups:
+                _kill_group(group, signal.SIGKILL)
 
     def tail(self, job_id: str, lines: int = 25, size: int = 8192) -> str:
         """The last `lines` lines, at most `size` bytes of each log, of a job: the standard

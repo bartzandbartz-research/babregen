@@ -164,6 +164,29 @@ def test_cancel_ends_the_whole_process_group_and_says_cancelled(store, tmp_path)
     assert not store.runner.cancel(job.id)  # nothing runs any more
 
 
+def test_cancel_also_ends_a_child_that_the_job_started_in_its_own_session(
+    store, tmp_path
+):
+    """The evaluations of a mutant run in a session of their own; without their parent
+    nothing would stop one that loops for ever."""
+    code = (
+        "import subprocess, sys, time; "
+        "child = subprocess.Popen([sys.executable, '-c', 'while True: pass'], "
+        "start_new_session=True); "
+        "print(child.pid, flush=True); time.sleep(60)"
+    )
+    job = start(store, tmp_path, code)
+    for _ in range(200):
+        if re.search(r"\d+", store.runner.tail(job.id)):
+            break
+        time.sleep(0.02)
+    child = int(re.search(r"\d+", store.runner.tail(job.id)).group())
+    assert alive(child) and os.getpgid(child) != os.getpgid(job.pid)
+    assert store.runner.cancel(job.id)
+    assert wait(store, job).exit_class == "cancelled"
+    assert gone(job.pid) and gone(child)
+
+
 def test_a_process_that_ignores_the_terminate_signal_is_killed_after_the_grace(
     store, tmp_path
 ):

@@ -96,6 +96,7 @@ evaluations = [
     "test_a_second_long_job_is_refused_with_a_link_to_the_running_one",
     "test_a_step_that_reads_stays_possible_and_one_that_writes_waits",
     "test_cancel_ends_the_whole_process_group_and_says_cancelled",
+    "test_cancel_also_ends_a_child_that_the_job_started_in_its_own_session",
     "test_a_process_that_ignores_the_terminate_signal_is_killed_after_the_grace",
     "test_a_job_killed_by_a_signal_is_interrupted",
     "test_a_result_that_cannot_be_read_fails_the_job",
