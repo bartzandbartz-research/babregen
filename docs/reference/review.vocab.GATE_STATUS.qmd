@@ -1,0 +1,5 @@
+# review.vocab.GATE_STATUS { #babregen.review.vocab.GATE_STATUS }
+
+`review.vocab.GATE_STATUS`
+
+The stages that `babregen.review.gate.status` reports, in the order of the gate.

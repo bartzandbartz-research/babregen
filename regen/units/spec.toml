@@ -569,3 +569,13 @@ note = "imports the module"
 ref = "tests/test_regen_eval_review_coding_cli.py"
 kind = "test"
 note = "calls or imports `load_spec`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_status.py"
+kind = "test"
+note = "calls or imports `load_spec`"
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = "calls or imports `RegenSpec`"

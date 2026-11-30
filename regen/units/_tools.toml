@@ -221,3 +221,13 @@ note = "calls or imports `ConfigurationError`"
 ref = "tests/test_regen_eval_review_runs.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_status.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_status.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"

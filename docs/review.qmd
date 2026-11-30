@@ -125,6 +125,19 @@ the files in `sealed/` differ from what the agents wrote. `babregen` never commi
 person who operates the gate does, and `gate page` refuses to build the next page until the
 step before is committed.
 
+## Where a directory stands
+
+The stage of a review directory is found from files with fixed names and from git, not from
+a log. `babregen.review.gate.status(spec, DIR)` and `babregen.review.coding.status(spec, DIR)`
+return the stage reached, the next step, why that step is blocked (the words that `page` or
+`intake` would refuse with, because both take them from one rule), the babregen version that
+started the directory and a few plain facts: for a gate the survivors, the drawn mutants from
+the second stage on and whether the seal is pushed; for a coding the runs and whether a
+proposal is present. Neither reads anything below `sealed/` or `proposals/`; a coding reports
+whether its proposals pass the check only once `answers-own.toml` is committed. A program that
+serves a page file compares its bytes with `gate.rebuild_pages` or `coding.rebuild_page`, which
+rebuild a page and write nothing.
+
 ## The files
 
 The directory holds three kinds of files. The files that agents write (proposals, the first

@@ -1,0 +1,41 @@
+# review.coding.rebuild_page { #babregen.review.coding.rebuild_page }
+
+```python
+review.coding.rebuild_page(spec, directory, stage)
+```
+
+The bytes of the page of `stage`, rebuilt from the files; nothing is written.
+
+A page file is the page that the files give exactly if its bytes equal the result.
+The first page reads the run directories only. The second page reads the proposals and
+the own answers, so it can be rebuilt only once they pass `check`. The running version
+builds the page: for a directory started with another version the bytes differ and
+no file will match.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                        | Default    |
+|-----------|----------------------------------------|------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded records of the project. | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory.              | _required_ |
+| stage     | [str](`str`)                           | ``own`` or ``final``.              | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type             | Description                   |
+|--------|------------------|-------------------------------|
+| bytes  | [bytes](`bytes`) | The page as `page` writes it. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                                                                                                       |
+|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `stage` is not a stage of a coding, a run changed, a proposal fails (the reason is the problems joined by ``; ``), the own answers are not taken in, or no run has a proposal. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.coding import rebuild_page
+
+print(rebuild_page.__name__)
+```

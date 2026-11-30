@@ -255,3 +255,24 @@ DATA: dict[str, dict] = {
         ],
     },
 }
+
+
+def refuse_reads(monkeypatch, *folders: str) -> None:
+    """Make every read of a file below a folder with one of these names an error.
+
+    The status of a review directory may test that such a file exists, but never read it.
+    """
+    import builtins
+    import io
+    import os
+    from pathlib import Path
+
+    real = io.open
+
+    def guarded(file, *args, **kwargs):
+        if isinstance(file, str | os.PathLike) and set(Path(file).parts) & set(folders):
+            raise AssertionError(f"{file}: read, but the status must not read it")
+        return real(file, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", guarded)
+    monkeypatch.setattr(builtins, "open", guarded)

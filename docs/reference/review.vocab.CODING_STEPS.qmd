@@ -1,0 +1,5 @@
+# review.vocab.CODING_STEPS { #babregen.review.vocab.CODING_STEPS }
+
+`review.vocab.CODING_STEPS`
+
+The next steps that `babregen.review.coding.status` reports.

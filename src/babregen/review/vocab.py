@@ -18,11 +18,15 @@ from dataclasses import dataclass
 __all__ = [
     "CATEGORIES",
     "CODING_STAGES",
+    "CODING_STATUS",
+    "CODING_STEPS",
     "CODING_VOCABULARY",
     "CONFIDENCE",
     "DRAWN_RULE",
     "GAP_ANSWERS",
     "GATE_STAGES",
+    "GATE_STATUS",
+    "GATE_STEPS",
     "GATE_VOCABULARY",
     "PROTOCOLS",
     "QUOTE_ROLES",
@@ -136,6 +140,59 @@ GATE_STAGES = ("blind", "second", "third")
 CODING_STAGES = ("own", "final")
 """The two stages of a coding, in order: the own answer, then the final answer after the
 proposal."""
+
+GATE_STATUS = (
+    "started",
+    "first-written",
+    "assigned",
+    "second-written",
+    "sealed",
+    "ready",
+    "page-built",
+    "stage-rated",
+    "last-rated",
+    "complete",
+    "other-version",
+)
+"""The stages that `babregen.review.gate.status` reports, in the order of the gate."""
+
+GATE_STEPS = (
+    "write-first",
+    "assign",
+    "write-second",
+    "seal",
+    "commit-seal",
+    "push-seal",
+    "page",
+    "intake",
+    "commit-rating",
+    "commit-last",
+    "check",
+    "none",
+)
+"""The next steps that `babregen.review.gate.status` reports."""
+
+CODING_STATUS = (
+    "started",
+    "own-page",
+    "own-taken",
+    "proposals-pending",
+    "ready",
+    "complete",
+    "other-version",
+)
+"""The stages that `babregen.review.coding.status` reports, in the order of the coding."""
+
+CODING_STEPS = (
+    "page",
+    "intake",
+    "commit-answers",
+    "propose",
+    "check",
+    "commit-final",
+    "none",
+)
+"""The next steps that `babregen.review.coding.status` reports."""
 
 QUOTE_ROLES = ("score", "records", "rebuild", "evaluation", "gap report")
 """What a quoted passage of a proposal is."""
