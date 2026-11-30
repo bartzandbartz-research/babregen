@@ -9,6 +9,7 @@ under the project lock; a job without an end is interrupted when the store is op
 pace = "slow"
 public = [
     "EXIT_CLASSES",
+    "HIDDEN_LOG_KINDS",
     "JOB_ID",
     "Busy",
     "Job",
@@ -106,6 +107,8 @@ evaluations = [
     "test_a_program_that_cannot_start_or_a_log_that_cannot_be_opened_fails_the_job",
     "test_a_job_that_cannot_be_recorded_after_it_started_is_stopped",
     "test_a_cancelled_job_keeps_the_files_it_had_written_so_far",
+    "test_a_job_with_a_time_limit_is_stopped_after_it_and_fails_with_that_reason",
+    "test_the_log_of_a_job_of_a_hidden_kind_is_empty_unless_the_caller_reveals_it",
 ]
 decisions = ["browser-interface"]
 
@@ -217,5 +220,10 @@ note = ""
 
 [[consumers]]
 ref = "src/babregen/ui/web.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/review_pages.py"
 kind = "code"
 note = ""

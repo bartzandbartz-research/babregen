@@ -34,6 +34,7 @@ from babregen.spec import SpecError, toml_string
 
 __all__ = [
     "EXIT_CLASSES",
+    "HIDDEN_LOG_KINDS",
     "JOB_ID",
     "Busy",
     "Job",
@@ -52,6 +53,9 @@ EXIT_CLASSES = ("running", "ok", "result", "failed", "interrupted", "cancelled")
 findings or survivors; only ``failed`` (a refusal, a crash, a time limit) and
 ``interrupted`` (the server stopped, or the process was killed by a signal) are failures of
 the job itself. ``cancelled`` is a stop that the person asked for."""
+
+HIDDEN_LOG_KINDS = ("agent",)
+"""The kinds of job whose log is not shown before the stage that allows it."""
 
 _FORMAT = 1
 _KEY = re.compile(r"[A-Za-z0-9_-]+")
@@ -398,6 +402,7 @@ class _Running:
     collect: Callable[[int], Outcome]
     cancelled: bool = False
     stopped: bool = False
+    timed_out: float = 0.0
     done: threading.Event = field(default_factory=threading.Event)
 
 
@@ -504,6 +509,8 @@ class Runner:
         argv: list[str],
         cwd: Path,
         collect: Callable[[int], Outcome],
+        *,
+        timeout: float | None = None,
     ) -> Job:
         """Start `argv` as a job and return its record; the process runs on its own.
 
@@ -516,6 +523,8 @@ class Runner:
             collect: Called with the exit code when the process has ended normally; it
                 reads the files that the command wrote and returns the tables, texts and
                 files of the result. The exit class comes from the exit code.
+            timeout: Seconds after which the process group is stopped and the job fails with
+                that reason; ``None`` for no limit.
 
         Raises:
             Busy: If another long job runs (the error names it) or an in-process action
@@ -565,9 +574,19 @@ class Runner:
                 threading.Thread(
                     target=self._watch, args=(self._running,), daemon=True
                 ).start()
+                if timeout:
+                    threading.Thread(
+                        target=self._limit, args=(self._running, timeout), daemon=True
+                    ).start()
                 return job
             finally:
                 self.store._lock.release()
+
+    def _limit(self, run: _Running, seconds: float) -> None:
+        """Stop the job if it is still running after `seconds`."""
+        if not run.done.wait(seconds):
+            run.timed_out = seconds
+            self._terminate(run)
 
     def _watch(self, run: _Running) -> None:
         try:
@@ -578,13 +597,18 @@ class Runner:
 
     def _end(self, run: _Running) -> None:
         code = run.process.wait()
-        if run.cancelled or run.stopped:
+        if run.cancelled or run.stopped or run.timed_out:
             _kill_group(run.job.pid, signal.SIGKILL)  # what is left of the group
         tail = self.tail(run.job.id, 3).strip().splitlines()
         last = tail[-1] if tail else ""
         try:
-            if run.cancelled or run.stopped or code < 0:
-                if run.cancelled:
+            if run.cancelled or run.stopped or run.timed_out or code < 0:
+                if run.timed_out and not (run.cancelled or run.stopped):
+                    limit = f"{run.timed_out:g}"
+                    outcome = Outcome(
+                        "failed", f"stopped after {limit} seconds: the time limit"
+                    )
+                elif run.cancelled:
                     outcome = Outcome("cancelled", "cancelled by the person")
                 elif run.stopped:
                     outcome = Outcome("interrupted", "interrupted: the server stopped")
@@ -676,13 +700,22 @@ class Runner:
         for group in groups:
             _kill_group(group, signal.SIGKILL)
 
-    def tail(self, job_id: str, lines: int = 25, size: int = 8192) -> str:
+    def tail(
+        self, job_id: str, lines: int = 25, size: int = 8192, *, reveal: bool = False
+    ) -> str:
         """The last `lines` lines, at most `size` bytes of each log, of a job: the standard
         error first (``mutate`` reports its progress there), then the standard output.
+
+        The log of a job of a kind in `HIDDEN_LOG_KINDS` (an agent that writes a proposal)
+        is empty unless `reveal` is set: its output can hold the proposal, and the caller
+        that sets `reveal` is the one place that knows the stage has passed.
         """
         directory = self.store._dir(job_id)
         text = ""
         if directory is None:
+            return text
+        known = self.store.get(job_id)
+        if known is not None and known.kind in HIDDEN_LOG_KINDS and not reveal:
             return text
         for name in ("stderr.log", "stdout.log"):
             try:

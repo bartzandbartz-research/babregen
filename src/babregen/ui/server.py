@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import socket
 import sys
@@ -31,7 +32,7 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlsplit
 
 from babregen._tools import ConfigurationError
-from babregen.ui import html, routes
+from babregen.ui import html, multipart, routes
 from babregen.ui.jobs import JobStore
 from babregen.ui.project import Project
 
@@ -44,6 +45,7 @@ __all__ = [
     "MAX_BODY",
     "POLICY",
     "TIMEOUT",
+    "UPLOAD_PATH",
     "UiServer",
     "create_server",
 ]
@@ -53,6 +55,9 @@ POLICY = (
     "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 )
 """The content security policy of every response."""
+
+UPLOAD_PATH = re.compile(r"/review/[a-z]+-[0-9a-f]{10}/intake")
+"""The one route whose POST is an upload (``multipart/form-data``) and not a form."""
 
 MAX_BODY = 64 * 1024
 """The largest body of a request, in bytes. A larger one is refused with 413."""
@@ -270,6 +275,7 @@ class _Deadline:
 
 class _Handler(BaseHTTPRequestHandler):
     timeout = TIMEOUT
+    _policy = POLICY  # a response may carry its own, see Response.policy
     protocol_version = "HTTP/1.0"
     server_version = "babregen-ui"
     sys_version = ""
@@ -289,7 +295,7 @@ class _Handler(BaseHTTPRequestHandler):
         """Print nothing: the launch address holds the token."""
 
     def end_headers(self) -> None:
-        self.send_header("Content-Security-Policy", POLICY)
+        self.send_header("Content-Security-Policy", self._policy)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
@@ -315,6 +321,7 @@ class _Handler(BaseHTTPRequestHandler):
             )
         for name, value in response.headers.items():
             self.send_header(name, value)
+        self._policy = response.policy or POLICY
         self.end_headers()
         self.wfile.write(response.body)
 
@@ -347,6 +354,33 @@ class _Handler(BaseHTTPRequestHandler):
             self.rfile.read(min(size, _DRAIN))
         except OSError:
             pass
+
+    def _upload(self) -> tuple[str, dict[str, bytes]] | None:
+        """The token and the file of an upload, or ``None`` after the refusal was sent."""
+        if "Transfer-Encoding" in self.headers:
+            self._fail(411, "An upload needs a Content-Length.")
+            return None
+        length = self.headers.get("Content-Length", "")
+        if not length.isascii() or not length.isdigit():
+            self._fail(411, "An upload needs a Content-Length.")
+            return None
+        size = int(length)
+        if size > multipart.MAX_UPLOAD:
+            self._drain(size)
+            self._fail(413, f"The upload is larger than {multipart.MAX_UPLOAD} bytes.")
+            return None
+        content_type = self.headers.get("Content-Type", "")
+        if not content_type.lower().startswith("multipart/form-data"):
+            self._drain(size)
+            self._fail(415, "Only an upload (multipart/form-data) is accepted here.")
+            return None
+        body = self.rfile.read(size)
+        try:
+            upload = multipart.parse(body, content_type)
+        except ValueError as exc:
+            self._fail(400, str(exc))
+            return None
+        return upload.token, {"answers": upload.data}
 
     def _body(self) -> dict[str, list[str]] | None:
         if "Transfer-Encoding" in self.headers:
@@ -416,14 +450,22 @@ class _Handler(BaseHTTPRequestHandler):
             )
             return
         form: dict[str, list[str]] = {}
+        files: dict[str, bytes] = {}
         if method == "POST":
             if self.headers.get_all("Origin") != [server.origin]:
                 self._fail(403, "The request does not come from this page.")
                 return
-            posted = self._body()
-            if posted is None:
-                return
-            offered = (posted.pop("token", [""]) or [""])[0]
+            if UPLOAD_PATH.fullmatch(path):
+                got = self._upload()
+                if got is None:
+                    return
+                offered, files = got
+                posted: dict[str, list[str]] | None = {}
+            else:
+                posted = self._body()
+                if posted is None:
+                    return
+                offered = (posted.pop("token", [""]) or [""])[0]
             if not hmac.compare_digest(
                 offered.encode(), server.token_for(session).encode()
             ):
@@ -448,6 +490,7 @@ class _Handler(BaseHTTPRequestHandler):
             server.token_for(session),
             server.app,
             groups,
+            files,
         )
         self._send(route.handler(request))
 

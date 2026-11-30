@@ -551,3 +551,44 @@ def test_a_restart_stops_the_members_of_a_group_whose_leader_is_gone(tmp_path):
     second = JobStore(state)
     second.runner.grace = 0.5
     assert gone(child) and second.get(job.id).exit_class == "interrupted"
+
+
+def test_a_job_with_a_time_limit_is_stopped_after_it_and_fails_with_that_reason(
+    store, tmp_path
+):
+    job = store.runner.start(
+        "demo",
+        "slow",
+        {},
+        program("import time; time.sleep(60)"),
+        tmp_path,
+        lambda c: Outcome(),
+        timeout=1,
+    )
+    done = wait(store, job)
+    assert (done.exit_class, done.summary) == (
+        "failed",
+        "stopped after 1 seconds: the time limit",
+    )
+    assert gone(job.pid) and store.runner.running() is None
+
+
+def test_the_log_of_a_job_of_a_hidden_kind_is_empty_unless_the_caller_reveals_it(
+    store, tmp_path
+):
+    secret = "THE-PROPOSAL-IN-THE-LOG"
+    job = store.runner.start(
+        "agent", "agent", {"dir": "x"}, program("import sys; print('THE-PROPOSAL-' + 'IN-THE-LOG'); sys.exit(2)"),
+        tmp_path, lambda c: Outcome(),
+    )  # fmt: skip
+    done = wait(store, job)
+    assert (
+        done.summary == "exit code 2" and secret not in done.summary
+    )  # no word of the output in the record
+    assert secret not in (store.directory / job.id / "job.toml").read_text()
+    assert store.runner.tail(job.id) == "" and store.runner.tail(job.id, 5, 99999) == ""
+    assert secret in store.runner.tail(job.id, reveal=True)
+    plain = start(store, tmp_path, "import sys; print('plain-output'); sys.exit(2)")
+    assert (
+        "plain-output" in wait(store, plain).summary
+    )  # other kinds keep the last line
