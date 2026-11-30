@@ -159,6 +159,14 @@ def machine_path(state_dir: Path) -> Path:
     return state_dir / "machine.toml"
 
 
+_TYPES: dict[type, str] = {
+    int: "an integer",
+    str: "a string",
+    list: "an array",
+    dict: "a table",
+}
+
+
 def _read(path: Path, keys: Mapping[str, type]) -> dict[str, Any]:
     """Read a TOML file strictly: ``format = 1`` and only the keys of `keys`."""
     try:
@@ -183,9 +191,6 @@ def _strict(path: Path, data: Mapping[str, Any], keys: Mapping[str, type], where
         wanted = keys[key]
         if not isinstance(value, wanted) or (wanted is int and isinstance(value, bool)):
             raise ConfigurationError(f"{path}: {where}{key} must be {_TYPES[wanted]}")
-
-
-_TYPES = {int: "an integer", str: "a string", list: "an array", dict: "a table"}
 
 
 def load_ui(root: Path) -> UiConfig:

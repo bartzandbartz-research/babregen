@@ -34,6 +34,7 @@ import threading
 import traceback
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import cast
 from urllib.parse import parse_qs, urlsplit
 
 from babregen._tools import ConfigurationError
@@ -154,11 +155,15 @@ def create_server(project: Project, port: int) -> UiServer:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server: UiServer
     timeout = TIMEOUT
     protocol_version = "HTTP/1.0"
     server_version = "babregen-ui"
     sys_version = ""
+
+    @property
+    def ui(self) -> UiServer:
+        """The server that made this handler."""
+        return cast(UiServer, self.server)
 
     def log_message(self, format: str, *args: object) -> None:
         """Print nothing: the launch address holds the token."""
@@ -186,7 +191,7 @@ class _Handler(BaseHTTPRequestHandler):
         if cookie:
             self.send_header(
                 "Set-Cookie",
-                f"{self.server.cookie_name}={cookie}; HttpOnly; SameSite=Strict; Path=/",
+                f"{self.ui.cookie_name}={cookie}; HttpOnly; SameSite=Strict; Path=/",
             )
         for name, value in response.headers.items():
             self.send_header(name, value)
@@ -209,8 +214,8 @@ class _Handler(BaseHTTPRequestHandler):
                 cookies.load(header)
         except CookieError:
             return None
-        morsel = cookies.get(self.server.cookie_name)
-        if morsel is not None and self.server.valid_session(morsel.value):
+        morsel = cookies.get(self.ui.cookie_name)
+        if morsel is not None and self.ui.valid_session(morsel.value):
             return morsel.value
         return None
 
@@ -270,7 +275,7 @@ class _Handler(BaseHTTPRequestHandler):
             traceback.print_exception(exc, file=sys.stderr)
 
     def _gate(self, method: str) -> None:
-        server = self.server
+        server = self.ui
         if self.headers.get_all("Host") != [server.host]:
             self._fail(400, f"Use the address http://{server.host}/ exactly.")
             return
@@ -326,7 +331,7 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(route.handler(request))
 
     def _launch(self, offered: str) -> None:
-        session = self.server.use_launch_token(offered)
+        session = self.ui.use_launch_token(offered)
         if session is None:
             self._fail(
                 403,
