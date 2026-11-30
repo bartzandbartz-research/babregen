@@ -722,11 +722,13 @@ def _long(
     inputs: dict,
 ):
     """The two requests of a long step: the preview of its command line, then the start."""
+    make = step.plan
+    assert make is not None  # only a long step comes here
     missing = step.blockers(context) if step.blockers else []
     if missing:
         return _problem(request, 400, step.title, "Missing: " + "; ".join(missing))
     try:
-        plan = step.plan(context, values)
+        plan = make(context, values)
     except (ConfigurationError, SpecError, ValueError) as exc:
         return _problem(request, 400, step.title, str(exc))
     if inputs["phase"] == "preview":

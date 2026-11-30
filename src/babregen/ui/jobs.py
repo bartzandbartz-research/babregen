@@ -578,7 +578,9 @@ class Runner:
         """
         directory = self.store._dir(job_id)
         text = ""
-        for name in ("stderr.log", "stdout.log") if directory else ():
+        if directory is None:
+            return text
+        for name in ("stderr.log", "stdout.log"):
             try:
                 with (directory / name).open("rb") as handle:
                     handle.seek(0, os.SEEK_END)
