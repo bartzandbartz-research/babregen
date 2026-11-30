@@ -322,3 +322,79 @@ def test_a_run_is_stale_exactly_where_the_check_says_so_in_its_words(browser, su
     assert "stale" not in re.sub(r"<[^>]+>", " ", page), re.findall(
         r".{60}stale.{60}", page
     )
+
+
+# -- nothing that a file of the project says becomes a git option or a path outside it
+
+
+def raw_report(sub, **change):
+    """A mutation report whose keys are written as they are: the file may say anything."""
+    path = fixture_report(sub)
+    text = path.read_text()
+    for key, value in change.items():
+        text = re.sub(rf"^{key} = .*$", lambda m: f"{key} = {value}", text, flags=re.M)
+    path.write_text(text)
+    return path
+
+
+def test_a_hostile_base_never_reaches_git_as_an_option(browser, sub):
+    victim = sub / "victim.txt"
+    victim.write_text("keep me\n")
+    raw_report(sub, base=f'"--output={victim}"')
+    reply = browser.get("/overview")
+    assert reply.status == 200
+    assert victim.read_text() == "keep me\n"  # git did not truncate it
+    assert "names a base that is not a commit id" in reply.body
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        "main",
+        "HEAD",
+        "HEAD~1",
+        "--all",
+        "-q",
+        "a" * 39,
+        "A" * 40,
+        "0" * 40 + "\\n--output=x",
+        "",
+    ],
+)
+def test_a_base_that_is_not_a_full_object_name_is_a_stale_report(browser, sub, base):
+    raw_report(sub, base=f'"{base}"')
+    page = browser.get("/overview").body
+    if base:
+        assert "names a base that is not a commit id" in page
+    else:
+        assert "stale: " not in page.split("</table>")[0] or "uncommitted" in page
+
+
+def test_a_base_that_the_repository_does_not_have_is_a_stale_report(browser, sub):
+    raw_report(sub, base='"' + "ab" * 20 + '"')
+    assert "which this repository does not have" in browser.get("/overview").body
+
+
+@pytest.mark.parametrize(
+    "module", ["../../outside.py", "/etc/passwd", "a/../../b.py", "", "x\\ny"]
+)
+def test_a_module_that_is_not_below_the_project_is_not_compared(browser, sub, module):
+    raw_report(sub, module=f'"{module}"')
+    page = browser.get("/overview").body
+    assert "is not a path below the project" in page
+
+
+def test_a_module_that_looks_like_an_option_is_only_a_path(browser, sub):
+    victim = sub / "victim.txt"
+    victim.write_text("keep me\n")
+    raw_report(sub, module=f'"--output={victim}"')
+    assert browser.get("/overview").status == 200
+    assert victim.read_text() == "keep me\n"
+
+
+def test_an_evaluation_that_leaves_the_project_is_not_compared(browser, sub):
+    path = raw_report(sub)
+    path.write_text(
+        path.read_text().replace("tests/test_regen_eval_calc.py", "../../x.py")
+    )
+    assert "is not a path below the project" in browser.get("/overview").body

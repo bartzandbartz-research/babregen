@@ -112,3 +112,9 @@ def test_the_settings_form_means_not_set_by_an_empty_field():
 def test_the_settings_form_refuses_a_value_that_is_not_in_range(fields):
     with pytest.raises(ConfigurationError):
         config.machine_from_fields(fields)
+
+
+def test_a_model_that_starts_with_a_dash_is_refused_because_it_becomes_an_argument():
+    with pytest.raises(ValueError, match="must not start with a dash"):
+        config.LocalOptions(model="--help")
+    assert config.LocalOptions(model="qwen/x").model == "qwen/x"

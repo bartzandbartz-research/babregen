@@ -105,7 +105,8 @@ class LocalOptions:
 
     def __post_init__(self) -> None:
         if self.model is not None:
-            _oneline("model", self.model)
+            if _oneline("model", self.model).startswith("-"):
+                raise ValueError("model must not start with a dash")
         if self.model_sha256 is not None and not _SHA.fullmatch(self.model_sha256):
             raise ValueError("model_sha256 must be 64 hexadecimal digits")
         if self.context_length is not None and (

@@ -23,7 +23,7 @@ import os
 import re
 import tomllib
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
@@ -377,17 +377,42 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
     return UnitRow(module, rel, cells)
 
 
+_OBJECT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+"""A full object name: the only form of ``base`` that a mutation report may name."""
+
+
+def _below(rel: object) -> bool:
+    """Whether `rel` is a plain relative path below the project: a value read from a file
+    of the project must not become a path outside it."""
+    if not isinstance(rel, str) or not rel or "\0" in rel or "\n" in rel:
+        return False
+    path = PurePosixPath(rel)
+    return not path.is_absolute() and ".." not in path.parts
+
+
 def _stale_report(spec: RegenSpec, path: str, data: dict) -> str:
     """Why a mutation report no longer describes its module, or ``""`` if it still does.
 
     A report is stale when it was made from a tree with uncommitted changes, when the
     module no longer has the recorded hash, or when the module or its evaluations differ
     from the recorded commit. The reason is worded for the person.
+
+    A report is a file of the project, so nothing in it is trusted: the module and the
+    evaluations must be plain paths below the project, and ``base`` a full object name that
+    git resolves to a commit (it reaches git behind ``--end-of-options``, the paths behind
+    ``--`` as literal paths). Anything else is reported as a stale report with that reason.
     """
-    module = str(data.get("module", ""))
+    module = data.get("module", "")
+    evaluations = data.get("evaluations", [])
     day = Path(path).name[:10]
-    when = f" of {day}" if re.fullmatch(r"\d{4}-\d\d-\d\d", day) else ""
-    name = Path(module).name or "the module"
+    when = f" of {day}" if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) else ""
+    named = [module, *(evaluations if isinstance(evaluations, list) else [None])]
+    if not all(_below(x) for x in named):
+        return (
+            f"The mutation report{when} names a module or an evaluation that is not a "
+            "path below the project, so it cannot be compared. Run mutate again."
+        )
+    name = Path(module).name
     if data.get("dirty"):
         return (
             f"The mutation report{when} was made from a tree with uncommitted changes. "
@@ -399,10 +424,25 @@ def _stale_report(spec: RegenSpec, path: str, data: dict) -> str:
         return (
             f"The mutation report{when} was made from another {name}. Run mutate again."
         )
-    base = str(data.get("base", ""))
-    paths = [module, *(str(e) for e in data.get("evaluations", []))]
-    if base and module:
-        changed = _git.run(spec.root, "diff", "--quiet", base, "--", *paths)
+    base = data.get("base", "")
+    if base:
+        if not isinstance(base, str) or not _OBJECT.fullmatch(base):
+            return (
+                f"The mutation report{when} names a base that is not a commit id, so it "
+                "cannot be compared. Run mutate again."
+            )
+        found = _git.run(
+            spec.root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}"
+        )
+        if found.returncode != 0:
+            return (
+                f"The mutation report{when} was made from the commit {base[:12]}, which "
+                "this repository does not have. Run mutate again."
+            )
+        changed = _git.run(
+            spec.root, "--literal-pathspecs", "diff", "--quiet", found.stdout.strip(),
+            "--", module, *evaluations,
+        )  # fmt: skip
         if changed.returncode == 1:
             return (
                 f"The module or its evaluations changed since the commit {base[:12]} that "
