@@ -302,6 +302,7 @@ evaluations = [
     "test_a_directory_that_is_no_coding_is_refused",
     "test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage",
     "test_the_rebuild_of_the_final_page_needs_the_own_answers",
+    "test_the_rebuild_of_the_final_page_needs_the_own_answers_committed",
 ]
 decisions = ["review-pages"]
 
