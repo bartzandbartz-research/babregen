@@ -334,12 +334,30 @@ babregen("local", "--help", head=8)
 `babregen ui [--port N] [--no-browser] [--check]` starts a small server on this machine and
 opens a start page in the browser. In the interface, a **pilot** is a package directory whose
 modules become units: the start page lists the package of `regen/architecture.toml` and its
-subpackages as check boxes, nothing ticked in advance, and `POST`ing the choice writes
-`regen/ui.toml`. The overview lists the modules of the pilots and whether each has a unit
-record. Every action is a job with an address, `/jobs/<id>`, kept below the git directory
-(`<git-dir>/babregen-ui/<project>/jobs/`), so that it is never tracked and never makes the
-tree dirty. The settings page writes `machine.toml` in the same place: the port (default
-8765) and the options of `local` for this machine.
+subpackages as check boxes, nothing ticked in advance, and posting the choice writes
+`regen/ui.toml`.
+
+The overview shows, for every module of the pilots, the state of the record, the check, the
+deletion test, the mutation report, the gate, the run and the coding. The first step that is
+not done decides the line of the unit and says what comes next; the steps after it show
+"waits". The overview proposes mutation and gate before the regeneration and blocks a step
+only on a real precondition: then it shows the reason, with an editor link to the file and
+line, instead of a link. The gate and coding directories below `regen/runs/` are listed with
+their stage, next step and reason, which come from the `status` functions of the review
+engine and from nothing below `sealed/` or `proposals/`.
+
+Each cell opens its step in a new tab, at `/step/<name>`: `check`, `deletion-test`,
+`context`, `compact` and `measures` show their result as tables; `new-unit`, `add-intent`,
+`add-consumer` and `new-decision` show a preview of the text first and write only on a second
+request with the same fields. Every value of a form is chosen from a list that the server
+made or checked against a limit. Every action is a job with an address, `/jobs/<id>`, kept
+below the git directory (`<git-dir>/babregen-ui/<project>/jobs/`), so that it is never
+tracked and never makes the tree dirty; one changing action runs at a time. A job page lists
+the files that the job wrote with their git state. A button commits exactly those files with
+the message that the page shows, under your git identity; other staged changes stay staged,
+the commit is verified afterwards, and a push is a second button that lists every commit the
+upstream lacks and never forces. The settings page writes `machine.toml` in the same place:
+the port (default 8765) and the options of `local` for this machine.
 
 The command needs a git repository and ends with exit code 2 otherwise. The server listens on
 `127.0.0.1` only and answers a request only with the exact host `127.0.0.1:<port>`, a session
