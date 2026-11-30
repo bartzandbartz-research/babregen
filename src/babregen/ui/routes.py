@@ -19,159 +19,36 @@ from __future__ import annotations
 import re
 import shlex
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
-import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.spec import SpecError
 from babregen.ui import commit, config, html, status, steps
-from babregen.ui.jobs import JOB_ID, Busy, Job, JobStore, Outcome
-from babregen.ui.project import Loaded, Project, below_project, load, packages
+from babregen.ui.jobs import JOB_ID, Busy, Job, Outcome
+from babregen.ui.project import load, packages
+from babregen.ui.web import (
+    App,
+    Handler,
+    Request,
+    Response,
+    Route,
+    bar,
+    busy,
+    file_states,
+    problem,
+    redirect,
+    render,
+    start,
+    state_badge,
+    unreadable,
+)
 
 __all__ = ["ROUTES", "App", "Request", "Response", "Route", "resolve"]
 
-HTML = "text/html; charset=utf-8"
-
-
-@dataclass
-class App:
-    """What the pages need: the project and its jobs.
-
-    Attributes:
-        project (Project): The project of this server.
-        store (JobStore): Its jobs.
-
-    """
-
-    project: Project
-    store: JobStore
-
-
-@dataclass
-class Request:
-    """One request that passed the checks of the server.
-
-    Attributes:
-        method (str): ``GET`` or ``POST``.
-        path (str): The path as sent, without the query.
-        query (dict[str, list[str]]): The parsed query.
-        form (dict[str, list[str]]): The parsed form of a POST, without the token.
-        token (str): The token of this session, for the forms of a page.
-        app (App): The project and its jobs.
-        groups (tuple[str, ...]): The parts of the path that the pattern captured.
-
-    """
-
-    method: str
-    path: str
-    query: dict[str, list[str]]
-    form: dict[str, list[str]]
-    token: str
-    app: App
-    groups: tuple[str, ...] = ()
-
-    def one(self, name: str) -> str:
-        """The first value of a form field; ``""`` if it is absent."""
-        return (self.form.get(name) or [""])[0]
-
-
-@dataclass
-class Response:
-    """What a page function returns.
-
-    Attributes:
-        status (int): The HTTP status.
-        body (bytes): The content.
-        content_type (str): The media type.
-        location (str): For a redirect, the address to go to.
-
-    """
-
-    status: int = 200
-    body: bytes = b""
-    content_type: str = HTML
-    location: str = ""
-    headers: dict[str, str] = field(default_factory=dict)
-
-
-Handler = Callable[[Request], Response]
-
-
-@dataclass(frozen=True)
-class Route:
-    """One entry of the table: a method, a pattern for the whole path and the function."""
-
-    method: str
-    pattern: re.Pattern[str]
-    handler: Handler
-
-
-def _bar(app: App) -> list[tuple[str, object]]:
-    pilots = len(config.load_ui(app.project.root).pilots)
-    running = app.store.current()
-    return [
-        ("pilots", f"{pilots} chosen"),
-        ("running", running.title if running else "nothing"),
-    ]
-
-
-def _render(
-    request: Request,
-    title: str,
-    body: str,
-    *,
-    status_code: int = 200,
-    refresh: int = 0,
-    counters: list[tuple[str, object]] | None = None,
-) -> Response:
-    app = request.app
-    shown = _bar(app) if counters is None else counters
-    text = html.page(
-        title=title,
-        project=app.project.name,
-        counters=shown,
-        body=body,
-        refresh=refresh,
-    )
-    return Response(status_code, text.encode("utf-8"))
-
-
-def _problem(request: Request, status_code: int, title: str, message: str) -> Response:
-    body = f'<p class="error">{html.esc(message)}</p>'
-    return _render(request, title, body, status_code=status_code, counters=[])
-
-
-def redirect(location: str) -> Response:
-    """A 303 to `location`, which the browser follows with a GET."""
-    return Response(303, b"", location=location)
-
-
-def _state_badge(state: str) -> html.Html:
-    return html.badge(state, "ok" if state == "clean" else "result")
-
 
 # --- start page and pilots -------------------------------------------------------
-
-
-def _unreadable(request: Request, loaded: Loaded) -> str:
-    root = request.app.project.root
-    if loaded.missing:
-        hint = (
-            "<p>This project has no architecture record yet. Print the example with "
-            "<code>babregen example architecture</code>, save it as "
-            f"{html.editor_link(root / 'regen' / 'architecture.toml', text='regen/architecture.toml')}"
-            ", and reload this page. Pilots can be chosen once the record loads.</p>"
-        )
-        return hint
-    return (
-        '<p class="error">The records of this project do not load.</p>'
-        f'<pre class="log">{html.esc(loaded.problem)}</pre>'
-        "<p>Fix them in VS Code and reload this page; <code>babregen check</code> "
-        "names every problem.</p>"
-    )
 
 
 def start_page(request: Request) -> Response:
@@ -181,7 +58,7 @@ def start_page(request: Request) -> Response:
     chosen = config.load_ui(app.project.root).pilots
     root = app.project.root
     if loaded.spec is None:
-        return _render(request, "Start", _unreadable(request, loaded))
+        return render(request, "Start", unreadable(request, loaded))
     spec = loaded.spec
     found = packages(spec)
     rows = []
@@ -219,7 +96,7 @@ def start_page(request: Request) -> Response:
         "Tick the directories; nothing is chosen for you.</p>"
         f"{choice}"
     )
-    return _render(request, "Start", body)
+    return render(request, "Start", body)
 
 
 def _pilots_job(app: App, pilots: tuple[str, ...]) -> Callable[[], Outcome]:
@@ -245,20 +122,18 @@ def post_pilots(request: Request) -> Response:
     app = request.app
     loaded = load(app.project.root)
     if loaded.spec is None:
-        return _problem(request, 400, "Pilots", loaded.problem)
+        return problem(request, 400, "Pilots", loaded.problem)
     listed = {package.name for package in packages(loaded.spec)}
     posted = tuple(dict.fromkeys(request.form.get("pilot", [])))
     if not posted:
-        return _problem(
-            request, 400, "Pilots", "Choose at least one package directory."
-        )
+        return problem(request, 400, "Pilots", "Choose at least one package directory.")
     unknown = [name for name in posted if name not in listed]
     if unknown:
-        return _problem(
+        return problem(
             request, 400, "Pilots", "These are not package directories of the list."
         )
     ordered = tuple(name for name in sorted(listed) if name in posted)
-    return _start(
+    return start(
         request,
         "pilots",
         "Choose the pilots",
@@ -271,17 +146,9 @@ def post_pilots(request: Request) -> Response:
 # --- overview --------------------------------------------------------------------
 
 
-def _file_states(app: App, names: list[str] | tuple[str, ...]) -> dict[str, str]:
-    """The git state of project files with one git call; a name that is not a plain path
-    below the project (a damaged record) is ``unreadable``."""
-    good = [n for n in names if below_project(n)]
-    found = _git.states(app.project.root, good, app.project.prefix)
-    return {n: found.get(n, "unreadable") for n in names}
-
-
 def _not_committed(app: App) -> int:
     written = sorted({name for job in app.store.all() for name in job.files})
-    return sum(1 for state in _file_states(app, written).values() if state != "clean")
+    return sum(1 for state in file_states(app, written).values() if state != "clean")
 
 
 def _cell(unit: str, cell: status.Cell) -> html.Html:
@@ -333,17 +200,17 @@ def overview_page(request: Request) -> Response:
     app = request.app
     loaded = load(app.project.root)
     chosen = config.load_ui(app.project.root)
-    counters = _bar(app) + [("not committed", _not_committed(app))]
+    counters = bar(app) + [("not committed", _not_committed(app))]
     if loaded.spec is None:
-        return _render(
-            request, "Overview", _unreadable(request, loaded), counters=counters
+        return render(
+            request, "Overview", unreadable(request, loaded), counters=counters
         )
     if not chosen.pilots:
         body = html.Html(
             "<p>No pilot is chosen yet. "
             f"{html.link('/', 'Choose the package directories')} first.</p>"
         )
-        return _render(request, "Overview", body, counters=counters)
+        return render(request, "Overview", body, counters=counters)
     found = status.find_results(app.project.root)
     reviews = status.review_dirs(loaded.spec, found)
     sections = []
@@ -386,7 +253,7 @@ def overview_page(request: Request) -> Response:
         )
     else:
         sections.append("<p>There is none below regen/runs/.</p>")
-    return _render(request, "Overview", "".join(sections), counters=counters)
+    return render(request, "Overview", "".join(sections), counters=counters)
 
 
 # --- jobs ------------------------------------------------------------------------
@@ -413,7 +280,7 @@ def jobs_page(request: Request) -> Response:
         )
     else:
         body = html.Html("<p>No action has run yet.</p>")
-    return _render(request, "Jobs", body)
+    return render(request, "Jobs", body)
 
 
 def _result_cell(value: object, root: Path) -> object:
@@ -516,7 +383,7 @@ def job_page(request: Request) -> Response:
     root = app.project.root
     job = app.store.get(request.groups[0])
     if job is None:
-        return _problem(request, 404, "Not found", "There is no such job.")
+        return problem(request, 404, "Not found", "There is no such job.")
     facts = [
         ("kind", job.kind),
         ("started", job.started),
@@ -568,10 +435,10 @@ def job_page(request: Request) -> Response:
                     str(follow.get("button", "Go")),
                 )
             )
-    states = _file_states(app, job.files)  # one git call for the page
+    states = file_states(app, job.files)  # one git call for the page
     if job.files:
         rows = [
-            [html.editor_link(root / n, text=n), _state_badge(states[n])]
+            [html.editor_link(root / n, text=n), state_badge(states[n])]
             for n in job.files
         ]
         parts.append("<h2>Files written</h2>" + html.table(["file", "git"], rows))
@@ -584,7 +451,7 @@ def job_page(request: Request) -> Response:
             if isinstance(i, dict)
         )
         parts.append(f"<h2>Next</h2><ul>{links}</ul>")
-    return _render(
+    return render(
         request, f"Job {job.id}", "".join(parts), refresh=3 if job.running else 0
     )
 
@@ -639,7 +506,7 @@ def settings_page(request: Request) -> Response:
         f"{config.DEFAULT_PORT} then.</p>"
         + html.form("/settings", request.token, inner, "Save")
     )
-    return _render(request, "Settings", body)
+    return render(request, "Settings", body)
 
 
 def post_settings(request: Request) -> Response:
@@ -650,7 +517,7 @@ def post_settings(request: Request) -> Response:
             {key: request.one(key) for key, _label, _hint in _FIELDS}
         )
     except ConfigurationError as exc:
-        return _problem(request, 400, "Settings", str(exc))
+        return problem(request, 400, "Settings", str(exc))
 
     def work() -> Outcome:
         path = config.write_machine(app.project.state_dir, machine)
@@ -668,45 +535,21 @@ def post_settings(request: Request) -> Response:
             "settings", "Save the settings of this machine", inputs, work
         )
     except Busy as exc:
-        return _problem(request, 409, "Busy", str(exc))
+        return problem(request, 409, "Busy", str(exc))
     return redirect(f"/jobs/{job.id}")
 
 
 # --- steps, commit and push -----------------------------------------------------
 
 
-def _busy(request: Request, exc: Busy) -> Response:
-    """The 409 for a refused action; it links to the long job that runs, if that is why."""
-    body = f'<p class="error">{html.esc(exc)}</p>'
-    if exc.job_id:
-        body += f"<p>{html.link(f'/jobs/{exc.job_id}', 'Open the running job')}</p>"
-    return _render(request, "Busy", body, status_code=409, counters=[])
-
-
-def _start(
-    request: Request,
-    kind: str,
-    title: str,
-    inputs: dict,
-    work: Callable[[], Outcome],
-    writes: bool = False,
-) -> Response:
-    """Run `work` as a job and redirect to its page; a busy project answers 409."""
-    try:
-        job = request.app.store.run(kind, title, inputs, work, writes=writes)
-    except Busy as exc:
-        return _busy(request, exc)
-    return redirect(f"/jobs/{job.id}")
-
-
 def _step(request: Request) -> tuple[steps.Step, steps.Context] | Response:
     step = steps.STEPS.get(request.groups[0])
     if step is None:
-        return _problem(request, 404, "Not found", "There is no such step.")
+        return problem(request, 404, "Not found", "There is no such step.")
     root = request.app.project.root
     spec = load(root).spec
     if spec is None and step.needs_spec:
-        return _problem(
+        return problem(
             request, 400, step.title, "The records do not load; see the start page."
         )
     ui = config.load_ui(root)
@@ -721,7 +564,7 @@ def step_page(request: Request) -> Response:
         return found
     step, context = found
     chosen = {k: v[0] for k, v in request.query.items() if v}
-    return _render(
+    return render(
         request,
         step.title,
         steps.form_html(step, context, request.token, chosen),
@@ -740,16 +583,16 @@ def _long(
     assert make is not None  # only a long step comes here
     missing = step.blockers(context) if step.blockers else []
     if missing:
-        return _problem(request, 400, step.title, "Missing: " + "; ".join(missing))
+        return problem(request, 400, step.title, "Missing: " + "; ".join(missing))
     try:
         plan = make(context, values)
     except (ConfigurationError, SpecError, ValueError) as exc:
-        return _problem(request, 400, step.title, str(exc))
+        return problem(request, 400, step.title, str(exc))
     if inputs["phase"] == "preview":
         work = lambda: steps.preview(step, plan, values)
-        return _start(request, step.name, step.title, inputs, work)
+        return start(request, step.name, step.title, inputs, work)
     if request.one("argv_sha256") != plan.digest:
-        return _problem(
+        return problem(
             request,
             400,
             step.title,
@@ -763,7 +606,7 @@ def _long(
             step.name, step.title, inputs, list(plan.argv), context.root, plan.collect()
         )
     except Busy as exc:
-        return _busy(request, exc)
+        return busy(request, exc)
     return redirect(f"/jobs/{job.id}")
 
 
@@ -777,11 +620,11 @@ def post_step(request: Request) -> Response:
     phases = ("preview", "write") if step.writes else ("preview", "start")
     phase = request.one("phase") if (step.writes or step.plan) else "run"
     if phase not in (*phases, "run") or (phase == "run" and (step.writes or step.plan)):
-        return _problem(request, 400, step.title, "Unknown phase.")
+        return problem(request, 400, step.title, "Unknown phase.")
     try:
         values = steps.read_values(step, context, dict(request.form))
     except ValueError as exc:
-        return _problem(request, 400, step.title, str(exc))
+        return problem(request, 400, step.title, str(exc))
     inputs = {
         **{k: v for k, v in values.items() if v not in ("", False)},
         "phase": phase,
@@ -792,13 +635,13 @@ def post_step(request: Request) -> Response:
         values.get("save") or values.get("write")
     )
     work = lambda: step.run(context, values, phase)
-    return _start(request, step.name, step.title, inputs, work, writes)
+    return start(request, step.name, step.title, inputs, work, writes)
 
 
 def post_cancel(request: Request) -> Response:
     """``POST /jobs/<id>/cancel``: stop the running long job."""
     if not request.app.store.runner.cancel(request.groups[0]):
-        return _busy(request, Busy("This job is not running."))
+        return busy(request, Busy("This job is not running."))
     return redirect(f"/jobs/{request.groups[0]}")
 
 
@@ -807,11 +650,11 @@ def post_commit(request: Request) -> Response:
     app, root = request.app, request.app.project.root
     job = app.store.get(request.groups[0])
     if job is None or commit.message_for(job) is None:
-        return _problem(
+        return problem(
             request, 404, "Not found", "There is nothing to commit for this job."
         )
     digest = request.one("digest")
-    return _start(
+    return start(
         request, "commit", f"Commit the files of {job.id}", {"job": job.id},
         lambda: commit.run_commit(root, job, digest), True,
     )  # fmt: skip
@@ -822,11 +665,11 @@ def post_push(request: Request) -> Response:
     app, root = request.app, request.app.project.root
     job = app.store.get(request.groups[0])
     if job is None or job.kind != "commit" or job.exit_class != "ok":
-        return _problem(
+        return problem(
             request, 404, "Not found", "There is no commit job with this id."
         )
     head = request.one("head")
-    return _start(
+    return start(
         request, "push", f"Push after {job.id}", {"job": job.id},
         lambda: commit.run_push(root, head), True,
     )  # fmt: skip

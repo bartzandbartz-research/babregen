@@ -141,3 +141,8 @@ note = ""
 ref = "tests/test_ui_git_states.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/web.py"
+kind = "code"
+note = ""
