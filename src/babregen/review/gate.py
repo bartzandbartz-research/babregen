@@ -602,9 +602,7 @@ def seal(spec: RegenSpec, directory: Path | str) -> tuple[int, int]:
     first_data, first = _proposals(s.path(_SEALED, "first.toml"), s.names)
     second_data, second = _proposals(s.path(_SEALED, "second.toml"), s.names)
     assignment = _load(s.path(_SEALED, "assignment.toml"), "gate-assignment")
-    assigned = {
-        _name(a["unit"], a["id"]): a["verdict"] for a in assignment["assignment"]
-    }  # type: ignore[attr-defined]
+    assigned = {_name(a["unit"], a["id"]): a["verdict"] for a in assignment["assignment"]}  # type: ignore[attr-defined]
     problems = []
     for key in s.names:
         if assigned.get(key) is None or assigned[key] == first[key]["verdict"]:
@@ -781,10 +779,7 @@ def _facts_html(row: dict[str, object], facts: dict[str, object]) -> str:
         '<p class="small">The unparsed form of the module: comments are lost, and the '
         "line numbers of the change refer to that text, not to the file.</p>"
         f"<p>Evaluations that did not notice it ({facts['passed']} passed): {evals}</p>"
-        + details(
-            f"Intent items of {row['unit']} at {str(facts['base'])[:12]}",
-            _intent_html(facts["intent"]),
-        )  # type: ignore[arg-type]
+        + details(f"Intent items of {row['unit']} at {str(facts['base'])[:12]}", _intent_html(facts["intent"]))  # type: ignore[arg-type]
     )
 
 
@@ -1704,11 +1699,7 @@ def _verdict_problems(
     drawn: set[str] = set()
     if opened:
         out += _plant_problems(s, seal_data, drawn)
-    by = {
-        st: {_name(r["unit"], r["id"]): r for r in ratings[st]["rating"]}
-        for st in stages
-        if st != "blind"
-    }  # type: ignore[attr-defined]
+    by = {st: {_name(r["unit"], r["id"]): r for r in ratings[st]["rating"]} for st in stages if st != "blind"}  # type: ignore[attr-defined]
     rows = {_name(v["unit"], v["id"]): v for v in verdicts["verdict"]}  # type: ignore[attr-defined]
     if set(rows) != set(s.names):
         out.append(
@@ -1747,9 +1738,7 @@ def _plant_problems(
         key = _load(s.path(_SEALED, "key.toml"), "gate-key")
     except Failed as exc:
         return exc.problems
-    assigned = {
-        _name(a["unit"], a["id"]): a["verdict"] for a in assignment["assignment"]
-    }  # type: ignore[attr-defined]
+    assigned = {_name(a["unit"], a["id"]): a["verdict"] for a in assignment["assignment"]}  # type: ignore[attr-defined]
     if set(assigned) != set(s.names):
         out.append(
             "sealed/assignment.toml: it does not hold exactly one verdict for every survivor"

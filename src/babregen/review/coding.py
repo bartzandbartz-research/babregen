@@ -1746,7 +1746,8 @@ def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
 
     A page file is the page that the files give exactly if its bytes equal the result.
     The first page reads the run directories only. The second page reads the proposals and
-    the own answers, so it can be rebuilt only once they pass `check`. The running version
+    the own answers, so it can be rebuilt only once the own answers are committed and the
+    proposals pass `check`: own answer first, as `page` demands. The running version
     builds the page: for a directory started with another version the bytes differ and
     no file will match.
 
@@ -1761,7 +1762,7 @@ def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
     Raises:
         ConfigurationError: If `stage` is not a stage of a coding, a run changed, a
             proposal fails (the reason is the problems joined by ``; ``), the own answers
-            are not taken in, or no run has a proposal.
+            are not taken in or not committed, or no run has a proposal.
 
     Examples:
         ```{python}
@@ -1785,6 +1786,7 @@ def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
             raise ConfigurationError(
                 f"{ctx.rel_of(_answers_file(OWN))}: the own answers are not taken in"
             )
+        _engine.require_committed(ctx.root, ctx.rel_of(_answers_file(OWN)))
         final, problems = _second_stage(ctx, reader)
         if final is None:
             raise ConfigurationError(_joined(problems))

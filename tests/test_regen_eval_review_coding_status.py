@@ -205,3 +205,13 @@ def test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage(
 def test_the_rebuild_of_the_final_page_needs_the_own_answers(project):
     with pytest.raises(ConfigurationError, match="own answers are not taken in"):
         coding.rebuild_page(load_spec(project.root), project.coding, "final")
+
+
+def test_the_rebuild_of_the_final_page_needs_the_own_answers_committed(
+    project, tmp_path
+):
+    page_hash(project, "own")
+    take_own_in(project, tmp_path)
+    write_proposal(project, valid_proposal(project))
+    with pytest.raises(ConfigurationError, match="commit it first"):
+        coding.rebuild_page(load_spec(project.root), project.coding, "final")
