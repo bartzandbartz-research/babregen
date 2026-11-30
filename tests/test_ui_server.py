@@ -401,3 +401,57 @@ def test_a_crash_of_a_page_is_a_500_and_the_server_goes_on(
     assert_hardened(reply)
     assert client.get("/").status == 200
     assert "secret detail" in capsys.readouterr().err
+
+
+# -- one deadline for the whole request
+
+
+def dribble(live, client, head: bytes, pieces: bytes, gap: float, patience: float):
+    """Send `head`, then `pieces` a byte at a time every `gap` seconds; return the seconds
+    until the server ended the connection, or None if it did not within `patience`."""
+    import time
+
+    began = time.monotonic()
+    with socket.create_connection(("127.0.0.1", live.port), timeout=5) as raw:
+        raw.sendall(head)
+        for byte in pieces:
+            time.sleep(gap)
+            try:
+                raw.sendall(bytes([byte]))
+                raw.settimeout(0.01)
+                try:
+                    raw.recv(65536)  # a refusal or the end of the connection
+                    return time.monotonic() - began
+                except TimeoutError:
+                    pass
+            except (BrokenPipeError, ConnectionResetError):
+                return time.monotonic() - began
+            if time.monotonic() - began > patience:
+                return None
+    return None
+
+
+def test_a_client_that_sends_headers_slowly_is_cut_off_by_the_deadline_of_the_request(
+    live, client, monkeypatch
+):
+    monkeypatch.setattr(
+        server._Handler, "timeout", 1.0
+    )  # each pause below stays under it
+    head = f"GET / HTTP/1.0\r\nHost: {live.host}\r\nCookie: {client.cookie}\r\nX-Pad: ".encode()
+    ended = dribble(live, client, head, b"a" * 40, 0.3, 6)
+    assert ended is not None and ended < 2.5  # not 40 * 0.3 = 12 seconds
+    assert client.get("/").status == 200  # and the server goes on
+
+
+def test_a_client_that_sends_the_body_slowly_is_cut_off_by_the_deadline_of_the_request(
+    live, client, monkeypatch
+):
+    monkeypatch.setattr(server._Handler, "timeout", 1.0)
+    head = (
+        f"POST /settings HTTP/1.0\r\nHost: {live.host}\r\nOrigin: {live.origin}\r\n"
+        f"Cookie: {client.cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n"
+        "Content-Length: 60\r\n\r\n"
+    ).encode()
+    ended = dribble(live, client, head, b"a" * 60, 0.3, 6)
+    assert ended is not None and ended < 2.5
+    assert client.get("/").status == 200

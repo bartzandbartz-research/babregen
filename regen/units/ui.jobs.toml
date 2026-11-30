@@ -209,3 +209,8 @@ note = ""
 ref = "tests/test_ui_git_states.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/test_ui_pages.py"
+kind = "test"
+note = ""

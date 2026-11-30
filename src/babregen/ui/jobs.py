@@ -43,7 +43,7 @@ __all__ = [
     "stamp",
 ]
 
-JOB_ID = re.compile(r"\d{8}T\d{6}Z-[0-9a-f]{6}")
+JOB_ID = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}")
 """The shape of a job id: the start time in UTC and its microseconds as six hexadecimal
 digits, so that ids sort by time. A lookup accepts nothing else, which keeps a request from naming a path."""
 

@@ -19,13 +19,15 @@ import hashlib
 import hmac
 import os
 import secrets
+import socket
 import sys
 import threading
+import time
 import traceback
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import cast
+from typing import BinaryIO, cast
 from urllib.parse import parse_qs, urlsplit
 
 from babregen._tools import ConfigurationError
@@ -213,11 +215,71 @@ def create_server(project: Project, port: int) -> UiServer:
     return UiServer(project, port)
 
 
+class _Deadline:
+    """The read side of a connection with one deadline for the whole request.
+
+    A time limit on each ``recv`` does not bound a request: a client that sends a byte every
+    few seconds keeps a thread for ever. This reader arms the socket with what is left of
+    the deadline before every read, and reads in single steps (``read1``) so that no call
+    can collect bytes for longer than that.
+    """
+
+    def __init__(
+        self, raw: BinaryIO, connection: socket.socket, seconds: float
+    ) -> None:
+        self._raw = raw
+        self._connection = connection
+        self._end = time.monotonic() + seconds
+
+    def shorten(self, seconds: float) -> None:
+        """Make the deadline at most `seconds` from now."""
+        self._end = min(self._end, time.monotonic() + seconds)
+
+    def _arm(self) -> None:
+        left = self._end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("the request took too long")
+        self._connection.settimeout(left)
+
+    def readline(self, limit: int = -1) -> bytes:
+        """One line, at most `limit` bytes, within the deadline."""
+        line = bytearray()
+        while limit < 0 or len(line) < limit:
+            self._arm()
+            byte = self._raw.read1(1)  # type: ignore[attr-defined]
+            if not byte:
+                break
+            line += byte
+            if byte == b"\n":
+                break
+        return bytes(line)
+
+    def read(self, size: int = -1) -> bytes:
+        """`size` bytes, or what there is until the end of the stream, within the deadline."""
+        data = bytearray()
+        while size < 0 or len(data) < size:
+            self._arm()
+            chunk = self._raw.read1(65536 if size < 0 else min(65536, size - len(data)))  # type: ignore[attr-defined]
+            if not chunk:
+                break
+            data += chunk
+        return bytes(data)
+
+    def close(self) -> None:
+        """Close the underlying stream."""
+        self._raw.close()
+
+
 class _Handler(BaseHTTPRequestHandler):
     timeout = TIMEOUT
     protocol_version = "HTTP/1.0"
     server_version = "babregen-ui"
     sys_version = ""
+
+    def setup(self) -> None:
+        super().setup()
+        # one deadline for the whole request, not one for each read
+        self.rfile = _Deadline(self.rfile, self.connection, self.timeout)  # type: ignore[assignment]
 
     @property
     def ui(self) -> UiServer:
@@ -280,7 +342,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _drain(self, size: int) -> None:
         """Read and drop what a refused request already sent, so that the client can
         read the refusal; it waits for 0.5 seconds at most for more."""
-        self.connection.settimeout(0.5)
+        cast(_Deadline, self.rfile).shorten(0.5)
         try:
             self.rfile.read(min(size, _DRAIN))
         except OSError:

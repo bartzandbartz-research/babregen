@@ -98,7 +98,7 @@ def link(
         new_tab: Whether it opens in a new tab.
 
     """
-    if not href.startswith("/") or href.startswith("//"):
+    if not href.startswith("/") or href.startswith(("//", "/\\")):
         return Html(esc(text))
     target = ' target="_blank" rel="noopener"' if new_tab else ""
     look = f' class="badge {_kind(kind)}"' if kind is not None else ""

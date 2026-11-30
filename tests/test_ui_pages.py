@@ -234,3 +234,19 @@ def test_the_helpers_escape_what_they_are_given():
         )
         == 0
     )
+
+
+def test_a_link_to_another_site_is_never_made_and_ids_are_ascii_digits():
+    from babregen.ui.jobs import JOB_ID
+
+    for bad in (
+        "/\\evil.example",
+        "//evil.example",
+        "https://evil.example",
+        "javascript:x",
+    ):
+        assert html.link(bad, "t") == "t", bad
+    assert JOB_ID.fullmatch("20260101T000000Z-000001")
+    assert not JOB_ID.fullmatch(
+        "２０２６0101T000000Z-000001"
+    )  # fullwidth digits are no digits here

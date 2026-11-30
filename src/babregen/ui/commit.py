@@ -387,7 +387,7 @@ def plan_push(root: Path) -> PushPlan:
     head = _text(root, "rev-parse", "HEAD") or ""
     log = _text(root, "log", "-n", "50", "--format=%h %s", f"@{{u}}..{head}") or ""
     counted = _text(root, "rev-list", "--count", f"@{{u}}..{head}")
-    if counted is None or not counted.isdigit():
+    if counted is None or not (counted.isascii() and counted.isdigit()):
         raise ConfigurationError(
             f"git could not count the commits that {upstream} lacks; nothing is pushed."
         )

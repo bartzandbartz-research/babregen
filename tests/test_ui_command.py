@@ -105,3 +105,47 @@ def test_a_taken_port_ends_serve_with_the_reason(git_repo):
         port = holder.getsockname()[1]
         with pytest.raises(ConfigurationError, match="not available"):
             ui.serve(git_repo, port, False, ready=lambda s: pytest.fail("served"))
+
+
+@pytest.mark.parametrize("port", ["-1", "65536", "70000", "99999999999999999999"])
+def test_a_port_outside_the_range_is_an_error_with_exit_code_2_and_no_traceback(
+    git_repo, capsys, port
+):
+    for extra in ([], ["--check"]):
+        assert (
+            main(
+                ["--root", str(git_repo), "ui", "--no-browser", "--port", port, *extra]
+            )
+            == 2
+        )
+        err = capsys.readouterr().err
+        assert "is not a port" in err and "Traceback" not in err
+
+
+def test_a_sigterm_before_the_server_serves_ends_it_cleanly_and_does_not_hang(git_repo):
+    import subprocess
+    import sys
+
+    code = "\n".join(
+        [
+            "import os, signal",
+            "kill = lambda s: os.kill(os.getpid(), signal.SIGTERM)",
+            "from pathlib import Path",
+            "from babregen import ui",
+            f"ui.serve(Path({str(git_repo)!r}), 0, False, ready=kill)",
+            "print('returned')",
+        ]
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert done.returncode == 0 and "returned" in done.stdout, done
+    # the launch file with its token is gone and the lock is free
+    assert not (Project.open(git_repo).state_dir / "launch.html").exists()
+    from babregen.ui.server import create_server
+
+    create_server(Project.open(git_repo), 0).server_close()

@@ -27,6 +27,7 @@ import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 
+from babregen._tools import ConfigurationError
 from babregen.ui import config
 from babregen.ui.project import Project
 from babregen.ui.server import UiServer, create_server
@@ -37,7 +38,12 @@ __all__ = ["check", "serve"]
 def _port(project: Project, port: int | None) -> int:
     machine = config.load_machine(project.state_dir)
     config.load_ui(project.root)
-    return machine.effective_port if port is None else port
+    chosen = machine.effective_port if port is None else port
+    if not 0 <= chosen <= 65535:
+        raise ConfigurationError(
+            f"port {chosen} is not a port: use a number from 0 to 65535"
+        )
+    return chosen
 
 
 def check(root: Path, port: int | None = None) -> str:
@@ -148,6 +154,18 @@ def serve(
     """
     project = Project.open(root)
     server = create_server(project, _port(project, port))
+    stopping = threading.Event()
+    previous = None
+    if threading.current_thread() is threading.main_thread():
+        # SIGTERM stops the server like Ctrl-C does, so that its long job is stopped too. It
+        # is installed as soon as the server exists, so that no moment before serve_forever
+        # ends the process without the cleanup; the flag keeps serve_forever from starting
+        # after a stop was asked for.
+        def stop(number: int, frame: object) -> None:
+            stopping.set()
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
+        previous = signal.signal(signal.SIGTERM, stop)
     launch = _write_launch_file(project.state_dir, server)
 
     def forget() -> None:
@@ -155,26 +173,23 @@ def serve(
 
     server.on_launch = forget
     try:
-        if open_browser:
-            if not webbrowser.open(launch.as_uri()):
-                print(
-                    f"babregen ui: no browser was started; open {launch}",
-                    file=sys.stderr,
-                )
-        else:
-            print(f"babregen ui: open {server.launch_url}  (valid once)")
-        print(f"babregen ui: serving {server.origin}/  (Ctrl-C stops)", flush=True)
-        if ready is not None:
-            ready(server)
-        if threading.current_thread() is threading.main_thread():
-            # SIGTERM stops the server like Ctrl-C does, so its long job is stopped too
-            def stop(number: int, frame: object) -> None:
-                threading.Thread(target=server.shutdown).start()
-
-            signal.signal(signal.SIGTERM, stop)
         with contextlib.suppress(KeyboardInterrupt):
-            server.serve_forever()
+            if open_browser:
+                if not webbrowser.open(launch.as_uri()):
+                    print(
+                        f"babregen ui: no browser was started; open {launch}",
+                        file=sys.stderr,
+                    )
+            else:
+                print(f"babregen ui: open {server.launch_url}  (valid once)")
+            print(f"babregen ui: serving {server.origin}/  (Ctrl-C stops)", flush=True)
+            if ready is not None:
+                ready(server)
+            if not stopping.is_set():
+                server.serve_forever()
     finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
         server.app.store.runner.stop()
         server.server_close()
         forget()
