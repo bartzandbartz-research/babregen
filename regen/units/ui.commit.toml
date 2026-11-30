@@ -110,6 +110,8 @@ evaluations = [
     "test_a_branch_without_an_upstream_gets_the_reason_and_no_push",
     "test_an_upstream_that_is_ahead_refuses_the_push_and_nothing_is_forced",
     "test_the_push_never_names_a_force",
+    "test_the_push_carries_the_head_that_was_shown_not_the_word_head",
+    "test_a_failed_count_of_the_commits_is_an_error_not_zero",
 ]
 decisions = ["browser-interface"]
 

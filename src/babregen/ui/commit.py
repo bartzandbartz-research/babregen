@@ -360,8 +360,13 @@ def plan_push(root: Path) -> PushPlan:
             f"The upstream {upstream} of {branch} is not a branch of a remote."
         )
     head = _text(root, "rev-parse", "HEAD") or ""
-    log = _text(root, "log", "-n", "50", "--format=%h %s", "@{u}..HEAD") or ""
-    count = int(_text(root, "rev-list", "--count", "@{u}..HEAD") or 0)
+    log = _text(root, "log", "-n", "50", "--format=%h %s", f"@{{u}}..{head}") or ""
+    counted = _text(root, "rev-list", "--count", f"@{{u}}..{head}")
+    if counted is None or not counted.isdigit():
+        raise ConfigurationError(
+            f"git could not count the commits that {upstream} lacks; nothing is pushed."
+        )
+    count = int(counted)
     return PushPlan(branch, upstream, remote, ref, head, tuple(log.splitlines()), count)
 
 
@@ -384,7 +389,7 @@ def run_push(root: Path, offered_head: str) -> Outcome:
             f"{plan.upstream} already holds every commit; nothing to push."
         )
     done = _git(
-        root, "push", "--", plan.remote, f"HEAD:{plan.ref}", timeout=PUSH_TIMEOUT
+        root, "push", "--", plan.remote, f"{plan.head}:{plan.ref}", timeout=PUSH_TIMEOUT
     )
     if done.returncode != 0:
         raise ConfigurationError(

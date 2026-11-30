@@ -505,3 +505,40 @@ def test_the_digest_names_the_branch_and_the_message(clone):
         )  # the page was shown for another branch
     other = job("regen/ui.toml", kind="new-unit", module="a.b")
     assert commit.plan_commit(clone, other).digest != there.digest
+
+
+def test_the_push_carries_the_head_that_was_shown_not_the_word_head(clone, monkeypatch):
+    write(clone, "regen/ui.toml")
+    git(clone, "add", ".")
+    git(clone, "commit", "-q", "-m", "one")
+    shown = commit.plan_push(clone).head
+    seen: list[tuple[str, ...]] = []
+    real = commit._git
+
+    def spy(root, *args, **kw):
+        seen.append(args)
+        return real(root, *args, **kw)
+
+    monkeypatch.setattr(commit, "_git", spy)
+    commit.run_push(clone, shown)
+    (push,) = [a for a in seen if a[0] == "push"]
+    assert push == ("push", "--", "origin", f"{shown}:refs/heads/main")
+    assert "HEAD" not in " ".join(push)
+
+
+def test_a_failed_count_of_the_commits_is_an_error_not_zero(clone, monkeypatch):
+    write(clone, "regen/ui.toml")
+    git(clone, "add", ".")
+    git(clone, "commit", "-q", "-m", "one")
+    real = commit._text
+
+    def failing(root, *args):
+        return (
+            None if args[0] == "rev-list" and "--count" in args else real(root, *args)
+        )
+
+    monkeypatch.setattr(commit, "_text", failing)
+    with pytest.raises(ConfigurationError, match="could not count the commits"):
+        commit.plan_push(clone)
+    with pytest.raises(ConfigurationError, match="could not count"):
+        commit.run_push(clone, "0" * 40)
