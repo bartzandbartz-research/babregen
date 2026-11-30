@@ -49,6 +49,9 @@ evaluations = [
     "test_a_symbolic_link_is_not_committed",
     "test_a_changed_file_is_refused_after_the_page_was_shown",
     "test_a_project_below_the_top_of_its_repository_commits_its_own_file",
+    "test_each_file_is_read_once_and_the_hash_and_the_blob_come_from_the_same_bytes",
+    "test_a_file_that_changes_between_the_hash_and_the_add_is_not_committed",
+    "test_the_digest_names_the_branch_and_the_message",
 ]
 decisions = ["browser-interface"]
 

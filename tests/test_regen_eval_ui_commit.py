@@ -8,6 +8,7 @@ The commit and the push of the files that a job wrote, in real scratch repositor
 
 from __future__ import annotations
 
+import hashlib
 import re
 import stat
 import subprocess
@@ -439,3 +440,68 @@ def test_no_upstream_shows_the_reason_on_the_commit_job(clone):
             "has no upstream, so there is nothing to push to" in done
             and "<form" not in done.split("<h2>Push</h2>")[1].split("</main>")[0]
         )
+
+
+def test_each_file_is_read_once_and_the_hash_and_the_blob_come_from_the_same_bytes(
+    clone, monkeypatch
+):
+    write(clone, "regen/ui.toml", "format = 1\n")
+    write(clone, "regen/b.toml", "b = 1\n")
+    j = job("regen/ui.toml", "regen/b.toml")
+    reads: list[str] = []
+    real = commit._safe
+
+    def counted(root, rel):
+        reads.append(rel)
+        return real(root, rel)
+
+    monkeypatch.setattr(commit, "_safe", counted)
+    plan = commit.plan_commit(clone, j)
+    assert sorted(reads) == ["regen/b.toml", "regen/ui.toml"]
+    for rel, sha in plan.files:
+        data = (clone / rel).read_bytes()
+        assert sha == hashlib.sha256(data).hexdigest()
+        assert dict(plan.blobs)[rel] == commit.blob_id(data)
+    reads.clear()
+    commit.run_commit(clone, j, plan.digest)
+    assert sorted(reads) == [
+        "regen/b.toml",
+        "regen/ui.toml",
+    ]  # once more by the press, not twice
+
+
+def test_a_file_that_changes_between_the_hash_and_the_add_is_not_committed(
+    clone, monkeypatch
+):
+    write(clone, "regen/ui.toml", "format = 1\n")
+    j = job("regen/ui.toml")
+    plan = commit.plan_commit(clone, j)
+    real = commit._git
+
+    def changing(root, *args, **kw):
+        if (
+            args[0] == "add"
+        ):  # the file changes after it was hashed and before git reads it
+            write(clone, "regen/ui.toml", "format = 1\nsneaked = 1\n")
+        return real(root, *args, **kw)
+
+    monkeypatch.setattr(commit, "_git", changing)
+    before = commits(clone)
+    with pytest.raises(ConfigurationError, match="changed while it was staged"):
+        commit.run_commit(clone, j, plan.digest)
+    assert commits(clone) == before
+
+
+def test_the_digest_names_the_branch_and_the_message(clone):
+    write(clone, "regen/ui.toml", "format = 1\n")
+    j = job("regen/ui.toml")
+    here = commit.plan_commit(clone, j)
+    git(clone, "checkout", "-q", "-b", "other")
+    there = commit.plan_commit(clone, j)
+    assert here.files == there.files and here.digest != there.digest
+    with pytest.raises(ConfigurationError, match="changed since the page was shown"):
+        commit.run_commit(
+            clone, j, here.digest
+        )  # the page was shown for another branch
+    other = job("regen/ui.toml", kind="new-unit", module="a.b")
+    assert commit.plan_commit(clone, other).digest != there.digest

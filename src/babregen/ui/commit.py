@@ -74,7 +74,10 @@ class Plan:
         message (str): The commit message, one line.
         branch (str): The current branch.
         upstream (str | None): The upstream of the branch, or ``None``.
-        digest (str): One hash over the paths and hashes; the request carries it back.
+        digest (str): One hash over the paths and hashes, the branch and the message; the
+            request carries it back.
+        blobs (tuple[tuple[str, str], ...]): The id that git gives each file, made from the
+            same bytes as its hash.
     """
 
     files: tuple[tuple[str, str], ...]
@@ -82,6 +85,7 @@ class Plan:
     branch: str
     upstream: str | None
     digest: str
+    blobs: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -199,10 +203,11 @@ def _safe(root: Path, rel: str) -> bytes:
     return target.read_bytes()
 
 
-def _digest(files: tuple[tuple[str, str], ...]) -> str:
-    return hashlib.sha256(
-        "\n".join(f"{p}\0{h}" for p, h in sorted(files)).encode()
-    ).hexdigest()
+def _digest(files: tuple[tuple[str, str], ...], branch: str, message: str) -> str:
+    """One hash over what a press would do: the files with their hashes, the branch and the
+    message. A page shown for another branch or message is another page."""
+    lines = [f"{p}\0{h}" for p, h in sorted(files)]
+    return hashlib.sha256("\n".join([branch, message, *lines]).encode()).hexdigest()
 
 
 def _branch(root: Path) -> str:
@@ -249,12 +254,15 @@ def plan_commit(root: Path, job: Job) -> Plan:
     conflict = chain_conflict(job.files)
     if conflict:
         raise ConfigurationError(conflict)
+    contents = {rel: _safe(root, rel) for rel in job.files}  # each file is read once
     files = tuple(
-        (rel, hashlib.sha256(_safe(root, rel)).hexdigest()) for rel in job.files
+        (rel, hashlib.sha256(data).hexdigest()) for rel, data in contents.items()
     )
+    blobs = tuple((rel, blob_id(data)) for rel, data in contents.items())
     branch = _branch(root)
     _identity(root)
-    return Plan(files, message, branch, _upstream(root), _digest(files))
+    digest = _digest(files, branch, message)
+    return Plan(files, message, branch, _upstream(root), digest, blobs)
 
 
 def run_commit(root: Path, job: Job, offered: str) -> Outcome:
@@ -271,7 +279,7 @@ def run_commit(root: Path, job: Job, offered: str) -> Outcome:
             "A file changed since the page was shown; reload the job page."
         )
     paths = [p for p, _ in plan.files]
-    expected = {p: blob_id(_safe(root, p)) for p in paths}
+    expected = dict(plan.blobs)  # from the very bytes that the digest was made from
     before = _text(root, "rev-parse", "-q", "--verify", "HEAD")
     added = _git(root, "add", "--", *paths, literal=True)
     if added.returncode != 0:
