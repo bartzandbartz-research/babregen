@@ -543,9 +543,7 @@ def job_page(request: Request) -> Response:
         if name in steps.STEPS and follow.get("action", "").startswith("/step/"):
             hidden = "".join(
                 f'<input type="hidden" name="{html.esc(k)}" value="{html.esc(x)}">'
-                for k, v in follow.get("fields", {}).items()
-                for x in (v if isinstance(v, list) else [str(v)])
-                if v is not False
+                for k, x in steps.hidden_fields(follow.get("fields", {}))
             )
             parts.append(
                 html.form(
@@ -734,6 +732,14 @@ def _long(
     if inputs["phase"] == "preview":
         work = lambda: steps.preview(step, plan, values)
         return _start(request, step.name, step.title, inputs, work)
+    if request.one("argv_sha256") != plan.digest:
+        return _problem(
+            request,
+            400,
+            step.title,
+            "The command line differs from the one that the preview showed. "
+            "Preview it again.",
+        )
     if plan.out:
         inputs = {**inputs, "out": plan.out}
     try:

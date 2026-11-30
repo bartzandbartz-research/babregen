@@ -12,10 +12,12 @@ in a subdirectory of its repository is used throughout.
 from __future__ import annotations
 
 import re
+import shlex
 import shutil
 import sys
 import time
 import tomllib
+from html import unescape
 
 import pytest
 from conftest import GOOD_CALC, git
@@ -278,7 +280,10 @@ def start_job(browser, step: str, fields: dict) -> str:
     form = re.search(
         rf'<form method="post" action="/step/{step}">(.*?)</form>', page, re.DOTALL
     ).group(1)
-    posted = dict(re.findall(r'name="([a-z_]+)" value="([^"]*)"', form))
+    posted = {
+        name: unescape(value)
+        for name, value in re.findall(r'name="([a-z0-9_]+)" value="([^"]*)"', form)
+    }
     posted.pop("token")
     assert posted["phase"] == "start"
     return job_id(browser.post(f"/step/{step}", posted))
@@ -325,6 +330,8 @@ def test_a_real_mutate_runs_to_the_end_shows_its_result_and_its_report_can_be_co
     assert committed.exit_class == "ok", committed.summary
     assert git(sub, "show", "--name-only", "--format=", "HEAD") == f"demo/{report}"
     # the overview finds both again from the files alone, also after a restart of the server
+    browser.server.shutdown()  # one server per project: the first gives its lock up
+    browser.server.server_close()
     with running(sub) as again:
         later = Client(again)
         later.login()
@@ -415,3 +422,109 @@ def test_a_real_local_run_against_a_fake_model_server(browser, sub):
     assert any(f.endswith("run.toml") for f in done.files)
     assert "chore(regen): record the local run of samplepkg.core.calc" in page
     assert server.requests  # the model was asked, through the endpoint of the settings
+
+
+# -- the follow-up form returns exactly what the preview showed
+
+
+def test_every_kind_of_field_survives_the_round_trip_through_the_follow_up_form(sub):
+    ctx = context(
+        sub,
+        machine=config.MachineConfig(None, config.LocalOptions("m", "cd" * 32, 4096)),
+        protocol="why-add",
+    )
+    given = {
+        "local": {"unit": UNIT, "attempts": "3", "seed": "0", "canary": True},
+        "mutate": {"unit": UNIT, "max": "7", "timeout": "30"},
+        "score": {"unit": UNIT, "candidate": MODULE, "base": "HEAD"},
+        "check": {"strict": True},
+        "context": {"unit": UNIT, "save": True},
+        "add-intent": {
+            "unit": UNIT,
+            "scope": "s",
+            "invariant": "multi\nline",
+            "reason": "r",
+            "id": "X-1",
+            "evaluations": "test_add\ntest_two",
+            "decisions": ["why-add"],
+        },
+        "new-decision": {
+            "id": "d",
+            "title": "t",
+            "driver": "a\nb",
+            "decision": "c",
+            "approved_by": "me",
+            "date": "2026-01-02",
+            "status": "active",
+            "review_after": "",
+            "evidence": "",
+            "assumes": "",
+            "alt_option": "",
+            "alt_reason": "",
+        },
+    }
+    for name, wanted in given.items():
+        step = steps.STEPS[name]
+        values_in = values(step, **wanted)
+        posted: dict[str, list[str]] = {}
+        for key, text in steps.hidden_fields(values_in):
+            posted.setdefault(key, []).append(text)
+        assert steps.read_values(step, ctx, posted) == values_in, name
+    assert dict(
+        steps.hidden_fields({"a": True, "b": False, "c": ["x", "y"], "d": 3})
+    ) == {"a": "on", "c": "y", "d": "3"}
+
+
+def test_a_check_box_survives_the_preview_and_the_start_of_local_through_the_socket(
+    browser, sub
+):
+    machine = config.MachineConfig(
+        None, config.LocalOptions("fake-model", "ab" * 32, 32768, "http://127.0.0.1:9")
+    )
+    config.write_machine(Project.open(sub).state_dir, machine)
+    config.write_ui(sub, config.UiConfig(("samplepkg.core",), "why-add"))
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "protocol")
+    fields = {"unit": UNIT, "attempts": "1", "seed": "5", "canary": "on"}
+    reply = browser.post("/step/local", {**fields, "phase": "preview"})
+    page = browser.get(job_id_location(reply)).body
+    shown = unescape(page.split('<pre class="log">')[1].split("</pre>")[0])
+    assert (
+        "--canary" in shown and "canary=True" not in page and 'value="True"' not in page
+    )
+    form = re.search(
+        r'<form method="post" action="/step/local">(.*?)</form>', page, re.DOTALL
+    ).group(1)
+    assert 'name="canary" value="on"' in form
+    job = start_job(browser, "local", fields)
+    done = finish(browser, job)
+    assert "--canary" in done.argv and shlex.join(done.argv) == shown
+    assert done.argv.count("--attempts") == 1 and "5" in done.argv
+
+
+def test_a_start_whose_command_line_differs_from_the_preview_is_refused(browser, sub):
+    fields = {"unit": UNIT, "timeout": "30"}
+    page = browser.get(
+        job_id_location(browser.post("/step/mutate", {**fields, "phase": "preview"}))
+    ).body
+    digest = re.search(r'name="argv_sha256" value="([0-9a-f]{64})"', page).group(1)
+    for posted in (
+        {**fields, "phase": "start"},  # no digest
+        {**fields, "phase": "start", "argv_sha256": "0" * 64},
+        {
+            **fields,
+            "timeout": "31",
+            "phase": "start",
+            "argv_sha256": digest,
+        },  # another command line
+        {**fields, "max": "2", "phase": "start", "argv_sha256": digest},
+    ):
+        refused = browser.post("/step/mutate", posted)
+        assert (
+            refused.status == 400
+            and "differs from the one that the preview showed" in refused.body
+        ), posted
+    assert browser.server.app.store.runner.running() is None
+    assert not [
+        j for j in browser.server.app.store.all() if j.argv
+    ]  # nothing was started

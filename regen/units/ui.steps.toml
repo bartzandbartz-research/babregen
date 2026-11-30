@@ -14,6 +14,7 @@ public = [
     "Plan",
     "Step",
     "form_html",
+    "hidden_fields",
     "preview",
     "read_values",
 ]
@@ -135,6 +136,9 @@ evaluations = [
     "test_a_repeated_run_gets_the_suffix_and_never_overwrites",
     "test_local_says_what_is_missing_instead_of_offering_the_button",
     "test_local_uses_the_settings_of_the_machine_and_nothing_free",
+    "test_every_kind_of_field_survives_the_round_trip_through_the_follow_up_form",
+    "test_a_check_box_survives_the_preview_and_the_start_of_local_through_the_socket",
+    "test_a_start_whose_command_line_differs_from_the_preview_is_refused",
 ]
 decisions = ["browser-interface"]
 
@@ -172,5 +176,10 @@ note = ""
 
 [[consumers]]
 ref = "tests/ui_longhelp.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_runner.py"
 kind = "test"
 note = ""

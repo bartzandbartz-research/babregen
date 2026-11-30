@@ -58,6 +58,7 @@ __all__ = [
     "Plan",
     "Step",
     "form_html",
+    "hidden_fields",
     "preview",
     "read_values",
 ]
@@ -109,6 +110,12 @@ class Plan:
     argv: tuple[str, ...]
     out: str
     collect: Callable[[], Callable[[int], Outcome]]
+
+    @property
+    def digest(self) -> str:
+        """A hash of the command line. The preview carries it into the follow-up form, and
+        the start refuses a command line that hashes differently from the one shown."""
+        return hashlib.sha256("\0".join(self.argv).encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -501,6 +508,21 @@ def _never(c: Context, v: Values, phase: str) -> Outcome:
     raise ValueError("a long step runs as a subprocess")
 
 
+def hidden_fields(fields: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """The values of a step as the pairs of a form post, so that `read_values` reads back
+    what it was given: a check box that is on is ``on`` and one that is off is absent, a list
+    is one pair per item, anything else is its text."""
+    pairs: list[tuple[str, str]] = []
+    for name, value in fields.items():
+        if value is True:
+            pairs.append((name, "on"))
+        elif isinstance(value, list):
+            pairs += [(name, str(item)) for item in value]
+        elif value is not False:
+            pairs.append((name, str(value)))
+    return pairs
+
+
 def preview(step: Step, plan: Plan, values: Values) -> Outcome:
     """What a long step would run, before the click: the command line and where it writes."""
     out = f" It writes {plan.out}." if plan.out else " It writes a new run directory."
@@ -511,7 +533,7 @@ def preview(step: Step, plan: Plan, values: Values) -> Outcome:
     fields = {
         "action": f"/step/{step.name}",
         "button": "Start",
-        "fields": {**values, "phase": "start"},
+        "fields": {**values, "phase": "start", "argv_sha256": plan.digest},
     }
     return Outcome(
         "ok", "preview: " + step.title, message=message,

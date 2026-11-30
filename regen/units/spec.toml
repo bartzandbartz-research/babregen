@@ -635,3 +635,8 @@ note = ""
 ref = "tests/ui_longhelp.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_runner.py"
+kind = "test"
+note = ""

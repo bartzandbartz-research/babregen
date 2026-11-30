@@ -21,6 +21,8 @@ import tomllib
 import pytest
 from ui_client import Client, running
 
+from babregen import load_spec
+from babregen.ui import steps
 from babregen.ui.jobs import Busy, JobStore, Outcome
 
 pytestmark = pytest.mark.regen
@@ -337,8 +339,17 @@ def test_a_second_long_start_over_the_socket_answers_409_with_a_link(
             git_repo,
             lambda c: Outcome(),
         )
+        plan = steps.STEPS["mutate"].plan(
+            steps.Context(git_repo, load_spec(git_repo)),
+            {"unit": "samplepkg.core.calc", "max": "", "timeout": ""},
+        )
         reply = browser.post(
-            "/step/mutate", {"unit": "samplepkg.core.calc", "phase": "start"}
+            "/step/mutate",
+            {
+                "unit": "samplepkg.core.calc",
+                "phase": "start",
+                "argv_sha256": plan.digest,
+            },
         )
         assert reply.status == 409
         assert (
