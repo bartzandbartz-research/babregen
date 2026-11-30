@@ -4,21 +4,16 @@
 review.page.PageSpec(
     title,
     items,
-    first,
+    questions,
     start_key,
-    first_key,
+    save_key,
     kind,
     file_prefix,
     top,
     columns,
     intro_html='',
     start_label='Start',
-    first_label='Save',
-    second=(),
-    second_key='',
-    second_label='Save',
-    final=False,
-    revisions_key='',
+    save_label='Save',
     meta=(),
 )
 ```
@@ -27,26 +22,21 @@ Everything a page shows and exports.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name          | Type                                                                   | Description                                                                                                                       |
-|---------------|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| title         | [str](`str`)                                                           | The page title.                                                                                                                   |
-| intro_html    | [str](`str`)                                                           | Text above the items; long material belongs in `details`.                                                                         |
-| items         | [tuple](`tuple`)\[[Item](`babregen.review.page.Item`), ...\]           | The items in the order shown.                                                                                                     |
-| first         | [tuple](`tuple`)\[[Question](`babregen.review.page.Question`), ...\]   | The first field set; locks for good when saved.                                                                                   |
-| start_key     | [str](`str`)                                                           | The state key of the time of the start button.                                                                                    |
-| first_key     | [str](`str`)                                                           | The state key of the time of the first save.                                                                                      |
-| start_label   | [str](`str`)                                                           | The text of the start button.                                                                                                     |
-| first_label   | [str](`str`)                                                           | The text of the first save button.                                                                                                |
-| second        | [tuple](`tuple`)\[[Question](`babregen.review.page.Question`), ...\]   | The second field set, shown with the revealed block; empty if no item has one.                                                    |
-| second_key    | [str](`str`)                                                           | The state key of the time of the second save.                                                                                     |
-| second_label  | [str](`str`)                                                           | The text of the second save button.                                                                                               |
-| final         | [bool](`bool`)                                                         | Whether the last save is final. If not, a change button reopens the second set and `revisions_key` counts the changes.            |
-| revisions_key | [str](`str`)                                                           | The state key of the number of changes; needed if not `final` and a second set exists.                                            |
-| meta          | [tuple](`tuple`)\[[MetaField](`babregen.review.page.MetaField`), ...\] | The texts typed once; all are required to export.                                                                                 |
-| kind          | [str](`str`)                                                           | The file kind the export writes (a key of `babregen.review.formats.FIELDS`) with exactly one array of tables, one table per item. |
-| file_prefix   | [str](`str`)                                                           | The downloaded file is ``<file_prefix>-<hash8>.toml``.                                                                            |
-| top           | [tuple](`tuple`)\[[Column](`babregen.review.page.Column`), ...\]       | The export columns of the top level of the file, in the order of the kind.                                                        |
-| columns       | [tuple](`tuple`)\[[Column](`babregen.review.page.Column`), ...\]       | The export columns of the table of one item, in the order of the kind. Every required key of the kind needs a column.             |
+| Name        | Type                                                                   | Description                                                                                                                       |
+|-------------|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| title       | [str](`str`)                                                           | The page title.                                                                                                                   |
+| intro_html  | [str](`str`)                                                           | Text above the items; long material belongs in `details`.                                                                         |
+| items       | [tuple](`tuple`)\[[Item](`babregen.review.page.Item`), ...\]           | The items in the order shown.                                                                                                     |
+| questions   | [tuple](`tuple`)\[[Question](`babregen.review.page.Question`), ...\]   | The fields of every item; they lock for good when saved.                                                                          |
+| start_key   | [str](`str`)                                                           | The state key of the time of the start button.                                                                                    |
+| save_key    | [str](`str`)                                                           | The state key of the time of the save.                                                                                            |
+| start_label | [str](`str`)                                                           | The text of the start button.                                                                                                     |
+| save_label  | [str](`str`)                                                           | The text of the save button.                                                                                                      |
+| meta        | [tuple](`tuple`)\[[MetaField](`babregen.review.page.MetaField`), ...\] | The texts typed once; all are required to export.                                                                                 |
+| kind        | [str](`str`)                                                           | The file kind the export writes (a key of `babregen.review.formats.FIELDS`) with exactly one array of tables, one table per item. |
+| file_prefix | [str](`str`)                                                           | The downloaded file is ``<file_prefix>-<hash8>.toml``.                                                                            |
+| top         | [tuple](`tuple`)\[[Column](`babregen.review.page.Column`), ...\]       | The export columns of the top level of the file, in the order of the kind.                                                        |
+| columns     | [tuple](`tuple`)\[[Column](`babregen.review.page.Column`), ...\]       | The export columns of the table of one item, in the order of the kind. Every required key of the kind needs a column.             |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -57,8 +47,8 @@ from babregen.review.vocab import VERDICTS
 spec = PageSpec(
     title="Demo",
     items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
-    first=(Question("verdict", "Verdict", choices=VERDICTS),),
-    start_key="shown_at", first_key="rated_at", final=True,
+    questions=(Question("verdict", "Verdict", choices=VERDICTS),),
+    start_key="shown_at", save_key="rated_at",
     kind="gate-verdicts", file_prefix="demo", top=(), columns=(),
 )
 print(len(spec.items))

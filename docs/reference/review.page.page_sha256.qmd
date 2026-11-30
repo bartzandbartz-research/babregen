@@ -6,8 +6,8 @@ review.page.page_sha256(spec)
 
 The hash of a page: SHA-256 of the canonical JSON of its data.
 
-The data holds the hash of the visible markup, the revealed blocks, the questions
-and the export table, so the hash covers everything the page shows. An export carries
+The data holds the hash of the visible markup, the questions and the export table, so
+the hash covers everything the page shows. An export carries
 it as ``page_sha256``, and the intake rebuilds the page to compare.
 
 ## Parameters {.doc-section .doc-section-parameters}
@@ -38,9 +38,9 @@ from babregen.review.vocab import VERDICTS
 
 spec = PageSpec(
     title="Demo", items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
-    first=(Question("verdict", "Verdict", choices=VERDICTS),
-           Question("reason", "Reason", kind="line")),
-    start_key="shown_at", first_key="rated_at", final=True,
+    questions=(Question("verdict", "Verdict", choices=VERDICTS),
+               Question("reason", "Reason", kind="line")),
+    start_key="shown_at", save_key="rated_at",
     kind="gate-verdicts", file_prefix="demo",
     top=(Column("format", "const", value=1),
          Column("rater", "const", value="fixture-rater"),

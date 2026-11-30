@@ -53,11 +53,6 @@ kind = "test"
 note = ""
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_coding_cli.py"
-kind = "test"
-note = ""
-
-[[consumers]]
 ref = "tests/test_regen_eval_review_formats.py"
 kind = "test"
 note = ""

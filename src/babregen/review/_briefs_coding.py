@@ -105,7 +105,9 @@ You get the name of one run, `<run>`. It is one of the runs listed in `<DIR>/cod
 the `path` of its table is its run directory, and `base` is the commit it was judged
 against. You write one file, `<DIR>/proposals/<run>.toml`, and nothing else. A person codes
 the same run; your proposal is shown to that person only after they have saved their own
-answer, and the person decides.
+answer, and the person decides. You may be asked before or after the person has given their
+own answer. Never show your proposal to the person who codes the run, and do not tell them
+what is in it; they must answer on their own first.
 
 Read the codebook below, then in the run directory `run.toml`, `bundle.md` (all the
 generator saw), the final rebuild `<unit>-<n>.py` (`[final]` of `run.toml` names n),
@@ -182,7 +184,9 @@ _BRIEF_CHECK = """\
 You get the name of one run, `<run>`. Another agent proposed its coding in
 `<DIR>/proposals/<run>.toml`. You check that proposal against the files and write one
 file, `<DIR>/proposals/<run>.check.toml`, and nothing else. You are free to disagree; a
-check that only repeats the proposal is of no use.
+check that only repeats the proposal is of no use. You may be asked before or after the
+person who codes the run has given their own answer. Never show the proposal or your check
+to that person, and do not tell them what is in them.
 
 Proceed in this order.
 

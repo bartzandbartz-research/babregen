@@ -1,0 +1,25 @@
+# review.coding.Paged { #babregen.review.coding.Paged }
+
+```python
+review.coding.Paged(stage, path, size)
+```
+
+What `page` wrote.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                   | Description           |
+|--------|------------------------|-----------------------|
+| stage  | [str](`str`)           | ``own`` or ``final``. |
+| path   | [Path](`pathlib.Path`) | The page.             |
+| size   | [int](`int`)           | Its size in bytes.    |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.review.coding import Paged
+
+print(Paged("own", Path("coding-own.html"), 1).stage)
+```

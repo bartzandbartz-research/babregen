@@ -5,8 +5,9 @@
 
 One command with four subcommands. ``start DIR RUN...`` opens a review directory below
 ``regen/runs/`` for the rejected runs, ``check DIR [RUN]`` checks proposals and answers,
-``page DIR`` writes the offline page ``coding.html`` and ``intake DIR FILE`` takes the
-downloaded answers in. Exit code 0 on success, 1 when checked content fails (printed as
+``page DIR`` writes the offline page of the next stage (``coding-own.html``, then
+``coding-final.html``) and ``intake DIR FILE`` takes the downloaded answers of that stage
+in (``answers-own.toml``, ``answers-final.toml``). Exit code 0 on success, 1 when checked content fails (printed as
 ``path:line: message``), 2 for an error of the input (a stage out of turn, a missing file,
 a target that exists).
 """
@@ -46,17 +47,26 @@ def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 
 def _page(args: argparse.Namespace, spec: RegenSpec) -> int:
-    target, problems = coding.page(spec.root, args.dir)
-    if target is not None:
-        print(f"wrote {target.relative_to(spec.root.resolve()).as_posix()}")
+    done, problems = coding.page(spec.root, args.dir)
+    if done is not None:
+        where = done.path.relative_to(spec.root.resolve()).as_posix()
+        print(f"wrote {where} (stage {done.stage}, {done.size} bytes)")
     return _report(problems)
 
 
 def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
-    problems, summary = coding.intake(spec.root, args.dir, args.file)
-    if not problems:
-        print(summary)
-        print(f"wrote {args.dir}/{coding.ANSWERS}")
+    problems, taken = coding.intake(spec.root, args.dir, args.file)
+    if taken is not None:
+        if taken.summary:
+            print(taken.summary)
+        else:
+            print(f"took in {taken.path.name}: {taken.runs} answers")
+        print(f"wrote {taken.path.relative_to(spec.root.resolve()).as_posix()}")
+        print(
+            f"next: commit {taken.path.name}, then run `babregen coding page`"
+            if taken.stage == "own"
+            else f"next: commit {taken.path.name}"
+        )
     return _report(problems)
 
 
@@ -92,7 +102,8 @@ def register(sub: argparse._SubParsersAction) -> None:
     )
 
     check = parts.add_parser(
-        "check", help="check proposals (every quote against its file) and the answers"
+        "check",
+        help="check proposals (every quote against its file), the pages and the answers",
     )
     check.set_defaults(action=_check)
     check.add_argument("dir", type=Path, help="the review directory")
@@ -100,13 +111,19 @@ def register(sub: argparse._SubParsersAction) -> None:
         "run", nargs="?", default=None, help="only the proposal of this run"
     )
 
-    page = parts.add_parser("page", help="write coding.html from the checked proposals")
+    page = parts.add_parser(
+        "page",
+        help="write the page of the next stage: coding-own.html, then coding-final.html",
+    )
     page.set_defaults(action=_page)
     page.add_argument("dir", type=Path, help="the review directory")
 
     intake = parts.add_parser(
-        "intake", help="take the downloaded answers file in as answers.toml"
+        "intake",
+        help="take the downloaded answers of the next stage in as answers-<stage>.toml",
     )
     intake.set_defaults(action=_intake)
     intake.add_argument("dir", type=Path, help="the review directory")
-    intake.add_argument("file", type=Path, help="the downloaded coding-<hash8>.toml")
+    intake.add_argument(
+        "file", type=Path, help="the downloaded coding-<stage>-<hash8>.toml"
+    )

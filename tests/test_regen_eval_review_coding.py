@@ -9,6 +9,8 @@ repository. Every datum is a fixture; the rater is ``fixture-rater``.
 
 from __future__ import annotations
 
+import builtins
+import hashlib
 import json
 import re
 import tomllib
@@ -19,23 +21,29 @@ from coding_project import (
     EVAL_FILE,
     RUN_NAME,
     Project,
-    answers,
+    download,
+    final_answers,
     make_project,
+    own_answers,
+    page_hash,
+    take_in_final,
+    take_in_own,
     valid_proposal,
     valid_second,
     write_proposal,
 )
 from conftest import edit, git, write
-from review_data import T0, T2
+from review_data import T0, T1, T2
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256
-from babregen.review import _briefs_coding, _engine, coding, dump, load, vocab
+from babregen.review import _briefs_coding, _engine, coding, dump, formats, load, vocab
 
 pytestmark = pytest.mark.regen
 
 SECRET = "The records demand a TypeError for a float or a bool index."
+MARKER = "MARKER-7f3a9c: the one unique sentence of this proposal."
 
 
 @pytest.fixture
@@ -49,7 +57,9 @@ def started(project) -> Project:
     return project
 
 
-def problems_of(project: Project, run: str | None = None) -> list[str]:
+def problems_of(project: Project, run: str | None = RUN_NAME) -> list[str]:
+    """What `check` finds. By default it checks the proposal of the fixture run, as the agent
+    that writes it does; ``run=None`` is the check of the whole directory."""
     return [p.format() for p in coding.check(project.root, project.coding, run)]
 
 
@@ -114,6 +124,10 @@ def test_the_briefs_name_the_directory_the_commands_and_the_definitions_only(sta
             assert f"- {term.name}: {term.definition}" in text
         assert text.startswith("# Brief")
     assert "format = 1" in brief and "format = 1" in second
+    for text in (brief, second):
+        flat = " ".join(text.split())
+        assert "may be asked before or after the person" in flat
+        assert "Never show" in flat and "who codes the run" in flat
     assert "at least 20 characters" in brief and "`tests/` or\n`src/`" in brief
     assert brief == _briefs_coding.brief_text(rel)
 
@@ -228,6 +242,7 @@ def test_a_valid_proposal_and_its_second_check_pass(started):
 
 def test_a_started_coding_without_proposals_has_no_problem(started):
     assert problems_of(started) == []
+    assert problems_of(started, None) == []
 
 
 def test_a_quote_that_does_not_match_fails_at_the_line_of_its_table(started):
@@ -283,7 +298,7 @@ def test_lines_are_counted_as_grep_counts_them_in_the_checker_and_on_the_page(st
     edited_quote(started, 0, 1, **{**quote, "line": 3})
     assert "extra.md:3 reads ['four']" in problems_of(started)[0]
     edited_quote(started, 0, 1, **quote)
-    page = coding.page(started.root, started.coding)[0].read_text()
+    page = coding.page(started.root, started.coding)[0].path.read_text()
     assert "unit_tests.txt (3 lines)" in page
     assert "<pre>1  one\x0ctwo\u2028still two\x85and two\n2  three has" in page
 
@@ -451,10 +466,13 @@ def test_a_second_check_must_name_the_hash_and_agree_with_its_category(started):
     assert "a check without a proposal" in problems_of(started)[0]
 
 
-def test_a_stray_file_in_proposals_is_reported_and_a_hidden_file_is_not(started):
+def test_a_stray_file_in_proposals_is_reported_and_a_hidden_file_is_not(
+    started, tmp_path
+):
+    take_in_own(started, tmp_path)
     (started.coding / "proposals" / "other.toml").write_text("x = 1\n")
     (started.coding / "proposals" / ".gitkeep").write_text("")
-    assert problems_of(started) == [
+    assert problems_of(started, None) == [
         "regen/runs/study/coding/proposals/other.toml:1: is not a proposal of a run"
     ]
 
@@ -479,45 +497,10 @@ def test_check_needs_a_started_coding_and_a_known_run(project, started):
         coding.check(project.root, project.root / "regen/runs/study/other")
 
 
-# --- page ------------------------------------------------------------------------
-
-
-def test_the_page_is_deterministic_offline_and_selects_nothing(started):
-    write_proposal(started)
-    first, problems = coding.page(started.root, started.coding)
-    assert problems == [] and first == started.coding / "coding.html"
-    text = first.read_text()
-    first.unlink()
-    coding.page(started.root, started.coding)
-    assert first.read_text() == text
-    assert not re.search(
-        r"<(?:input|option)\b[^>]*\b(?:checked|selected)\b", visible(text)
-    )
-    assert not re.search(r"(?:src|href|action)=|url\(|@import", text)
-    assert page.count("<script") == 2 if (page := text) else False
-    assert str(started.root.resolve()) not in text and "/Users/" not in text
-    assert not re.search(r"20\d\d-\d\d-\d\dT", text)
-
-
-def test_the_proposal_is_in_the_data_block_and_not_in_the_visible_markup(started):
-    write_proposal(started)
-    path, _ = coding.page(started.root, started.coding)
-    text = path.read_text()
-    assert SECRET not in visible(text)
-    assert "floats are inexact" not in visible(text)
-    data = data_of(text)
-    (item,) = data["items"]
-    assert item["has_after"] and SECRET in item["after_html"]
-    assert "No second agent checked" in item["after_html"]
-    assert item["consts"]["proposal_sha256"] == sha256(
-        started.coding / "proposals" / f"{RUN_NAME}.toml"
-    )
-    assert re.search(r'content="([0-9a-f]{64})"', text).group(1) == page_sha256_of(text)
+# --- the first page --------------------------------------------------------------
 
 
 def page_sha256_of(text: str) -> str:
-    import hashlib
-
     match = re.search(r'<script type="application/json" id="data">(.*?)</script>', text)
     raw = (
         match.group(1)
@@ -530,10 +513,125 @@ def page_sha256_of(text: str) -> str:
     ).hexdigest()
 
 
-def test_the_page_shows_the_facts_so_that_no_other_file_needs_opening(started):
-    path, _ = coding.page(started.root, started.coding)
-    text = path.read_text()
-    shown = visible(text)
+def own_page(project: Project) -> str:
+    done, problems = coding.page(project.root, project.coding)
+    assert problems == [] and done is not None and done.stage == "own"
+    return done.path.read_text(encoding="utf-8")
+
+
+def final_page(project: Project) -> str:
+    done, problems = coding.page(project.root, project.coding)
+    assert problems == [] and done is not None and done.stage == "final"
+    return done.path.read_text(encoding="utf-8")
+
+
+def marked(project: Project) -> Path:
+    """A valid proposal that carries one unique sentence."""
+    data = valid_proposal(project)
+    data["reason"] = MARKER
+    return write_proposal(project, data)
+
+
+def test_the_first_page_is_deterministic_offline_and_selects_nothing(started):
+    text = own_page(started)
+    path = started.coding / "coding-own.html"
+    path.unlink()
+    assert own_page(started) == text
+    assert not re.search(
+        r"<(?:input|option)\b[^>]*\b(?:checked|selected)\b", visible(text)
+    )
+    assert not re.search(r"(?:src|href|action)=|url\(|@import", text)
+    assert text.count("<script") == 2
+    assert str(started.root.resolve()) not in text and "/Users/" not in text
+    assert not re.search(r"20\d\d-\d\d-\d\dT", text)
+    assert re.search(r'content="([0-9a-f]{64})"', text).group(1) == page_sha256_of(text)
+
+
+def test_acceptance_a_proposal_marker_is_absent_from_the_first_page_and_present_on_the_second(
+    started, tmp_path
+):
+    """The maintainer's test: the page on which the own answer was given did not contain
+    the proposal."""
+    marked(started)
+    first = own_page(started)
+    assert MARKER not in first  # not in the markup, and not in its JSON block either
+    assert SECRET not in first and "floats are inexact" not in first
+    assert "after_html" not in first and "proposal_sha256" not in first
+    take_in_own(started, tmp_path)
+    second = final_page(started)
+    assert MARKER in visible(second)
+
+
+def test_building_checking_and_taking_in_the_first_stage_read_nothing_below_proposals(
+    started, tmp_path, monkeypatch
+):
+    marked(started)
+    (started.coding / "proposals" / f"{RUN_NAME}.check.toml").write_text("broken")
+    (started.coding / "proposals" / "stray.toml").write_text("x = 1\n")
+    seen: list[str] = []
+
+    def watch(owner, name):
+        real = getattr(owner, name)
+
+        def spy(first, *args, **kwargs):
+            seen.append(str(first))
+            return real(first, *args, **kwargs)
+
+        monkeypatch.setattr(owner, name, spy)
+
+    for name in ("read_text", "read_bytes", "open", "iterdir", "is_file", "exists"):
+        watch(Path, name)
+    watch(builtins, "open")
+    watch(coding, "sha256")
+    watch(formats, "load")
+    own_page(started)
+    assert problems_of(started, None) == []
+    data = own_answers(started, page_hash(started, "own"))
+    problems, taken = coding.intake(
+        started.root, started.coding, download(tmp_path, data)
+    )
+    assert problems == [] and taken is not None
+    assert [name for name in seen if "proposals" in name] == []
+    assert seen  # the spies work: the run files and the answers were read
+    # the check of a named proposal does read it, which the spies see
+    problems_of(started)
+    assert any("proposals" in name for name in seen)
+
+
+def test_the_first_page_works_with_an_empty_proposals_directory(started, tmp_path):
+    assert list((started.coding / "proposals").iterdir()) == []
+    take_in_own(started, tmp_path)
+    assert problems_of(started, None) == []
+    with pytest.raises(ConfigurationError, match="no run has a proposal"):
+        coding.page(started.root, started.coding)
+
+
+def test_a_proposal_written_or_changed_later_does_not_change_the_first_page_or_its_answers(
+    started, tmp_path
+):
+    first = own_page(started)
+    digest = page_hash(started, "own")
+    file = download(tmp_path, own_answers(started, digest))
+    marked(started)
+    assert problems_of(started, None) == []
+    data = valid_proposal(started)
+    data["reason"] = "A different reason, written later."
+    write_proposal(started, data)
+    (started.coding / "coding-own.html").unlink()
+    assert own_page(started) == first
+    assert page_hash(started, "own") == digest
+    problems, taken = coding.intake(started.root, started.coding, file)
+    assert problems == [] and taken is not None
+    started.commit("answers-own.toml")
+    assert problems_of(started, None) == []
+    # nor does a proposal that is broken or removed
+    (started.coding / "proposals" / f"{RUN_NAME}.toml").write_text("broken")
+    assert any("proposals" in p for p in problems_of(started, None))
+    assert (started.coding / "coding-own.html").read_text() == first
+
+
+def test_the_first_page_shows_the_facts_so_that_no_other_file_needs_opening(started):
+    shown = visible(own_page(started))
     assert "5 of 10</strong> evaluations pass" in shown
     assert (
         "FAILED tests/test_regen_eval_fibonacci.py::test_a_large_value_is_an_exact_int"
@@ -562,87 +660,249 @@ def test_the_page_shows_the_facts_so_that_no_other_file_needs_opening(started):
         "<code>bundle.md</code>" in shown
         and "`" not in shown.split("<h2>")[1].split("</div>")[0]
     )
+    assert "stage 1 of 2" in shown and "shows no proposal" in shown
 
 
-def test_the_page_asks_the_gap_report_only_where_there_is_a_report(project):
+def test_the_first_page_asks_the_gap_report_only_where_there_is_a_report(project):
     other = project.copy_run("with-report")
     (other / "report.md").write_text("A report that names the float formula.\n")
     coding.start(project.root, project.coding, [project.run, other])
-    path, _ = coding.page(project.root, project.coding)
-    text = path.read_text()
+    text = own_page(project)
     sections = re.findall(
         r'<section class="item" id="(run-\d)">(.*?)</section>', text, re.DOTALL
     )
     assert len(sections) == 2
-    assert "own_gap_report" not in sections[0][1] and "own_gap_report" in sections[1][1]
+    assert "gap_report" not in sections[0][1] and "gap_report" in sections[1][1]
     assert "report.md (the gap report) (1 lines)" in sections[1][1]
     assert data_of(text)["items"][0]["consts"]["name"] == RUN_NAME
 
 
-def test_a_run_without_a_proposal_has_no_reveal_step(project):
-    other = project.copy_run("second-run")
-    coding.start(project.root, project.coding, [project.run, other])
-    write_proposal(project)
-    path, problems = coding.page(project.root, project.coding)
-    assert problems == []
-    data = data_of(path.read_text())
-    assert [i["has_after"] for i in data["items"]] == [True, False]
-    assert data["items"][1]["consts"]["proposal_sha256"] == ""
-    sections = re.findall(
-        r'<section class="item" id="(run-\d)">(.*?)</section>',
-        path.read_text(),
-        re.DOTALL,
-    )
-    assert (
-        'data-set="second"' in sections[0][1]
-        and 'data-set="second"' not in sections[1][1]
-    )
+def test_the_first_page_has_the_own_questions_and_the_export_table_of_the_format(
+    started,
+):
+    text = own_page(started)
+    data = data_of(text)
+    table = next(f for f in formats.FIELDS["coding-answers"] if f.type == "table")
+    keys = [c["key"] for c in data["export"]["rows"]]
+    assert keys == [f.key for f in table.items if f.key != "proposal_sha256"]
+    assert [q["key"] for q in data["questions"]] == [
+        "category",
+        "confidence",
+        "gap_report",
+        "reason",
+        "note",
+    ]
+    assert data["steps"] == {"start_key": "started_at", "save_key": "saved_at"}
+    top = {c["key"]: c for c in data["export"]["top"]}
+    assert top["stage"]["value"] == "own" and top["previous_sha256"]["value"] == ""
+    assert data["export"]["file_prefix"] == "coding-own"
+    (item,) = data["items"]
+    assert sorted(item["consts"]) == ["name", "run_sha256"]
+    # the reason is required of the rater, and a saved answer is final
+    assert next(q for q in data["questions"] if q["key"] == "reason")["required"]
+    assert "(cannot be changed after saving)" in text
 
 
-def test_the_page_is_not_written_if_a_proposal_fails(started):
-    edited_quote(started, 0, 1, text="not in the file at all")
-    target, problems = coding.page(started.root, started.coding)
-    assert target is None and len(problems) == 1
-    assert not (started.coding / "coding.html").exists()
-
-
-def test_the_page_refuses_to_hold_the_absolute_path_of_the_project(started):
+def test_the_page_is_not_built_while_a_run_changed_and_refuses_the_project_path(
+    started,
+):
     (started.run / "bundle.md").write_text(f"see {started.root.resolve()}/x\n")
     # the hash of run.toml is unchanged; only a file that the page shows changed
     with pytest.raises(ConfigurationError, match="absolute path"):
         coding.page(started.root, started.coding)
-
-
-def test_questions_follow_the_vocabularies_and_the_export_table_is_that_of_the_format(
-    started,
-):
-    data = data_of(coding.page(started.root, started.coding)[0].read_text())
-    from babregen.review.formats import FIELDS
-
-    table = next(f for f in FIELDS["coding-answers"] if f.type == "table")
-    assert [c["key"] for c in data["export"]["rows"]] == [f.key for f in table.items]
-    first = [q["key"] for q in data["questions"]["first"]]
-    assert first == [
-        "own_category",
-        "own_confidence",
-        "own_gap_report",
-        "own_reason",
-        "note",
-    ]
-    second = data["questions"]["second"]
-    assert [q["key"] for q in second] == [
-        "final_category",
-        "final_confidence",
-        "final_reason",
-    ]
-    assert second[2]["required"] is False and second[2]["differs"] == [
-        "final_category",
-        "own_category",
-    ]
-    assert (
-        data["steps"]["final"] is False
-        and data["steps"]["revisions_key"] == "revisions"
+    edit(
+        started.root, f"regen/runs/study/{RUN_NAME}/run.toml", "rule = ", "# x\nrule = "
     )
+    done, problems = coding.page(started.root, started.coding)
+    assert done is None and "run.toml changed since the start" in problems[0].message
+    assert not (started.coding / "coding-own.html").exists()
+
+
+def test_a_page_that_exists_must_be_the_page_the_files_give(started, tmp_path):
+    own_page(started)
+    (started.run / "unit_tests.txt").write_text("changed\n")
+    with pytest.raises(ConfigurationError, match="exists and is not the page"):
+        coding.page(started.root, started.coding)
+    (started.coding / "coding-own.html").unlink()
+    assert "changed" in own_page(started)
+    # the same holds for the second page: a proposal that changed after it was built
+    take_in_own(started, tmp_path)
+    marked(started)
+    final_page(started)
+    data = valid_proposal(started)
+    data["reason"] = "A different reason, written later."
+    write_proposal(started, data)
+    with pytest.raises(ConfigurationError, match="exists and is not the page"):
+        coding.page(started.root, started.coding)
+
+
+# --- the second page -------------------------------------------------------------
+
+
+@pytest.fixture
+def proposed(started, tmp_path) -> Project:
+    """A coding whose own answers are taken in and committed, with a proposal."""
+    marked(started)
+    take_in_own(started, tmp_path)
+    return started
+
+
+def test_the_second_page_is_built_only_after_the_own_answers_are_taken_in_and_committed(
+    started, tmp_path
+):
+    marked(started)
+    first = own_page(started)
+    assert (
+        coding.page(started.root, started.coding)[0].stage == "own"
+    )  # again, the same
+    assert (started.coding / "coding-own.html").read_text() == first
+    data = own_answers(started, page_hash(started, "own"))
+    coding.intake(started.root, started.coding, download(tmp_path, data))
+    with pytest.raises(ConfigurationError, match="answers-own.toml: commit it first"):
+        coding.page(started.root, started.coding)
+    git(started.root, "add", "regen/runs/study/coding/answers-own.toml")
+    with pytest.raises(ConfigurationError, match="commit it first"):  # staged only
+        coding.page(started.root, started.coding)
+    started.commit("answers-own.toml")
+    assert MARKER in visible(final_page(started))
+
+
+def test_the_second_page_holds_the_facts_the_own_answer_and_the_checked_proposal(
+    proposed,
+):
+    check = proposed.coding / "proposals" / f"{RUN_NAME}.check.toml"
+    check.write_text(
+        dump(
+            "proposal-check",
+            valid_second(
+                proposed,
+                sha256(proposed.coding / "proposals" / f"{RUN_NAME}.toml"),
+                False,
+            ),
+        )
+    )
+    text = final_page(proposed)
+    shown = visible(text)
+    assert "stage 2 of 2" in shown
+    assert (
+        "FAILED tests/test_regen_eval_fibonacci.py::test_a_large_value_is_an_exact_int"
+        in shown
+    )
+    assert "Your own answer" in shown and "ambiguous knowledge" in shown
+    assert "fixture reason" in shown
+    assert MARKER in shown and "floats are inexact" in shown
+    assert (
+        "Second agent (fixture-checker) disagrees" in shown
+        and "missing knowledge" in shown
+    )
+    data = data_of(text)
+    (item,) = data["items"]
+    assert sorted(item) == [
+        "consts",
+        "id",
+    ]  # no hidden block: all of it is in the markup
+    assert item["consts"] == {
+        "name": RUN_NAME,
+        "run_sha256": read_run_sha(proposed),
+        "proposal_sha256": sha256(proposed.coding / "proposals" / f"{RUN_NAME}.toml"),
+        "own_category": "ambiguous knowledge",
+    }
+    questions = data["questions"]
+    assert [q["key"] for q in questions] == ["category", "confidence", "reason", "note"]
+    assert questions[2]["required"] is False
+    assert questions[2]["differs"] == ["category", "own_category"]
+    table = next(f for f in formats.FIELDS["coding-answers"] if f.type == "table")
+    assert [c["key"] for c in data["export"]["rows"]] == [
+        f.key for f in table.items if f.key != "gap_report"
+    ]
+    top = {c["key"]: c for c in data["export"]["top"]}
+    assert top["stage"]["value"] == "final"
+    assert top["previous_sha256"]["value"] == sha256(
+        proposed.coding / "answers-own.toml"
+    )
+    # the agreeing check reads differently
+    check.write_text(
+        dump(
+            "proposal-check",
+            valid_second(
+                proposed, sha256(proposed.coding / "proposals" / f"{RUN_NAME}.toml")
+            ),
+        )
+    )
+    (proposed.coding / "coding-final.html").unlink()
+    assert "Second agent (fixture-checker):</strong> agrees" in visible(
+        final_page(proposed)
+    )
+
+
+def read_run_sha(project: Project) -> str:
+    return sha256(project.run / "run.toml")
+
+
+def test_a_run_without_a_proposal_is_finished_after_the_first_stage(project, tmp_path):
+    other = project.copy_run("second-run")
+    coding.start(project.root, project.coding, [project.run, other])
+    write_proposal(
+        project,
+        name="second-run",
+        data={**valid_proposal(project), "run": "second-run"},
+    )
+    data = own_answers(project, page_hash(project, "own"))
+    data["run"] = [
+        data["run"][0],
+        {
+            **data["run"][0],
+            "name": "second-run",
+            "run_sha256": sha256(other / "run.toml"),
+        },
+    ]
+    problems, taken = coding.intake(
+        project.root, project.coding, download(tmp_path, data)
+    )
+    assert problems == [] and taken is not None
+    project.commit("answers-own.toml")
+    text = final_page(project)
+    assert [i["consts"]["name"] for i in data_of(text)["items"]] == ["second-run"]
+    assert RUN_NAME not in visible(text).split("<section", 1)[1]
+    assert "Run 1 of 1: second-run" in text
+
+
+def test_without_a_proposal_there_is_no_second_stage_and_page_says_so(
+    started, tmp_path
+):
+    take_in_own(started, tmp_path)
+    with pytest.raises(
+        ConfigurationError, match="no run has a proposal, so there is no second stage"
+    ):
+        coding.page(started.root, started.coding)
+    assert not (started.coding / "coding-final.html").exists()
+
+
+def test_the_second_page_is_refused_while_a_proposal_fails(proposed):
+    edited_quote(proposed, 0, 1, text="not in the file at all")
+    target, problems = coding.page(proposed.root, proposed.coding)
+    assert target is None and len(problems) == 1
+    assert "group 1, quote 2" in problems[0].message
+    assert not (proposed.coding / "coding-final.html").exists()
+
+
+def test_the_second_page_is_not_built_from_a_changed_own_answers_file(proposed):
+    edit(
+        proposed.root,
+        "regen/runs/study/coding/answers-own.toml",
+        "fixture reason",
+        "edited",
+    )
+    with pytest.raises(ConfigurationError, match="commit it first"):
+        coding.page(proposed.root, proposed.coding)
+
+
+def test_nothing_is_left_to_build_when_both_stages_are_taken_in(proposed, tmp_path):
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    problems, taken = take_in_final(proposed, tmp_path, proposal)
+    assert problems == [] and taken is not None
+    with pytest.raises(ConfigurationError, match="both stages are taken in"):
+        coding.page(proposed.root, proposed.coding)
 
 
 # --- intake ----------------------------------------------------------------------
@@ -653,73 +913,34 @@ def columns(line: str) -> list[str]:
     return re.split(r"\s{2,}", line.strip())
 
 
-def downloaded(project: Project, tmp_path: Path, data: dict) -> Path:
-    path = tmp_path / "coding-download.toml"
-    path.write_text(dump("coding-answers", data))
-    return path
-
-
-def page_hash(project: Project) -> str:
-    path, problems = coding.page(project.root, project.coding)
-    assert problems == [] and path is not None
-    return re.search(
-        r'name="page-sha256" content="([0-9a-f]{64})"', path.read_text()
-    ).group(1)
-
-
-def intake(project: Project, path: Path):
-    return coding.intake(project.root, project.coding, path)
-
-
-def test_another_version_checks_all_but_the_page_and_refuses_page_and_intake(
-    started, tmp_path, monkeypatch
+def test_the_own_answers_are_copied_byte_for_byte_and_nothing_else_is_printed(
+    started, tmp_path
 ):
-    proposal = write_proposal(started)
-    file = downloaded(
-        started, tmp_path, answers(started, page_hash(started), sha256(proposal))
+    file = download(tmp_path, own_answers(started, page_hash(started, "own")))
+    problems, taken = coding.intake(started.root, started.coding, file)
+    assert problems == [] and taken is not None
+    assert (taken.stage, taken.runs, taken.summary) == ("own", 1, "")
+    assert taken.path == started.coding / "answers-own.toml"
+    assert taken.path.read_bytes() == file.read_bytes()
+    assert problems_of(started, None) == []
+
+
+def test_intake_of_the_final_answers_copies_the_bytes_and_prints_the_derived_values(
+    proposed, tmp_path
+):
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    data = final_answers(
+        proposed,
+        page_hash(proposed, "final"),
+        sha256(proposed.coding / "answers-own.toml"),
+        sha256(proposal),
     )
-    assert intake(started, file)[0] == []
-    # the wording of the page changed after the session was started: its hash is another
-    monkeypatch.setattr(coding, "page_sha256", lambda spec: "0" * 64)
-    assert any("page_sha256 is not that of the page" in p for p in problems_of(started))
-    monkeypatch.setattr(_engine, "__version__", "9.9.9")
-    notes: list[str] = []
-    assert coding.check(started.root, started.coding, notes=notes) == []
-    assert len(notes) == 1
-    assert f"started with babregen {__version__}" in notes[0]
-    assert "this is babregen 9.9.9" in notes[0]
-    assert f"check with babregen {__version__} for that" in notes[0]
-    # what does not depend on the rendering is still checked
-    (started.coding / "proposals" / f"{RUN_NAME}.toml").write_text(
-        proposal.read_text().replace("evaluations_total = ", "evaluations_total = 1")
-    )
-    assert problems_of(started)
-    with pytest.raises(ConfigurationError, match=f"use babregen {__version__}"):
-        coding.page(started.root, started.coding)
-    (started.coding / "answers.toml").unlink()
-    with pytest.raises(ConfigurationError, match=f"use babregen {__version__}"):
-        intake(started, file)
-    assert not (started.coding / "answers.toml").exists()
-
-
-def test_a_check_without_answers_has_no_note_for_another_version(started, monkeypatch):
-    write_proposal(started)
-    monkeypatch.setattr(_engine, "__version__", "9.9.9")
-    notes: list[str] = []
-    assert coding.check(started.root, started.coding, notes=notes) == []
-    assert notes == []
-
-
-def test_intake_copies_the_bytes_and_prints_the_derived_values(started, tmp_path):
-    proposal = write_proposal(started)
-    digest = sha256(proposal)
-    data = answers(started, page_hash(started), digest, revisions=2)
-    file = downloaded(started, tmp_path, data)
-    problems, summary = intake(started, file)
-    assert problems == []
-    target = started.coding / "answers.toml"
-    assert target.read_bytes() == file.read_bytes()
-    header, line = summary.splitlines()
+    file = download(tmp_path, data)
+    problems, taken = coding.intake(proposed.root, proposed.coding, file)
+    assert problems == [] and taken is not None and taken.stage == "final"
+    assert taken.path == proposed.coding / "answers-final.toml"
+    assert taken.path.read_bytes() == file.read_bytes()
+    header, line = taken.summary.splitlines()
     assert columns(header) == [
         "run",
         "own",
@@ -743,198 +964,201 @@ def test_intake_copies_the_bytes_and_prints_the_derived_values(started, tmp_path
         "60",
         "60",
     ]
-    assert problems_of(started) == []
-    with pytest.raises(ConfigurationError, match="an intake is taken once"):
-        intake(started, file)
-    assert target.read_bytes() == file.read_bytes()
+    with pytest.raises(ConfigurationError, match="a stage is taken in once"):
+        coding.intake(proposed.root, proposed.coding, file)
+    assert taken.path.read_bytes() == file.read_bytes()
 
 
-def test_the_derived_values_are_computed_and_never_stored(started, tmp_path):
-    proposal = write_proposal(started)
-    data = answers(started, page_hash(started), sha256(proposal))
-    file = downloaded(started, tmp_path, data)
-    text = file.read_text()
-    for word in ("revised", "followed", "matched", "seconds"):
-        assert word not in text
+def test_the_derived_values_are_computed_and_never_stored(proposed, tmp_path):
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    problems, taken = take_in_final(proposed, tmp_path, proposal)
+    assert problems == [] and taken is not None
+    for name in ("answers-own.toml", "answers-final.toml"):
+        text = (proposed.coding / name).read_text()
+        for word in ("revised", "followed", "matched", "seconds"):
+            assert word not in text
+    own = tomllib.loads((proposed.coding / "answers-own.toml").read_text())
+    final = tomllib.loads((proposed.coding / "answers-final.toml").read_text())
     table = coding.summary_table(
-        tomllib.loads(text),
-        {RUN_NAME: coding.Evidence(valid_proposal(started), sha256(proposal))},
+        own,
+        final,
+        {RUN_NAME: coding.Evidence(valid_proposal(proposed), sha256(proposal))},
     )
-    assert columns(table.splitlines()[1]) == [
-        RUN_NAME,
-        "ambiguous knowledge",
-        "generator error",
-        "generator error",
-        "yes",
-        "yes",
-        "no",
-        "60",
-        "60",
-    ]
+    assert columns(table.splitlines()[1])[4:7] == ["yes", "yes", "no"]
 
 
 def test_a_changed_final_answer_is_revised_and_a_kept_one_follows_the_proposal(
     started, tmp_path
 ):
-    proposal = write_proposal(started)
-    digest = sha256(proposal)
-    same = answers(
-        started,
-        page_hash(started),
-        digest,
-        own_category="generator error",
-        final_reason="",
-    )
-    problems, summary = intake(started, downloaded(started, tmp_path, same))
-    assert problems == []
-    cells = columns(summary.splitlines()[1])
+    marked(started)
+    take_in_own(started, tmp_path, category="generator error")
+    proposal = started.coding / "proposals" / f"{RUN_NAME}.toml"
+    problems, taken = take_in_final(started, tmp_path, proposal, reason="")
+    assert problems == [] and taken is not None
+    cells = columns(taken.summary.splitlines()[1])
     assert cells[1:3] == ["generator error", "generator error"]
     assert cells[4:7] == ["no", "yes", "yes"]  # revised, followed, own matched
 
 
 def test_intake_checks_the_page_hash_against_a_rebuild(started, tmp_path):
-    proposal = write_proposal(started)
-    digest = sha256(proposal)
-    good = page_hash(started)
-    file = downloaded(started, tmp_path, answers(started, "0" * 64, digest))
-    problems, _ = intake(started, file)
-    assert (
-        len(problems) == 1
-        and "page_sha256 is not that of the page rebuilt" in problems[0].message
-    )
-    assert not (started.coding / "answers.toml").exists()
-    # a proposal that changed after the page was built: the file is from another page
-    data = valid_proposal(started)
-    data["reason"] = "A different reason, written later."
-    write_proposal(started, data)
-    problems, _ = intake(
-        started, downloaded(started, tmp_path, answers(started, good, sha256(proposal)))
-    )
-    assert any(
-        "page_sha256" in p.message or "proposal_sha256" in p.message for p in problems
-    )
+    file = download(tmp_path, own_answers(started, "0" * 64))
+    problems, taken = coding.intake(started.root, started.coding, file)
+    assert taken is None and len(problems) == 1
+    assert "page_sha256 is not that of the page rebuilt" in problems[0].message
+    assert not (started.coding / "answers-own.toml").exists()
+    # a run that changed after the page was built: the file is from another page
+    good = download(tmp_path, own_answers(started, page_hash(started, "own")))
+    (started.run / "unit_tests.txt").write_text("changed\n")
+    problems, _ = coding.intake(started.root, started.coding, good)
+    assert any("page_sha256" in p.message for p in problems)
 
 
 @pytest.mark.parametrize(
     ("row", "message"),
     [
-        ({"started_at": T2}, "own_saved_at is before started_at"),
-        (
-            {"final_saved_at": T0},
-            "final_saved_at must be a time not before own_saved_at",
-        ),
-        ({"final_reason": ""}, "final_reason is required"),
-        ({"final_category": ""}, "final_category is missing"),
-        ({"own_gap_report": "yes"}, "own_gap_report is asked exactly when"),
-        ({"proposal_sha256": "1" * 64}, "proposal_sha256 is not the hash"),
+        ({"started_at": T2}, "saved_at is before started_at"),
+        ({"reason": ""}, "reason is required"),
+        ({"gap_report": "yes"}, "gap_report is asked exactly when"),
+        ({"proposal_sha256": "1" * 64}, "proposal_sha256 belongs to stage final"),
         ({"run_sha256": "1" * 64}, "run_sha256 is not the hash of run.toml"),
-        ({"final_saved_at": "2999-01-01T00:00:00Z"}, "saved after exported_at"),
+        ({"saved_at": "2999-01-01T00:00:00Z"}, "saved after exported_at"),
     ],
 )
-def test_intake_refuses_answers_that_break_a_rule(started, tmp_path, row, message):
-    proposal = write_proposal(started)
-    digest = sha256(proposal)
-    data = answers(started, page_hash(started), digest, **row)
-    problems, _ = intake(started, downloaded(started, tmp_path, data))
+def test_intake_refuses_own_answers_that_break_a_rule(started, tmp_path, row, message):
+    data = own_answers(started, page_hash(started, "own"), **row)
+    problems, taken = coding.intake(
+        started.root, started.coding, download(tmp_path, data)
+    )
     assert any(message in p.message for p in problems), [p.format() for p in problems]
-    assert not (started.coding / "answers.toml").exists()
+    assert taken is None and not (started.coding / "answers-own.toml").exists()
+
+
+def test_intake_refuses_own_answers_with_a_chain_and_a_stage_out_of_order(
+    started, tmp_path
+):
+    data = own_answers(started, page_hash(started, "own"))
+    data["previous_sha256"] = "1" * 64
+    problems, _ = coding.intake(started.root, started.coding, download(tmp_path, data))
+    assert any("previous_sha256 must be empty" in p.message for p in problems)
+    data = own_answers(started, page_hash(started, "own"))
+    data["stage"] = "final"
+    with pytest.raises(
+        ConfigurationError, match="stage final is out of order; own is next"
+    ):
+        coding.intake(started.root, started.coding, download(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        (
+            {"started_at": T0, "saved_at": T1},
+            "started_at is before the own answers were taken in",
+        ),
+        ({"reason": ""}, "reason is required: the final category differs"),
+        (
+            {"proposal_sha256": "1" * 64},
+            "proposal_sha256 is not the hash of the proposal",
+        ),
+        (
+            {"started_at": "2999-01-01T00:00:00Z", "saved_at": "2999-01-01T00:00:01Z"},
+            "saved after exported_at",
+        ),
+    ],
+)
+def test_intake_refuses_final_answers_that_break_a_rule(
+    proposed, tmp_path, row, message
+):
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    problems, taken = take_in_final(proposed, tmp_path, proposal, **row)
+    assert any(message in p.message for p in problems), [p.format() for p in problems]
+    assert taken is None and not (proposed.coding / "answers-final.toml").exists()
+
+
+def test_the_final_answers_carry_the_hash_of_the_own_answers_and_the_same_coder(
+    proposed, tmp_path
+):
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    page = page_hash(proposed, "final")
+    own = sha256(proposed.coding / "answers-own.toml")
+    data = final_answers(proposed, page, "2" * 64, sha256(proposal))
+    problems, _ = coding.intake(
+        proposed.root, proposed.coding, download(tmp_path, data)
+    )
+    assert any(
+        "previous_sha256 is not the hash of the own answers" in p.message
+        for p in problems
+    )
+    data = final_answers(proposed, page, own, sha256(proposal))
+    data["coder"] = "someone-else"
+    problems, _ = coding.intake(
+        proposed.root, proposed.coding, download(tmp_path, data)
+    )
+    assert any("differs from the own answers" in p.message for p in problems)
+    data = final_answers(proposed, page, own, sha256(proposal))
+    data["run"][0]["gap_report"] = "yes"
+    problems, _ = coding.intake(
+        proposed.root, proposed.coding, download(tmp_path, data)
+    )
+    assert any("gap_report belongs to stage own" in p.message for p in problems)
+
+
+def test_the_final_stage_is_taken_in_only_after_the_own_answers_are_committed(
+    started, tmp_path
+):
+    marked(started)
+    data = own_answers(started, page_hash(started, "own"))
+    coding.intake(started.root, started.coding, download(tmp_path, data))
+    with pytest.raises(ConfigurationError, match="commit it first"):
+        coding.intake(
+            started.root,
+            started.coding,
+            download(tmp_path, final_answers(started, "1" * 64, "2" * 64, "3" * 64)),
+        )
+
+
+def test_a_time_in_the_future_and_a_wrong_run_list_are_refused(started, tmp_path):
+    data = own_answers(started, page_hash(started, "own"))
+    data["exported_at"] = "2999-01-01T00:00:00Z"
+    problems, _ = coding.intake(started.root, started.coding, download(tmp_path, data))
+    assert any("exported_at is not a time in the past" in p.message for p in problems)
+    data = own_answers(started, page_hash(started, "own"))
+    data["run"][0]["name"] = "another"
+    problems, _ = coding.intake(started.root, started.coding, download(tmp_path, data))
+    assert any("the file holds the runs ['another']" in p.message for p in problems)
 
 
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
+        ('category = "ambiguous knowledge"', 'category = "bug"', "'bug' is not one of"),
+        ('reason = "fixture reason"', 'reason = "two\\nlines"', "must be one line"),
         (
-            'own_category = "ambiguous knowledge"',
-            'own_category = "bug"',
-            "'bug' is not one of",
+            'reason = "fixture reason"',
+            'reason = "   "',
+            "reason: must not be only white space",
         ),
-        (
-            'own_reason = "fixture reason"',
-            'own_reason = "two\\nlines"',
-            "must be one line",
-        ),
-        (
-            'own_reason = "fixture reason"',
-            'own_reason = "   "',
-            "own_reason: must not be only white space",
-        ),
-        ('own_confidence = "high"', 'own_confidence = "sure"', "'sure' is not one of"),
-        ("revisions = 0", "revisions = 1.5", "must be an integer"),
+        ('confidence = "high"', 'confidence = "sure"', "'sure' is not one of"),
+        ('stage = "own"', 'stage = "third"', "'third' is not one of"),
     ],
 )
 def test_intake_refuses_a_file_outside_the_vocabularies_and_types(
     started, tmp_path, old, new, message
 ):
-    digest = sha256(write_proposal(started))
-    file = downloaded(started, tmp_path, answers(started, page_hash(started), digest))
+    file = download(tmp_path, own_answers(started, page_hash(started, "own")))
     assert old in file.read_text()
     file.write_text(file.read_text().replace(old, new))
-    problems, _ = intake(started, file)
+    problems, _ = coding.intake(started.root, started.coding, file)
     assert len(problems) == 1 and message in problems[0].message
-
-
-def test_a_second_check_is_shown_after_the_own_answer(started):
-    path = write_proposal(started)
-    check = started.coding / "proposals" / f"{RUN_NAME}.check.toml"
-    check.write_text(dump("proposal-check", valid_second(started, sha256(path), False)))
-    after = data_of(coding.page(started.root, started.coding)[0].read_text())["items"][
-        0
-    ]["after_html"]
-    assert (
-        "Second agent (fixture-checker) disagrees" in after
-        and "missing knowledge" in after
-    )
-    check.write_text(dump("proposal-check", valid_second(started, sha256(path))))
-    after = data_of(coding.page(started.root, started.coding)[0].read_text())["items"][
-        0
-    ]["after_html"]
-    assert "Second agent (fixture-checker):</strong> agrees" in after
 
 
 def test_the_reason_is_not_needed_if_the_final_category_equals_the_own_one(
     started, tmp_path
 ):
-    digest = sha256(write_proposal(started))
-    data = answers(
-        started,
-        page_hash(started),
-        digest,
-        own_category="generator error",
-        final_reason="",
-    )
-    assert intake(started, downloaded(started, tmp_path, data))[0] == []
-
-
-def test_a_time_in_the_future_and_a_wrong_run_list_are_refused(started, tmp_path):
-    digest = sha256(write_proposal(started))
-    data = answers(started, page_hash(started), digest)
-    data["exported_at"] = "2999-01-01T00:00:00Z"
-    problems, _ = intake(started, downloaded(started, tmp_path, data))
-    assert any("exported_at is not a time in the past" in p.message for p in problems)
-    data = answers(started, page_hash(started), digest)
-    data["run"][0]["name"] = "another"
-    problems, _ = intake(started, downloaded(started, tmp_path, data))
-    assert any("the file holds the runs ['another']" in p.message for p in problems)
-
-
-def test_a_run_without_a_proposal_has_no_final_answer(project, tmp_path):
-    coding.start(project.root, project.coding, [project.run])
-    good = page_hash(project)
-    row = {
-        "final_saved_at": T2,
-        "final_category": "generator error",
-        "final_confidence": "low",
-    }
-    problems, _ = intake(
-        project, downloaded(project, tmp_path, answers(project, good, **row))
-    )
-    assert any("has no final answer" in p.message for p in problems)
-    problems, summary = intake(
-        project, downloaded(project, tmp_path, answers(project, good))
-    )
-    assert problems == []
-    cells = columns(summary.splitlines()[1])
-    assert cells[2:] == ["-", "-", "-", "-", "-", "60", "-"]
+    marked(started)
+    take_in_own(started, tmp_path, category="generator error")
+    proposal = started.coding / "proposals" / f"{RUN_NAME}.toml"
+    assert take_in_final(started, tmp_path, proposal, reason="")[0] == []
 
 
 def test_a_file_that_is_not_an_answers_file_is_a_problem_and_a_missing_file_an_error(
@@ -942,41 +1166,228 @@ def test_a_file_that_is_not_an_answers_file_is_a_problem_and_a_missing_file_an_e
 ):
     bad = tmp_path / "bad.toml"
     bad.write_text("coder = 'x'\n")
-    problems, _ = intake(started, bad)
+    problems, taken = coding.intake(started.root, started.coding, bad)
+    assert taken is None
     assert len(problems) == 1 and "no `format` key" in problems[0].message
     with pytest.raises(ConfigurationError, match="cannot read the file"):
-        intake(started, tmp_path / "missing.toml")
+        coding.intake(started.root, started.coding, tmp_path / "missing.toml")
 
 
-def test_intake_does_not_take_the_file_in_while_a_proposal_fails(started, tmp_path):
-    edited_quote(started, 0, 1, text="not in the file at all")
-    problems, summary = (
-        intake(started, tmp_path / "unused.toml") if False else (None, None)
+def test_intake_does_not_take_the_final_answers_in_while_a_proposal_fails(
+    proposed, tmp_path
+):
+    edited_quote(proposed, 0, 1, text="not in the file at all")
+    data = final_answers(proposed, "a" * 64, "b" * 64, "c" * 64)
+    problems, taken = coding.intake(
+        proposed.root, proposed.coding, download(tmp_path, data)
     )
-    path = tmp_path / "x.toml"
-    path.write_text(dump("coding-answers", answers(started, "a" * 64)))
-    problems, summary = intake(started, path)
     assert (
-        len(problems) == 1
+        taken is None
+        and len(problems) == 1
         and "group 1, quote 2" in problems[0].message
-        and summary == ""
     )
 
 
-def test_check_validates_answers_toml_once_it_is_there(started, tmp_path):
-    digest = sha256(write_proposal(started))
-    file = downloaded(started, tmp_path, answers(started, page_hash(started), digest))
-    assert intake(started, file)[0] == []
-    assert problems_of(started) == []
-    (started.coding / "answers.toml").write_text(
-        (started.coding / "answers.toml")
-        .read_text()
-        .replace("fixture reason", "edited")
+def test_intake_of_the_final_answers_needs_a_proposal_for_some_run(started, tmp_path):
+    take_in_own(started, tmp_path)
+    data = final_answers(
+        started, "a" * 64, sha256(started.coding / "answers-own.toml"), "c" * 64
     )
-    assert problems_of(started) == []  # an edit of free text does not change the page
-    data = valid_proposal(started)
-    data["reason"] = "Written after the intake."
-    write_proposal(started, data)
+    with pytest.raises(ConfigurationError, match="no run has a proposal"):
+        coding.intake(started.root, started.coding, download(tmp_path, data))
+
+
+# --- check -----------------------------------------------------------------------
+
+
+def notes_of(project: Project) -> tuple[list[str], list[str]]:
+    notes: list[str] = []
+    found = coding.check(project.root, project.coding, notes=notes)
+    return [p.format() for p in found], notes
+
+
+@pytest.fixture
+def complete(proposed, tmp_path) -> Project:
+    """Both stages taken in and committed, one commit each."""
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    problems, taken = take_in_final(proposed, tmp_path, proposal)
+    assert problems == [] and taken is not None
+    proposed.commit("answers-final.toml")
+    return proposed
+
+
+def test_check_follows_the_session_stage_by_stage(started, tmp_path):
+    assert notes_of(started) == ([], [])
+    marked(started)
+    own_page(started)
+    assert notes_of(started) == ([], [])
+    data = own_answers(started, page_hash(started, "own"))
+    coding.intake(started.root, started.coding, download(tmp_path, data))
+    # the newest file may wait for its commit: a note, not a problem
+    assert notes_of(started) == (
+        [],
+        ["regen/runs/study/coding/answers-own.toml: not yet committed"],
+    )
+    started.commit("answers-own.toml")
+    assert notes_of(started) == ([], [])
+    final_page(started)
+    assert notes_of(started) == ([], [])
+    proposal = started.coding / "proposals" / f"{RUN_NAME}.toml"
+    assert take_in_final(started, tmp_path, proposal)[0] == []
+    assert notes_of(started) == (
+        [],
+        ["regen/runs/study/coding/answers-final.toml: not yet committed"],
+    )
+    started.commit("answers-final.toml")
+    assert notes_of(started) == ([], [])
+
+
+def test_check_before_the_own_answers_reads_no_proposal_but_a_named_run_does(started):
+    edited_quote(started, 0, 1, text="not in the file at all")
+    assert problems_of(started, None) == []
+    assert "group 1, quote 2" in problems_of(started)[0]
+
+
+def test_check_with_the_own_answers_in_checks_the_proposals_too(proposed):
+    assert problems_of(proposed, None) == []
+    edited_quote(proposed, 0, 1, text="not in the file at all")
+    found = problems_of(proposed, None)
+    assert len(found) == 1 and "group 1, quote 2" in found[0]
+
+
+def test_a_complete_session_passes_and_check_notices_a_changed_page_or_answers(
+    complete,
+):
+    assert notes_of(complete) == ([], [])
+    for name, rel in (
+        ("coding-own.html", "coding-own.html"),
+        ("coding-final.html", "coding-final.html"),
+    ):
+        path = complete.coding / name
+        text = path.read_text()
+        path.write_text(text + " ")
+        assert problems_of(complete, None) == [
+            f"regen/runs/study/coding/{rel}:1: is not the page that the files give"
+        ]
+        path.write_text(text)
+    for name in ("answers-own.toml", "answers-final.toml"):
+        path = complete.coding / name
+        text = path.read_text()
+        path.write_text(text.replace("fixture", "edited"))
+        assert any("changed since its commit" in p for p in problems_of(complete, None))
+        path.write_text(text)
+    assert problems_of(complete, None) == []
+
+
+def test_check_compares_the_final_page_and_answers_with_the_proposal_of_today(complete):
+    data = valid_proposal(complete)
+    data["reason"] = "Changed after the final page was built."
+    write_proposal(complete, data)
+    found = problems_of(complete, None)
     assert any(
-        "page_sha256 is not that of the page rebuilt" in p for p in problems_of(started)
+        "coding-final.html:1: is not the page that the files give" in p for p in found
     )
+    assert any(
+        "answers-final.toml" in p and "page_sha256 is not that of the page" in p
+        for p in found
+    )
+    assert not any("answers-own.toml" in p or "coding-own.html" in p for p in found)
+
+
+def test_the_own_answers_must_be_committed_before_and_not_together_with_the_final_ones(
+    proposed, tmp_path
+):
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    take_in_final(proposed, tmp_path, proposal)
+    # the final answers exist and are not committed: a note
+    assert notes_of(proposed)[1] == [
+        "regen/runs/study/coding/answers-final.toml: not yet committed"
+    ]
+    # a history in which both came in one commit
+    git(proposed.root, "reset", "-q", "--soft", "HEAD~1")
+    proposed.commit("answers-own.toml", "answers-final.toml")
+    found = problems_of(proposed, None)
+    expected = (
+        "regen/runs/study/coding/answers-final.toml:1: committed together with "
+        "answers-own.toml; it must come in a later commit"
+    )
+    assert found == [expected]
+
+
+def test_final_answers_while_the_own_answers_are_not_committed_are_a_problem(
+    proposed, tmp_path
+):
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    take_in_final(proposed, tmp_path, proposal)
+    git(
+        proposed.root, "reset", "-q", "--mixed", "HEAD~1"
+    )  # the own file is not in the history
+    found = problems_of(proposed, None)
+    assert any(
+        "answers-own.toml:1: not committed, but answers-final.toml exists" in p
+        for p in found
+    )
+
+
+def test_final_files_without_the_own_answers_are_a_problem(started, tmp_path):
+    (started.coding / "answers-final.toml").write_text("x")
+    (started.coding / "coding-final.html").write_text("x")
+    assert problems_of(started, None) == [
+        "regen/runs/study/coding/answers-final.toml:1: exists, but the own answers are not taken in",
+        "regen/runs/study/coding/coding-final.html:1: exists, but the own answers are not taken in",
+    ]
+
+
+def test_check_follows_the_time_order_across_the_stages(complete):
+    path = complete.coding / "answers-final.toml"
+    early = path.read_text().replace(
+        re.search(r'started_at = "([^"]+)"', path.read_text()).group(1), T0
+    )
+    path.write_text(early)
+    complete.commit("answers-final.toml")
+    found = problems_of(complete, None)
+    assert any(
+        "started_at is before the own answers were taken in and committed" in p
+        for p in found
+    )
+
+
+def test_check_notices_a_final_page_or_answers_where_no_run_has_a_proposal(proposed):
+    (proposed.coding / "proposals" / f"{RUN_NAME}.toml").unlink()
+    (proposed.coding / "coding-final.html").write_text("x")
+    assert problems_of(proposed, None) == [
+        "regen/runs/study/coding/coding-final.html:1: exists, but no run has a proposal"
+    ]
+
+
+def test_another_version_checks_all_but_the_pages_and_refuses_page_and_intake(
+    complete, tmp_path, monkeypatch
+):
+    proposal = complete.coding / "proposals" / f"{RUN_NAME}.toml"
+    # the wording of the page changed after the session was started: its hash is another
+    monkeypatch.setattr(coding, "page_sha256", lambda spec: "0" * 64)
+    found = problems_of(complete, None)
+    assert sum("page_sha256 is not that of the page" in p for p in found) == 2
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    found, notes = notes_of(complete)
+    assert found == [] and len(notes) == 1
+    assert f"started with babregen {__version__}" in notes[0]
+    assert "this is babregen 9.9.9" in notes[0]
+    assert f"check with babregen {__version__} for that" in notes[0]
+    # what does not depend on the rendering is still checked
+    proposal.write_text(
+        proposal.read_text().replace("evaluations_total = ", "evaluations_total = 1")
+    )
+    assert problems_of(complete, None)
+    with pytest.raises(ConfigurationError, match=f"use babregen {__version__}"):
+        coding.page(complete.root, complete.coding)
+    with pytest.raises(ConfigurationError, match=f"use babregen {__version__}"):
+        coding.intake(complete.root, complete.coding, tmp_path / "x.toml")
+
+
+def test_a_check_without_pages_or_answers_has_no_note_for_another_version(
+    started, monkeypatch
+):
+    write_proposal(started)
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    assert notes_of(started) == ([], [])

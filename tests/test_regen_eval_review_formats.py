@@ -186,13 +186,15 @@ def test_vocabulary_errors_inside_tables_name_the_place():
 
 def test_blank_is_allowed_only_where_the_table_says_so():
     data = copy.deepcopy(DATA["coding-answers"])
-    data["run"][0].update(final_category="", final_confidence="", final_reason="")
-    data["run"][0].update(final_saved_at="", proposal_sha256="", own_gap_report="")
+    data["previous_sha256"] = ""
+    data["run"][0].update(reason="", note="", gap_report="")
     load_text = dump("coding-answers", data)
-    assert 'final_category = ""' in load_text
-    data["run"][0]["own_category"] = ""
-    with pytest.raises(ConfigurationError):
-        dump("coding-answers", data)
+    assert 'reason = ""' in load_text and 'gap_report = ""' in load_text
+    for key in ("category", "confidence", "coder"):
+        broken = copy.deepcopy(data)
+        (broken if key == "coder" else broken["run"][0])[key] = ""
+        with pytest.raises(ConfigurationError):
+            dump("coding-answers", broken)
 
 
 def test_a_required_table_needs_an_entry_and_a_mutation_may_have_none():
@@ -255,7 +257,7 @@ def test_the_drawn_rule_is_an_expression_of_integers_that_a_reader_computes_alik
 
 
 def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
-    from babregen.review.vocab import CODING_VOCABULARY, GATE_VOCABULARY, STAGES
+    from babregen.review.vocab import CODING_VOCABULARY, GATE_STAGES, GATE_VOCABULARY
 
     assert names(CATEGORIES) == (
         "missing knowledge",
@@ -267,5 +269,5 @@ def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
     assert names(VERDICTS) == ("gap", "output", "equivalent")
     assert names(CONFIDENCE) == ("high", "medium", "low")
     assert names(GAP_ANSWERS) == ("yes", "partly", "no")
-    assert STAGES == ("blind", "second", "third")
+    assert GATE_STAGES == ("blind", "second", "third")
     assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/1", "gate/1")

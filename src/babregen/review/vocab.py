@@ -17,14 +17,15 @@ from dataclasses import dataclass
 
 __all__ = [
     "CATEGORIES",
+    "CODING_STAGES",
     "CODING_VOCABULARY",
     "CONFIDENCE",
     "DRAWN_RULE",
     "GAP_ANSWERS",
+    "GATE_STAGES",
     "GATE_VOCABULARY",
     "PROTOCOLS",
     "QUOTE_ROLES",
-    "STAGES",
     "VERDICTS",
     "Term",
     "drawn_count",
@@ -129,8 +130,12 @@ drawn: a plant that is told "1 of 1" controls nothing. Recorded as ``drawn_rule`
 PROTOCOLS = ("score", "regeneration")
 """The protocols of the runs that can be coded."""
 
-STAGES = ("blind", "second", "third")
+GATE_STAGES = ("blind", "second", "third")
 """The three stages of a gate, in order."""
+
+CODING_STAGES = ("own", "final")
+"""The two stages of a coding, in order: the own answer, then the final answer after the
+proposal."""
 
 QUOTE_ROLES = ("score", "records", "rebuild", "evaluation", "gap report")
 """What a quoted passage of a proposal is."""

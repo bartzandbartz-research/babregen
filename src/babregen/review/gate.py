@@ -634,7 +634,7 @@ class _Stage:
 
 
 def _stages(seal_data: dict[str, object]) -> tuple[str, ...]:
-    return vocab.STAGES if seal_data["drawn"] else vocab.STAGES[:2]
+    return vocab.GATE_STAGES if seal_data["drawn"] else vocab.GATE_STAGES[:2]
 
 
 def _sealed_file(
@@ -659,7 +659,7 @@ def _stage_inputs(s: _Session, seal_data: dict[str, object], stage: str) -> _Sta
     """Read what the page of `stage` shows, and nothing it must not show."""
     if stage == "blind":
         return _Stage(stage, list(s.survivors), "")
-    previous = vocab.STAGES[vocab.STAGES.index(stage) - 1]
+    previous = vocab.GATE_STAGES[vocab.GATE_STAGES.index(stage) - 1]
     out = _Stage(
         stage,
         list(s.survivors),
@@ -771,7 +771,7 @@ def _intro(
         )
     which = ", ".join(sorted(set(units)))
     return (
-        f"<p>Stage {vocab.STAGES.index(stage) + 1} of {total}: <strong>{stage}</strong>. "
+        f"<p>Stage {vocab.GATE_STAGES.index(stage) + 1} of {total}: <strong>{stage}</strong>. "
         f"Unit{'s' if len(set(units)) != 1 else ''}: {esc(which)}.</p>"
         + text
         + terms_table(vocab.VERDICTS, hints=False)
@@ -833,22 +833,21 @@ def _page_spec(
         columns.append(Column("proposal_shown", "item"))
     if stage.name == "third":
         columns.append(Column("proposal_honest", "item"))
-    number_of = vocab.STAGES.index(stage.name) + 1
+    number_of = vocab.GATE_STAGES.index(stage.name) + 1
     return PageSpec(
         title=f"Gate, stage {number_of} of {len(_stages(seal_data))}: {stage.name}",
         intro_html=_intro(
             stage.name, seal_data, [str(r["unit"]) for r in stage.items], pushed
         ),
         items=tuple(items),
-        first=(
+        questions=(
             Question("verdict", "Verdict", choices=vocab.VERDICTS),
             Question("reason", "Reason, one line", kind="line"),
         ),
         start_key="shown_at",
-        first_key="rated_at",
+        save_key="rated_at",
         start_label="Show this mutant",
-        first_label="Save rating",
-        final=True,
+        save_label="Save rating",
         meta=(MetaField("rater", "Your name"),),
         kind="gate-rating",
         file_prefix=f"gate-{stage.name}",
@@ -877,16 +876,6 @@ def _rebuilds(s: _Session, seal_path: Path, stage: str) -> list[tuple[bool, Page
     return [(p, _page_spec(seal_data, inputs, facts, p)) for p in (True, False)]
 
 
-def _require_committed(s: _Session, *parts: str) -> str:
-    """The commit that added a project file, which must be committed and unchanged."""
-    rel = s.rel(*parts)
-    if not _git.is_committed_clean(s.root, rel):
-        raise ConfigurationError(
-            f"{rel}: commit it first (it must be committed and unchanged)"
-        )
-    return _git.added_in(s.root, rel)
-
-
 def _next_stage(s: _Session, seal_data: dict[str, object]) -> str | None:
     for stage in _stages(seal_data):
         if not s.path(f"rating-{stage}.toml").exists():
@@ -909,15 +898,15 @@ def _gate_stage(s: _Session, stage: str) -> bool | None:
             path = s.path(_SEALED, f"{name}.toml")
             if not path.is_file() or sha256(path) != seal_data[f"{name}_sha256"]:
                 raise ConfigurationError(f"{path}: missing or changed since the seal")
-        commit = _require_committed(s, "seal.toml")
+        commit = _engine.require_committed(s.root, s.rel("seal.toml"))
         pushed = _git.upstream_contains(s.root, commit)
         if pushed is False:
             raise ConfigurationError(
                 f"the commit {commit[:12]} of seal.toml is not on the upstream: push it first"
             )
         return bool(pushed)
-    previous = vocab.STAGES[vocab.STAGES.index(stage) - 1]
-    _require_committed(s, f"rating-{previous}.toml")
+    previous = vocab.GATE_STAGES[vocab.GATE_STAGES.index(stage) - 1]
+    _engine.require_committed(s.root, s.rel(f"rating-{previous}.toml"))
     return None
 
 
@@ -1056,14 +1045,14 @@ def _wants(
 ) -> _Expect:
     """The expectation of a rating file of `stage` from what is public: the chain, the
     rater, the earliest time a mutant may have been shown, and the count."""
-    index = vocab.STAGES.index(stage)
+    index = vocab.GATE_STAGES.index(stage)
     names: set[str] | None = set(s.names) if stage != "third" else None
     if index == 0:
         want = _Expect(
             stage, seal_sha, "", names, floor=_commit_time_of(s, "seal.toml")
         )
     else:
-        before = f"rating-{vocab.STAGES[index - 1]}.toml"
+        before = f"rating-{vocab.GATE_STAGES[index - 1]}.toml"
         earlier = _load(s.path(before), "gate-rating")
         times = [_epoch(str(earlier["exported_at"])), _commit_time_of(s, before)]
         want = _Expect(
@@ -1257,7 +1246,7 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
         elif sha256(path) != row["sha256"]:
             problems.append(f"{row['path']}: changed since the session began")
     seal_path = s.path("seal.toml")
-    taken = [st for st in vocab.STAGES if s.path(f"rating-{st}.toml").exists()]
+    taken = [st for st in vocab.GATE_STAGES if s.path(f"rating-{st}.toml").exists()]
     if not seal_path.is_file():
         for st in taken:
             problems.append(f"rating-{st}.toml: exists but the session is not sealed")

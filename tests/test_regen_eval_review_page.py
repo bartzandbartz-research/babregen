@@ -25,7 +25,14 @@ from review_data import RATER, T0, T1, T2, T3, H
 from babregen._tools import ConfigurationError
 from babregen.review import build_page, dump, formats
 from babregen.review import page as page_module
-from babregen.review._assets import EXPORT_BEGIN, EXPORT_END, STORE_BEGIN, STORE_END
+from babregen.review._assets import (
+    EXPORT_BEGIN,
+    EXPORT_END,
+    RULE_BEGIN,
+    RULE_END,
+    STORE_BEGIN,
+    STORE_END,
+)
 from babregen.review.page import (
     Column,
     Item,
@@ -40,28 +47,22 @@ from babregen.review.vocab import CATEGORIES, CONFIDENCE, GAP_ANSWERS, VERDICTS
 
 pytestmark = pytest.mark.regen
 
-SECRET = "PROPOSAL-TEXT-THAT-MUST-STAY-HIDDEN"
+SECRET = "FACT-TEXT-OF-A-RUN"
 NASTY = 'quote" back\\slash tab\t del\x7f umlaut ä emoji \U0001f600 </script> <!--'
 
 
 def coding_spec(with_report: bool = True) -> PageSpec:
-    """The coding page: own answer first, then a revealed proposal and a final answer."""
+    """The first coding page: one field set per run, saving is final."""
     state = "state"
     row = [
         Column("name", "item"),
         Column("run_sha256", "item"),
-        Column("proposal_sha256", "item"),
         Column("started_at", state),
-        Column("own_saved_at", state),
-        Column("own_category", state),
-        Column("own_confidence", state),
-        Column("own_gap_report", state),
-        Column("own_reason", state),
-        Column("final_saved_at", state),
-        Column("final_category", state),
-        Column("final_confidence", state),
-        Column("final_reason", state),
-        Column("revisions", state),
+        Column("saved_at", state),
+        Column("category", state),
+        Column("confidence", state),
+        Column("gap_report", state),
+        Column("reason", state),
         Column("note", state),
     ]
     items = (
@@ -70,55 +71,40 @@ def coding_spec(with_report: bool = True) -> PageSpec:
             "Run 1 of 2: first",
             summary_html="<p>5 of 10 pass</p>",
             facts_html=details("The bundle", "<pre>bundle text</pre>"),
-            after_html=f"<p>{SECRET}</p>",
-            skip=() if with_report else ("own_gap_report",),
-            consts={"name": "first", "run_sha256": H["a"], "proposal_sha256": H["c"]},
+            skip=() if with_report else ("gap_report",),
+            consts={"name": "first", "run_sha256": H["a"]},
         ),
         Item(
             "run-2",
             "Run 2 of 2: second",
-            facts_html="<p>no proposal for this run</p>",
-            consts={"name": "second", "run_sha256": H["b"], "proposal_sha256": ""},
+            facts_html=f"<p>{SECRET}</p>",
+            consts={"name": "second", "run_sha256": H["b"]},
         ),
     )
     return PageSpec(
         title="Coding of two runs",
         intro_html=terms_table(CATEGORIES),
         items=items,
-        first=(
-            Question("own_category", "Category", choices=CATEGORIES),
-            Question("own_confidence", "Confidence", choices=CONFIDENCE),
-            Question(
-                "own_gap_report", "Gap report names the cause?", choices=GAP_ANSWERS
-            ),
-            Question("own_reason", "Reason, one line", kind="line"),
+        questions=(
+            Question("category", "Category", choices=CATEGORIES),
+            Question("confidence", "Confidence", choices=CONFIDENCE),
+            Question("gap_report", "Gap report names the cause?", choices=GAP_ANSWERS),
+            Question("reason", "Reason, one line", kind="line"),
             Question("note", "Note", kind="text", required=False),
         ),
         start_key="started_at",
-        first_key="own_saved_at",
+        save_key="saved_at",
         start_label="Start this run",
-        first_label="Save my answer",
-        second=(
-            Question("final_category", "Final category", choices=CATEGORIES),
-            Question("final_confidence", "Final confidence", choices=CONFIDENCE),
-            Question(
-                "final_reason",
-                "Reason",
-                kind="line",
-                required=False,
-                differs=("final_category", "own_category"),
-            ),
-        ),
-        second_key="final_saved_at",
-        second_label="Save final",
-        revisions_key="revisions",
+        save_label="Save my answer",
         meta=(MetaField("coder", "Your name"),),
         kind="coding-answers",
-        file_prefix="coding",
+        file_prefix="coding-own",
         top=(
             Column("format", "const", value=1),
-            Column("page_sha256", "meta"),
+            Column("stage", "const", value="own"),
             Column("coder", "meta"),
+            Column("page_sha256", "meta"),
+            Column("previous_sha256", "const", value=""),
             Column("exported_at", "meta"),
         ),
         columns=tuple(row),
@@ -138,15 +124,14 @@ def gate_spec() -> PageSpec:
             )
             for n in (1, 2)
         ),
-        first=(
+        questions=(
             Question("verdict", "Verdict", choices=VERDICTS),
             Question("reason", "Reason, one line", kind="line"),
         ),
         start_key="shown_at",
-        first_key="rated_at",
+        save_key="rated_at",
         start_label="Show this mutant",
-        first_label="Save rating",
-        final=True,
+        save_label="Save rating",
         meta=(MetaField("rater", "Your name"),),
         kind="gate-rating",
         file_prefix="gate-second",
@@ -218,13 +203,11 @@ def test_the_page_hash_is_the_hash_of_the_canonical_data():
 def test_the_hash_changes_with_the_content_that_the_page_shows():
     base = coding_spec()
     hashes = {page_sha256(base)}
-    changed_facts = replace(base, intro_html="<p>other</p>")
     first, second = base.items
-    hidden = replace(first, after_html="<p>other proposal</p>")
     visible = replace(first, facts_html="<p>other facts</p>")
-    for items in ((hidden, second), (visible, second)):
-        hashes.add(page_sha256(replace(base, items=items)))
-    hashes.add(page_sha256(changed_facts))
+    hashes.add(page_sha256(replace(base, items=(visible, second))))
+    hashes.add(page_sha256(replace(base, intro_html="<p>other</p>")))
+    hashes.add(page_sha256(replace(base, questions=base.questions[:-1])))
     assert len(hashes) == 4
 
 
@@ -268,45 +251,40 @@ def test_an_export_table_that_is_not_the_formats_table_is_refused():
             build_page(replace(spec, **change))
 
 
-def test_the_hidden_block_is_only_in_the_data_and_not_in_visible_markup():
+def test_the_data_block_holds_the_ids_and_constants_of_the_items_and_no_text():
     page = build_page(coding_spec())
-    assert SECRET not in without_data(page)
+    assert SECRET in without_data(page)
     data = data_of(page)
-    assert data["items"][0]["after_html"] == f"<p>{SECRET}</p>"
-    assert data["items"][1]["has_after"] is False
+    assert SECRET not in json.dumps(data)
+    assert [sorted(item) for item in data["items"]] == [["consts", "id"]] * 2
+    assert data["steps"] == {"start_key": "started_at", "save_key": "saved_at"}
     block = re.search(r'id="data">(.*?)</script>', page).group(1)
     assert "<" not in block and ">" not in block and "&" not in block
     assert "<template" not in page
 
 
-def test_the_markup_has_the_start_button_the_facts_and_the_two_field_sets():
+def test_the_markup_has_the_start_button_the_facts_and_one_field_set():
     page = without_data(build_page(coding_spec()))
     assert page.count("data-start>") == 2 and "Start this run" in page
     assert "<details><summary>The bundle</summary>" in page
     first, second = page.split('<section class="item" id="run-2">')
+    assert first.count("<form>") == 1 and second.count("<form>") == 1
     assert (
-        first.count('data-set="first"') == 1 and first.count('data-set="second"') == 1
+        "data-set" not in page
+        and "data-change" not in page
+        and "data-after" not in page
     )
-    assert second.count('data-set="first"') == 1 and 'data-set="second"' not in second
-    assert 'data-set="second" hidden' in first and "data-change" in first
-    assert page.count('type="radio"') == 11 + 8 + 11
+    assert page.count('type="radio"') == 11 + 11
     assert "<legend>Gap report names the cause?" in page
 
 
-def test_a_skipped_question_is_not_asked_and_a_final_page_has_no_change_button():
+def test_a_skipped_question_is_not_asked_and_every_save_is_final():
     page = without_data(build_page(coding_spec(with_report=False)))
     first = page.split('<section class="item" id="run-2">')[0]
     assert "Gap report names" not in first.split('id="run-1"')[1]
-    gate = build_page(gate_spec())
-    assert "data-change" not in without_data(gate)
-    assert "(cannot be changed after saving)" in gate
-
-
-def test_the_second_save_needs_a_counter_unless_the_page_is_final():
-    spec = coding_spec()
-    for change in ({"revisions_key": ""}, {"second_key": ""}, {"second": ()}):
-        with pytest.raises(ConfigurationError):
-            build_page(replace(spec, **change))
+    for built in (page, build_page(gate_spec())):
+        assert "data-change" not in without_data(built)
+        assert built.count("(cannot be changed after saving)") == 2
 
 
 def test_a_page_with_bad_items_or_questions_is_refused():
@@ -315,16 +293,9 @@ def test_a_page_with_bad_items_or_questions_is_refused():
     for items in ((), (item, item), (Item("1bad", "x"),)):
         with pytest.raises(ConfigurationError):
             build_page(replace(spec, items=items))
-    for first in ((), (Question("verdict", "v"),), (Question("v", "v", kind="x"),)):
+    for bad in ((), (Question("verdict", "v"),), (Question("v", "v", kind="x"),)):
         with pytest.raises(ConfigurationError):
-            build_page(replace(spec, first=first))
-
-
-def with_second_set(spec: PageSpec) -> PageSpec:
-    """The spec with a second field set, which an item with a revealed block needs."""
-    return replace(
-        spec, second=(Question("final", "Final", choices=VERDICTS),), second_key="saved"
-    )
+            build_page(replace(spec, questions=bad))
 
 
 @pytest.mark.parametrize(
@@ -345,11 +316,8 @@ def with_second_set(spec: PageSpec) -> PageSpec:
 def test_pre_selection_and_external_resources_are_refused(bad: str):
     spec = gate_spec()
     item = replace(spec.items[0], facts_html=bad)
-    with pytest.raises(ConfigurationError):
-        build_page(replace(spec, items=(item,)))
-    hidden = replace(spec.items[0], after_html=bad)
     with pytest.raises(ConfigurationError, match="pre-selects|external resource"):
-        build_page(with_second_set(replace(spec, items=(hidden,))))
+        build_page(replace(spec, items=(item,)))
 
 
 @pytest.mark.parametrize(
@@ -366,8 +334,8 @@ def test_code_that_mentions_a_resource_as_text_does_not_refuse_the_page(code: st
     from babregen.review._engine import esc
 
     shown = f"<pre>{esc(code)}</pre>"
-    item = replace(spec.items[0], facts_html=shown, after_html=shown)
-    page = build_page(with_second_set(replace(spec, items=(item,))))
+    item = replace(spec.items[0], facts_html=shown)
+    page = build_page(replace(spec, items=(item,)))
     assert esc(code) in page
 
 
@@ -477,35 +445,28 @@ def test_the_export_equals_dump_byte_for_byte_for_coding(tmp_path: Path):
     states = {
         "run-1": {
             "started_at": T0,
-            "own_saved_at": T1,
-            "own_category": "generator error",
-            "own_confidence": "high",
-            "own_gap_report": "partly",
-            "own_reason": NASTY,
-            "final_saved_at": T2,
-            "final_category": "missing knowledge",
-            "final_confidence": "low",
-            "final_reason": "second\\ thoughts ä",
-            "revisions": 2,
+            "saved_at": T1,
+            "category": "generator error",
+            "confidence": "high",
+            "gap_report": "partly",
+            "reason": NASTY,
             "note": "line one\nline two",
         },
         "run-2": {
             "started_at": T0,
-            "own_saved_at": T1,
-            "own_category": "harness error",
-            "own_confidence": "medium",
-            "own_gap_report": "",
-            "own_reason": "no proposal here",
+            "saved_at": T1,
+            "category": "harness error",
+            "confidence": "medium",
+            "reason": "second\\ thoughts ä",
         },
     }
     text = run_node(tmp_path, page, meta, states)
     assert text == expected(spec, meta, states)
     parsed = tomllib.loads(text)
     assert parsed["coder"] == RATER and parsed["page_sha256"] == sha
-    assert parsed["run"][0]["own_reason"] == NASTY
-    assert (
-        parsed["run"][1]["final_category"] == "" and parsed["run"][1]["revisions"] == 0
-    )
+    assert parsed["stage"] == "own" and parsed["previous_sha256"] == ""
+    assert parsed["run"][0]["reason"] == NASTY
+    assert parsed["run"][1]["gap_report"] == "" and parsed["run"][1]["note"] == ""
     # the file is valid for its kind
     formats.validate("coding-answers", parsed)
 
@@ -545,6 +506,44 @@ def test_the_export_function_holds_no_field_names():
     source = export_source(page)
     for word in ("category", "verdict", "reason", "coder", "rater", "revisions"):
         assert word not in source
+
+
+RULE_DRIVER = """
+const fs = require("fs");
+const isRequired = new Function(fs.readFileSync(process.argv[2], "utf8") + "; return isRequired;")();
+const plain = { required: true, differs: [] };
+const reason = { required: false, differs: ["category", "own_category"] };
+const consts = { own_category: "harness error" };
+process.stdout.write(JSON.stringify([
+  isRequired(plain, {}, consts),
+  isRequired(reason, { category: "harness error" }, consts),
+  isRequired(reason, { category: "generator error" }, consts),
+  isRequired(reason, { category: "" }, consts),
+  isRequired({ required: false, differs: ["category", "confidence"] },
+             { category: "x", confidence: "x" }, consts),
+]));
+"""
+
+
+@needs_node
+def test_a_reason_is_required_exactly_when_the_final_category_differs_from_the_own_one(
+    tmp_path: Path,
+):
+    page = build_page(coding_spec())
+    head = page.index(RULE_BEGIN) + len(RULE_BEGIN)
+    (tmp_path / "rule.js").write_text(
+        page[head : page.index(RULE_END)], encoding="utf-8"
+    )
+    (tmp_path / "driver.js").write_text(RULE_DRIVER, encoding="utf-8")
+    done = subprocess.run(
+        [NODE, str(tmp_path / "driver.js"), str(tmp_path / "rule.js")],
+        capture_output=True,
+        check=True,
+        timeout=60,
+        encoding="utf-8",
+    )
+    # the own category is a constant of the item, the final one is an answer
+    assert json.loads(done.stdout) == [True, False, True, True, False]
 
 
 STORE_DRIVER = """

@@ -4,18 +4,32 @@
 """Coding the failures of rejected runs: ``start``, ``check``, ``page`` and ``intake``.
 
 A person codes why a run was rejected: one of five categories, with a confidence, an
-answer about the gap report where the run has one, and one line of reason. The rater
-answers first, on their own. Only after saving does the page show the proposal of an agent
-(grouped causes with quotes that `check` compared with their files, and the verdict of a
-second agent) and ask for a final answer. A run without a proposal has no second step.
+answer about the gap report where the run has one, and one line of reason. It takes two
+stages, each with its own offline page, as the gate does:
+
+1. *own*: the first page is built from the run directories only (facts and evidence, the
+   form) and holds no proposal. A saved answer is final. Nothing below ``proposals/`` is
+   read to build, check or take in this stage, so proposals may also be written after the
+   own answers.
+2. *final*: only after ``answers-own.toml`` is taken in and committed, the second page
+   shows, for every run that has a proposal, the facts, the own answer, the proposal of an
+   agent (grouped causes with quotes that `check` compared with their files, and the
+   verdict of a second agent) and asks for a final answer. A run without a proposal is
+   finished after the first stage. The final answers carry the hash of the own answers
+   (a chain).
 
 The four functions share one review directory ``DIR`` below ``regen/runs/``:
 
 - `start` writes ``coding.toml``, the two briefs and ``proposals/``;
-- `check` reads the proposals and checks them against the run files and the files at the
-  commit the run was judged against, and, once present, ``answers.toml``;
-- `page` writes ``coding.html``, deterministic, only if every proposal passes;
-- `intake` takes the downloaded file in as ``answers.toml``, byte for byte.
+- `check` verifies what exists: the proposals against the run files and the files at the
+  commit the run was judged against, and, as far as they are there, both pages and both
+  answers files against a rebuild, the chain and the order of the commits;
+- `page` writes ``coding-own.html``, then ``coding-final.html``, deterministic;
+- `intake` takes the downloaded answers of the next stage in, byte for byte, as
+  ``answers-own.toml`` and ``answers-final.toml``.
+
+The first page does not contain the proposal, but a rater who operates the commands alone
+can open ``proposals/`` in the file system: the roles are to be separated, as for the gate.
 
 Problems of the content are returned as `Problem` (printed ``path:line: message``); a
 malformed manifest, a missing file or an order that is out of turn raises
@@ -26,7 +40,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -61,9 +75,10 @@ from babregen.review.runs import (
 )
 
 __all__ = [
-    "ANSWERS",
     "Evidence",
+    "Paged",
     "Problem",
+    "Taken",
     "check",
     "intake",
     "page",
@@ -72,12 +87,21 @@ __all__ = [
 ]
 
 MANIFEST = "coding.toml"
-ANSWERS = "answers.toml"
-"""The name of the answers file that `intake` writes into the review directory."""
-PAGE = "coding.html"
 PROPOSALS = "proposals"
+OWN, FINAL = vocab.CODING_STAGES
 SKEW = timedelta(seconds=120)
 """How far the clock of the browser may run ahead of this machine."""
+
+
+def _answers_file(stage: str) -> str:
+    """The archived answers of a stage, as `intake` writes them."""
+    return f"answers-{stage}.toml"
+
+
+def _page_file(stage: str) -> str:
+    """The page of a stage, as `page` writes it."""
+    return f"coding-{stage}.html"
+
 
 _QUOTE_LINES = (1, 6)
 _EXCERPT_MIN = 20
@@ -537,13 +561,42 @@ def _second_problems(
     return [Problem(rel, 1, message) for message in found]
 
 
+def _run_problems(ctx: _Coding, only: str | None) -> list[Problem]:
+    """Check the manifest against the run directories: no run changed since the start."""
+    problems: list[Problem] = []
+    manifest = _Lines(ctx.manifest_text)
+    for entry in ctx.entries:
+        if only is not None and entry.name != only:
+            continue
+        at = manifest.table("run", entry.index)
+        if entry.table["run_sha256"] != entry.run.run_sha256:
+            problems.append(
+                Problem(
+                    ctx.rel_of(MANIFEST),
+                    at,
+                    f"{entry.name}: run.toml changed since the start",
+                )
+            )
+        if entry.table["has_report"] != entry.run.has_report:
+            problems.append(
+                Problem(
+                    ctx.rel_of(MANIFEST),
+                    at,
+                    f"{entry.name}: report.md was added or removed",
+                )
+            )
+    return problems
+
+
 def _evidence(
     ctx: _Coding, reader: _Reader, only: str | None
 ) -> tuple[dict[str, Evidence], list[Problem]]:
-    """Check the manifest against the run directories and every proposal and second check."""
+    """Check every proposal and second check of the runs against the files.
+
+    This is the one place that reads ``proposals/``. The first stage never calls it.
+    """
     problems: list[Problem] = []
     found: dict[str, Evidence] = {}
-    manifest = _Lines(ctx.manifest_text)
     names = {entry.name for entry in ctx.entries}
     folder = ctx.path / PROPOSALS
     for item in sorted(folder.iterdir()) if folder.is_dir() else []:
@@ -556,20 +609,6 @@ def _evidence(
     for entry in ctx.entries:
         if only is not None and entry.name != only:
             continue
-        at = manifest.table("run", entry.index)
-        manifest_rel = ctx.rel_of(MANIFEST)
-        if entry.table["run_sha256"] != entry.run.run_sha256:
-            problems.append(
-                Problem(
-                    manifest_rel, at, f"{entry.name}: run.toml changed since the start"
-                )
-            )
-        if entry.table["has_report"] != entry.run.has_report:
-            problems.append(
-                Problem(
-                    manifest_rel, at, f"{entry.name}: report.md was added or removed"
-                )
-            )
         rel = ctx.rel_of(PROPOSALS, f"{entry.name}.toml")
         path = ctx.path / PROPOSALS / f"{entry.name}.toml"
         second_rel = ctx.rel_of(PROPOSALS, f"{entry.name}.check.toml")
@@ -735,8 +774,8 @@ def _quote_html(quote: dict[str, object]) -> str:
     return f'<p class="small"><strong>{esc(label)}</strong></p><pre>{esc(quote["text"])}</pre>'
 
 
-def _after(evidence: Evidence) -> str:
-    """The block revealed after the own answer: the proposal and the second agent."""
+def _proposal_html(evidence: Evidence) -> str:
+    """The proposal with its checked quotes and the check of a second agent: the second page."""
     data = evidence.proposal
     assert data is not None
     total = data["evaluations_total"]
@@ -802,18 +841,29 @@ def _after(evidence: Evidence) -> str:
     return "".join(out)
 
 
-def _intro() -> str:
+def _own_html(row: dict[str, object]) -> str:
+    """The own answer of the rater, as the second page repeats it."""
+    gap = (
+        f" The gap report names the dominant cause: <strong>{esc(row['gap_report'])}</strong>."
+        if row.get("gap_report")
+        else ""
+    )
+    note = (
+        f' <span class="small">Note: {esc(row["note"])}</span>' if row["note"] else ""
+    )
+    return (
+        "<h3>Your own answer (saved on the first page)</h3>"
+        f"<p>Category <strong>{esc(row['category'])}</strong>, confidence "
+        f"{esc(row['confidence'])}.{gap} <strong>Reason:</strong> {esc(row['reason'])}"
+        f"{note}</p>"
+    )
+
+
+def _vocabulary_intro() -> str:
     steps = "".join(f"<li>{_code(step)}</li>" for step in PROCEDURE)
     rules = "".join(f"<li>{_code(rule)}</li>" for rule in RULES)
     return (
-        "<h2>How to code</h2>"
-        "<p>Press <em>Start this run</em> on a run, read the facts, and answer on your own: "
-        "category, confidence, the gap report where the run has one, and one line of reason. "
-        "<em>Save my answer</em> locks these for good. Only then does a run that has a "
-        "proposal show it, with the check of a second agent, and ask for your final answer; "
-        "a reason is required if the final category differs from your own. Nothing is "
-        "selected for you. Fill in your name above, answer every run, then download the "
-        "file.</p><h3>Categories</h3>"
+        "<h3>Categories</h3>"
         + terms_table(vocab.CATEGORIES)
         + "<h3>Confidence</h3>"
         + terms_table(vocab.CONFIDENCE, hints=False)
@@ -823,11 +873,83 @@ def _intro() -> str:
     )
 
 
-def _spec(ctx: _Coding, reader: _Reader, found: dict[str, Evidence]) -> PageSpec:
+_INTRO = {
+    OWN: (
+        "<h2>How to code: stage 1 of 2, your own answer</h2>"
+        "<p>Press <em>Start this run</em> on a run, read the facts, and answer on your own: "
+        "category, confidence, the gap report where the run has one, and one line of "
+        "reason. <em>Save my answer</em> locks these for good. Nothing is selected for you. "
+        "This page shows no proposal of an agent. Fill in your name above, answer every "
+        "run, then download the file and hand it to whoever operates the commands. For a "
+        "run that has a proposal, a second page follows after your file is taken in: it "
+        "shows your answer next to the proposal and asks for a final answer.</p>"
+    ),
+    FINAL: (
+        "<h2>How to code: stage 2 of 2, the final answer</h2>"
+        "<p>An agent proposed a coding for each run on this page. A run shows its facts, "
+        "your own answer from the first page, the proposal with the quotes that babregen "
+        "compared with their files, and the check of a second agent where there is one. "
+        "Answer again: the final category and confidence, and a reason, which is required "
+        "if the final category differs from your own. <em>Save final answer</em> locks "
+        "these for good. Nothing is selected for you. A run without a proposal was "
+        "finished after the first stage and is not on this page. Fill in your name above, "
+        "answer every run, then download the file.</p>"
+    ),
+}
+_FROM_ITEM = ("name", "run_sha256", "proposal_sha256")
+_NOT_ASKED = {OWN: ("proposal_sha256",), FINAL: ("gap_report",)}
+
+
+def _spec(
+    ctx: _Coding,
+    stage: str,
+    items: list[Item],
+    questions: tuple[Question, ...],
+    previous_sha256: str,
+) -> PageSpec:
+    """The page of one stage: the items, the questions, and the export table of its file."""
+    table = next(t for t in formats.FIELDS["coding-answers"] if t.type == "table")
+    keys = [f.key for f in table.items if f.key not in _NOT_ASKED[stage]]
+    number = vocab.CODING_STAGES.index(stage) + 1
+    what = "own answers" if stage == OWN else "final answers"
+    count = len(items)
+    return PageSpec(
+        title=(
+            f"Coding of {count} rejected {'run' if count == 1 else 'runs'}, stage "
+            f"{number} of {len(vocab.CODING_STAGES)}: {what}"
+        ),
+        intro_html=_INTRO[stage] + _vocabulary_intro(),
+        items=tuple(items),
+        questions=questions,
+        start_key="started_at",
+        save_key="saved_at",
+        start_label="Start this run",
+        save_label="Save my answer" if stage == OWN else "Save final answer",
+        meta=(MetaField("coder", "Your name"),),
+        kind="coding-answers",
+        file_prefix=f"coding-{stage}",
+        top=(
+            Column("format", "const", value=formats.FORMAT),
+            Column("stage", "const", value=stage),
+            Column("coder", "meta"),
+            Column("page_sha256", "meta"),
+            Column("previous_sha256", "const", value=previous_sha256),
+            Column("exported_at", "meta"),
+        ),
+        columns=tuple(
+            Column(key, "item" if key in _FROM_ITEM else "state") for key in keys
+        ),
+    )
+
+
+_NOTE = Question("note", "Note (optional)", kind="text", required=False)
+
+
+def _own_spec(ctx: _Coding, reader: _Reader) -> PageSpec:
+    """The first page, from the run directories only: no proposal is read or shown."""
     items = []
     count = len(ctx.entries)
     for number, entry in enumerate(ctx.entries, 1):
-        evidence = found.get(entry.name, Evidence())
         summary, facts = _facts(entry, reader)
         items.append(
             Item(
@@ -835,81 +957,125 @@ def _spec(ctx: _Coding, reader: _Reader, found: dict[str, Evidence]) -> PageSpec
                 f"Run {number} of {count}: {entry.name}",
                 summary_html=summary,
                 facts_html=facts,
-                after_html=_after(evidence) if evidence.proposal else None,
-                skip=() if entry.run.has_report else ("own_gap_report",),
+                skip=() if entry.run.has_report else ("gap_report",),
+                consts={"name": entry.name, "run_sha256": entry.run.run_sha256},
+            )
+        )
+    questions = (
+        Question("category", "1. Category of the run", choices=vocab.CATEGORIES),
+        Question("confidence", "2. Your confidence", choices=vocab.CONFIDENCE),
+        Question(
+            "gap_report",
+            "3. Does the gap report (report.md) name the dominant cause?",
+            choices=vocab.GAP_ANSWERS,
+        ),
+        Question("reason", "4. Reason, one line", kind="line"),
+        _NOTE,
+    )
+    return _spec(ctx, OWN, items, questions, "")
+
+
+@dataclass(frozen=True)
+class _Final:
+    """What the second page and its answers are built from: the checked proposals and the
+    own answers that were taken in."""
+
+    found: dict[str, Evidence]
+    own: dict[str, dict[str, object]]
+    coder: str
+    exported: int
+    previous_sha256: str
+
+    def entries(self, ctx: _Coding) -> tuple[_Entry, ...]:
+        """The runs on the second page: those that have a proposal."""
+        return tuple(e for e in ctx.entries if e.name in self.found)
+
+
+def _final_spec(ctx: _Coding, reader: _Reader, final: _Final) -> PageSpec:
+    """The second page: for each run with a proposal, the facts, the own answer, the
+    checked proposal and the check of a second agent."""
+    items = []
+    shown = final.entries(ctx)
+    for number, entry in enumerate(shown, 1):
+        evidence, own = final.found[entry.name], final.own[entry.name]
+        summary, facts = _facts(entry, reader)
+        items.append(
+            Item(
+                f"run-{number}",
+                f"Run {number} of {len(shown)}: {entry.name}",
+                summary_html=summary,
+                facts_html=facts + _own_html(own) + _proposal_html(evidence),
                 consts={
                     "name": entry.name,
                     "run_sha256": entry.run.run_sha256,
                     "proposal_sha256": evidence.proposal_sha256,
+                    "own_category": str(own["category"]),
                 },
             )
         )
-    state = "state"
-    keys = [
-        f.key
-        for f in next(
-            t for t in formats.FIELDS["coding-answers"] if t.type == "table"
-        ).items
-    ]
-    source = {"name": "item", "run_sha256": "item", "proposal_sha256": "item"}
-    return PageSpec(
-        title=f"Coding of {count} rejected {'run' if count == 1 else 'runs'}",
-        intro_html=_intro(),
-        items=tuple(items),
-        first=(
-            Question(
-                "own_category", "1. Category of the run", choices=vocab.CATEGORIES
-            ),
-            Question("own_confidence", "2. Your confidence", choices=vocab.CONFIDENCE),
-            Question(
-                "own_gap_report",
-                "3. Does the gap report (report.md) name the dominant cause?",
-                choices=vocab.GAP_ANSWERS,
-            ),
-            Question("own_reason", "4. Reason, one line", kind="line"),
-            Question("note", "Note (optional)", kind="text", required=False),
+    questions = (
+        Question("category", "1. Final category", choices=vocab.CATEGORIES),
+        Question("confidence", "2. Final confidence", choices=vocab.CONFIDENCE),
+        Question(
+            "reason",
+            "3. Reason, one line (required if the final category differs from your own)",
+            kind="line",
+            required=False,
+            differs=("category", "own_category"),
         ),
-        start_key="started_at",
-        first_key="own_saved_at",
-        start_label="Start this run",
-        first_label="Save my answer",
-        second=(
-            Question("final_category", "5. Final category", choices=vocab.CATEGORIES),
-            Question(
-                "final_confidence", "6. Final confidence", choices=vocab.CONFIDENCE
-            ),
-            Question(
-                "final_reason",
-                "7. Reason (required if the final category differs from your own)",
-                kind="line",
-                required=False,
-                differs=("final_category", "own_category"),
-            ),
+        _NOTE,
+    )
+    return _spec(ctx, FINAL, items, questions, final.previous_sha256)
+
+
+def _own_answers(ctx: _Coding) -> tuple[dict[str, dict[str, object]], list[Problem]]:
+    """The rows of ``answers-own.toml`` by run, if the file is whole; else the problems."""
+    rel = ctx.rel_of(_answers_file(OWN))
+    problems: list[Problem] = []
+    data = _load(ctx.path / _answers_file(OWN), rel, "coding-answers", problems)
+    if data is None:
+        return {}, problems
+    rows: list[dict[str, object]] = list(data["run"])  # type: ignore[call-overload]
+    if data["stage"] != OWN:
+        problems.append(Problem(rel, 1, f"stage is {data['stage']}, not {OWN}"))
+    if [str(r["name"]) for r in rows] != [e.name for e in ctx.entries]:
+        problems.append(
+            Problem(rel, 1, "the file does not hold the runs of the coding")
+        )
+    return ({str(r["name"]): r for r in rows} if not problems else {}), problems
+
+
+def _final_inputs(
+    ctx: _Coding, found: dict[str, Evidence]
+) -> tuple[_Final | None, list[Problem]]:
+    """The own answers that were taken in, with the checked proposals: the second stage."""
+    own, problems = _own_answers(ctx)
+    if problems:
+        return None, problems
+    path = ctx.path / _answers_file(OWN)
+    data = formats.load(path, "coding-answers")
+    return (
+        _Final(
+            found,
+            own,
+            str(data["coder"]),
+            int(_moment(data["exported_at"]).timestamp()),
+            sha256(path),
         ),
-        second_key="final_saved_at",
-        second_label="Save final",
-        revisions_key="revisions",
-        meta=(MetaField("coder", "Your name"),),
-        kind="coding-answers",
-        file_prefix="coding",
-        top=(
-            Column("format", "const", value=formats.FORMAT),
-            Column("page_sha256", "meta"),
-            Column("coder", "meta"),
-            Column("exported_at", "meta"),
-        ),
-        columns=tuple(Column(key, source.get(key, state)) for key in keys),
+        [],
     )
 
 
-def _build(
-    ctx: _Coding, only: str | None = None
-) -> tuple[PageSpec | None, list[Problem], dict[str, Evidence]]:
-    reader = _Reader(ctx.root)
-    found, problems = _evidence(ctx, reader, only)
-    if problems or only is not None:
-        return None, problems, found
-    return _spec(ctx, reader, found), problems, found
+def _second_stage(ctx: _Coding, reader: _Reader) -> tuple[_Final | None, list[Problem]]:
+    """Check the proposals and read the own answers: what `page` and `intake` build the
+    second stage from. It is called only once the own answers are taken in, because it is
+    the one place that reads ``proposals/``, apart from `check`. A coding in which no run
+    has a proposal gives a `_Final` with no runs: there is no second stage.
+    """
+    found, problems = _evidence(ctx, reader, None)
+    if problems:
+        return None, problems
+    return _final_inputs(ctx, found)
 
 
 # --- the answers -----------------------------------------------------------------
@@ -922,14 +1088,22 @@ def _moment(value: object) -> datetime:
     return moment
 
 
-def _answer_problems(
-    ctx: _Coding,
-    path: Path,
-    rel: str,
-    found: dict[str, Evidence],
-    digest: str | None,
-) -> list[Problem]:
-    """Validate an answers file (a downloaded file or ``answers.toml``) against the inputs."""
+@dataclass
+class _Want:
+    """What an answers file of one stage must hold."""
+
+    stage: str
+    entries: tuple[_Entry, ...]
+    page_sha256: str | None
+    previous_sha256: str
+    found: dict[str, Evidence] = field(default_factory=dict)
+    own: dict[str, dict[str, object]] = field(default_factory=dict)
+    coder: str | None = None
+    floor: int | None = None
+
+
+def _answer_problems(ctx: _Coding, path: Path, rel: str, want: _Want) -> list[Problem]:
+    """Validate an answers file (a downloaded file or an archived one) against the inputs."""
     problems: list[Problem] = []
     data = _load(path, rel, "coding-answers", problems)
     if data is None:
@@ -939,81 +1113,85 @@ def _answer_problems(
     def bad(line: int, message: str) -> None:
         problems.append(Problem(rel, line, message))
 
-    if digest is not None and data["page_sha256"] != digest:
+    if data["stage"] != want.stage:
+        bad(lines.key("stage"), f"stage is {data['stage']}, not {want.stage}")
+    if want.page_sha256 is not None and data["page_sha256"] != want.page_sha256:
         bad(
             lines.key("page_sha256"),
             "page_sha256 is not that of the page rebuilt from the inputs; the page, a "
             "proposal or a run changed, or the file is from another page",
         )
+    if data["previous_sha256"] != want.previous_sha256:
+        bad(
+            lines.key("previous_sha256"),
+            (
+                "previous_sha256 is not the hash of the own answers file"
+                if want.previous_sha256
+                else "previous_sha256 must be empty: the own answers come first"
+            ),
+        )
+    if want.coder is not None and data["coder"] != want.coder:
+        bad(
+            lines.key("coder"),
+            f"coder {data['coder']!r} differs from the own answers",
+        )
     rows: list[dict[str, object]] = list(data["run"])  # type: ignore[call-overload]
     names = [str(row["name"]) for row in rows]
-    expected = [entry.name for entry in ctx.entries]
+    expected = [entry.name for entry in want.entries]
     if names != expected:
         bad(
             lines.table("run"),
             f"the file holds the runs {names}, the page has {expected}",
         )
         return problems
-    now = datetime.now(UTC)
     exported = _moment(data["exported_at"])
-    if exported > now + SKEW:
+    if exported > datetime.now(UTC) + SKEW:
         bad(lines.key("exported_at"), "exported_at is not a time in the past")
-    for entry, row in zip(ctx.entries, rows, strict=True):
-        at, name = lines.table("run", entry.index), entry.name
-        evidence = found.get(name, Evidence())
+    for index, (entry, row) in enumerate(zip(want.entries, rows, strict=True)):
+        at, name = lines.table("run", index), entry.name
 
         def wrong(key: str, message: str, at: int = at, name: str = name) -> None:
             bad(lines.key(key, at), f"{name}: {message}")
 
         if row["run_sha256"] != entry.run.run_sha256:
             wrong("run_sha256", "run_sha256 is not the hash of run.toml")
-        if row["proposal_sha256"] != evidence.proposal_sha256:
-            wrong(
-                "proposal_sha256",
-                "proposal_sha256 is not the hash of the proposal file",
-            )
-        started, saved = _moment(row["started_at"]), _moment(row["own_saved_at"])
+        started, saved = _moment(row["started_at"]), _moment(row["saved_at"])
         if started > saved:
-            wrong("own_saved_at", "own_saved_at is before started_at")
-        if bool(row["own_gap_report"]) != entry.run.has_report:
+            wrong("saved_at", "saved_at is before started_at")
+        if saved > exported:
+            wrong("saved_at", "a run was saved after exported_at")
+        if want.floor is not None and started.timestamp() < want.floor - SKEW.seconds:
             wrong(
-                "own_gap_report",
-                "own_gap_report is asked exactly when the run has a report.md",
+                "started_at",
+                "started_at is before the own answers were taken in and committed",
             )
-        final_keys = (
-            "final_saved_at",
-            "final_category",
-            "final_confidence",
-            "final_reason",
-        )
-        if evidence.proposal is None:
-            if any(row[key] for key in final_keys) or row["revisions"] != 0:
+        if want.stage == OWN:
+            if "proposal_sha256" in row:
                 wrong(
-                    "final_saved_at",
-                    "the run has no proposal, so it has no final answer",
+                    "proposal_sha256",
+                    "proposal_sha256 belongs to stage final: the first page knows no "
+                    "proposal",
                 )
-            last: datetime | None = saved
+            if bool(row.get("gap_report")) != entry.run.has_report:
+                wrong(
+                    "gap_report",
+                    "gap_report is asked exactly when the run has a report.md",
+                )
+            if _blank(row["reason"]):
+                wrong("reason", "reason is required: one line")
         else:
-            for key in final_keys[:3]:
-                if not row[key]:
-                    wrong(key, f"{key} is missing; the run has a proposal")
-            last = formats.parse_time(str(row["final_saved_at"]))
-            if last is None or last < saved:
+            if row.get("proposal_sha256") != want.found[name].proposal_sha256:
                 wrong(
-                    "final_saved_at",
-                    "final_saved_at must be a time not before own_saved_at",
+                    "proposal_sha256",
+                    "proposal_sha256 is not the hash of the proposal file",
                 )
-            if row["final_category"] != row["own_category"] and _blank(
-                row["final_reason"]
-            ):
+            if "gap_report" in row:
+                wrong("gap_report", "gap_report belongs to stage own")
+            if row["category"] != want.own[name]["category"] and _blank(row["reason"]):
                 wrong(
-                    "final_reason",
-                    "final_reason is required: the final category differs from the own one",
+                    "reason",
+                    "reason is required: the final category differs from the own one",
                 )
-        if last is not None and last > exported:
-            wrong("final_saved_at", "a run was saved after exported_at")
-        if row["revisions"] < 0:  # type: ignore[operator]
-            wrong("revisions", "revisions is negative")
     return problems
 
 
@@ -1022,16 +1200,19 @@ def _seconds(start: str, end: str) -> str:
     return "-" if a is None or b is None else str(int((b - a).total_seconds()))
 
 
-def summary_table(data: dict[str, object], found: dict[str, Evidence]) -> str:
-    """The table printed after an intake: answers and the values derived from them.
+def summary_table(
+    own: dict[str, object], final: dict[str, object], found: dict[str, Evidence]
+) -> str:
+    """The table printed after the last intake: both answers and the values derived from them.
 
     The derived values are computed here and stored nowhere: ``revised`` (the final
     category differs from the own one), ``followed`` (the final category is that of the
-    proposal), ``own matched`` (the own category is that of the proposal) and the seconds
-    of the two steps.
+    proposal), ``matched`` (the own category is that of the proposal) and the seconds
+    of the two steps. A run without a proposal has no final answer and shows ``-``.
 
     Args:
-        data: The parsed answers file.
+        own: The parsed file of the own answers.
+        final: The parsed file of the final answers.
         found: The checked proposals by run name.
 
     Returns:
@@ -1041,7 +1222,7 @@ def summary_table(data: dict[str, object], found: dict[str, Evidence]) -> str:
         ```{python}
         from babregen.review.coding import summary_table
 
-        print(summary_table({"run": []}, {}))
+        print(summary_table({"run": []}, {"run": []}, {}))
         ```
     """
     header = (
@@ -1055,28 +1236,29 @@ def summary_table(data: dict[str, object], found: dict[str, Evidence]) -> str:
         "s own",
         "s final",
     )
+    later = {row["name"]: row for row in final["run"]}  # type: ignore[attr-defined]
     rows = [header]
-    for row in data["run"]:  # type: ignore[attr-defined]
+    for row in own["run"]:  # type: ignore[attr-defined]
         proposal = found.get(row["name"], Evidence()).proposal
-        has = proposal is not None and bool(row["final_category"])
+        last = later.get(row["name"])
         theirs = str(proposal["category"]) if proposal else "-"
+
+        def judged(yes: bool, last: object = last) -> str:
+            return "-" if last is None else ("yes" if yes else "no")
+
         rows.append(
             (
                 str(row["name"]),
-                str(row["own_category"]),
-                str(row["final_category"]) if has else "-",
+                str(row["category"]),
+                str(last["category"]) if last else "-",
                 theirs,
+                judged(bool(last) and last["category"] != row["category"]),  # type: ignore[index]
+                judged(bool(last) and last["category"] == theirs),  # type: ignore[index]
+                ("yes" if row["category"] == theirs else "no") if proposal else "-",
+                _seconds(str(row["started_at"]), str(row["saved_at"])),
                 (
-                    ("yes" if row["final_category"] != row["own_category"] else "no")
-                    if has
-                    else "-"
-                ),
-                ("yes" if row["final_category"] == theirs else "no") if has else "-",
-                ("yes" if row["own_category"] == theirs else "no") if proposal else "-",
-                _seconds(str(row["started_at"]), str(row["own_saved_at"])),
-                (
-                    _seconds(str(row["own_saved_at"]), str(row["final_saved_at"]))
-                    if has
+                    _seconds(str(last["started_at"]), str(last["saved_at"]))
+                    if last
                     else "-"
                 ),
             )
@@ -1091,6 +1273,101 @@ def summary_table(data: dict[str, object], found: dict[str, Evidence]) -> str:
 # --- the commands ----------------------------------------------------------------
 
 
+def _next_stage(ctx: _Coding) -> str | None:
+    """The first stage whose answers are not taken in; ``None`` if both are."""
+    for stage in vocab.CODING_STAGES:
+        if not (ctx.path / _answers_file(stage)).exists():
+            return stage
+    return None
+
+
+def _page_problems(ctx: _Coding, stage: str, spec: PageSpec) -> list[Problem]:
+    """The page file of a stage, if it is there, must be the rebuild."""
+    target = ctx.path / _page_file(stage)
+    if target.is_file() and target.read_text(encoding="utf-8") != build_page(
+        spec, ctx.root
+    ):
+        return [
+            Problem(
+                ctx.rel_of(_page_file(stage)), 1, "is not the page that the files give"
+            )
+        ]
+    return []
+
+
+def _commit_problems(ctx: _Coding, notes: list[str] | None) -> list[Problem]:
+    """The answers files must be committed in order, one commit each, and unchanged.
+
+    The own answers are committed before, and not together with, the final answers. The
+    newest file may wait for its commit: that is a note, never a problem.
+    """
+    out: list[Problem] = []
+    names = [
+        _answers_file(st)
+        for st in vocab.CODING_STAGES
+        if (ctx.path / _answers_file(st)).is_file()
+    ]
+    commits: dict[str, str] = {}
+    for index, name in enumerate(names):
+        rel = ctx.rel_of(name)
+        try:
+            where = _git.state(ctx.root, rel)
+            commits[name] = _git.added_in(ctx.root, rel) if where == "clean" else ""
+        except ConfigurationError as exc:
+            out.append(Problem(rel, 1, str(exc)))
+            continue
+        if where == "modified":
+            out.append(Problem(rel, 1, "changed since its commit"))
+        elif where == "untracked" and index == len(names) - 1:
+            if notes is not None:
+                notes.append(f"{rel}: not yet committed")
+        elif where == "untracked":
+            out.append(Problem(rel, 1, f"not committed, but {names[index + 1]} exists"))
+        elif not commits[name]:
+            out.append(
+                Problem(
+                    rel,
+                    1,
+                    "no commit that added it was found, so its place in the order of "
+                    "the commits cannot be checked",
+                )
+            )
+    if len(names) == 2 and commits.get(names[0]) and commits.get(names[1]):
+        first, second = commits[names[0]], commits[names[1]]
+        rel = ctx.rel_of(names[1])
+        try:
+            if first == second:
+                out.append(
+                    Problem(
+                        rel,
+                        1,
+                        f"committed together with {names[0]}; it must come in a later commit",
+                    )
+                )
+            elif not _git.is_ancestor(ctx.root, first, second):
+                out.append(
+                    Problem(
+                        rel,
+                        1,
+                        f"its commit does not descend from the commit of {names[0]}",
+                    )
+                )
+        except ConfigurationError as exc:
+            out.append(Problem(rel, 1, str(exc)))
+    return out
+
+
+def _floor(ctx: _Coding, final: _Final) -> int:
+    """The earliest time the second page may have been started: the own answers were
+    exported, and, if they are committed, committed."""
+    rel = ctx.rel_of(_answers_file(OWN))
+    if _git.is_committed_clean(ctx.root, rel):
+        return max(
+            final.exported, _git.commit_time(ctx.root, _git.added_in(ctx.root, rel))
+        )
+    return final.exported
+
+
 def check(
     root: Path,
     directory: Path | str,
@@ -1098,17 +1375,26 @@ def check(
     *,
     notes: list[str] | None = None,
 ) -> list[Problem]:
-    """Check the proposals, the checks of second agents and, if present, ``answers.toml``.
+    """Verify what exists of a coding: the proposals, both pages and both answers files.
+
+    Before the own answers are taken in, ``check DIR`` verifies the manifest, the runs and
+    the first page and answers, and reads no proposal: it needs none and must not show one
+    to the rater. With the own answers in, it also checks every proposal and second check,
+    the second page and the final answers against a rebuild, the chain of the hashes, that
+    the own answers were committed before and not together with the final answers, that
+    committed answers files are unchanged, and the order of the times. ``check DIR RUN``
+    checks the proposal of that run only (what the agent that writes it runs).
 
     Args:
         root: The project root.
         directory: The review directory.
-        run: Only this run's proposal; ``answers.toml`` is then not checked.
+        run: Only this run's proposal; the pages and answers are then not checked.
         notes: A list that `check` appends to: what it could not verify here. If the
             running babregen is not the one that started the session, ``page_sha256`` of
-            ``answers.toml`` is not compared with a rebuild of the page (a page is
+            the answers and the page files are not compared with a rebuild (a page is
             verifiable with the version that built it), and a note names that version;
-            everything that does not depend on the rendering is still checked.
+            everything that does not depend on the rendering is still checked. An
+            answers file that waits for its commit is a note too.
 
     Returns:
         list[Problem]: What fails; empty if everything holds.
@@ -1144,38 +1430,143 @@ def check(
     if run is not None and run not in {e.name for e in ctx.entries}:
         names = ", ".join(e.name for e in ctx.entries)
         raise ConfigurationError(f"{ctx.rel}: no run named {run}; the runs are {names}")
-    answers = ctx.path / ANSWERS
-    if _engine.other_version(ctx.version):
-        # the page is not rebuilt: its hash is the one of the version that built it
-        found, problems = _evidence(ctx, _Reader(ctx.root), run)
-        if not problems and run is None and answers.is_file():
-            problems += _answer_problems(ctx, answers, ctx.rel_of(ANSWERS), found, None)
-            if notes is not None:
-                notes.append(_engine.other_version(ctx.version))
+    reader = _Reader(ctx.root)
+    problems = _run_problems(ctx, run)
+    if run is not None:
+        return problems + _evidence(ctx, reader, run)[1]
+    other = _engine.other_version(ctx.version)
+    own_in = (ctx.path / _answers_file(OWN)).is_file()
+    for stage in vocab.CODING_STAGES[1:]:
+        for name in (_answers_file(stage), _page_file(stage)):
+            if not own_in and (ctx.path / name).exists():
+                problems.append(
+                    Problem(
+                        ctx.rel_of(name),
+                        1,
+                        "exists, but the own answers are not taken in",
+                    )
+                )
+    touched = any(
+        (ctx.path / name).is_file()
+        for st in vocab.CODING_STAGES
+        for name in (_answers_file(st), _page_file(st))
+    )
+    sound = not problems
+    own_digest = None
+    if sound and not other:
+        own_spec = _own_spec(ctx, reader)
+        own_digest = page_sha256(own_spec)
+        problems += _page_problems(ctx, OWN, own_spec)
+    if own_in:
+        own_problems = _answer_problems(
+            ctx,
+            ctx.path / _answers_file(OWN),
+            ctx.rel_of(_answers_file(OWN)),
+            _Want(OWN, ctx.entries, own_digest, ""),
+        )
+        found, more = _evidence(ctx, reader, None)
+        problems += own_problems + more
+        if sound and not more:
+            problems += [
+                p
+                for p in _final_problems(ctx, reader, found, not other)
+                if p not in problems
+            ]
+    problems += _commit_problems(ctx, notes)
+    if other and touched and notes is not None:
+        notes.append(other)
+    return problems
+
+
+def _final_problems(
+    ctx: _Coding, reader: _Reader, found: dict[str, Evidence], compare_pages: bool
+) -> list[Problem]:
+    """The second page and the final answers, once the proposals pass and the own answers hold."""
+    final, problems = _final_inputs(ctx, found)
+    if final is None:
         return problems
-    spec, problems, found = _build(ctx, run)
-    if spec is not None and answers.is_file():
+    if not found:
+        return [
+            Problem(ctx.rel_of(name), 1, "exists, but no run has a proposal")
+            for name in (_page_file(FINAL), _answers_file(FINAL))
+            if (ctx.path / name).exists()
+        ]
+    digest = None
+    if compare_pages:
+        spec = _final_spec(ctx, reader, final)
+        digest = page_sha256(spec)
+        problems += _page_problems(ctx, FINAL, spec)
+    answers = ctx.path / _answers_file(FINAL)
+    if answers.is_file():
         problems += _answer_problems(
-            ctx, answers, ctx.rel_of(ANSWERS), found, page_sha256(spec)
+            ctx,
+            answers,
+            ctx.rel_of(_answers_file(FINAL)),
+            _final_want(ctx, final, digest),
         )
     return problems
 
 
-def page(root: Path, directory: Path | str) -> tuple[Path | None, list[Problem]]:
-    """Write ``coding.html`` if every proposal passes `check`.
+def _final_want(ctx: _Coding, final: _Final, digest: str | None) -> _Want:
+    """What the final answers must hold: the runs with a proposal and the chain."""
+    return _Want(
+        FINAL,
+        final.entries(ctx),
+        digest,
+        final.previous_sha256,
+        final.found,
+        final.own,
+        final.coder,
+        _floor(ctx, final),
+    )
+
+
+@dataclass(frozen=True)
+class Paged:
+    """What `page` wrote.
+
+    Attributes:
+        stage (str): ``own`` or ``final``.
+        path (Path): The page.
+        size (int): Its size in bytes.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.review.coding import Paged
+
+        print(Paged("own", Path("coding-own.html"), 1).stage)
+        ```
+    """
+
+    stage: str
+    path: Path
+    size: int
+
+
+def page(root: Path, directory: Path | str) -> tuple[Paged | None, list[Problem]]:
+    """Write the page of the next stage: ``coding-own.html`` or ``coding-final.html``.
+
+    The first page is built from the run directories only: facts and evidence, the form,
+    no proposal; nothing below ``proposals/`` is read, so proposals may be written after
+    the own answers. The second page is built only after ``answers-own.toml`` is taken in
+    and committed, and only if every proposal passes `check`. It holds the runs that have
+    a proposal. A page that exists must be the page that the files give.
 
     Args:
         root: The project root.
         directory: The review directory.
 
     Returns:
-        tuple[Path | None, list[Problem]]: The page file and no problems, or ``None``
-            and the problems. A run without a proposal is allowed; its section has no
-            second step.
+        tuple[Paged | None, list[Problem]]: The page and no problems, or ``None`` and
+            the problems (a run changed, a proposal fails).
 
     Raises:
-        ConfigurationError: If the page would load an external resource or contain the
-            absolute path of the project (for example from a run file).
+        ConfigurationError: If the own answers are not committed, no run has a proposal
+            (there is no second stage), both stages are taken in, a page file exists
+            and is not the page that the files give, or the page would load an external
+            resource or contain the absolute path of the project.
 
     Examples:
         ```{python}
@@ -1197,41 +1588,96 @@ def page(root: Path, directory: Path | str) -> tuple[Path | None, list[Problem]]
             (run / "run.toml").write_text(record)
             where = root / "regen" / "runs" / "coding"
             start(root, where, [run])
-            file, problems = page(root, where)
-            print(file.name, problems)
+            done, problems = page(root, where)
+            print(done.path.name, problems)
         ```
     """
     ctx = _open(root, directory)
     _engine.require_version(ctx.version, ctx.rel_of(MANIFEST))
-    spec, problems, _ = _build(ctx)
-    if spec is None:
+    stage = _next_stage(ctx)
+    if stage is None:
+        raise ConfigurationError(f"{ctx.rel}: both stages are taken in")
+    problems = _run_problems(ctx, None)
+    if problems:
         return None, problems
-    target = ctx.path / PAGE
-    target.write_text(build_page(spec, ctx.root), encoding="utf-8")
-    return target, []
+    reader = _Reader(ctx.root)
+    if stage == OWN:
+        spec = _own_spec(ctx, reader)
+    else:
+        _engine.require_committed(ctx.root, ctx.rel_of(_answers_file(OWN)))
+        final, problems = _second_stage(ctx, reader)
+        if final is None:
+            return None, problems
+        if not final.found:
+            raise ConfigurationError(
+                f"{ctx.rel}: no run has a proposal, so there is no second stage; a run "
+                "without a proposal is finished after the first stage"
+            )
+        spec = _final_spec(ctx, reader, final)
+    text = build_page(spec, ctx.root)
+    target = ctx.path / _page_file(stage)
+    if not target.exists():
+        target.write_text(text, encoding="utf-8")
+    elif target.read_text(encoding="utf-8") != text:
+        raise ConfigurationError(
+            f"{ctx.rel_of(_page_file(stage))}: exists and is not the page that the files give"
+        )
+    return Paged(stage, target, len(text.encode("utf-8"))), []
+
+
+@dataclass(frozen=True)
+class Taken:
+    """What `intake` took in.
+
+    Attributes:
+        stage (str): ``own`` or ``final``.
+        path (Path): The answers file that was written.
+        runs (int): The number of runs in it.
+        summary (str): After the final stage the table of both answers, else the empty
+            string.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+
+        from babregen.review.coding import Taken
+
+        print(Taken("own", Path("answers-own.toml"), 1, "").runs)
+        ```
+    """
+
+    stage: str
+    path: Path
+    runs: int
+    summary: str
 
 
 def intake(
     root: Path, directory: Path | str, file: Path | str
-) -> tuple[list[Problem], str]:
-    """Take the downloaded answers in as ``answers.toml``, byte for byte.
+) -> tuple[list[Problem], Taken | None]:
+    """Take the downloaded answers of the next stage in, byte for byte.
 
-    The file is checked first: its format, the vocabularies, the order of the times, the
-    reason of a changed final answer, and that its ``page_sha256`` equals a rebuild of the
-    page from the inputs.
+    The file is checked first: its stage is the next one, its format and vocabularies,
+    its ``page_sha256`` equals a rebuild of the page from the inputs, the order of the
+    times, the required reasons and, for the final answers, its ``previous_sha256`` is
+    the hash of ``answers-own.toml``, which must be committed and unchanged. The own
+    answers are taken in without reading any proposal. The file is then copied to
+    ``answers-own.toml`` or ``answers-final.toml``.
 
     Args:
         root: The project root.
         directory: The review directory.
-        file: The downloaded ``coding-<hash8>.toml``.
+        file: The downloaded ``coding-<stage>-<hash8>.toml``.
 
     Returns:
-        tuple[list[Problem], str]: The problems and an empty text, or no problems and the
-            summary table.
+        tuple[list[Problem], Taken | None]: The problems and ``None``, or no problems and
+            what was taken in. After the final stage ``Taken.summary`` is the table of
+            both answers with the derived values.
 
     Raises:
-        ConfigurationError: If ``answers.toml`` exists (a second intake is refused) or
-            ``file`` cannot be read.
+        ConfigurationError: If the file of that stage exists already (a stage is taken in
+            once), the stage is out of order, the own answers are not committed, no run
+            has a proposal, or ``file`` cannot be read.
 
     Examples:
         ```{python}
@@ -1242,20 +1688,48 @@ def intake(
     """
     ctx = _open(root, directory)
     _engine.require_version(ctx.version, ctx.rel_of(MANIFEST))
-    target = ctx.path / ANSWERS
-    if target.exists():
-        raise ConfigurationError(
-            f"{ctx.rel_of(ANSWERS)}: exists; an intake is taken once"
-        )
     source = Path(file)
     if not source.is_file():
         raise ConfigurationError(f"{file}: cannot read the file")
-    spec, problems, found = _build(ctx)
-    if spec is None:
-        return problems, ""
-    problems = _answer_problems(ctx, source, str(file), found, page_sha256(spec))
+    problems: list[Problem] = []
+    data = _load(source, str(file), "coding-answers", problems)
+    if data is None:
+        return problems, None
+    stage = str(data["stage"])
+    target = ctx.path / _answers_file(stage)
+    if target.exists():
+        raise ConfigurationError(
+            f"{ctx.rel_of(_answers_file(stage))}: exists; a stage is taken in once"
+        )
+    expected = _next_stage(ctx)
+    if stage != expected:
+        raise ConfigurationError(
+            f"{file}: stage {stage} is out of order; {expected} is next"
+        )
+    problems = _run_problems(ctx, None)
     if problems:
-        return problems, ""
+        return problems, None
+    reader = _Reader(ctx.root)
+    final: _Final | None = None
+    if stage == OWN:
+        want = _Want(OWN, ctx.entries, page_sha256(_own_spec(ctx, reader)), "")
+    else:
+        _engine.require_committed(ctx.root, ctx.rel_of(_answers_file(OWN)))
+        final, problems = _second_stage(ctx, reader)
+        if final is None:
+            return problems, None
+        if not final.found:
+            raise ConfigurationError(
+                f"{ctx.rel}: no run has a proposal, so there is no second stage"
+            )
+        want = _final_want(ctx, final, page_sha256(_final_spec(ctx, reader, final)))
+    problems = _answer_problems(ctx, source, str(file), want)
+    if problems:
+        return problems, None
     raw = source.read_bytes()
     target.write_bytes(raw)
-    return [], summary_table(tomllib.loads(raw.decode("utf-8")), found)
+    summary = ""
+    if final is not None:
+        own = tomllib.loads((ctx.path / _answers_file(OWN)).read_text(encoding="utf-8"))
+        summary = summary_table(own, tomllib.loads(raw.decode("utf-8")), final.found)
+    return [], Taken(stage, target, len(data["run"]), summary)  # type: ignore[arg-type]

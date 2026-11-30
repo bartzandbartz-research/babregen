@@ -17,8 +17,11 @@ import sys
 import pytest
 from coding_project import (
     RUN_NAME,
-    answers,
+    download,
+    final_answers,
     make_project,
+    own_answers,
+    page_hash,
     valid_proposal,
     write_proposal,
 )
@@ -27,7 +30,7 @@ from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.commands import coding as command
 from babregen.judge import sha256
-from babregen.review import _engine, dump
+from babregen.review import _engine
 from babregen.spec import load_spec
 
 pytestmark = pytest.mark.regen
@@ -101,15 +104,16 @@ def test_check_prints_ok_or_the_problems_with_exit_0_or_1(project, capsys):
     data = valid_proposal(project)
     data["group"][0]["quote"][1]["text"] = "not in the file at all"
     write_proposal(project, data)
-    code, out, err = run(project, capsys, "check", str(project.coding))
+    # before the own answers are in, the check of the directory reads no proposal
+    assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
+    # the check of a named run is what the agent that writes the proposal runs
+    code, out, err = run(project, capsys, "check", str(project.coding), RUN_NAME)
     assert code == 1 and err == ""
     (line,) = out.splitlines()
     assert re.fullmatch(
         rf"regen/runs/study/coding/proposals/{RUN_NAME}\.toml:\d+: group 1, quote 2: .*",
         line,
     )
-    # one run only
-    assert run(project, capsys, "check", str(project.coding), RUN_NAME)[0] == 1
     code, _, err = run(project, capsys, "check", str(project.coding), "nope")
     assert code == 2 and "no run named nope" in err
 
@@ -119,53 +123,91 @@ def test_check_exits_2_when_nothing_was_started(project, capsys):
     assert (code, out) == (2, "") and "no coding.toml" in err
 
 
-def test_page_writes_the_page_exits_1_for_a_failing_proposal_and_never_overwrites_with_it(
-    project, capsys
+def test_page_writes_the_first_page_and_needs_no_proposal(project, capsys):
+    started(project, capsys)
+    code, out, _ = run(project, capsys, "page", str(project.coding))
+    assert code == 0
+    (line,) = out.splitlines()
+    page = project.coding / "coding-own.html"
+    assert line == (
+        "wrote regen/runs/study/coding/coding-own.html (stage own, "
+        f"{len(page.read_bytes())} bytes)"
+    )
+    # a proposal that fails changes nothing about the first page
+    data = valid_proposal(project)
+    data["group"][0]["quote"][1]["text"] = "not in the file at all"
+    write_proposal(project, data)
+    assert run(project, capsys, "page", str(project.coding))[0] == 0
+    assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
+
+
+def test_the_two_stages_from_page_to_intake_and_the_commits_between(
+    project, capsys, tmp_path
 ):
     started(project, capsys)
-    write_proposal(project)
+    digest = sha256(write_proposal(project))
+    own = download(tmp_path, own_answers(project, page_hash(project, "own")))
+    code, out, _ = run(project, capsys, "intake", str(project.coding), str(own))
+    lines = out.splitlines()
+    assert code == 0 and lines[0] == "took in answers-own.toml: 1 answers"
+    assert lines[1] == "wrote regen/runs/study/coding/answers-own.toml"
+    assert lines[2].startswith("next: commit answers-own.toml")
+    assert (project.coding / "answers-own.toml").read_bytes() == own.read_bytes()
+    # the second page waits for the commit
+    code, out, err = run(project, capsys, "page", str(project.coding))
+    assert (code, out) == (2, "") and "commit it first" in err
+    code, out, _ = run(project, capsys, "check", str(project.coding))
+    assert code == 0 and out.splitlines() == [
+        "note: regen/runs/study/coding/answers-own.toml: not yet committed",
+        "ok",
+    ]
+    project.commit("answers-own.toml")
     code, out, _ = run(project, capsys, "page", str(project.coding))
-    assert (code, out) == (0, "wrote regen/runs/study/coding/coding.html\n")
-    page = (project.coding / "coding.html").read_text()
+    assert code == 0 and "(stage final, " in out
+    data = final_answers(
+        project,
+        page_hash(project, "final"),
+        sha256(project.coding / "answers-own.toml"),
+        digest,
+    )
+    final = download(tmp_path, data)
+    code, out, _ = run(project, capsys, "intake", str(project.coding), str(final))
+    lines = out.splitlines()
+    assert code == 0 and lines[0].startswith("run ") and RUN_NAME in lines[1]
+    assert lines[2] == "wrote regen/runs/study/coding/answers-final.toml"
+    assert lines[3] == "next: commit answers-final.toml"
+    code, out, err = run(project, capsys, "intake", str(project.coding), str(final))
+    assert (code, out) == (2, "") and "a stage is taken in once" in err
+    project.commit("answers-final.toml")
+    assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
+    code, _, err = run(project, capsys, "page", str(project.coding))
+    assert code == 2 and "both stages are taken in" in err
+
+
+def test_page_exits_1_for_a_failing_proposal_and_2_without_a_proposal(
+    project, capsys, tmp_path
+):
+    started(project, capsys)
+    own = download(tmp_path, own_answers(project, page_hash(project, "own")))
+    assert run(project, capsys, "intake", str(project.coding), str(own))[0] == 0
+    project.commit("answers-own.toml")
+    code, _, err = run(project, capsys, "page", str(project.coding))
+    assert code == 2 and "no run has a proposal" in err
     data = valid_proposal(project)
     data["group"][0]["quote"][1]["text"] = "not in the file at all"
     write_proposal(project, data)
     code, out, _ = run(project, capsys, "page", str(project.coding))
     assert code == 1 and "group 1, quote 2" in out and "wrote" not in out
-    assert (project.coding / "coding.html").read_text() == page
-
-
-def test_intake_copies_prints_the_summary_and_refuses_a_second_time(
-    project, capsys, tmp_path
-):
-    started(project, capsys)
-    digest = sha256(write_proposal(project))
-    run(project, capsys, "page", str(project.coding))
-    page = (project.coding / "coding.html").read_text()
-    page_hash = re.search(r'name="page-sha256" content="([0-9a-f]{64})"', page).group(1)
-    file = tmp_path / "coding-download.toml"
-    file.write_text(dump("coding-answers", answers(project, page_hash, digest)))
-    code, out, _ = run(project, capsys, "intake", str(project.coding), str(file))
-    assert code == 0
-    assert out.splitlines()[0].startswith("run ") and RUN_NAME in out
-    assert out.splitlines()[-1] == f"wrote {project.coding}/answers.toml"
-    assert (project.coding / "answers.toml").read_bytes() == file.read_bytes()
-    code, out, err = run(project, capsys, "intake", str(project.coding), str(file))
-    assert (code, out) == (2, "") and "an intake is taken once" in err
-    assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
+    assert not (project.coding / "coding-final.html").exists()
 
 
 def test_check_prints_the_note_of_another_version_and_the_commands_refuse_it(
     project, capsys, tmp_path, monkeypatch
 ):
     started(project, capsys)
-    digest = sha256(write_proposal(project))
-    run(project, capsys, "page", str(project.coding))
-    page = (project.coding / "coding.html").read_text()
-    page_hash = re.search(r'name="page-sha256" content="([0-9a-f]{64})"', page).group(1)
-    file = tmp_path / "coding-download.toml"
-    file.write_text(dump("coding-answers", answers(project, page_hash, digest)))
-    assert run(project, capsys, "intake", str(project.coding), str(file))[0] == 0
+    own = download(tmp_path, own_answers(project, page_hash(project, "own")))
+    assert run(project, capsys, "intake", str(project.coding), str(own))[0] == 0
+    project.commit("answers-own.toml")
     monkeypatch.setattr(_engine, "__version__", "9.9.9")
     code, out, _ = run(project, capsys, "check", str(project.coding))
     assert code == 0
@@ -175,7 +217,7 @@ def test_check_prints_the_note_of_another_version_and_the_commands_refuse_it(
     )
     assert last == "ok"
     assert run(project, capsys, "page", str(project.coding))[0] == 2
-    assert run(project, capsys, "intake", str(project.coding), str(file))[0] == 2
+    assert run(project, capsys, "intake", str(project.coding), str(own))[0] == 2
 
 
 def test_intake_exits_1_for_invalid_answers_and_2_for_a_missing_file(
@@ -183,8 +225,7 @@ def test_intake_exits_1_for_invalid_answers_and_2_for_a_missing_file(
 ):
     started(project, capsys)
     write_proposal(project)
-    file = tmp_path / "x.toml"
-    file.write_text(dump("coding-answers", answers(project, "0" * 64, "f" * 64)))
+    file = download(tmp_path, own_answers(project, "0" * 64))
     code, out, _ = run(project, capsys, "intake", str(project.coding), str(file))
     assert code == 1 and f"{file}:" in out and "page_sha256" in out
     assert not (project.coding / "answers.toml").exists()

@@ -4,19 +4,18 @@
 """The page engine: one self-contained HTML file for a person to answer items on.
 
 A `PageSpec` lists ordered items. Per item the page offers a start button (the time is
-noted), the facts, a first set of fields that locks when saved (the time is noted), and
-optionally a block that is revealed only after that save, together with a second set of
-fields (its time is noted; a change is counted unless the page is final). Two uses share
-it: coding with "own answer first" (first set, then proposal and second set) and the gate
-(one item per survivor, one set, saving is final).
+noted), the facts and one set of fields that locks when saved (the time is noted): a saved
+answer is final. Both steps use it, one page for each stage: the two pages of the coding
+(the own answer; the final answer after the proposal) and the pages of the gate (one item
+per survivor).
 
 The page is a single file with the style sheet and the script inlined, no external
 resource, no timestamp and no absolute path, so the same spec gives the same bytes.
-Nothing is ever pre-selected. Content that must stay hidden until the save lives in the
-JSON data block and not in visible markup. The answers are kept in the browser's
-``localStorage`` under a key that holds the page hash, and are exported by a pure script
-function, driven by the export table of the page data, as a file that equals
-`babregen.review.formats.dump` byte for byte.
+Nothing is ever pre-selected. A page holds only what its stage may show: a page cannot keep
+a secret from a person who reads its source, so what must not influence an answer is not in
+the file at all. The answers are kept in the browser's ``localStorage`` under a key that
+holds the page hash, and are exported by a pure script function, driven by the export table
+of the page data, as a file that equals `babregen.review.formats.dump` byte for byte.
 """
 
 from __future__ import annotations
@@ -70,7 +69,9 @@ class Question:
         choices (tuple[Term, ...]): The options of a ``radio``; never pre-selected.
         required (bool): Whether an answer is needed to save.
         differs (tuple[str, str] | None): Two keys; the answer is also needed when the
-            values of these two keys differ (a reason for a changed answer).
+            values of these two keys differ (a reason for a changed answer). A key is
+            read from the answers of the item and, if it is not a question of the page,
+            from `Item.consts`.
         help (str): A small hint under the label.
 
     Examples:
@@ -78,7 +79,7 @@ class Question:
         from babregen.review.page import Question
         from babregen.review.vocab import CONFIDENCE
 
-        print(Question("own_confidence", "Confidence", choices=CONFIDENCE).kind)
+        print(Question("confidence", "Confidence", choices=CONFIDENCE).kind)
         ```
     """
 
@@ -101,12 +102,9 @@ class Item:
         summary_html (str): Always visible, a line or two of context.
         facts_html (str): Visible after the start button; long material belongs in
             `details`.
-        after_html (str | None): Revealed only after the first save, with the second
-            set; ``None`` if the item has no such step. It is carried in the JSON data
-            of the page, not in visible markup.
         skip (tuple[str, ...]): Keys of questions that are not asked for this item.
         consts (Mapping[str, str | int | bool]): Values for export columns with the
-            source ``item``.
+            source ``item``, and for the keys of `Question.differs` that are no question.
 
     Examples:
         ```{python}
@@ -120,7 +118,6 @@ class Item:
     title: str
     summary_html: str = ""
     facts_html: str = ""
-    after_html: str | None = None
     skip: tuple[str, ...] = ()
     consts: Mapping[str, str | int | bool] = field(default_factory=dict)
 
@@ -180,19 +177,12 @@ class PageSpec:
         title (str): The page title.
         intro_html (str): Text above the items; long material belongs in `details`.
         items (tuple[Item, ...]): The items in the order shown.
-        first (tuple[Question, ...]): The first field set; locks for good when saved.
+        questions (tuple[Question, ...]): The fields of every item; they lock for good
+            when saved.
         start_key (str): The state key of the time of the start button.
-        first_key (str): The state key of the time of the first save.
+        save_key (str): The state key of the time of the save.
         start_label (str): The text of the start button.
-        first_label (str): The text of the first save button.
-        second (tuple[Question, ...]): The second field set, shown with the revealed
-            block; empty if no item has one.
-        second_key (str): The state key of the time of the second save.
-        second_label (str): The text of the second save button.
-        final (bool): Whether the last save is final. If not, a change button reopens
-            the second set and `revisions_key` counts the changes.
-        revisions_key (str): The state key of the number of changes; needed if not
-            `final` and a second set exists.
+        save_label (str): The text of the save button.
         meta (tuple[MetaField, ...]): The texts typed once; all are required to export.
         kind (str): The file kind the export writes (a key of
             `babregen.review.formats.FIELDS`) with exactly one array of tables, one
@@ -211,8 +201,8 @@ class PageSpec:
         spec = PageSpec(
             title="Demo",
             items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
-            first=(Question("verdict", "Verdict", choices=VERDICTS),),
-            start_key="shown_at", first_key="rated_at", final=True,
+            questions=(Question("verdict", "Verdict", choices=VERDICTS),),
+            start_key="shown_at", save_key="rated_at",
             kind="gate-verdicts", file_prefix="demo", top=(), columns=(),
         )
         print(len(spec.items))
@@ -221,21 +211,16 @@ class PageSpec:
 
     title: str
     items: tuple[Item, ...]
-    first: tuple[Question, ...]
+    questions: tuple[Question, ...]
     start_key: str
-    first_key: str
+    save_key: str
     kind: str
     file_prefix: str
     top: tuple[Column, ...]
     columns: tuple[Column, ...]
     intro_html: str = ""
     start_label: str = "Start"
-    first_label: str = "Save"
-    second: tuple[Question, ...] = ()
-    second_key: str = ""
-    second_label: str = "Save"
-    final: bool = False
-    revisions_key: str = ""
+    save_label: str = "Save"
     meta: tuple[MetaField, ...] = ()
 
 
@@ -350,44 +335,31 @@ def _question(spec_id: str, q: Question) -> str:
     return f'<label class="text" {attrs}>{label}{note}{control}</label>'
 
 
-def _form(
-    item: Item, which: str, questions: tuple[Question, ...], spec: PageSpec
-) -> str:
-    asked = [q for q in questions if q.key not in item.skip]
-    final = which == "first" or spec.final
-    save = spec.first_label if which == "first" else spec.second_label
-    change = ""
-    if which == "second" and not spec.final:
-        change = (
-            ' <button type="button" class="plain" data-change hidden>Change</button>'
-        )
-    hidden = " hidden" if which == "second" else ""
-    note = " (cannot be changed after saving)" if final else ""
+def _form(item: Item, spec: PageSpec) -> str:
+    asked = [q for q in spec.questions if q.key not in item.skip]
     return (
-        f'<form data-set="{which}"{hidden}>'
+        "<form>"
         + "".join(_question(item.id, q) for q in asked)
         + '<p class="error" data-error hidden></p>'
-        + f'<button type="button" data-save>{esc(save)}</button>{change}'
-        + f'<span class="small">{note}</span>'
+        + f'<button type="button" data-save>{esc(spec.save_label)}</button>'
+        + '<span class="small"> (cannot be changed after saving)</span>'
         + "</form>"
     )
 
 
 def _section(item: Item, spec: PageSpec) -> str:
-    parts = [
-        f'<section class="item" id="{item.id}">',
-        f"<h2>{esc(item.title)}</h2>",
-        f'<div class="summary">{item.summary_html}</div>',
-        f'<button type="button" data-start>{esc(spec.start_label)}</button>',
-        '<div class="body" hidden>',
-        f'<div class="facts">{item.facts_html}</div>',
-        _form(item, "first", spec.first, spec),
-    ]
-    if item.after_html is not None:
-        parts += ['<div class="after" data-after hidden></div>']
-        parts += [_form(item, "second", spec.second, spec)]
-    parts += ['<span class="saved" data-saved hidden></span></div></section>']
-    return "\n".join(parts)
+    return "\n".join(
+        [
+            f'<section class="item" id="{item.id}">',
+            f"<h2>{esc(item.title)}</h2>",
+            f'<div class="summary">{item.summary_html}</div>',
+            f'<button type="button" data-start>{esc(spec.start_label)}</button>',
+            '<div class="body" hidden>',
+            f'<div class="facts">{item.facts_html}</div>',
+            _form(item, spec),
+            '<span class="saved" data-saved hidden></span></div></section>',
+        ]
+    )
 
 
 def _table(spec: PageSpec) -> dict[str, object]:
@@ -450,18 +422,9 @@ def _check(spec: PageSpec) -> None:
         raise ConfigurationError(
             "a page needs items with unique ids that start with a letter"
         )
-    if not spec.first:
-        raise ConfigurationError("a page needs a first field set")
-    has_after = [item.after_html is not None for item in spec.items]
-    if any(has_after) and not (spec.second and spec.second_key):
-        raise ConfigurationError(
-            "an item with a revealed block needs a second field set"
-        )
-    if spec.second and not spec.final and not spec.revisions_key:
-        raise ConfigurationError(
-            "a page whose second save can change needs revisions_key"
-        )
-    for q in (*spec.first, *spec.second):
+    if not spec.questions:
+        raise ConfigurationError("a page needs questions")
+    for q in spec.questions:
         if q.kind not in ("radio", "line", "text") or (
             q.kind == "radio" and not q.choices
         ):
@@ -478,27 +441,10 @@ def _data(spec: PageSpec, content_sha256: str) -> dict[str, object]:
     return {
         "title": spec.title,
         "content_sha256": content_sha256,
-        "steps": {
-            "start_key": spec.start_key,
-            "first_key": spec.first_key,
-            "second_key": spec.second_key,
-            "revisions_key": spec.revisions_key,
-            "final": spec.final,
-        },
-        "questions": {
-            "first": questions(spec.first),
-            "second": questions(spec.second),
-        },
+        "steps": {"start_key": spec.start_key, "save_key": spec.save_key},
+        "questions": questions(spec.questions),
         "meta": [{"key": m.key, "label": m.label} for m in spec.meta],
-        "items": [
-            {
-                "id": item.id,
-                "consts": dict(item.consts),
-                "has_after": item.after_html is not None,
-                "after_html": item.after_html or "",
-            }
-            for item in spec.items
-        ],
+        "items": [{"id": item.id, "consts": dict(item.consts)} for item in spec.items],
         "export": _table(spec),
     }
 
@@ -520,8 +466,8 @@ def _render(spec: PageSpec) -> tuple[str, str, str]:
 def page_sha256(spec: PageSpec) -> str:
     """The hash of a page: SHA-256 of the canonical JSON of its data.
 
-    The data holds the hash of the visible markup, the revealed blocks, the questions
-    and the export table, so the hash covers everything the page shows. An export carries
+    The data holds the hash of the visible markup, the questions and the export table, so
+    the hash covers everything the page shows. An export carries
     it as ``page_sha256``, and the intake rebuilds the page to compare.
 
     Args:
@@ -542,9 +488,9 @@ def page_sha256(spec: PageSpec) -> str:
 
         spec = PageSpec(
             title="Demo", items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
-            first=(Question("verdict", "Verdict", choices=VERDICTS),
-                   Question("reason", "Reason", kind="line")),
-            start_key="shown_at", first_key="rated_at", final=True,
+            questions=(Question("verdict", "Verdict", choices=VERDICTS),
+                       Question("reason", "Reason", kind="line")),
+            start_key="shown_at", save_key="rated_at",
             kind="gate-verdicts", file_prefix="demo",
             top=(Column("format", "const", value=1),
                  Column("rater", "const", value="fixture-rater"),
@@ -586,9 +532,9 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
             title="Demo",
             items=(Item("a", "A", facts_html="<p>facts</p>",
                         consts={"unit": "u", "id": "M1"}),),
-            first=(Question("verdict", "Verdict", choices=VERDICTS),
-                   Question("reason", "Reason", kind="line")),
-            start_key="shown_at", first_key="rated_at", final=True,
+            questions=(Question("verdict", "Verdict", choices=VERDICTS),
+                       Question("reason", "Reason", kind="line")),
+            start_key="shown_at", save_key="rated_at",
             meta=(MetaField("rater", "Your name"),),
             kind="gate-verdicts", file_prefix="demo",
             top=(Column("format", "const", value=1), Column("rater", "meta"),
@@ -625,12 +571,10 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
         f'<script type="application/json" id="data">{safe}</script>\n'
         f"<script>{JS}</script>\n</body></html>\n"
     )
-    raw = "\n".join([body, *(i.after_html or "" for i in spec.items)])
-    for piece in (raw, text):
-        if _PRESELECTED.search(piece):
-            raise ConfigurationError("the page pre-selects an answer")
-        if _loads_resource(piece.replace(JS, "").replace(CSS, "")):
-            raise ConfigurationError("the page loads an external resource")
+    if _PRESELECTED.search(text):
+        raise ConfigurationError("the page pre-selects an answer")
+    if _loads_resource(text.replace(JS, "").replace(CSS, "")):
+        raise ConfigurationError("the page loads an external resource")
     if root is not None and str(root.resolve()) in text:
         raise ConfigurationError(
             f"the page contains the absolute path {root.resolve()}"

@@ -10,15 +10,28 @@ export table come from the JSON data of the page. The function ``exportToml`` be
 and compare its output byte for byte with `babregen.review.formats.dump`. So is
 ``createStore`` between ``/*store:begin*/`` and ``/*store:end*/``: it keeps the answers in
 memory and in the storage of the browser where that works, and a test runs it with a storage
-that is blocked or throws.
+that is blocked or throws. So is ``isRequired`` between ``/*rule:begin*/`` and
+``/*rule:end*/``: whether a question needs an answer, which for a question with ``differs``
+depends on two values that come from the answers or from the constants of the item.
 """
 
 from __future__ import annotations
 
-__all__ = ["CSS", "EXPORT_BEGIN", "EXPORT_END", "JS", "STORE_BEGIN", "STORE_END"]
+__all__ = [
+    "CSS",
+    "EXPORT_BEGIN",
+    "EXPORT_END",
+    "JS",
+    "RULE_BEGIN",
+    "RULE_END",
+    "STORE_BEGIN",
+    "STORE_END",
+]
 
 EXPORT_BEGIN = "/*export:begin*/"
 EXPORT_END = "/*export:end*/"
+RULE_BEGIN = "/*rule:begin*/"
+RULE_END = "/*rule:end*/"
 STORE_BEGIN = "/*store:begin*/"
 STORE_END = "/*store:end*/"
 
@@ -111,6 +124,14 @@ function createStore(getStorage, key) {
 }
 /*store:end*/
 
+/*rule:begin*/
+function isRequired(question, answers, consts) {
+  const read = key => (answers[key] !== undefined ? answers[key] : consts[key]);
+  return question.required ||
+    (question.differs.length > 0 && read(question.differs[0]) !== read(question.differs[1]));
+}
+/*rule:end*/
+
 const steps = data.steps;
 const kept = createStore(() => window.localStorage, KEY);
 const state = kept.state;
@@ -148,20 +169,16 @@ function lock(form, locked) {
   const button = find(form, "[data-save]");
   if (button) button.hidden = locked;
 }
-function problem(set, form, st) {
-  for (const q of data.questions[set]) {
+function problem(form, st, item) {
+  for (const q of data.questions) {
     const block = blocks(form).find(b => b.dataset.q === q.key);
     if (!block) continue;
-    const needed = q.required || (q.differs.length && st[q.differs[0]] !== st[q.differs[1]]);
-    if (needed && !st[q.key]) return "Please answer: " + block.dataset.label;
+    if (isRequired(q, st, item.consts) && !st[q.key]) return "Please answer: " + block.dataset.label;
   }
   return "";
 }
-function isDone(item, st) {
-  return Boolean(item.has_after ? st[steps.second_key] : st[steps.first_key]);
-}
 function progress() {
-  const done = data.items.filter(item => state.items[item.id] && isDone(item, state.items[item.id])).length;
+  const done = data.items.filter(item => state.items[item.id] && state.items[item.id][steps.save_key]).length;
   const filled = data.meta.every(field => (state.meta[field.key] || "").trim() !== "");
   find(document, "[data-progress]").textContent = done + " of " + data.items.length + " done";
   find(document, "[data-export]").disabled = !(done === data.items.length && filled);
@@ -172,36 +189,21 @@ function render(item, section) {
   find(section, ".body").hidden = !st;
   find(section, "[data-start]").hidden = Boolean(st);
   if (!st) return;
-  const first = find(section, 'form[data-set="first"]');
-  const second = find(section, 'form[data-set="second"]');
-  const savedFirst = Boolean(st[steps.first_key]);
-  fill(first, st);
-  lock(first, savedFirst);
-  const reveal = find(section, "[data-after]");
-  if (item.has_after) {
-    if (savedFirst && !reveal.dataset.filled) {
-      reveal.innerHTML = item.after_html;
-      reveal.dataset.filled = "1";
-    }
-    reveal.hidden = !savedFirst;
-    second.hidden = !savedFirst;
-    fill(second, st);
-    lock(second, Boolean(st[steps.second_key]));
-    const change = find(second, "[data-change]");
-    change.hidden = steps.final || !st[steps.second_key];
-  }
+  const form = find(section, "form");
+  const saved = st[steps.save_key];
+  fill(form, st);
+  lock(form, Boolean(saved));
   const stamp = find(section, "[data-saved]");
-  const last = item.has_after ? st[steps.second_key] : st[steps.first_key];
-  stamp.hidden = !last;
-  stamp.textContent = last ? "Saved " + last : "";
-  section.classList.toggle("done", isDone(item, st));
+  stamp.hidden = !saved;
+  stamp.textContent = saved ? "Saved " + saved : "";
+  section.classList.toggle("done", Boolean(saved));
   progress();
 }
 
 for (const item of data.items) {
   const section = document.getElementById(item.id);
-  const first = find(section, 'form[data-set="first"]');
-  const second = find(section, 'form[data-set="second"]');
+  const form = find(section, "form");
+  const error = find(form, "[data-error]");
   find(section, "[data-start]").addEventListener("click", () => {
     if (!state.items[item.id]) {
       state.items[item.id] = { [steps.start_key]: now() };
@@ -209,37 +211,23 @@ for (const item of data.items) {
     }
     render(item, section);
   });
-  const forms = [["first", first, steps.first_key], ["second", second, steps.second_key]];
-  for (const [set, form, timeKey] of forms) {
-    if (!form) continue;
-    const error = find(form, "[data-error]");
-    form.addEventListener("input", () => {
-      const st = state.items[item.id];
-      if (!st || st[timeKey]) return;
-      read(form, st);
-      store();
-    });
-    find(form, "[data-save]").addEventListener("click", () => {
-      const st = state.items[item.id];
-      read(form, st);
-      const message = problem(set, form, st);
-      error.hidden = !message;
-      error.textContent = message;
-      if (message) { store(); return; }
-      st[timeKey] = now();
-      store();
-      render(item, section);
-    });
-  }
-  if (second) {
-    find(second, "[data-change]").addEventListener("click", () => {
-      const st = state.items[item.id];
-      st[steps.revisions_key] = (st[steps.revisions_key] || 0) + 1;
-      delete st[steps.second_key];
-      store();
-      render(item, section);
-    });
-  }
+  form.addEventListener("input", () => {
+    const st = state.items[item.id];
+    if (!st || st[steps.save_key]) return;
+    read(form, st);
+    store();
+  });
+  find(form, "[data-save]").addEventListener("click", () => {
+    const st = state.items[item.id];
+    read(form, st);
+    const message = problem(form, st, item);
+    error.hidden = !message;
+    error.textContent = message;
+    if (message) { store(); return; }
+    st[steps.save_key] = now();
+    store();
+    render(item, section);
+  });
   render(item, section);
 }
 

@@ -4,7 +4,13 @@
 review.coding.page(root, directory)
 ```
 
-Write ``coding.html`` if every proposal passes `check`.
+Write the page of the next stage: ``coding-own.html`` or ``coding-final.html``.
+
+The first page is built from the run directories only: facts and evidence, the form,
+no proposal; nothing below ``proposals/`` is read, so proposals may be written after
+the own answers. The second page is built only after ``answers-own.toml`` is taken in
+and committed, and only if every proposal passes `check`. It holds the runs that have
+a proposal. A page that exists must be the page that the files give.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -15,15 +21,15 @@ Write ``coding.html`` if every proposal passes `check`.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                                                                              | Description                                                                                                                                                           |
-|--------|-------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [tuple](`tuple`)\[[Path](`pathlib.Path`) \| None, [list](`list`)\[[Problem](`babregen.review.coding.Problem`)\]\] | tuple[Path \| None, list[Problem]]: The page file and no problems, or ``None`` and the problems. A run without a proposal is allowed; its section has no second step. |
+| Name   | Type                                                                                                                               | Description                                                                                                                    |
+|--------|------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Paged](`babregen.review.coding.Paged`) \| None, [list](`list`)\[[Problem](`babregen.review.coding.Problem`)\]\] | tuple[Paged \| None, list[Problem]]: The page and no problems, or ``None`` and the problems (a run changed, a proposal fails). |
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                            |
-|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the page would load an external resource or contain the absolute path of the project (for example from a run file). |
+| Name   | Type                                                       | Description                                                                                                                                                                                                                                                            |
+|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the own answers are not committed, no run has a proposal (there is no second stage), both stages are taken in, a page file exists and is not the page that the files give, or the page would load an external resource or contain the absolute path of the project. |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -46,6 +52,6 @@ with TemporaryDirectory() as tmp:
     (run / "run.toml").write_text(record)
     where = root / "regen" / "runs" / "coding"
     start(root, where, [run])
-    file, problems = page(root, where)
-    print(file.name, problems)
+    done, problems = page(root, where)
+    print(done.path.name, problems)
 ```

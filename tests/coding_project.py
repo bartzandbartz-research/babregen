@@ -11,15 +11,18 @@ always ``fixture-rater``; the proposals are written by the tests.
 
 from __future__ import annotations
 
+import re
 import shutil
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from conftest import git, write
-from review_data import FIXTURES, T0, T1, T2, T3
+from review_data import FIXTURES, T0, T1, T3
 
 from babregen import make_sample_repo
-from babregen.review import dump
+from babregen.judge import sha256
+from babregen.review import coding, dump
 from babregen.review.runs import evaluation_failures, read_run
 
 RUN_NAME = "fibonacci-score-binet"
@@ -41,6 +44,12 @@ class Project:
     @property
     def coding(self) -> Path:
         return self.root / "regen" / "runs" / "study" / "coding"
+
+    def commit(self, *names: str) -> None:
+        """Commit files of the review directory, one commit for all of them."""
+        for name in names:
+            git(self.root, "add", f"regen/runs/study/coding/{name}")
+        git(self.root, "commit", "-q", "-m", "step")
 
     def lines(self, name: str) -> list[str]:
         return (self.run / name).read_text(encoding="utf-8").splitlines()
@@ -186,29 +195,98 @@ def write_proposal(
     return path
 
 
-def answers(project: Project, page_sha256: str, proposal: str = "", **row) -> dict:
-    """An answers file for the fixture run; ``row`` overrides keys of the run table."""
+def later(seconds: int = 0) -> str:
+    """A time stamp `seconds` from now: the final answers are given after the commit."""
+    moment = datetime.now(UTC) + timedelta(seconds=seconds)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def page_hash(project: Project, stage: str) -> str:
+    """The hash of the page of a stage; the page is built first if it is not there."""
+    path = project.coding / f"coding-{stage}.html"
+    if not path.exists():
+        done, problems = coding.page(project.root, project.coding)
+        assert problems == [] and done is not None and done.stage == stage
+    text = path.read_text(encoding="utf-8")
+    return re.search(r'name="page-sha256" content="([0-9a-f]{64})"', text).group(1)
+
+
+def own_answers(project: Project, page_sha256: str, **row) -> dict:
+    """The own answers of the fixture run; ``row`` overrides keys of the run table."""
     table = {
         "name": RUN_NAME,
         "run_sha256": read_run(project.run).run_sha256,
-        "proposal_sha256": proposal,
         "started_at": T0,
-        "own_saved_at": T1,
-        "own_category": "ambiguous knowledge",
-        "own_confidence": "high",
-        "own_gap_report": "",
-        "own_reason": "fixture reason",
-        "final_saved_at": T2 if proposal else "",
-        "final_category": "generator error" if proposal else "",
-        "final_confidence": "medium" if proposal else "",
-        "final_reason": "fixture change" if proposal else "",
-        "revisions": 0,
+        "saved_at": T1,
+        "category": "ambiguous knowledge",
+        "confidence": "high",
+        "gap_report": "",
+        "reason": "fixture reason",
         "note": "",
     }
     table.update(row)
     return {
-        "page_sha256": page_sha256,
+        "stage": "own",
         "coder": "fixture-rater",
+        "page_sha256": page_sha256,
+        "previous_sha256": "",
         "exported_at": T3,
         "run": [table],
     }
+
+
+def final_answers(
+    project: Project, page_sha256: str, previous: str, proposal: str, **row
+) -> dict:
+    """The final answers of the fixture run, given 60 seconds after the commit."""
+    table = {
+        "name": RUN_NAME,
+        "run_sha256": read_run(project.run).run_sha256,
+        "proposal_sha256": proposal,
+        "started_at": later(),
+        "saved_at": later(60),
+        "category": "generator error",
+        "confidence": "medium",
+        "reason": "fixture change",
+        "note": "",
+    }
+    table.update(row)
+    return {
+        "stage": "final",
+        "coder": "fixture-rater",
+        "page_sha256": page_sha256,
+        "previous_sha256": previous,
+        "exported_at": later(60),
+        "run": [table],
+    }
+
+
+def download(tmp_path: Path, data: dict) -> Path:
+    """Write what a page would download."""
+    path = tmp_path / f"coding-{data['stage']}-download.toml"
+    path.write_text(dump("coding-answers", data), encoding="utf-8")
+    return path
+
+
+def take_in_own(project: Project, tmp_path: Path, **row) -> Path:
+    """The first page, the own answers, the intake and the commit."""
+    data = own_answers(project, page_hash(project, "own"), **row)
+    problems, taken = coding.intake(
+        project.root, project.coding, download(tmp_path, data)
+    )
+    assert problems == [] and taken is not None
+    project.commit("answers-own.toml")
+    return taken.path
+
+
+def take_in_final(project: Project, tmp_path: Path, proposal: Path, **row):
+    """The second page, the final answers and the intake (not committed)."""
+    own = project.coding / "answers-own.toml"
+    data = final_answers(
+        project,
+        page_hash(project, "final"),
+        sha256(own),
+        sha256(proposal),
+        **row,
+    )
+    return coding.intake(project.root, project.coding, download(tmp_path, data))

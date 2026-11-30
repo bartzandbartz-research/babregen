@@ -5,7 +5,8 @@
 
 Private to `babregen.review`. It holds the escaping of text for a page, the hash of bytes,
 the one way a review file is read (a missing file is a usage error, a file that is there
-and wrong is `Invalid`), and the one rule for the review directory. The parser of the time
+and wrong is `Invalid`), the one rule for the review directory and the one rule between two
+stages (the step before is committed). The parser of the time
 stamps is `babregen.review.formats.parse_time`, because the table of the formats validates
 with it.
 """
@@ -18,7 +19,7 @@ from pathlib import Path, PurePosixPath
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
-from babregen.review import formats
+from babregen.review import _git, formats
 
 __all__ = [
     "Invalid",
@@ -27,6 +28,7 @@ __all__ = [
     "inside_project",
     "load",
     "other_version",
+    "require_committed",
     "require_version",
     "review_dir",
     "running_version",
@@ -72,6 +74,30 @@ def require_version(recorded: str, where: str) -> None:
             f"{running_version()}; a page is built and taken in by the version that built "
             f"it: use babregen {recorded}"
         )
+
+
+def require_committed(root: Path, rel: str) -> str:
+    """The commit that added a project file, which must be committed and unchanged.
+
+    The rule between two stages of either step: a page is built and an answer is taken in
+    only after the file of the step before is in the history and equals its committed
+    version.
+
+    Args:
+        root: The project root.
+        rel: The path of the file relative to the project root.
+
+    Returns:
+        str: The oldest commit in which the file appears.
+
+    Raises:
+        ConfigurationError: If the file is untracked, modified or only staged.
+    """
+    if not _git.is_committed_clean(root, rel):
+        raise ConfigurationError(
+            f"{rel}: commit it first (it must be committed and unchanged)"
+        )
+    return _git.added_in(root, rel)
 
 
 def esc(text: object) -> str:

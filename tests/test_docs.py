@@ -274,6 +274,7 @@ def test_the_review_page_states_the_three_stages_and_the_limit_of_the_gate():
         "separating the roles",
     ):
         assert word in page.lower() or word in page, word
+    assert "does not contain the proposal" in page
     assert "spotregen" not in page.lower()
     assert "**" not in page
 

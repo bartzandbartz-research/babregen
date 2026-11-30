@@ -390,3 +390,8 @@ note = "calls or imports `sha256`"
 ref = "tests/test_regen_eval_review_gate.py"
 kind = "test"
 note = "calls or imports `utc_now`"
+
+[[consumers]]
+ref = "tests/coding_project.py"
+kind = "test"
+note = "hashes the proposal and the own answers files, as the commands do"

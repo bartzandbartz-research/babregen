@@ -3,11 +3,13 @@
 
 summary = """
 The coding of the failures of rejected runs by a person: `start`, `check`, `page` and
-`intake` of `babregen coding`. The rater gives a category of their own first, and sees the
-proposal of an agent (grouped causes with quotes that `check` compared with their files) only
-after saving it."""
+`intake` of `babregen coding`, in two stages with one offline page each. The first page is
+built from the run directories only and holds no proposal; the rater gives a category of their
+own on it. Only after the own answers are taken in and committed does the second page show the
+proposal of an agent (grouped causes with quotes that `check` compared with their files) and
+ask for a final answer."""
 pace = "slow"
-public = ["ANSWERS", "Evidence", "Problem", "check", "intake", "page", "start", "summary_table"]
+public = ["Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "start", "summary_table"]
 depends_on = [
     "babregen.review._engine",
     "babregen._tools",
@@ -70,7 +72,9 @@ fails at the line of its table; the numbers of a proposal must hold, the dominan
 largest one and has the category of the run, and a run with a report needs the answer about the
 gap report and a quote from the report. A proposal that fails its format is a problem of the
 content, and a run that changed after the start is noticed. A stray file in proposals/ is a
-problem and a hidden file is not."""
+problem and a hidden file is not. `check DIR` reads the proposals only once the own answers are
+taken in; `check DIR RUN` reads the one proposal that it names, which is what the agent that
+writes it runs."""
 reason = """
 A proposal that cites what is not there would give the rater a false fact to react to. The
 quotes are the evidence; they are checked by the tool and not by the agent that wrote them."""
@@ -95,34 +99,41 @@ evaluations = [
     "test_check_notices_a_run_that_changed_after_the_start",
     "test_check_needs_a_started_coding_and_a_known_run",
     "test_lines_are_counted_as_grep_counts_them_in_the_checker_and_on_the_page",
+    "test_check_before_the_own_answers_reads_no_proposal_but_a_named_run_does",
+    "test_check_with_the_own_answers_in_checks_the_proposals_too",
 ]
 decisions = ["review-pages"]
 
 [[intent]]
 id = "COD-3"
-scope = "page"
+scope = "page, the first stage"
 invariant = """
-The page is written only if every proposal passes the check, is deterministic and offline, and
-selects nothing. It shows the facts so that no other file needs to be opened. It asks for the
-own category, the confidence, the answer about the gap report where there is a report, and one
-line of reason; only after the save does the section show the proposal and its quotes and ask
-for a final answer. The proposal lies in the data block of the page and not in the markup, so
-the order is recorded by times and is no secret. A run without a proposal has no reveal step. A
-page that would hold the absolute path of the project is refused."""
+The first page is built from the run directories only: the facts and the evidence of each run,
+and the form (category, confidence, the answer about the gap report where the run has a
+report.md, one required line of reason, an optional note). It holds no proposal, neither in the
+markup nor in the JSON block, and its bytes and page_sha256 do not depend on the proposals:
+building, checking and taking in this stage read nothing below proposals/, which may be empty,
+and a proposal written or changed later invalidates neither the page nor its answers. A saved
+answer is final. The page is deterministic and offline, selects nothing, shows the facts so that
+no other file needs to be opened, is refused if it would hold the absolute path of the project
+or if a run changed since the start, and a page file that exists must be the page that the files
+give."""
 reason = """
 The own answer first is what the study measures: a rater who has seen the proposal no longer
-gives an independent category. The tool says what it can promise (a recorded order) and refuses
-what it cannot (a page that leaks the project path)."""
+gives an independent category. A static page cannot keep a secret from a person who reads its
+source, so the first page does not contain the proposal at all, and the archive can show that the
+page on which the own answer was given did not hold it."""
 evaluations = [
-    "test_the_page_is_deterministic_offline_and_selects_nothing",
-    "test_the_proposal_is_in_the_data_block_and_not_in_the_visible_markup",
-    "test_the_page_shows_the_facts_so_that_no_other_file_needs_opening",
-    "test_the_page_asks_the_gap_report_only_where_there_is_a_report",
-    "test_a_run_without_a_proposal_has_no_reveal_step",
-    "test_the_page_is_not_written_if_a_proposal_fails",
-    "test_the_page_refuses_to_hold_the_absolute_path_of_the_project",
-    "test_questions_follow_the_vocabularies_and_the_export_table_is_that_of_the_format",
-    "test_a_second_check_is_shown_after_the_own_answer",
+    "test_the_first_page_is_deterministic_offline_and_selects_nothing",
+    "test_acceptance_a_proposal_marker_is_absent_from_the_first_page_and_present_on_the_second",
+    "test_building_checking_and_taking_in_the_first_stage_read_nothing_below_proposals",
+    "test_the_first_page_works_with_an_empty_proposals_directory",
+    "test_a_proposal_written_or_changed_later_does_not_change_the_first_page_or_its_answers",
+    "test_the_first_page_shows_the_facts_so_that_no_other_file_needs_opening",
+    "test_the_first_page_asks_the_gap_report_only_where_there_is_a_report",
+    "test_the_first_page_has_the_own_questions_and_the_export_table_of_the_format",
+    "test_the_page_is_not_built_while_a_run_changed_and_refuses_the_project_path",
+    "test_a_page_that_exists_must_be_the_page_the_files_give",
 ]
 decisions = ["review-pages"]
 
@@ -130,33 +141,39 @@ decisions = ["review-pages"]
 id = "COD-4"
 scope = "intake, summary_table"
 invariant = """
-intake validates the downloaded file against a rebuild of the page (the page hash, the order of
-the times, the vocabularies, the reason that is required where the final category differs from
-the own one, no time in the future), copies its bytes to answers.toml and refuses a second
-intake. The derived values (revised, followed, matched, seconds) are computed in the summary and
-stored nowhere. A file that is not an answers file is a failure, a missing file is a usage
-error, and no intake happens while a proposal fails. A page is verifiable with the babregen that
-built it: under another version than the recorded babregen_version, check compares no page hash
-and prints a note that names the version, and page and intake refuse."""
+intake takes the answers of the next stage in, byte for byte, as answers-own.toml and
+answers-final.toml, after validating the downloaded file against a rebuild of the page (the
+page hash, the stage, the order of the times, the vocabularies, the reason that is required for
+the own answer and, for the final answer, where the final category differs from the own one, no
+time in the future). The own answers name no proposal and are taken in without reading
+proposals/. The final answers name the proposal hash of each run, carry the hash of the own
+answers file as previous_sha256 and the same coder, start no earlier than the own answers were
+exported and committed, and are taken in only while the own answers are committed and unchanged,
+some run has a proposal and every proposal passes the check. A stage is taken in once, and out of
+order is refused. The derived values (revised, followed, matched, seconds per step) are computed
+in the summary of the last intake and stored nowhere. A file that is not an answers file is a
+failure and a missing file is a usage error."""
 reason = """
 What the rater typed must reach the archive unchanged, and nothing that can be computed from it
-may be stored, or the file could contradict itself."""
+may be stored, or the file could contradict itself. The chain and the order are what the archive
+has to show: the own answers existed, committed, before the second page was built."""
 evaluations = [
+    "test_the_own_answers_are_copied_byte_for_byte_and_nothing_else_is_printed",
+    "test_intake_of_the_final_answers_copies_the_bytes_and_prints_the_derived_values",
     "test_the_derived_values_are_computed_and_never_stored",
     "test_a_changed_final_answer_is_revised_and_a_kept_one_follows_the_proposal",
     "test_intake_checks_the_page_hash_against_a_rebuild",
-    "test_intake_refuses_answers_that_break_a_rule",
+    "test_intake_refuses_own_answers_that_break_a_rule",
+    "test_intake_refuses_own_answers_with_a_chain_and_a_stage_out_of_order",
+    "test_intake_refuses_final_answers_that_break_a_rule",
+    "test_the_final_answers_carry_the_hash_of_the_own_answers_and_the_same_coder",
+    "test_the_final_stage_is_taken_in_only_after_the_own_answers_are_committed",
+    "test_a_time_in_the_future_and_a_wrong_run_list_are_refused",
     "test_intake_refuses_a_file_outside_the_vocabularies_and_types",
     "test_the_reason_is_not_needed_if_the_final_category_equals_the_own_one",
-    "test_a_time_in_the_future_and_a_wrong_run_list_are_refused",
-    "test_a_run_without_a_proposal_has_no_final_answer",
     "test_a_file_that_is_not_an_answers_file_is_a_problem_and_a_missing_file_an_error",
-    "test_intake_does_not_take_the_file_in_while_a_proposal_fails",
-    "test_check_validates_answers_toml_once_it_is_there",
-    "test_intake_copies_prints_the_summary_and_refuses_a_second_time",
-    "test_another_version_checks_all_but_the_page_and_refuses_page_and_intake",
-    "test_a_check_without_answers_has_no_note_for_another_version",
-    "test_check_prints_the_note_of_another_version_and_the_commands_refuse_it",
+    "test_intake_does_not_take_the_final_answers_in_while_a_proposal_fails",
+    "test_intake_of_the_final_answers_needs_a_proposal_for_some_run",
 ]
 decisions = ["review-pages"]
 
@@ -166,21 +183,90 @@ scope = "the command line of babregen coding"
 invariant = """
 The group has four subcommands and a place in the help. start prints what it wrote and exits 0,
 and exits 2 for a run it refuses and for a second start. check prints ok, or the problems as
-path:line: message, and exits 0 or 1, and 2 when nothing was started. page exits 1 for a failing
-proposal and never overwrites a page with it. intake prints the summary and refuses a second
-time, exits 1 for invalid answers and 2 for a missing file."""
+path:line: message, and exits 0 or 1, and 2 when nothing was started; it prints what it cannot
+verify (a file that waits for its commit, another version of babregen) as notes. page writes the
+page of the next stage with its stage and size, needs no proposal for the first page, exits 1
+for a failing proposal and 2 where there is no second stage or the own answers are not
+committed. intake prints a short line for the own answers and the summary for the final ones,
+says what to commit next, refuses a second time with 2, exits 1 for invalid answers and 2 for a
+missing file."""
 reason = """
 Scripts and the documentation rely on the exit codes: 1 for a content that was checked and
 fails, 2 for an input or a stage that is wrong."""
 evaluations = [
-    "test_intake_copies_the_bytes_and_prints_the_derived_values",
     "test_the_command_has_four_subcommands_and_a_place_in_the_help",
     "test_start_prints_what_it_wrote_and_exits_0",
     "test_start_exits_2_for_a_run_it_refuses_and_for_a_second_start",
     "test_check_prints_ok_or_the_problems_with_exit_0_or_1",
     "test_check_exits_2_when_nothing_was_started",
-    "test_page_writes_the_page_exits_1_for_a_failing_proposal_and_never_overwrites_with_it",
+    "test_page_writes_the_first_page_and_needs_no_proposal",
+    "test_the_two_stages_from_page_to_intake_and_the_commits_between",
+    "test_page_exits_1_for_a_failing_proposal_and_2_without_a_proposal",
+    "test_check_prints_the_note_of_another_version_and_the_commands_refuse_it",
     "test_intake_exits_1_for_invalid_answers_and_2_for_a_missing_file",
     "test_main_finds_the_command_by_itself_and_maps_errors_to_exit_2",
 ]
 decisions = ["review-pages"]
+
+[[intent]]
+id = "COD-6"
+scope = "page, the second stage"
+invariant = """
+The second page is built only after answers-own.toml is taken in and committed and unchanged
+(the helper and the rule of the gate between its stages), and only while every proposal passes
+the check. It holds, for every run that has a proposal and for no other, the facts of the first
+page, the own answer of the rater, the checked proposal with its quotes and the check of a second
+agent, all in the visible markup, and asks for the final category and confidence, with a reason
+that is required where the final category differs from the own one. A run without a proposal is
+finished after the first stage. If no run has a proposal there is no second stage, and page
+says so. Once both stages are taken in there is nothing left to build, and a page that exists
+must be the rebuild."""
+reason = """
+The proposal may only reach the rater after the own answer is archived, and a reader must see
+that the second page held exactly the checked proposals; a run that has none has nothing to
+revise."""
+evaluations = [
+    "test_the_second_page_is_built_only_after_the_own_answers_are_taken_in_and_committed",
+    "test_the_second_page_holds_the_facts_the_own_answer_and_the_checked_proposal",
+    "test_a_run_without_a_proposal_is_finished_after_the_first_stage",
+    "test_without_a_proposal_there_is_no_second_stage_and_page_says_so",
+    "test_the_second_page_is_refused_while_a_proposal_fails",
+    "test_the_second_page_is_not_built_from_a_changed_own_answers_file",
+    "test_nothing_is_left_to_build_when_both_stages_are_taken_in",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "COD-7"
+scope = "check, the pages and the answers"
+invariant = """
+check verifies what exists against a rebuild: both pages and both answers files, the chain
+(previous_sha256 is the hash of answers-own.toml), that the own answers were committed before and
+not together with the final answers, that a committed answers file is unchanged, the order of
+the times across the stages and the proposal checks. An answers file that waits for its commit is
+a note, never a problem. Before the own answers are in it needs no proposal and reads none. A
+page is verifiable with the babregen that built it: under another version than the recorded
+babregen_version, check compares no page hash and no page file, prints one note that names the
+version, and checks the rest; page and intake refuse. Where no run has a proposal there is
+no final page and no final answers."""
+reason = """
+An archive of a finished coding is to be checked by a reader who did not run it: the order of the
+stages is shown by the commits, and nothing may change after the commit that followed it."""
+evaluations = [
+    "test_check_follows_the_session_stage_by_stage",
+    "test_a_complete_session_passes_and_check_notices_a_changed_page_or_answers",
+    "test_check_compares_the_final_page_and_answers_with_the_proposal_of_today",
+    "test_the_own_answers_must_be_committed_before_and_not_together_with_the_final_ones",
+    "test_final_answers_while_the_own_answers_are_not_committed_are_a_problem",
+    "test_final_files_without_the_own_answers_are_a_problem",
+    "test_check_follows_the_time_order_across_the_stages",
+    "test_check_notices_a_final_page_or_answers_where_no_run_has_a_proposal",
+    "test_another_version_checks_all_but_the_pages_and_refuses_page_and_intake",
+    "test_a_check_without_pages_or_answers_has_no_note_for_another_version",
+]
+decisions = ["review-pages"]
+
+[[consumers]]
+ref = "tests/coding_project.py"
+kind = "test"
+note = "builds the project and the answers files of the coding tests"

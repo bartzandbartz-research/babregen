@@ -316,8 +316,10 @@ website:
                     file: docs/reference/review.vocab.GAP_ANSWERS.qmd
                   - text: "VERDICTS"
                     file: docs/reference/review.vocab.VERDICTS.qmd
-                  - text: "STAGES"
-                    file: docs/reference/review.vocab.STAGES.qmd
+                  - text: "GATE_STAGES"
+                    file: docs/reference/review.vocab.GATE_STAGES.qmd
+                  - text: "CODING_STAGES"
+                    file: docs/reference/review.vocab.CODING_STAGES.qmd
                   - text: "PROTOCOLS"
                     file: docs/reference/review.vocab.PROTOCOLS.qmd
                   - text: "QUOTE_ROLES"
@@ -386,8 +388,10 @@ website:
                     file: docs/reference/review.coding.Problem.qmd
                   - text: "Evidence"
                     file: docs/reference/review.coding.Evidence.qmd
-                  - text: "ANSWERS"
-                    file: docs/reference/review.coding.ANSWERS.qmd
+                  - text: "Paged"
+                    file: docs/reference/review.coding.Paged.qmd
+                  - text: "Taken"
+                    file: docs/reference/review.coding.Taken.qmd
               - section: "review.gate"
                 contents:
                   - text: "start"
@@ -569,7 +573,8 @@ quartodoc:
         - review.vocab.CONFIDENCE
         - review.vocab.GAP_ANSWERS
         - review.vocab.VERDICTS
-        - review.vocab.STAGES
+        - review.vocab.GATE_STAGES
+        - review.vocab.CODING_STAGES
         - review.vocab.PROTOCOLS
         - review.vocab.QUOTE_ROLES
         - review.vocab.CODING_VOCABULARY
@@ -601,7 +606,8 @@ quartodoc:
         - review.coding.summary_table
         - review.coding.Problem
         - review.coding.Evidence
-        - review.coding.ANSWERS
+        - review.coding.Paged
+        - review.coding.Taken
         - review.gate.start
         - review.gate.assign
         - review.gate.seal

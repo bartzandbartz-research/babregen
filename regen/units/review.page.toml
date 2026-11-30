@@ -3,9 +3,9 @@
 
 summary = """
 The page engine: one self-contained HTML file on which a person answers items, built
-from a description of ordered items, a block that is shown only after the first save and the
-fields to fill. It is shared by the coding and the gate, writes the same bytes for the same
-description, and exports the answers through the table of the file formats."""
+from a description of ordered items and the fields to fill; a saved answer is final. It is
+shared by the coding (one page for each of its two stages) and the gate, writes the same bytes
+for the same description, and exports the answers through the table of the file formats."""
 pace = "slow"
 public = [
     "Column",
@@ -96,19 +96,20 @@ decisions = ["review-pages"]
 id = "PGE-3"
 scope = "PageSpec, Item, Question"
 invariant = """
-What is hidden until the first save lives in the JSON data block and not in the visible markup.
-Each item has a start button, the facts and the two sets of fields; a skipped question is not
-asked; a second save needs a counter unless the page is final, and a final page has no change
-button. A page with bad items or questions is refused."""
+A page holds what its spec gives and nothing else: the text of an item is in the visible markup
+and the JSON data block holds only its id and its constants, so no text can be hidden in the
+file. Each item has a start button, the facts and one set of fields, and every save is final; a
+skipped question is not asked. A question may need an answer only where two values differ, one
+from the answers and one from the constants of the item. A page with bad items or questions is
+refused."""
 reason = """
-The own answer comes before the proposal. A page cannot keep a secret from a person who reads
-its source, so the order is recorded by times; but the visible markup must not show the proposal
-before the save, or the order would mean nothing."""
+A page cannot keep a secret from a person who reads its source, so what must not influence an
+answer is left out of the file, and the engine offers no way to put it in and hide it. The
+order of the answers is then the order of the pages."""
 evaluations = [
-    "test_the_hidden_block_is_only_in_the_data_and_not_in_visible_markup",
-    "test_the_markup_has_the_start_button_the_facts_and_the_two_field_sets",
-    "test_a_skipped_question_is_not_asked_and_a_final_page_has_no_change_button",
-    "test_the_second_save_needs_a_counter_unless_the_page_is_final",
+    "test_the_data_block_holds_the_ids_and_constants_of_the_items_and_no_text",
+    "test_the_markup_has_the_start_button_the_facts_and_one_field_set",
+    "test_a_skipped_question_is_not_asked_and_every_save_is_final",
     "test_a_page_with_bad_items_or_questions_is_refused",
 ]
 decisions = ["review-pages"]
@@ -120,7 +121,9 @@ invariant = """
 The page exports its answers with a pure function of its script, driven by the export table in
 the page data, and that table is the table of `babregen.review.formats` for the kind of file.
 The export equals `dump` byte for byte for coding and for the gate. A table that is not the one
-of the formats is refused. The script is valid JavaScript and holds no field names of its own."""
+of the formats is refused. The script is valid JavaScript and holds no field names of its own.
+The rule that a reason is required where two values differ is a pure function of the script,
+run alone in a test."""
 reason = """
 If the page and the loader described the files each in their own way, a downloaded file could
 pass one and fail the other, or be accepted with a field that no reader expects. One table makes
@@ -134,5 +137,6 @@ evaluations = [
     "test_the_export_function_holds_no_field_names",
     "test_a_blocked_or_throwing_storage_keeps_the_answers_in_memory",
     "test_the_script_touches_the_storage_only_through_the_guarded_store",
+    "test_a_reason_is_required_exactly_when_the_final_category_differs_from_the_own_one",
 ]
 decisions = ["review-pages"]
