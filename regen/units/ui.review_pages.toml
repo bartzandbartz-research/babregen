@@ -136,6 +136,8 @@ evaluations = [
     "test_an_agent_that_runs_too_long_is_stopped_and_the_job_says_why",
     "test_the_checking_agent_has_a_button_only_once_a_proposal_exists_and_a_gate_role_never",
     "test_nothing_of_a_proposal_is_shown_before_the_final_stage",
+    "test_the_check_of_a_coding_shows_no_proposal_before_the_own_answers_are_committed",
+    "test_a_directory_without_a_proposal_may_be_checked_at_any_stage",
     "test_an_agent_that_fails_leaves_only_its_exit_code_and_no_word_of_its_output",
     "test_a_script_of_the_repository_that_changes_after_the_approval_needs_a_new_approval",
     "test_a_program_of_the_repository_is_bound_by_its_content_and_an_unbound_file_is_not",

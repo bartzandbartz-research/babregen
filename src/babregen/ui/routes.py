@@ -583,6 +583,8 @@ def step_page(request: Request) -> Response:
         return found
     step, context = found
     chosen = {k: v[0] for k, v in request.query.items() if v}
+    if step.refuses and chosen and (reason := step.refuses(context, chosen)):
+        return problem(request, 409, step.title, reason)
     return render(
         request,
         step.title,
@@ -648,6 +650,8 @@ def post_step(request: Request) -> Response:
         **{k: v for k, v in values.items() if v not in ("", False)},
         "phase": phase,
     }
+    if step.refuses and (reason := step.refuses(context, values)):
+        return problem(request, 409, step.title, reason)
     if step.plan:
         return _long(request, step, context, values, inputs)
     writes = (

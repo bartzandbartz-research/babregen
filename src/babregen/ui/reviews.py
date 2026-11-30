@@ -33,6 +33,7 @@ __all__ = [
     "agent_allowed",
     "candidate_paths",
     "candidates",
+    "check_refusal",
     "commit_files",
     "next_stage",
     "run_names",
@@ -264,6 +265,33 @@ def candidates(
         },
         {"commit-answers": "coding: own answers", "commit-final": "coding: final answers"},
     )  # fmt: skip
+
+
+def check_refusal(root: Path, info: ReviewDir) -> str:
+    """Why ``coding check`` is not offered for this directory now, or ``""`` if it is.
+
+    The check can quote a proposal in its problems, and the rater must not see a proposal before
+    the own answers are committed: until ``answers-own.toml`` is committed and unchanged
+    (``ReviewStatus.committed``), the check is refused for a coding that has a proposal file.
+    That is an existence test of the files with fixed names, as ``status`` does, and reads
+    nothing. A gate has no such rule.
+    """
+    status = info.raw
+    if info.kind != "coding" or status is None or status.committed is True:
+        return ""
+    names = run_names(root, info)
+    base = root / info.path / "proposals"
+    if any(
+        (base / f"{n}{suffix}").exists()
+        for n in names
+        for suffix in (".toml", ".check.toml")
+    ):
+        return (
+            "A proposal is present and the own answers are not committed yet. The check can "
+            "quote a proposal, which you may not see before your own answer is committed: "
+            "commit answers-own.toml first."
+        )
+    return ""
 
 
 def agent_allowed(info: ReviewDir, final_page_exists: bool) -> str:

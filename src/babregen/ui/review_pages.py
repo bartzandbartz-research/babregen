@@ -136,14 +136,13 @@ def _states(app: App, info: status.ReviewDir) -> tuple[dict[str, str], tuple[str
     return file_states(app, paths), names
 
 
-def _check_link(info: status.ReviewDir) -> str:
-    return str(
-        html.link(
-            f"/step/{info.kind}-check?dir={quote(info.path)}",
-            "Run the check",
-            new_tab=True,
-        )
-    )
+def _check_link(root: Path, info: status.ReviewDir) -> str:
+    """The link to the check of the directory, or the reason that it is not offered yet."""
+    reason = reviews.check_refusal(root, info)
+    if reason:
+        return f"The check is not offered yet. {html.esc(reason)}"
+    where = f"/step/{info.kind}-check?dir={quote(info.path)}"
+    return str(html.link(where, "Run the check", new_tab=True))
 
 
 # --- the page of a directory ----------------------------------------------------------------------
@@ -334,7 +333,9 @@ def directory_page(request: Request) -> Response:
     if st is None or st.stage == "other-version":
         why = info.blocked or "The state of this directory could not be made."
         parts.append(f'<p class="error">{html.esc(why)}</p>')
-        parts.append(f"<p>Only the check is offered here. {_check_link(info)}</p>")
+        parts.append(
+            f"<p>Only the check is offered here. {_check_link(root, info)}</p>"
+        )
         return render(request, f"{info.kind.title()} {info.path}", "".join(parts))
     step = reviews.WHO[info.kind].get(
         st.next_step, reviews.Step("person", st.next_step)
@@ -385,7 +386,7 @@ def directory_page(request: Request) -> Response:
         and st.committed
     ):
         parts.append("<h2>Agent</h2>" + _agent_section(request, info))
-    parts.append(f"<p>{_check_link(info)}</p>")
+    parts.append(f"<p>{_check_link(root, info)}</p>")
     return render(
         request, f"{info.kind.title()} {info.path}", "".join(parts), refresh=refresh
     )
@@ -658,7 +659,9 @@ def post_agent(request: Request) -> Response:
         f"{info.path}/{'BRIEF.md' if role == 'coding-propose' else 'BRIEF-CHECK.md'}"
     )
     argv = agents.expand(agent, brief, f"{info.path}/proposals")
-    argv[0] = str(agents.resolve_program(root, agent.argv[0]))  # exactly what was approved
+    argv[0] = str(
+        agents.resolve_program(root, agent.argv[0])
+    )  # exactly what was approved
 
     def collect(code: int) -> Outcome:
         return Outcome(

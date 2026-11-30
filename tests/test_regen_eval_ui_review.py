@@ -1483,3 +1483,79 @@ def test_approve_says_which_files_are_bound_and_what_the_approval_does_not_cover
     assert "runs with your rights and your environment, without a sandbox" in text
     assert "not what the program does or which other files it reads" in text
     assert str(Path(sys.executable).resolve()) in text
+
+
+# -- coding check does not show a proposal before the own answers are committed
+
+QUOTE_MARK = "QUOTE-MARK-a-line-that-is-not-in-any-file"
+
+
+def bad_proposal(project):
+    from coding_project import valid_proposal
+
+    data = valid_proposal(project)
+    data["group"][0]["quote"][0]["text"] = QUOTE_MARK
+    return data
+
+
+def test_the_check_of_a_coding_shows_no_proposal_before_the_own_answers_are_committed(
+    cweb, project, tmp_path
+):
+    from coding_project import download, own_answers, page_hash, write_proposal
+
+    from babregen.review import coding
+
+    address = start_coding(cweb, project)
+    rel = project.where.relative_to(project.root).as_posix()
+    wait_job(cweb, press(cweb, address, "page"))
+    write_proposal(
+        project, bad_proposal(project)
+    )  # somebody put a failing proposal there
+    here = {"dir": rel}
+
+    def everywhere_clean(stage):
+        for route in (
+            address,
+            "/overview",
+            "/jobs",
+            f"/step/coding-check?dir={rel}",
+            "/step/coding-check",
+        ):
+            assert QUOTE_MARK not in cweb.get(route).body, (stage, route)
+        refused = cweb.post("/step/coding-check", here)
+        assert (
+            refused.status == 409
+            and "commit answers-own.toml first" in refused.body
+            and QUOTE_MARK not in refused.body
+        )
+        assert cweb.get(f"/step/coding-check?dir={rel}").status == 409
+        assert not [j for j in cweb.server.app.store.all() if j.kind == "coding-check"]
+        page = cweb.get(address).body
+        assert "The check is not offered yet." in page and "Run the check" not in page
+        assert [w for w in cweb.everywhere(QUOTE_MARK) if not w.endswith(".html")] == []
+
+    everywhere_clean("own-page")
+    own = download(tmp_path, own_answers(project, page_hash(project, "own")))
+    assert (
+        wait_job(cweb, give(cweb, address, own)).exit_class == "ok"
+    )  # taken in, not committed
+    # the engine itself would quote it now: the guard of the interface is what keeps it away
+    assert any(
+        QUOTE_MARK in p.format() for p in coding.check(project.root, project.where)
+    )
+    everywhere_clean("own-taken")
+    assert wait_job(cweb, press(cweb, address, "commit")).exit_class == "ok"
+    done = wait_job(
+        cweb, cweb.post("/step/coding-check", here)
+    )  # now it runs; problems may be shown
+    assert (
+        done.exit_class == "result" and QUOTE_MARK in cweb.get(f"/jobs/{done.id}").body
+    )
+    assert "Run the check" in cweb.get(address).body
+
+
+def test_a_directory_without_a_proposal_may_be_checked_at_any_stage(cweb, project):
+    address = start_coding(cweb, project)
+    rel = project.where.relative_to(project.root).as_posix()
+    done = wait_job(cweb, cweb.post("/step/coding-check", {"dir": rel}))
+    assert done.exit_class == "ok" and "Run the check" in cweb.get(address).body

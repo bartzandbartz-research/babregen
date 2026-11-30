@@ -40,7 +40,7 @@ from babregen.spec import (
     RegenSpec,
     resolve_unit,
 )
-from babregen.ui import html, results, status
+from babregen.ui import html, results, reviews, status
 from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig
 from babregen.ui.jobs import Outcome
 from babregen.ui.project import pilot_modules, unit_stem
@@ -160,6 +160,9 @@ class Step:
             `Plan`; the step is previewed (the command line is shown) and then started as a
             subprocess, and `run` is not used.
         blockers (Callable | None): For a step that cannot run yet, what is missing.
+        refuses (Callable | None): ``refuses(context, values)`` gives the reason that the
+            step must not run for these values, or ``""``; it is asked at the form and before
+            the job is made.
     """
 
     name: str
@@ -171,6 +174,7 @@ class Step:
     needs_spec: bool = True
     plan: Callable[[Context, Values], Plan] | None = None
     blockers: Callable[[Context], list[str]] | None = None
+    refuses: Callable[[Context, Values], str] | None = None
 
 
 def _pairs(values) -> list[tuple[str, str]]:
@@ -597,6 +601,14 @@ def _gate_check(c: Context, v: Values, phase: str) -> Outcome:
     return Outcome("result" if done.problems else "ok", summary, tables=tuple(tables))
 
 
+def _coding_refusal(c: Context, v: Values) -> str:
+    """``coding check`` waits for the commit of the own answers if a proposal is present."""
+    for info in status.review_dirs(c.records):
+        if info.kind == "coding" and info.path == v.get("dir"):
+            return reviews.check_refusal(c.root, info)
+    return ""
+
+
 def _coding_check(c: Context, v: Values, phase: str) -> Outcome:
     notes: list[str] = []
     found = coding.check(c.root, c.root / str(v["dir"]), None, notes=notes)
@@ -768,7 +780,7 @@ STEPS: dict[str, Step] = {
         Step("gate-start", "Start a gate", _fields("reports|Mutation reports with survivors|pick|mutation_reports|*"), _gate_start, locks=True),
         Step("coding-start", "Start a coding", _fields("runs|Rejected runs|pick|rejected_runs|*"), _coding_start, locks=True),
         Step("gate-check", "Check a gate", _fields("dir|Gate directory|select|gate_dirs"), _gate_check),
-        Step("coding-check", "Check a coding", _fields("dir|Coding directory|select|coding_dirs"), _coding_check),
+        Step("coding-check", "Check a coding", _fields("dir|Coding directory|select|coding_dirs"), _coding_check, refuses=_coding_refusal),
         Step("measures", "Measures", (), _measures),
         Step("schema", "Schema", _fields("kind|Kind|select|schemas", "write|Write it to regen/schemas/ (never overwrites)|check||*"), _schema, needs_spec=False),
         Step("explain", "Explain", _fields("id|Check|select|checks"), _explain, needs_spec=False),
