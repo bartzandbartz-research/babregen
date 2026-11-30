@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import contextlib
 import os
+import signal
 import sys
+import threading
 import webbrowser
 from collections.abc import Callable
 from pathlib import Path
@@ -111,6 +113,10 @@ def serve(
         ready: Called with the server after it is bound and before it serves; a test
             uses it to learn the port.
 
+    A SIGTERM or Ctrl-C stops the server, and with it the long job that runs: its process
+    group is terminated, then killed after a short grace, and the job is recorded as
+    interrupted.
+
     Raises:
         ConfigurationError: If `root` is not in a git repository, a configuration file
             does not load, or the port is not available.
@@ -160,8 +166,15 @@ def serve(
         print(f"babregen ui: serving {server.origin}/  (Ctrl-C stops)", flush=True)
         if ready is not None:
             ready(server)
+        if threading.current_thread() is threading.main_thread():
+            # SIGTERM stops the server like Ctrl-C does, so its long job is stopped too
+            def stop(number: int, frame: object) -> None:
+                threading.Thread(target=server.shutdown).start()
+
+            signal.signal(signal.SIGTERM, stop)
         with contextlib.suppress(KeyboardInterrupt):
             server.serve_forever()
     finally:
+        server.app.store.runner.stop()
         server.server_close()
         forget()
