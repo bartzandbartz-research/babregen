@@ -942,10 +942,9 @@ def _next_stage(s: _Session, seal_data: dict[str, object]) -> str | None:
 
 
 def next_stage(spec: RegenSpec, directory: Path | str) -> str:
-    """The stage whose page is the next one: the first stage of this gate whose rating is not
-    taken in.
+    """The stage whose page is the next one.
 
-    A gate has the stages ``blind`` and ``second``, and ``third`` only if the seal drew a
+    It is the first stage of this gate whose rating is not taken in. A gate has the stages ``blind`` and ``second``, and ``third`` only if the seal drew a
     mutant; the seal says which. Only the existence of the rating files is looked at.
 
     Args:

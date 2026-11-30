@@ -1288,8 +1288,10 @@ def _next_stage(ctx: _Coding) -> str | None:
 
 
 def next_stage(root: Path, directory: Path | str) -> str:
-    """The stage whose page is the next one: ``own`` until ``answers-own.toml`` exists, then
-    ``final`` until ``answers-final.toml`` does. Only the existence of the files is looked at.
+    """The stage whose page is the next one.
+
+    It is ``own`` until ``answers-own.toml`` exists, then ``final`` until ``answers-final.toml``
+    does. Only the existence of the files is looked at.
 
     Args:
         root: The project root.

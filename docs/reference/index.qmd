@@ -214,7 +214,7 @@ and the steps of the coding and of the gate.
 | [review.coding.Taken](review.coding.Taken.qmd#babregen.review.coding.Taken) | What `intake` took in. |
 | [review.coding.status](review.coding.status.qmd#babregen.review.coding.status) | Where a coding directory stands, and what blocks the next step. |
 | [review.coding.rebuild_page](review.coding.rebuild_page.qmd#babregen.review.coding.rebuild_page) | The bytes of the page of `stage`, rebuilt from the files; nothing is written. |
-| [review.coding.next_stage](review.coding.next_stage.qmd#babregen.review.coding.next_stage) | The stage whose page is the next one: ``own`` until ``answers-own.toml`` exists, then |
+| [review.coding.next_stage](review.coding.next_stage.qmd#babregen.review.coding.next_stage) | The stage whose page is the next one. |
 | [review.gate.start](review.gate.start.qmd#babregen.review.gate.start) | Begin a gate session in an empty review directory. |
 | [review.gate.assign](review.gate.assign.qmd#babregen.review.gate.assign) | Assign to every survivor, at random, a verdict that the first agent did not propose. |
 | [review.gate.seal](review.gate.seal.qmd#babregen.review.gate.seal) | Draw the planted proposals and commit to everything by salted hashes. |
@@ -229,7 +229,7 @@ and the steps of the coding and of the gate.
 | [review.gate.Failed](review.gate.Failed.qmd#babregen.review.gate.Failed) | Content was checked and fails: the exit code is 1. |
 | [review.gate.status](review.gate.status.qmd#babregen.review.gate.status) | Where a gate directory stands, and what blocks the next step. |
 | [review.gate.rebuild_pages](review.gate.rebuild_pages.qmd#babregen.review.gate.rebuild_pages) | The bytes of the page of `stage`, rebuilt from the files; nothing is written. |
-| [review.gate.next_stage](review.gate.next_stage.qmd#babregen.review.gate.next_stage) | The stage whose page is the next one: the first stage of this gate whose rating is not |
+| [review.gate.next_stage](review.gate.next_stage.qmd#babregen.review.gate.next_stage) | The stage whose page is the next one. |
 | [review.gate.ReviewStatus](review.gate.ReviewStatus.qmd#babregen.review.gate.ReviewStatus) | Where a gate or a coding directory stands, from files with fixed names and git only. |
 
 ## Drivers

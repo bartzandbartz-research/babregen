@@ -4,8 +4,10 @@
 review.coding.next_stage(root, directory)
 ```
 
-The stage whose page is the next one: ``own`` until ``answers-own.toml`` exists, then
-``final`` until ``answers-final.toml`` does. Only the existence of the files is looked at.
+The stage whose page is the next one.
+
+It is ``own`` until ``answers-own.toml`` exists, then ``final`` until ``answers-final.toml``
+does. Only the existence of the files is looked at.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
