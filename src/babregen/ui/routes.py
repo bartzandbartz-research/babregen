@@ -25,9 +25,9 @@ from urllib.parse import quote
 
 from babregen._tools import ConfigurationError
 from babregen.spec import SpecError
-from babregen.ui import commit, config, html, status, steps
-from babregen.ui.jobs import JOB_ID, Busy, Job, Outcome
-from babregen.ui.project import load, packages
+from babregen.ui import commit, config, html, review_pages, status, steps
+from babregen.ui.jobs import HIDDEN_LOG_KINDS, JOB_ID, Busy, Job, Outcome
+from babregen.ui.project import below_project, load, packages
 from babregen.ui.web import (
     App,
     Handler,
@@ -191,7 +191,8 @@ def _review_rows(reviews: tuple[status.ReviewDir, ...]) -> html.Html:
             f"<br>blocked: {html.esc(r.blocked)}" if r.blocked else ""
         )
         facts = ", ".join(r.facts)
-        rows.append([r.path, r.kind, html.badge(r.stage), html.Html(text), facts])
+        opened = html.link(f"/review/{r.id}/", r.path, new_tab=True)
+        rows.append([opened, r.kind, html.badge(r.stage), html.Html(text), facts])
     return html.table(["directory", "kind", "stage", "next", "facts"], rows)
 
 
@@ -247,10 +248,7 @@ def overview_page(request: Request) -> Response:
         )
     sections.append("<h2>Review directories</h2>")
     if reviews:
-        sections.append(
-            _review_rows(reviews)
-            + '<p class="note">The pages of the gate and the coding come with a later stage.</p>'
-        )
+        sections.append(_review_rows(reviews))
     else:
         sections.append("<p>There is none below regen/runs/.</p>")
     return render(request, "Overview", "".join(sections), counters=counters)
@@ -294,7 +292,7 @@ def _result_cell(value: object, root: Path) -> object:
 def _commit_section(request: Request, job: Job, states: dict[str, str]) -> str:
     app = request.app
     root = app.project.root
-    if job.kind == "commit" and job.exit_class == "ok":
+    if job.kind in ("commit", "review-commit") and job.exit_class == "ok":
         return _push_section(request, job)
     if not job.files or commit.message_for(job) is None:
         return ""
@@ -358,12 +356,32 @@ def _elapsed(job: Job) -> str:
     return f"{seconds // 60} min {seconds % 60} s" if seconds >= 60 else f"{seconds} s"
 
 
+def _log_may_show(request: Request, job: Job) -> bool:
+    """Whether the log of an agent may be shown: after ``answers-final.toml`` is taken in."""
+    where = job.inputs.get("dir")
+    if not isinstance(where, str) or not below_project(where):
+        return False
+    return (request.app.project.root / where / "answers-final.toml").is_file()
+
+
 def _process_section(request: Request, job: Job) -> str:
     """The command line, the progress, the end of the log and the cancel button of a long job."""
     if not job.argv:
         return ""
     runner = request.app.store.runner
     parts = [f'<h2>Command</h2><pre class="log">{html.esc(shlex.join(job.argv))}</pre>']
+    hidden = job.kind in HIDDEN_LOG_KINDS and not _log_may_show(request, job)
+    if hidden:
+        # the output of an agent can hold its proposal: the state and the exit are all there is
+        parts.append(
+            "<p>The output of this command is not shown here. It can hold the proposal of an "
+            "agent; it is shown after the coding is complete.</p>"
+        )
+        if job.running:
+            parts.append(
+                html.form(f"/jobs/{job.id}/cancel", request.token, "", "Cancel")
+            )
+        return "".join(parts)
     if job.kind == "mutate":
         done = sum(
             1
@@ -371,7 +389,8 @@ def _process_section(request: Request, job: Job) -> str:
             if re.match(r"M[0-9]+ ", x)
         )
         parts.append(f"<p>{done} mutants done.</p>")
-    parts.append(f'<h2>Log</h2><pre class="log">{html.esc(runner.tail(job.id))}</pre>')
+    shown = runner.tail(job.id, reveal=job.kind in HIDDEN_LOG_KINDS)
+    parts.append(f'<h2>Log</h2><pre class="log">{html.esc(shown)}</pre>')
     if job.running:
         parts.append(html.form(f"/jobs/{job.id}/cancel", request.token, "", "Cancel"))
     return "".join(parts)
@@ -631,8 +650,10 @@ def post_step(request: Request) -> Response:
     }
     if step.plan:
         return _long(request, step, context, values, inputs)
-    writes = (step.writes and phase == "write") or bool(
-        values.get("save") or values.get("write")
+    writes = (
+        (step.writes and phase == "write")
+        or step.locks
+        or bool(values.get("save") or values.get("write"))
     )
     work = lambda: step.run(context, values, phase)
     return start(request, step.name, step.title, inputs, work, writes)
@@ -664,7 +685,11 @@ def post_push(request: Request) -> Response:
     """``POST /push/<job-id>``: push the branch to its upstream; a job of its own."""
     app, root = request.app, request.app.project.root
     job = app.store.get(request.groups[0])
-    if job is None or job.kind != "commit" or job.exit_class != "ok":
+    if (
+        job is None
+        or job.kind not in ("commit", "review-commit")
+        or job.exit_class != "ok"
+    ):
         return problem(
             request, 404, "Not found", "There is no commit job with this id."
         )
@@ -708,6 +733,7 @@ ROUTES: tuple[Route, ...] = (
     _route("POST", rf"/push/({JOB_ID.pattern})", post_push),
     _route("GET", r"/static/style\.css", style_sheet),
     _route("GET", r"/static/ui\.js", script),
+    *review_pages.ROUTES,
 )
 """The fixed table of the interface. Nothing else is answered."""
 

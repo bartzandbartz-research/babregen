@@ -18,6 +18,7 @@ public = [
     "Results",
     "UnitRow",
     "find_results",
+    "review_id",
     "pilot_status",
     "review_dirs",
 ]
@@ -147,4 +148,19 @@ note = "the overview page renders the rows"
 [[consumers]]
 ref = "tests/test_regen_eval_ui_status.py"
 kind = "test"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/review_pages.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/reviews.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/steps.py"
+kind = "code"
 note = ""

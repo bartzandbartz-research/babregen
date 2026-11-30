@@ -232,3 +232,8 @@ note = "runs the command through `main`"
 ref = "tests/test_regen_eval_ui_runner.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_review.py"
+kind = "test"
+note = ""

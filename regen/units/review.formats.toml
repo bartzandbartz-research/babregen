@@ -180,3 +180,18 @@ note = "names `FIELDS` as the table of the file formats"
 ref = "tests/ui_longhelp.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/reviews.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_review.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/ui_review_helpers.py"
+kind = "test"
+note = ""

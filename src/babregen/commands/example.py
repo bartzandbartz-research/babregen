@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 
 from babregen.commands import add_command, position
-from babregen.explain import EXAMPLES, example_text
+from babregen.explain import EXAMPLES, TEMPLATES, example_text
 from babregen.spec import RegenSpec
 
 __all__ = ["register"]
@@ -31,6 +31,6 @@ def register(sub: argparse._SubParsersAction) -> None:
     )
     command.add_argument(
         "kind",
-        choices=sorted(EXAMPLES),
+        choices=sorted({**EXAMPLES, **TEMPLATES}),
         help="the kind of record to show an example of",
     )

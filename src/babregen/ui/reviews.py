@@ -1,0 +1,303 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""What the page of a gate or coding directory decides, apart from how it is drawn.
+
+For a directory: who acts next and what they do, in plain words (`WHO`); which button the
+stage allows (`allowed`); the fixed list of files and the fixed message of the commit of its
+step (`commit_files`); whether an agent may run (`agent_allowed`). Everything is derived from
+`babregen.review.gate.status` and `babregen.review.coding.status`, which read the files with
+fixed names and git and nothing below ``sealed/`` or ``proposals/``; the lists of files below
+those folders are the fixed names of the engine, never a listing of the folder.
+
+The role sentence of the gate pages stays true: the gate has no button for the agents, for
+``gate assign`` or for ``gate seal``. An operator, another person or an agent session, runs
+them in a terminal, and the page says who acts next and which command they run.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import cast
+
+from babregen.review import vocab
+from babregen.review.formats import load
+from babregen.ui.status import ReviewDir
+
+__all__ = [
+    "CLOCK_LIMITS",
+    "SEALED_FILES",
+    "WHO",
+    "Step",
+    "agent_allowed",
+    "candidate_paths",
+    "candidates",
+    "commit_files",
+    "next_stage",
+    "run_names",
+    "unit_label",
+]
+
+SEALED_FILES = ("key", "shown", "first", "second", "assignment")
+"""The files with fixed names below ``sealed/``: the same as the engine's ``_SEALED_FILES``,
+which a test pins. They are committed with the last rating and are never listed or shown."""
+
+CLOCK_LIMITS = {"gate": 2, "coding": 120}
+"""Seconds that the clock of the browser may differ from the clock of the server before the
+page warns. The coding allows 120 seconds. The gate allows no difference between the clock of
+the browser and the commit time; a difference cannot be measured to the second across a
+request, so the warning starts above 2 seconds."""
+
+
+@dataclass(frozen=True)
+class Step:
+    """Who acts at a next step of a directory and what they do.
+
+    Attributes:
+        who (str): ``person`` (in the browser), ``operator`` (in a terminal), ``agent`` or
+            ``git`` (a commit or a push, by a button).
+        text (str): What happens, in plain words.
+        command (str): For an operator, the command line with ``{dir}`` for the directory.
+    """
+
+    who: str
+    text: str
+    command: str = ""
+
+
+WHO: dict[str, dict[str, Step]] = {
+    "gate": {
+        "write-first": Step(
+            "operator",
+            "The first agent writes its proposal for every survivor from BRIEF-first.md. "
+            "The interface has no button for it: an operator, another person or an agent "
+            "session, does it in a terminal, and this page shows the new state when it is "
+            "loaded again.",
+        ),
+        "assign": Step(
+            "operator",
+            "The operator draws the assignment for the second agent.",
+            "babregen gate assign {dir}",
+        ),
+        "write-second": Step(
+            "operator",
+            "The second agent writes its proposal from BRIEF-second.md, in a fresh session "
+            "that sees nothing of the first. The operator does it in a terminal.",
+        ),
+        "seal": Step(
+            "operator",
+            "The operator checks the two proposals, draws the mutants for the second and "
+            "third page and seals the session.",
+            "babregen gate seal {dir}",
+        ),
+        "commit-seal": Step(
+            "git",
+            "Commit seal.toml (with the files of the start that are not committed yet). The "
+            "blind page can be built only after this commit, and only if it is on the "
+            "upstream.",
+        ),
+        "push-seal": Step(
+            "git",
+            "Push the commit of seal.toml: the blind page records whether it is on the "
+            "upstream.",
+        ),
+        "page": Step("person", "Build the next page."),
+        "intake": Step(
+            "person",
+            "Rate every mutant on the page, press the download button of the page, and give "
+            "the downloaded file, unchanged, to the interface.",
+        ),
+        "commit-rating": Step(
+            "git", "Commit the rating that was taken in, with the page it was made on."
+        ),
+        "commit-last": Step(
+            "git",
+            "Commit the last rating with its page, verdicts.toml, the sealed files and the "
+            "removal of .gitignore.",
+        ),
+        "check": Step("person", "Run the check of the gate."),
+        "none": Step(
+            "person", "Nothing: the gate is complete. Run the check to see it."
+        ),
+    },
+    "coding": {
+        "page": Step("person", "Build the next page."),
+        "intake": Step(
+            "person",
+            "Answer on the page, press the download button of the page, and give the "
+            "downloaded file, unchanged, to the interface.",
+        ),
+        "commit-answers": Step(
+            "git",
+            "Commit answers-own.toml with the manifest, the briefs and the first page. The "
+            "agent runs only after this commit, so that the own answer comes first.",
+        ),
+        "propose": Step(
+            "agent",
+            "The agent writes a proposal for each run from BRIEF.md. Its output is not "
+            "shown here.",
+        ),
+        "check": Step(
+            "agent",
+            "Check the proposals. The agent that checks writes the second look from "
+            "BRIEF-CHECK.md; the check of the coding verifies every quotation.",
+        ),
+        "commit-final": Step(
+            "git", "Commit answers-final.toml with the final page and the proposals."
+        ),
+        "none": Step(
+            "person", "Nothing: the coding is complete. Run the check to see it."
+        ),
+    },
+}
+"""Who acts at each next step of a gate and of a coding, in plain words."""
+
+
+def next_stage(root: Path, info: ReviewDir) -> str:
+    """The stage whose page is the next one, from the files with fixed names.
+
+    A gate: the first stage of the vocabulary whose rating does not exist; none once
+    ``verdicts.toml`` exists. A coding: ``own`` until ``answers-own.toml`` exists, then
+    ``final`` until ``answers-final.toml`` does.
+
+    Returns:
+        str: ``blind``, ``second``, ``third``, ``own`` or ``final``; ``""`` if none is next.
+    """
+    base = root / info.path
+    if info.kind == "gate":
+        if (base / "verdicts.toml").exists():
+            return ""
+        return next(
+            (s for s in vocab.GATE_STAGES if not (base / f"rating-{s}.toml").exists()),
+            "",
+        )
+    if not (base / "answers-own.toml").exists():
+        return "own"
+    return "" if (base / "answers-final.toml").exists() else "final"
+
+
+def unit_label(info: ReviewDir) -> str:
+    """The unit names of a directory for a commit message, as ``a`` or ``a,b``."""
+    names = [n.split(".", 1)[-1] if "." in n else n for n in info.units]
+    return ",".join(names[:3]) or PurePosixPath(info.path).name
+
+
+def commit_files(
+    root: Path, info: ReviewDir, states_of: dict[str, str], names: tuple[str, ...] = ()
+) -> tuple[list[str], str] | None:
+    """The fixed list of files and the fixed message of the commit of the next step.
+
+    The list is the one of the ADR (section 6, commit rule 4): the seal with the files of the
+    start; a rating with its page; the last rating with its page, ``verdicts.toml``, the
+    sealed files and the removal of ``.gitignore``; the own answers with the manifest, the
+    briefs and the first page; the final answers with the final page and the proposals. At
+    most one file of an evidence chain is in it. A file that is committed and unchanged is
+    left out, because a commit of an unchanged path is refused; a tracked file that is gone is
+    a removal and stays in. The files below ``sealed/`` and ``proposals/`` are the fixed names
+    of the engine, never a listing of the folder.
+
+    Args:
+        root: The project root.
+        info: The directory.
+        states_of: The git state of every path that `candidate_paths` names
+            (`babregen._git.states`).
+        names: For a coding, the names of its runs, from its manifest.
+
+    Returns:
+        tuple[list[str], str] | None: The files and the message; ``None`` if the next step
+        is no commit.
+    """
+    status = info.raw
+    if status is None:
+        return None
+    wanted, message = candidates(info, names)
+    step = status.next_step
+    if step not in wanted:
+        return None
+    files = []
+    for name in wanted[step]:
+        rel = f"{info.path}/{name}"
+        state = states_of.get(rel, "untracked")
+        present = (root / rel).exists()
+        if (present and state != "clean") or (not present and state == "modified"):
+            files.append(rel)
+    return files, message[step]
+
+
+def candidates(
+    info: ReviewDir, run_names: tuple[str, ...] = ()
+) -> tuple[dict[str, list[str]], dict[str, str]]:
+    """The names below the directory that each commit step may take, and its message.
+
+    The stage of a rating is not known here: both ratings that may be next are named, and
+    `commit_files` keeps those that exist and are not committed.
+    """
+    label = unit_label(info)
+    if info.kind == "gate":
+        ratings = [f"rating-{s}.toml" for s in vocab.GATE_STAGES]
+        pages = [f"gate-{s}.html" for s in vocab.GATE_STAGES]
+        return (
+            {
+                "commit-seal": ["seal.toml", "gate.toml", "BRIEF-first.md", "BRIEF-second.md", ".gitignore"],
+                "commit-rating": [*ratings, *pages],
+                "commit-last": [
+                    *ratings, *pages, "verdicts.toml", ".gitignore",
+                    *(f"sealed/{n}.toml" for n in SEALED_FILES),
+                ],
+            },
+            {
+                "commit-seal": f"gate({label}): seal",
+                "commit-rating": f"gate({label}): rating",
+                "commit-last": f"gate({label}): complete",
+            },
+        )  # fmt: skip
+    proposals = [
+        f"proposals/{name}{suffix}"
+        for name in run_names
+        for suffix in (".toml", ".check.toml")
+    ]
+    return (
+        {
+            "commit-answers": ["answers-own.toml", "coding.toml", "BRIEF.md", "BRIEF-CHECK.md", "coding-own.html"],
+            "commit-final": ["answers-final.toml", "coding-final.html", *proposals],
+        },
+        {"commit-answers": "coding: own answers", "commit-final": "coding: final answers"},
+    )  # fmt: skip
+
+
+def agent_allowed(info: ReviewDir, final_page_exists: bool) -> str:
+    """Why no coding agent may run now, or ``""`` if one may.
+
+    The rules of the ADR: a coding agent runs only after ``answers-own.toml`` is committed,
+    so that the own answer comes first by construction, and not once the final page exists,
+    because its hash depends on the proposals.
+    """
+    status = info.raw
+    if info.kind != "coding" or status is None:
+        return "Only a coding has agents."
+    if status.stage == "other-version":
+        return status.blocked or "This directory was started with another version."
+    if status.stage not in ("proposals-pending", "ready") or not status.committed:
+        return "The agent runs after answers-own.toml is committed."
+    if final_page_exists:
+        return "The final page exists; its hash depends on the proposals, so no agent runs now."
+    return ""
+
+
+def run_names(root: Path, info: ReviewDir) -> tuple[str, ...]:
+    """The names of the runs of a coding, from its manifest (a file with a fixed name)."""
+    try:
+        runs = cast(
+            list[dict[str, object]],
+            load(root / info.path / "coding.toml", "coding")["run"],
+        )
+        return tuple(str(r["name"]) for r in runs)
+    except Exception:  # noqa: BLE001 - no manifest, no list: the commit then names less
+        return ()
+
+
+def candidate_paths(info: ReviewDir, names: tuple[str, ...]) -> list[str]:
+    """Every path that `commit_files` may ask about, below the project, for one git call."""
+    wanted, _ = candidates(info, names)
+    return sorted({f"{info.path}/{n}" for step in wanted.values() for n in step})

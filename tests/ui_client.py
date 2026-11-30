@@ -88,6 +88,35 @@ class Client:
         finally:
             connection.close()
 
+    def upload(
+        self,
+        path: str,
+        body: bytes,
+        *,
+        content_type: str,
+        origin: bool = True,
+        headers: dict[str, str] | None = None,
+    ) -> Reply:
+        """POST a body as it is, with the cookie and the own origin: for an upload."""
+        sent = {"Content-Type": content_type, **(headers or {})}
+        if self.cookie:
+            sent["Cookie"] = self.cookie
+        if origin:
+            sent.setdefault("Origin", self.server.origin)
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", self.server.port, timeout=10
+        )
+        try:
+            connection.request("POST", path, body=body, headers=sent)
+            answer = connection.getresponse()
+            return Reply(
+                answer.status,
+                {name.lower(): value for name, value in answer.getheaders()},
+                answer.read().decode("utf-8", "replace"),
+            )
+        finally:
+            connection.close()
+
     def get(self, path: str, **kw) -> Reply:
         return self.request("GET", path, **kw)
 

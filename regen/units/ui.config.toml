@@ -146,3 +146,8 @@ note = ""
 ref = "src/babregen/ui/web.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "tests/ui_review_helpers.py"
+kind = "test"
+note = ""

@@ -7,7 +7,7 @@ for each of the 39 check IDs (a wrong fragment, the corrected fragment, the usua
 one complete, commented record for each record kind. Both use the names of the sample
 repository, so the tests can run them."""
 pace = "medium"
-public = ["EXAMPLES", "EXPLANATIONS", "Explanation", "example_text", "explain_text"]
+public = ["EXAMPLES", "EXPLANATIONS", "TEMPLATES", "Explanation", "example_text", "explain_text"]
 depends_on = ["babregen.checks.CHECKS", "babregen.spec.SpecError", "babregen.spec.similar"]
 evaluations = ["tests/test_regen_eval_explain.py"]
 unit_tests = []

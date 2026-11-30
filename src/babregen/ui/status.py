@@ -43,6 +43,7 @@ __all__ = [
     "find_results",
     "pilot_status",
     "review_dirs",
+    "review_id",
 ]
 
 COLUMNS = ("record", "check", "deletion", "mutation", "gate", "run", "coding")
@@ -120,6 +121,12 @@ class UnitRow:
         return bool(self.record)
 
 
+def review_id(kind: str, path: str) -> str:
+    """The address of a review directory: ``gate-`` or ``coding-`` and ten hex digits of the
+    hash of its path below the project."""
+    return f"{kind}-{hashlib.sha256(path.encode('utf-8')).hexdigest()[:10]}"
+
+
 @dataclass(frozen=True)
 class ReviewDir:
     """A gate or a coding directory of the project, as its ``status`` reports it.
@@ -132,6 +139,8 @@ class ReviewDir:
         next (str): The next step in plain words.
         blocked (str): Why it cannot be taken; ``""`` if nothing blocks it.
         facts (tuple[str, ...]): Counts that the pages show too.
+        raw (ReviewStatus | None): The status itself, for the page of the directory; ``None``
+            if it could not be made.
     """
 
     kind: str
@@ -141,6 +150,13 @@ class ReviewDir:
     next: str
     blocked: str = ""
     facts: tuple[str, ...] = ()
+    raw: gate.ReviewStatus | None = None
+
+    @property
+    def id(self) -> str:
+        """The address of the directory: its kind and a hash of its path. A request names a
+        directory by this and never by a path."""
+        return review_id(self.kind, self.path)
 
 
 @dataclass(frozen=True)
@@ -250,7 +266,7 @@ def review_dirs(spec: RegenSpec, found: Results | None = None) -> tuple[ReviewDi
             out.append(
                 ReviewDir(
                     kind, rel, units, s.stage, nexts.get(s.next_step, s.next_step),
-                    s.blocked or "", tuple(facts),
+                    s.blocked or "", tuple(facts), s,
                 )
             )  # fmt: skip
     return tuple(out)
@@ -387,8 +403,7 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         return row(f"run the mutation analysis of {stem} again", stale_report, "mutate")
     if survivors and not mine:
         return row(
-            f"start the gate for the {survivors} survivors of {stem}: babregen gate start "
-            "(the pages of this step come with a later stage)"
+            f"start the gate for the {survivors} survivors of {stem}", "", "gate-start"
         )
     if mine and mine[-1].stage != "complete":
         return row(f"gate: {mine[-1].next}", mine[-1].blocked)
@@ -399,7 +414,7 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
             f"judge or regenerate {stem} again", stale_run[0].message, "score", "local"
         )
     if ran.text == "rejected" and not coded:
-        return row("code the failure of the rejected run: babregen coding start")
+        return row("code the failure of the rejected run", "", "coding-start")
     if coded and coded[-1].stage != "complete":
         return row(f"coding: {coded[-1].next}", coded[-1].blocked)
     return UnitRow(module, rel, cells)

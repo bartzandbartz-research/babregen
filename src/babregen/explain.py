@@ -21,7 +21,14 @@ from dataclasses import dataclass
 from babregen.checks import CHECKS
 from babregen.spec import SpecError, similar
 
-__all__ = ["EXAMPLES", "EXPLANATIONS", "Explanation", "example_text", "explain_text"]
+__all__ = [
+    "EXAMPLES",
+    "EXPLANATIONS",
+    "TEMPLATES",
+    "Explanation",
+    "example_text",
+    "explain_text",
+]
 
 
 @dataclass(frozen=True)
@@ -629,6 +636,40 @@ the entry. Each loads with the strict loader.
 """
 
 
+TEMPLATES: dict[str, str] = {
+    "agents": """\
+# regen/agents.toml: the commands that the buttons of `babregen ui` run for the coding. Only a
+# person writes this file, in an editor; the browser has no form for a command line. A command
+# runs only after you approved it once in a terminal: `babregen ui --approve` shows every
+# argument in full, the working directory, the resolved program and the time limit, and a
+# changed command, role or project needs a new approval.
+#
+# The command is a list of arguments. No shell is involved and nothing is expanded except the
+# two words {brief} and {target}, which are replaced by paths below the project: {brief} is
+# the brief of the role in the coding directory, and {target} is its proposals/ directory.
+# The agent starts in the project root, without standard input, in a process group of its own.
+# Its output is kept in a log that the page does not show until the coding is complete.
+
+format = 1
+
+[[agent]]
+role = "coding-propose"                # writes a proposal for each run
+argv = ["<program>", "<argument>", "Read {brief} and write the proposals below {target}."]
+timeout_s = 900
+
+[[agent]]
+role = "coding-check"                  # a second agent that checks each proposal
+argv = ["<program>", "<argument>", "Read {brief} and write the checks below {target}."]
+timeout_s = 900
+
+# The two agents of the gate have no entry: `gate assign`, `gate seal` and the agents that
+# write the two proposals are run by an operator in a terminal, never by this interface,
+# because whoever drew and sealed the proposals does not rate.
+""",
+}
+"""Templates of files that are no record: what ``babregen example`` prints for them."""
+
+
 def example_text(kind: str) -> str:
     """The example record of a kind, as ``babregen example`` prints it.
 
@@ -650,9 +691,10 @@ def example_text(kind: str) -> str:
         print(example_text("decision"))
         ```
     """
-    if kind not in EXAMPLES:
+    kinds = {**EXAMPLES, **TEMPLATES}
+    if kind not in kinds:
         raise SpecError(
-            f"unknown record kind '{kind}'; the kinds are {', '.join(EXAMPLES)}",
-            suggestion=similar(kind, EXAMPLES),
+            f"unknown record kind '{kind}'; the kinds are {', '.join(kinds)}",
+            suggestion=similar(kind, kinds),
         )
-    return EXAMPLES[kind]
+    return kinds[kind]

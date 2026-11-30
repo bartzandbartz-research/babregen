@@ -1,0 +1,319 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The commands of the coding agents, and the approval that each needs.
+
+``regen/agents.toml`` belongs to the project and is committed; only a person writes it, in an
+editor. A command line that lies in a repository and runs on a button means that a cloned
+repository can bring a command with it, so a command runs only after the person approved it
+once in a terminal (``babregen ui --approve``). The approval is a record in a file of the user
+outside every repository, readable by the user only, bound to the hash of the repository
+root, the role and the text of the command including its time limit: a changed argument, role
+or project needs a new approval. A request from the browser cannot approve anything, and no
+code of the server writes an approval except `approve`, which asks on a terminal.
+
+The two agents of the gate have no entry: ``gate assign``, ``gate seal`` and the agents that
+write the two proposals are run by an operator in a terminal, because whoever drew and sealed
+the proposals does not rate. A role of the gate in the file is refused with that reason.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen._tools import ConfigurationError
+from babregen.spec import toml_string
+
+__all__ = [
+    "GATE_ROLES",
+    "PLACEHOLDERS",
+    "ROLES",
+    "Agent",
+    "agents_path",
+    "approval_key",
+    "approvals_path",
+    "approve",
+    "expand",
+    "find",
+    "is_approved",
+    "load_agents",
+]
+
+FORMAT = 1
+ROLES = ("coding-propose", "coding-check")
+"""The roles that have a button."""
+
+GATE_ROLES = ("gate-first", "gate-second")
+"""The roles of the gate: named in the template of the ADR, refused by the loader."""
+
+PLACEHOLDERS = ("{brief}", "{target}")
+"""The only words of an argument that are replaced."""
+
+_TIMEOUT = (1, 86400)
+_BRACES = re.compile(r"\{[^{}]*\}")
+
+
+@dataclass(frozen=True)
+class Agent:
+    """One agent command of ``regen/agents.toml``.
+
+    Attributes:
+        role (str): One of `ROLES`.
+        argv (tuple[str, ...]): The program and its arguments; ``{brief}`` and ``{target}``
+            are replaced when it runs.
+        timeout_s (int): The time limit in seconds; the process group is stopped after it.
+    """
+
+    role: str
+    argv: tuple[str, ...]
+    timeout_s: int
+
+
+def agents_path(root: Path) -> Path:
+    """The path of ``regen/agents.toml`` of the project at `root`."""
+    return root / "regen" / "agents.toml"
+
+
+def _error(path: Path, message: str) -> ConfigurationError:
+    return ConfigurationError(f"{path}: {message}")
+
+
+def load_agents(root: Path) -> tuple[Agent, ...]:
+    """Load ``regen/agents.toml`` strictly; no agents if the file does not exist.
+
+    Raises:
+        ConfigurationError: Naming the file, if it is not valid TOML, has no ``format = 1``,
+            holds an unknown key, a role twice, a role of the gate (no button exists for it),
+            an unknown role, an ``argv`` that is not a non-empty list of non-empty strings, a
+            word in braces other than ``{brief}`` and ``{target}``, or a time limit outside
+            1 to 86400 seconds.
+    """
+    path = agents_path(root)
+    if not path.is_file():
+        return ()
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise _error(path, f"invalid TOML ({exc})") from exc
+    for key in data:
+        if key not in ("format", "agent"):
+            raise _error(path, f"unknown key {key!r}; the keys are: agent, format")
+    if data.get("format") != FORMAT or isinstance(data.get("format"), bool):
+        raise _error(path, f"format must be {FORMAT}")
+    entries = data.get("agent", [])
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        raise _error(path, "agent must be a list of [[agent]] tables")
+    found: list[Agent] = []
+    for entry in entries:
+        for key in entry:
+            if key not in ("role", "argv", "timeout_s"):
+                raise _error(
+                    path,
+                    f"unknown key {key!r} in [[agent]]; the keys are: argv, role, timeout_s",
+                )
+        role = entry.get("role")
+        if role in GATE_ROLES:
+            raise _error(
+                path,
+                f"the role {role} has no button: the agents of the gate and `gate assign` and "
+                "`gate seal` are run by an operator in a terminal, because whoever drew and "
+                "sealed the proposals does not rate",
+            )
+        if role not in ROLES:
+            raise _error(path, f"role must be one of {', '.join(ROLES)}")
+        if any(a.role == role for a in found):
+            raise _error(path, f"the role {role} is given twice")
+        argv = entry.get("argv")
+        if (
+            not isinstance(argv, list)
+            or not argv
+            or not all(isinstance(a, str) and a and "\0" not in a for a in argv)
+        ):
+            raise _error(path, "argv must be a non-empty list of non-empty strings")
+        for word in (w for a in argv for w in _BRACES.findall(a)):
+            if word not in PLACEHOLDERS:
+                raise _error(
+                    path,
+                    f"{word} is not a word that is replaced; only {', '.join(PLACEHOLDERS)} are",
+                )
+        seconds = entry.get("timeout_s")
+        if (
+            isinstance(seconds, bool)
+            or not isinstance(seconds, int)
+            or not _TIMEOUT[0] <= seconds <= _TIMEOUT[1]
+        ):
+            raise _error(
+                path,
+                f"timeout_s must be a whole number from {_TIMEOUT[0]} to {_TIMEOUT[1]}",
+            )
+        found.append(Agent(role, tuple(argv), seconds))
+    return tuple(found)
+
+
+def find(root: Path, role: str) -> Agent | None:
+    """The configured agent of a role, if any."""
+    return next((a for a in load_agents(root) if a.role == role), None)
+
+
+def expand(agent: Agent, brief: str, target: str) -> list[str]:
+    """The argument list with ``{brief}`` and ``{target}`` replaced and nothing else."""
+    return [a.replace("{brief}", brief).replace("{target}", target) for a in agent.argv]
+
+
+# --- the approval ----------------------------------------------------------------------
+
+
+def approvals_path() -> Path:
+    """The file of the approvals: ``babregen/ui-approvals.toml`` below the configuration
+    directory of the user (``$XDG_CONFIG_HOME``, else ``~/.config``)."""
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "babregen" / "ui-approvals.toml"
+
+
+def approval_key(root: Path, agent: Agent) -> str:
+    """What an approval is bound to: the hash of the repository root, the role and the text
+    of the command with its time limit."""
+    text = json.dumps(
+        {
+            "root_sha256": hashlib.sha256(
+                str(root.resolve()).encode("utf-8")
+            ).hexdigest(),
+            "role": agent.role,
+            "argv": list(agent.argv),
+            "timeout_s": agent.timeout_s,
+        },
+        sort_keys=True,
+        ensure_ascii=True,
+    )
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _read_keys(path: Path) -> list[str]:
+    if not path.is_file():
+        return []
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        entries = data.get("approval", [])
+        if data.get("format") != FORMAT or not isinstance(entries, list):
+            raise ValueError("not a file of approvals")
+        return [
+            str(e["key"])
+            for e in entries
+            if re.fullmatch(r"[0-9a-f]{64}", str(e["key"]))
+        ]
+    except (OSError, ValueError, KeyError, TypeError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigurationError(f"{path}: cannot read the approvals ({exc})") from exc
+
+
+def is_approved(root: Path, agent: Agent) -> bool:
+    """Whether this command of this role in this project was approved in a terminal."""
+    return approval_key(root, agent) in _read_keys(approvals_path())
+
+
+def _outside_every_repository(path: Path) -> None:
+    folder = path.parent
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    inside = _git.run(folder, "rev-parse", "--is-inside-work-tree")
+    if inside.returncode == 0 and inside.stdout.strip() == "true":
+        raise ConfigurationError(
+            f"{path} lies inside a repository; the approvals belong to the user, outside every "
+            "repository. Set XDG_CONFIG_HOME to a directory that is none."
+        )
+
+
+def _record(root: Path, agent: Agent, path: Path) -> None:
+    keys = _read_keys(path)
+    key = approval_key(root, agent)
+    if key in keys:
+        return
+    old = path.read_text(encoding="utf-8") if path.is_file() else f"format = {FORMAT}\n"
+    when = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    block = (
+        f"\n[[approval]]\nkey = {toml_string(key)}\nrole = {toml_string(agent.role)}\n"
+        f"approved = {toml_string(when)}\n"
+    )
+    temporary = path.with_name(f".{path.name}.tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(old + block)
+    os.replace(temporary, path)
+
+
+def _describe(root: Path, agent: Agent) -> str:
+    program = shutil.which(agent.argv[0], path=None) or "NOT FOUND on PATH"
+    lines = [
+        f"role:               {agent.role}",
+        f"project:            {root.resolve()}",
+        f"working directory:  {root.resolve()}",
+        f"program resolved:   {program}",
+        f"time limit:         {agent.timeout_s} seconds",
+        "arguments, in full (no shell; {brief} and {target} are paths below the project):",
+    ]
+    lines += [f"  [{i}] {json.dumps(a)}" for i, a in enumerate(agent.argv)]
+    return "\n".join(lines)
+
+
+def approve(
+    root: Path,
+    ask: Callable[[str], str] | None = None,
+    out: Callable[[str], None] | None = None,
+    is_terminal: Callable[[], bool] | None = None,
+) -> int:
+    """Show each configured command that is not approved yet and ask on the terminal.
+
+    Args:
+        root: The project root.
+        ask: Asks a question and returns the answer; ``input`` if not given.
+        out: Prints a line; ``print`` if not given.
+        is_terminal: Whether standard input is a terminal; asked of ``sys.stdin`` if not
+            given.
+
+    Returns:
+        int: How many commands were approved now.
+
+    Raises:
+        ConfigurationError: If the agents file does not load, standard input is not a
+            terminal (a script cannot approve for a person), or the approvals file would lie
+            inside a repository.
+    """
+    ask, out = ask or input, out or print
+    is_terminal = is_terminal or (lambda: sys.stdin.isatty())
+    agents = load_agents(root)
+    if not agents:
+        out(
+            "regen/agents.toml configures no agent: nothing to approve. `babregen example agents` prints a template."
+        )
+        return 0
+    pending = [a for a in agents if not is_approved(root, a)]
+    for agent in agents:
+        if agent not in pending:
+            out(f"{agent.role}: approved already, unchanged.")
+    if not pending:
+        return 0
+    if not is_terminal():
+        raise ConfigurationError(
+            "an approval needs a terminal and a person: standard input is not one"
+        )
+    path = approvals_path()
+    _outside_every_repository(path)
+    given = 0
+    for agent in pending:
+        out(_describe(root, agent))
+        if ask("Approve this command for this project? [y/N] ").strip().lower() == "y":
+            _record(root, agent, path)
+            given += 1
+            out(f"{agent.role}: approved.")
+        else:
+            out(f"{agent.role}: not approved.")
+    return given

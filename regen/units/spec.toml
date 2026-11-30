@@ -640,3 +640,18 @@ note = ""
 ref = "tests/test_regen_eval_ui_runner.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/agents.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/review_pages.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_review.py"
+kind = "test"
+note = ""

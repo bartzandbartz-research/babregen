@@ -199,12 +199,19 @@ def message_for(job: Job) -> str | None:
         "mutate": lambda: f"chore(regen): record the mutation analysis of {_one_line(i['unit'])}",
         "score": lambda: f"chore(regen): record the score run of {_one_line(i['unit'])}",
         "local": lambda: f"chore(regen): record the local run of {_one_line(i['unit'])}",
+        "gate-start": lambda: f"gate({_where(job)}): start",
+        "coding-start": lambda: f"coding({_where(job)}): start",
     }
     make = kinds.get(job.kind)
     return make() if make and job.files and job.exit_class in ("ok", "result") else None
 
 
-def chain_conflict(paths: list[str] | tuple[str, ...]) -> str | None:
+def _where(job: Job) -> str:
+    """The name of the directory that a start job made, for its commit message."""
+    return _one_line(PurePosixPath(job.files[0]).parent.name) if job.files else ""
+
+
+def chain_conflict(paths: Sequence[str]) -> str | None:
     """The reason that two files of one evidence chain may not share a commit, or ``None``."""
     for chain in CHAINS:
         hit = [

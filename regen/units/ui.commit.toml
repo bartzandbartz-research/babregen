@@ -168,3 +168,8 @@ note = "the job page offers the buttons"
 ref = "tests/test_regen_eval_ui_commit.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/ui/review_pages.py"
+kind = "code"
+note = ""

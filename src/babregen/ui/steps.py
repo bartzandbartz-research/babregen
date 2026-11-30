@@ -30,6 +30,7 @@ from babregen.context import build_context
 from babregen.explain import EXAMPLES, example_text, explain_text
 from babregen.measures import measures_table
 from babregen.reports import deletion_test
+from babregen.review import coding, gate
 from babregen.schema import schema_text
 from babregen.spec import (
     CONSUMER_KINDS,
@@ -39,7 +40,7 @@ from babregen.spec import (
     RegenSpec,
     resolve_unit,
 )
-from babregen.ui import html, results
+from babregen.ui import html, results, status
 from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig
 from babregen.ui.jobs import Outcome
 from babregen.ui.project import pilot_modules, unit_stem
@@ -152,6 +153,8 @@ class Step:
         run (Callable): ``run(context, values, phase)`` returns the `Outcome`; `phase` is
             ``run`` for a step that only reads, ``preview`` or ``write`` for a writer.
         writes (bool): Whether the step is a writer with a preview.
+        locks (bool): Whether running the step changes files, so that it waits while a long
+            job runs.
         needs_spec (bool): Whether the records must load.
         plan (Callable | None): For a long step, ``plan(context, values)`` returns the
             `Plan`; the step is previewed (the command line is shown) and then started as a
@@ -164,6 +167,7 @@ class Step:
     fields: tuple[Field, ...]
     run: Callable[[Context, Values, str], Outcome]
     writes: bool = False
+    locks: bool = False
     needs_spec: bool = True
     plan: Callable[[Context, Values], Plan] | None = None
     blockers: Callable[[Context], list[str]] | None = None
@@ -183,6 +187,10 @@ LISTS: dict[str, Callable[[Context], list[tuple[str, str]]]] = {
     "examples": lambda c: _pairs(sorted(EXAMPLES)),
     "checks": lambda c: [(i, f"{i}: {text}") for i, _level, text in CHECKS],
     "candidates": lambda c: _pairs(_tracked(c.root)),
+    "mutation_reports": lambda c: _reports(c),
+    "rejected_runs": lambda c: _rejected(c),
+    "gate_dirs": lambda c: _dirs(c, "gate"),
+    "coding_dirs": lambda c: _dirs(c, "coding"),
     "bases": lambda c: _bases(c.root),
     "paces": lambda c: _pairs(PACES),
     "kinds": lambda c: _pairs(CONSUMER_KINDS),
@@ -503,6 +511,110 @@ def _plan_local(c: Context, v: Values) -> Plan:
     return Plan(tuple(argv), "", lambda: results.collect_local(c.root, before))
 
 
+def _reports(c: Context) -> list[tuple[str, str]]:
+    """The mutation reports that have survivors, for ``gate start``."""
+    listed = []
+    for rel, data in status.find_results(c.root).mutations:
+        planted, killed = data.get("planted"), data.get("killed")
+        if type(planted) is int and type(killed) is int and killed < planted:
+            listed.append(
+                (rel, f"{rel}: {data.get('unit')}, {planted - killed} survivors")
+            )
+    return listed
+
+
+def _rejected(c: Context) -> list[tuple[str, str]]:
+    """The completed runs that were rejected, for ``coding start``."""
+    return [
+        (rel, f"{rel}: {data.get('unit')}")
+        for rel, data in status.find_results(c.root).runs
+        if data.get("accepted") is False and data.get("status") == "completed"
+    ]
+
+
+def _dirs(c: Context, kind: str) -> list[tuple[str, str]]:
+    return [(i.path, i.path) for i in status.review_dirs(c.records) if i.kind == kind]
+
+
+def _start_dir(c: Context, kind: str, stem: str) -> Path:
+    return results.free_path(c.root / "regen" / "runs" / kind, f"{_today()}-{stem}", "")
+
+
+def _gate_start(c: Context, v: Values, phase: str) -> Outcome:
+    picked = list(v["reports"])
+    if not picked:
+        raise ValueError("choose at least one mutation report")
+    units = {
+        rel: data.get("unit") for rel, data in status.find_results(c.root).mutations
+    }
+    stem = unit_stem(c.records, str(units.get(picked[0], "gate")))
+    where = _start_dir(c, "gate", stem)
+    done = gate.start(c.records, where, [c.root / rel for rel in picked])
+    rel = where.relative_to(c.root).as_posix()
+    files = tuple(
+        f"{rel}/{n}"
+        for n in ("gate.toml", "BRIEF-first.md", "BRIEF-second.md", ".gitignore")
+    )
+    return Outcome(
+        "ok", f"{done.survivors} survivors in {done.reports} reports",
+        message=f"The gate directory is {rel}. The next steps are on its page: an operator "
+        "runs the two agents and the assignment in a terminal.",
+        files=files, next=({"text": "Open the gate", "href": f"/review/{status.review_id('gate', rel)}/"},),
+    )  # fmt: skip
+
+
+def _coding_start(c: Context, v: Values, phase: str) -> Outcome:
+    picked = list(v["runs"])
+    if not picked:
+        raise ValueError("choose at least one rejected run")
+    where = results.free_path(c.root / "regen" / "runs" / "coding", _today(), "")
+    written = coding.start(c.root, where, [c.root / rel for rel in picked])
+    rel = where.relative_to(c.root).as_posix()
+    files = tuple(f for f in written if (c.root / f).is_file())
+    return Outcome(
+        "ok", f"{len(picked)} runs opened",
+        message=f"The coding directory is {rel}. Build the first page from its page.",
+        files=files, next=({"text": "Open the coding", "href": f"/review/{status.review_id('coding', rel)}/"},),
+    )  # fmt: skip
+
+
+def _gate_check(c: Context, v: Values, phase: str) -> Outcome:
+    done = gate.check(c.records, c.root / str(v["dir"]))
+    tables = []
+    if done.problems:
+        tables.append(
+            {
+                "title": "Problems",
+                "headers": ["problem"],
+                "rows": [[p] for p in done.problems],
+            }
+        )
+    if done.notes:
+        tables.append(
+            {"title": "Notes", "headers": ["note"], "rows": [[n] for n in done.notes]}
+        )
+    summary = f"reached {done.reached}: {len(done.problems)} problems"
+    return Outcome("result" if done.problems else "ok", summary, tables=tuple(tables))
+
+
+def _coding_check(c: Context, v: Values, phase: str) -> Outcome:
+    notes: list[str] = []
+    found = coding.check(c.root, c.root / str(v["dir"]), None, notes=notes)
+    tables = []
+    if found:
+        rows = [[{"path": p.path, "line": p.line}, p.message] for p in found]
+        tables.append(
+            {"title": "Problems", "headers": ["file", "problem"], "rows": rows}
+        )
+    if notes:
+        tables.append(
+            {"title": "Notes", "headers": ["note"], "rows": [[n] for n in notes]}
+        )
+    return Outcome(
+        "result" if found else "ok", f"{len(found)} problems", tables=tuple(tables)
+    )
+
+
 def _never(c: Context, v: Values, phase: str) -> Outcome:
     raise ValueError("a long step runs as a subprocess")
 
@@ -653,6 +765,10 @@ STEPS: dict[str, Step] = {
         Step("deletion-test", "Deletion test", _fields(_UNIT), _deletion),
         Step("context", "Context", _fields(_UNIT, "save|Save it below regen/runs/context/|check||*"), _context),
         Step("compact", "Compaction", (), _compact),
+        Step("gate-start", "Start a gate", _fields("reports|Mutation reports with survivors|pick|mutation_reports|*"), _gate_start, locks=True),
+        Step("coding-start", "Start a coding", _fields("runs|Rejected runs|pick|rejected_runs|*"), _coding_start, locks=True),
+        Step("gate-check", "Check a gate", _fields("dir|Gate directory|select|gate_dirs"), _gate_check),
+        Step("coding-check", "Check a coding", _fields("dir|Coding directory|select|coding_dirs"), _coding_check),
         Step("measures", "Measures", (), _measures),
         Step("schema", "Schema", _fields("kind|Kind|select|schemas", "write|Write it to regen/schemas/ (never overwrites)|check||*"), _schema, needs_spec=False),
         Step("explain", "Explain", _fields("id|Check|select|checks"), _explain, needs_spec=False),

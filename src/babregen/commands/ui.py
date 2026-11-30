@@ -27,6 +27,11 @@ def _root(args: argparse.Namespace) -> Path:
 
 def _run(args: argparse.Namespace, spec: RegenSpec | None) -> int:
     root = _root(args)
+    if args.approve:
+        from babregen.ui.agents import approve
+
+        approve(root)
+        return 0
     if args.check:
         print(check(root, args.port))
         return 0
@@ -58,6 +63,12 @@ def register(sub: argparse._SubParsersAction) -> None:
         "--no-browser",
         action="store_true",
         help="do not open the browser; print the address with the one-time token",
+    )
+    ui.add_argument(
+        "--approve",
+        action="store_true",
+        help="show each command of regen/agents.toml and approve it, once, in this terminal; "
+        "a button runs only an approved command",
     )
     ui.add_argument(
         "--check",

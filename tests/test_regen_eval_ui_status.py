@@ -96,7 +96,7 @@ def test_a_mutation_report_that_is_found_is_shown_with_its_survivors(tmp_path):
         and cells(row)["mutation"].kind == "result"
     )
     assert "start the gate for the 3 survivors of core.calc" in row.next
-    assert "come with a later stage" in row.next
+    assert row.go == ("gate-start",)
     write_report(
         flow.root, 0, "regen/runs/mutate/2026-01-02-core.calc-abcdef123456.toml"
     )
@@ -227,7 +227,7 @@ def test_the_overview_page_shows_the_table_the_reasons_and_the_review_directorie
     assert "blocked: The first agent has not written its proposal yet." in page
     assert "<h2>Review directories</h2>" in page and "regen/runs/gate" in page
     assert "3 survivors" in page and "sealed" not in page.replace("sealed/", "")
-    assert "come with a later stage" in page
+    assert re.search(r'href="/review/gate-[0-9a-f]{10}/' r'" target="_blank"', page)
     assert REPORT and git
 
 

@@ -40,6 +40,7 @@ depends_on = [
     "babregen.schema.schema_text",
     "babregen.spec.FIELDS",
     "babregen.spec.resolve_unit",
+    "babregen.review",
     "babregen.ui",
     "babregen.ui.config.DEFAULT_PROTOCOL",
     "babregen.ui.config.MachineConfig",

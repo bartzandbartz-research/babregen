@@ -283,6 +283,8 @@ website:
                 file: docs/reference/explain.EXPLANATIONS.qmd
               - text: "EXAMPLES"
                 file: docs/reference/explain.EXAMPLES.qmd
+              - text: "TEMPLATES"
+                file: docs/reference/explain.TEMPLATES.qmd
           - section: "Review"
             contents:
               - section: "review.formats"
@@ -581,6 +583,7 @@ quartodoc:
         - explain.Explanation
         - explain.EXPLANATIONS
         - explain.EXAMPLES
+        - explain.TEMPLATES
     - title: "Review"
       desc: |
         The two human steps of a study (`babregen coding` and `babregen gate`): the file

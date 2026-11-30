@@ -395,3 +395,8 @@ note = "calls or imports `utc_now`"
 ref = "tests/coding_project.py"
 kind = "test"
 note = "hashes the proposal and the own answers files, as the commands do"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_review.py"
+kind = "test"
+note = ""

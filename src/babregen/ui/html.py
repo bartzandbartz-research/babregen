@@ -61,10 +61,25 @@ var seconds = Number(document.body.getAttribute("data-refresh") || 0);
 if (seconds > 0) {
   window.setTimeout(function () { window.location.reload(); }, seconds * 1000);
 }
+var clock = document.getElementById("clock");
+if (clock) {
+  var server = Number(clock.getAttribute("data-server-time"));
+  var limit = Number(clock.getAttribute("data-limit"));
+  var gap = Math.abs(Date.now() / 1000 - server);
+  if (gap > limit) {
+    clock.className = "error";
+    clock.textContent = "The clock of this browser differs from the clock of the server by " +
+      Math.round(gap) + " seconds; the limit of this step is " + limit + " seconds. Set the " +
+      "clock before you open the page: the times of your answers are compared with the commit time.";
+  }
+}
 })();
 """
-"""The one script of the interface in this stage: it reloads a page that shows a running
-job. It reads no stored answer of a review page and sends nothing."""
+"""The one script of the interface. It reloads a page that waits for a job or an operator, and
+on the page of a review directory it compares the clock of the browser with the clock that the
+server wrote into the page, and warns above the limit of the step. It reads two attributes of
+the page and writes one warning; it reads no stored answer of a review page, sends nothing and
+makes no request."""
 
 SCRIPT_PATH = "/static/ui.js"
 STYLE_PATH = "/static/style.css"

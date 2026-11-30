@@ -190,8 +190,9 @@ babregen("explain", "eval3", rooted=False)
 
 ## example {#example}
 
-`babregen example {architecture,unit,decision}` prints one complete, valid, commented record
-that uses the names of the sample repository, with folded prose. It needs no `regen/` tree.
+`babregen example {agents,architecture,decision,unit}` prints one complete, valid, commented record
+that uses the names of the sample repository, with folded prose; `agents` prints the template of
+`regen/agents.toml`, which is no record. It needs no `regen/` tree.
 
 ```{python}
 babregen("example", "decision", head=14, rooted=False)
@@ -331,7 +332,7 @@ babregen("local", "--help", head=8)
 
 ## ui {#ui}
 
-`babregen ui [--port N] [--no-browser] [--check]` starts a small server on this machine and
+`babregen ui [--port N] [--no-browser] [--approve] [--check]` starts a small server on this machine and
 opens a start page in the browser. In the interface, a **pilot** is a package directory whose
 modules become units: the start page lists the package of `regen/architecture.toml` and its
 subpackages as check boxes, nothing ticked in advance, and posting the choice writes
@@ -369,6 +370,35 @@ offering the button. The result page reads its tables from the files the command
 the overview finds the results again after a restart. A report or run is marked stale, with
 the reason, when the module or the evaluations it was made from changed, and the overview
 then proposes the rerun.
+
+The two human steps are in the interface too. The overview links the page of every gate and
+coding directory. That page says who acts next (a person in the browser, an operator in a
+terminal, an agent, or git by a button), in plain words and with the command an operator
+runs, and offers only the buttons of the stage; its state comes from `gate status` and
+`coding status` and shows nothing below `sealed/` or `proposals/`. A gate has no button for
+its two agents, for `assign` or for `seal`: whoever drew and sealed the proposals does not
+rate, so an operator, another person or an agent session, runs them in a terminal and the page
+waits. `gate start` and `coding start` are steps with forms made of lists; `gate check` and
+`coding check` show their problems as tables. A review page is built by a button and opens in
+its own tab. It is served only if its bytes equal what the engine rebuilds, byte for byte and
+with a policy of its own that allows exactly its own inline style and script by their hashes.
+The answers you give are kept by the browser for the address of the server, which includes the
+port, so the port of a project is fixed and nothing is sent while you answer. When you are done
+you press the download button of the page and give the downloaded file, unchanged, to the page
+of the directory: a file chooser, and the interface passes exactly those bytes to `intake`,
+which decides. The commits of the evidence chain are buttons with a fixed list of files and a
+fixed message; after the seal comes the push, because the blind page records whether the seal
+is on the upstream. A directory that was started with another version offers `check` only.
+
+The button for a coding agent runs a command from `regen/agents.toml`, which only a person
+writes (`babregen example agents` prints a template). The command is an argument list in which
+only `{brief}` and `{target}` are replaced, and it runs only after you approved it once in a
+terminal with `babregen ui --approve`, which shows every argument, the working directory, the
+resolved program and the time limit. The approval is kept in a file of your user outside every
+repository and is bound to the project, the role and the whole text of the command; the
+browser cannot give one. The button appears only after `answers-own.toml` is committed and
+until the final page exists. The page shows the state and the exit of the agent and never its
+output, which can hold the proposal; the log is shown when the coding is complete.
 
 Every action is a job with an address, `/jobs/<id>`, kept below the git directory
 (`<git-dir>/babregen-ui/<project>/jobs/`), so that it is never tracked and never makes the
