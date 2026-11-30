@@ -1,0 +1,701 @@
+<!--
+SPDX-FileCopyrightText: 2026 bartzbeielstein
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+# ADR 0002: a browser interface for the babregen workflow
+
+- Status: accepted, 2026-11-30, with the decisions of section 12.
+- Amends: ADR 0001, section 4, "A GUI or a form editor" (see section 9).
+- Scope: babregen 0.3.0, new command `babregen ui`.
+
+## 1. Summary
+
+`babregen ui` starts a small server on this machine and opens a start page. The person
+chooses the package directories where babregen is applied, sees on one overview page what
+is done and what is next for every unit, and starts every step with a button. Each step
+opens in its own tab and shows its result as tables. The gate and the failure coding run
+in the browser, including the commits, the agents that write the proposals and the intake
+of the answers. Source files and records are still written in VS Code; the interface
+links to the file and line.
+
+What stays as it is: all commands of the command line, zero runtime dependencies, the two
+offline review pages and their bytes, and every check of `gate check` and `coding check`.
+
+Four decisions of the owner of 2026-11-30 are built in:
+
+1. The server lives inside babregen, uses the standard library only and is reachable
+   only from this machine.
+2. A button commits the files that the page names, with the message that the page shows,
+   and pushes when the branch has an upstream.
+3. A button runs a command line, configured by the project, that starts the agent which
+   writes a proposal.
+4. A pilot is a package directory whose modules become units.
+
+Four points are less than the first request asked for. The owner decided them on
+2026-11-30 (section 12):
+
+- The answers reach the review directory without a terminal, but in 0.3.0 the person
+  still chooses the downloaded file once on the step page (section 7).
+- An agent command runs by a button only after it was approved once on the terminal
+  (section 6).
+- Every gate page says that whoever drew and sealed the proposals does not rate. In the
+  interface the rater would press the buttons of these steps. The interface therefore
+  has no buttons for the two gate agents, `assign` and `seal`: another person or an
+  agent session runs them in a terminal, and the interface waits (section 12,
+  decision 3).
+- Review directories that were started with 0.2.0, the study of mathregen among them,
+  can only be checked by 0.3.0, not continued (section 8).
+
+The work is four stages of about 64 hours of a coding agent and 18 hours of the owner
+(section 10). Stages 1 and 2 can be shown on 2026-12-13.
+
+## 2. Context
+
+babregen 0.2.0 is operated from a terminal. It has 17 commands; `gate` has six steps and
+`coding` has four. The two human steps already have offline pages: one section per item
+that opens with a button, nothing selected in advance, progress at the top, the answers
+kept in the browser and one file to download. These pages are the model for the look and
+the behaviour of the interface.
+
+Facts that the design rests on, with their sources:
+
+- Every command is a handler that prints. Below each handler is a function that returns
+  a value: `run_checks`, `jsonout.check_document`, `reports.deletion_test`,
+  `build_context`, `measures.measure_units`, `compaction_report`, `review.gate.check`.
+  Only `check` has `--format json`. `mutate --out` writes TOML; `score` and `local` write
+  a run directory with `run.toml`.
+- No function gives a status overview of a project. The stage of a review directory is
+  decided in private helpers (`review/gate.py` `_next_stage` and `_gate_stage`,
+  `review/coding.py` `_next_stage`).
+- `review/page.py` builds a page with the same bytes from the same inputs.
+  `page_sha256` covers the content and the export table, not the inlined style and
+  script. The script stores answers under `babregen-review:<page hash>`, never reads the
+  address of the page and makes no network call (`review/_assets.py`).
+- Intake takes a path, validates strictly, compares `page_sha256` with a rebuild and
+  copies the bytes (`review/gate.py` `intake`, `review/coding.py` `intake`).
+- `require_committed` (`review/_engine.py`) blocks the next page and its intake until
+  `seal.toml`, `rating-<stage>.toml` or `answers-own.toml` is committed and unchanged. The blind page
+  of the gate also needs the seal commit on the upstream.
+- A review directory is bound to the babregen version that started it. Under another
+  version `check` skips the comparison of the pages with a note, and `page` and `intake`
+  refuse (`review/_engine.py`, `docs/review.qmd`, "Which version of babregen verifies an
+  archive").
+- `regen/architecture.toml` names one `package`, its `source_dir` and the modules in
+  `[allowed]`. Nothing stores a selection of directories. `load_spec` reads only
+  `architecture.toml`, `units/*.toml` and `decisions/*.toml`.
+- `local` needs a clean working tree and a model server on this machine. Untracked files
+  below `regen/runs/` do not count as changes (`judge.py`).
+- The architecture record of babregen itself allows only `cli` to import `mutation` and
+  `drivers`.
+- The word "pilot" occurs in the repository only for the pilot run of a study
+  (`docs/adr/plan-0.1.0.md` and two records). The documentation of the interface needs a
+  glossary line.
+
+## 3. Decision: structure
+
+### Modules
+
+| module | purpose |
+|:--|:--|
+| `src/babregen/ui/__init__.py` | `serve(root, port, open_browser)`, the only public entry |
+| `ui/server.py` | `http.server.ThreadingHTTPServer` on `127.0.0.1`; a handler that goes through the route table and nothing else |
+| `ui/routes.py` | the route table |
+| `ui/html.py` | the page shell, tables, state badges and editor links, built with f-strings and `html.escape` |
+| `ui/config.py` | strict loading and writing of the configuration files (section 5) |
+| `ui/project.py` | the package directories below `source_dir` and the modules of the pilots |
+| `ui/status.py` | the overview: state of every unit and review directory, with the reason texts |
+| `ui/steps.py` | one entry per command: form fields, the function or argument list to run, the renderer, the files written |
+| `ui/jobs.py` | the job store, the runner, the project lock, cancelling, recovery after a restart |
+| `ui/commit.py` | commits the listed paths and pushes |
+| `ui/agents.py` | runs an approved agent command and hides its output |
+| `ui/intake.py` | hands an uploaded answer file to the existing intake |
+| `src/babregen/commands/ui.py` | registers `babregen ui [--port N] [--no-browser] [--check] [--approve]` |
+| `src/babregen/_git.py` | `review/_git.py` moved one level up, shared by `review` and `ui` |
+
+`ui` never imports `mutation` or `drivers`. The steps that need them run as a
+subprocess, which the job model wants anyway.
+
+The pages of the interface use the style sheet of the review pages, which
+`review/page.py` will export (today it is the private `CSS` of `review/_assets.py`), plus
+a few rules for badges and logs. They carry three small scripts and no other: the upload
+area of section 7, the refresh of a running job, and the comparison of the clocks on the
+step page of a review directory (section 6).
+
+### One tab per step
+
+Every step has an address: `/step/<name>?unit=…` or `?dir=…`. The overview links it with
+`target="_blank"`. Submitting the form creates a job, and the server answers with a
+redirect to `/jobs/<id>`. A reload therefore never runs a step twice, and the tab keeps
+an address with its result.
+
+### Routes
+
+| method | path | returns |
+|:--|:--|:--|
+| GET | `/` | start page: project root, package directories with check boxes |
+| POST | `/pilots` | creates a job that writes `regen/ui.toml` |
+| GET | `/overview` | units of the pilots, review directories, the running job, files not committed |
+| GET, POST | `/step/<name>` | the form of a step; POST creates a job |
+| GET | `/jobs/<id>`, `/jobs` | progress or result of a job; all jobs |
+| POST | `/jobs/<id>/cancel` | stops the job |
+| GET | `/review/<dir>/` | state of one gate or coding directory and its next step |
+| GET | `/review/<dir>/<page>.html` | a review page, only `gate-*.html` and `coding-*.html` |
+| POST | `/review/<dir>/intake` | the uploaded answer file |
+| POST | `/commit/<job-id>` | commits the file list stored in the job |
+| GET, POST | `/settings` | the values of this machine: port, options of `local` |
+
+No address is mapped to the disk. No route shows a file below `sealed/` or `proposals/`,
+and there is no file viewer. A link to a file opens VS Code
+(`vscode://file/<path>:<line>`); the path is built when the page is served and written
+nowhere.
+
+### Jobs
+
+Every action is a job with an id, so that every tab has an address that survives a
+restart of the server.
+
+- Fast steps call the functions that return values, in the thread of the request, under
+  the project lock: `check`, `deletion-test`, `context`, `measures`, `compact`, `schema`,
+  `explain`, `example`, the four writers (`new-unit`, `add-intent`, `add-consumer`,
+  `new-decision`, each first as a preview, then written on a second button), and all
+  steps of `gate` and `coding`.
+- `mutate`, `score`, `local` and the agent commands run as subprocesses with an argument
+  list and no shell, in their own process group, with their output in log files.
+- One long job per project, no queue. Parallel pytest load turns time limits into killed
+  mutants and failed evaluations, `local` records `HEAD` and needs a clean tree, and git
+  locks its index. While a long job runs, writing steps and commits are refused with
+  this reason; reading steps stay available.
+- Exit code 1 of a command is a result (survivors, a rejected candidate, findings) and
+  is shown as one. Only exit code 2, a time limit and a crash are failures of a job.
+- The page of a running job refreshes every 3 seconds and shows the progress (for
+  `mutate` the number of mutants done).
+- Jobs are kept below the git directory of the clone
+  (`<git-dir>/babregen-ui/<project>/jobs/<id>/`: `job.toml`, logs, `result.json`). They
+  are never tracked and never make the tree dirty. After a restart a job without an end
+  is shown as "interrupted: the server stopped".
+
+### Where the results go
+
+| result | path | found again by |
+|:--|:--|:--|
+| mutation report | `regen/runs/mutate/<date>-<unit>-<commit12>[-r<k>].toml` | the files of that directory, and the paths named in a `gate.toml` |
+| score run | `regen/runs/<date>-<unit>-score-<candidate>[-r<k>]/` | every `run.toml`, as `check` finds them |
+| local run | the default directory of the driver | the one new run directory after the job |
+| gate | `regen/runs/gate/<date>-<unit>[-r<k>]/` | every `gate.toml` below `regen/runs/`, also those made in a terminal |
+| coding | `regen/runs/coding/<date>[-r<k>]/` | every `coding.toml` |
+
+The interface never writes into an existing file or directory: a second result of the
+same day gets the suffix `-r2`, `-r3`. `score --out` alone would write into an existing
+run directory.
+
+A mutation report is stale when the module no longer has the recorded hash, when the
+report says `dirty = true`, or when the module or its evaluations changed since the
+recorded commit. A run is stale exactly when `check` reports PROV08 or PROV09 for the
+unit; the interface has no second rule. A score run below `regen/runs/` is evidence that
+`check` reads, and the step page says so.
+
+## 4. Decision: pages and states
+
+### The start page
+
+```
+babregen · mathregen                                    pilots: 0 chosen
+---------------------------------------------------------------------------
+Project   mathregen   (regen/architecture.toml found, package "mathregen")
+
+Where is babregen applied?
+[ ] mathregen        src/mathregen       2 modules: fibonacci, primes
+                                         2 unit records
+
+                                                     [ Save and continue ]
+```
+
+Nothing is ticked in advance. The list holds the package named in the architecture
+record and its subpackages. A project without `regen/architecture.toml` gets the example
+record (`babregen example architecture`) and an editor link; pilots can be chosen once
+the record loads.
+
+mathregen has one package, so the choice is a single tick there. The selection becomes
+useful in a project with subpackages.
+
+### The overview
+
+```
+babregen · mathregen                 running: nothing      not committed: 1
+---------------------------------------------------------------------------
+Pilot mathregen
+unit        record  check  deletion  mutation        gate        run       coding
+fibonacci   ok      ok     ok        11 of 11        none needed accepted  none needed
+primes      ok      ok     ok        28 of 31        [ start ]   waits     waits
+            next: start the gate for the 3 survivors of primes
+
+Review directories
+regen/runs/gate/2026-12-02-primes   sealed
+            blocked: seal.toml must be committed and unchanged before the
+            blind page.                                        [ open ]
+```
+
+The first step of a unit that is not done decides its line; the steps after it show
+"waits". Every cell is a link that opens the step in a new tab.
+
+### A step page, here the gate directory
+
+```
+babregen · gate · regen/runs/gate/2026-12-02-primes          stage: sealed
+---------------------------------------------------------------------------
+done     start, first proposal, assign, second proposal, seal
+next     commit seal.toml
+
+  file      regen/runs/gate/2026-12-02-primes/seal.toml
+  sha256    4c1e…9a07
+  branch    study/v2  ->  origin/study/v2
+  message   gate(primes): seal
+  Other staged changes stay staged.
+
+                                                  [ Commit and push ]
+then     build the blind page
+```
+
+### States of a unit
+
+| state | moved on by | reason shown when blocked (example) |
+|:--|:--|:--|
+| no record | `new-unit` | |
+| record has errors | a fix in VS Code, then `check` | "check finds 2 errors in regen/units/primes.toml. The first is at line 14: EVAL03 …. Fix it in VS Code, then run check." |
+| not regenerable | `add-intent`, `add-consumer`, VS Code | "The deletion test says primes cannot be regenerated yet: intent item PRIME-3 names no evaluation." |
+| no mutation report, or a stale one | `mutate` | "The mutation report of 2026-12-01 was made from another primes.py. Run mutate again." |
+| survivors without a gate | `gate start` | |
+| gate in progress | the gate table | the reason of the gate |
+| no run, or a stale run | `local` or `score` | "local needs a clean working tree; changed: src/mathregen/primes.py. Commit or undo it in VS Code." |
+| rejected run, not coded | `coding start` | |
+| done | | |
+
+### States of a gate directory
+
+| stage | moved on by | reason shown when blocked |
+|:--|:--|:--|
+| started | the first agent writes its proposal | "The first agent has not written its proposal yet." |
+| first written | `gate assign` | |
+| assigned | the second agent writes its proposal | "The second agent has not written its proposal yet." |
+| second written | `gate seal` | |
+| sealed | commit and push of `seal.toml` | "seal.toml: commit it first (it must be committed and unchanged)" or "the commit <sha12> of seal.toml is not on the upstream: push it first" |
+| ready for a page | `gate page` | |
+| page built | intake of the rating | |
+| stage rated | commit of `rating-<stage>.toml` | "rating-blind.toml: commit it first (it must be committed and unchanged)" |
+| last stage rated | commit of the last rating, `verdicts.toml` and `sealed/` | "The last rating, verdicts.toml and sealed/ wait for their commit." |
+| complete | | |
+| started with another version | | "the session was started with babregen 0.2.0, this is babregen 0.3.0; a page is built and taken in by the version that built it: use babregen 0.2.0" |
+
+### States of a coding directory
+
+| stage | moved on by | reason shown when blocked |
+|:--|:--|:--|
+| started | `coding page` | |
+| own page built | intake of the own answers | |
+| own answers taken in | commit of `answers-own.toml` | "answers-own.toml: commit it first (it must be committed and unchanged)" |
+| proposals pending | the agent, then `coding check` | the problems that `coding check` reports |
+| ready for the final page | `coding page`, intake, commit | |
+| complete, or finished after the first stage when no run has a proposal | | |
+
+Where a command already has a message, the interface shows that message unchanged, and
+the tables quote it. No existing message is reworded, so the tests that pin them stay.
+New texts exist only for states that no command knows: waiting for an agent, a result
+that waits for its commit, a stale report.
+
+The reasons are not written twice. `review/gate.py` and `review/coding.py` each get a
+private function that returns the blocking reason, used by `page` and `intake` (which
+raise it) and by a new public `status(spec, directory)`. A test pins that the text of
+`status` equals the text that `page` raises. `status` looks only at the existence and the
+git state of files with fixed names and reads nothing below `sealed/` or `proposals/`.
+
+## 5. Decision: configuration
+
+Three files and one approval store. None of them is a record.
+
+`regen/ui.toml` belongs to the project and is committed. Only the interface writes it:
+
+```toml
+format = 1
+pilots = ["mathregen"]            # package names below source_dir
+protocol = "regen-protocol"       # the default --protocol of local
+```
+
+`regen/agents.toml` belongs to the project and is committed. Only a person writes it, in
+VS Code; `babregen example agents` prints a template. The browser has no form for a
+command line:
+
+```toml
+format = 1
+
+[[agent]]
+role = "gate-first"               # gate-first, gate-second, coding-propose, coding-check
+argv = ["<program>", "<argument>", "Read {brief} and write {target}."]
+timeout_s = 900
+```
+
+`<git-dir>/babregen-ui/<project>/machine.toml` belongs to this clone on this machine and
+can never be committed:
+
+```toml
+format = 1
+port = 8765
+
+[local]
+model = "qwen/qwen3-coder-30b"
+model_sha256 = "…"
+context_length = 32768
+endpoint = "http://127.0.0.1:1234"
+```
+
+All three are loaded strictly: an unknown key is an error that names the file. The approvals
+of agent commands are kept in a file of the user outside every repository, readable by
+the user only (section 6).
+
+The port is fixed for a project. The browser keeps the answers of a review page for one
+origin, and a new port is a new origin. If the port is taken, `babregen ui` stops with
+the reason and does not choose another.
+
+## 6. Decision: what protects the server and the evidence
+
+The server can start commands, commit and push. A page of any web site in the same
+browser, and any process on the machine, can reach a port on this machine. The rules
+below are requirements of the implementation, each with its reason.
+
+### The server
+
+1. It binds `127.0.0.1` and refuses a request whose `Host` is not exactly
+   `127.0.0.1:<port>`. This stops a foreign page that points a name at this machine.
+2. Every request needs a session cookie, also a GET. The cookie comes from a launch
+   token that is valid once. The token reaches the browser through a file that only the
+   user can read, not as an argument of the program that opens the browser.
+3. Something changes only through a POST whose `Origin` is the own origin and which
+   carries a token: in a hidden field of the form, or in a header where a script sends
+   the request. The server sends no header that allows other origins.
+4. No request carries a free path or a free argument. Units, candidates, reports, runs
+   and directories are chosen from lists that the server made itself (directories are
+   checked by the existing `review_dir`); numbers are checked against a range; new
+   directory names follow a fixed pattern; commands run in the process or with an
+   argument list, never through a shell.
+5. A review page is served only if its bytes equal what the review module rebuilds for
+   that stage. Today the rebuild of an earlier stage is private; it becomes a public
+   function. A file that somebody placed there is not served. The order of
+   the stages stays the only way to a proposal.
+6. Every dynamic value on a page of the interface is escaped. Every response carries a
+   content security policy that allows only the inline style and script of that page, by
+   their hashes. The review pages and the control pages share one origin, so one
+   injected script could otherwise forge answers and times.
+7. The scripts of the interface never touch the stored answers of a review page. A test
+   pins this.
+8. One changing action at a time, a limit on the size of a request and a time limit on
+   a connection.
+
+### Commit and push
+
+1. The server derives the paths from the step. The request carries the step and the
+   hash that the page showed, and the server hashes the file again before it commits.
+2. `git --literal-pathspecs add -- PATH`, then `git --literal-pathspecs commit --only -m
+   MESSAGE -- PATH`. Never all changes, never a forced add, never an amended commit,
+   never skipped hooks. Other staged changes stay staged.
+3. After the commit the server verifies that the commit holds exactly the named paths,
+   the hashed content and the shown message. Hooks can change all three.
+4. Every step has a fixed list of files, and one commit holds at most one file of an
+   evidence chain (`seal.toml` and the ratings; the two answer files), because the
+   checks reject two of them in one commit. The other files of the step go with it, as
+   in the archive of the study: `gate.toml`, the briefs and `.gitignore` with
+   `seal.toml`; the page of a stage with its rating or answers; `coding.toml` and its
+   briefs with `answers-own.toml`; the proposals with `answers-final.toml`;
+   `verdicts.toml`, `sealed/` and the removal of `.gitignore` (if it was tracked) with
+   the last rating. A test pins every list against `gate check` and `coding check`.
+5. It refuses on a detached head, during a merge or a rebase, and without a git
+   identity.
+6. Git may not ask on a terminal (`GIT_TERMINAL_PROMPT=0`, ssh in batch mode through
+   `GIT_SSH_COMMAND`, no standard input), and the
+   variables that set commit dates are removed, because the commit time is the earliest
+   time at which the next page may be shown. Commit stops after 60 seconds, push after
+   120; the page then says "committed, not pushed".
+7. Push sends the branch to its upstream and never forces. It sends every commit that
+   the upstream lacks, not only the one of the step, so the page lists these commits
+   before the press. After a refused push the
+   interface does not pull, rebase or merge: a rebase gives the evidence commit a new
+   time, and ratings already given would fail `gate check` for good.
+8. The page shows the hash of a rating file, never its content.
+
+The sentence of `docs/review.qmd` changes to: "The commands of babregen never commit. In
+`babregen ui` a commit happens only when the person presses the commit button of a step:
+the files that the page names, with the message that the page shows, under the git
+identity of that person, pushed if the branch has an upstream. `gate page` still refuses
+until the step before is committed."
+
+### The agent buttons
+
+Buttons exist for the two agents of the coding (`coding-propose`, `coding-check`). The
+two agents of the gate have no button (section 12, decision 3); their entries in
+`regen/agents.toml` are reserved for the practice mode named there. A command line that
+lies in the repository and runs on a button means that a cloned repository can bring a
+command with it.
+
+1. The command is a list of arguments. There is no shell and no free placeholder; only
+   `{brief}` and `{target}` are replaced.
+2. Before its first run, and after every change, a command is approved on the terminal
+   (`babregen ui --approve`), which shows every argument in full, the working directory,
+   the resolved program and the time limit. A request from the browser cannot approve a
+   command, so a fault on the browser side cannot either.
+3. The approval is bound to the hash of the repository root, the role and the command
+   text.
+4. While and after an agent runs, the page shows the state, the start time, the time
+   elapsed, the kind of exit and whether the output file exists and is well formed. It
+   shows no output of the agent and no file sizes, because the output can hold the
+   proposal. The log is written below the git directory, readable by the user only, and
+   is served only after `verdicts.toml` exists (gate) or after `answers-final.toml` is
+   taken in (coding).
+5. The two agents of the gate are two entries, two approvals and two fresh processes
+   without standard input. The second receives nothing from the first.
+6. Guards: a coding agent runs only after `answers-own.toml` is committed, so that the
+   own answer comes first by construction. For the practice mode of the gate: the first
+   agent may run, and run again, until the assignment exists; the second from `assign`
+   until the seal; none after the seal; no coding agent once the final page exists, because
+   its hash depends on the proposals.
+7. Cancelling ends the process group. The interface never deletes a partial output.
+
+### What the overview may show
+
+The overview shows what the page of the current stage shows, and nothing more.
+
+- Gate: the stage, the number of survivors, whether the files with fixed names exist,
+  the commit and push state. The number of drawn mutants appears only from the second
+  stage on, as on the pages. The own blind verdicts are not counted on the overview
+  until the gate is complete.
+- Never: a fact about a single survivor from `sealed/`, counts of proposed verdicts,
+  sizes or times of sealed files, output of an agent, or the failure text of `assign`
+  and `seal`. If one of the two fails, the page says only which proposal is not well
+  formed and offers to run its agent again; the detail goes to the hidden log.
+- Coding, before `answers-own.toml` is committed: the number of runs and whether a
+  proposal is present. Whether it passes the check appears afterwards, because the
+  first stage reads nothing below `proposals/`. No category and no quotation.
+
+### The clocks
+
+The gate allows no difference between the clock of the browser and the commit time; the
+coding allows 120 seconds. The review pages are unchanged and cannot do it, so the
+step page from which a review page is opened compares the clock of the browser with
+that of the server and warns before the page opens. The interface builds the next page
+only after the commit has returned.
+
+## 7. Decision: intake of the answers
+
+0.3.0 takes the answers in through the step page. The review page is unchanged: the
+person answers and presses the download button as today. On the step page of the
+interface the person then chooses that file or drops it, and the interface hands its
+bytes to the existing `intake`, which validates and copies them as before. No terminal
+is needed, and no byte of a page, no hash and no recorded time changes.
+
+Two other ways were examined:
+
+- The review page sends its export to the server that it was loaded from, and still
+  offers the download when it was opened as a file. This removes the last hand-over. It
+  changes the script and therefore the bytes of every new page (not `page_sha256`), and
+  the documented sentence "a page loads nothing from a network" must then read: "Opened
+  as a file, it sends nothing. Served by `babregen ui`, it sends one thing: on the press
+  of the button, the export file to the address it was loaded from." It is a possible
+  later stage (section 12, question 1).
+- A control page reads the stored answers and builds the export itself. Rejected: a
+  second exporter must match byte for byte, `exported_at` would no longer mark the press
+  of the person, the completeness rule of the page is bypassed, and it is the access
+  that rule 7 of the server forbids.
+
+Answers that were begun in a page opened as a file are not visible when the same page is
+served by the interface, and the reverse. The interface does not move them. The person
+finishes where they began; the file chooser takes a file from either.
+
+## 8. Consequences
+
+### What every command becomes
+
+| command | form fields | shown | files written |
+|:--|:--|:--|:--|
+| `check` | strict | table of findings with editor links and suggestions | none |
+| `new-unit` | module of a pilot, pace | preview, then the written record | `regen/units/<stem>.toml` |
+| `add-intent` | unit, scope, invariant, reason, id, evaluations, decisions | preview, then the appended block | the unit record |
+| `add-consumer` | unit, reference, kind, note | preview, then the appended block | the unit record |
+| `new-decision` | id, title, driver, decision, approved by, date, status, review after, evidence, assumes, alternatives with the reason of each rejection | preview, then the written record | `regen/decisions/<id>.toml` |
+| `deletion-test` | unit | verdict, blast radius and gaps as tables with links | none |
+| `context` | unit, save | the bundle and its hash | optional file below `regen/runs/context/` |
+| `measures` | none | one row per unit | none |
+| `mutate` | unit, maximum, time limit | progress, then killed of planted and the survivors with their diffs | the mutation report |
+| `score` | unit, candidate (from a list of the tracked files), base | attempts, tallies, accepted | the run directory |
+| `local` | unit, attempts, seed, canary | sessions, attempts, accepted or the reason of the abort | the run directory |
+| `compact` | none | table of candidates | none |
+| `schema` | kind, write | the schema | optional `regen/schemas/<kind>.json` |
+| `explain` | check ID | the explanation | none |
+| `example` | kind | the example record | none |
+| `gate start` | mutation reports | the survivors found | `gate.toml`, briefs, `.gitignore`, `sealed/` |
+| `gate assign`, `gate seal` | none | counts only | files below `sealed/`, `seal.toml` |
+| `gate page` | none | a link that opens the page | `gate-<stage>.html` |
+| `gate intake` | the answer file | what was taken in | `rating-<stage>.toml`, at the end `verdicts.toml` |
+| `gate check` | none | problems, notes, stage reached | none |
+| `coding start` | rejected runs | the runs opened | `coding.toml`, briefs, `proposals/` |
+| `coding check` | optional run | problems with links | none |
+| `coding page` | none | a link that opens the page | `coding-own.html`, `coding-final.html` |
+| `coding intake` | the answer file | the summary | `answers-<stage>.toml` |
+| agent buttons | none | state and exit only | the proposal files |
+| `ui` | | the interface itself; `ui --check` prints the address and serves nothing | none |
+
+Every result page lists the written files, offers one commit button for them and links
+the next step.
+
+### Changes to babregen
+
+| kind | items |
+|:--|:--|
+| new | `ui/` (12 modules), `commands/ui.py`, `_git.py` (moved) |
+| changed | `review/gate.py` and `review/coding.py` (`status`, the shared blocking reason, a public rebuild of the page of a stage), `review/page.py` (`STYLE`), `review/formats.py` (a public strict field check for the configuration files), imports of `_git`, the docstring of `cli.py` |
+| records | `regen/architecture.toml` of babregen (`ui`, `_git`), a decision record, unit records for `ui.status`, `ui.jobs`, `ui.config` |
+| new tests | configuration, project, status (every reason text), server (port 0, cookie, `Host`, `Origin`, policy header), jobs (cancel, restart, one job), commit (temporary repository with a bare remote: only the listed paths, verified after hooks), agents (approval, hidden output), intake (the same file by command and by upload gives the same bytes) |
+| changed tests | gate and coding (`status` equals the message of `page`), the test of the moved `_git` |
+| documentation | new `docs/ui.qmd`; `docs/commands.qmd` gets `ui`; `docs/review.qmd` (the commit sentence, intake from the browser, origin and port); README, QUICKSTART, CHANGELOG |
+| commands | new `babregen ui`; `example` gets the kind `agents`; no other command changes |
+| version | 0.3.0 |
+
+### Archives made with 0.2.0
+
+- With babregen 0.2.0 installed, an archive passes `gate check` and `coding check` in
+  full. No later version can change that.
+- With 0.3.0, both checks end with exit code 0 and one note on the version; the bytes of
+  the pages are not compared. A release test on a clone of the tag `mathregen-study-v1`
+  pins this.
+- 0.3.0 does not rebuild the pages of 0.2.0, and `page` and `intake` refuse such a
+  directory. The interface offers only `check` for it. This is not promised and not
+  planned.
+- The interface adds no file to a review directory and no field to a file of
+  `format = 1`.
+
+### The walk through mathregen
+
+Preconditions, set once in a terminal: a fresh branch of babregen-examples that has an
+upstream (`git push -u`), and babregen 0.3.0 in `pyproject.toml` and `uv.lock` of
+mathregen, committed. With an uncommitted change `mutate` records `dirty = true`, which
+the overview calls stale. Person means the person at the browser unless another place is
+named.
+
+| # | who | what | result |
+|:--|:--|:--|:--|
+| 1 | person, terminal | `uv run babregen ui` in `mathregen/` | the server starts, the start page opens |
+| 2 | person | ticks the package `mathregen`, saves | the interface writes `regen/ui.toml` |
+| 3 | person, then git | presses "Commit and push" | `regen/ui.toml` is committed and pushed |
+| 4 | interface | runs `check`, `measures` and the deletion tests for the overview | 2 units, no findings, both regenerable |
+| 5 | person | opens `mutate` for `primes`, time limit 5, starts | a job runs one pytest per mutant |
+| 6 | interface | shows the report | 28 of 31, survivors M003, M004, M010; the report file |
+| 7 | person, then git | commits the report | committed and pushed |
+| 8 | person | opens `gate start` with that report | the gate directory with two briefs |
+| 9 | operator, terminal | runs the first agent from `BRIEF-first.md` | the first proposal is written; the interface shows "waiting for the operator" and then the stage |
+| 10 | operator, terminal | `babregen gate assign DIR` | the assignment is drawn |
+| 11 | operator, terminal | runs the second agent from `BRIEF-second.md` | the second proposal is written |
+| 12 | operator, terminal | `babregen gate seal DIR` | `seal.toml`; the interface shows the stage "sealed" |
+| 13 | person, VS Code and terminal | writes the coding agent commands into `regen/agents.toml` from the template and commits the file; then `babregen ui --approve`, once | the coding agent commands are approved |
+| 14 | person, then git | commits and pushes `seal.toml` with `gate.toml`, the briefs and `.gitignore` | the seal is on the upstream |
+| 15 | person, interface | presses "build the blind page" | `gate-blind.html` opens in a tab |
+| 16 | person | rates the three survivors, presses the download button | `gate-blind-<hash8>.toml` in the download folder |
+| 17 | person, interface | chooses that file on the step page | intake writes `rating-blind.toml` |
+| 18 | person, then git | commits `rating-blind.toml` with `gate-blind.html` | |
+| 19 | person, interface, git | second page: build, rate, download, choose, commit | `rating-second.toml` |
+| 20 | person, interface | third page for the drawn mutant (three survivors draw one); the last intake | `rating-third.toml`, `verdicts.toml` |
+| 21 | person, then git | commits `rating-third.toml` with its page, `verdicts.toml`, `sealed/` and the removal of `.gitignore` | the gate is complete; `gate check` reports no problem |
+| 22 | person | opens `score` for `fibonacci` with `candidates/fibonacci_binet.py` | a job judges the candidate |
+| 23 | interface | shows the run | rejected, as in the tutorial; the run directory |
+| 24 | person, then git | commits the run directory | |
+| 25 | person, interface | opens `coding start` and ticks the rejected run | the coding directory with its briefs |
+| 26 | person, interface | builds the first page, answers, downloads, chooses the file | `answers-own.toml` |
+| 27 | person, then git | commits `answers-own.toml` with `coding.toml`, the briefs and the page | |
+| 28 | person, then agent | presses "Run the proposing agent" | the proposal of the run |
+| 29 | interface | runs `coding check` | every quotation matches its file |
+| 30 | person, interface | builds the final page, answers, downloads, chooses the file | `answers-final.toml` |
+| 31 | person, then git | commits `answers-final.toml` with the final page and the proposal | the coding is complete; `coding check` reports no problem |
+
+The operator of steps 9 to 12 is another person or an agent session (section 12,
+decision 3). The operator does not rate and shows nothing to the rater.
+
+The walk needs no model server, because the rejected run comes from a candidate written
+by hand. With a model server, step 22 is `local` instead; a rejected run is then not
+certain.
+
+## 9. ADR 0001 and "a GUI"
+
+ADR 0001 rejected a GUI or form editor for writing records. Its reasons were that such an
+editor does not address wrong names, that it needs a writer that keeps comments, and that
+a second interface grows. This interface does not edit existing text: it puts forms in
+front of the four commands that create or append, with their previews, and sends every
+other edit to VS Code. The first two reasons therefore do not apply. The third does. This
+ADR amends section 4 of ADR 0001 and sets a limit: `ui/` stays below 15 % of the lines of
+`src/` (18,500 lines today, so about 2,800).
+
+## 10. Stages
+
+The hours are estimates.
+
+| stage | content | coding agent | owner |
+|:--|:--|:--|:--|
+| 1 | server with the rules of section 6, job store and result pages, start page, pilots, overview (record, check, deletion test), the fast steps `check` to `example`, editor links, commit button | 22 h | 5 h |
+| 2 | long jobs as subprocesses, `mutate`, `score`, `local`, results found again, staleness, settings | 12 h | 3 h, with one real run of `local` |
+| 3 | `status` in the review modules, gate and coding pages, agent buttons with approval, intake by file chooser | 24 h | 7 h, with a review of the blindness rules |
+| 4 | documentation, the walk of section 8 on mathregen, release 0.3.0 | 6 h | 3 h |
+| later, if wanted | the page sends its export; a writer for the first architecture record | 6 h and 6 h | 2 h and 1 h |
+
+Stage 1 is usable alone: it covers writing and checking records. Stages 1 and 2 are
+realistic for the talk on 2026-12-13. Stage 3 touches the evidence and should not be
+hurried for a date; it can be shown only on a fresh directory, since the study of
+mathregen was made with 0.2.0.
+
+## 11. Risks and what is left out
+
+Risks:
+
+- One person now operates the gate and rates. The documentation says that the roles
+  should be separated, and every gate page says: "whoever drew and sealed the proposals
+  does not rate." With the buttons of this design that sentence can become false in an
+  archive, and nothing records it (section 12, question 3). Blindness then rests on the
+  interface showing nothing sealed (section 6) and on the person not opening `sealed/`
+  in an editor. A process of the same user can read `sealed/`, the logs and the launch
+  token.
+- An approval covers the text of a command, not what the program does or reads. The
+  independence of the second agent rests on its brief, not on enforcement.
+- Rewriting history after the first section was opened (rebase, amended commit, squash)
+  breaks the evidence. The interface never does it, but cannot prevent it.
+- A hook can refuse a commit, and a push can fail. The interface shows the output and
+  does not retry.
+- The lifetime of the stored answers belongs to the browser. A changed port, or the
+  same page opened as a file, hides begun answers.
+- Not verified yet, to be pinned by tests in stage 1 or 3: `commit --only` for a
+  staged deletion, for `sealed/` as a directory and for an unchanged path; a hook that
+  changes the index; the download of a review page under the content
+  security policy in Chrome, Firefox and Safari; an ssh key that asks for a passphrase, a signing key that asks for one;
+  process groups on Windows; that `check` ignores `regen/ui.toml`.
+- The interface is a second surface to maintain. The limit of section 9 is meant to
+  catch its growth.
+
+Left out:
+
+- editing source files or records in the browser,
+- several projects in one server, access from another machine, user accounts,
+- live streaming of logs and notifications,
+- a mode in which a rater sees only the review pages,
+- continuing a review directory of another babregen version.
+
+## 12. Decisions of the owner
+
+The five open questions of the draft were answered by the owner on 2026-11-30, each as
+recommended.
+
+1. Intake. 0.3.0 takes the answers in through the file chooser of the step page. Whether
+   a review page shall send its export itself is decided after the interface was used.
+2. Agents. A command is approved once on the terminal (`babregen ui --approve`) before
+   its button works.
+3. Roles. The interface has no buttons for the two gate agents, `assign` and `seal`.
+   Another person or an agent session runs them in a terminal, and the interface waits
+   and shows the stage. This keeps the sentence of the gate pages and the claim of the
+   article. One button "Prepare the gate", with a reworded sentence on the pages, may
+   follow as a marked mode for practice and teaching; it is not part of 0.3.0.
+4. Order. The overview proposes mutation and gate before regeneration and blocks only on
+   real preconditions.
+5. Talk. Stages 1 and 2 are built for 2026-12-13, and the further stages as far as they
+   get.
