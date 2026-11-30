@@ -46,6 +46,7 @@ nav.nav a{color:#fff;margin-right:.9rem}
 .badge.result{border-color:#8a5a00;color:#8a5a00}
 .badge.failed,.badge.interrupted{border-color:#a01818;color:#a01818}
 .badge.running{border-color:#1f3a5f;color:#1f3a5f}
+input[type=file]{display:block;margin-top:.4rem;font:inherit;font-weight:400}
 dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margin:.5rem 0}
 dl.facts dt{font-weight:600}dl.facts dd{margin:0}
 .log{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}
