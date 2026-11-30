@@ -1,4 +1,68 @@
 
+## [0.3.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.2.0...v0.3.0) (2026-11-30)
+
+
+### Bug Fixes
+
+* **review:** rebuild the final coding page only after the own answers are committed ([378cfb4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/378cfb459afe12a666972e629ee1bfc95fb0e893))
+* **ui:** refuse a token that is not ASCII instead of failing on it ([2f6591c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2f6591ce5c1a0efaab6004d2e1c91361ca2a2869))
+* **ui:** commit the file of a project that lies below the top of its repository ([8e99696](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8e996963d8a25b6329a46e8c4a5649ef8fcfc58a))
+* **ui:** cancel also stops what a job started in a session of its own ([a32ab73](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a32ab7385c40196f127704fd125a9d0d06d50f3d))
+* **ui:** a value read from a report never becomes a git option or a path outside the project ([68a57e1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/68a57e1f02b2650173ace2696223b28fcdaeef9e))
+* **ui:** one server per project and a state directory that no other position shares ([2176fdd](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2176fdd25ea47843531ee7bd6825fc3e122e9b19))
+* **ui:** the follow-up form returns what the preview showed, and a start is refused if the command line differs ([46f8cdb](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/46f8cdbf8fd13369789858b31db7e6502ea69941))
+* **ui:** read each file of a commit once; the digest names the branch and the message ([81dcdad](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/81dcdadea53e1bc83632c61c1877956dbc301eeb))
+* **ui:** push the head that the page showed and treat a failed count as an error ([a6f9543](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a6f954302a0e528d52a6438e85188935530fdfa3))
+* **ui:** a long job whose record fails frees the project; a damaged record is survived ([a990af6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a990af64d5e25743534440a1e55ed747d8c75591))
+* **review:** the rebuild of a page demands what page demands for that stage ([4c8c5fd](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4c8c5fdc0db59bb7761856ea1ad20a0e474b9820))
+* **ui:** one git status per page for the state of every file, and reads that take no lock ([d3c1833](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d3c1833249aeff52f247efc072259698df75a010))
+* **ui:** a run with too many files lists none and says so instead of cutting the list ([2882fff](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2882fff234c79c414e71ccc7b9dc5ec5dda9307c))
+* **ui:** keep the configured ssh command and add only BatchMode ([ff80471](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ff804717d79098b2b06dd1b16be5c6370385652d))
+* **ui:** one corrupt file no longer stops the overview; one stem and one TOML reader ([77abd2e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/77abd2e416a8d77ff5dc068aeb5c23571e2ca49e))
+* **ui:** one deadline for a whole request, a port in range, a SIGTERM that is handled from the start ([fd97f7a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fd97f7ac621d91b9bed680f6e7e53c1504d6e6f3))
+* **ui:** an approval binds the resolved program and the project files that a command names ([479601c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/479601c0adaf733fc551e32ee3f7c691af5c7f78))
+* **ui:** coding check does not quote a proposal before the own answers are committed ([cc083be](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/cc083be2340f8be8e00df1bbf6ff0fa10b9bdf2f))
+* **ui:** error paths without a path, scrubbed intake, one commit section, engine-derived stages ([c9612e5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c9612e5313d251946901fdd95ff6d23047ccbef4))
+* **review:** summary line of next_stage is one sentence ([1483ac7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1483ac707e1219384b5235a651eb8de764b6736c))
+* **ui:** say what an approval is bound to when a command is refused ([695921a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/695921a1a3d3f9f8d40afcdf5cfb22c9ffd63b28))
+* **ui:** put the file chooser of the intake on its own line ([f3937cc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f3937ccc4b48b3538d273c18dc2f49405b576b42))
+
+
+### Code Refactoring
+
+* **review:** export the style sheet of the review pages as STYLE ([fe7844b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fe7844bb0723a01f95cd4f16b0c2146a5ed3f4e4))
+* move the git calls from review/_git.py to _git.py, shared by review and ui ([487d427](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/487d427c98cc4d4681f0b1d0ecf7ef1b911d2517))
+* **ui:** move the request, the response and the page helpers to ui/web.py ([a8c54c4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a8c54c4fd5bc1fb74e712738bda2f0675c842893))
+
+
+### Documentation
+
+* **review:** explain how to choose a verdict, with two questions, an example of each and the boundaries ([25dc73c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/25dc73ce6b45557f85a314b3f3bf89bf981585ab))
+* **review:** offer two pages of the mathregen study to try ([a226442](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a226442772cf32d0470338e71a6cb66a0bd309c0))
+* **adr:** accept ADR 0002, a browser interface for the babregen workflow ([f1ff348](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f1ff3482c9af604c3be41e953ad005f81ebe4cc6))
+* **ui:** reference stubs, API entries and the contributing rule of the browser interface ([1b330ce](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1b330ce97ef6d1d632aca113689be20d85c29e2d))
+* **review:** declare docs/review.qmd as a consumer of status and the rebuilds ([d9e551a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d9e551a25a0f665f84dd1e8f51684e4b7b120d4f))
+* **ui:** describe the overview, the step pages and the commit and push buttons ([c964575](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c9645759570f6650b87da74c448e6b75f8129a84))
+* **ui:** describe the long steps and restore the docstrings of stage 1b ([f17c004](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f17c004aed4eb66e7e33c145880571e37187e447))
+* **ui:** one server per project, and the stubs of the changed docstrings ([0fc74d1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0fc74d1c3fc3ec84b4fd3d6ad9cc74c199e63d5d))
+* **ui:** add the guide to the browser interface, with pictures and a walk through one unit ([a17ae2f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a17ae2f0fa8e20a0588676bc94385f60f24b8ce8))
+* **adr:** record in ADR 0002 where the build differs from the decision ([060708e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/060708e209e09547bfc89253192005b5f1676d49))
+* **adr:** raise the size limit of the interface to 30 %, as the owner decided ([283f687](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/283f6875cc56a062af959bfb27ecae998b6f41e3))
+
+
+### Features
+
+* **ui:** serve the browser interface with its start page, pilots, overview, jobs and settings ([9ecc9d8](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9ecc9d831514a18219f8ca49ed69d41f75c31541))
+* **review:** status of a gate and a coding directory, and a public rebuild of a page ([80d6b2a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/80d6b2a34ed0ec914889c05876f3effc7fe814fa))
+* **ui:** overview of every unit, step pages, writers with preview, commit and push buttons ([4ffc51a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4ffc51a820a9d4b01559b90460dfe328164198c0))
+* **ui:** long jobs as subprocesses with cancel, recovery and a stop with the server ([31ca9f4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/31ca9f4bf312fa2d45c3f0f6d4883741c702f578))
+* **ui:** mutate, score and local as long steps with results, staleness and the three restored pages ([4945986](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/49459864767f223a13bf93a6faeb1fd2b784a8fe))
+* **ui:** commit a list of files that the server derived, with deletions, and pin the cases the ADR left open ([0aba2b4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0aba2b40aaaffcbdf2d6b6f9bde22096abe4b0ac))
+* **ui:** a strict upload parser, a policy for one response, a time limit for a job and a log that stays hidden ([f188ebd](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f188ebd76fcbb981055490eef21c5c33750bc3e0))
+* **ui:** the pages of the two human steps, the intake from a file chooser, the commits of the evidence chain and the agent button ([1891594](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/18915949ff83413cb5e33e3893f53ba670d45137))
+* **review:** next_stage tells the stage of the next page from the seal and the files ([6efc4b0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6efc4b07c2718e0669da130122195ab61a84a09c))
+
+
 ## [0.2.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
