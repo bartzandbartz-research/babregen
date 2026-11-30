@@ -347,17 +347,37 @@ their stage, next step and reason, which come from the `status` functions of the
 engine and from nothing below `sealed/` or `proposals/`.
 
 Each cell opens its step in a new tab, at `/step/<name>`: `check`, `deletion-test`,
-`context`, `compact` and `measures` show their result as tables; `new-unit`, `add-intent`,
-`add-consumer` and `new-decision` show a preview of the text first and write only on a second
-request with the same fields. Every value of a form is chosen from a list that the server
-made or checked against a limit. Every action is a job with an address, `/jobs/<id>`, kept
-below the git directory (`<git-dir>/babregen-ui/<project>/jobs/`), so that it is never
-tracked and never makes the tree dirty; one changing action runs at a time. A job page lists
-the files that the job wrote with their git state. A button commits exactly those files with
-the message that the page shows, under your git identity; other staged changes stay staged,
-the commit is verified afterwards, and a push is a second button that lists every commit the
-upstream lacks and never forces. The settings page writes `machine.toml` in the same place:
-the port (default 8765) and the options of `local` for this machine.
+`context`, `compact`, `measures`, `schema`, `explain` and `example` show their result as
+tables or text; `new-unit`, `add-intent`, `add-consumer` and `new-decision` show a preview
+of the text first and write only on a second request with the same fields. Every value of a
+form is chosen from a list that the server made or checked against a limit.
+
+`mutate`, `score` and `local` are long steps. The first request shows the exact command line,
+which the server builds from listed values and bounded numbers; the second starts it as a
+subprocess with an argument list (never a shell), no standard input and its own process
+group, its output in log files of the job directory. One long job runs per project. A second
+one is refused with a link to the running job, and a step that writes a file waits until it
+ends; a step that only reads goes on. The page of a running job refreshes itself and shows the
+elapsed time, the end of the log and a cancel button, which terminates the process group and
+kills it after a short grace. Stopping the server stops the job the same way, and a server
+that starts and finds a job recorded as running stops its group only if the pid still runs
+that command. Exit code 1 of a command is a result, 2 a failure, and a signal an interruption.
+The commands write where they always write, below `regen/runs/`, and a repeated run gets the
+suffix `-r2`, `-r3` and never overwrites. `local` takes the model, its hash, the context
+length and the endpoint from the settings of this machine and says what is missing instead of
+offering the button. The result page reads its tables from the files the command wrote, so
+the overview finds the results again after a restart. A report or run is marked stale, with
+the reason, when the module or the evaluations it was made from changed, and the overview
+then proposes the rerun.
+
+Every action is a job with an address, `/jobs/<id>`, kept below the git directory
+(`<git-dir>/babregen-ui/<project>/jobs/`), so that it is never tracked and never makes the
+tree dirty; one changing action runs at a time. A job page lists the files that the job wrote
+with their git state. A button commits exactly those files with the message that the page
+shows, under your git identity; other staged changes stay staged, the commit is verified
+afterwards, and a push is a second button that lists every commit the upstream lacks and
+never forces. The settings page writes `machine.toml` in the same place: the port (default
+8765) and the options of `local` for this machine.
 
 The command needs a git repository and ends with exit code 2 otherwise. The server listens on
 `127.0.0.1` only and answers a request only with the exact host `127.0.0.1:<port>`, a session

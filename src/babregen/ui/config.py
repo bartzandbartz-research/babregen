@@ -64,7 +64,14 @@ def _oneline(label: str, value: object) -> str:
 
 @dataclass(frozen=True)
 class UiConfig:
-    """The content of ``regen/ui.toml``."""
+    """The content of ``regen/ui.toml``.
+
+    Attributes:
+        pilots (tuple[str, ...]): Dotted names of the package directories where babregen
+            is applied; each starts with the package of the architecture record.
+        protocol (str): The default ``--protocol`` of ``local``.
+
+    """
 
     pilots: tuple[str, ...] = ()
     protocol: str = DEFAULT_PROTOCOL
@@ -81,7 +88,15 @@ class UiConfig:
 
 @dataclass(frozen=True)
 class LocalOptions:
-    """The options of ``local`` that belong to this machine; ``None`` means not set."""
+    """The options of ``local`` that belong to this machine; ``None`` means not set.
+
+    Attributes:
+        model (str | None): Model identifier of the model server.
+        model_sha256 (str | None): SHA-256 of the model file, 64 hexadecimal digits.
+        context_length (int | None): Context length the model was loaded with.
+        endpoint (str | None): URL of the model server; only a local address.
+
+    """
 
     model: str | None = None
     model_sha256: str | None = None
@@ -112,7 +127,13 @@ class LocalOptions:
 
 @dataclass(frozen=True)
 class MachineConfig:
-    """The content of ``machine.toml``."""
+    """The content of ``machine.toml``.
+
+    Attributes:
+        port (int | None): The port of the server; ``None`` means `DEFAULT_PORT`.
+        local (LocalOptions): The options of ``local`` for this machine.
+
+    """
 
     port: int | None = None
     local: LocalOptions = field(default_factory=LocalOptions)
@@ -176,9 +197,16 @@ def _strict(path: Path, data: Mapping[str, Any], keys: Mapping[str, type], where
 def load_ui(root: Path) -> UiConfig:
     """Load ``regen/ui.toml`` of the project at `root`; the defaults if it does not exist.
 
+    Args:
+        root: The project root.
+
+    Returns:
+        UiConfig: The pilots and the protocol.
+
     Raises:
         ConfigurationError: If the file is not valid TOML, has no ``format = 1``, holds
             an unknown key or a value of the wrong type.
+
     """
     path = ui_path(root)
     if not path.is_file():
@@ -196,9 +224,16 @@ def load_ui(root: Path) -> UiConfig:
 def load_machine(state_dir: Path) -> MachineConfig:
     """Load ``machine.toml`` from `state_dir`; the defaults if it does not exist.
 
+    Args:
+        state_dir: The state directory of the project below the git directory.
+
+    Returns:
+        MachineConfig: The port and the options of ``local``.
+
     Raises:
         ConfigurationError: If the file is not valid TOML, has no ``format = 1``, holds
             an unknown key (also in ``[local]``) or a value out of range.
+
     """
     path = machine_path(state_dir)
     if not path.is_file():
@@ -227,8 +262,16 @@ def machine_from_fields(fields: Mapping[str, str]) -> MachineConfig:
 
     An empty field means not set.
 
+    Args:
+        fields: ``port``, ``model``, ``model_sha256``, ``context_length`` and
+            ``endpoint`` as typed.
+
+    Returns:
+        MachineConfig: The validated configuration.
+
     Raises:
         ConfigurationError: If a field is not a number or out of range.
+
     """
 
     def get(name: str) -> str | None:

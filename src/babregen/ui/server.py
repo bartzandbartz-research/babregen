@@ -56,7 +56,15 @@ _PRINTABLE = frozenset(range(0x21, 0x7F))
 
 
 class UiServer(ThreadingHTTPServer):
-    """The server of one project."""
+    """The server of one project.
+
+    Attributes:
+        app (routes.App): The project and its jobs.
+        launch_token (str | None): The token of the launch address; ``None`` once used.
+        sessions (set[str]): The valid session cookies.
+        on_launch (Callable | None): Called once when the launch token was used.
+
+    """
 
     daemon_threads = True
     allow_reuse_address = False  # a port that is taken is an error, not a shared port

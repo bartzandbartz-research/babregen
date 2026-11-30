@@ -18,6 +18,10 @@ is chosen.
 | open_browser | [bool](`bool`)                                                                                        | Whether to open the browser with the launch file. If not, the address with the launch token is printed.                  | `True`     |
 | ready        | [Callable](`collections.abc.Callable`)\[\[[UiServer](`babregen.ui.server.UiServer`)\], None\] \| None | Called with the server after it is bound and before it serves; a test uses it to learn the port.                         | `None`     |
 
+A SIGTERM or Ctrl-C stops the server, and with it the long job that runs: its process
+group is terminated, then killed after a short grace, and the job is recorded as
+interrupted.
+
 ## Raises {.doc-section .doc-section-raises}
 
 | Name   | Type                                       | Description                                                                                             |
