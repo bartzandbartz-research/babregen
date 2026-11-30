@@ -163,6 +163,26 @@ the enclosing definition from the real source with the changed lines marked, the
 a diff, the evaluations that did not notice it and the intent items of the unit at the commit
 the mutants were made at. The person then chooses a verdict and writes one line of reason.
 
+### Two pages to try {#sec-demo}
+
+Two pages of a real study can be opened here. They are byte-identical copies of the pages
+that `babregen gate page` and `babregen coding page` of release 0.2.0 built in the study on
+the example package mathregen (branch `archive/study-v1` of
+[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples),
+directory `mathregen/regen/runs/study/`).
+
+| page | built by | in the archive | SHA-256 |
+|:--|:--|:--|:--|
+| [blind page of the gate](demo/gate-blind.html){target="_blank"} | `babregen gate page` | `gate/gate-blind.html` | `f8c2d9e93d9d9a04…` |
+| [first page of the coding](demo/coding-own.html){target="_blank"} | `babregen coding page` | `coding/coding-own.html` | `b8d8cf4f0f71a5de…` |
+
+: Two pages of the study on mathregen. The blind page shows the three surviving mutants of `mathregen.primes` without a proposal, and the first coding page shows the one rejected run. {#tbl-demo}
+
+A page sends nothing. What a visitor enters stays in the local storage of the browser, and
+the button at the end writes a file on the visitor's own machine. The file is of no use
+without the archive it belongs to: `gate intake` and `coding intake` take a file in only if
+the page hash that it names is that of the page rebuilt from the inputs of the directory.
+
 ## How to choose a verdict {#sec-verdicts}
 
 A surviving mutant is a small change to the module that every durable evaluation of the unit

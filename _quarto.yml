@@ -19,9 +19,12 @@ project:
     - "docs/*.qmd"
     - "docs/tutorials/*.qmd"
     - "docs/reference/*.qmd"
-  # The script of docs/tutorials/walkthrough.qmd, offered for download by that page.
+  # The script of docs/tutorials/walkthrough.qmd, offered for download by that page, and
+  # the two pages that docs/review.qmd offers to try (section "Two pages to try").
   resources:
     - "docs/tutorials/walkthrough.sh"
+    - "docs/demo/gate-blind.html"
+    - "docs/demo/coding-own.html"
   pre-render: docs/pre-render.py
 
 filters:
