@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # ADR 0002: a browser interface for the babregen workflow
 
-- Status: accepted, 2026-11-30, with the decisions of section 12.
+- Status: accepted, 2026-11-30, with the decisions of section 12. Built on 2026-11-30;
+  section 13 records where the build differs from sections 1 to 11.
 - Amends: ADR 0001, section 4, "A GUI or a form editor" (see section 9).
 - Scope: babregen 0.3.0, new command `babregen ui`.
 
@@ -498,7 +499,7 @@ Two other ways were examined:
   the documented sentence "a page loads nothing from a network" must then read: "Opened
   as a file, it sends nothing. Served by `babregen ui`, it sends one thing: on the press
   of the button, the export file to the address it was loaded from." It is a possible
-  later stage (section 12, question 1).
+  later stage (section 12, decision 1).
 - A control page reads the stored answers and builds the export itself. Rejected: a
   second exporter must match byte for byte, `exported_at` would no longer mark the press
   of the person, the completeness rule of the page is bypassed, and it is the access
@@ -650,13 +651,14 @@ mathregen was made with 0.2.0.
 
 Risks:
 
-- One person now operates the gate and rates. The documentation says that the roles
-  should be separated, and every gate page says: "whoever drew and sealed the proposals
-  does not rate." With the buttons of this design that sentence can become false in an
-  archive, and nothing records it (section 12, question 3). Blindness then rests on the
-  interface showing nothing sealed (section 6) and on the person not opening `sealed/`
-  in an editor. A process of the same user can read `sealed/`, the logs and the launch
-  token.
+- The roles of a gate are not enforced. The documentation says that the roles should be
+  separated, and every gate page says: "whoever drew and sealed the proposals does not
+  rate." The interface has no buttons for the steps of the operator (section 12,
+  decision 3), so it does not make that sentence false. One person can still run the
+  commands of the operator in a terminal and then rate, and nothing records it.
+  Blindness then rests on the interface showing nothing sealed (section 6) and on the
+  person not opening `sealed/` in an editor. A process of the same user can read
+  `sealed/`, the logs and the launch token.
 - An approval covers the text of a command, not what the program does or reads. The
   independence of the second agent rests on its brief, not on enforcement.
 - Rewriting history after the first section was opened (rebase, amended commit, squash)
@@ -699,3 +701,133 @@ recommended.
    real preconditions.
 5. Talk. Stages 1 and 2 are built for 2026-12-13, and the further stages as far as they
    get.
+
+## 13. What the build changed
+
+The interface was built on 2026-11-30 on the branch `feat/browser-interface`, in the order of
+section 10, each stage followed by an independent review. Sections 1 to 11 are kept as they
+were decided, apart from two references to section 12 and the first risk of section 11, which
+were brought in line with the decisions of the owner. This section lists where the build
+differs, with the reason. Where it says nothing, the build follows the text above.
+
+### Structure (section 3)
+
+- Modules. `ui/` has 17 modules, not 12. `ui/web.py` holds the request, the response and
+  the page helpers; `ui/results.py` reads the files that a long command wrote; `ui/reviews.py`
+  and `ui/review_pages.py` are the pages of the two human steps; `ui/sections.py` holds the
+  commit and push blocks that the result pages and the review pages share; `ui/multipart.py`
+  is the strict parser of the one upload. There is no `ui/intake.py`: the intake is a route
+  of `review_pages` that hands the uploaded bytes to the existing `intake`. `ui` exports
+  `serve` and `check`.
+- Routes. A review directory is named by an id, `gate-` or `coding-` and ten hexadecimal
+  digits of its path, taken from the list that the overview made; a request never carries
+  the path. Routes that the table does not name: `/launch` (the one-time token),
+  `/static/style.css` and `/static/ui.js`, `/push/<job-id>`, and `/review/<id>/page`,
+  `/commit`, `/push` and `/agent`.
+- Jobs. A job can also end as `cancelled`. The preview of a writer and of a long step is a
+  job of its own, so it has an address too. The key of a project below the git directory is
+  a readable name and a hash of its path in the repository, `root` for a project at the top.
+  A lock file allows one server per project, so a second server cannot stop the job of the
+  first. A page asks git a bounded number of questions, whatever the number of files.
+- Results. `local` chooses its run directory itself, as on the command line; the interface
+  finds it as the one new run directory after the job. A run that wrote more than 200 files
+  gets no commit button, and the page says so.
+- Scripts. The pages carry one script file with the refresh of a running job and the
+  comparison of the clocks. There is no script for an upload area: the intake is a plain
+  form with a file chooser, and a file cannot be dropped on the page.
+
+### Pages and states (section 4)
+
+- Both kinds of review directory have one more state, `other-version`, for a directory that
+  another babregen version started. Its page offers `check` only.
+- The review engine got the public functions that the interface needs and nothing else:
+  `gate.status` and `coding.status` with the type `ReviewStatus`, `gate.rebuild_pages` and
+  `coding.rebuild_page`, `gate.next_stage` and `coding.next_stage`. No message of the engine
+  changed and no byte of a review page.
+
+### Configuration (section 5)
+
+- `regen/agents.toml` takes the roles `coding-propose` and `coding-check` only. A role of
+  the gate is refused with the reason, because no button exists for it (section 12,
+  decision 3). The practice mode named in section 6 is not built, so its entries and the
+  rules 5 and 6 of the agent buttons that speak of the gate agents have no effect.
+- The strict field check of the configuration files lives in `ui/config.py`, not in
+  `review/formats.py`.
+- The approvals are kept in `babregen/ui-approvals.toml` below the configuration directory
+  of the user (`$XDG_CONFIG_HOME`, else `~/.config`). `--approve` refuses to write the file
+  inside a repository.
+
+### The server and the evidence (section 6)
+
+- Policy. The pages of the interface have no inline style and no inline script. Their policy
+  allows the one style sheet and the one script of the own origin (`style-src 'self';
+  script-src 'self'`), which is stricter and simpler than hashes of inline code. A review
+  page keeps its inline style and script, because its bytes do not change. It gets a policy
+  for its own response, built from the bytes that are served, which allows exactly these two
+  by their hashes.
+- Push. The commit button never pushes. The push is a second button that lists the commits
+  it sends and sends exactly the head that the page showed. On the page of a gate it is
+  offered only for the commit of `seal.toml`.
+- Commit. The request carries a digest of the files that the page showed, and the commit
+  is refused if one of them changed between the page and the press.
+- Commit messages are fixed per kind of step: `gate(<unit>): seal`, `gate(<unit>): rating`,
+  `gate(<unit>): complete`, `coding: own answers`, `coding: final answers`.
+- Approval of an agent command. Rule 3 bound an approval to the repository root, the role
+  and the command text. The build binds it also to the program that the first word resolves
+  to, and to the content of that program and of every file named as an argument if it lies
+  in the project. A script of the repository that changes after the approval therefore
+  needs a new approval. The program is resolved once, by one rule, at approval and at run
+  time, and exactly that program runs.
+- The log of an agent. It is shown on the page of its job once `answers-final.toml` is taken
+  in. The part of rule 4 about the gate does not apply, because the gate has no agent
+  button.
+- `coding check`. The step is refused while a proposal exists and `answers-own.toml` is not
+  committed, because its findings can quote a proposal. The command line reads the proposals
+  once the own answers are taken in; the interface waits for the commit, as `status` does.
+- Intake. The messages of `intake` are shown with "the uploaded file" in the place of the
+  path of the temporary file. The temporary file lies below the git directory, is readable
+  by the user only and is removed after every intake, also a failed one.
+- Clocks. A request cannot measure a difference to the second. The page of a gate warns
+  above 2 seconds, the page of a coding above 120.
+
+### Consequences (section 8)
+
+- `coding check` in the interface has no field for a single run. The check of one run is
+  what the agent that writes the proposal runs.
+- The interface runs on macOS and Linux. Process groups, the lock file and the permissions
+  of the files are not built for Windows.
+- The walk of section 8 was done on 2026-11-30 on a scratch clone of the demonstrator with
+  a scratch upstream, in Chrome: pilots, overview, a real `mutate` of `primes` (28 of 31
+  killed, three survivors), the gate to `verdicts.toml`, `score` of the hand-written
+  candidate (rejected), the coding to `answers-final.toml` with an approved agent command,
+  and `gate check`, `coding check` and `check` without a finding. The proposals and the
+  answers were dummy data; no rating of a person was made or simulated in an archive. Step
+  13 of the table has to be done in a terminal with the environment of the server.
+
+### The limit of section 9
+
+Section 9 set a limit of 15 % of the lines of `src/` for `ui/`. The built interface, with
+all four stages, has 7,079 of 26,324 lines, 26.9 %: 4,732 lines of code, 1,239 lines of
+docstrings and 1,108 blank or comment lines. The limit is exceeded, and the owner decides
+whether it is raised or the interface is cut. A review named about 300 lines that could be
+saved without removing a feature; the fixes of that review used them up, and 15 % is not in
+reach without removing stages.
+
+### Risks (section 11)
+
+Pinned by tests since the build: `commit --only` for a staged deletion, for an unchanged
+path and for the sealed files that `.gitignore` names; a hook that refuses, that changes a
+file or that changes the message. Checked in a browser: a review page under its policy, its
+download and the intake of the downloaded file, in Chrome. Seen on the walk: `check` reports
+nothing for `regen/ui.toml` and `regen/agents.toml`. Open:
+
+- Firefox and Safari are not checked.
+- A key that asks for a passphrase is not tested. Git cannot ask on a terminal, so the
+  commit or the push fails with the output of git.
+- A browser sends the cookies of `127.0.0.1` to every port. Another server on this machine
+  that the same browser visits can see the session cookie. The interface is made for a
+  machine with one user.
+- An approved agent command runs with the rights and the environment of the user, without a
+  sandbox. A program of the same user could also give an approval through a pseudo
+  terminal. The approval protects against a command that arrives with a repository, not
+  against a program that already runs as the user.
