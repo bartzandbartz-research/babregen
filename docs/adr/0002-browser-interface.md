@@ -628,7 +628,8 @@ a second interface grows. This interface does not edit existing text: it puts fo
 front of the four commands that create or append, with their previews, and sends every
 other edit to VS Code. The first two reasons therefore do not apply. The third does. This
 ADR amends section 4 of ADR 0001 and sets a limit: `ui/` stays below 15 % of the lines of
-`src/` (18,500 lines today, so about 2,800).
+`src/` (18,500 lines today, so about 2,800). After the build the owner raised the limit to
+30 % (section 13).
 
 ## 10. Stages
 
@@ -808,10 +809,10 @@ differs, with the reason. Where it says nothing, the build follows the text abov
 
 Section 9 set a limit of 15 % of the lines of `src/` for `ui/`. The built interface, with
 all four stages, has 7,079 of 26,324 lines, 26.9 %: 4,732 lines of code, 1,239 lines of
-docstrings and 1,108 blank or comment lines. The limit is exceeded, and the owner decides
-whether it is raised or the interface is cut. A review named about 300 lines that could be
+docstrings and 1,108 blank or comment lines. A review named about 300 lines that could be
 saved without removing a feature; the fixes of that review used them up, and 15 % is not in
-reach without removing stages.
+reach without removing stages. The owner decided on 2026-11-30 to keep all four stages and
+to raise the limit: `ui/` stays below 30 % of the lines of `src/`.
 
 ### Risks (section 11)
 
