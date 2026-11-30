@@ -1164,12 +1164,11 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
     seal_data = _load(s.path("seal.toml"), "gate-seal")
     upcoming = _next_stage(s, seal_data)
     taken = [st for st in _stages(seal_data) if s.path(f"rating-{st}.toml").exists()]
-    drawn = int(seal_data["drawn"]) if "blind" in taken else None  # type: ignore[call-overload]
+    drawn = int(str(seal_data["drawn"])) if "blind" in taken else None
     seal_commit = (
         _git.added_in(s.root, s.rel("seal.toml")) if _clean(s, "seal.toml") else ""
     )
     pushed = _git.upstream_contains(s.root, seal_commit) if seal_commit else None
-    facts = {"survivors": survivors, "drawn": drawn, "pushed": pushed}
     if upcoming is None:
         names = [f"rating-{taken[-1]}.toml", "verdicts.toml"]
         done = s.path("verdicts.toml").exists() and _clean(s, *names)
@@ -1183,7 +1182,9 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
             ),
             version,
             committed=done,
-            **facts,
+            survivors=survivors,
+            drawn=drawn,
+            pushed=pushed,
         )
     reason, _ = _blocked(s, upcoming, hashes=False)
     evidence = (
@@ -1204,7 +1205,16 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
         )
     else:
         stage, step = "stage-rated", "commit-rating" if not committed else "check"
-    return ReviewStatus(stage, step, reason, version, committed=committed, **facts)
+    return ReviewStatus(
+        stage,
+        step,
+        reason,
+        version,
+        committed=committed,
+        survivors=survivors,
+        drawn=drawn,
+        pushed=pushed,
+    )
 
 
 # ------------------------------------------------------------------ rating validation

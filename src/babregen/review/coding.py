@@ -1675,16 +1675,25 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
     proposals = any(
         (ctx.path / PROPOSALS / f"{e.name}.toml").is_file() for e in ctx.entries
     )
-    facts = {"runs": len(ctx.entries), "proposals": proposals}
+    runs = len(ctx.entries)
     reason = _engine.version_reason(ctx.version, ctx.rel_of(MANIFEST))
     if reason is not None:
-        return ReviewStatus("other-version", "check", reason, ctx.version, **facts)
+        return ReviewStatus(
+            "other-version",
+            "check",
+            reason,
+            ctx.version,
+            runs=runs,
+            proposals=proposals,
+        )
     broken = _joined(_run_problems(ctx, None)) or None
     own, final = _answers_file(OWN), _answers_file(FINAL)
     if not (ctx.path / own).is_file():
         shown = (ctx.path / _page_file(OWN)).is_file()
         stage, step = ("own-page", "intake") if shown else ("started", "page")
-        return ReviewStatus(stage, step, broken, ctx.version, **facts)
+        return ReviewStatus(
+            stage, step, broken, ctx.version, runs=runs, proposals=proposals
+        )
     if not _git.is_committed_clean(ctx.root, ctx.rel_of(own)):
         blocked = broken or _engine.committed_reason(ctx.root, ctx.rel_of(own))
         return ReviewStatus(
@@ -1693,7 +1702,8 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
             blocked,
             ctx.version,
             committed=False,
-            **facts,
+            runs=runs,
+            proposals=proposals,
         )
     if (ctx.path / final).is_file():
         done = _git.is_committed_clean(ctx.root, ctx.rel_of(final))
@@ -1703,11 +1713,18 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
             broken,
             ctx.version,
             committed=done,
-            **facts,
+            runs=runs,
+            proposals=proposals,
         )
     if broken:
         return ReviewStatus(
-            "proposals-pending", "check", broken, ctx.version, committed=True, **facts
+            "proposals-pending",
+            "check",
+            broken,
+            ctx.version,
+            committed=True,
+            runs=runs,
+            proposals=proposals,
         )
     inputs, problems = _second_stage(ctx, _Reader(ctx.root))
     if inputs is None:
@@ -1718,7 +1735,8 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
             ctx.version,
             proposals_pass=False,
             committed=True,
-            **facts,
+            runs=runs,
+            proposals=proposals,
         )
     if not inputs.found:
         return ReviewStatus(
@@ -1727,7 +1745,8 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
             _no_proposal(ctx),
             ctx.version,
             committed=True,
-            **facts,
+            runs=runs,
+            proposals=proposals,
         )
     shown = (ctx.path / _page_file(FINAL)).is_file()
     return ReviewStatus(
@@ -1737,7 +1756,8 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
         ctx.version,
         proposals_pass=True,
         committed=True,
-        **facts,
+        runs=runs,
+        proposals=proposals,
     )
 
 
