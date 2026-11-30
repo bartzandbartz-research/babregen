@@ -1,0 +1,44 @@
+# ui.check { #babregen.ui.check }
+
+```python
+ui.check(root, port=None)
+```
+
+Load the configuration of the project at `root` and return the address.
+
+Nothing is served and nothing is written. The address has no token.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                                          | Default    |
+|--------|------------------------|----------------------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | The project root, inside a git repository.                           | _required_ |
+| port   | [int](`int`) \| None   | The port; ``None`` takes the one in ``machine.toml`` or the default. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                    |
+|--------|--------------|--------------------------------|
+| str    | [str](`str`) | The address of the start page. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                                                                                   |
+|--------|--------------------------------------------|-----------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If `root` is not in a git repository, or ``regen/ui.toml`` or ``machine.toml`` does not load. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.ui import check
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    print(check(root))
+```

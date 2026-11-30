@@ -39,6 +39,12 @@ make test-fast       # tests without the slow end-to-end tests
   modules with durable evaluations (`formats`, `page`, `runs`, `coding`, `gate`) each have a
   unit record; the file formats are the table `babregen.review.formats.FIELDS`, and a change
   of a file kind or of a vocabulary is a change of the stability contract.
+* `babregen.ui` is the browser interface (ADR 0002, `babregen ui`). It builds on `_tools`, `review` and
+  `spec` only, never imports `mutation` or `drivers`, and only the command `ui` imports it. Its server
+  rules (host, session, origin and token, a fixed route table, escaping, a content security policy, limits)
+  are pinned by `tests/test_ui_server.py`; a new page is one entry of `ui.routes.ROUTES` with its test. Its
+  modules with durable evaluations (`config`, `jobs`, `status`) each have a unit record, and `ui` stays
+  below 15 % of the lines of `src/`.
 * The `local` driver is non-deterministic and never belongs in `make guard`. No core
   module imports `babregen.drivers`; `judge` holds what `local`, `score` and `mutate`
   share.

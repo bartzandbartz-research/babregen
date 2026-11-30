@@ -187,6 +187,7 @@ and the steps of the coding and of the gate.
 | [review.page.page_sha256](review.page.page_sha256.qmd#babregen.review.page.page_sha256) | The hash of a page: SHA-256 of the canonical JSON of its data. |
 | [review.page.details](review.page.details.qmd#babregen.review.page.details) | A ``<details>`` element for long material. |
 | [review.page.terms_table](review.page.terms_table.qmd#babregen.review.page.terms_table) | A table of the words of a vocabulary, for the intro of a page. |
+| [review.page.STYLE](review.page.STYLE.qmd#babregen.review.page.STYLE) | The style sheet of a review page. The pages of `babregen ui` use it too, so that the |
 | [review.runs.SUMMARY](review.runs.SUMMARY.qmd#babregen.review.runs.SUMMARY) | The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text |
 | [review.runs.Run](review.runs.Run.qmd#babregen.review.runs.Run) | A run directory, read. |
 | [review.runs.Attempt](review.runs.Attempt.qmd#babregen.review.runs.Attempt) | One ``[[attempt]]`` of ``run.toml``. |
@@ -227,3 +228,14 @@ Regeneration with a local model. Non-deterministic: never part of `make guard`.
 | | |
 | --- | --- |
 | [drivers.local](drivers.local.qmd#babregen.drivers.local) | Regeneration with a local model in short sessions (``babregen local``). |
+
+## Browser interface
+
+`babregen ui`: a server on this machine for the choice of the pilots, the overview and
+the jobs. Standard library only; reachable from this machine only.
+
+
+| | |
+| --- | --- |
+| [ui.serve](ui.serve.qmd#babregen.ui.serve) | Serve the interface of the project at `root` until the process is stopped. |
+| [ui.check](ui.check.qmd#babregen.ui.check) | Load the configuration of the project at `root` and return the address. |

@@ -1,0 +1,6 @@
+# review.page.STYLE { #babregen.review.page.STYLE }
+
+`review.page.STYLE`
+
+The style sheet of a review page. The pages of `babregen ui` use it too, so that the
+control pages look like the pages to answer on.

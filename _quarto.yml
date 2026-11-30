@@ -427,6 +427,12 @@ website:
             contents:
               - text: "drivers.local"
                 file: docs/reference/drivers.local.qmd
+          - section: "Browser interface"
+            contents:
+              - text: "serve"
+                file: docs/reference/ui.serve.qmd
+              - text: "check"
+                file: docs/reference/ui.check.qmd
 
 quartodoc:
   package: babregen
@@ -631,3 +637,10 @@ quartodoc:
         Regeneration with a local model. Non-deterministic: never part of `make guard`.
       contents:
         - drivers.local
+    - title: "Browser interface"
+      desc: |
+        `babregen ui`: a server on this machine for the choice of the pilots, the overview and
+        the jobs. Standard library only; reachable from this machine only.
+      contents:
+        - ui.serve
+        - ui.check
