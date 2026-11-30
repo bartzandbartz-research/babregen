@@ -215,3 +215,18 @@ def test_the_rebuild_of_the_final_page_needs_the_own_answers_committed(
     write_proposal(project, valid_proposal(project))
     with pytest.raises(ConfigurationError, match="commit it first"):
         coding.rebuild_page(load_spec(project.root), project.coding, "final")
+
+
+def test_the_rebuild_demands_the_version_that_started_the_directory(
+    project, monkeypatch
+):
+    spec = load_spec(project.root)
+    assert coding.rebuild_page(spec, project.coding, "own")
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    with pytest.raises(ConfigurationError) as rebuilt:
+        coding.rebuild_page(spec, project.coding, "own")
+    with pytest.raises(ConfigurationError) as paged:
+        coding.page(project.root, project.coding)
+    assert str(rebuilt.value) == str(
+        paged.value
+    ) and f"use babregen {__version__}" in str(rebuilt.value)

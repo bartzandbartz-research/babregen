@@ -255,3 +255,100 @@ def test_the_guard_of_the_reads_trips_on_a_read_below_sealed(flow, monkeypatch):
         flow.sealed("first").read_text(encoding="utf-8")
     with pytest.raises(AssertionError, match="status must not read"):
         flow.sealed("first").read_bytes()
+
+
+# -- the rebuild demands what `page` demands, with the same texts
+
+
+def rebuild_refused(flow: Flow, stage: str) -> str:
+    with pytest.raises(ConfigurationError) as caught:
+        gate.rebuild_pages(flow.spec, flow.dir, stage)
+    return str(caught.value)
+
+
+def test_the_rebuild_demands_the_version_that_started_the_directory(flow, monkeypatch):
+    flow.sealed_session()
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    text = rebuild_refused(flow, "blind")
+    assert text == refused(flow) and f"use babregen {__version__}" in text
+
+
+def test_the_rebuild_of_a_directory_that_is_not_sealed_is_refused_as_page_does(flow):
+    flow.start()
+    assert rebuild_refused(flow, "blind") == refused(flow)
+    assert "not sealed" in rebuild_refused(flow, "blind")
+
+
+def test_the_rebuild_demands_the_seal_committed(flow):
+    flow.start()
+    flow.commit("gate.toml", "BRIEF-first.md", "BRIEF-second.md", ".gitignore")
+    flow.write_first()
+    gate.assign(flow.spec, flow.dir)
+    flow.write_second()
+    gate.seal(flow.spec, flow.dir)  # sealed, not committed
+    text = rebuild_refused(flow, "blind")
+    assert text == refused(flow) and "commit it first" in text and "seal.toml" in text
+
+
+def test_the_rebuild_demands_the_seal_on_the_upstream_where_there_is_one(
+    flow, tmp_path
+):
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(flow.root, "remote", "add", "origin", str(remote))
+    flow.start()
+    flow.commit("gate.toml", "BRIEF-first.md", "BRIEF-second.md", ".gitignore")
+    git(flow.root, "push", "-q", "-u", "origin", "HEAD")
+    flow.write_first()
+    gate.assign(flow.spec, flow.dir)
+    flow.write_second()
+    gate.seal(flow.spec, flow.dir)
+    flow.commit("seal.toml", message="seal")  # committed, not pushed
+    text = rebuild_refused(flow, "blind")
+    assert text == refused(flow) and "is not on the upstream: push it first" in text
+    git(flow.root, "push", "-q")
+    assert set(gate.rebuild_pages(flow.spec, flow.dir, "blind")) == {True, False}
+
+
+def test_the_rebuild_demands_the_rating_before_committed(flow):
+    flow.sealed_session()
+    flow.page("blind")
+    gate.intake(flow.spec, flow.dir, flow.export("blind"))  # rated, not committed
+    text = rebuild_refused(flow, "second")
+    assert text == refused(flow) and "rating-blind.toml: commit it first" in text
+    flow.commit("rating-blind.toml")
+    assert gate.rebuild_pages(flow.spec, flow.dir, "second")
+
+
+def test_the_rebuild_demands_the_files_as_the_seal_holds_them(flow):
+    flow.sealed_session()
+    flow.sealed("key").write_text(flow.sealed("key").read_text() + "\n")
+    text = rebuild_refused(flow, "blind")
+    assert text == refused(flow) and "missing or changed since the seal" in text
+    flow2 = Flow(flow.tmp / "again")
+    flow2.sealed_session()
+    (flow2.dir / "gate.toml").write_text((flow2.dir / "gate.toml").read_text() + "\n")
+    assert rebuild_refused(flow2, "blind") == "gate.toml changed since the seal"
+
+
+def test_the_rebuild_of_a_complete_directory_and_the_check_of_it_still_pass(
+    flow, tmp_path
+):
+    """A complete archive is served and checked as before: no demand of the rebuild is new for it."""
+    flow.start()
+    flow.commit("gate.toml", "BRIEF-first.md", "BRIEF-second.md", ".gitignore")
+    flow.write_first()
+    gate.assign(flow.spec, flow.dir)
+    flow.write_second()
+    gate.seal(flow.spec, flow.dir)
+    flow.commit("seal.toml", message="seal")
+    for stage in ("blind", "second", "third"):
+        flow.page(stage)
+        gate.intake(flow.spec, flow.dir, flow.export(stage))
+        if stage != "third":
+            flow.commit(f"rating-{stage}.toml")
+    flow.commit_all()
+    for stage in ("blind", "second", "third"):
+        assert gate.rebuild_pages(flow.spec, flow.dir, stage)
+    report = gate.check(flow.spec, flow.dir)
+    assert not report.problems

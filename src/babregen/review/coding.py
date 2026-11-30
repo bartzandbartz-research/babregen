@@ -1768,9 +1768,8 @@ def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
     A page file is the page that the files give exactly if its bytes equal the result.
     The first page reads the run directories only. The second page reads the proposals and
     the own answers, so it can be rebuilt only once the own answers are committed and the
-    proposals pass `check`: own answer first, as `page` demands. The running version
-    builds the page: for a directory started with another version the bytes differ and
-    no file will match.
+    proposals pass `check`: own answer first, as `page` demands. As `page` does, it refuses a
+    directory that was started with another version, with the text of `page`.
 
     Args:
         spec: The loaded records of the project.
@@ -1781,7 +1780,8 @@ def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
         bytes: The page as `page` writes it.
 
     Raises:
-        ConfigurationError: If `stage` is not a stage of a coding, a run changed, a
+        ConfigurationError: If `stage` is not a stage of a coding, the directory was started
+            with another version, a run changed, a
             proposal fails (the reason is the problems joined by ``; ``), the own answers
             are not taken in or not committed, or no run has a proposal.
 
@@ -1797,6 +1797,7 @@ def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
             f"{stage}: not a stage of a coding; the stages are own, final"
         )
     ctx = _open(spec.root, directory)
+    _engine.require_version(ctx.version, ctx.rel_of(MANIFEST))
     if problems := _run_problems(ctx, None):
         raise ConfigurationError(_joined(problems))
     reader = _Reader(ctx.root)

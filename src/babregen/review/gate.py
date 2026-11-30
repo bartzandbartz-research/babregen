@@ -1011,8 +1011,12 @@ def rebuild_pages(
     ``pushed`` is a fact of the moment the page was built, so the blind page has two
     variants and the mapping holds both (``True`` and ``False``); for a later stage they are
     equal. A page file is the page that the files give exactly if its bytes equal one of the
-    values. The running version builds the page: for a directory started with another
-    version the bytes differ and no file will match.
+    values. The function demands what `page` demands for that stage, with the same texts:
+    the version that started the directory, the seal, ``gate.toml`` and the sealed files as
+    the seal holds them, for the blind page ``seal.toml`` committed and, where the branch has
+    an upstream, on it, and for a later page the rating before it committed and unchanged.
+    A page that `page` would refuse to build is not rebuilt, so a page is never served for a
+    state in which it could not have been made.
 
     Args:
         spec: The loaded records of the project.
@@ -1023,8 +1027,10 @@ def rebuild_pages(
         dict[bool, bytes]: The page for ``pushed = True`` and for ``pushed = False``.
 
     Raises:
-        ConfigurationError: If the directory is not sealed, the gate has no such stage, or
-            a file that the page is built from is missing or changed since the seal.
+        ConfigurationError: If the directory was started with another version, is not
+            sealed, the gate has no such stage, a rule of the stage is not met (the texts of
+            `page`), or a file that the page is built from is missing or changed since the
+            seal.
 
     Examples:
         ```{python}
@@ -1034,10 +1040,14 @@ def rebuild_pages(
         ```
     """
     s = _session(spec, directory)
+    _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
     seal_path = s.path("seal.toml")
+    if not seal_path.is_file():
+        raise ConfigurationError(f"{s.dir}: not sealed (run assign and seal first)")
     seal_data = _load(seal_path, "gate-seal")
     if stage not in _stages(seal_data):
         raise ConfigurationError(f"{s.dir}: this gate has no stage {stage}")
+    _gate_stage(s, stage)  # the rule of `page` for this stage, with its texts
     return {
         pushed: text.encode("utf-8")
         for pushed, text in _page_texts(s, seal_path, stage).items()

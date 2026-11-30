@@ -297,6 +297,13 @@ evaluations = [
     "test_the_status_of_a_changed_gate_file_is_the_message_of_page",
     "test_a_directory_that_is_no_gate_is_refused",
     "test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage",
+    "test_the_rebuild_demands_the_version_that_started_the_directory",
+    "test_the_rebuild_of_a_directory_that_is_not_sealed_is_refused_as_page_does",
+    "test_the_rebuild_demands_the_seal_committed",
+    "test_the_rebuild_demands_the_seal_on_the_upstream_where_there_is_one",
+    "test_the_rebuild_demands_the_rating_before_committed",
+    "test_the_rebuild_demands_the_files_as_the_seal_holds_them",
+    "test_the_rebuild_of_a_complete_directory_and_the_check_of_it_still_pass",
     "test_the_rebuild_writes_nothing_and_refuses_an_unknown_stage",
     "test_the_guard_of_the_reads_trips_on_a_read_below_sealed",
 ]
