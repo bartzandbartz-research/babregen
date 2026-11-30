@@ -27,7 +27,7 @@ import traceback
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import Any, cast
 from urllib.parse import parse_qs, urlsplit
 
 from babregen._tools import ConfigurationError
@@ -224,9 +224,7 @@ class _Deadline:
     can collect bytes for longer than that.
     """
 
-    def __init__(
-        self, raw: BinaryIO, connection: socket.socket, seconds: float
-    ) -> None:
+    def __init__(self, raw: Any, connection: socket.socket, seconds: float) -> None:
         self._raw = raw
         self._connection = connection
         self._end = time.monotonic() + seconds
@@ -246,7 +244,7 @@ class _Deadline:
         line = bytearray()
         while limit < 0 or len(line) < limit:
             self._arm()
-            byte = self._raw.read1(1)  # type: ignore[attr-defined]
+            byte = self._raw.read1(1)
             if not byte:
                 break
             line += byte
@@ -259,7 +257,7 @@ class _Deadline:
         data = bytearray()
         while size < 0 or len(data) < size:
             self._arm()
-            chunk = self._raw.read1(65536 if size < 0 else min(65536, size - len(data)))  # type: ignore[attr-defined]
+            chunk = self._raw.read1(65536 if size < 0 else min(65536, size - len(data)))
             if not chunk:
                 break
             data += chunk
@@ -279,7 +277,9 @@ class _Handler(BaseHTTPRequestHandler):
     def setup(self) -> None:
         super().setup()
         # one deadline for the whole request, not one for each read
-        self.rfile = _Deadline(self.rfile, self.connection, self.timeout)  # type: ignore[assignment]
+        self.rfile = cast(
+            Any, _Deadline(self.rfile, self.connection, float(self.timeout or TIMEOUT))
+        )
 
     @property
     def ui(self) -> UiServer:

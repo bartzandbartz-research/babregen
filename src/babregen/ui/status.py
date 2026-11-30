@@ -310,15 +310,18 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
     survivors, stale_report, damaged = None, "", ""
     if reports:
         path, data = reports[-1]
-        planted, killed = data.get("planted"), data.get("killed")
+        counts = (data.get("planted"), data.get("killed"))
+        planted, killed = 0, 0
         if (
-            not all(type(x) is int and x >= 0 for x in (planted, killed))
-            or killed > planted
+            type(counts[0]) is int
+            and type(counts[1]) is int
+            and 0 <= counts[1] <= counts[0]
         ):
+            planted, killed = int(counts[0]), int(counts[1])
+        else:
             damaged = (
                 f"{path}: planted and killed are not numbers that a report can hold"
             )
-            planted = killed = 0
         survivors = planted - killed
         try:
             stale_report = "" if damaged else _stale_report(spec, path, data)
