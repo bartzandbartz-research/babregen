@@ -16,10 +16,9 @@ import pytest
 from conftest import git
 from review_data import FIXTURES
 
-from babregen import make_sample_repo
+from babregen import _git, make_sample_repo
 from babregen._pytest_runner import SUMMARY as RUNNER_SUMMARY
 from babregen._tools import ConfigurationError
-from babregen.review import _git
 from babregen.review.runs import (
     SUMMARY,
     candidate_file,

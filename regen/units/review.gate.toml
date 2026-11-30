@@ -25,6 +25,7 @@ public = [
     "status",
 ]
 depends_on = [
+    "babregen._git",
     "babregen._tools",
     "babregen.judge",
     "babregen.review",

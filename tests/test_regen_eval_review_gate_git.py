@@ -8,7 +8,8 @@ from __future__ import annotations
 import pytest
 from conftest import git
 
-from babregen.review import _git, dump, load
+import babregen._git as _git
+from babregen.review import dump, load
 from babregen.review.formats import validate
 
 pytestmark = pytest.mark.regen

@@ -15,9 +15,9 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+import babregen._git as _git
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256
-from babregen.review import _git
 
 __all__ = [
     "SUMMARY",

@@ -12,6 +12,7 @@ pace = "slow"
 public = ["Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "rebuild_page", "start", "status", "summary_table"]
 depends_on = [
     "babregen.review._engine",
+    "babregen._git",
     "babregen._tools",
     "babregen.judge",
     "babregen.review",

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The few git calls of the review commands (``git`` on ``PATH``, nothing else).
+"""The few git calls of the review commands and of the interface (``git`` on ``PATH``).
 
 A project may be a subfolder of its repository; every path given here is relative to the
 project root, and the prefix of the project inside the repository is added.

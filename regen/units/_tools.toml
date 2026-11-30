@@ -153,7 +153,7 @@ kind = "code"
 note = "takes the default of --timeout from DEFAULT_TIMEOUT"
 
 [[consumers]]
-ref = "src/babregen/review/_git.py"
+ref = "src/babregen/_git.py"
 kind = "code"
 note = "calls or imports `ConfigurationError`, `require_executable`"
 

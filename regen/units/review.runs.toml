@@ -18,7 +18,7 @@ public = [
     "file_at",
     "read_run",
 ]
-depends_on = ["babregen._tools", "babregen.judge", "babregen.review"]
+depends_on = ["babregen._git", "babregen._tools", "babregen.judge"]
 evaluations = ["tests/test_regen_eval_review_runs.py"]
 unit_tests = []
 

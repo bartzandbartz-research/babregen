@@ -50,10 +50,11 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # need no change of cli;
 # review (the two human steps, ADR review-pages) builds on spec, judge and _tools and is
 # imported by the modules `coding` and `gate` of `commands` and by `ui`, which takes the style
-# sheet of the pages (`review.page.STYLE`) and the git calls (`review._git`); it imports no driver and
+# sheet of the pages (`review.page.STYLE`); it imports no driver and
 # no mutation module;
+# _git holds the few git calls; review and ui build on it.
 # ui (ADR 0002, the browser interface) is imported only by the module `ui` of `commands`; it
-# builds on spec, _tools and review and never imports mutation or drivers (the steps that need them
+# builds on spec, _tools, _git and review and never imports mutation or drivers (the steps that need them
 # run as a subprocess);
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
@@ -61,6 +62,7 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 "__init__" = ["checks", "compact", "context", "measures", "reports", "sample", "scan", "spec", "write"]
 "__main__" = ["cli"]
 _tools = []
+_git = ["_tools"]
 _pytest_runner = []
 spec = []
 sample = []
@@ -79,5 +81,5 @@ commands = ["_tools", "checks", "compact", "context", "explain", "jsonout", "jud
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_pytest_runner", "_tools", "judge", "spec"]
-review = ["__init__", "_tools", "judge", "spec"]
-ui = ["_tools", "review", "spec"]
+review = ["__init__", "_git", "_tools", "judge", "spec"]
+ui = ["_git", "_tools", "review", "spec"]

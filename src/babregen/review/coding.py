@@ -44,9 +44,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import babregen._git as _git
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
-from babregen.review import _engine, _git, formats, vocab
+from babregen.review import _engine, formats, vocab
 from babregen.review._briefs_coding import (
     PROCEDURE,
     RULES,

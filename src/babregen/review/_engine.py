@@ -17,9 +17,9 @@ import hashlib
 import html
 from pathlib import Path, PurePosixPath
 
-from babregen import __version__
+from babregen import __version__, _git
 from babregen._tools import ConfigurationError
-from babregen.review import _git, formats
+from babregen.review import formats
 
 __all__ = [
     "Invalid",

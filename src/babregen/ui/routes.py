@@ -20,8 +20,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import babregen._git as _git
 from babregen._tools import ConfigurationError
-from babregen.review import _git
 from babregen.ui import config, html, status
 from babregen.ui.jobs import JOB_ID, Busy, Job, JobStore, Outcome
 from babregen.ui.project import Loaded, Project, load, packages

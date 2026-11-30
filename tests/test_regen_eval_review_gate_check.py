@@ -18,8 +18,9 @@ import pytest
 from conftest import git
 from gate_project import DIR, REPORT, Flow, sha
 
+import babregen._git as _git
 from babregen import __version__
-from babregen.review import _engine, _git, dump, formats, gate, load
+from babregen.review import _engine, dump, formats, gate, load
 
 pytestmark = pytest.mark.regen
 

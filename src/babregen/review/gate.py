@@ -43,9 +43,10 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
 
+import babregen._git as _git
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
-from babregen.review import _engine, _git, formats, vocab
+from babregen.review import _engine, formats, vocab
 from babregen.review._briefs_gate import BRIEF_FIRST, BRIEF_SECOND
 from babregen.review._engine import esc
 from babregen.review.page import (

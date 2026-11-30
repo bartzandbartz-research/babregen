@@ -16,8 +16,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+import babregen._git as _git
 from babregen._tools import ConfigurationError
-from babregen.review import _git
 from babregen.spec import RegenSpec, SpecError, load_spec
 
 __all__ = ["Loaded", "Package", "Project", "load", "packages", "pilot_modules"]
