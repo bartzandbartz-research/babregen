@@ -21,12 +21,17 @@ from babregen.ui.jobs import Outcome
 
 __all__ = [
     "MAX_DIFFS",
+    "MAX_FILES",
     "collect_local",
     "collect_mutate",
     "collect_score",
     "free_path",
     "run_dirs",
 ]
+
+MAX_FILES = 200
+"""The most files of one run that a job lists for its commit button. A run with more lists
+none and says how many there are; nothing is cut silently."""
 
 MAX_DIFFS = 20
 """How many survivors of a mutation report are shown with their diff."""
@@ -47,14 +52,16 @@ def _toml(path: Path) -> dict:
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
-def _files_below(root: Path, directory: Path, limit: int = 200) -> tuple[str, ...]:
+def _files_below(root: Path, directory: Path) -> list[str]:
+    """Every file below `directory`, as paths below the project; a ``sealed`` or
+    ``proposals`` directory is not entered."""
     found: list[str] = []
     for here, dirs, files in os.walk(directory):
         dirs[:] = sorted(d for d in dirs if d not in ("sealed", "proposals"))
         found += [
             (Path(here) / name).relative_to(root).as_posix() for name in sorted(files)
         ]
-    return tuple(found[:limit])
+    return found
 
 
 def collect_mutate(root: Path, out: str) -> Callable[[int], Outcome]:
@@ -189,12 +196,21 @@ def _run_outcome(root: Path, directories: list[str]) -> Outcome:
         summary = "accepted" if data["accepted"] else "rejected"
     else:
         summary = str(data.get("status", "finished"))
-    files = tuple(f for d in directories for f in _files_below(root, root / d))
+    files = [f for d in directories for f in _files_below(root, root / d)]
+    message = "The run is " + ", ".join(directories) + "."
+    if len(files) > MAX_FILES:
+        # No silent cut: a list that leaves files out would let one commit take part of a run.
+        message += (
+            f" It wrote {len(files)} files, more than the {MAX_FILES} that the commit button "
+            "of one job handles, so none is listed and there is no button. Commit them "
+            "in a terminal."
+        )
+        files = []
     return Outcome(
         summary=summary,
-        message="The run is " + ", ".join(directories) + ".",
+        message=message,
         tables=_run_tables(data),
-        files=files,
+        files=tuple(files),
     )
 
 

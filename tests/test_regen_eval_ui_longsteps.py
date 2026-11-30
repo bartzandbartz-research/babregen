@@ -528,3 +528,40 @@ def test_a_start_whose_command_line_differs_from_the_preview_is_refused(browser,
     assert not [
         j for j in browser.server.app.store.all() if j.argv
     ]  # nothing was started
+
+
+def test_a_run_with_more_files_than_the_commit_button_handles_lists_none_and_says_so(
+    sub,
+):
+    run = sub / "regen/runs/2026-01-01-calc-score-x"
+    run_toml(run)
+    for i in range(results.MAX_FILES - 2):  # run.toml and candidate.py are two of them
+        (run / f"extra{i}.txt").write_text("x\n")
+    exactly = results.collect_score(sub, "regen/runs/2026-01-01-calc-score-x")(1)
+    assert (
+        len(exactly.files) == results.MAX_FILES and "more than" not in exactly.message
+    )
+    (run / "one-too-many.txt").write_text("x\n")
+    over = results.collect_score(sub, "regen/runs/2026-01-01-calc-score-x")(1)
+    assert over.files == ()
+    assert (
+        f"It wrote {results.MAX_FILES + 1} files, more than the {results.MAX_FILES}"
+        in over.message
+    )
+    assert "there is no button" in over.message
+
+
+def test_a_job_without_listed_files_offers_no_commit_button(browser, sub):
+    run = sub / "regen/runs/2026-01-01-calc-score-x"
+    run_toml(run)
+    for i in range(results.MAX_FILES + 5):
+        (run / f"extra{i}.txt").write_text("x\n")
+    store = browser.server.app.store
+    job = store.run(
+        "score",
+        "scored",
+        {"unit": "core.calc"},
+        lambda: results.collect_score(sub, "regen/runs/2026-01-01-calc-score-x")(1),
+    )
+    page = browser.get(f"/jobs/{job.id}").body
+    assert "<h2>Commit</h2>" not in page and "more than the 200" in page

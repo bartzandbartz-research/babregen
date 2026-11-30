@@ -156,6 +156,8 @@ evaluations = [
     "test_the_mutation_report_becomes_tables_and_diffs",
     "test_a_run_becomes_tables_and_lists_every_file_it_wrote",
     "test_an_aborted_local_run_says_why_and_only_new_directories_count",
+    "test_a_run_with_more_files_than_the_commit_button_handles_lists_none_and_says_so",
+    "test_a_job_without_listed_files_offers_no_commit_button",
     "test_the_exit_code_one_is_a_result_and_two_is_a_failure",
     "test_a_real_mutate_runs_to_the_end_shows_its_result_and_its_report_can_be_committed",
     "test_a_real_mutate_that_is_cancelled_leaves_no_process_and_says_cancelled",
