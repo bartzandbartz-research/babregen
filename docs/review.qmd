@@ -46,10 +46,13 @@ Markdown(terms(vocab.VERDICTS, hints=False) + "\n\n: The verdicts on a surviving
 ```
 
 The gate has one more purpose. An agent writes a proposal for each survivor, and a proposal
-could sway the person. To measure that, the gate plants, for some survivors, a proposal that
-was written for a verdict assigned at random, and it commits to the plant before the person
-starts. Everything the gate does is meant to let a reader check afterwards that the plant was
-made in time and kept.
+could sway the person. The gate records the rater's judgement before and after a proposal is
+displayed. For a randomly drawn subset of the survivors, the second page displays an argument
+for another verdict than the one the first agent proposed. This is the plant, and the gate
+commits to it before the person starts. The archive lets a reader tell three cases apart for
+each survivor: the blind rating already matched the displayed proposal, the rater changed the
+rating to match it, or the rater did not follow it. Everything the gate does is meant to let
+a reader check afterwards that the plant was made in time and kept.
 
 Agents write proposals from the briefs that the commands write, and the person decides.
 
