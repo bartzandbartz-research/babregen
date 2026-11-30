@@ -46,6 +46,7 @@ reason = """
 Decision 3 of the owner: the rater must not press the buttons of the steps that draw and seal. The page waits for
 the operator and shows the new state when it is loaded again."""
 evaluations = [
+    "test_the_page_tells_the_operator_what_to_run_for_each_agent",
     "test_a_gate_from_its_start_to_verdicts_toml",
     "test_the_directory_is_named_by_its_address_from_the_list_and_never_by_a_path",
     "test_the_directory_pages_show_what_a_status_allows_and_nothing_more",

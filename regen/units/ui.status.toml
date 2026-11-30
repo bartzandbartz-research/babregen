@@ -81,6 +81,7 @@ reason = """
 The overview shows what the page of the current stage shows and nothing more; a second source
 for the reasons would drift from the commands that refuse."""
 evaluations = [
+    "test_only_the_two_agent_steps_of_a_gate_wait_and_a_refusal_is_blocked",
     "test_a_gate_directory_shows_stage_next_step_and_the_reason_of_status",
     "test_the_text_of_the_overview_is_the_text_of_the_status",
     "test_a_gate_of_another_version_says_why",

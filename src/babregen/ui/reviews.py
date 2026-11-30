@@ -72,11 +72,17 @@ class Step:
             ``git`` (a commit or a push, by a button).
         text (str): What happens, in plain words.
         command (str): For an operator, the command line with ``{dir}`` for the directory.
+        brief (str): For an agent that the operator starts, the name of its brief.
+        writes (str): For such an agent, the file below the directory that it writes.
+        then (str): The command line that follows such an agent, with ``{dir}``.
     """
 
     who: str
     text: str
     command: str = ""
+    brief: str = ""
+    writes: str = ""
+    then: str = ""
 
 
 WHO: dict[str, dict[str, Step]] = {
@@ -87,6 +93,9 @@ WHO: dict[str, dict[str, Step]] = {
             "The interface has no button for it: an operator, another person or an agent "
             "session, does it in a terminal, and this page shows the new state when it is "
             "loaded again.",
+            brief="BRIEF-first.md",
+            writes="sealed/first.toml",
+            then="babregen gate assign {dir}",
         ),
         "assign": Step(
             "operator",
@@ -97,6 +106,9 @@ WHO: dict[str, dict[str, Step]] = {
             "operator",
             "The second agent writes its proposal from BRIEF-second.md, in a fresh session "
             "that sees nothing of the first. The operator does it in a terminal.",
+            brief="BRIEF-second.md",
+            writes="sealed/second.toml",
+            then="babregen gate seal {dir}",
         ),
         "seal": Step(
             "operator",

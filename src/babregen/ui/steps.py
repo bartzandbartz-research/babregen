@@ -561,8 +561,10 @@ def _gate_start(c: Context, v: Values, phase: str) -> Outcome:
     )
     return Outcome(
         "ok", f"{done.survivors} survivors in {done.reports} reports",
-        message=f"The gate directory is {rel}. The next steps are on its page: an operator "
-        "runs the two agents and the assignment in a terminal.",
+        message=f"The gate directory is {rel}. The gate needs a second role: an operator, who "
+        "does not rate, runs the two agents, the assignment and the seal in a terminal. First, "
+        f"an agent reads BRIEF-first.md and writes {rel}/sealed/first.toml. The page of the "
+        "directory shows each step.",
         files=files, next=({"text": "Open the gate", "href": f"/review/{status.review_id('gate', rel)}/"},),
     )  # fmt: skip
 

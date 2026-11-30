@@ -176,8 +176,12 @@ def _unit_rows(root: Path, row: status.UnitRow) -> list[list[object]]:
             f" {html.link(f'/step/{name}?unit={quote(row.module)}', name, new_tab=True, kind='')}"
             for name in row.go
         )
+        if row.review:
+            go += (
+                f" {html.link(f'/review/{row.review}/', 'open the gate', new_tab=True)}"
+            )
         text = f"next: {html.esc(row.next)}{go}" + (
-            f"<br>blocked: {why}" if row.blocked else ""
+            f"<br>{row.label}: {why}" if row.blocked else ""
         )
         out.append([html.Html(""), html.Html(text)] + [""] * 6)
     return out
@@ -187,7 +191,7 @@ def _review_rows(reviews: tuple[status.ReviewDir, ...]) -> html.Html:
     rows: list[list[object]] = []
     for r in reviews:
         text = html.esc(r.next) + (
-            f"<br>blocked: {html.esc(r.blocked)}" if r.blocked else ""
+            f"<br>{r.label}: {html.esc(r.blocked)}" if r.blocked else ""
         )
         facts = ", ".join(r.facts)
         opened = html.link(f"/review/{r.id}/", r.path, new_tab=True)

@@ -65,6 +65,10 @@ GATE_NEXT = {
 }
 """What each next step of a gate directory means, in plain words."""
 
+_AGENT_STEPS = ("write-first", "write-second")
+"""The next steps of a gate that wait for an agent of the operator: nothing refuses them, so
+their reason is a wait and not a block."""
+
 CODING_NEXT = {
     "page": "build the next page",
     "intake": "answer on the page and take in the answers",
@@ -106,6 +110,9 @@ class UnitRow:
             editor link; ``("", None)`` if none.
         go (tuple[str, ...]): The step pages that the next step may be started from; the
             overview shows each as a link.
+        review (str): The address of the gate directory that the next step is in; ``""`` if
+            it is in none.
+        label (str): What the reason is: ``blocked`` or ``waiting for``.
     """
 
     module: str
@@ -115,6 +122,8 @@ class UnitRow:
     blocked: str = ""
     where: tuple[str, int | None] = ("", None)
     go: tuple[str, ...] = ()
+    review: str = ""
+    label: str = "blocked"
 
     @property
     def has_record(self) -> bool:
@@ -157,6 +166,13 @@ class ReviewDir:
         """The address of the directory: its kind and a hash of its path. A request names a
         directory by this and never by a path."""
         return review_id(self.kind, self.path)
+
+    @property
+    def label(self) -> str:
+        """What `blocked` is: ``waiting for`` if an agent of the operator acts, else
+        ``blocked``."""
+        waits = self.raw is not None and self.raw.next_step in _AGENT_STEPS
+        return "waiting for" if waits else "blocked"
 
 
 @dataclass(frozen=True)
@@ -408,7 +424,11 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
             f"start the gate for the {survivors} survivors of {stem}", "", "gate-start"
         )
     if mine and mine[-1].stage != "complete":
-        return row(f"gate: {mine[-1].next}", mine[-1].blocked)
+        last = mine[-1]
+        return UnitRow(
+            module, rel, cells, f"gate: {last.next}", last.blocked,
+            review=last.id, label=last.label,
+        )  # fmt: skip
     if not runs:
         return row(f"judge a candidate or regenerate {stem}", "", "score", "local")
     if stale_run:

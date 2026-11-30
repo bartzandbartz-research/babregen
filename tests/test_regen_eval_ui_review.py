@@ -58,6 +58,37 @@ def start_gate(web, flow):
     return address, done
 
 
+def operator_section(web, address):
+    return web.get(address).body.split("<h2>Next")[1].split("Run the check")[0]
+
+
+def test_the_page_tells_the_operator_what_to_run_for_each_agent(web, flow):
+    """The rater can hand over the step: brief, output, prompt and the command that follows;
+    the agent steps wait, they are no error, and they still have no form."""
+    address, started = start_gate(web, flow)
+    rel = flow.dir.relative_to(flow.root).as_posix()
+    job = web.get(f"/jobs/{started.id}").body
+    assert "second role" in job and f"{rel}/sealed/first.toml" in job
+
+    def told(which, then):
+        part = operator_section(web, address)
+        assert f"<code>{rel}/BRIEF-{which}.md</code>" in part
+        assert f"<code>{rel}/sealed/{which}.toml</code>" in part
+        assert f">Follow {rel}/BRIEF-{which}.md exactly.</pre>" in part
+        assert f">babregen gate {then} {rel}</pre>" in part
+        assert "hand it to the operator" in part
+        assert "Waiting for: " in part
+        assert "<form" not in part and 'class="error"' not in part
+
+    told("first", "assign")
+    flow.write_first()
+    assert "BRIEF-" not in operator_section(web, address)
+    gate.assign(flow.spec, flow.dir)
+    told("second", "seal")
+    flow.write_second()
+    assert "BRIEF-" not in operator_section(web, address)
+
+
 def test_a_gate_from_its_start_to_verdicts_toml(web, flow):
     flow.upstream()
     address, started = start_gate(web, flow)

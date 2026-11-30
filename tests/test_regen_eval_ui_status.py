@@ -124,6 +124,34 @@ def test_a_gate_directory_shows_stage_next_step_and_the_reason_of_status(tmp_pat
     row = rows(spec, reviews=(review,))[UNIT]
     assert cells(row)["gate"].text == "started"
     assert row.next == f"gate: {review.next}" and row.blocked == review.blocked
+    assert (row.review, row.label) == (review.id, "waiting for")
+
+
+def test_only_the_two_agent_steps_of_a_gate_wait_and_a_refusal_is_blocked(tmp_path):
+    flow = Flow(tmp_path)
+    write_report(
+        flow.root, 3, "regen/runs/mutate/2026-01-01-core.calc-abcdef123456.toml"
+    )
+    flow.start()
+    labels = {}
+
+    def look():
+        (review,) = status.review_dirs(flow.spec)
+        assert rows(flow.spec, reviews=(review,))[UNIT].label == review.label
+        labels[review.raw.next_step] = review.label
+
+    look()
+    flow.write_first()
+    look()
+    gate.assign(flow.spec, flow.dir)
+    look()
+    flow.write_second()
+    look()
+    gate.seal(flow.spec, flow.dir)
+    look()
+    waiting = {step for step, label in labels.items() if label == "waiting for"}
+    assert waiting == {"write-first", "write-second"}
+    assert labels["commit-seal"] == "blocked"
 
 
 def test_the_text_of_the_overview_is_the_text_of_the_status(tmp_path):
@@ -224,7 +252,13 @@ def test_the_overview_page_shows_the_table_the_reasons_and_the_review_directorie
         "next: gate: waiting for the operator: the first agent writes its proposal"
         in page
     )
-    assert "blocked: The first agent has not written its proposal yet." in page
+    assert "waiting for: The first agent has not written its proposal yet." in page
+    assert "blocked: The first agent" not in page
+    # the unit row itself links to the page of its gate, not only the table of directories
+    assert re.search(
+        r'proposal <a [^>]*href="/review/gate-[0-9a-f]{10}/"[^>]*>open the gate</a>',
+        page,
+    )
     assert "<h2>Review directories</h2>" in page and "regen/runs/gate" in page
     assert "3 survivors" in page and "sealed" not in page.replace("sealed/", "")
     assert re.search(r'href="/review/gate-[0-9a-f]{10}/' r'" target="_blank"', page)

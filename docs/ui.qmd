@@ -148,6 +148,23 @@ new state when it is loaded again:
 
 : Who does what in a gate that is run with the interface. {#tbl-ui-gate-roles}
 
+The interface starts no agent. Until the operator acts, the overview shows "waiting for" and
+a link to the page of the directory. For each agent that page shows the brief, the file to
+write, a prompt to copy and the command that follows. The session of the operator, in the
+project root, with `DIR` for the gate directory:
+
+1. Open a fresh agent session with the prompt `Follow DIR/BRIEF-first.md exactly.` It writes
+   `DIR/sealed/first.toml`.
+2. Run `babregen gate assign DIR`.
+3. Open another fresh session, not a continuation of the first, with the prompt
+   `Follow DIR/BRIEF-second.md exactly.` It writes `DIR/sealed/second.toml`.
+4. Run `babregen gate seal DIR`.
+
+The rater does not watch these sessions and does not open `DIR/sealed/`.
+
+Do not upgrade babregen while a gate is open. The directory is bound to the version that
+started it, and another version can only check it.
+
 After the commit of `seal.toml` comes the push, because the blind page records whether the
 seal is on the upstream. A branch without an upstream has no push step, and the blind page
 then records that the seal was not pushed.

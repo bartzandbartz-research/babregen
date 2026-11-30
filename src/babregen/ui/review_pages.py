@@ -307,6 +307,22 @@ def _facts(root: Path, info: status.ReviewDir) -> str:
     return f'<dl class="facts">{rows}</dl>'
 
 
+def _operator(info: status.ReviewDir, step: reviews.Step) -> str:
+    """What the rater hands to the operator of an agent step: the brief, the file that the
+    agent writes, a prompt to copy and the command that follows."""
+    brief = html.esc(f"{info.path}/{step.brief}")
+    then = html.esc(step.then.replace("{dir}", info.path))
+    return (
+        "<p>If you rate, do not do this yourself: hand it to the operator, who works in the "
+        "project root.</p>"
+        f"<p>The brief is <code>{brief}</code>. The agent writes "
+        f"<code>{html.esc(f'{info.path}/{step.writes}')}</code>.</p>"
+        "<p>The prompt for a fresh agent session:</p>"
+        f'<pre class="log">Follow {brief} exactly.</pre>'
+        f'<p>When the file is written, the operator runs:</p><pre class="log">{then}</pre>'
+    )
+
+
 def _next_step(info: status.ReviewDir, st: gate.ReviewStatus) -> str:
     """Who acts next and what they do, the command of an operator, and the reason that the
     command that refuses gives."""
@@ -322,10 +338,14 @@ def _next_step(info: status.ReviewDir, st: gate.ReviewStatus) -> str:
     if step.command:
         shown = step.command.replace("{dir}", info.path)
         out.append(f'<pre class="log">{html.esc(shown)}</pre>')
+    if step.brief:
+        out.append(_operator(info, step))
     if st.blocked:
-        failing = st.next_step not in (*reviews.COMMIT_STEPS, "push-seal")
+        waits = info.label == "waiting for"
+        failing = not waits and st.next_step not in (*reviews.COMMIT_STEPS, "push-seal")
+        lead = "Waiting for: " if waits else ""
         out.append(
-            f'<p class="{"error" if failing else ""}">{html.esc(st.blocked)}</p>'
+            f'<p class="{"error" if failing else ""}">{lead}{html.esc(st.blocked)}</p>'
         )
     return "".join(out)
 
