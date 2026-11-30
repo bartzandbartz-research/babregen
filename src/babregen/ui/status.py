@@ -26,12 +26,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen._tools import ConfigurationError
 from babregen.checks import check_unit
 from babregen.reports import deletion_test
 from babregen.review import coding, gate
 from babregen.spec import RegenSpec, SpecError
-from babregen.ui.project import below_project, packages
+from babregen.ui.project import below_project, packages, read_toml, unit_stem
 
 __all__ = [
     "CODING_NEXT",
@@ -169,13 +168,17 @@ class Results:
     runs: list[tuple[str, dict]] = field(default_factory=list)
     gates: list[str] = field(default_factory=list)
     codings: list[str] = field(default_factory=list)
+    unreadable: list[tuple[str, str]] = field(default_factory=list)
 
 
-def _toml(path: Path) -> dict:
+def _read(found: Results, root: Path, path: Path) -> dict | None:
+    """A table of a file of the project, or ``None`` after noting that it cannot be read:
+    one corrupt file shows as unreadable and does not stop the page."""
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return {}
+        return read_toml(path)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        found.unreadable.append((path.relative_to(root).as_posix(), str(exc)))
+        return None
 
 
 def find_results(root: Path) -> Results:
@@ -192,17 +195,20 @@ def find_results(root: Path) -> Results:
             found.gates.append(rel)
         if "coding.toml" in files:
             found.codings.append(rel)
-        if "run.toml" in files:
-            found.runs.append((rel, _toml(Path(here) / "run.toml")))
+        if "run.toml" in files and (run := _read(found, root, Path(here) / "run.toml")):
+            found.runs.append((rel, run))
         if Path(here) == base / "mutate":
             for name in sorted(files):
-                if name.endswith(".toml"):
-                    found.mutations.append((f"{rel}/{name}", _toml(Path(here) / name)))
+                path = Path(here) / name
+                if name.endswith(".toml") and (report := _read(found, root, path)):
+                    found.mutations.append((f"{rel}/{name}", report))
     return found
 
 
-def _names_of(path: Path, table: str) -> tuple[str, ...]:
-    entries = _toml(path).get(table, [])
+def _names_of(found: Results, root: Path, path: Path, table: str) -> tuple[str, ...]:
+    entries = (_read(found, root, path) or {}).get(table, [])
+    if not isinstance(entries, list):
+        return ()
     return tuple(
         sorted({str(e["unit"]) for e in entries if isinstance(e, dict) and "unit" in e})
     )
@@ -222,10 +228,10 @@ def review_dirs(spec: RegenSpec, found: Results | None = None) -> tuple[ReviewDi
         ("coding", found.codings, coding.status, CODING_NEXT, "run"),
     ):
         for rel in paths:
-            units = _names_of(spec.root / rel / f"{kind}.toml", table)
+            units = _names_of(found, spec.root, spec.root / rel / f"{kind}.toml", table)
             try:
                 s = status(spec, spec.root / rel)
-            except (ConfigurationError, SpecError, gate.Failed) as exc:
+            except Exception as exc:  # noqa: BLE001 - shown, not fatal
                 out.append(ReviewDir(kind, rel, units, "unreadable", "", str(exc)))
                 continue
             facts = []
@@ -250,12 +256,8 @@ def review_dirs(spec: RegenSpec, found: Results | None = None) -> tuple[ReviewDi
     return tuple(out)
 
 
-def _stem(spec: RegenSpec, module: str) -> str:
-    return module.removeprefix(spec.architecture.package + ".")
-
-
 def _about(names: tuple[str, ...], spec: RegenSpec, module: str) -> bool:
-    return module in names or _stem(spec, module) in names
+    return module in names or unit_stem(spec, module) in names
 
 
 def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir, ...]):
@@ -267,7 +269,13 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
             module, "", (record, *(waits,) * 6), f"write the unit record of {module}"
         )
     rel = unit.source.resolve().relative_to(spec.root.resolve()).as_posix()
-    findings = check_unit(spec, unit)
+    try:
+        findings = check_unit(spec, unit)
+    except (OSError, KeyError, TypeError, ValueError, SpecError) as exc:
+        # a record or a run file that the check cannot read: say so, and go on with the rest
+        cells = (Cell("ok"), Cell("cannot run", "failed", "check"), *(waits,) * 5)
+        why = f"check could not run for {module}: {type(exc).__name__}: {exc}"
+        return UnitRow(module, rel, cells, "fix the file the check cannot read", why)
     errors = [f for f in findings if f.level == "error"]
     if errors:
         first = errors[0]
@@ -297,19 +305,34 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         if gaps.regenerable
         else Cell(f"{len(gaps.gaps)} gaps", "result", "deletion-test")
     )
-    stem = _stem(spec, module)
+    stem = unit_stem(spec, module)
     reports = [(p, d) for p, d in found.mutations if d.get("unit") == module]
-    survivors, stale_report = None, ""
+    survivors, stale_report, damaged = None, "", ""
     if reports:
         path, data = reports[-1]
-        planted, killed = int(data.get("planted", 0)), int(data.get("killed", 0))
+        planted, killed = data.get("planted"), data.get("killed")
+        if (
+            not all(type(x) is int and x >= 0 for x in (planted, killed))
+            or killed > planted
+        ):
+            damaged = (
+                f"{path}: planted and killed are not numbers that a report can hold"
+            )
+            planted = killed = 0
         survivors = planted - killed
-        stale_report = _stale_report(spec, path, data)
+        try:
+            stale_report = "" if damaged else _stale_report(spec, path, data)
+        except (OSError, TypeError, ValueError) as exc:
+            damaged = f"{path}: {type(exc).__name__}: {exc}"
         text = f"{killed} of {planted}"
         mutated = (
-            Cell(f"stale: {text}", "result", "mutate")
-            if stale_report
-            else Cell(text, "ok" if not survivors else "result")
+            Cell("unreadable report", "failed", "mutate")
+            if damaged
+            else (
+                Cell(f"stale: {text}", "result", "mutate")
+                if stale_report
+                else Cell(text, "ok" if not survivors else "result")
+            )
         )
     else:
         mutated = Cell("not run", "", "mutate")
@@ -355,6 +378,8 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
 
     if not reports:
         return row(f"run the mutation analysis of {stem}", "", "mutate")
+    if damaged:
+        return row(f"run the mutation analysis of {stem} again", damaged, "mutate")
     if stale_report:
         return row(f"run the mutation analysis of {stem} again", stale_report, "mutate")
     if survivors and not mine:

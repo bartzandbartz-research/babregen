@@ -42,7 +42,7 @@ from babregen.spec import (
 from babregen.ui import html, results
 from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig
 from babregen.ui.jobs import Outcome
-from babregen.ui.project import pilot_modules
+from babregen.ui.project import pilot_modules, unit_stem
 from babregen.write import (
     add_consumer,
     add_intent,
@@ -440,8 +440,7 @@ def _command(c: Context, *words: str) -> list[str]:
 
 
 def _stem(c: Context, unit: str) -> str:
-    package = c.records.architecture.package
-    return resolve_unit(c.records, unit).name.removeprefix(package + ".")
+    return unit_stem(c.records, resolve_unit(c.records, unit).name)
 
 
 def _today() -> str:

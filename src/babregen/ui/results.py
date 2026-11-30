@@ -13,11 +13,11 @@ again after a restart of the server, so the job record is not the only place of 
 from __future__ import annotations
 
 import os
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
 from babregen.ui.jobs import Outcome
+from babregen.ui.project import read_toml
 
 __all__ = [
     "MAX_DIFFS",
@@ -48,10 +48,6 @@ def free_path(directory: Path, stem: str, suffix: str) -> Path:
     return path
 
 
-def _toml(path: Path) -> dict:
-    return tomllib.loads(path.read_text(encoding="utf-8"))
-
-
 def _files_below(root: Path, directory: Path) -> list[str]:
     """Every file below `directory`, as paths below the project; a ``sealed`` or
     ``proposals`` directory is not entered."""
@@ -71,7 +67,7 @@ def collect_mutate(root: Path, out: str) -> Callable[[int], Outcome]:
         path = root / out
         if not path.is_file():
             return Outcome(message="The command wrote no report.")
-        data = _toml(path)
+        data = read_toml(path)
         planted, killed = int(data["planted"]), int(data["killed"])
         survivors = [m for m in data.get("mutant", []) if not m.get("killed")]
         facts = [[
@@ -189,7 +185,7 @@ def _run_outcome(root: Path, directories: list[str]) -> Outcome:
     if not directories:
         return Outcome(message="The command wrote no run directory.")
     first = root / directories[0] / "run.toml"
-    data = _toml(first) if first.is_file() else {}
+    data = read_toml(first) if first.is_file() else {}
     if data.get("status") == "aborted":
         summary = f"aborted: {data.get('abort_class', '')}"
     elif "accepted" in data:

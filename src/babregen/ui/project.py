@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -85,6 +86,23 @@ def below_project(rel: object) -> bool:
         return False
     path = PurePosixPath(rel)
     return not path.is_absolute() and ".." not in path.parts
+
+
+def read_toml(path: Path) -> dict:
+    """Read a TOML file of the project as a table.
+
+    Raises:
+        OSError: If the file cannot be read.
+        UnicodeDecodeError: If it is not UTF-8 text.
+        tomllib.TOMLDecodeError: If it is not valid TOML.
+    """
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def unit_stem(spec: RegenSpec, module: str) -> str:
+    """The name of a unit without the package, which names its results: ``fibonacci`` for
+    ``mathregen.fibonacci``."""
+    return module.removeprefix(spec.architecture.package + ".")
 
 
 @dataclass(frozen=True)

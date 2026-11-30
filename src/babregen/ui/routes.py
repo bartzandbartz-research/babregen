@@ -371,6 +371,13 @@ def overview_page(request: Request) -> Response:
         )
     )
     sections.append(f"<h2>Steps without a unit</h2><p>{tools}</p>")
+    if found.unreadable:
+        rows = [[name, reason] for name, reason in found.unreadable]
+        sections.append(
+            "<h2>Files that cannot be read</h2>"
+            '<p class="note">These files below regen/runs/ are left out of the table above.</p>'
+            + html.table(["file", "reason"], rows)
+        )
     sections.append("<h2>Review directories</h2>")
     if reviews:
         sections.append(
@@ -494,7 +501,7 @@ def _process_section(request: Request, job: Job) -> str:
         done = sum(
             1
             for x in runner.tail(job.id, 100000, 1 << 20).splitlines()
-            if re.match(r"M\d+ ", x)
+            if re.match(r"M[0-9]+ ", x)
         )
         parts.append(f"<p>{done} mutants done.</p>")
     parts.append(f'<h2>Log</h2><pre class="log">{html.esc(runner.tail(job.id))}</pre>')

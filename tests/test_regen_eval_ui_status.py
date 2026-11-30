@@ -399,3 +399,78 @@ def test_an_evaluation_that_leaves_the_project_is_not_compared(browser, sub):
         path.read_text().replace("tests/test_regen_eval_calc.py", "../../x.py")
     )
     assert "is not a path below the project" in browser.get("/overview").body
+
+
+# -- one corrupt file does not stop the overview
+
+
+def test_a_mutation_report_that_is_not_toml_is_listed_as_unreadable_and_the_rest_is_shown(
+    browser, sub
+):
+    bad = sub / "regen/runs/mutate/2026-01-01-core.calc-abcdef123456.toml"
+    bad.parent.mkdir(parents=True)
+    bad.write_bytes(b"planted = [\n\xff\xfe")
+    reply = browser.get("/overview")
+    assert reply.status == 200
+    assert (
+        "Files that cannot be read" in reply.body
+        and "2026-01-01-core.calc-abcdef123456.toml" in reply.body
+    )
+    assert "samplepkg.core.calc" in reply.body  # the row is there
+
+
+@pytest.mark.parametrize(
+    "change", ['planted = "many"', "planted = -1", "killed = 99", "killed = true"]
+)
+def test_a_report_whose_numbers_are_wrong_shows_as_unreadable_in_its_row(
+    browser, sub, change
+):
+    key = change.split(" =")[0]
+    raw_report(sub, **{key: change.split("= ", 1)[1]})
+    reply = browser.get("/overview")
+    assert reply.status == 200 and "unreadable report" in reply.body
+
+
+def test_a_run_record_that_is_not_toml_is_listed_and_the_overview_goes_on(browser, sub):
+    run = sub / "regen/runs/2026-01-01-calc-score-x"
+    run.mkdir(parents=True)
+    (run / "run.toml").write_text("unit = \n")
+    reply = browser.get("/overview")
+    assert reply.status == 200 and "2026-01-01-calc-score-x/run.toml" in reply.body
+    assert "Files that cannot be read" in reply.body
+
+
+def test_a_review_manifest_of_the_wrong_shape_is_shown_unreadable_not_fatal(
+    browser, sub
+):
+    gate_dir = sub / "regen/runs/gate/odd"
+    gate_dir.mkdir(parents=True)
+    (gate_dir / "gate.toml").write_text("format = 1\nreport = 5\n")
+    coding_dir = sub / "regen/runs/coding/odd"
+    coding_dir.mkdir(parents=True)
+    (coding_dir / "coding.toml").write_text("run = 'x'\n")
+    reply = browser.get("/overview")
+    assert reply.status == 200 and reply.body.count(">unreadable<") == 2
+
+
+def test_a_check_that_cannot_read_a_file_shows_in_the_row_and_the_page_goes_on(
+    browser, sub, monkeypatch
+):
+    def broken(spec, unit):
+        raise KeyError("inputs")
+
+    monkeypatch.setattr(status, "check_unit", broken)
+    reply = browser.get("/overview")
+    assert (
+        reply.status == 200
+        and "check could not run for samplepkg.core.calc: KeyError" in reply.body
+    )
+
+
+def test_the_overview_has_one_stem_and_one_reader_for_toml():
+    from babregen.ui import project, results
+
+    assert (
+        status.unit_stem is project.unit_stem and status.read_toml is project.read_toml
+    )
+    assert results.read_toml is project.read_toml
