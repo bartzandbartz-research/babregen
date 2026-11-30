@@ -45,6 +45,9 @@ evaluation notices the change. The person gives each survivor one of three verdi
 Markdown(terms(vocab.VERDICTS, hints=False) + "\n\n: The verdicts on a surviving mutant. {#tbl-verdicts}")
 ```
 
+The table gives the meaning of each word in one line, as the pages show it.
+@sec-verdicts explains how to choose between them, with an example of each.
+
 The gate has one more purpose. An agent writes a proposal for each survivor, and a proposal
 could sway the person. The gate records the rater's judgement before and after a proposal is
 displayed. For a randomly drawn subset of the survivors, the second page displays an argument
@@ -159,6 +162,38 @@ The gate pages have one section for each survivor. A section shows the module an
 the enclosing definition from the real source with the changed lines marked, the change as
 a diff, the evaluations that did not notice it and the intent items of the unit at the commit
 the mutants were made at. The person then chooses a verdict and writes one line of reason.
+
+## How to choose a verdict {#sec-verdicts}
+
+A surviving mutant is a small change to the module that every durable evaluation of the unit
+still passes. The verdict says why it survived. Two questions decide it.
+
+1. Is there an input for which the mutant and the original differ in something that can be
+   observed: a return value, the type of an exception, a text, a side effect?
+2. If so: do the records promise the behaviour of the original at that point, or should they?
+
+| verdict | answers | what it means for the project | example |
+|:--|:--|:----|:----|
+| gap | 1 yes, 2 yes | The mutant is wrong by the records, and no evaluation notices. An evaluation is missing, and sometimes the intent item as well. | A function must reject negative input with `ValueError`. The mutant accepts `-1` and returns 0. No evaluation calls the function with a negative number. |
+| output | 1 yes, 2 no | The mutant differs only in text that no intent item pins, such as the wording of an error message or the format of a log line. Either variant satisfies the records, so nothing is missing. | The original raises `ValueError("n must be >= 0")`, the mutant `ValueError("")`. The records require the type of the exception only. |
+| equivalent | 1 no | No input tells the two apart. The mutant is the same program written differently, and no evaluation could kill it. | A search for the maximum compares with `x > best`, the mutant with `x >= best`. The result is the same for every list. |
+
+: How the two questions lead to a verdict. The examples are invented. {#tbl-verdict-choice tbl-colwidths="[12,12,38,38]"}
+
+Three boundaries need care.
+
+* Between gap and output: if the changed text should be promised, because users or other
+  programs rely on it, the verdict is gap. The intent item and its evaluation are missing.
+* Between gap and equivalent: one input that shows a difference rules out equivalent. A rater
+  who can name such a call does not choose equivalent.
+* The vocabulary does not say who observes the behaviour. It can be a caller of the public
+  contract of the unit, or any code inside the module, such as a caller of a private helper.
+  The choice is part of the rater's judgement, and the line of reason should say which
+  reading was used.
+
+The one-line meanings of @tbl-verdicts are the vocabulary `gate/1` and are part of every
+page. This section is an explanation for the rater and for a reader of an archive. It is
+no part of the vocabulary, and a page does not show it.
 
 ## Own answer first: the two coding stages
 
