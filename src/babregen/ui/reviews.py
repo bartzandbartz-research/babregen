@@ -21,12 +21,15 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import cast
 
-from babregen.review import vocab
+from babregen._tools import ConfigurationError
+from babregen.review import coding, gate, vocab
 from babregen.review.formats import load
+from babregen.spec import RegenSpec
 from babregen.ui.status import ReviewDir
 
 __all__ = [
     "CLOCK_LIMITS",
+    "COMMIT_STEPS",
     "SEALED_FILES",
     "WHO",
     "Step",
@@ -39,6 +42,15 @@ __all__ = [
     "run_names",
     "unit_label",
 ]
+
+COMMIT_STEPS = (
+    "commit-seal",
+    "commit-rating",
+    "commit-last",
+    "commit-answers",
+    "commit-final",
+)
+"""The next steps of a directory that are a commit by a button of its page."""
 
 SEALED_FILES = ("key", "shown", "first", "second", "assignment")
 """The files with fixed names below ``sealed/``: the same as the engine's ``_SEALED_FILES``,
@@ -155,27 +167,22 @@ WHO: dict[str, dict[str, Step]] = {
 """Who acts at each next step of a gate and of a coding, in plain words."""
 
 
-def next_stage(root: Path, info: ReviewDir) -> str:
-    """The stage whose page is the next one, from the files with fixed names.
-
-    A gate: the first stage of the vocabulary whose rating does not exist; none once
-    ``verdicts.toml`` exists. A coding: ``own`` until ``answers-own.toml`` exists, then
-    ``final`` until ``answers-final.toml`` does.
+def next_stage(spec: RegenSpec, info: ReviewDir) -> str:
+    """The stage whose page is the next one, as the engine says (`babregen.review.gate.next_stage`
+    and `babregen.review.coding.next_stage`): the stages of a gate follow its seal, which
+    has two or three.
 
     Returns:
-        str: ``blind``, ``second``, ``third``, ``own`` or ``final``; ``""`` if none is next.
+        str: ``blind``, ``second``, ``third``, ``own`` or ``final``; ``""`` if none is next
+        or the directory cannot be read.
     """
-    base = root / info.path
-    if info.kind == "gate":
-        if (base / "verdicts.toml").exists():
-            return ""
-        return next(
-            (s for s in vocab.GATE_STAGES if not (base / f"rating-{s}.toml").exists()),
-            "",
-        )
-    if not (base / "answers-own.toml").exists():
-        return "own"
-    return "" if (base / "answers-final.toml").exists() else "final"
+    where = spec.root / info.path
+    try:
+        if info.kind == "gate":
+            return gate.next_stage(spec, where)
+        return coding.next_stage(spec.root, where)
+    except (ConfigurationError, gate.Failed):
+        return ""
 
 
 def unit_label(info: ReviewDir) -> str:
@@ -294,6 +301,21 @@ def check_refusal(root: Path, info: ReviewDir) -> str:
     return ""
 
 
+def _about_proposals(status: object) -> bool:
+    """Whether the reason that ``coding.status`` gives is about the proposals (missing, or
+    failing the check), which is what an agent is for, and not about the runs.
+
+    The status gives the cases apart by its fields, not by its words: a missing proposal has
+    the next step ``propose``; failing proposals have the next step ``check`` and
+    ``proposals_pass`` false; a run that changed since the start also has the next step
+    ``check`` but ``proposals_pass`` stays ``None``, because the proposals are not looked at.
+    """
+    step = getattr(status, "next_step", "")
+    return step == "propose" or (
+        step == "check" and getattr(status, "proposals_pass", None) is False
+    )
+
+
 def agent_allowed(info: ReviewDir, final_page_exists: bool) -> str:
     """Why no coding agent may run now, or ``""`` if one may.
 
@@ -310,6 +332,10 @@ def agent_allowed(info: ReviewDir, final_page_exists: bool) -> str:
         return "The agent runs after answers-own.toml is committed."
     if final_page_exists:
         return "The final page exists; its hash depends on the proposals, so no agent runs now."
+    if status.blocked and not _about_proposals(status):
+        return (
+            status.blocked
+        )  # a run changed since the start, or the like: not the agent's business
     return ""
 
 

@@ -452,26 +452,10 @@ class _Handler(BaseHTTPRequestHandler):
         form: dict[str, list[str]] = {}
         files: dict[str, bytes] = {}
         if method == "POST":
-            if self.headers.get_all("Origin") != [server.origin]:
-                self._fail(403, "The request does not come from this page.")
+            got = self._post_fields(path, session)
+            if got is None:
                 return
-            if UPLOAD_PATH.fullmatch(path):
-                got = self._upload()
-                if got is None:
-                    return
-                offered, files = got
-                posted: dict[str, list[str]] | None = {}
-            else:
-                posted = self._body()
-                if posted is None:
-                    return
-                offered = (posted.pop("token", [""]) or [""])[0]
-            if not hmac.compare_digest(
-                offered.encode(), server.token_for(session).encode()
-            ):
-                self._fail(403, "The form token is missing or wrong. Reload the page.")
-                return
-            form = posted
+            form, files = got
         found = routes.resolve(method, path)
         if found is None:
             self._fail(404, "There is no such page.")
@@ -493,6 +477,34 @@ class _Handler(BaseHTTPRequestHandler):
             files,
         )
         self._send(route.handler(request))
+
+    def _post_fields(
+        self, path: str, session: str
+    ) -> tuple[dict[str, list[str]], dict[str, bytes]] | None:
+        """The fields and files of a POST once its origin and form token are right; the
+        refusal is sent and ``None`` returned otherwise."""
+        server = self.ui
+        if self.headers.get_all("Origin") != [server.origin]:
+            self._fail(403, "The request does not come from this page.")
+            return None
+        files: dict[str, bytes] = {}
+        if UPLOAD_PATH.fullmatch(path):
+            got = self._upload()
+            if got is None:
+                return None
+            offered, files = got
+            form: dict[str, list[str]] = {}
+        else:
+            posted = self._body()
+            if posted is None:
+                return None
+            offered, form = (posted.pop("token", [""]) or [""])[0], posted
+        if not hmac.compare_digest(
+            offered.encode(), server.token_for(session).encode()
+        ):
+            self._fail(403, "The form token is missing or wrong. Reload the page.")
+            return None
+        return form, files
 
     def _launch(self, offered: str) -> None:
         session = self.ui.use_launch_token(offered)

@@ -118,48 +118,58 @@ def load_agents(root: Path) -> tuple[Agent, ...]:
     found: list[Agent] = []
     for entry in entries:
         for key in entry:
-            if key not in ("role", "argv", "timeout_s"):
+            if key not in _KEYS:
                 raise _error(
                     path,
-                    f"unknown key {key!r} in [[agent]]; the keys are: argv, role, timeout_s",
+                    f"unknown key {key!r} in [[agent]]; the keys are: {', '.join(sorted(_KEYS))}",
                 )
         role = entry.get("role")
         if role in GATE_ROLES:
-            raise _error(
-                path,
-                f"the role {role} has no button: the agents of the gate and `gate assign` and "
-                "`gate seal` are run by an operator in a terminal, because whoever drew and "
-                "sealed the proposals does not rate",
-            )
+            raise _error(path, _GATE_ROLE.format(role=role))
         if role not in ROLES:
             raise _error(path, f"role must be one of {', '.join(ROLES)}")
         if any(a.role == role for a in found):
             raise _error(path, f"the role {role} is given twice")
-        argv = entry.get("argv")
-        if (
-            not isinstance(argv, list)
-            or not argv
-            or not all(isinstance(a, str) and a and "\0" not in a for a in argv)
-        ):
-            raise _error(path, "argv must be a non-empty list of non-empty strings")
-        for word in (w for a in argv for w in _BRACES.findall(a)):
-            if word not in PLACEHOLDERS:
-                raise _error(
-                    path,
-                    f"{word} is not a word that is replaced; only {', '.join(PLACEHOLDERS)} are",
-                )
-        seconds = entry.get("timeout_s")
-        if (
-            isinstance(seconds, bool)
-            or not isinstance(seconds, int)
-            or not _TIMEOUT[0] <= seconds <= _TIMEOUT[1]
-        ):
-            raise _error(
-                path,
-                f"timeout_s must be a whole number from {_TIMEOUT[0]} to {_TIMEOUT[1]}",
-            )
+        argv, seconds = entry.get("argv"), entry.get("timeout_s")
+        for refusal in (_argv_refusal(argv), _timeout_refusal(seconds)):
+            if refusal:
+                raise _error(path, refusal)
         found.append(Agent(role, tuple(argv), seconds))
     return tuple(found)
+
+
+_KEYS = ("role", "argv", "timeout_s")
+_GATE_ROLE = (
+    "the role {role} has no button: the agents of the gate and `gate assign` and `gate seal` "
+    "are run by an operator in a terminal, because whoever drew and sealed the proposals does "
+    "not rate"
+)
+
+
+def _argv_refusal(argv: object) -> str:
+    """Why `argv` is not a command line that may run, or ``""``."""
+    if (
+        not isinstance(argv, list)
+        or not argv
+        or not all(isinstance(a, str) and a and "\0" not in a for a in argv)
+    ):
+        return "argv must be a non-empty list of non-empty strings"
+    for word in (w for a in argv for w in _BRACES.findall(a)):
+        if word not in PLACEHOLDERS:
+            return f"{word} is not a word that is replaced; only {', '.join(PLACEHOLDERS)} are"
+    return ""
+
+
+def _timeout_refusal(seconds: object) -> str:
+    """Why `seconds` is not a time limit, or ``""``."""
+    low, high = _TIMEOUT
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, int)
+        or not low <= seconds <= high
+    ):
+        return f"timeout_s must be a whole number from {low} to {high}"
+    return ""
 
 
 def find(root: Path, role: str) -> Agent | None:

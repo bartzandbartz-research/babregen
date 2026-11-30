@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["BOUNDARY", "MAX_UPLOAD", "Upload", "boundary_of", "parse"]
+__all__ = ["MAX_UPLOAD", "Upload", "boundary_of", "parse"]
 
 MAX_UPLOAD = 1024 * 1024
 """The largest body of an upload, in bytes. An answers file of a gate or a coding is a few
@@ -49,13 +49,11 @@ class Upload:
     Attributes:
         token (str): The form token that the page carried.
         data (bytes): The bytes of the chosen file, exactly as sent.
-        filename (str): The name the browser sent; shown at most, never used as a path.
     """
 
-    def __init__(self, token: str, data: bytes, filename: str) -> None:
+    def __init__(self, token: str, data: bytes) -> None:
         self.token = token
         self.data = data
-        self.filename = filename
 
 
 def boundary_of(content_type: str) -> str:
@@ -122,7 +120,7 @@ def parse(body: bytes, content_type: str) -> Upload:
         content_type: The ``Content-Type`` header of the request.
 
     Returns:
-        Upload: The token, the bytes of the file and the name it was sent under.
+        Upload: The token and the bytes of the file.
 
     Raises:
         ValueError: With the reason, for everything that the module docstring lists.
@@ -164,4 +162,4 @@ def parse(body: bytes, content_type: str) -> Upload:
         raise ValueError("No file was chosen, or it is empty.")
     if len(token) > 200 or not token.isascii():
         raise ValueError("The token is not valid.")
-    return Upload(token.decode("ascii"), answers[0], answers[1] or "")
+    return Upload(token.decode("ascii"), answers[0])

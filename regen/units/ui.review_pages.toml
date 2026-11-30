@@ -68,6 +68,10 @@ evaluations = [
     "test_a_page_that_is_not_built_or_of_a_later_stage_is_not_reachable_by_its_address",
     "test_a_page_that_differs_from_the_rebuild_by_one_byte_is_not_served",
     "test_a_review_page_is_served_with_a_policy_of_its_own_by_the_hashes_of_its_own_inline_code",
+    "test_a_page_text_with_crlf_is_hashed_the_way_a_browser_hashes_it",
+    "test_a_damaged_record_is_a_409_for_a_page_with_no_path_in_it",
+    "test_a_coding_page_whose_records_changed_is_a_409_with_no_path_in_it",
+    "test_a_directory_of_another_version_refuses_every_post_with_its_version_text",
 ]
 decisions = ["browser-interface"]
 
@@ -92,6 +96,10 @@ evaluations = [
     "test_the_upload_parser_refuses_broken_framing",
     "test_the_upload_parser_refuses_a_boundary_that_is_not_one_plain_token",
     "test_the_upload_over_the_socket_has_the_same_rules_as_every_post_and_a_limit_of_its_own",
+    "test_the_temporary_file_of_an_upload_is_gone_on_every_path",
+    "test_every_message_of_an_intake_is_the_engines_without_the_upload_or_any_path",
+    "test_a_coding_intake_with_problems_shows_them_without_a_path",
+    "test_the_upload_does_not_ask_the_store_which_job_runs",
 ]
 decisions = ["browser-interface"]
 
@@ -110,6 +118,10 @@ The checks reject two files of a chain in one commit, and a sealed file must not
 evaluations = [
     "test_a_gate_from_its_start_to_verdicts_toml",
     "test_a_coding_from_its_start_to_the_final_answers_with_an_approved_agent",
+    "test_a_commit_step_names_at_most_one_file_of_a_chain_and_never_lists_a_sealed_file",
+    "test_a_post_of_a_step_that_is_not_next_is_a_409_for_page_commit_push_and_agent_alike",
+    "test_the_stages_of_a_gate_follow_its_seal_and_the_pages_follow_them",
+    "test_a_path_outside_the_project_is_refused_before_git_is_asked",
 ]
 decisions = ["browser-interface"]
 
@@ -144,6 +156,8 @@ evaluations = [
     "test_a_changed_path_never_changes_the_program_that_runs",
     "test_a_program_that_does_not_resolve_can_be_neither_approved_nor_run",
     "test_approve_says_which_files_are_bound_and_what_the_approval_does_not_cover",
+    "test_a_corrupt_approvals_file_is_a_plain_message_and_never_a_500_or_a_path",
+    "test_a_run_that_changed_since_the_start_stops_the_agent_and_the_page_says_why",
 ]
 decisions = ["browser-interface"]
 

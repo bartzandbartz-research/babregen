@@ -30,7 +30,7 @@ from babregen.checks import check_unit
 from babregen.reports import deletion_test
 from babregen.review import coding, gate
 from babregen.spec import RegenSpec, SpecError
-from babregen.ui.project import below_project, packages, read_toml, unit_stem
+from babregen.ui.project import below_project, packages, plain, read_toml, unit_stem
 
 __all__ = [
     "CODING_NEXT",
@@ -248,7 +248,9 @@ def review_dirs(spec: RegenSpec, found: Results | None = None) -> tuple[ReviewDi
             try:
                 s = status(spec, spec.root / rel)
             except Exception as exc:  # noqa: BLE001 - shown, not fatal
-                out.append(ReviewDir(kind, rel, units, "unreadable", "", str(exc)))
+                out.append(
+                    ReviewDir(kind, rel, units, "unreadable", "", plain(exc, spec.root))
+                )
                 continue
             facts = []
             if s.survivors is not None:

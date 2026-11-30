@@ -88,6 +88,17 @@ def below_project(rel: object) -> bool:
     return not path.is_absolute() and ".." not in path.parts
 
 
+def plain(text: object, *places: Path) -> str:
+    """`text` without the absolute path of any of `places` (the project, its git directory):
+    what a page shows of a message of the engine names files below the project, not the
+    disk of this machine."""
+    out = str(text)
+    for place in places:
+        for form in dict.fromkeys((str(place), str(place.resolve()))):
+            out = out.replace(form + "/", "").replace(form, ".")
+    return out
+
+
 def read_toml(path: Path) -> dict:
     """Read a TOML file of the project as a table.
 

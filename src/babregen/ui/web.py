@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen.ui import config, html
 from babregen.ui.jobs import Busy, JobStore, Outcome
-from babregen.ui.project import Loaded, Project, below_project
+from babregen.ui.project import Loaded, Project, below_project, plain
 
 __all__ = [
     "HTML",
@@ -26,6 +26,7 @@ __all__ = [
     "bar",
     "busy",
     "file_states",
+    "plain",
     "problem",
     "redirect",
     "render",
@@ -200,12 +201,16 @@ def start(
     kind: str,
     title: str,
     inputs: dict,
-    work: Callable[[], Outcome],
+    work: Callable[..., Outcome],
     writes: bool = False,
+    pass_job: bool = False,
 ) -> Response:
-    """Run `work` as a job and redirect to its page; a busy project answers 409."""
+    """Run `work` as a job and redirect to its page; a busy project answers 409. With
+    `pass_job` the function gets the job record, to find the directory of the job."""
     try:
-        job = request.app.store.run(kind, title, inputs, work, writes=writes)
+        job = request.app.store.run(
+            kind, title, inputs, work, writes=writes, pass_job=pass_job
+        )
     except Busy as exc:
         return busy(request, exc)
     return redirect(f"/jobs/{job.id}")

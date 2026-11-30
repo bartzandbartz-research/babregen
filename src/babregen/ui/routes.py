@@ -8,10 +8,9 @@ path and a function. No address is mapped to the disk; a path that matches no pa
 unknown, however it is written. The server (`babregen.ui.server`) checks the host, the
 session, the origin and the token before it asks `resolve`; a function here gets a
 `Request` and returns a `Response`, and a POST that changes something runs through
-`JobStore.run` and answers with a redirect to the page of its job.
-
-A step page of a later stage registers with one `Route` entry, builds its page with
-`babregen.ui.html` and makes its job with `app.store.run`.
+`JobStore.run` and answers with a redirect to the page of its job. A new page is one entry of
+`ROUTES` (the pages of the two human steps are the entries of `babregen.ui.review_pages`), built
+with `babregen.ui.html` and, if it changes anything, a job made by `babregen.ui.web.start`.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ from urllib.parse import quote
 
 from babregen._tools import ConfigurationError
 from babregen.spec import SpecError
-from babregen.ui import commit, config, html, review_pages, status, steps
+from babregen.ui import commit, config, html, review_pages, sections, status, steps
 from babregen.ui.jobs import HIDDEN_LOG_KINDS, JOB_ID, Busy, Job, Outcome
 from babregen.ui.project import below_project, load, packages
 from babregen.ui.web import (
@@ -290,10 +289,9 @@ def _result_cell(value: object, root: Path) -> object:
 
 
 def _commit_section(request: Request, job: Job, states: dict[str, str]) -> str:
-    app = request.app
-    root = app.project.root
+    root = request.app.project.root
     if job.kind in ("commit", "review-commit") and job.exit_class == "ok":
-        return _push_section(request, job)
+        return "<h2>Push</h2>" + sections.push_block(request, f"/push/{job.id}")
     if not job.files or commit.message_for(job) is None:
         return ""
     if all(states[f] == "clean" for f in job.files):
@@ -302,44 +300,8 @@ def _commit_section(request: Request, job: Job, states: dict[str, str]) -> str:
         plan = commit.plan_commit(root, job)
     except ConfigurationError as exc:
         return f'<h2>Commit</h2><p class="error">{html.esc(exc)}</p>'
-    rows = [[f, h[:16] + "..."] for f, h in plan.files]
-    upstream = (
-        f"{plan.branch} -> {plan.upstream}"
-        if plan.upstream
-        else f"{plan.branch} (no upstream: nothing is pushed)"
-    )
-    facts = [("branch", upstream), ("message", plan.message)]
-    dl = "".join(f"<dt>{html.esc(k)}</dt><dd>{html.esc(v)}</dd>" for k, v in facts)
-    body = html.Html(f'<input type="hidden" name="digest" value="{plan.digest}">')
-    button = html.form(f"/commit/{job.id}", request.token, body, "Commit")
-    return (
-        "<h2>Commit</h2>"
-        + html.table(["file", "sha256"], rows)
-        + f'<dl class="facts">{dl}</dl><p class="note">Other staged changes stay staged. '
-        f"The commit is verified afterwards; nothing is pushed by this button.</p>{button}"
-    )
-
-
-def _push_section(request: Request, job: Job) -> str:
-    try:
-        plan = commit.plan_push(request.app.project.root)
-    except ConfigurationError as exc:
-        return f"<h2>Push</h2><p>{html.esc(exc)}</p>"
-    if plan.count == 0:
-        return f"<h2>Push</h2><p>{html.esc(plan.upstream)} holds every commit.</p>"
-    listed = "".join(f"<li>{html.esc(c)}</li>" for c in plan.commits)
-    more = (
-        f" and {plan.count - len(plan.commits)} more"
-        if plan.count > len(plan.commits)
-        else ""
-    )
-    body = html.Html(f'<input type="hidden" name="head" value="{plan.head}">')
-    return (
-        f"<h2>Push</h2><p>The push sends every commit that {html.esc(plan.upstream)} lacks, "
-        f"not only this one:</p><ul>{listed}</ul><p>{more}</p>"
-        + html.form(f"/push/{job.id}", request.token, body, "Push")
-        + '<p class="note">The push is never forced. After a refusal nothing is pulled, '
-        "rebased or merged.</p>"
+    return "<h2>Commit</h2>" + sections.commit_block(
+        request, plan, f"/commit/{job.id}", root
     )
 
 
@@ -672,23 +634,23 @@ def post_cancel(request: Request) -> Response:
 
 def post_commit(request: Request) -> Response:
     """``POST /commit/<job-id>``: commit the files of the job; a job of its own."""
-    app, root = request.app, request.app.project.root
-    job = app.store.get(request.groups[0])
+    root = request.app.project.root
+    job = request.app.store.get(request.groups[0])
     if job is None or commit.message_for(job) is None:
         return problem(
             request, 404, "Not found", "There is nothing to commit for this job."
         )
-    digest = request.one("digest")
-    return start(
-        request, "commit", f"Commit the files of {job.id}", {"job": job.id},
-        lambda: commit.run_commit(root, job, digest), True,
-    )  # fmt: skip
+    return sections.commit_job(
+        request,
+        f"Commit the files of {job.id}",
+        {"job": job.id},
+        lambda digest: commit.run_commit(root, job, digest),
+    )
 
 
 def post_push(request: Request) -> Response:
     """``POST /push/<job-id>``: push the branch to its upstream; a job of its own."""
-    app, root = request.app, request.app.project.root
-    job = app.store.get(request.groups[0])
+    job = request.app.store.get(request.groups[0])
     if (
         job is None
         or job.kind not in ("commit", "review-commit")
@@ -697,11 +659,7 @@ def post_push(request: Request) -> Response:
         return problem(
             request, 404, "Not found", "There is no commit job with this id."
         )
-    head = request.one("head")
-    return start(
-        request, "push", f"Push after {job.id}", {"job": job.id},
-        lambda: commit.run_push(root, head), True,
-    )  # fmt: skip
+    return sections.push_job(request, f"Push after {job.id}", {"job": job.id})
 
 
 # --- static ----------------------------------------------------------------------

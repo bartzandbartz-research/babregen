@@ -308,10 +308,9 @@ def plan_files(root: Path, files: Sequence[str], message: str) -> Plan:
         raise ConfigurationError(conflict)
     contents: dict[str, bytes | None] = {}
     for rel in files:  # each file is read once
-        if _is_deleted(root, rel) and below_project(rel):
-            contents[rel] = None
-        else:
-            contents[rel] = _safe(root, rel)
+        if not below_project(rel):  # before any git call: the path is not git's to see
+            raise ConfigurationError(f"{rel!r} is not a path below the project")
+        contents[rel] = None if _is_deleted(root, rel) else _safe(root, rel)
     entries = tuple(
         (rel, "deleted" if data is None else hashlib.sha256(data).hexdigest())
         for rel, data in contents.items()

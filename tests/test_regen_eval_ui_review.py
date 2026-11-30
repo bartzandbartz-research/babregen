@@ -402,7 +402,7 @@ def test_the_upload_parser_returns_the_bytes_of_the_file_exactly():
     got = multipart.parse(
         multipart_body(ok_parts(data=raw)), f"multipart/form-data; boundary={BOUNDARY}"
     )
-    assert got.data == raw and got.token == "t0ken" and got.filename == "a.toml"
+    assert got.data == raw and got.token == "t0ken"
     quoted = multipart.parse(
         multipart_body(ok_parts()), f'multipart/form-data; boundary="{BOUNDARY}"'
     )
@@ -1559,3 +1559,382 @@ def test_a_directory_without_a_proposal_may_be_checked_at_any_stage(cweb, projec
     rel = project.where.relative_to(project.root).as_posix()
     done = wait_job(cweb, cweb.post("/step/coding-check", {"dir": rel}))
     assert done.exit_class == "ok" and "Run the check" in cweb.get(address).body
+
+
+# -- error paths: no 500, and no path of this machine in any answer
+
+
+def test_a_corrupt_approvals_file_is_a_plain_message_and_never_a_500_or_a_path(
+    cweb, project, tmp_path, config_home
+):
+    address = own_in_and_committed(cweb, project, tmp_path)
+    write_agents(project, tmp_path)
+    approve_all(project)
+    assert "Run the proposing agent" in cweb.get(address).body
+    (config_home / "babregen" / "ui-approvals.toml").write_text("this is [not toml\n")
+    page = cweb.get(address)
+    assert (
+        page.status == 200 and "the file of the approvals cannot be read" in page.body
+    )
+    assert (
+        "babregen ui --approve" in page.body
+        and "Run the proposing agent" not in page.body
+    )
+    refused = cweb.post(f"{address}agent", {"role": "coding-propose"})
+    assert (
+        refused.status == 403
+        and "cannot be read" in refused.body
+        and "babregen ui --approve" in refused.body
+    )
+    for reply in (page, refused):
+        assert (
+            str(config_home) not in reply.body and "ui-approvals.toml" not in reply.body
+        )
+    assert cweb.server.app.store.runner.running() is None
+
+
+def test_a_damaged_record_is_a_409_for_a_page_with_no_path_in_it(web, flow):
+    address, _rel = sealed_and_pushed(web, flow)
+    wait_job(web, press(web, address, "page"))
+    assert web.get(f"{address}gate-blind.html").status == 200
+    machine = (str(flow.root), str(flow.root.resolve()), str(flow.tmp))
+    seal = flow.dir / "seal.toml"
+    good = seal.read_bytes()
+    seal.write_text("this is [not toml\n")  # a damaged seal
+    gone = web.get(f"{address}gate-blind.html")
+    assert (
+        gone.status == 409
+        and "Not served" in gone.body
+        and not any(m in gone.body for m in machine)
+    )
+    directory = web.get(address)
+    text = re.sub(
+        r'href="[^"]*"', "", directory.body
+    )  # an editor link names the file by design
+    assert directory.status == 200 and not any(m in text for m in machine)
+    seal.write_bytes(good)
+    gate_toml = flow.dir / "gate.toml"
+    gate_toml.write_text(
+        gate_toml.read_text() + "\n"
+    )  # gate.toml changed since the seal
+    changed = web.get(f"{address}gate-blind.html")
+    assert changed.status == 409 and "gate.toml changed since the seal" in changed.body
+    assert not any(m in changed.body for m in machine)
+
+
+def test_a_coding_page_whose_records_changed_is_a_409_with_no_path_in_it(
+    cweb, project, tmp_path
+):
+    address = start_coding(cweb, project)
+    wait_job(cweb, press(cweb, address, "page"))
+    assert cweb.get(f"{address}coding-own.html").status == 200
+    (project.run / "evaluations-1.txt").write_text("changed after the start\n")
+    reply = cweb.get(f"{address}coding-own.html")
+    assert reply.status == 409 and "Not served" in reply.body
+    assert not any(
+        m in reply.body
+        for m in (str(project.root), str(project.root.resolve()), str(tmp_path))
+    )
+
+
+def out_of_order_file(flow):
+    """The answers of the blind stage that say they are of the second: the engine refuses them."""
+    path = flow.export("blind")
+    path.write_text(path.read_text().replace('stage = "blind"', 'stage = "second"', 1))
+    return path
+
+
+def test_every_message_of_an_intake_is_the_engines_without_the_upload_or_any_path(
+    web, flow, cweb_none=None
+):
+    address, _rel = sealed_and_pushed(web, flow)
+    wait_job(web, press(web, address, "page"))
+    machine = (
+        str(flow.root),
+        str(flow.root.resolve()),
+        str(flow.tmp),
+        "upload.toml",
+        str(web.server.app.project.state_dir),
+    )
+    out_of_order = out_of_order_file(flow)
+    done = wait_job(web, give(web, address, out_of_order))
+    assert done.exit_class == "failed" and "out of order" in done.summary
+    for route in (f"/jobs/{done.id}", "/jobs", address):
+        body = re.sub(r'href="[^"]*"', "", web.get(route).body)
+        assert not any(m in body for m in machine), (
+            route,
+            [m for m in machine if m in body],
+        )
+    record = (
+        web.server.app.project.state_dir / "jobs" / done.id / "job.toml"
+    ).read_text()
+    assert not any(m in record for m in machine)
+    assert (
+        "the uploaded file" in web.get(f"/jobs/{done.id}").body
+        or "out of order" in web.get(f"/jobs/{done.id}").body
+    )
+
+
+def test_the_temporary_file_of_an_upload_is_gone_on_every_path(web, flow, monkeypatch):
+    address, _rel = sealed_and_pushed(web, flow)
+    wait_job(web, press(web, address, "page"))
+    jobs = web.server.app.project.state_dir / "jobs"
+
+    def leftovers():
+        return list(jobs.rglob("upload.toml"))
+
+    refused = wait_job(web, give(web, address, out_of_order_file(flow)))
+    assert refused.exit_class in ("failed", "result") and leftovers() == []
+    good = flow.export("blind")
+    real = gate.intake
+
+    def boom(*a, **k):
+        raise RuntimeError("the engine crashed")
+
+    monkeypatch.setattr(gate, "intake", boom)
+    crashed = wait_job(web, give(web, address, good))
+    assert crashed.exit_class == "failed" and leftovers() == []
+    monkeypatch.setattr(gate, "intake", real)
+    assert wait_job(web, give(web, address, good)).exit_class == "ok"
+    assert leftovers() == []
+
+
+def test_a_coding_intake_with_problems_shows_them_without_a_path(
+    cweb, project, tmp_path
+):
+    address = start_coding(cweb, project)
+    wait_job(cweb, press(cweb, address, "page"))
+    done = wait_job(cweb, give(cweb, address, b'format = 1\nstage = "own"\n'))
+    assert done.exit_class in ("result", "failed")
+    for route in (f"/jobs/{done.id}", "/jobs"):
+        body = cweb.get(route).body
+        assert (
+            "upload.toml" not in body
+            and str(project.root) not in body
+            and str(project.root.resolve()) not in body
+        )
+    assert (
+        "the uploaded file" in cweb.get(f"/jobs/{done.id}").body
+        or done.exit_class == "failed"
+    )
+    assert not list((cweb.server.app.project.state_dir / "jobs").rglob("upload.toml"))
+
+
+def test_a_run_that_changed_since_the_start_stops_the_agent_and_the_page_says_why(
+    cweb, project, tmp_path
+):
+    from coding_project import write_proposal
+
+    address = own_in_and_committed(cweb, project, tmp_path)
+    write_agents(project, tmp_path)
+    approve_all(project)
+    assert "Run the proposing agent" in cweb.get(address).body
+    # a failing proposal is the agent's business: the agent may run again
+    write_proposal(project, bad_proposal(project))
+    assert "Run the proposing agent" in cweb.get(address).body
+    (project.run / "run.toml").write_text((project.run / "run.toml").read_text() + "\n")
+    page = cweb.get(address).body
+    reason = (
+        cweb.server.app.project.root
+        and next(
+            i
+            for i in __import__("babregen.ui.status", fromlist=["x"]).review_dirs(
+                __import__("babregen").load_spec(project.root)
+            )
+        ).blocked
+    )
+    assert (
+        reason
+        and reason.replace("&", "&amp;") in page.replace("&#x27;", "'")
+        or reason[:40] in page
+    )
+    assert "Run the proposing agent" not in page
+    refused = cweb.post(f"{address}agent", {"role": "coding-propose"})
+    assert refused.status == 409 and reason[:40].replace(
+        "'", "&#x27;"
+    ) in refused.body.replace("&#x27;", "&#x27;")
+    assert cweb.server.app.store.runner.running() is None and not [
+        j for j in cweb.server.app.store.all() if j.kind == "agent"
+    ]
+
+
+# -- the weak spots of the review, closed
+
+
+def test_a_page_text_with_crlf_is_hashed_the_way_a_browser_hashes_it():
+    import base64
+    import hashlib
+
+    from babregen.ui import review_pages
+
+    script_lf = "var a = 1;\nvar b = 2;\n"
+    page = (
+        "<html><head><style>p{}\r\n</style></head><body><script>"
+        + script_lf.replace("\n", "\r\n")
+        + "</script></body></html>"
+    ).encode()
+    sha = (
+        lambda text: "'sha256-"
+        + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
+        + "'"
+    )
+    policy = review_pages.page_policy(page)
+    assert (
+        f"script-src {sha(script_lf)};" in policy
+        and f"style-src {sha('p{}' + chr(10))};" in policy
+    )
+    assert (
+        review_pages.page_policy(page.replace(b"\r\n", b"\n")) == policy
+    )  # the same hash for the same page
+    assert review_pages.page_policy(page.replace(b"\r\n", b"\r")) == policy
+
+
+def test_the_stages_of_a_gate_follow_its_seal_and_the_pages_follow_them(tmp_path):
+    one = SubFlow(
+        tmp_path, survivors=1
+    )  # one survivor: no mutant is drawn, so no third stage
+    with running(one.root) as server:
+        server.app.store.runner.grace = 0.5
+        web = Browser(server)
+        web.login()
+        address, _rel = sealed_and_pushed(web, one)
+        from babregen.ui import status
+
+        (info,) = status.review_dirs(one.spec)
+        assert reviews.next_stage(one.spec, info) == "blind"
+        for stage in ("blind", "second"):
+            assert (
+                reviews.next_stage(one.spec, status.review_dirs(one.spec)[0]) == stage
+            )
+            page = web.get(address).body
+            assert f"Build the {stage} page" in page
+            wait_job(web, press(web, address, "page", page))
+            assert f"Open the {stage} page" in web.get(address).body
+            wait_job(web, give(web, address, one.export(stage)))
+            if stage == "blind":
+                wait_job(web, press(web, address, "commit"))
+                git(one.root, "push", "-q")
+        assert (one.dir / "verdicts.toml").is_file() and reviews.next_stage(
+            one.spec, status.review_dirs(one.spec)[0]
+        ) == ""
+        assert web.get(f"{address}gate-third.html").status == 404
+        assert "Build the" not in web.get(address).body.split("Run the check")[0]
+
+
+def test_the_upload_does_not_ask_the_store_which_job_runs(web, flow, monkeypatch):
+    address, _rel = sealed_and_pushed(web, flow)
+    wait_job(web, press(web, address, "page"))
+
+    import inspect
+
+    real_current = web.server.app.store.current
+
+    def current():
+        if any(f.function == "work" for f in inspect.stack()):
+            raise AssertionError("the intake found its job through current()")
+        return real_current()
+
+    monkeypatch.setattr(web.server.app.store, "current", current)
+    seen = {}
+    real = gate.intake
+
+    def spy(spec, directory, file):
+        seen["dir"] = file.parent.name
+        return real(spec, directory, file)
+
+    monkeypatch.setattr(gate, "intake", spy)
+    done = wait_job(web, give(web, address, flow.export("blind")))
+    assert (
+        done.exit_class == "ok" and seen["dir"] == done.id
+    )  # the directory of the very job
+
+
+def test_a_path_outside_the_project_is_refused_before_git_is_asked(
+    tmp_path, monkeypatch
+):
+    from babregen._tools import ConfigurationError
+    from babregen.ui import commit
+
+    def git_asked(*a, **k):
+        raise AssertionError("git was asked about a path that is not below the project")
+
+    monkeypatch.setattr(commit, "_git", git_asked)
+    for bad in ("../x", "/etc/passwd", "a/../../b", "", "x\ny"):
+        with pytest.raises(ConfigurationError, match="not a path below the project"):
+            commit.plan_files(tmp_path, [bad], "m")
+
+
+def test_a_directory_of_another_version_refuses_every_post_with_its_version_text(
+    web, flow, monkeypatch
+):
+    from babregen.review import _engine
+
+    address, _rel = sealed_and_pushed(web, flow)
+    answers = flow.export("blind") if (flow.dir / "gate-blind.html").exists() else None
+    monkeypatch.setattr(_engine, "__version__", "9.9.9")
+    for action in ("page", "commit", "push", "agent"):
+        refused = web.post(
+            f"{address}{action}",
+            {"role": "coding-propose", "digest": "0" * 64, "head": "0" * 40},
+        )
+        assert refused.status == 409 and "use babregen" in refused.body, action
+    upload = give(web, address, answers or b"format = 1\n")
+    assert upload.status == 409 and "use babregen" in upload.body
+    assert web.get(f"{address}gate-blind.html").status == 409
+    assert not [
+        j
+        for j in web.server.app.store.all()
+        if j.kind.startswith(("review", "push", "agent"))
+    ]
+
+
+def test_a_post_of_a_step_that_is_not_next_is_a_409_for_page_commit_push_and_agent_alike(
+    web, flow
+):
+    address, _rel = sealed_and_pushed(
+        web, flow
+    )  # sealed and pushed: the next step is the page
+    for action in ("commit", "push", "agent", "intake"):
+        refused = (
+            web.post(
+                f"{address}{action}",
+                {"role": "coding-propose", "digest": "0" * 64, "head": "0" * 40},
+            )
+            if action != "intake"
+            else give(web, address, b"format = 1\n")
+        )
+        assert refused.status == 409, action
+        assert (
+            "The next step is not this one" in refused.body
+            or "Only a coding has agents" in refused.body
+        ), action
+    wait_job(web, press(web, address, "page"))  # now the intake is next
+    for action in ("page", "commit", "push", "agent"):
+        refused = web.post(
+            f"{address}{action}",
+            {"role": "coding-propose", "digest": "0" * 64, "head": "0" * 40},
+        )
+        assert refused.status == 409, action
+    assert not [j for j in web.server.app.store.all() if j.kind == "push"]
+
+
+def test_a_commit_step_names_at_most_one_file_of_a_chain_and_never_lists_a_sealed_file(
+    web, flow
+):
+    address, _rel = sealed_and_pushed(web, flow)
+    pages = []
+    for stage in ("blind", "second", "third"):
+        wait_job(web, press(web, address, "page"))
+        wait_job(web, give(web, address, flow.export(stage)))
+        page = web.get(address).body
+        pages.append(page)
+        text = re.sub(r"<[^>]*>", " ", page)
+        assert (
+            len(set(re.findall(r"rating-(?:blind|second|third)\.toml", text))) <= 1
+        ), stage
+        wait_job(web, press(web, address, "commit", page))
+        git(flow.root, "push", "-q")
+    last = re.sub(r"<[^>]*>", " ", pages[-1])
+    assert "files below sealed/" in last and "held back, not displayed" in last
+    for page in pages:
+        assert not re.search(r"sealed/\w", re.sub(r"<[^>]*>", " ", page))

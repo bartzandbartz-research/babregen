@@ -23,7 +23,7 @@ import threading
 import time
 import tomllib
 import traceback
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -137,6 +137,17 @@ class Outcome:
     next: tuple[dict[str, str], ...] = ()
     texts: tuple[dict[str, str], ...] = ()
     form: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def problems(cls, summary: str, lines: Sequence[str], **more: Any) -> Outcome:
+        """A refusal of a content check: the exit class ``result`` and one row for each
+        problem, in the words of the command that found it."""
+        table = {
+            "title": "Problems",
+            "headers": ["problem"],
+            "rows": [[x] for x in lines],
+        }
+        return cls("result", summary, tables=(table,), **more)
 
     def document(self) -> dict[str, Any]:
         """The content of ``result.json``."""
@@ -340,15 +351,19 @@ class JobStore:
         kind: str,
         title: str,
         inputs: Mapping[str, _Value],
-        work: Callable[[], Outcome],
+        work: Callable[..., Outcome],
         *,
         writes: bool = False,
+        pass_job: bool = False,
     ) -> Job:
         """Run `work` as a job in this thread, under the project lock.
 
         An action that `writes` is refused while a long job runs, because it could change
         a file that the long job reads and `local` needs a clean tree; an action that only
         reads stays possible.
+
+        With `pass_job` `work` is called with the record of the job, whose directory is
+        ``<jobs>/<id>/``.
 
         A refusal of the input (`ConfigurationError`, `SpecError`, `ValueError`,
         `OSError`) ends the job as ``failed`` with its text. Any other exception is a
@@ -380,7 +395,7 @@ class JobStore:
             job = self.create(kind, title, inputs)
             self._current = job
             try:
-                outcome = work()
+                outcome = work(job) if pass_job else work()
             except (ConfigurationError, SpecError, ValueError, OSError) as exc:
                 outcome = Outcome("failed", str(exc), message=str(exc))
             except Exception as exc:  # noqa: BLE001 - a crash is a result of the job
