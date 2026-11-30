@@ -23,9 +23,9 @@ Nothing is served and nothing is written. The address has no token.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                       | Description                                                                                   |
-|--------|--------------------------------------------|-----------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`ConfigurationError`) | If `root` is not in a git repository, or ``regen/ui.toml`` or ``machine.toml`` does not load. |
+| Name   | Type                                                       | Description                                                                                   |
+|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `root` is not in a git repository, or ``regen/ui.toml`` or ``machine.toml`` does not load. |
 
 ## Examples {.doc-section .doc-section-examples}
 

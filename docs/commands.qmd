@@ -379,6 +379,8 @@ afterwards, and a push is a second button that lists every commit the upstream l
 never forces. The settings page writes `machine.toml` in the same place: the port (default
 8765) and the options of `local` for this machine.
 
+One server runs per project: it holds a lock on `server.lock` in the same directory for its life, and a second `babregen ui` for the project ends with exit code 2 and names the first (its address, never the token) instead of stopping the job that the first runs.
+
 The command needs a git repository and ends with exit code 2 otherwise. The server listens on
 `127.0.0.1` only and answers a request only with the exact host `127.0.0.1:<port>`, a session
 cookie, and for a change the own origin and a token of the form. The browser is started with the
