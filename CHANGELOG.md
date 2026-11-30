@@ -1,5 +1,5 @@
 
-## [0.2.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.1.0...v0.2.0) (2026-11-29)
+## [0.2.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
 ### Bug Fixes
@@ -45,6 +45,8 @@
 * **regen:** bring the unit records of the review in line with the engine, the new checks and the removed fields ([58ce058](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/58ce05841915947f3a3dcf8efd4f7a0a885a0304))
 * **api:** regenerate the reference stubs for parse_time and the changed review symbols ([ac3c537](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ac3c53785a719e9def766dbc0e0ac7a3326d63eb))
 * **commands:** say which babregen builds, takes in and verifies the pages of a session ([111fd1e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/111fd1ea3ebca217461eb8210dc6382296e00b91))
+* **review:** say what the gate records about a proposal, in the maintainer's wording ([0fd9619](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0fd9619d9ba677e260b8d656dcccb375b3bfa995))
+* **review:** describe the two coding stages, their files and the limit of the first page ([f98cae5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f98cae57a48b406591e989985cf4b25378d8ffcf))
 
 
 ### Features
@@ -57,6 +59,7 @@
 * **gate:** add the command group babregen gate for the review of surviving mutants ([faff93a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/faff93a1ffb123d5fc1bc92c374ae264803f4955))
 * **review:** add the coding steps start, check, page and intake ([5a74299](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5a74299a06f6eac96bf8a9ba9d1d0cb129ec4f27))
 * **commands:** add babregen coding with start, check, page and intake ([0d5cbb9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0d5cbb9f02ca9241492f1774e5675cc40418558e))
+* **BREAKING:** **coding:** build the coding as two offline pages, one per stage, and drop the in-page reveal - `babregen coding page` writes `coding-own.html` (built from the run directories only, with no proposal in the file) and, after `answers-own.toml` is taken in and committed, `coding-final.html`; `coding intake` writes `answers-own.toml` and `answers-final.toml` and no longer `answers.toml`; the file kind `coding-answers` has a `stage` and a `previous_sha256` and no longer the keys `own_*`, `final_*` and `revisions` (they are now `category`, `confidence`, `gap_report`, `reason`, `note`, `started_at`, `saved_at`); in the review engine `page` returns a `Paged` and `intake` a `Taken`, the name `ANSWERS` is gone, and the vocabulary `STAGES` is now `GATE_STAGES` next to the new `CODING_STAGES`. ([7babcc4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7babcc453aa521091b70e7f2cfe27bfd9c268900))
 * **contract:** the commands `babregen coding` and `babregen gate` with their exit codes, the thirteen file kinds of the two human steps (each starts with `format = 1`) and the block of failing evaluations of `evaluations-<n>.txt` join the stability contract; the look of the pages does not.
 
 
