@@ -1,0 +1,12 @@
+{
+  "hash": "07292a16875c643188a4a34eb508fca3",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.gate.next_stage\n---\n\n\n\n```python\nreview.gate.next_stage(spec, directory)\n```\n\nThe stage whose page is the next one.\n\nIt is the first stage of this gate whose rating is not taken in. A gate has the stages ``blind`` and ``second``, and ``third`` only if the seal drew a\nmutant; the seal says which. Only the existence of the rating files is looked at.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name      | Type                                   | Description                        | Default    |\n|-----------|----------------------------------------|------------------------------------|------------|\n| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded records of the project. | _required_ |\n| directory | [Path](`pathlib.Path`) \\| [str](`str`) | The review directory.              | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                   |\n|--------|--------------|-------------------------------------------------------------------------------|\n| str    | [str](`str`) | ``blind``, ``second`` or ``third``; ``\"\"`` if the gate is not sealed or every |\n|        | [str](`str`) | stage is taken in.                                                            |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                                         |\n|--------|------------------------------------------------------------|-----------------------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is not a gate directory.           |\n|        | [Failed](`babregen.review.gate.Failed`)                    | If ``gate.toml`` or ``seal.toml`` fails its format. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ec9a8343 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.gate import next_stage\n\nprint(next_stage.__name__)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nnext_stage\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.gate.next_stage_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
