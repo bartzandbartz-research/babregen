@@ -87,6 +87,19 @@ def test_a_commit_holds_exactly_the_named_files_with_the_shown_message(clone):
     assert git(clone, "log", "-1", "--format=%an <%ae>") == "Rater <rater@example.org>"
 
 
+def test_a_project_below_the_top_of_its_repository_commits_its_own_file(clone):
+    project = clone / "examples" / "inner"
+    write(project, "regen/ui.toml", "format = 1\n")
+    write(clone, "regen/ui.toml", "format = 1\n")  # the same name at the top stays out
+    j = job("regen/ui.toml")
+    plan = commit.plan_commit(project, j)
+    commit.run_commit(project, j, plan.digest)
+    shown = git(clone, "show", "--name-only", "--format=", "HEAD").split()
+    assert shown == ["examples/inner/regen/ui.toml"]
+    assert git(clone, "status", "--porcelain").split() == ["??", "regen/ui.toml"]
+    assert commit.plan_push(project).count == 1
+
+
 def test_other_staged_changes_stay_staged_and_uncommitted(clone):
     write(clone, "other.txt", "staged\n")
     git(clone, "add", "other.txt")

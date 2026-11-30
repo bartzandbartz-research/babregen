@@ -253,8 +253,9 @@ def run_commit(root: Path, job: Job, offered: str) -> Outcome:
     added = _git(root, "add", "--", *paths, literal=True)
     if added.returncode != 0:
         raise ConfigurationError(f"git add failed: {_shown(added)}")
+    prefix = _text(root, "rev-parse", "--show-prefix") or ""
     for p in paths:  # the index holds the bytes that were hashed
-        held = _text(root, "rev-parse", f":{p}")
+        held = _text(root, "rev-parse", f":{prefix}{p}")
         if held != expected[p]:
             raise ConfigurationError(
                 f"{p} changed while it was staged; nothing was committed"
