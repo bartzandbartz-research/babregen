@@ -658,6 +658,7 @@ def post_agent(request: Request) -> Response:
         f"{info.path}/{'BRIEF.md' if role == 'coding-propose' else 'BRIEF-CHECK.md'}"
     )
     argv = agents.expand(agent, brief, f"{info.path}/proposals")
+    argv[0] = str(agents.resolve_program(root, agent.argv[0]))  # exactly what was approved
 
     def collect(code: int) -> Outcome:
         return Outcome(

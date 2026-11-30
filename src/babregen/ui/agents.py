@@ -48,6 +48,7 @@ __all__ = [
     "find",
     "is_approved",
     "load_agents",
+    "resolve_program",
 ]
 
 FORMAT = 1
@@ -181,9 +182,71 @@ def approvals_path() -> Path:
     return Path(base) / "babregen" / "ui-approvals.toml"
 
 
+def resolve_program(root: Path, name: str) -> Path | None:
+    """The one rule that turns the first word of a command into a program, at approval and at
+    run time: an absolute path as it is, a path with a slash against the project root (the
+    working directory of the run), a plain name through ``PATH``. Symbolic links are resolved,
+    and the result must be an executable file.
+
+    Returns:
+        Path | None: The absolute path of the program, or ``None`` if there is none.
+    """
+    if os.path.isabs(name):
+        found: str | None = name
+    elif "/" in name:
+        found = str(root / name)
+    else:
+        found = shutil.which(name)
+    if not found:
+        return None
+    path = Path(found).resolve()
+    return path if path.is_file() and os.access(path, os.X_OK) else None
+
+
+def _inside(root: Path, path: Path) -> bool:
+    return path.resolve().is_relative_to(root.resolve())
+
+
+def bound_files(root: Path, agent: Agent, program: Path) -> list[tuple[str, str]]:
+    """The files of the project whose content an approval is bound to, with their SHA-256.
+
+    The program, if it lies below the project, and every literal argument that names an
+    existing regular file below the project (a relative one against the project root). An
+    argument that holds ``{brief}`` or ``{target}`` is the server's own file and is left out.
+    A script of the repository that changes after the approval therefore needs a new one.
+    """
+    names = [program] if _inside(root, program) else []
+    for argument in agent.argv[1:]:
+        if any(word in argument for word in PLACEHOLDERS):
+            continue
+        path = Path(argument) if os.path.isabs(argument) else root / argument
+        if "\0" not in argument and path.is_file() and _inside(root, path):
+            names.append(path)
+    base = root.resolve()
+    found = {
+        path.resolve()
+        .relative_to(base)
+        .as_posix(): hashlib.sha256(path.resolve().read_bytes())
+        .hexdigest()
+        for path in names
+    }
+    return sorted(found.items())
+
+
 def approval_key(root: Path, agent: Agent) -> str:
-    """What an approval is bound to: the hash of the repository root, the role and the text
-    of the command with its time limit."""
+    """What an approval is bound to: the hash of the repository root, the role, the text of
+    the command with its time limit, the resolved program, and the content of the project files
+    that the command names (`bound_files`).
+
+    Raises:
+        ConfigurationError: If the program does not resolve (`resolve_program`): a command
+            whose program is not there can be neither approved nor run.
+    """
+    program = resolve_program(root, agent.argv[0])
+    if program is None:
+        raise ConfigurationError(
+            f"the program {agent.argv[0]!r} of {agent.role} does not resolve to an executable file"
+        )
     text = json.dumps(
         {
             "root_sha256": hashlib.sha256(
@@ -192,6 +255,8 @@ def approval_key(root: Path, agent: Agent) -> str:
             "role": agent.role,
             "argv": list(agent.argv),
             "timeout_s": agent.timeout_s,
+            "program": str(program),
+            "bound": bound_files(root, agent, program),
         },
         sort_keys=True,
         ensure_ascii=True,
@@ -217,8 +282,17 @@ def _read_keys(path: Path) -> list[str]:
 
 
 def is_approved(root: Path, agent: Agent) -> bool:
-    """Whether this command of this role in this project was approved in a terminal."""
-    return approval_key(root, agent) in _read_keys(approvals_path())
+    """Whether this command of this role in this project was approved in a terminal, with
+    this program and these files. A program that does not resolve is not approved.
+
+    Raises:
+        ConfigurationError: If the file of the approvals cannot be read.
+    """
+    try:
+        key = approval_key(root, agent)
+    except ConfigurationError:
+        return False
+    return key in _read_keys(approvals_path())
 
 
 def _outside_every_repository(path: Path) -> None:
@@ -251,17 +325,40 @@ def _record(root: Path, agent: Agent, path: Path) -> None:
 
 
 def _describe(root: Path, agent: Agent) -> str:
-    program = shutil.which(agent.argv[0], path=None) or "NOT FOUND on PATH"
+    program = resolve_program(root, agent.argv[0])
     lines = [
         f"role:               {agent.role}",
         f"project:            {root.resolve()}",
         f"working directory:  {root.resolve()}",
-        f"program resolved:   {program}",
+        f"program resolved:   {program or 'NOT FOUND: this command cannot be approved'}",
         f"time limit:         {agent.timeout_s} seconds",
         "arguments, in full (no shell; {brief} and {target} are paths below the project):",
     ]
     lines += [f"  [{i}] {json.dumps(a)}" for i, a in enumerate(agent.argv)]
+    if program is not None:
+        files = bound_files(root, agent, program)
+        lines.append("files bound by their content (a change needs a new approval):")
+        lines += [f"  {name}  sha256 {digest[:16]}..." for name, digest in files] or [
+            "  none"
+        ]
+    lines.append(
+        "This command runs with your rights and your environment, without a sandbox. The "
+        "approval covers the text of the command, the resolved program and the files listed "
+        "above, not what the program does or which other files it reads."
+    )
     return "\n".join(lines)
+
+
+def _approved_or_unresolved(
+    root: Path, agent: Agent, out: Callable[[str], None]
+) -> bool:
+    """True for a command that needs no question: approved already, or not approvable."""
+    if resolve_program(root, agent.argv[0]) is None:
+        out(
+            f"{agent.role}: the program {agent.argv[0]!r} does not resolve; it cannot be approved."
+        )
+        return True
+    return is_approved(root, agent)
 
 
 def approve(
@@ -295,9 +392,9 @@ def approve(
             "regen/agents.toml configures no agent: nothing to approve. `babregen example agents` prints a template."
         )
         return 0
-    pending = [a for a in agents if not is_approved(root, a)]
+    pending = [a for a in agents if not _approved_or_unresolved(root, a, out)]
     for agent in agents:
-        if agent not in pending:
+        if agent not in pending and resolve_program(root, agent.argv[0]) is not None:
             out(f"{agent.role}: approved already, unchanged.")
     if not pending:
         return 0

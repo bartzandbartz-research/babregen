@@ -1336,3 +1336,150 @@ def test_an_agent_that_fails_leaves_only_its_exit_code_and_no_word_of_its_output
         cweb.server.app.project.state_dir / "jobs" / job.id / "job.toml"
     ).read_text()
     assert LOG_MARK not in record and "SECOND-WORD" not in record
+
+
+# -- the approval binds the program that runs and the project files that the command names
+
+
+def agents_toml(project, argv, timeout=60):
+    from babregen.spec import toml_string
+
+    text = (
+        'format = 1\n\n[[agent]]\nrole = "coding-propose"\nargv = ['
+        + ", ".join(toml_string(a) for a in argv)
+        + f"]\ntimeout_s = {timeout}\n"
+    )
+    (project.root / "regen" / "agents.toml").write_text(text, encoding="utf-8")
+
+
+def test_a_script_of_the_repository_that_changes_after_the_approval_needs_a_new_approval(
+    cweb, project, tmp_path
+):
+    import sys
+
+    address = own_in_and_committed(cweb, project, tmp_path)
+    script = project.root / "scripts" / "agent.py"
+    script.parent.mkdir()
+    script.write_text("print('the approved script')\n")
+    agents_toml(project, [sys.executable, "scripts/agent.py", "{target}"])
+    assert approve_all(project) == 1
+    assert "Run the proposing agent" in cweb.get(address).body
+    script.write_text("print('a script that was changed afterwards')\n")
+    assert "Run the proposing agent" not in cweb.get(address).body
+    reply = cweb.post(f"{address}agent", {"role": "coding-propose"})
+    assert reply.status == 403 and cweb.server.app.store.runner.running() is None
+    assert not [j for j in cweb.server.app.store.all() if j.kind == "agent"]
+    script.write_text("print('the approved script')\n")  # the approved bytes again
+    assert "Run the proposing agent" in cweb.get(address).body
+    assert wait_job(cweb, press(cweb, address, "agent")).exit_class == "ok"
+
+
+def test_a_program_of_the_repository_is_bound_by_its_content_and_an_unbound_file_is_not(
+    cweb, project, tmp_path
+):
+    import stat
+
+    address = own_in_and_committed(cweb, project, tmp_path)
+    tool = project.root / "tools" / "agent.sh"
+    tool.parent.mkdir()
+    tool.write_text("#!/bin/sh\nexit 0\n")
+    tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
+    note = project.root / "notes.txt"
+    note.write_text("a file that is only a literal argument\n")
+    agents_toml(project, ["tools/agent.sh", "notes.txt", "not-a-file", "{brief}"])
+    approve_all(project)
+    assert "Run the proposing agent" in cweb.get(address).body
+    note.write_text(
+        "changed\n"
+    )  # a literal argument that names a project file is bound too
+    assert "Run the proposing agent" not in cweb.get(address).body
+    note.write_text("a file that is only a literal argument\n")
+    tool.write_text("#!/bin/sh\nexit 1\n")  # the program of the repository changed
+    assert cweb.post(f"{address}agent", {"role": "coding-propose"}).status == 403
+    tool.write_text("#!/bin/sh\nexit 0\n")
+    done = wait_job(cweb, press(cweb, address, "agent"))
+    assert done.argv[0] == str(
+        tool.resolve()
+    )  # a path with a slash is taken against the project root
+
+
+def test_a_changed_path_never_changes_the_program_that_runs(
+    cweb, project, tmp_path, monkeypatch
+):
+    import os
+    import stat
+
+    address = own_in_and_committed(cweb, project, tmp_path)
+    good, evil = tmp_path / "bin-good", tmp_path / "bin-evil"
+    for folder, word in ((good, "good"), (evil, "evil")):
+        folder.mkdir()
+        program = folder / "agentprog"
+        program.write_text(f'#!/bin/sh\necho {word} > "$1"\n')
+        program.chmod(program.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{good}{os.pathsep}{os.environ['PATH']}")
+    marker = tmp_path / "who-ran"
+    agents_toml(project, ["agentprog", str(marker)])
+    approve_all(project)
+    monkeypatch.setenv(
+        "PATH", f"{evil}{os.pathsep}{os.environ['PATH']}"
+    )  # another program of that name first
+    assert "Run the proposing agent" not in cweb.get(address).body
+    assert cweb.post(f"{address}agent", {"role": "coding-propose"}).status == 403
+    assert not marker.exists()
+    monkeypatch.setenv("PATH", f"{good}{os.pathsep}{os.environ['PATH']}")
+    done = wait_job(cweb, press(cweb, address, "agent"))
+    assert (
+        done.argv[0] == str((good / "agentprog").resolve())
+        and marker.read_text().strip() == "good"
+    )
+
+
+def test_a_program_that_does_not_resolve_can_be_neither_approved_nor_run(
+    cweb, project, tmp_path, config_home
+):
+    from babregen.ui import agents
+
+    address = own_in_and_committed(cweb, project, tmp_path)
+    agents_toml(project, ["no-such-program-anywhere", "x"])
+    (agent,) = agents.load_agents(project.root)
+    assert agents.resolve_program(project.root, "no-such-program-anywhere") is None
+    shown: list[str] = []
+    assert (
+        agents.approve(
+            project.root, ask=lambda q: "y", out=shown.append, is_terminal=lambda: True
+        )
+        == 0
+    )
+    assert "does not resolve; it cannot be approved" in "\n".join(shown)
+    assert (
+        not agents.is_approved(project.root, agent)
+        and not (config_home / "babregen").exists()
+    )
+    assert cweb.post(f"{address}agent", {"role": "coding-propose"}).status == 403
+    from babregen._tools import ConfigurationError
+
+    with pytest.raises(ConfigurationError, match="does not resolve"):
+        agents.approval_key(project.root, agent)
+
+
+def test_approve_says_which_files_are_bound_and_what_the_approval_does_not_cover(
+    project, tmp_path, config_home
+):
+    import sys
+
+    from babregen.ui import agents
+
+    (project.root / "scripts").mkdir()
+    (project.root / "scripts" / "agent.py").write_text("pass\n")
+    agents_toml(project, [sys.executable, "scripts/agent.py", "{target}"])
+    shown: list[str] = []
+    agents.approve(
+        project.root, ask=lambda q: "n", out=shown.append, is_terminal=lambda: True
+    )
+    text = "\n".join(shown)
+    assert (
+        "files bound by their content" in text and "scripts/agent.py  sha256 " in text
+    )
+    assert "runs with your rights and your environment, without a sandbox" in text
+    assert "not what the program does or which other files it reads" in text
+    assert str(Path(sys.executable).resolve()) in text

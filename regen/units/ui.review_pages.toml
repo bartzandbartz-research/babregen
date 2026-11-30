@@ -137,6 +137,11 @@ evaluations = [
     "test_the_checking_agent_has_a_button_only_once_a_proposal_exists_and_a_gate_role_never",
     "test_nothing_of_a_proposal_is_shown_before_the_final_stage",
     "test_an_agent_that_fails_leaves_only_its_exit_code_and_no_word_of_its_output",
+    "test_a_script_of_the_repository_that_changes_after_the_approval_needs_a_new_approval",
+    "test_a_program_of_the_repository_is_bound_by_its_content_and_an_unbound_file_is_not",
+    "test_a_changed_path_never_changes_the_program_that_runs",
+    "test_a_program_that_does_not_resolve_can_be_neither_approved_nor_run",
+    "test_approve_says_which_files_are_bound_and_what_the_approval_does_not_cover",
 ]
 decisions = ["browser-interface"]
 
