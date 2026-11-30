@@ -353,6 +353,8 @@ website:
                     file: docs/reference/review.page.details.qmd
                   - text: "terms_table"
                     file: docs/reference/review.page.terms_table.qmd
+                  - text: "STYLE"
+                    file: docs/reference/review.page.STYLE.qmd
               - section: "review.runs"
                 contents:
                   - text: "SUMMARY"
@@ -592,6 +594,7 @@ quartodoc:
         - review.page.page_sha256
         - review.page.details
         - review.page.terms_table
+        - review.page.STYLE
         - review.runs.SUMMARY
         - review.runs.Run
         - review.runs.Attempt

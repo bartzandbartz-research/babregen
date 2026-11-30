@@ -35,6 +35,7 @@ from babregen.review._engine import esc
 from babregen.review.vocab import Term
 
 __all__ = [
+    "STYLE",
     "Column",
     "Item",
     "MetaField",
@@ -45,6 +46,10 @@ __all__ = [
     "page_sha256",
     "terms_table",
 ]
+
+STYLE = CSS
+"""The style sheet of a review page. The pages of `babregen ui` use it too, so that the
+control pages look like the pages to answer on."""
 
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*")
 _SOURCES = ("const", "meta", "item", "state")
