@@ -604,3 +604,13 @@ note = "reads or writes records through the spec"
 ref = "tests/test_regen_eval_ui_status.py"
 kind = "test"
 note = "reads records through the spec"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_status.py"
+kind = "test"
+note = "calls or imports `load_spec`"
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = "calls or imports `RegenSpec`"

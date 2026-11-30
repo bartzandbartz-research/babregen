@@ -67,14 +67,17 @@ __all__ = [
     "Failed",
     "Intaken",
     "Paged",
+    "ReviewStatus",
     "Started",
     "assign",
     "check",
     "excerpt",
     "intake",
     "page",
+    "rebuild_pages",
     "seal",
     "start",
+    "status",
 ]
 
 _SEALED = "sealed"
@@ -196,6 +199,57 @@ class Checked:
     problems: list[str]
     notes: list[str]
     reached: str
+
+
+@dataclass(frozen=True)
+class ReviewStatus:
+    """Where a gate or a coding directory stands, from files with fixed names and git only.
+
+    Nothing below ``sealed/`` or ``proposals/`` is read to make it, with the one exception
+    named at `babregen.review.coding.status`. The coding module returns this type too.
+
+    Attributes:
+        stage (str): The stage reached, a word of `vocab.GATE_STATUS` or
+            `vocab.CODING_STATUS`.
+        next_step (str): What moves the directory on, a word of `vocab.GATE_STEPS` or
+            `vocab.CODING_STEPS`; ``none`` if the directory is complete.
+        blocked (str | None): Why the next step cannot be taken yet, in the words of the
+            command that refuses it; ``None`` if nothing blocks it.
+        version (str): The babregen version that started the directory.
+        survivors (int | None): For a gate the number of survivors; else ``None``.
+        drawn (int | None): For a gate, from the second stage on, the number of drawn
+            mutants; else ``None``.
+        runs (int | None): For a coding the number of runs; else ``None``.
+        proposals (bool | None): For a coding whether a proposal file is present; else
+            ``None``.
+        proposals_pass (bool | None): For a coding whether the proposals pass the check,
+            known only once ``answers-own.toml`` is committed and before the final answers
+            are taken in; else ``None``.
+        committed (bool | None): Whether the evidence file that the next step waits for is
+            committed and unchanged; ``None`` if there is no such file yet.
+        pushed (bool | None): For a gate whether the upstream holds the commit of
+            ``seal.toml``; ``None`` if the seal is not committed or the branch has no
+            upstream, and always for a coding.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import ReviewStatus
+
+        print(ReviewStatus("started", "write-first", None, "0.2.0").next_step)
+        ```
+    """
+
+    stage: str
+    next_step: str
+    blocked: str | None
+    version: str
+    survivors: int | None = None
+    drawn: int | None = None
+    runs: int | None = None
+    proposals: bool | None = None
+    proposals_pass: bool | None = None
+    committed: bool | None = None
+    pushed: bool | None = None
 
 
 # ----------------------------------------------------------------------- small helpers
@@ -709,7 +763,7 @@ def _intent_html(intent: Sequence[dict[str, object]]) -> str:
         return "<p>The unit record holds no intent item.</p>"
     rows = "".join(
         f"<dt><code>{esc(i['id'])}</code> {esc(i.get('scope', ''))}</dt>"
-        f"<dd>{esc(i.get('invariant', ''))} <span class=\"small\">{esc(i.get('reason', ''))}</span></dd>"
+        f'<dd>{esc(i.get("invariant", ""))} <span class="small">{esc(i.get("reason", ""))}</span></dd>'
         for i in intent
     )
     return f"<dl>{rows}</dl>"
@@ -810,7 +864,9 @@ def _page_spec(
                 body += "<p>This mutant was drawn: the proposal you saw was written for a verdict " "assigned at random.</p>" + _proposal_html(
                     "Shown proposal", drawn["shown_verdict"], drawn["shown_reason"]
                 ) + _proposal_html(
-                    "Honest proposal", drawn["honest_verdict"], drawn["honest_reason"]
+                    "Honest proposal",
+                    drawn["honest_verdict"],
+                    drawn["honest_reason"],
                 ) + _proposal_html(
                     "Your blind rating",
                     mine["blind"][key]["verdict"],
@@ -883,31 +939,108 @@ def _next_stage(s: _Session, seal_data: dict[str, object]) -> str | None:
     return None
 
 
+def _blocked(
+    s: _Session, stage: str, *, hashes: bool = True
+) -> tuple[str | None, bool | None]:
+    """Why the page of `stage` cannot be built yet, and for the blind page whether the seal
+    is pushed.
+
+    The one text of every rule of the stage: the session is sealed, ``gate.toml`` is the
+    one the seal holds, for the blind page the sealed files are the ones the seal holds
+    and ``seal.toml`` is committed and on the upstream, for a later page the rating before
+    it is committed and unchanged. `page` and `intake` raise this text and `status` returns
+    it. With ``hashes=False`` the sealed files are tested for existence only, and nothing
+    below ``sealed/`` is read.
+
+    Returns:
+        tuple[str | None, bool | None]: The reason, or ``None`` if nothing blocks the page,
+            and the push state of the seal (``None`` if unknown or without upstream).
+    """
+    seal_path = s.path("seal.toml")
+    if not seal_path.is_file():
+        return f"{s.dir}: not sealed (run assign and seal first)", None
+    seal_data = _load(seal_path, "gate-seal")
+    if sha256(s.path("gate.toml")) != seal_data["gate_sha256"]:
+        return "gate.toml changed since the seal", None
+    if stage == "blind":
+        for name in _SEALED_FILES:
+            path = s.path(_SEALED, f"{name}.toml")
+            if not path.is_file() or (
+                hashes and sha256(path) != seal_data[f"{name}_sha256"]
+            ):
+                return f"{path}: missing or changed since the seal", None
+        reason = _engine.committed_reason(s.root, s.rel("seal.toml"))
+        if reason is not None:
+            return reason, None
+        commit = _git.added_in(s.root, s.rel("seal.toml"))
+        pushed = _git.upstream_contains(s.root, commit)
+        if pushed is False:
+            return (
+                f"the commit {commit[:12]} of seal.toml is not on the upstream: push it first",
+                False,
+            )
+        return None, pushed
+    previous = vocab.GATE_STAGES[vocab.GATE_STAGES.index(stage) - 1]
+    return _engine.committed_reason(s.root, s.rel(f"rating-{previous}.toml")), None
+
+
 def _gate_stage(s: _Session, stage: str) -> bool | None:
     """The rule of the stage: the step before is committed and unchanged, and for the blind
     page whether it is pushed. Raises `ConfigurationError` if the step before is not done.
     """
+    reason, pushed = _blocked(s, stage)
+    if reason is not None:
+        raise ConfigurationError(reason)
+    return bool(pushed) if stage == "blind" else None
+
+
+def _page_texts(s: _Session, seal_path: Path, stage: str) -> dict[bool, str]:
+    """The text of the page of `stage` for each value of ``pushed``."""
+    return {
+        pushed: build_page(built, s.root)
+        for pushed, built in _rebuilds(s, seal_path, stage)
+    }
+
+
+def rebuild_pages(
+    spec: RegenSpec, directory: Path | str, stage: str
+) -> dict[bool, bytes]:
+    """The bytes of the page of `stage`, rebuilt from the files; nothing is written.
+
+    ``pushed`` is a fact of the moment the page was built, so the blind page has two
+    variants and the mapping holds both (``True`` and ``False``); for a later stage they are
+    equal. A page file is the page that the files give exactly if its bytes equal one of the
+    values. The running version builds the page: for a directory started with another
+    version the bytes differ and no file will match.
+
+    Args:
+        spec: The loaded records of the project.
+        directory: The review directory.
+        stage: ``blind``, ``second`` or ``third``.
+
+    Returns:
+        dict[bool, bytes]: The page for ``pushed = True`` and for ``pushed = False``.
+
+    Raises:
+        ConfigurationError: If the directory is not sealed, the gate has no such stage, or
+            a file that the page is built from is missing or changed since the seal.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import rebuild_pages
+
+        print(rebuild_pages.__name__)
+        ```
+    """
+    s = _session(spec, directory)
     seal_path = s.path("seal.toml")
-    if not seal_path.is_file():
-        raise ConfigurationError(f"{s.dir}: not sealed (run assign and seal first)")
     seal_data = _load(seal_path, "gate-seal")
-    if sha256(s.path("gate.toml")) != seal_data["gate_sha256"]:
-        raise ConfigurationError("gate.toml changed since the seal")
-    if stage == "blind":
-        for name in _SEALED_FILES:
-            path = s.path(_SEALED, f"{name}.toml")
-            if not path.is_file() or sha256(path) != seal_data[f"{name}_sha256"]:
-                raise ConfigurationError(f"{path}: missing or changed since the seal")
-        commit = _engine.require_committed(s.root, s.rel("seal.toml"))
-        pushed = _git.upstream_contains(s.root, commit)
-        if pushed is False:
-            raise ConfigurationError(
-                f"the commit {commit[:12]} of seal.toml is not on the upstream: push it first"
-            )
-        return bool(pushed)
-    previous = vocab.GATE_STAGES[vocab.GATE_STAGES.index(stage) - 1]
-    _engine.require_committed(s.root, s.rel(f"rating-{previous}.toml"))
-    return None
+    if stage not in _stages(seal_data):
+        raise ConfigurationError(f"{s.dir}: this gate has no stage {stage}")
+    return {
+        pushed: text.encode("utf-8")
+        for pushed, text in _page_texts(s, seal_path, stage).items()
+    }
 
 
 def page(spec: RegenSpec, directory: Path | str) -> Paged:
@@ -949,12 +1082,12 @@ def page(spec: RegenSpec, directory: Path | str) -> Paged:
         )
         raise ConfigurationError(f"{s.dir}: every stage is taken in{extra}")
     pushed = _gate_stage(s, stage)
-    variants = dict(_rebuilds(s, seal_path, stage))
-    text = build_page(variants[bool(pushed)], s.root)
+    variants = _page_texts(s, seal_path, stage)
+    text = variants[bool(pushed)]
     target = s.path(f"gate-{stage}.html")
     if target.exists():
         have = target.read_text(encoding="utf-8")
-        if have not in {build_page(v, s.root) for v in variants.values()}:
+        if have not in set(variants.values()):
             raise ConfigurationError(
                 f"{target}: exists and is not the page that the files give"
             )
@@ -962,6 +1095,116 @@ def page(spec: RegenSpec, directory: Path | str) -> Paged:
     else:
         target.write_text(text, encoding="utf-8")
     return Paged(stage, target, len(text.encode("utf-8")), pushed)
+
+
+def _clean(s: _Session, *names: str) -> bool:
+    """Whether every project file named is in ``HEAD`` and equals its content there."""
+    return all(_git.is_committed_clean(s.root, s.rel(name)) for name in names)
+
+
+def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
+    """Where a gate directory stands, and what blocks the next step.
+
+    The stage is found from ``gate.toml``, ``seal.toml``, the rating files, the page
+    files and ``verdicts.toml``, from whether the files of ``sealed/`` with fixed names
+    exist, and from git. Nothing below ``sealed/`` is read, and the sealed files are not
+    hashed: existence only, so "changed since the seal" is reported by `page` and `intake`.
+    The reason is the text that `page` raises in the same state. The number of drawn
+    mutants is reported from the second stage on, as the pages do.
+
+    Returns:
+        ReviewStatus: The stage (a word of `vocab.GATE_STATUS`), the next step (a word of
+            `vocab.GATE_STEPS`), the reason, the version that started the directory, the
+            number of survivors, the drawn mutants, whether the next evidence file is
+            committed and whether the seal is pushed.
+
+    Raises:
+        ConfigurationError: If the directory is not a gate directory.
+        Failed: If ``gate.toml`` or ``seal.toml`` fails its format.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import status
+
+        print(status.__name__)
+        ```
+    """
+    s = _session(spec, directory)
+    version, survivors = str(s.gate["babregen_version"]), len(s.survivors)
+    reason = _engine.version_reason(version, s.rel("gate.toml"))
+    if reason is not None:
+        return ReviewStatus("other-version", "check", reason, version, survivors)
+
+    def sealed(name: str) -> bool:
+        return s.path(_SEALED, f"{name}.toml").is_file()
+
+    if not s.path("seal.toml").is_file():
+        stage, step, blocked = (
+            (
+                "started",
+                "write-first",
+                "The first agent has not written its proposal yet.",
+            )
+            if not sealed("first")
+            else (
+                ("first-written", "assign", None)
+                if not sealed("assignment")
+                else (
+                    (
+                        "assigned",
+                        "write-second",
+                        "The second agent has not written its proposal yet.",
+                    )
+                    if not sealed("second")
+                    else ("second-written", "seal", None)
+                )
+            )
+        )
+        return ReviewStatus(stage, step, blocked, version, survivors)
+    seal_data = _load(s.path("seal.toml"), "gate-seal")
+    upcoming = _next_stage(s, seal_data)
+    taken = [st for st in _stages(seal_data) if s.path(f"rating-{st}.toml").exists()]
+    drawn = int(seal_data["drawn"]) if "blind" in taken else None  # type: ignore[call-overload]
+    seal_commit = (
+        _git.added_in(s.root, s.rel("seal.toml")) if _clean(s, "seal.toml") else ""
+    )
+    pushed = _git.upstream_contains(s.root, seal_commit) if seal_commit else None
+    facts = {"survivors": survivors, "drawn": drawn, "pushed": pushed}
+    if upcoming is None:
+        names = [f"rating-{taken[-1]}.toml", "verdicts.toml"]
+        done = s.path("verdicts.toml").exists() and _clean(s, *names)
+        return ReviewStatus(
+            "complete" if done else "last-rated",
+            "none" if done else "commit-last",
+            (
+                None
+                if done
+                else "The last rating, verdicts.toml and sealed/ wait for their commit."
+            ),
+            version,
+            committed=done,
+            **facts,
+        )
+    reason, _ = _blocked(s, upcoming, hashes=False)
+    evidence = (
+        "seal.toml"
+        if upcoming == "blind"
+        else f"rating-{vocab.GATE_STAGES[vocab.GATE_STAGES.index(upcoming) - 1]}.toml"
+    )
+    committed = _clean(s, evidence)
+    if reason is None:
+        built = s.path(f"gate-{upcoming}.html").exists()
+        stage, step = ("page-built", "intake") if built else ("ready", "page")
+    elif upcoming == "blind":
+        stage = "sealed"
+        step = (
+            "commit-seal"
+            if not committed
+            else "push-seal" if pushed is False else "check"
+        )
+    else:
+        stage, step = "stage-rated", "commit-rating" if not committed else "check"
+    return ReviewStatus(stage, step, reason, version, committed=committed, **facts)
 
 
 # ------------------------------------------------------------------ rating validation

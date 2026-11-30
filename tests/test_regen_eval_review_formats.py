@@ -219,6 +219,9 @@ def test_load_names_the_file_and_refuses_what_is_not_toml(tmp_path: Path):
     path.write_text("format = [", encoding="utf-8")
     with pytest.raises(ConfigurationError, match="not valid TOML"):
         load(path, "gate")
+    path.write_bytes(b"\xff\xfe format = 1")
+    with pytest.raises(ConfigurationError, match="cannot read the file"):
+        load(path, "gate")
     with pytest.raises(ConfigurationError, match="unknown file kind"):
         dump("report", {})
 

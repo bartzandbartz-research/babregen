@@ -12,14 +12,17 @@ public = [
     "Failed",
     "Intaken",
     "Paged",
+    "ReviewStatus",
     "Started",
     "assign",
     "check",
     "excerpt",
     "intake",
     "page",
+    "rebuild_pages",
     "seal",
     "start",
+    "status",
 ]
 depends_on = [
     "babregen._tools",
@@ -31,8 +34,13 @@ depends_on = [
     "babregen.review.runs",
     "babregen.spec",
 ]
-evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_git.py"]
+evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_git.py", "tests/test_regen_eval_review_gate_status.py"]
 unit_tests = ["tests/test_cli_gate.py"]
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = "returns the `ReviewStatus` of this module"
 
 [[consumers]]
 ref = "src/babregen/commands/gate.py"
@@ -51,6 +59,16 @@ note = ""
 
 [[consumers]]
 ref = "tests/test_regen_eval_review_gate_check.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_status.py"
+kind = "test"
+note = "annotates the result of `coding.status` with `ReviewStatus`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_status.py"
 kind = "test"
 note = ""
 
@@ -251,3 +269,39 @@ evaluations = [
     "test_state_tells_clean_modified_and_never_committed_files_apart",
 ]
 decisions = ["review-pages"]
+
+[[intent]]
+id = "GAT-7"
+scope = "status, rebuild_pages"
+invariant = """
+status names the stage that a gate directory has reached and what moves it on from files with
+fixed names and from git, and reads nothing below sealed/: it tests that the sealed files exist,
+asks git about seal.toml and the rating files, and does not hash the sealed files. The reason
+that blocks the next step is the text that page raises in the same state, because both take it
+from one rule. The number of drawn mutants is reported only once the blind rating is taken in.
+rebuild_pages returns the bytes of the page of a stage, for both values of pushed, and writes
+nothing; a page file written by page equals one of them."""
+reason = """
+A server that shows the state of a gate must not know more than the page of that stage shows,
+and it may serve a page file only if the files give exactly those bytes. Two texts for one rule
+would drift apart."""
+evaluations = [
+    "test_every_stage_of_a_gate_directory_gives_its_stage_and_next_step",
+    "test_the_drawn_count_is_reported_only_from_the_second_stage_on",
+    "test_a_gate_without_an_upstream_has_no_push_state",
+    "test_a_directory_of_another_version_reports_the_reason_of_page",
+    "test_the_status_reads_nothing_below_sealed_and_hashes_none_of_it",
+    "test_the_status_before_the_seal_only_tests_that_the_proposals_exist",
+    "test_a_missing_sealed_file_blocks_the_blind_page_with_the_text_of_page",
+    "test_the_status_of_a_changed_gate_file_is_the_message_of_page",
+    "test_a_directory_that_is_no_gate_is_refused",
+    "test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage",
+    "test_the_rebuild_writes_nothing_and_refuses_an_unknown_stage",
+    "test_the_guard_of_the_reads_trips_on_a_read_below_sealed",
+]
+decisions = ["review-pages"]
+
+[[consumers]]
+ref = "docs/review.qmd"
+kind = "doc"
+note = "names `status`, `rebuild_pages`"

@@ -323,6 +323,14 @@ website:
                     file: docs/reference/review.vocab.GATE_STAGES.qmd
                   - text: "CODING_STAGES"
                     file: docs/reference/review.vocab.CODING_STAGES.qmd
+                  - text: "GATE_STATUS"
+                    file: docs/reference/review.vocab.GATE_STATUS.qmd
+                  - text: "GATE_STEPS"
+                    file: docs/reference/review.vocab.GATE_STEPS.qmd
+                  - text: "CODING_STATUS"
+                    file: docs/reference/review.vocab.CODING_STATUS.qmd
+                  - text: "CODING_STEPS"
+                    file: docs/reference/review.vocab.CODING_STEPS.qmd
                   - text: "PROTOCOLS"
                     file: docs/reference/review.vocab.PROTOCOLS.qmd
                   - text: "QUOTE_ROLES"
@@ -397,6 +405,10 @@ website:
                     file: docs/reference/review.coding.Paged.qmd
                   - text: "Taken"
                     file: docs/reference/review.coding.Taken.qmd
+                  - text: "status"
+                    file: docs/reference/review.coding.status.qmd
+                  - text: "rebuild_page"
+                    file: docs/reference/review.coding.rebuild_page.qmd
               - section: "review.gate"
                 contents:
                   - text: "start"
@@ -423,6 +435,12 @@ website:
                     file: docs/reference/review.gate.Checked.qmd
                   - text: "Failed"
                     file: docs/reference/review.gate.Failed.qmd
+                  - text: "status"
+                    file: docs/reference/review.gate.status.qmd
+                  - text: "rebuild_pages"
+                    file: docs/reference/review.gate.rebuild_pages.qmd
+                  - text: "ReviewStatus"
+                    file: docs/reference/review.gate.ReviewStatus.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -586,6 +604,10 @@ quartodoc:
         - review.vocab.VERDICTS
         - review.vocab.GATE_STAGES
         - review.vocab.CODING_STAGES
+        - review.vocab.GATE_STATUS
+        - review.vocab.GATE_STEPS
+        - review.vocab.CODING_STATUS
+        - review.vocab.CODING_STEPS
         - review.vocab.PROTOCOLS
         - review.vocab.QUOTE_ROLES
         - review.vocab.CODING_VOCABULARY
@@ -620,6 +642,8 @@ quartodoc:
         - review.coding.Evidence
         - review.coding.Paged
         - review.coding.Taken
+        - review.coding.status
+        - review.coding.rebuild_page
         - review.gate.start
         - review.gate.assign
         - review.gate.seal
@@ -632,6 +656,9 @@ quartodoc:
         - review.gate.Intaken
         - review.gate.Checked
         - review.gate.Failed
+        - review.gate.status
+        - review.gate.rebuild_pages
+        - review.gate.ReviewStatus
     - title: "Drivers"
       desc: |
         Regeneration with a local model. Non-deterministic: never part of `make guard`.

@@ -518,7 +518,7 @@ def load(path: Path, kind: str) -> dict[str, object]:
     _kind(kind)
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ConfigurationError(f"{path}: cannot read the file ({exc})") from exc
     try:
         data = tomllib.loads(text)

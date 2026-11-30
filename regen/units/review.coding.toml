@@ -9,17 +9,19 @@ own on it. Only after the own answers are taken in and committed does the second
 proposal of an agent (grouped causes with quotes that `check` compared with their files) and
 ask for a final answer."""
 pace = "slow"
-public = ["Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "start", "summary_table"]
+public = ["Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "rebuild_page", "start", "status", "summary_table"]
 depends_on = [
     "babregen.review._engine",
     "babregen._tools",
     "babregen.judge",
     "babregen.review",
     "babregen.review._briefs_coding",
+    "babregen.review.gate",
     "babregen.review.page",
     "babregen.review.runs",
+    "babregen.spec",
 ]
-evaluations = ["tests/test_regen_eval_review_coding.py", "tests/test_regen_eval_review_coding_cli.py"]
+evaluations = ["tests/test_regen_eval_review_coding.py", "tests/test_regen_eval_review_coding_cli.py", "tests/test_regen_eval_review_coding_status.py"]
 unit_tests = []
 
 [[consumers]]
@@ -29,6 +31,11 @@ note = ""
 
 [[consumers]]
 ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding_status.py"
 kind = "test"
 note = ""
 
@@ -270,3 +277,36 @@ decisions = ["review-pages"]
 ref = "tests/coding_project.py"
 kind = "test"
 note = "builds the project and the answers files of the coding tests"
+
+[[intent]]
+id = "COD-8"
+scope = "status, rebuild_page"
+invariant = """
+status names the stage that a coding directory has reached and what moves it on from coding.toml,
+the page files, the answers files and git. Whether a proposal file is present is a test of the
+files with fixed names; whether the proposals pass is reported only once answers-own.toml is
+committed, because the first stage reads nothing below proposals/. The reason that blocks the next
+step is what page raises, or the problems that it returns joined by a semicolon, in the same
+state. rebuild_page returns the bytes of the page of a stage and writes nothing; a page file
+written by page equals it."""
+reason = """
+A server that shows the state of a coding must not show a rater a proposal before the own answer
+is in, and it may serve a page file only if the files give exactly those bytes. Two texts for one
+rule would drift apart."""
+evaluations = [
+    "test_every_stage_of_a_coding_directory_gives_its_stage_and_next_step",
+    "test_a_run_that_changed_blocks_with_the_problems_that_page_returns",
+    "test_a_directory_of_another_version_reports_the_reason_of_page",
+    "test_the_proposals_are_not_read_before_the_own_answers_are_committed",
+    "test_malformed_proposals_after_the_commit_give_a_status_not_an_error",
+    "test_a_directory_that_is_no_coding_is_refused",
+    "test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage",
+    "test_the_rebuild_of_the_final_page_needs_the_own_answers",
+    "test_the_rebuild_of_the_final_page_needs_the_own_answers_committed",
+]
+decisions = ["review-pages"]
+
+[[consumers]]
+ref = "docs/review.qmd"
+kind = "doc"
+note = "names `status`, `rebuild_page`"

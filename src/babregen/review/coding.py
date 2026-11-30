@@ -54,6 +54,7 @@ from babregen.review._briefs_coding import (
     brief_text,
 )
 from babregen.review._engine import esc
+from babregen.review.gate import ReviewStatus
 from babregen.review.page import (
     Column,
     Item,
@@ -73,6 +74,7 @@ from babregen.review.runs import (
     file_at,
     read_run,
 )
+from babregen.spec import RegenSpec
 
 __all__ = [
     "Evidence",
@@ -82,7 +84,9 @@ __all__ = [
     "check",
     "intake",
     "page",
+    "rebuild_page",
     "start",
+    "status",
     "summary_table",
 ]
 
@@ -1281,6 +1285,15 @@ def _next_stage(ctx: _Coding) -> str | None:
     return None
 
 
+def _no_proposal(ctx: _Coding) -> str:
+    """Why there is no second page when no run has a proposal: `page` raises it and
+    `status` returns it."""
+    return (
+        f"{ctx.rel}: no run has a proposal, so there is no second stage; a run "
+        "without a proposal is finished after the first stage"
+    )
+
+
 def _page_problems(ctx: _Coding, stage: str, spec: PageSpec) -> list[Problem]:
     """The page file of a stage, if it is there, must be the rebuild."""
     target = ctx.path / _page_file(stage)
@@ -1609,10 +1622,7 @@ def page(root: Path, directory: Path | str) -> tuple[Paged | None, list[Problem]
         if final is None:
             return None, problems
         if not final.found:
-            raise ConfigurationError(
-                f"{ctx.rel}: no run has a proposal, so there is no second stage; a run "
-                "without a proposal is finished after the first stage"
-            )
+            raise ConfigurationError(_no_proposal(ctx))
         spec = _final_spec(ctx, reader, final)
     text = build_page(spec, ctx.root)
     target = ctx.path / _page_file(stage)
@@ -1623,6 +1633,167 @@ def page(root: Path, directory: Path | str) -> tuple[Paged | None, list[Problem]
             f"{ctx.rel_of(_page_file(stage))}: exists and is not the page that the files give"
         )
     return Paged(stage, target, len(text.encode("utf-8"))), []
+
+
+def _joined(problems: list[Problem]) -> str:
+    return "; ".join(p.format() for p in problems)
+
+
+def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
+    """Where a coding directory stands, and what blocks the next step.
+
+    The stage is found from ``coding.toml``, the page files, the answers files and git.
+    Whether a proposal file is present is a test of the files with fixed names; whether
+    the proposals pass the check is reported only once ``answers-own.toml`` is committed
+    (and until the final answers are taken in), because the first stage reads nothing
+    below ``proposals/``. The reason is what `page` raises or returns in the same state:
+    a run that changed, the version, the own answers that wait for their commit, or the
+    problems of the proposals joined by ``; ``. With no proposal at all the stage is
+    ``proposals-pending`` and the reason is that there is no second stage.
+
+    Args:
+        spec: The loaded records of the project.
+        directory: The review directory.
+
+    Returns:
+        ReviewStatus: The stage (a word of `vocab.CODING_STATUS`), the next step (a word of
+            `vocab.CODING_STEPS`), the reason, the version that started the directory, the
+            number of runs, whether a proposal is present, whether the proposals pass, and
+            whether the next evidence file is committed.
+
+    Raises:
+        ConfigurationError: If the directory is not a coding directory.
+
+    Examples:
+        ```{python}
+        from babregen.review.coding import status
+
+        print(status.__name__)
+        ```
+    """
+    ctx = _open(spec.root, directory)
+    proposals = any(
+        (ctx.path / PROPOSALS / f"{e.name}.toml").is_file() for e in ctx.entries
+    )
+    facts = {"runs": len(ctx.entries), "proposals": proposals}
+    reason = _engine.version_reason(ctx.version, ctx.rel_of(MANIFEST))
+    if reason is not None:
+        return ReviewStatus("other-version", "check", reason, ctx.version, **facts)
+    broken = _joined(_run_problems(ctx, None)) or None
+    own, final = _answers_file(OWN), _answers_file(FINAL)
+    if not (ctx.path / own).is_file():
+        shown = (ctx.path / _page_file(OWN)).is_file()
+        stage, step = ("own-page", "intake") if shown else ("started", "page")
+        return ReviewStatus(stage, step, broken, ctx.version, **facts)
+    if not _git.is_committed_clean(ctx.root, ctx.rel_of(own)):
+        blocked = broken or _engine.committed_reason(ctx.root, ctx.rel_of(own))
+        return ReviewStatus(
+            "own-taken",
+            "commit-answers",
+            blocked,
+            ctx.version,
+            committed=False,
+            **facts,
+        )
+    if (ctx.path / final).is_file():
+        done = _git.is_committed_clean(ctx.root, ctx.rel_of(final))
+        return ReviewStatus(
+            "complete" if done else "ready",
+            "none" if done else "commit-final",
+            broken,
+            ctx.version,
+            committed=done,
+            **facts,
+        )
+    if broken:
+        return ReviewStatus(
+            "proposals-pending", "check", broken, ctx.version, committed=True, **facts
+        )
+    inputs, problems = _second_stage(ctx, _Reader(ctx.root))
+    if inputs is None:
+        return ReviewStatus(
+            "proposals-pending",
+            "check" if proposals else "propose",
+            _joined(problems),
+            ctx.version,
+            proposals_pass=False,
+            committed=True,
+            **facts,
+        )
+    if not inputs.found:
+        return ReviewStatus(
+            "proposals-pending",
+            "propose",
+            _no_proposal(ctx),
+            ctx.version,
+            committed=True,
+            **facts,
+        )
+    shown = (ctx.path / _page_file(FINAL)).is_file()
+    return ReviewStatus(
+        "ready",
+        "intake" if shown else "page",
+        None,
+        ctx.version,
+        proposals_pass=True,
+        committed=True,
+        **facts,
+    )
+
+
+def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
+    """The bytes of the page of `stage`, rebuilt from the files; nothing is written.
+
+    A page file is the page that the files give exactly if its bytes equal the result.
+    The first page reads the run directories only. The second page reads the proposals and
+    the own answers, so it can be rebuilt only once the own answers are committed and the
+    proposals pass `check`: own answer first, as `page` demands. The running version
+    builds the page: for a directory started with another version the bytes differ and
+    no file will match.
+
+    Args:
+        spec: The loaded records of the project.
+        directory: The review directory.
+        stage: ``own`` or ``final``.
+
+    Returns:
+        bytes: The page as `page` writes it.
+
+    Raises:
+        ConfigurationError: If `stage` is not a stage of a coding, a run changed, a
+            proposal fails (the reason is the problems joined by ``; ``), the own answers
+            are not taken in or not committed, or no run has a proposal.
+
+    Examples:
+        ```{python}
+        from babregen.review.coding import rebuild_page
+
+        print(rebuild_page.__name__)
+        ```
+    """
+    if stage not in vocab.CODING_STAGES:
+        raise ConfigurationError(
+            f"{stage}: not a stage of a coding; the stages are own, final"
+        )
+    ctx = _open(spec.root, directory)
+    if problems := _run_problems(ctx, None):
+        raise ConfigurationError(_joined(problems))
+    reader = _Reader(ctx.root)
+    if stage == OWN:
+        page_spec = _own_spec(ctx, reader)
+    else:
+        if not (ctx.path / _answers_file(OWN)).is_file():
+            raise ConfigurationError(
+                f"{ctx.rel_of(_answers_file(OWN))}: the own answers are not taken in"
+            )
+        _engine.require_committed(ctx.root, ctx.rel_of(_answers_file(OWN)))
+        final, problems = _second_stage(ctx, reader)
+        if final is None:
+            raise ConfigurationError(_joined(problems))
+        if not final.found:
+            raise ConfigurationError(_no_proposal(ctx))
+        page_spec = _final_spec(ctx, reader, final)
+    return build_page(page_spec, ctx.root).encode("utf-8")
 
 
 @dataclass(frozen=True)

@@ -24,6 +24,7 @@ from babregen.review import _git, formats
 __all__ = [
     "Invalid",
     "below_runs",
+    "committed_reason",
     "esc",
     "inside_project",
     "load",
@@ -34,6 +35,7 @@ __all__ = [
     "running_version",
     "sha256_bytes",
     "split_lines",
+    "version_reason",
 ]
 
 
@@ -62,18 +64,40 @@ def other_version(recorded: str) -> str:
     )
 
 
+def version_reason(recorded: str, where: str) -> str | None:
+    """Why a step cannot build or take in a page under the running version, or ``None``.
+
+    This is the one text of the rule; `require_version` raises it and a status returns it.
+    """
+    if recorded == running_version():
+        return None
+    return (
+        f"{where}: the session was started with babregen {recorded}, this is babregen "
+        f"{running_version()}; a page is built and taken in by the version that built "
+        f"it: use babregen {recorded}"
+    )
+
+
 def require_version(recorded: str, where: str) -> None:
     """Refuse a step that builds or takes in a page under another version than the session's.
 
     Raises:
         ConfigurationError: If `recorded` is not the running version.
     """
-    if recorded != running_version():
-        raise ConfigurationError(
-            f"{where}: the session was started with babregen {recorded}, this is babregen "
-            f"{running_version()}; a page is built and taken in by the version that built "
-            f"it: use babregen {recorded}"
-        )
+    reason = version_reason(recorded, where)
+    if reason is not None:
+        raise ConfigurationError(reason)
+
+
+def committed_reason(root: Path, rel: str) -> str | None:
+    """Why a project file is not committed and unchanged, or ``None`` if it is.
+
+    This is the one text of the rule between two stages; `require_committed` raises it and
+    a status returns it.
+    """
+    if _git.is_committed_clean(root, rel):
+        return None
+    return f"{rel}: commit it first (it must be committed and unchanged)"
 
 
 def require_committed(root: Path, rel: str) -> str:
@@ -93,10 +117,9 @@ def require_committed(root: Path, rel: str) -> str:
     Raises:
         ConfigurationError: If the file is untracked, modified or only staged.
     """
-    if not _git.is_committed_clean(root, rel):
-        raise ConfigurationError(
-            f"{rel}: commit it first (it must be committed and unchanged)"
-        )
+    reason = committed_reason(root, rel)
+    if reason is not None:
+        raise ConfigurationError(reason)
     return _git.added_in(root, rel)
 
 

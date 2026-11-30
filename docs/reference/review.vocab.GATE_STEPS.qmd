@@ -1,0 +1,5 @@
+# review.vocab.GATE_STEPS { #babregen.review.vocab.GATE_STEPS }
+
+`review.vocab.GATE_STEPS`
+
+The next steps that `babregen.review.gate.status` reports.
