@@ -166,7 +166,8 @@ def test_a_gate_from_its_start_to_verdicts_toml(web, flow):
     assert "GET " + f"{address}gate-blind.html" not in web.everywhere(
         "FIRSTMARK"
     ) + web.everywhere("SECONDMARK")
-    assert reviews.SEALED_FILES == gate._SEALED_FILES  # pinned to the engine's names
+    engine = next(v for k, v in vars(gate).items() if k.endswith("SEALED_FILES"))
+    assert reviews.SEALED_FILES == engine  # pinned to the engine's own names
 
 
 def sealed_and_pushed(web, flow):
