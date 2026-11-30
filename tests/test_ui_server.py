@@ -87,7 +87,9 @@ def test_a_used_launch_token_is_refused(live):
     assert "set-cookie" not in second.headers
 
 
-@pytest.mark.parametrize("query", ["", "?token=", "?token=wrong", "?other=1"])
+@pytest.mark.parametrize(
+    "query", ["", "?token=", "?token=wrong", "?token=%C3%A9", "?other=1"]
+)
 def test_a_wrong_launch_token_does_not_spend_the_right_one(live, query):
     assert Client(live).get("/launch" + query, cookie=False).status == 403
     assert live.launch_url is not None
@@ -161,6 +163,7 @@ def test_a_post_needs_the_own_origin(client):
 def test_a_post_needs_the_token_of_its_session(client, live):
     assert client.post("/settings", {"port": ""}, token=False).status == 403
     assert client.post("/settings", {"port": "", "token": "0" * 64}).status == 403
+    assert client.post("/settings", {"port": "", "token": "\u00e9"}).status == 403
     other = Client(live)  # no session: its own token cannot exist
     assert other.post("/settings", {"port": "", "token": client.token()}).status == 403
     assert client.post("/settings", {"port": ""}).status == 303

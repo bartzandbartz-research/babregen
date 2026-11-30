@@ -130,7 +130,9 @@ class UiServer(ThreadingHTTPServer):
         """Spend the launch token: a new session id if `offered` is the token, else ``None``."""
         with self._guard:
             expected = self.launch_token
-            if expected is None or not hmac.compare_digest(offered, expected):
+            if expected is None or not hmac.compare_digest(
+                offered.encode(), expected.encode()
+            ):
                 return None
             self.launch_token = None
             session = secrets.token_urlsafe(32)
@@ -305,7 +307,9 @@ class _Handler(BaseHTTPRequestHandler):
             if posted is None:
                 return
             offered = (posted.pop("token", [""]) or [""])[0]
-            if not hmac.compare_digest(offered, server.token_for(session)):
+            if not hmac.compare_digest(
+                offered.encode(), server.token_for(session).encode()
+            ):
                 self._fail(403, "The form token is missing or wrong. Reload the page.")
                 return
             form = posted
