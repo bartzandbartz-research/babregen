@@ -242,3 +242,8 @@ note = ""
 ref = "tests/test_ui_workflow.py"
 kind = "test"
 note = "the workflow through the interface, step by step"
+
+[[consumers]]
+ref = "tests/test_review_results.py"
+kind = "test"
+note = "calls `main` with `gate report` and `coding report`"

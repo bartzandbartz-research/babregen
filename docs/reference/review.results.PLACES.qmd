@@ -1,0 +1,6 @@
+# review.results.PLACES { #babregen.review.results.PLACES }
+
+`review.results.PLACES`
+
+Where a change is due after an answer: in the specification (the records and the durable
+evaluations), in the generator, in the harness (the driver or the judge), or nowhere.

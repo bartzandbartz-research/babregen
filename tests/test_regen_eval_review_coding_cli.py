@@ -62,7 +62,7 @@ def started(project, capsys):
     return out
 
 
-def test_the_command_has_four_subcommands_and_a_place_in_the_help():
+def test_the_command_has_five_subcommands_and_a_place_in_the_help():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command")
     command.register(sub)
@@ -71,7 +71,7 @@ def test_the_command_has_four_subcommands_and_a_place_in_the_help():
     steps = next(
         a for a in coding._actions if isinstance(a, argparse._SubParsersAction)
     )
-    assert list(steps.choices) == ["start", "check", "page", "intake"]
+    assert list(steps.choices) == ["start", "check", "page", "intake", "report"]
     assert coding._defaults["needs_spec"] is True and callable(
         coding._defaults["handler"]
     )

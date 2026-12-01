@@ -1,0 +1,5 @@
+# review.results.CATEGORY_ACTIONS { #babregen.review.results.CATEGORY_ACTIONS }
+
+`review.results.CATEGORY_ACTIONS`
+
+The consequence of each category of a coding, by the words of `vocab.CATEGORIES`.

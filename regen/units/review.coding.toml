@@ -189,7 +189,7 @@ decisions = ["review-pages"]
 id = "COD-5"
 scope = "the command line of babregen coding"
 invariant = """
-The group has four subcommands and a place in the help. start prints what it wrote and exits 0,
+The group has five subcommands and a place in the help. start prints what it wrote and exits 0,
 and exits 2 for a run it refuses and for a second start. check prints ok, or the problems as
 path:line: message, and exits 0 or 1, and 2 when nothing was started; it prints what it cannot
 verify (a file that waits for its commit, another version of babregen) as notes. page writes the
@@ -202,7 +202,7 @@ reason = """
 Scripts and the documentation rely on the exit codes: 1 for a content that was checked and
 fails, 2 for an input or a stage that is wrong."""
 evaluations = [
-    "test_the_command_has_four_subcommands_and_a_place_in_the_help",
+    "test_the_command_has_five_subcommands_and_a_place_in_the_help",
     "test_start_prints_what_it_wrote_and_exits_0",
     "test_start_exits_2_for_a_run_it_refuses_and_for_a_second_start",
     "test_check_prints_ok_or_the_problems_with_exit_0_or_1",
@@ -343,3 +343,8 @@ note = ""
 ref = "src/babregen/ui/reviews.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "tests/test_review_results.py"
+kind = "test"
+note = "starts a coding with `start`"

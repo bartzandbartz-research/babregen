@@ -1,13 +1,15 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen coding start | check | page | intake``: code why rejected runs failed.
+"""``babregen coding start | check | page | intake | report``: code why rejected runs failed.
 
-One command with four subcommands. ``start DIR RUN...`` opens a review directory below
+One command with five subcommands. ``start DIR RUN...`` opens a review directory below
 ``regen/runs/`` for the rejected runs, ``check DIR [RUN]`` checks proposals and answers,
 ``page DIR`` writes the offline page of the next stage (``coding-own.html``, then
-``coding-final.html``) and ``intake DIR FILE`` takes the downloaded answers of that stage
-in (``answers-own.toml``, ``answers-final.toml``). Exit code 0 on success, 1 when checked content fails (printed as
+``coding-final.html``), ``intake DIR FILE`` takes the downloaded answers of that stage
+in (``answers-own.toml``, ``answers-final.toml``) and ``report DIR`` prints what the
+answers say: the categories per unit, the answers of every run in their order and the
+change that each category asks for. Exit code 0 on success, 1 when checked content fails (printed as
 ``path:line: message``), 2 for an error of the input (a stage out of turn, a missing file,
 a target that exists).
 """
@@ -18,7 +20,7 @@ import argparse
 from pathlib import Path
 
 from babregen.commands import add_command, position
-from babregen.review import coding
+from babregen.review import coding, results
 from babregen.spec import RegenSpec
 
 __all__ = ["register"]
@@ -70,24 +72,29 @@ def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
     return _report(problems)
 
 
+def _results(args: argparse.Namespace, spec: RegenSpec) -> int:
+    print(results.coding_report(spec.root, args.dir))
+    return 0
+
+
 def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     return args.action(args, spec)
 
 
 @position(16)
 def register(sub: argparse._SubParsersAction) -> None:
-    """Add the ``coding`` command with its four subcommands."""
+    """Add the ``coding`` command with its five subcommands."""
     command = add_command(
         sub,
         "coding",
         _run,
-        help="code why rejected runs failed, on an offline page: start, check, page, intake",
+        help="code why rejected runs failed, on an offline page: start, check, page, intake, report",
     )
     parts = command.add_subparsers(
         dest="coding_command",
         required=True,
         metavar="STEP",
-        help="start, check, page or intake",
+        help="start, check, page, intake or report",
     )
 
     start = parts.add_parser(
@@ -127,3 +134,10 @@ def register(sub: argparse._SubParsersAction) -> None:
     intake.add_argument(
         "file", type=Path, help="the downloaded coding-<stage>-<hash8>.toml"
     )
+
+    report = parts.add_parser(
+        "report",
+        help="print what the answers say and the change that each category asks for",
+    )
+    report.set_defaults(action=_results)
+    report.add_argument("dir", type=Path, help="the review directory")

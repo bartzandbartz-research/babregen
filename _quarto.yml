@@ -449,6 +449,22 @@ website:
                     file: docs/reference/review.gate.next_stage.qmd
                   - text: "ReviewStatus"
                     file: docs/reference/review.gate.ReviewStatus.qmd
+              - section: "review.results"
+                contents:
+                  - text: "gate_report"
+                    file: docs/reference/review.results.gate_report.qmd
+                  - text: "coding_report"
+                    file: docs/reference/review.results.coding_report.qmd
+                  - text: "gate_case"
+                    file: docs/reference/review.results.gate_case.qmd
+                  - text: "Action"
+                    file: docs/reference/review.results.Action.qmd
+                  - text: "VERDICT_ACTIONS"
+                    file: docs/reference/review.results.VERDICT_ACTIONS.qmd
+                  - text: "CATEGORY_ACTIONS"
+                    file: docs/reference/review.results.CATEGORY_ACTIONS.qmd
+                  - text: "PLACES"
+                    file: docs/reference/review.results.PLACES.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
@@ -670,6 +686,13 @@ quartodoc:
         - review.gate.rebuild_pages
         - review.gate.next_stage
         - review.gate.ReviewStatus
+        - review.results.gate_report
+        - review.results.coding_report
+        - review.results.gate_case
+        - review.results.Action
+        - review.results.VERDICT_ACTIONS
+        - review.results.CATEGORY_ACTIONS
+        - review.results.PLACES
     - title: "Drivers"
       desc: |
         Regeneration with a local model. Non-deterministic: never part of `make guard`.

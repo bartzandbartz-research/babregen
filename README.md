@@ -75,15 +75,17 @@ babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, u
 babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID [...]
                                       # regenerate with a local LM Studio model
 babregen coding start DIR RUN...     # code why rejected runs were rejected: steps start,
-babregen coding check DIR [RUN]      #   check, page and intake; the rater answers on an
+babregen coding check DIR [RUN]      #   check, page, intake and report; the rater answers on
 babregen coding page DIR             #   two offline pages: own answer, then final answer
 babregen coding intake DIR FILE
+babregen coding report DIR           #   what the answers say and the change each asks for
 babregen gate start DIR REPORT...    # rate the surviving mutants with a sealed plant: steps start,
-babregen gate assign DIR             #   assign, seal, page, intake and check, on three
+babregen gate assign DIR             #   assign, seal, page, intake, check and report, on three
 babregen gate seal DIR               #   offline pages
 babregen gate page DIR
 babregen gate intake DIR FILE
 babregen gate check DIR
+babregen gate report DIR             #   what the verdicts say and the change each asks for
 babregen ui [--port N] [--no-browser] # the steps as pages in a browser, served on this machine
 ```
 

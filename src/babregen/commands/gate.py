@@ -1,14 +1,15 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen gate start | assign | seal | page | intake | check``: the gate on surviving mutants.
+"""``babregen gate start | assign | seal | page | intake | check | report``: the gate on surviving mutants.
 
-One command with six subcommands. ``start DIR REPORT...`` opens a review directory below
+One command with seven subcommands. ``start DIR REPORT...`` opens a review directory below
 ``regen/runs/`` for the survivors of ``babregen mutate --out`` files, ``assign DIR`` and
 ``seal DIR`` draw and commit to the planted proposals (they print counts, never a verdict),
 ``page DIR`` writes the offline page of the next stage, ``intake DIR FILE`` takes the
-downloaded ratings in, and ``check DIR`` verifies the hashes, the chain and the order of the
-commits. Exit code 0 on success, 1 when checked content fails (one line per problem), 2 for
+downloaded ratings in, ``check DIR`` verifies the hashes, the chain and the order of the
+commits, and ``report DIR`` prints what a finished gate says: the verdicts per unit, the
+ratings of every survivor in their order and the change that each verdict asks for. Exit code 0 on success, 1 when checked content fails (one line per problem), 2 for
 an error of the input (a stage out of turn, a missing file, a target that exists).
 """
 
@@ -18,7 +19,7 @@ import argparse
 from pathlib import Path
 
 from babregen.commands import add_command, position
-from babregen.review import gate
+from babregen.review import gate, results
 from babregen.spec import RegenSpec
 
 __all__ = ["register"]
@@ -92,6 +93,11 @@ def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
+def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
+    print(results.gate_report(spec.root, args.dir))
+    return 0
+
+
 def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     try:
         return args.action(args, spec)
@@ -103,7 +109,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 @position(17)
 def register(sub: argparse._SubParsersAction) -> None:
-    """Add the ``gate`` command with its six subcommands."""
+    """Add the ``gate`` command with its seven subcommands."""
     command = add_command(
         sub,
         "gate",
@@ -151,4 +157,9 @@ def register(sub: argparse._SubParsersAction) -> None:
     )
     step(
         "check", _check, "verify the hashes, the chain, the commit order and the rules"
+    )
+    step(
+        "report",
+        _report,
+        "print what a finished gate says and the change that each verdict asks for",
     )

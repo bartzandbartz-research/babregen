@@ -266,7 +266,7 @@ babregen("check", "--strict")
 ## coding {#coding}
 
 `babregen coding start DIR RUN...`, `babregen coding check DIR [RUN]`, `babregen coding page
-DIR` and `babregen coding intake DIR FILE` are the first of the two human steps: a person codes why rejected runs were rejected. `DIR` is a
+DIR`, `babregen coding intake DIR FILE` and `babregen coding report DIR` are the first of the two human steps: a person codes why rejected runs were rejected. `DIR` is a
 new directory below `regen/runs/` that holds no `run.toml`, and each `RUN` is the directory
 of a rejected run (`babregen score --out`). `start` writes `coding.toml`, two briefs for
 agents and an empty `proposals/`. `check` verifies what exists: the proposals (every quote
@@ -284,6 +284,11 @@ order or a target that exists. A page is built, taken in and verified by the bab
 started the session: with another version `check` compares no page hash and prints a note that
 names the version, and `page` and `intake` refuse. [The two human steps](review.qmd) explains
 the steps and their files.
+
+`babregen coding report DIR` prints what the answers say, from the first taken answers on:
+the categories per unit, the answers of every run in their order, and for each category the
+change that is due and the runs it concerns. It reads `coding.toml` and the answers files
+only, writes nothing and is no check. Before an answer is taken in it exits with 2.
 
 ```{python}
 #| echo: false
@@ -305,12 +310,19 @@ babregen("coding", "page", "regen/runs/study/coding")
 ## gate {#gate}
 
 `babregen gate start DIR REPORT...`, `babregen gate assign DIR`, `babregen gate seal DIR`,
-`babregen gate page DIR`, `babregen gate intake DIR FILE` and `babregen gate check DIR` are
+`babregen gate page DIR`, `babregen gate intake DIR FILE`, `babregen gate check DIR` and
+`babregen gate report DIR` are
 the second human step: a person rates every surviving mutant (gap,
 output or equivalent) on up to three pages, and a random plant checks whether a proposal
 sways the rating. `REPORT` is a file of `babregen mutate --out`. The steps and the exit
 codes are those of [`coding`](#coding). `check` can run at any stage and says how far the
 session has come. The three stages and what `check` proves are in [The two human steps](review.qmd).
+
+`babregen gate report DIR` prints what a finished gate says: the verdicts per unit, the
+ratings of every survivor in their order with the case of the second rating, and for each
+verdict the change that is due and the survivors it concerns. It reads `gate.toml`,
+`seal.toml`, the rating files and `verdicts.toml` only, nothing below `sealed/`, writes
+nothing and is no check. Before `verdicts.toml` exists it exits with 2.
 
 ```{python}
 babregen("mutate", "core.calc", "--max", "3", "--out", "regen/runs/study/mutants.toml",

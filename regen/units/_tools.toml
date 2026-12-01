@@ -327,3 +327,13 @@ note = ""
 ref = "src/babregen/ui/sections.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/review/results.py"
+kind = "code"
+note = "raises `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_review_results.py"
+kind = "test"
+note = "expects `ConfigurationError`"

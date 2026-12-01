@@ -231,6 +231,13 @@ and the steps of the coding and of the gate.
 | [review.gate.rebuild_pages](review.gate.rebuild_pages.qmd#babregen.review.gate.rebuild_pages) | The bytes of the page of `stage`, rebuilt from the files; nothing is written. |
 | [review.gate.next_stage](review.gate.next_stage.qmd#babregen.review.gate.next_stage) | The stage whose page is the next one. |
 | [review.gate.ReviewStatus](review.gate.ReviewStatus.qmd#babregen.review.gate.ReviewStatus) | Where a gate or a coding directory stands, from files with fixed names and git only. |
+| [review.results.gate_report](review.results.gate_report.qmd#babregen.review.results.gate_report) | The results of a finished gate as text. |
+| [review.results.coding_report](review.results.coding_report.qmd#babregen.review.results.coding_report) | The results of a coding as text, from the first taken answers on. |
+| [review.results.gate_case](review.results.gate_case.qmd#babregen.review.results.gate_case) | Which of the three cases of a second rating holds. |
+| [review.results.Action](review.results.Action.qmd#babregen.review.results.Action) | What follows from one answer of a human step. |
+| [review.results.VERDICT_ACTIONS](review.results.VERDICT_ACTIONS.qmd#babregen.review.results.VERDICT_ACTIONS) | The consequence of each verdict of a gate, by the words of `vocab.VERDICTS`. |
+| [review.results.CATEGORY_ACTIONS](review.results.CATEGORY_ACTIONS.qmd#babregen.review.results.CATEGORY_ACTIONS) | The consequence of each category of a coding, by the words of `vocab.CATEGORIES`. |
+| [review.results.PLACES](review.results.PLACES.qmd#babregen.review.results.PLACES) | Where a change is due after an answer: in the specification (the records and the durable |
 
 ## Drivers
 

@@ -82,6 +82,7 @@ Coding, with the files that each step writes:
 | the person answers again | the final category, in a browser, then downloads the answers | `coding-final-<hash8>.toml` |
 | `coding intake DIR FILE` | takes the final answers in and prints a summary | `answers-final.toml` |
 | commit `answers-final.toml` | | |
+| `coding report DIR` | from the first taken answers on; prints the categories and the change that each asks for | nothing |
 
 : The flow of `babregen coding`. {#tbl-coding-flow}
 
@@ -117,6 +118,7 @@ Gate, with the files that each step writes:
 | `gate page DIR` | the third page, only if something was drawn | `gate-third.html` |
 | rating and `gate intake DIR FILE` | the last intake also writes the verdicts | `rating-third.toml`, `verdicts.toml` |
 | `gate check DIR` | at any time; verifies what the stage reached allows | nothing |
+| `gate report DIR` | after the last intake; prints the verdicts and the change that each asks for | nothing |
 
 : The flow of `babregen gate`. {#tbl-gate-flow}
 
@@ -342,6 +344,36 @@ Second, the times come from the clock of the browser and from the committer time
 show a plausible order and nothing more.
 
 One rater serves each review directory. If two people rate, use two directories.
+
+## What the results say {#sec-results}
+
+`gate report DIR` and `coding report DIR` print the results of a session as text. A gate
+report counts the survivors of every unit by verdict, lists the ratings of every survivor in
+their order, and says for the second rating whether it matched the shown proposal before,
+changed to it, or did not follow it. A coding report counts the runs of every unit by
+category and lists the own and the final answer of every run. Both end with the block "what
+follows": for each answer what it says about the specification, the change that is due, and
+the survivors or runs it concerns.
+
+| answer | a change is due in | the change |
+|:--|:--|:--|
+| gap | the specification | add a durable evaluation for the promise, then run `babregen mutate` again |
+| output | nowhere | none; if a consumer relies on the behaviour, add an intent item and an evaluation |
+| equivalent | nowhere | none; the mutation score stays as it is |
+| missing knowledge | the specification | add the intent item, or remove the demand from the evaluation |
+| ambiguous knowledge | the specification | reword the intent item so that one reading remains |
+| byte-level pinning | the specification | loosen the evaluation, or state the text in an intent item |
+| generator error | the generator | none in the records; use more attempts or another generator |
+| harness error | the harness | repair the driver or the judge, then repeat the run |
+
+: What follows from each answer. {#tbl-answers-actions}
+
+The tool acts on no answer. Every change is a decision of the maintainer, and a change of the
+intent, the contract or the consumers changes the bundle: `babregen check` then reports
+PROV08 until the unit is run again. A report is no check. It reads the manifest and the
+result files, never a file below `sealed/` or `proposals/`, and it trusts what it reads;
+`gate check` and `coding check` verify it. Because a report rebuilds no page, any later
+version of babregen can print it for an older session.
 
 ## Which version of babregen verifies an archive
 

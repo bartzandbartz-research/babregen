@@ -61,7 +61,7 @@ def test_the_group_has_six_steps_and_a_place_after_coding():
         ._subparsers._group_actions[0]
         .choices
     ]
-    assert steps == ["start", "assign", "seal", "page", "intake", "check"]
+    assert steps == ["start", "assign", "seal", "page", "intake", "check", "report"]
 
 
 def test_a_missing_directory_or_file_is_a_usage_error_of_the_parser():
