@@ -186,3 +186,8 @@ note = ""
 ref = "tests/test_regen_eval_ui_runner.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/test_ui_workflow.py"
+kind = "test"
+note = "the workflow through the interface, step by step"

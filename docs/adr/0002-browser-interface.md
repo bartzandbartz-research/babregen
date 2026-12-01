@@ -745,6 +745,12 @@ differs, with the reason. Where it says nothing, the build follows the text abov
   `gate.status` and `coding.status` with the type `ReviewStatus`, `gate.rebuild_pages` and
   `coding.rebuild_page`, `gate.next_stage` and `coding.next_stage`. No message of the engine
   changed and no byte of a review page.
+- The overview (0.3.2). Every "next" line of a unit offers a way to take the step. A gate
+  that waits for the operator says that the step is taken in a terminal, shows the command
+  line of `gate assign` and `gate seal` with the directory, and the overview reloads itself
+  every 10 seconds while it waits. A coding in progress is linked from the row of its unit,
+  as a gate is. Decision 3 of section 12 is unchanged: the interface still has no button for
+  these steps. `tests/test_ui_workflow.py` walks the workflow and looks at these lines.
 
 ### Configuration (section 5)
 

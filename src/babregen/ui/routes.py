@@ -145,18 +145,26 @@ def post_pilots(request: Request) -> Response:
 # --- overview --------------------------------------------------------------------
 
 
+OVERVIEW_REFRESH = 10
+"""Seconds after which the overview reloads itself while a gate waits for the operator."""
+
+
 def _not_committed(app: App) -> int:
     written = sorted({name for job in app.store.all() for name in job.files})
     return sum(1 for state in file_states(app, written).values() if state != "clean")
 
 
+def _step_address(step: str, unit: str) -> str:
+    """The address of a step page with the unit of the row chosen in its form."""
+    key = "module" if step == "new-unit" else "unit"
+    return f"/step/{step}" + ("" if step == "check" else f"?{key}={quote(unit)}")
+
+
 def _cell(unit: str, cell: status.Cell) -> html.Html:
     if not cell.step:
         return html.badge(cell.text, cell.kind)
-    key = "module" if cell.step == "new-unit" else "unit"
-    query = "" if cell.step == "check" else f"?{key}={quote(unit)}"
     return html.link(
-        f"/step/{cell.step}{query}", cell.text, new_tab=True, kind=cell.kind
+        _step_address(cell.step, unit), cell.text, new_tab=True, kind=cell.kind
     )
 
 
@@ -173,16 +181,18 @@ def _unit_rows(root: Path, row: status.UnitRow) -> list[list[object]]:
         if row.where[0]:
             why = f"{why} {html.editor_link(root / row.where[0], row.where[1], 'open')}"
         go = "".join(
-            f" {html.link(f'/step/{name}?unit={quote(row.module)}', name, new_tab=True, kind='')}"
+            f" {html.link(_step_address(name, row.module), name, new_tab=True, kind='')}"
             for name in row.go
         )
         if row.review:
-            go += (
-                f" {html.link(f'/review/{row.review}/', 'open the gate', new_tab=True)}"
-            )
+            opens = f"open the {row.review.split('-')[0]}"
+            go += f" {html.link(f'/review/{row.review}/', opens, new_tab=True)}"
         text = f"next: {html.esc(row.next)}{go}" + (
             f"<br>{row.label}: {why}" if row.blocked else ""
         )
+        if row.hint:
+            said = f" <code>{html.esc(row.command)}</code>" if row.command else ""
+            text += f"<br>{html.esc(row.hint)}{said}"
         out.append([html.Html(""), html.Html(text)] + [""] * 6)
     return out
 
@@ -254,7 +264,11 @@ def overview_page(request: Request) -> Response:
         sections.append(_review_rows(reviews))
     else:
         sections.append("<p>There is none below regen/runs/.</p>")
-    return render(request, "Overview", "".join(sections), counters=counters)
+    # a step of the operator changes the state without a request: look again by itself
+    refresh = OVERVIEW_REFRESH if status.waits_for_operator(reviews) else 0
+    return render(
+        request, "Overview", "".join(sections), counters=counters, refresh=refresh
+    )
 
 
 # --- jobs ------------------------------------------------------------------------

@@ -508,3 +508,69 @@ def test_the_overview_has_one_stem_and_one_reader_for_toml():
         status.unit_stem is project.unit_stem and status.read_toml is project.read_toml
     )
     assert results.read_toml is project.read_toml
+
+
+# -- every next step can be taken from its row
+
+
+def test_every_next_step_of_a_row_has_a_way_to_take_it(tmp_path, monkeypatch):
+    """A row that names a next step holds a step page, the page of its review directory or a
+    file for the editor; a step of the operator of a gate says so and gives the command.
+    """
+
+    def way(row):
+        assert row.next and (row.go or row.review or row.where[0]), row.next
+        return row
+
+    flow = Flow(tmp_path)
+    spec = flow.spec
+    assert way(rows(spec)["samplepkg.app.main"]).go == ("new-unit",)
+    with monkeypatch.context() as patched:
+        patched.setattr(status, "check_unit", lambda spec, unit: {}["inputs"])
+        assert way(rows(spec)[UNIT]).go == ("check",)
+    write_report(
+        flow.root, 3, "regen/runs/mutate/2026-01-01-core.calc-abcdef123456.toml"
+    )
+    assert way(rows(spec)[UNIT]).go == ("gate-start",)
+    flow.start()
+    rel = flow.dir.relative_to(flow.root).as_posix()
+    seen = {}
+
+    def look():
+        (review,) = status.review_dirs(flow.spec)
+        row = way(rows(flow.spec, reviews=(review,))[UNIT])
+        assert row.review == review.id
+        assert status.waits_for_operator((review,)) == bool(row.hint)
+        seen[review.raw.next_step] = (bool(row.hint), row.command)
+
+    look()
+    flow.write_first()
+    look()
+    gate.assign(flow.spec, flow.dir)
+    look()
+    flow.write_second()
+    look()
+    gate.seal(flow.spec, flow.dir)
+    look()
+    assert seen == {
+        "write-first": (True, ""),
+        "assign": (True, f"babregen gate assign {rel}"),
+        "write-second": (True, ""),
+        "seal": (True, f"babregen gate seal {rel}"),
+        "commit-seal": (False, ""),
+    }
+    assert set(seen) - {"commit-seal"} == set(status.OPERATOR_STEPS)
+    # a coding in progress is found from the row of its unit, as a gate is
+    write_report(
+        flow.root, 0, "regen/runs/mutate/2026-01-02-core.calc-abcdef123456.toml"
+    )
+    run_toml(flow.root / "regen" / "runs" / "2026-01-03-core.calc-score-c")
+    coded = status.ReviewDir(
+        "coding",
+        "regen/runs/coding/c",
+        ("core.calc",),
+        "started",
+        "build the next page",
+    )
+    row = way(rows(flow.spec, reviews=(coded,))[UNIT])
+    assert row.next == "coding: build the next page" and row.review == coded.id

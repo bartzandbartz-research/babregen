@@ -11,7 +11,9 @@ pace = "slow"
 public = [
     "CODING_NEXT",
     "COLUMNS",
+    "GATE_COMMANDS",
     "GATE_NEXT",
+    "OPERATOR_STEPS",
     "Cell",
     "PilotStatus",
     "ReviewDir",
@@ -21,6 +23,7 @@ public = [
     "review_id",
     "pilot_status",
     "review_dirs",
+    "waits_for_operator",
 ]
 depends_on = [
     "babregen._git",
@@ -170,3 +173,23 @@ note = ""
 ref = "tests/test_regen_eval_ui_review.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/test_ui_workflow.py"
+kind = "test"
+note = "the workflow through the interface, step by step"
+
+[[intent]]
+id = "UISTA-6"
+scope = "UnitRow: next, go, review, where, hint, command"
+invariant = """
+A row that names a next step holds a way to take it: a step page, the page of its gate or coding
+directory, or a file for the editor. A step of a gate that the operator takes in a terminal (the
+two agents, assign, seal) says so in a hint, and for assign and seal the row holds the command
+line with the directory; waits_for_operator is true exactly then."""
+reason = """
+In 0.3.1 the owner stood at 'waiting for the operator' with a link and no word that somebody has
+to act in a terminal, and a coding in progress had no link in its row. Decision 3 of the owner
+stays: no button for these steps, so the words must lead."""
+evaluations = ["test_every_next_step_of_a_row_has_a_way_to_take_it"]
+decisions = ["browser-interface"]

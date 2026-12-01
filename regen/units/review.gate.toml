@@ -345,3 +345,8 @@ note = ""
 ref = "src/babregen/ui/reviews.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "tests/test_ui_workflow.py"
+kind = "test"
+note = "the workflow through the interface, step by step"

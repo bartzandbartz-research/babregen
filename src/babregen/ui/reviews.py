@@ -25,7 +25,7 @@ from babregen._tools import ConfigurationError
 from babregen.review import coding, gate, vocab
 from babregen.review.formats import load
 from babregen.spec import RegenSpec
-from babregen.ui.status import ReviewDir
+from babregen.ui.status import GATE_COMMANDS, ReviewDir
 
 __all__ = [
     "CLOCK_LIMITS",
@@ -100,7 +100,7 @@ WHO: dict[str, dict[str, Step]] = {
         "assign": Step(
             "operator",
             "The operator draws the assignment for the second agent.",
-            "babregen gate assign {dir}",
+            GATE_COMMANDS["assign"],
         ),
         "write-second": Step(
             "operator",
@@ -114,7 +114,7 @@ WHO: dict[str, dict[str, Step]] = {
             "operator",
             "The operator checks the two proposals, draws the mutants for the second and "
             "third page and seals the session.",
-            "babregen gate seal {dir}",
+            GATE_COMMANDS["seal"],
         ),
         "commit-seal": Step(
             "git",

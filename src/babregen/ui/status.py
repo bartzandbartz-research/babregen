@@ -35,7 +35,9 @@ from babregen.ui.project import below_project, packages, plain, read_toml, unit_
 __all__ = [
     "CODING_NEXT",
     "COLUMNS",
+    "GATE_COMMANDS",
     "GATE_NEXT",
+    "OPERATOR_STEPS",
     "Cell",
     "PilotStatus",
     "ReviewDir",
@@ -44,6 +46,7 @@ __all__ = [
     "pilot_status",
     "review_dirs",
     "review_id",
+    "waits_for_operator",
 ]
 
 COLUMNS = ("record", "check", "deletion", "mutation", "gate", "run", "coding")
@@ -68,6 +71,22 @@ GATE_NEXT = {
 _AGENT_STEPS = ("write-first", "write-second")
 """The next steps of a gate that wait for an agent of the operator: nothing refuses them, so
 their reason is a wait and not a block."""
+
+GATE_COMMANDS = {
+    "assign": "babregen gate assign {dir}",
+    "seal": "babregen gate seal {dir}",
+}
+"""The command line of each next step of a gate that the operator runs in a terminal, with
+``{dir}`` for the gate directory below the project root."""
+
+OPERATOR_STEPS = (*_AGENT_STEPS, *GATE_COMMANDS)
+"""The next steps of a gate that nobody can take in the interface."""
+
+_AGENT_HINT = (
+    "An operator takes this step in a terminal, not in this interface. The page of the gate "
+    "shows the prompt for the agent and the command that follows."
+)
+_COMMAND_HINT = "An operator runs this in a terminal, in the project root:"
 
 CODING_NEXT = {
     "page": "build the next page",
@@ -113,6 +132,9 @@ class UnitRow:
         review (str): The address of the gate directory that the next step is in; ``""`` if
             it is in none.
         label (str): What the reason is: ``blocked`` or ``waiting for``.
+        hint (str): Where the next step is taken if it is not taken in the interface, in
+            plain words; ``""`` if the links of the row are the way.
+        command (str): The command line that `hint` is about; ``""`` if it names none.
     """
 
     module: str
@@ -124,6 +146,8 @@ class UnitRow:
     go: tuple[str, ...] = ()
     review: str = ""
     label: str = "blocked"
+    hint: str = ""
+    command: str = ""
 
     @property
     def has_record(self) -> bool:
@@ -290,6 +314,15 @@ def review_dirs(spec: RegenSpec, found: Results | None = None) -> tuple[ReviewDi
     return tuple(out)
 
 
+def waits_for_operator(reviews: tuple[ReviewDir, ...]) -> bool:
+    """Whether a gate waits for a step that the operator takes in a terminal: the state then
+    changes without a request to the interface."""
+    return any(
+        r.kind == "gate" and r.raw is not None and r.raw.next_step in OPERATOR_STEPS
+        for r in reviews
+    )
+
+
 def _about(names: tuple[str, ...], spec: RegenSpec, module: str) -> bool:
     return module in names or unit_stem(spec, module) in names
 
@@ -300,8 +333,9 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
     if unit is None:
         record = Cell("none", "result", "new-unit")
         return UnitRow(
-            module, "", (record, *(waits,) * 6), f"write the unit record of {module}"
-        )
+            module, "", (record, *(waits,) * 6), f"write the unit record of {module}",
+            go=("new-unit",),
+        )  # fmt: skip
     rel = unit.source.resolve().relative_to(spec.root.resolve()).as_posix()
     try:
         findings = check_unit(spec, unit)
@@ -309,7 +343,9 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         # a record or a run file that the check cannot read: say so, and go on with the rest
         cells = (Cell("ok"), Cell("cannot run", "failed", "check"), *(waits,) * 5)
         why = f"check could not run for {module}: {type(exc).__name__}: {exc}"
-        return UnitRow(module, rel, cells, "fix the file the check cannot read", why)
+        return UnitRow(
+            module, rel, cells, "fix the file the check cannot read", why, go=("check",)
+        )
     errors = [f for f in findings if f.level == "error"]
     if errors:
         first = errors[0]
@@ -425,9 +461,12 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         )
     if mine and mine[-1].stage != "complete":
         last = mine[-1]
+        step = last.raw.next_step if last.raw is not None else ""
+        command = GATE_COMMANDS.get(step, "").replace("{dir}", last.path)
+        hint = _AGENT_HINT if step in _AGENT_STEPS else _COMMAND_HINT if command else ""
         return UnitRow(
             module, rel, cells, f"gate: {last.next}", last.blocked,
-            review=last.id, label=last.label,
+            review=last.id, label=last.label, hint=hint, command=command,
         )  # fmt: skip
     if not runs:
         return row(f"judge a candidate or regenerate {stem}", "", "score", "local")
@@ -438,7 +477,10 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
     if ran.text == "rejected" and not coded:
         return row("code the failure of the rejected run", "", "coding-start")
     if coded and coded[-1].stage != "complete":
-        return row(f"coding: {coded[-1].next}", coded[-1].blocked)
+        return UnitRow(
+            module, rel, cells, f"coding: {coded[-1].next}", coded[-1].blocked,
+            review=coded[-1].id,
+        )  # fmt: skip
     return UnitRow(module, rel, cells)
 
 
