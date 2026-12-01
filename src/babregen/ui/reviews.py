@@ -119,13 +119,15 @@ WHO: dict[str, dict[str, Step]] = {
         "commit-seal": Step(
             "git",
             "Commit seal.toml (with the files of the start that are not committed yet). The "
-            "blind page can be built only after this commit, and only if it is on the "
-            "upstream.",
+            "blind page can be built only after this commit. A push is needed only if the "
+            "branch has an upstream; without one the blind page records pushed = false.",
         ),
         "push-seal": Step(
             "git",
-            "Push the commit of seal.toml: the blind page records whether it is on the "
-            "upstream.",
+            "Push the commit of seal.toml: the branch has an upstream, so the blind page "
+            "is built only once the commit is on it. If you cannot push to that upstream, "
+            "continue on a new branch without one, with the second button; the blind "
+            "page then records pushed = false.",
         ),
         "page": Step("person", "Build the next page."),
         "intake": Step(

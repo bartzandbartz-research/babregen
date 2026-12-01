@@ -751,6 +751,14 @@ differs, with the reason. Where it says nothing, the build follows the text abov
   every 10 seconds while it waits. A coding in progress is linked from the row of its unit,
   as a gate is. Decision 3 of section 12 is unchanged: the interface still has no button for
   these steps. `tests/test_ui_workflow.py` walks the workflow and looks at these lines.
+- A seal that cannot be pushed (0.4.0). The gate asks for a push of `seal.toml` only
+  if the branch has an upstream. In a clone of somebody else's repository that push is
+  refused for good. The push step therefore has a second button, "Continue without a push":
+  it creates a branch without an upstream at the commit of the seal and switches to it. It
+  pushes nothing and leaves the old branch and its upstream as they are, and the blind page
+  records `pushed = false`. This adds one git action to those of section 6, which were
+  commit and push. The texts of the commit step and of a branch without an upstream no
+  longer read as if a push were always needed.
 
 ### Configuration (section 5)
 

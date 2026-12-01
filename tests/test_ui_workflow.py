@@ -291,6 +291,42 @@ def test_the_overview_reloads_itself_while_a_gate_waits_for_the_operator(flow, w
     assert re.search(r'<body data-refresh="[1-9]', overview(web))
 
 
+def test_a_seal_that_cannot_be_pushed_does_not_end_the_gate(flow, web):
+    """A push is asked for only while the branch has an upstream. Who cannot push there is
+    offered a new branch without an upstream, and there the next step is the blind page.
+    """
+    flow.upstream()
+    address = start_gate(web, flow)
+    flow.write_first()
+    operator_runs(flow, web.get(address).body, "assign")
+    flow.write_second()
+    operator_runs(flow, web.get(address).body, "seal")
+    page = web.get(address).body
+    assert "A push is needed only if the branch has an upstream" in page
+    done = wait_job(web, press(web, address, "commit", page))
+    need(done.exit_class == "ok", done.summary)
+    page = web.get(address).body
+    assert "<h2>Next: push the commit of seal.toml" in page
+    assert "continue on a new branch without one" in page
+    assert "Continue without a push" in page and "main-unpushed" in page
+    before = git(flow.outer, "rev-parse", "HEAD")
+    done = wait_job(web, press(web, address, "branch", page))
+    assert done.exit_class == "ok", done.summary
+    assert git(flow.outer, "symbolic-ref", "--short", "HEAD").strip() == "main-unpushed"
+    assert git(flow.outer, "rev-parse", "HEAD") == before
+    assert git(flow.outer, "rev-parse", "main") == before  # the old branch is unchanged
+    assert web.get(f"/jobs/{done.id}").status == 200
+    page = web.get(address).body
+    assert "Continue without a push" not in page
+    assert "push the commit of seal.toml" not in page
+    assert "Build the blind page" in page
+    done = wait_job(web, press(web, address, "page", page))
+    assert done.exit_class == "ok", done.summary
+    assert "pushed = false" in (flow.dir / "gate-blind.html").read_text(
+        encoding="utf-8"
+    )
+
+
 def test_the_page_of_a_waiting_gate_holds_everything_the_operator_needs(flow, web):
     """The page behind "open the gate" has the rest: the prompt for the
     agent, the file it writes and the command that follows, each with the directory."""

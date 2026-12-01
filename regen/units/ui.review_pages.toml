@@ -106,14 +106,15 @@ decisions = ["browser-interface"]
 
 [[intent]]
 id = "UIREV-4"
-scope = "post_commit, post_push, commit_files"
+scope = "post_commit, post_push, post_branch, commit_files"
 invariant = """
 The commits of the evidence chain use the commit button with a fixed list of files and a fixed message per
 step: the seal with the files of the start, each rating with its page, the last rating with its page,
 verdicts.toml, the sealed files and the removal of .gitignore, the own answers with the manifest, the
 briefs and the first page, the final answers with the final page and the proposals. At most one file of
 an evidence chain is in a commit. Files below sealed/ are committed by their fixed names and are never
-listed. After the seal the push button, because the blind page records whether the seal is on the upstream."""
+listed. After the seal the push button, because the blind page records whether the seal is on the upstream,
+and beside it the button for a new branch without an upstream, for whoever cannot push there."""
 reason = """
 The checks reject two files of a chain in one commit, and a sealed file must not appear on a page."""
 evaluations = [

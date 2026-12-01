@@ -20,7 +20,14 @@ from babregen.ui import commit, html
 from babregen.ui.jobs import Outcome
 from babregen.ui.web import Request, Response, start
 
-__all__ = ["commit_block", "commit_job", "push_block", "push_job"]
+__all__ = [
+    "branch_block",
+    "branch_job",
+    "commit_block",
+    "commit_job",
+    "push_block",
+    "push_job",
+]
 
 COMMIT_NOTE = (
     "Other staged changes stay staged. The commit is verified afterwards; nothing is pushed "
@@ -110,4 +117,45 @@ def push_job(request: Request, title: str, inputs: dict) -> Response:
     head = request.one("head")
     return start(
         request, "push", title, inputs, lambda: commit.run_push(root, head), True
+    )
+
+
+BRANCH_NOTE = (
+    "Nothing is pushed and nothing is deleted. The push is what shows that the seal was "
+    "there before the rating; without it the blind page records pushed = false."
+)
+
+
+def branch_block(request: Request, action: str) -> str:
+    """The way on for who cannot push: the new branch without an upstream, and its button.
+    Empty if the branch has no upstream or git is in a state that allows no switch."""
+    try:
+        plan = commit.plan_branch(request.app.project.root)
+    except ConfigurationError:
+        return ""
+    fields = html.Html(
+        f'<input type="hidden" name="head" value="{html.esc(plan.head)}">'
+        f'<input type="hidden" name="name" value="{html.esc(plan.name)}">'
+    )
+    return (
+        f"<h2>If you cannot push to {html.esc(plan.upstream)}</h2>"
+        f"<p>The work can go on from a new branch without an upstream, "
+        f"<code>{html.esc(plan.name)}</code>, which starts at this commit. The branch "
+        f"{html.esc(plan.branch)} stays as it is.</p>"
+        + html.form(action, request.token, fields, "Continue without a push")
+        + f'<p class="note">{BRANCH_NOTE}</p>'
+    )
+
+
+def branch_job(request: Request, title: str, inputs: dict) -> Response:
+    """Switch to the new branch as a job of its own: head and name are checked first."""
+    root = request.app.project.root
+    head, name = request.one("head"), request.one("name")
+    return start(
+        request,
+        "branch",
+        title,
+        inputs,
+        lambda: commit.run_branch(root, head, name),
+        True,
     )

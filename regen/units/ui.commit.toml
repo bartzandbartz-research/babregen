@@ -9,6 +9,7 @@ afterwards. A push sends the branch to its own upstream, never forced."""
 pace = "slow"
 public = [
     "CHAINS",
+    "BranchPlan",
     "COMMIT_TIMEOUT",
     "PUSH_TIMEOUT",
     "Plan",
@@ -16,8 +17,10 @@ public = [
     "chain_conflict",
     "message_for",
     "plan_commit",
+    "plan_branch",
     "plan_files",
     "plan_push",
+    "run_branch",
     "run_commit",
     "run_files",
     "run_plan",
@@ -183,3 +186,21 @@ note = ""
 ref = "tests/test_regen_eval_ui_review.py"
 kind = "test"
 note = ""
+
+[[intent]]
+id = "UICMT-7"
+scope = "plan_branch, run_branch"
+invariant = """
+Whoever cannot push to the upstream of the branch can go on from a new branch without an upstream.
+It is made at the head that the page showed, under the name that the page showed, and it tracks
+nothing. Nothing is pushed, and the branch that was current, its upstream and every commit stay as
+they are. A name that is taken is not reused. A branch without an upstream is offered no such
+branch."""
+reason = """
+The gate asks for a push of the seal only if the branch has an upstream. In a clone of somebody
+else's repository that push is refused for good, and the person would have no way on."""
+evaluations = [
+    "test_a_branch_without_an_upstream_is_made_at_the_head_and_nothing_is_pushed",
+    "test_a_new_branch_needs_the_head_and_the_name_that_the_page_showed",
+]
+decisions = ["browser-interface"]

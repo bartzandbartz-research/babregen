@@ -174,7 +174,11 @@ started it, and another version can only check it.
 
 After the commit of `seal.toml` comes the push, because the blind page records whether the
 seal is on the upstream. A branch without an upstream has no push step, and the blind page
-then records that the seal was not pushed.
+then records that the seal was not pushed. Whoever cannot push to the upstream of the branch,
+for example in a clone of somebody else's repository, continues on a new branch without an
+upstream. The page of the gate offers it at the push step with the button "Continue without
+a push": it creates the branch at the commit of the seal, switches to it, pushes nothing,
+and leaves the old branch as it is. The blind page then records that the seal was not pushed.
 
 ### Answer, download, take in
 

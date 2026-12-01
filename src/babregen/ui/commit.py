@@ -37,13 +37,16 @@ __all__ = [
     "CHAINS",
     "COMMIT_TIMEOUT",
     "PUSH_TIMEOUT",
+    "BranchPlan",
     "Plan",
     "PushPlan",
     "chain_conflict",
     "message_for",
+    "plan_branch",
     "plan_commit",
     "plan_files",
     "plan_push",
+    "run_branch",
     "run_commit",
     "run_files",
     "run_plan",
@@ -116,6 +119,23 @@ class PushPlan:
     head: str
     commits: tuple[str, ...]
     count: int
+
+
+@dataclass(frozen=True)
+class BranchPlan:
+    """What the button for a branch without an upstream would do.
+
+    Attributes:
+        branch (str): The current branch, which stays as it is.
+        upstream (str): Its upstream, such as ``origin/main``.
+        name (str): The new branch, which does not exist yet.
+        head (str): The full commit at which the new branch starts.
+    """
+
+    branch: str
+    upstream: str
+    name: str
+    head: str
 
 
 _BATCH = " -o BatchMode=yes"
@@ -447,8 +467,9 @@ def plan_push(root: Path) -> PushPlan:
     upstream = _upstream(root)
     if upstream is None:
         raise ConfigurationError(
-            f"The branch {branch} has no upstream, so there is nothing to push to. "
-            f"Set one in a terminal (git push -u <remote> {branch}), then reload this page."
+            f"The branch {branch} has no upstream, so there is nothing to push to, and "
+            f"no step of this interface needs a push. To publish the branch, set an "
+            f"upstream in a terminal (git push -u <remote> {branch}), then reload this page."
         )
     remote = _text(root, "config", "--get", f"branch.{branch}.remote") or ""
     ref = _text(root, "config", "--get", f"branch.{branch}.merge") or ""
@@ -501,5 +522,72 @@ def run_push(root: Path, offered_head: str) -> Outcome:
         "ok",
         f"pushed {plan.count} commits to {plan.upstream}",
         message="Pushed: " + "; ".join(plan.commits),
+        next=({"text": "Back to the overview", "href": "/overview"},),
+    )
+
+
+def plan_branch(root: Path) -> BranchPlan:
+    """The new branch without an upstream on which the work can go on without a push.
+
+    The name is that of the current branch with ``-unpushed`` added, and a number if that
+    name is taken.
+
+    Raises:
+        ConfigurationError: If the head is detached, a merge or rebase is in progress, or
+            the branch has no upstream, so that no push is asked for.
+    """
+    branch = _branch(root)
+    upstream = _upstream(root)
+    if upstream is None:
+        raise ConfigurationError(
+            f"The branch {branch} has no upstream, so no push is asked for."
+        )
+    head = _text(root, "rev-parse", "HEAD") or ""
+    name, n = f"{branch}-unpushed", 1
+    while (
+        _git(root, "show-ref", "--verify", "--quiet", f"refs/heads/{name}").returncode
+        == 0
+    ):
+        n += 1
+        name = f"{branch}-unpushed-{n}"
+    return BranchPlan(branch, upstream, name, head)
+
+
+def run_branch(root: Path, offered_head: str, offered_name: str) -> Outcome:
+    """Create the branch of `plan_branch` at the head and switch to it; it tracks nothing.
+
+    The branch that was current, its upstream and every commit stay as they are, and
+    nothing is pushed.
+
+    Raises:
+        ConfigurationError: With the reason, if the head or the name is not what the page
+            showed, git refuses, or the new branch is not the current one, moved the head
+            or has an upstream afterwards.
+    """
+    plan = plan_branch(root)
+    if plan.head != offered_head or plan.name != offered_name:
+        raise ConfigurationError(
+            "The head or the branches changed since the page was shown; reload the page."
+        )
+    done = _git(root, "switch", "--no-track", "-c", plan.name)
+    if done.returncode != 0:
+        raise ConfigurationError(f"git switch was refused or failed: {_shown(done)}.")
+    if (
+        _branch(root) != plan.name
+        or (_text(root, "rev-parse", "HEAD") or "") != plan.head
+        or _upstream(root) is not None
+    ):
+        raise ConfigurationError(
+            f"The branch {plan.name} is not the current branch at {plan.head[:12]} "
+            "without an upstream after the switch; look at it in a terminal."
+        )
+    return Outcome(
+        "ok",
+        f"now on the branch {plan.name}, which has no upstream",
+        message=(
+            f"Created {plan.name} at {plan.head[:12]} and switched to it. Nothing was "
+            f"pushed, and {plan.branch} with its upstream {plan.upstream} is unchanged. "
+            f"To go back: git switch {plan.branch}."
+        ),
         next=({"text": "Back to the overview", "href": "/overview"},),
     )

@@ -368,6 +368,7 @@ def _buttons(
         out.append(_commit_section(request, info))
     elif action == "push-seal":
         out.append(sections.push_block(request, f"/review/{info.id}/push"))
+        out.append(sections.branch_block(request, f"/review/{info.id}/branch"))
     if info.kind == "coding" and action in _BUTTONS and st.committed:
         out.append("<h2>Agent</h2>" + _agent_section(request, info))
     return "".join(out)
@@ -639,6 +640,16 @@ def post_push(request: Request) -> Response:
     return sections.push_job(request, f"Push for {got[1].path}", {"dir": got[1].path})
 
 
+def post_branch(request: Request) -> Response:
+    """``POST /review/<id>/branch``: go on from a new branch without an upstream."""
+    got = _guarded(request, "push-seal")
+    if isinstance(got, Response):
+        return got
+    return sections.branch_job(
+        request, f"Branch without an upstream for {got[1].path}", {"dir": got[1].path}
+    )
+
+
 def post_agent(request: Request) -> Response:
     """``POST /review/<id>/agent``: run an approved agent command as a long job."""
     got = _guarded(request)  # the reasons that fit an agent are given by agent_allowed
@@ -704,6 +715,7 @@ ROUTES: tuple[Route, ...] = tuple(
         ("POST", rf"/review/{_ID}/intake", post_intake),
         ("POST", rf"/review/{_ID}/commit", post_commit),
         ("POST", rf"/review/{_ID}/push", post_push),
+        ("POST", rf"/review/{_ID}/branch", post_branch),
         ("POST", rf"/review/{_ID}/agent", post_agent),
     )
 )

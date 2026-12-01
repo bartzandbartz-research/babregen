@@ -316,6 +316,47 @@ def test_a_branch_without_an_upstream_gets_the_reason_and_no_push(clone):
     commit.run_commit(clone, j, plan.digest)
 
 
+def test_a_branch_without_an_upstream_is_made_at_the_head_and_nothing_is_pushed(clone):
+    write(clone, "regen/ui.toml")
+    git(clone, "add", ".")
+    git(clone, "commit", "-q", "-m", "a commit that the upstream lacks")
+    remote = git(clone, "ls-remote", "origin", "refs/heads/main")
+    plan = commit.plan_branch(clone)
+    assert (plan.branch, plan.upstream, plan.name) == (
+        "main",
+        "origin/main",
+        "main-unpushed",
+    )
+    done = commit.run_branch(clone, plan.head, plan.name)
+    assert "main-unpushed" in done.summary and "no upstream" in done.summary
+    assert git(clone, "symbolic-ref", "--short", "HEAD").strip() == "main-unpushed"
+    assert (
+        git(clone, "rev-parse", "HEAD") == plan.head == git(clone, "rev-parse", "main")
+    )
+    assert (
+        git(clone, "ls-remote", "origin", "refs/heads/main") == remote
+    )  # nothing sent
+    assert git(clone, "rev-parse", "--abbrev-ref", "main@{u}").strip() == "origin/main"
+    with pytest.raises(
+        ConfigurationError, match="no upstream, so no push is asked for"
+    ):
+        commit.plan_branch(clone)  # the new branch tracks nothing
+    git(clone, "switch", "-q", "main")
+    assert (
+        commit.plan_branch(clone).name == "main-unpushed-2"
+    )  # a taken name is not reused
+
+
+def test_a_new_branch_needs_the_head_and_the_name_that_the_page_showed(clone):
+    plan = commit.plan_branch(clone)
+    with pytest.raises(ConfigurationError, match="changed since the page was shown"):
+        commit.run_branch(clone, plan.head, "another-name")
+    git(clone, "commit", "-q", "--allow-empty", "-m", "two")
+    with pytest.raises(ConfigurationError, match="changed since the page was shown"):
+        commit.run_branch(clone, plan.head, plan.name)
+    assert git(clone, "symbolic-ref", "--short", "HEAD").strip() == "main"
+
+
 def test_an_upstream_that_is_ahead_refuses_the_push_and_nothing_is_forced(
     clone, tmp_path
 ):
