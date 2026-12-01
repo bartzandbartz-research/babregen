@@ -1,4 +1,12 @@
 
+## [0.5.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.4.0...v0.5.0) (2026-12-01)
+
+
+### Features
+
+* **review:** gate report and coding report print what the answers ask for ([25b4d3d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/25b4d3d8796479b9829203974909c361ffdd19ca))
+
+
 ## [0.4.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.3.2...v0.4.0) (2026-12-01)
 
 
