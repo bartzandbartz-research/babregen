@@ -1,4 +1,12 @@
 
+## [0.4.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.3.2...v0.4.0) (2026-12-01)
+
+
+### Features
+
+* **ui:** a gate can go on without a push when the upstream refuses it ([8845525](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8845525d06a2c6544ad5d5a2dc7387298a3c2efa))
+
+
 ## [0.3.2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.3.1...v0.3.2) (2026-12-01)
 
 
