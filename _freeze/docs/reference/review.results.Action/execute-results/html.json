@@ -1,0 +1,12 @@
+{
+  "hash": "883f6067d65e3b32d8f2f1fc3d3ca75d",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.results.Action\n---\n\n\n\n```python\nreview.results.Action(place, says, action)\n```\n\nWhat follows from one answer of a human step.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type         | Description                                     |\n|--------|--------------|-------------------------------------------------|\n| place  | [str](`str`) | Where a change is due, a word of `PLACES`.      |\n| says   | [str](`str`) | What the answer states about the specification. |\n| action | [str](`str`) | The change that the maintainer can make.        |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#c22cf4de .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.results import VERDICT_ACTIONS\n\nprint(VERDICT_ACTIONS[\"gap\"].place, \"-\", VERDICT_ACTIONS[\"gap\"].action)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nspecification - add a durable evaluation for the promise, then run `babregen mutate` again\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.results.Action_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
