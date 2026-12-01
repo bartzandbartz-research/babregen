@@ -1,4 +1,12 @@
 
+## [0.3.2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.3.1...v0.3.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ui:** every next step on the overview can be taken from its row ([9c1d2e2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9c1d2e2fe77fe44bd989acd146d1335adb746845))
+
+
 ## [0.3.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.3.0...v0.3.1) (2026-11-30)
 
 
