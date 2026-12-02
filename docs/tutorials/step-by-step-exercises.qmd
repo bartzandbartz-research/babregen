@@ -927,8 +927,9 @@ the check say about the archived run, and why?
 ## A model as the author
 
 The answers depend on your model. For comparison, the archived runs of the example,
-made with babregen 0.0.1 and `qwen/qwen3-coder-30b` on 2026-11-28, were accepted on the
-second attempt for both units. In both, the first attempt failed
+made with babregen 0.5.0 and `qwen/qwen3-coder-30b` on 2026-12-02, ended in two ways.
+The candidate of `fibonacci` was accepted on the third attempt, and the run of `primes`
+was rejected after three attempts. In both, the second attempt failed
 `test_a_bool_index_raises_type_error`, the evaluation behind the intent item about
 `bool`. You removed that archive in the setup. It is in `regen/runs/` of the tag.
 
@@ -942,12 +943,13 @@ its day only. `uv run babregen explain PROV08` says what to do.
 #| echo: false
 for unit in ("fibonacci", "primes"):
     r = run_record(unit)
-    assert r["babregen_version"] == "0.0.1" and r["started"].startswith("2026-11-28")
+    assert r["babregen_version"] == "0.5.0" and r["started"].startswith("2026-12-02")
     assert r["generator"]["model"] == "qwen/qwen3-coder-30b"
-    assert r["accepted"] is True and r["final"]["attempt"] == 2
-    assert r["attempt"][0]["evaluations_failed"] == 1
-    first = (run_dir(unit) / "evaluations-1.txt").read_text()
-    assert f"FAILED tests/test_regen_eval_{unit}.py::test_a_bool_index_raises_type_error" in first
+    assert len(r["attempt"]) == 3 and r["attempt"][1]["evaluations_failed"] == 1
+    second = (run_dir(unit) / "evaluations-2.txt").read_text()
+    assert f"FAILED tests/test_regen_eval_{unit}.py::test_a_bool_index_raises_type_error" in second
+assert run_record("fibonacci")["accepted"] is True and run_record("fibonacci")["final"]["attempt"] == 3
+assert run_record("primes")["accepted"] is False
 options = sb.run("babregen", "local", "--help")[1]
 local = PAGE.split("::: {#exr-local}")[1].split("\n:::\n")[0]
 for option in sorted(set(re.findall(r"--[a-z0-9-]+", local)) - {"--help"}):

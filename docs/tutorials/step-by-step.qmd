@@ -102,6 +102,10 @@ Keep one terminal session for the whole procedure. The listings share shell vari
 `MODEL` and `RUN` for the archive, and `A`, `G`, `C` and `GEN` for the study. A new
 terminal needs them set again.
 
+A reader who starts from zero follows [The full workflow, from zero](full-workflow.qmd)
+instead. That page installs the tools and the models, and it fills every agent role of
+the study with a script or a second local model.
+
 The only thing that runs from this file is the render of step 9, at the root of the
 babregen repository with its own `.venv`. It reads the finished archive and repeats no
 model run.
@@ -1129,26 +1133,48 @@ for s in run["session"]:
 ```{python}
 #| echo: false
 # The prose below describes these runs. Stop the render if the archive says otherwise.
-for unit in ("fibonacci", "primes"):
-    r = run_record(unit)
-    assert r["accepted"] is True and r["final"]["attempt"] == 2 and len(r["attempt"]) == 2
-    assert r["attempt"][0]["evaluations_failed"] == 1
-    first = (run_dir(unit) / "evaluations-1.txt").read_text()
-    assert "FAILED" in first and "test_a_bool_index_raises_type_error" in first
-assert run_record("primes")["final"]["unit_tests_errors"] == 1
-report = (run_dir("fibonacci") / "report.md").read_text()
+fib, pri = run_record("fibonacci"), run_record("primes")
+fib_dir, pri_dir = run_dir("fibonacci"), run_dir("primes")
+BOOL = "test_a_bool_index_raises_type_error"
+# fibonacci: no module, then the bool evaluation fails, then accepted.
+assert fib["accepted"] is True and fib["final"]["attempt"] == 3 and len(fib["attempt"]) == 3
+assert fib["attempt"][0]["wrote_module"] is False and fib["attempt"][0]["candidate_class"] == "no_module"
+assert fib["attempt"][1]["evaluations_failed"] == 1 and fib["attempt"][2]["evaluations_failed"] == 0
+second = (fib_dir / "evaluations-2.txt").read_text()
+assert second.count("FAILED") == 1 and BOOL in second
+assert "isinstance(n, bool)" not in (fib_dir / "fibonacci-2.py").read_text()
+assert "isinstance(n, bool)" in (fib_dir / "fibonacci-3.py").read_text()
+# primes: two failures, then the bool evaluation alone, then the same module again.
+assert pri["accepted"] is False and pri["final"]["attempt"] == 2 and len(pri["attempt"]) == 3
+assert [a.get("evaluations_failed") for a in pri["attempt"]] == [2, 1, None]
+assert pri["attempt"][2]["candidate_class"] == "unchanged"
+first = (pri_dir / "evaluations-1.txt").read_text()
+assert BOOL in first and "test_later_primes_have_their_known_values" in first
+assert "assert 8287 == 7919" in first
+assert "candidate = 797" in (pri_dir / "primes-1.py").read_text()
+assert "candidate = 541" in (pri_dir / "primes-2.py").read_text()
+second = (pri_dir / "evaluations-2.txt").read_text()
+assert second.count("FAILED") == 1 and BOOL in second
+assert "isinstance(n, bool)" not in (pri_dir / "primes-2.py").read_text()
+assert pri["final"]["unit_tests_errors"] == 1 and pri["final"]["dependents_failed"] == 0
+assert "_is_prime" in (pri_dir / "unit_tests.txt").read_text()
+# The gap reports.
+report = (fib_dir / "report.md").read_text()
 items = re.split(r"^(?=\d+\. \*\*)", report, flags=re.MULTILINE)[1:]
 assert len(items) == 10 and report.splitlines()[8].startswith("3. ")
-assert [n for n, item in enumerate(items, 1) if "FIB-3" in item] == [3, 4, 6]
-assert "isinstance(n, bool)" not in (run_dir("fibonacci") / "fibonacci-1.py").read_text()
-assert "isinstance(n, bool)" in (run_dir("fibonacci") / "fibonacci-2.py").read_text()
+assert [n for n, item in enumerate(items, 1) if "FIB-3" in item] == [3]
+assert "no ambiguity" in items[2]
+report = (pri_dir / "report.md").read_text()
+assert report.splitlines()[16].startswith("5. ") and "PRI-3" in report.splitlines()[16]
+assert "including bools" in report.splitlines()[18]
 ```
 
-The candidate was accepted on the second attempt. The first attempt failed one
-evaluation:
+The candidate was accepted on the third attempt. The first reply of the model held no
+complete module, so the first attempt ended without a candidate (`no_module`). The
+second attempt failed one evaluation:
 
 ```{python}
-show_file(run_dir("fibonacci") / "evaluations-1.txt", -6)
+show_file(run_dir("fibonacci") / "evaluations-2.txt", -6)
 ```
 
 It is the `bool` evaluation. The model wrote `if not isinstance(n, int)`, exactly the
@@ -1156,15 +1182,13 @@ mistake that intent item `FIB-3` describes, although the item was in the bundle.
 driver handed the failure back, and the repair added the missing condition:
 
 ```{python}
-first = (run_dir("fibonacci") / "fibonacci-1.py").read_text().splitlines()
 second = (run_dir("fibonacci") / "fibonacci-2.py").read_text().splitlines()
-diff = difflib.unified_diff(first, second, "fibonacci-1.py", "fibonacci-2.py", n=1, lineterm="")
+third = (run_dir("fibonacci") / "fibonacci-3.py").read_text().splitlines()
+diff = difflib.unified_diff(second, third, "fibonacci-2.py", "fibonacci-3.py", n=1, lineterm="")
 print("\n".join(diff))
 ```
 
-The run of `primes` went the same way: the same evaluation failed on the first attempt,
-and the second attempt was accepted. Its unit tests end in an error, as for the sieve
-above, because the model wrote no helper `_is_prime`.
+The run of `primes` was rejected:
 
 ```{python}
 run = run_record("primes")
@@ -1179,26 +1203,56 @@ print(f"unit tests: {final['unit_tests_passed']} passed, {final['unit_tests_erro
 print(f"dependents: {final['dependents_passed']} passed, {final['dependents_failed']} failed")
 ```
 
-Two observations follow from these two runs, and no more than that: they are one run
+Its first candidate failed two evaluations:
+
+```{python}
+show_file(run_dir("primes") / "evaluations-1.txt", -6)
+```
+
+The second failure is the `bool` evaluation again. The first is a wrong result. The
+candidate holds a table of small primes and continues the search behind it from 797,
+which it takes for the 100th prime. The 100th prime is 541, so `nth_prime(1000)` came
+out as 8287. The repair corrected this number and left the check of the type as it was,
+so the second candidate failed the `bool` evaluation alone. The third reply repeated the
+module of the second attempt byte for byte. The driver does not evaluate the same module
+twice (`unchanged`), and the three attempts were used up. The unit tests of the final
+candidate end in an error, as for the sieve above, because the model wrote no helper
+`_is_prime`. They play no part in the verdict.
+
+Three observations follow from these two runs, and no more than that: they are one run
 for each unit with one model and one seed.
 
-First, writing the requirement down was not enough. The intent item was in the bundle,
-and the model missed it twice. What made the difference was the evaluation behind the
-item. In @sec-measures the same evaluation was the only one that killed mutant `M004`.
+First, writing the requirement down was not enough. The intent item was in the bundle
+of both units, and every candidate but the last one of `fibonacci` missed it. What made
+the difference was the evaluation behind the item. Without it the second candidate of
+each unit would have been accepted with the mistake. In @sec-measures the same
+evaluation was the only one that killed mutant `M004`.
 
-Second, after its work the model is asked for a gap report: a list of the places where
+Second, a rejected run is a result. Clause (3) of the protocol says that a completed
+run is not repeated, whatever its verdict, so the archive keeps the run of `primes` as
+it ended. Why the model failed there three times is a question for a person. The coding
+of a rejected run in @sec-study-coding is the step for it.
+
+Third, after its work the model is asked for a gap report: a list of the places where
 the bundle was ambiguous, silent or contradictory. This is the report for `fibonacci`,
 shortened to its first items:
 
 ```{python}
-show_file(run_dir("fibonacci") / "report.md", 1, 16)
+show_file(run_dir("fibonacci") / "report.md", 1, 11)
 ```
 
-The report has ten items, and most of them restate the bundle. Items 3, 4 and 6 name
-`FIB-3`, the intent item where the first attempt went wrong. Item 4 is the useful one:
-the docstring of the public contract does not say in its `Args` section that a `bool` is
-refused. A gap report is raw material that a person has to read, and where it points at
-a real ambiguity, the fix belongs in the record, not in the code.
+The report has ten items, and most of them restate the bundle. Item 3 names `FIB-3`,
+the intent item where the second attempt went wrong, and finds no ambiguity in it. The
+report of `primes` shows why such a text is not taken at its word:
+
+```{python}
+show_file(run_dir("primes") / "report.md", 17, 19)
+```
+
+The module does not reject a `bool`. The evaluation failed for exactly this reason in
+both candidates. A gap report is the model's own account and raw material that a person
+has to read. The verdict comes from the evaluations, and where a report points at a
+real ambiguity, the fix belongs in the record, not in the code.
 
 The runs were made in `mathregen/` of a clean clone of babregen-examples. The commit in
 `[base]` of each `run.toml` is a commit of that repository, so everyone who clones it can
@@ -1232,7 +1286,7 @@ for key in ("bundle_sha256", "module_sha256"):
 assert again["base"]["commit"] == run["base"]["commit"]
 ```
 
-The accepted candidates were not put into `src/`. The protocol says so in clause (4): an
+The accepted candidate of `fibonacci` was not put into `src/`. The protocol says so in clause (4): an
 accepted candidate is a result to review, not a merge.
 
 `babregen check` reads the archive too. Each run records the SHA-256 of the bundle it
@@ -1284,13 +1338,98 @@ git commit -m "chore: pin babregen 0.5.0 in the lock files of the examples"
 This commit is the base of the runs. It comes before them, because the driver records
 the last commit and refuses a working tree with a change in a tracked file.
 
-Step 2 prepares the model. The record names the model, the SHA-256 of the manifest of
-its folder and the context length. Compute the hash on the machine of the runs
-(@sec-study-setup has the command) and compare it with the value under `assumes` of the
-record. Load the model in LM Studio with a context length of 32768 and start the local
-server. The model must be in the list of the server:
+Step 2 prepares the model. The record `regen-protocol` fixes three things about it, and
+this step makes sure that the machine of the runs agrees with all three (@tbl-model).
+Nothing is run with the model yet.
+
+| what the record fixes | value | where the record says it | option of `babregen local` |
+|:--|:--|:--|:--|
+| the model, by its identifier in LM Studio | `qwen/qwen3-coder-30b` | clause (1) | `--model` |
+| the files of the model, by the SHA-256 of their manifest | `6b189caf...a65d7683` | `assumes` | `--model-sha256` |
+| the context length the server loads it with | 32768 | clause (1) | `--context-length` |
+
+: What step 2 compares. {#tbl-model}
+
+Step 2a finds the folder of the model. LM Studio keeps a downloaded model below
+`~/.lmstudio/models/`, in a folder with the name of its publisher. The folder of this
+model holds the weights in four files `model-0000<n>-of-00004.safetensors` and the files
+of the tokenizer:
 
 ```bash
+MODEL_DIR=~/.lmstudio/models/lmstudio-community/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+ls $MODEL_DIR
+```
+
+If the folder is missing, download the model in LM Studio first (the MLX build with 4
+bits of Qwen3-Coder-30B-A3B-Instruct).
+
+Step 2b computes the hash. The model is a folder and not one file, so its hash is the
+hash of a manifest: a list with one line per file, the SHA-256 of the file and its name,
+sorted by name, without hidden files and without `README.md`. The first command writes
+the manifest, the second prints its SHA-256. It reads about 17 GB and takes about a
+minute:
+
+```bash
+(cd $MODEL_DIR && find . -maxdepth 1 -type f ! -name '.*' ! -name README.md \
+    | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256) > /tmp/model-manifest.txt
+shasum -a 256 /tmp/model-manifest.txt
+```
+
+Step 2c compares the result with the record. The 64 digits that `shasum` printed must
+be the 64 digits under `assumes`:
+
+```bash
+grep -o "SHA-256 [0-9a-f]*" ~/workspace/babregen-examples/mathregen/regen/decisions/regen-protocol.toml
+```
+
+If they differ, stop. The files on this machine are then not the model of the record,
+for example another quantisation or a later upload. The driver cannot notice this: it
+records the value of `--model-sha256` and has no access to the files of the server. The
+comparison is therefore the only place where the hash is checked.
+
+Step 2d loads the model with the context length of the record and starts the server.
+Both can be done in the window of LM Studio or with its command `lms`. Look first at
+what is loaded:
+
+```bash
+lms ps
+```
+
+If the list shows `qwen/qwen3-coder-30b` with the context 32768, the model is ready and
+is not loaded again. `lms load` does not replace a loaded model: it adds a second copy
+with the identifier `qwen/qwen3-coder-30b:2`, which takes another 17 GB of memory. Such
+a copy, and a model that is loaded with another context length, is unloaded by its
+identifier:
+
+```bash
+lms unload "qwen/qwen3-coder-30b:2"
+```
+
+Only if the model is not in the list, load it, and start the server in either case:
+
+```bash
+lms load qwen/qwen3-coder-30b --context-length 32768
+lms server start
+```
+
+The column `PARALLEL` of `lms ps` is the number of predictions that the server runs at
+the same time, 4 by default. The record `regen-protocol` does not fix this value, so
+every value is fine for the runs of this archive. The protocol of the study in the
+article asks for one concurrent prediction. Whoever wants that here as well loads the
+model again with `--parallel 1`:
+
+```bash
+lms unload qwen/qwen3-coder-30b
+lms load qwen/qwen3-coder-30b --context-length 32768 --parallel 1
+```
+
+Step 2e checks what the server offers. The first command lists the loaded model with
+its context length, which must be 32768. The second asks the server as the driver will:
+the identifier `qwen/qwen3-coder-30b` must be in the reply, or `babregen local` refuses
+to start.
+
+```bash
+lms ps
 curl -s http://127.0.0.1:1234/v1/models
 ```
 
@@ -1588,6 +1727,10 @@ section is that procedure from the first command to the last. It follows the stu
 `mathregen` that the article of the note in @sec-idea reports in its sections *Study
 design* and *Study run*, and it leaves the choices of that study open where they depend
 on the reader: the model, the machine and the names.
+
+The page [The full workflow, from zero](full-workflow.qmd) is the same procedure for a
+beginner: it starts with the installation of the tools and of the models, and its agent
+sessions are scripts that call a second local model.
 
 The listings of this section are commands to type. The page does not run them, because
 they need a model server, two agent sessions and a person. A hidden cell at the end of

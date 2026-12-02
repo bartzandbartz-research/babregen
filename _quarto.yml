@@ -23,6 +23,10 @@ project:
   # the two pages that docs/review.qmd offers to try (section "Two pages to try").
   resources:
     - "docs/tutorials/walkthrough.sh"
+    # The helper scripts of docs/tutorials/full-workflow.qmd, offered for download by that page.
+    - "docs/tutorials/full-workflow/operate_gate.sh"
+    - "docs/tutorials/full-workflow/propose_gate.py"
+    - "docs/tutorials/full-workflow/propose_coding.py"
     - "docs/demo/gate-blind.html"
     - "docs/demo/coding-own.html"
   pre-render: docs/pre-render.py
@@ -89,6 +93,8 @@ website:
             file: docs/tutorials/step-by-step-exercises.qmd
           - text: "Step by step: in a terminal"
             file: docs/tutorials/walkthrough.qmd
+          - text: "The full workflow, from zero"
+            file: docs/tutorials/full-workflow.qmd
           - text: "Write the records"
             file: docs/tutorials/write-records.qmd
           - text: "Check a repository"
