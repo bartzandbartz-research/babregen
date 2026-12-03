@@ -201,7 +201,8 @@ def start(
 
     Raises:
         ConfigurationError: If a run is aborted, a canary or accepted, a path lies
-            outside ``regen/runs/``, a run is named twice, or ``directory`` is not empty.
+            outside ``regen/runs/``, a run is named twice, no run is named, or
+            ``directory`` is not empty.
 
     Examples:
         ```{python}
@@ -226,7 +227,11 @@ def start(
     """
     path, rel = _engine.review_dir(root, directory)
     if not runs:
-        raise ConfigurationError("name at least one run directory")
+        raise ConfigurationError(
+            "no run directory was given: name the directories of the rejected runs after "
+            "the review directory (babregen coding start DIR RUN...). If no run was "
+            "rejected, there is nothing to code"
+        )
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise ConfigurationError(
             f"{rel}: is not empty; a coding starts in an empty directory"
@@ -793,7 +798,7 @@ def _proposal_html(evidence: Evidence) -> str:
         lead = ", proposed as dominant" if number == data["dominant_group"] else ""
         out += [
             (
-                f"<h4>Cause {number}: {esc(group['title'])} <span class=\"small\">fails "
+                f'<h4>Cause {number}: {esc(group["title"])} <span class="small">fails '
                 f"{group['evaluations']} of {total} evaluations{lead}</span></h4>"
             ),
             f"<p><strong>Expected:</strong> {esc(group['expected'])}</p>",

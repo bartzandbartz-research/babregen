@@ -105,7 +105,11 @@ def register(sub: argparse._SubParsersAction) -> None:
         "dir", type=Path, help="the new review directory, below regen/runs/"
     )
     start.add_argument(
-        "runs", nargs="+", type=Path, help="run directories, in the order of the page"
+        "runs",
+        nargs="*",
+        metavar="RUN",
+        type=Path,
+        help="directories of rejected runs, at least one, in the order of the page",
     )
 
     check = parts.add_parser(

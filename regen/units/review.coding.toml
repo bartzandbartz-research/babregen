@@ -190,7 +190,8 @@ id = "COD-5"
 scope = "the command line of babregen coding"
 invariant = """
 The group has five subcommands and a place in the help. start prints what it wrote and exits 0,
-and exits 2 for a run it refuses and for a second start. check prints ok, or the problems as
+and exits 2 for a run it refuses and for a second start. Without a run it exits 2 and says
+that no run directory was given and that nothing is to code if no run was rejected. check prints ok, or the problems as
 path:line: message, and exits 0 or 1, and 2 when nothing was started; it prints what it cannot
 verify (a file that waits for its commit, another version of babregen) as notes. page writes the
 page of the next stage with its stage and size, needs no proposal for the first page, exits 1
@@ -205,6 +206,7 @@ evaluations = [
     "test_the_command_has_five_subcommands_and_a_place_in_the_help",
     "test_start_prints_what_it_wrote_and_exits_0",
     "test_start_exits_2_for_a_run_it_refuses_and_for_a_second_start",
+    "test_start_without_a_run_exits_2_and_says_that_nothing_is_to_code",
     "test_check_prints_ok_or_the_problems_with_exit_0_or_1",
     "test_check_exits_2_when_nothing_was_started",
     "test_page_writes_the_first_page_and_needs_no_proposal",

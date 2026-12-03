@@ -98,6 +98,13 @@ def test_start_exits_2_for_a_run_it_refuses_and_for_a_second_start(project, caps
     assert code == 2 and "below regen/runs" in err
 
 
+def test_start_without_a_run_exits_2_and_says_that_nothing_is_to_code(project, capsys):
+    code, out, err = run(project, capsys, "start", str(project.coding))
+    assert (code, out) == (2, "")
+    assert "no run directory was given" in err and "nothing to code" in err
+    assert not project.coding.exists()
+
+
 def test_check_prints_ok_or_the_problems_with_exit_0_or_1(project, capsys):
     started(project, capsys)
     assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")

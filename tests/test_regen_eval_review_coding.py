@@ -201,7 +201,7 @@ def test_start_refuses_a_run_twice_and_a_missing_run_and_no_run(project):
         coding.start(project.root, project.coding, [project.run, project.run])
     with pytest.raises(ConfigurationError, match="no run.toml"):
         coding.start(project.root, project.coding, [project.run.parent / "nope"])
-    with pytest.raises(ConfigurationError, match="at least one run"):
+    with pytest.raises(ConfigurationError, match="no run directory was given"):
         coding.start(project.root, project.coding, [])
 
 
