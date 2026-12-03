@@ -149,6 +149,7 @@ your own machine. The commands are those for macOS. On Linux, uv and LM Studio h
 same commands. git comes with the package manager there.
 
 ```bash
+# any directory
 curl -LsSf https://astral.sh/uv/install.sh | sh
 xcode-select --install
 ```
@@ -160,6 +161,7 @@ application offers this at its first start, or run
 `~/.lmstudio/bin/lms bootstrap` and open a new terminal). Then check all three:
 
 ```bash
+# any directory
 uv --version
 git --version
 lms --version
@@ -198,6 +200,7 @@ with 4 bits. `lms ls` lists what is on the disk, with the identifiers in the fir
 column:
 
 ```bash
+# any directory
 lms get qwen/qwen3-coder-30b
 lms get qwen3.8-27b
 lms ls
@@ -213,6 +216,7 @@ Load the generator with a context length of 32768 tokens and one prediction at a
 and start the server. Look first at what is loaded:
 
 ```bash
+# any directory
 lms ps
 lms load qwen/qwen3-coder-30b --context-length 32768 --parallel 1
 lms server start
@@ -232,6 +236,7 @@ copy with the identifier `qwen/qwen3-coder-30b:2`, which takes another 17 GB of 
 Unload a copy, or a model that was loaded with other values, by its identifier:
 
 ```bash
+# any directory
 lms unload "qwen/qwen3-coder-30b:2"
 ```
 :::
@@ -250,6 +255,7 @@ list with one line for each file, the SHA-256 of the file and its name, sorted b
 without hidden files and without `README.md`.
 
 ```bash
+# any directory
 MODEL_DIR=~/.lmstudio/models/lmstudio-community/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
 ls $MODEL_DIR
 (cd $MODEL_DIR && find . -maxdepth 1 -type f ! -name '.*' ! -name README.md \
@@ -280,12 +286,14 @@ The study gets a directory of its own, outside every other repository, and a bra
 its own:
 
 ```bash
+cd ~
 mkdir ~/regen-study
 cd ~/regen-study
 git clone --branch babregen-v0.5.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
+pwd
 ```
 
 The tag `babregen-v0.5.0` is the state of the examples that was checked against babregen
@@ -294,11 +302,41 @@ by creating the branch `study`. `uv sync` creates the environment `.venv` in thi
 and installs Python, pytest and babregen 0.5.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
-From here on every command is typed in `~/regen-study/babregen-examples/mathregen`.
+`pwd` prints the directory you are in. It must print a path that ends in
+`/regen-study/babregen-examples/mathregen`.
+
+::: {#imp-fw-directory .callout-important}
+## Every later command is typed in the folder `mathregen`
+
+From here on the working directory is always
+
+```text
+~/regen-study/babregen-examples/mathregen
+```
+
+This is the folder that holds `pyproject.toml`, `src/` and `regen/`. It is not the
+folder `regen/` inside it and not the folder `babregen-examples` above it. Every listing
+below starts with the line `cd ~/regen-study/babregen-examples/mathregen`, so a listing
+that is copied as a whole runs in the right place, whatever the directory was before.
+Whoever types single lines checks the place first:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+pwd
+ls
+```
+
+`pwd` must end in `/mathregen`, and `ls` must list `pyproject.toml`, `regen`, `src` and
+`tests`. The check matters because the two tools behave differently. `babregen` looks
+for the project upwards from the current directory, so it also works inside `regen/`.
+`git add` takes a path relative to the current directory, so `git add regen/...` typed
+inside `regen/` looks for `regen/regen/...` and fails.
+:::
 
 ## The first check {#sec-fw-first-check}
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen --version
 uv run pytest -q
 uv run babregen check --strict
@@ -340,6 +378,7 @@ will be. @sec-fw-listings shows them in full, to copy from the page. They are al
 of this site:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 mkdir -p regen/runs/study
 cd regen/runs/study
 for name in operate_gate.sh propose_gate.py propose_coding.py; do
@@ -393,6 +432,7 @@ one run for each unit. The study gets a record of its own, `my-study`. The comma
 writes it. Replace `<your name>`. The variable `$SHA` is the hash of @sec-fw-hash.
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 echo $SHA
 uv run babregen new-decision my-study \
     --title "A study on mathregen: two local models, five seeds for each unit, one rater" \
@@ -443,16 +483,22 @@ an editor:
 Then check, commit and tag:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen check --strict
 git add regen/architecture.toml regen/ui.toml regen/decisions/my-study.toml \
     regen/agents.toml regen/runs/study
 git status --short
-git commit -m "study: the protocol record and the helper scripts"
-git tag my-study-v1
+git commit -m "study: the protocol record and the helper scripts" && git tag my-study-v1
+git log --oneline -1 my-study-v1
 ```
 
 The check must again report 0 errors and 0 warnings. `git status --short` must show
-only lines that start with `A` or `M`, the five files and the three scripts. After the
+seven lines that start with `A` or `M`: the four files below `regen/` and the three
+scripts. A line that starts with `??`, or a message that a path matches no file, means
+that the commands were typed in another directory (@imp-fw-directory). The tag is set
+only if the commit succeeds, and the last command must show the commit "study: the
+protocol record and the helper scripts". If the tag sits on another commit, remove it
+with `git tag -d my-study-v1` and repeat the listing. After the
 tag the protocol is frozen: whoever changes a clause later writes a new record and a new
 tag, and says so in the report.
 
@@ -470,6 +516,7 @@ steps and come last.
 Set the variable that every later listing uses:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 A=regen/runs/study
 ```
 
@@ -481,6 +528,7 @@ tree alone. A git worktree of the tag is the throw-away copy. The global option
 `--root` points the command at it:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 git worktree add --detach ../../mathregen-draft my-study-v1
 for unit in fibonacci primes; do
     rm ../../mathregen-draft/mathregen/regen/units/$unit.toml
@@ -513,6 +561,7 @@ other algorithms, which must be accepted, and a closed formula with floating-poi
 numbers, which must be rejected.
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 mkdir -p $A/controls/candidates
 for unit in fibonacci primes; do
     git show my-study-v1:./src/mathregen/$unit.py > $A/controls/candidates/$unit-positive.py
@@ -566,6 +615,7 @@ This is the box "mutate UNIT". A survivor shows a fault that the durable evaluat
 would not notice, so the analysis grades the evaluations and not the module.
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 mkdir -p $A/mutation
 for unit in fibonacci primes; do
     uv run babregen mutate $unit --timeout 10 --out $A/mutation/$unit.toml > $A/mutation/$unit.log 2>&1
@@ -598,6 +648,7 @@ The box "setup" asks for the hash of the weights and the test suite. The hash is
 `$SHA` (@sec-fw-hash). Keep the manifest and a log of the test suite in the archive:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 mkdir -p $A/setup
 cp /tmp/model-manifest.txt $A/setup/model-manifest.txt
 shasum -a 256 $A/setup/model-manifest.txt
@@ -613,6 +664,7 @@ The options of the generator are the same for every call, so they go into a shel
 array. They are the options of clause (6) of the protocol record:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
      --protocol my-study --template chatml --reasoning none
      --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
@@ -622,6 +674,7 @@ GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
 and starts nothing. Read them against the record before the first real call:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 echo uv run babregen local fibonacci "${GEN[@]}" --canary --out $A/canary
 for unit in fibonacci primes; do
     for seed in 1 2 3 4 5; do
@@ -642,6 +695,7 @@ read the original module does not regenerate it.
 :::
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen local fibonacci "${GEN[@]}" --canary --out $A/canary > $A/canary.log 2>&1
 echo "exit $?"
 grep -A3 "^\[canary\]" $A/canary/run.toml
@@ -668,6 +722,7 @@ Every unit is regenerated with the seeds 1 to 5. Seed 1 of `fibonacci` runs a se
 time, which shows whether a seed fixes the reply on this server.
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 for unit in fibonacci primes; do
     for seed in 1 2 3 4 5; do
         name=$unit-seed$seed-try1
@@ -697,6 +752,7 @@ repeated, whatever its verdict. A rejected candidate is a result. Only an aborte
 repeated, with the same seed and at most three tries. To repeat seed 3 of `primes`:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 name=primes-seed3-try2
 uv run babregen local primes "${GEN[@]}" --seed 3 --out $A/$name > $A/$name.log 2>&1
 echo "$name: exit $?"
@@ -719,6 +775,7 @@ is a defect of the judge or of the machine and no result about the model. Save t
 as `regen/runs/study/rescore.py`:
 
 ```python
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -734,6 +791,8 @@ for record in sorted(archive.glob("*-try*/run.toml")):
     n = run["final"]["attempt"]
     (candidate,) = record.parent.glob(f"*-{n}.py")
     out = archive / "rescore" / name
+    # `babregen score` needs an output directory that does not exist, so a second pass starts fresh.
+    shutil.rmtree(out, ignore_errors=True)
     code = subprocess.run(
         ["babregen", "score", run["unit"], str(candidate), "--base", run["base"]["commit"],
          "--timeout", str(run["tool"]["scoring_timeout_s"]), "--out", str(out)],
@@ -745,7 +804,8 @@ for record in sorted(archive.glob("*-try*/run.toml")):
         again["accepted"] == run["accepted"]
         and code == (0 if run["accepted"] else 1)
         and all(again["final"][k] == v for k, v in run["final"].items() if k != "attempt")
-        and all(again["attempt"][0][k] == v for k, v in attempt.items() if k != "n")
+        # `n` and `session` belong to the model run: the rescored file is attempt 1 and has no session.
+        and all(again["attempt"][0][k] == v for k, v in attempt.items() if k not in ("n", "session"))
     )
     print("reproduced" if same else "DIFFERS", name)
     differ += not same
@@ -753,13 +813,15 @@ sys.exit(differ)
 ```
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run python regen/runs/study/rescore.py
 echo "exit $?"
 ```
 
 The loop prints one line for each run: `reproduced`, `DIFFERS`, or `skipped` for an
 aborted run and for a run that wrote no module. The exit code is the number of runs
-that differ and must be 0.
+that differ and must be 0. The loop can be started again: it removes the directory of a
+run below `rescore/` before it scores the run.
 
 ## The commit of the machine part {#sec-fw-commit}
 
@@ -770,6 +832,7 @@ candidates, `run.toml` and `sessions.jsonl` are bound by hashes and must not be 
 the listed files.
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 grep -rlI "$HOME" $A
 grep -rlI "$HOME" $A | xargs sed -i '' "s|$HOME|/Users/USER|g"
 uv run babregen check --strict
@@ -781,6 +844,7 @@ Leave out the second command if the first prints nothing. From now on the genera
 not needed. Load the proposer, and unload the generator first if the memory is short:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 lms unload qwen/qwen3-coder-30b
 lms load qwen3.8-27b --context-length 32768
 lms ps
@@ -825,6 +889,7 @@ Start the operator script with the gate directory, the proposer and the mutation
 reports that have survivors:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 G=$A/gate
 bash $A/operate_gate.sh $G $PROPOSER $A/mutation/primes.toml
 ```
@@ -870,6 +935,7 @@ then: a step whose file exists is not repeated.
 The seal is committed before the first page exists. Then the first page is built:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 git add $G/seal.toml
 git commit -m "gate: seal"
 uv run babregen gate page $G
@@ -886,6 +952,7 @@ save it, enter your name, and press the download button. The browser saves a fil
 of the page. Take the file in and commit:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen gate intake $G ~/Downloads/gate-blind-*.toml
 git add $G/rating-blind.toml $G/gate-blind.html
 git commit -m "gate: blind rating"
@@ -896,6 +963,7 @@ this commit can the next page be built. The second page shows a proposal for eve
 survivor:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen gate page $G
 open $G/gate-second.html
 uv run babregen gate intake $G ~/Downloads/gate-second-*.toml
@@ -907,6 +975,7 @@ Rate between `open` and `intake`. The third page holds the drawn survivors only,
 one:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen gate page $G
 open $G/gate-third.html
 uv run babregen gate intake $G ~/Downloads/gate-third-*.toml
@@ -942,6 +1011,7 @@ them.
 This is the middle band of the figure. The decision "a rejected run?" comes first:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 C=$A/coding
 grep -l "^accepted = false" $A/*-try*/run.toml
 ```
@@ -951,6 +1021,7 @@ page shall show them. It refuses an accepted run, an aborted run and a canary. R
 the two placeholders by directories that `grep` listed, and name as many as there are:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen coding start $C $A/<rejected run> $A/<another rejected run>
 ```
 
@@ -959,6 +1030,7 @@ the control `fibonacci_binet`, a candidate that is wrong by construction. Such a
 demonstration is reported apart from the results:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen coding start $C $A/controls/fibonacci_binet
 ```
 
@@ -967,6 +1039,7 @@ agent that proposes a category and `BRIEF-CHECK.md` for one that checks the prop
 Your own answer comes first, before any proposal exists:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen coding page $C
 open $C/coding-own.html
 ```
@@ -976,6 +1049,7 @@ category for each run, say how sure you are and whether the gap report of the mo
 names the cause, and download the answers. Then:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen coding intake $C ~/Downloads/coding-own-*.toml
 git add $C/coding.toml $C/BRIEF.md $C/BRIEF-CHECK.md $C/coding-own.html $C/answers-own.toml
 git commit -m "coding: own answers"
@@ -985,6 +1059,7 @@ Now the two agents of the box "two agents: propose and check a category" act. Bo
 the script `propose_coding.py`. The brief decides the role:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run python $A/propose_coding.py $C/BRIEF.md --model $PROPOSER
 uv run python $A/propose_coding.py $C/BRIEF-CHECK.md --model $PROPOSER
 uv run babregen coding check $C
@@ -1014,6 +1089,7 @@ The second page shows your own answer beside the proposal and its check, and ask
 the final answer:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen coding page $C
 open $C/coding-final.html
 uv run babregen coding intake $C ~/Downloads/coding-final-*.toml
@@ -1025,6 +1101,7 @@ git commit -m "coding: final answers"
 ## Results and the last check {#sec-fw-results}
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen gate report $G
 uv run babregen coding report $C
 uv run babregen check --strict
@@ -1128,6 +1205,7 @@ terminal with the directory that the page names. The script finds `gate.toml` an
 not start the gate again:
 
 ```bash
+cd ~/regen-study/babregen-examples/mathregen
 bash regen/runs/study/operate_gate.sh <gate directory of the page> qwen3.8-27b
 ```
 
@@ -1164,8 +1242,8 @@ not visible in the page that the interface serves. The page
 
 ## Shell variables {#sec-fw-variables}
 
-A new terminal has none of the variables. Change to the directory of the study and set
-them again:
+A new terminal has none of the variables and starts in another directory. Change to the
+directory of the study and set them again:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1194,6 +1272,7 @@ GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
 
 | what you see | cause | what to do |
 |:--|:--|:--|
+| `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `babregen local` ends with exit code 2 and writes no run directory; the log names a changed file | a tracked file differs from the last commit | `git status --short`; undo the change with `git restore <file>`, or, before the freeze, commit it |
 | the log says that the model is not offered by the server | the identifier of `--model` is not loaded | `lms ps`; load the model (@sec-fw-models) |
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | repeat the two edits and the check of @sec-fw-freeze |
@@ -1274,6 +1353,10 @@ def tool(*args: str) -> str:
 
 
 listings = "\n".join(re.findall(r"^```bash\n(.*?)^```", PAGE, flags=re.S | re.M))
+# Every listing names its directory in its first line.
+first = [block.splitlines()[0] for block in re.findall(r"^```bash\n(.*?)^```", PAGE, flags=re.S | re.M)]
+assert set(first) == {"# any directory", "cd ~", "cd ~/regen-study/babregen-examples/mathregen"}, set(first)
+assert first.count("cd ~") == 1
 assert f"--branch {EXAMPLES_REF} " in listings
 assert tuple(int(n) for n in babregen.__version__.split(".")[:3]) >= (0, 5, 0)
 top = tool("--help")

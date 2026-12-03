@@ -2038,6 +2038,7 @@ the recorded one. A difference is a defect of the harness and not a result about
 model. Save the loop as `regen/runs/study/rescore.py`:
 
 ```python
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -2053,6 +2054,8 @@ for record in sorted(archive.glob("*-try*/run.toml")):
     n = run["final"]["attempt"]
     (candidate,) = record.parent.glob(f"*-{n}.py")
     out = archive / "rescore" / name
+    # `babregen score` needs an output directory that does not exist, so a second pass starts fresh.
+    shutil.rmtree(out, ignore_errors=True)
     code = subprocess.run(
         ["babregen", "score", run["unit"], str(candidate), "--base", run["base"]["commit"],
          "--timeout", str(run["tool"]["scoring_timeout_s"]), "--out", str(out)],
@@ -2064,7 +2067,8 @@ for record in sorted(archive.glob("*-try*/run.toml")):
         again["accepted"] == run["accepted"]
         and code == (0 if run["accepted"] else 1)
         and all(again["final"][k] == v for k, v in run["final"].items() if k != "attempt")
-        and all(again["attempt"][0][k] == v for k, v in attempt.items() if k != "n")
+        # `n` and `session` belong to the model run: the rescored file is attempt 1 and has no session.
+        and all(again["attempt"][0][k] == v for k, v in attempt.items() if k not in ("n", "session"))
     )
     print("reproduced" if same else "DIFFERS", name)
     differ += not same
