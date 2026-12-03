@@ -480,7 +480,7 @@ an editor:
   `protocol = "my-study"`. The browser interface of Part C passes this value to
   `babregen local`.
 
-Then check, commit and tag:
+Then check the records and stage the files:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -488,6 +488,13 @@ uv run babregen check --strict
 git add regen/architecture.toml regen/ui.toml regen/decisions/my-study.toml \
     regen/agents.toml regen/runs/study
 git status --short
+```
+
+If the check reports 0 errors and 0 warnings, and the status shows seven lines that
+start with `A` or `M`, commit and tag:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 git commit -m "study: the protocol record and the helper scripts" && git tag my-study-v1
 git log --oneline -1 my-study-v1
 ```
@@ -771,8 +778,41 @@ records did not tell it) and the record `run.toml`.
 
 This is the box "score UNIT FILE, reproduce verdicts". Every final candidate is scored
 again at the tag, without a model. The verdict must be the recorded one. A difference
-is a defect of the judge or of the machine and no result about the model. Save the loop
-as `regen/runs/study/rescore.py`:
+is a defect of the judge or of the machine and no result about the model. One command
+does this for the whole archive:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen rescore $A --out $A/rescore
+echo "exit $?"
+```
+
+`rescore` takes every run directory directly below `$A`. For each it scores the
+candidate of the final attempt at the base commit of the run and compares the verdict
+and the counts with `run.toml`. `--out` keeps the new run directories in the archive.
+The output has one line for each run and a last line with the counts:
+
+```text
+skipped canary: a canary
+reproduced fibonacci-seed1-again-try1
+reproduced fibonacci-seed1-try1
+...
+rescore: 12 runs, 11 reproduced, 0 differ, 1 skipped
+```
+
+A line starts with `reproduced`, with `DIFFERS` and what differs, or with `skipped` and
+the reason: the canary, an aborted run, or a run that wrote no module. The exit code is
+0 if no run differs and 1 if one does. The command refuses a directory below `--out`
+that is not empty. To repeat the step, remove `$A/rescore` first.
+
+::: {.callout-note collapse="true"}
+## With babregen 0.5.0
+
+The command `rescore` is part of the releases after 0.5.0. With 0.5.0, which the tag
+`babregen-v0.5.0` of the examples installs, `babregen rescore` is an unknown command.
+Save this loop as `regen/runs/study/rescore.py` then, and run it with
+`uv run python regen/runs/study/rescore.py`. It does the same for the directories
+`*-try*`.
 
 ```python
 import shutil
@@ -811,17 +851,7 @@ for record in sorted(archive.glob("*-try*/run.toml")):
     differ += not same
 sys.exit(differ)
 ```
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run python regen/runs/study/rescore.py
-echo "exit $?"
-```
-
-The loop prints one line for each run: `reproduced`, `DIFFERS`, or `skipped` for an
-aborted run and for a run that wrote no module. The exit code is the number of runs
-that differ and must be 0. The loop can be started again: it removes the directory of a
-run below `rescore/` before it scores the run.
+:::
 
 ## The commit of the machine part {#sec-fw-commit}
 
@@ -836,6 +866,12 @@ cd ~/regen-study/babregen-examples/mathregen
 grep -rlI "$HOME" $A
 grep -rlI "$HOME" $A | xargs sed -i '' "s|$HOME|/Users/USER|g"
 uv run babregen check --strict
+```
+
+If the check reports 0 errors and 0 warnings, commit the archive:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 git add $A
 git commit -m "study: controls, mutation analysis, canary, runs and reproduction"
 ```
@@ -932,12 +968,18 @@ fails three times, the script stops with a message and writes no file. Start it 
 then: a step whose file exists is not repeated.
 :::
 
-The seal is committed before the first page exists. Then the first page is built:
+The seal is committed before the first page exists:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 git add $G/seal.toml
 git commit -m "gate: seal"
+```
+
+The seal is committed. Now build the first page and open it:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 uv run babregen gate page $G
 open $G/gate-blind.html
 ```
@@ -953,33 +995,83 @@ of the page. Take the file in and commit:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-uv run babregen gate intake $G ~/Downloads/gate-blind-*.toml
+ls -t ~/Downloads/gate-blind-*.toml | head -n 1
+uv run babregen gate intake $G "$(ls -t ~/Downloads/gate-blind-*.toml | head -n 1)"
+```
+
+The intake prints what it wrote. Only then commit the rating with its page:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 git add $G/rating-blind.toml $G/gate-blind.html
 git commit -m "gate: blind rating"
 ```
 
-The pattern `gate-blind-*.toml` fits if `~/Downloads` holds one such file. Only after
-this commit can the next page be built. The second page shows a proposal for every
-survivor:
+`intake` takes exactly one file. `~/Downloads` can hold several files of an earlier
+gate, so the listing takes the newest: `ls -t` sorts by time, and `head -n 1` keeps the
+first line. The first command prints the file that the second takes in. Check that it
+is the file that you have just downloaded. Only after this commit can the next page be
+built.
+
+::: {.callout-warning}
+## A listing ends where the person acts
+
+The gate and the coding alternate between the terminal and the browser. A listing that
+ends with `open ...html` is followed by work in the browser, and the next listing is
+typed only after the download. A page must be rated before its `intake`, and the stages
+come in their order: blind, second, third. `intake` refuses a file of another stage with
+the message "out of order". Nothing is lost then. Run
+`uv run babregen gate check $G`, which prints the stage that is reached, and go on with
+the listing of the next stage.
+:::
+
+The second page shows a proposal for every survivor:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen gate page $G
 open $G/gate-second.html
-uv run babregen gate intake $G ~/Downloads/gate-second-*.toml
+```
+
+Stop here and rate in the browser. Every survivor now has a proposal beside it. Save
+each rating, download the file `gate-second-<hash8>.toml`, and only then take it in:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+ls -t ~/Downloads/gate-second-*.toml | head -n 1
+uv run babregen gate intake $G "$(ls -t ~/Downloads/gate-second-*.toml | head -n 1)"
+```
+
+Then commit the second rating:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 git add $G/rating-second.toml $G/gate-second.html
 git commit -m "gate: second rating"
 ```
 
-Rate between `open` and `intake`. The third page holds the drawn survivors only, here
-one:
+The third page holds the drawn survivors only, here one:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen gate page $G
 open $G/gate-third.html
-uv run babregen gate intake $G ~/Downloads/gate-third-*.toml
+```
+
+Stop again and rate the survivors of this page in the browser. Download the file
+`gate-third-<hash8>.toml`, then:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+ls -t ~/Downloads/gate-third-*.toml | head -n 1
+uv run babregen gate intake $G "$(ls -t ~/Downloads/gate-third-*.toml | head -n 1)"
 uv run babregen gate check $G
+```
+
+If `gate check` prints `ok`, commit the rest of the gate:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 git add $G
 git commit -m "gate: third rating and verdicts"
 ```
@@ -1017,15 +1109,24 @@ grep -l "^accepted = false" $A/*-try*/run.toml
 ```
 
 `coding start` takes the directories of the rejected runs, in the order in which the
-page shall show them. It refuses an accepted run, an aborted run and a canary. Replace
-the two placeholders by directories that `grep` listed, and name as many as there are:
+page shall show them. It refuses an accepted run, an aborted run and a canary. The
+listing collects the directories of the rejected runs, prints them, and starts the
+coding with all of them. If there is none, it says so and starts nothing:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-uv run babregen coding start $C $A/<rejected run> $A/<another rejected run>
+REJECTED=($(grep -l "^accepted = false" $A/*-try*/run.toml | xargs -n 1 dirname))
+if [ ${#REJECTED[@]} -eq 0 ]; then
+    echo "No run was rejected, so this study has no coding. Nothing was started."
+else
+    printf 'rejected run: %s\n' "${REJECTED[@]}"
+    uv run babregen coding start $C "${REJECTED[@]}"
+fi
 ```
 
-A study in which no run was rejected has no coding. The step can then be practised on
+Without this test, `coding start` would be called without a run and would answer with
+`error: the following arguments are required: runs`, which only says that no run was
+named. If every run was accepted, the study has no coding. The step can then be practised on
 the control `fibonacci_binet`, a candidate that is wrong by construction. Such a
 demonstration is reported apart from the results:
 
@@ -1050,7 +1151,14 @@ names the cause, and download the answers. Then:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-uv run babregen coding intake $C ~/Downloads/coding-own-*.toml
+ls -t ~/Downloads/coding-own-*.toml | head -n 1
+uv run babregen coding intake $C "$(ls -t ~/Downloads/coding-own-*.toml | head -n 1)"
+```
+
+Then commit your own answers, with the files that `coding start` wrote:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 git add $C/coding.toml $C/BRIEF.md $C/BRIEF-CHECK.md $C/coding-own.html $C/answers-own.toml
 git commit -m "coding: own answers"
 ```
@@ -1092,8 +1200,22 @@ the final answer:
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen coding page $C
 open $C/coding-final.html
-uv run babregen coding intake $C ~/Downloads/coding-final-*.toml
+```
+
+Stop here and give your final answers in the browser. Download the file
+`coding-final-<hash8>.toml`, then:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+ls -t ~/Downloads/coding-final-*.toml | head -n 1
+uv run babregen coding intake $C "$(ls -t ~/Downloads/coding-final-*.toml | head -n 1)"
 uv run babregen coding check $C
+```
+
+If `coding check` prints `ok`, commit the coding:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
 git add $C
 git commit -m "coding: final answers"
 ```
@@ -1126,7 +1248,7 @@ The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-arc
 | the accepted runs of each unit | `accepted` in the `run.toml` of each run |
 | the attempts of a run and the evaluations that failed | `[[attempt]]` in `run.toml`, `evaluations-<n>.txt` |
 | the aborted runs with their classes | `abort_class` in `run.toml` |
-| the reproduced verdicts | the output of `rescore.py` |
+| the reproduced verdicts | the output of `babregen rescore` |
 | the category of each rejected run, own and final answer | `coding report` |
 | the runs without a proposal that passed the check | the output of `propose_coding.py` |
 | every deviation from the protocol record | a file of your own, written when the deviation occurs |
@@ -1182,7 +1304,7 @@ model `qwen/qwen3-coder-30b`, its hash (the value of `$SHA`) and the context len
 | mutation analysis | `babregen mutate` | the step `mutate`, with a field for the time limit | the report goes to `regen/runs/mutate/` |
 | canary | `babregen local --canary` | the step `local`, with the box for the canary | |
 | runs | `babregen local --seed N` | the step `local`, with fields for the seed and the attempts | one run for each press |
-| reproduction | `rescore.py` | (terminal) | |
+| reproduction | `babregen rescore` | (terminal) | |
 | gate start | `babregen gate start` | the step `gate start`, with the reports to tick | |
 | proposals, assign, seal | `operate_gate.sh` | (terminal) | the interface has no button for these steps |
 | seal commit | `git commit` | the commit button of the gate page | |
@@ -1215,8 +1337,7 @@ The page shows the new state when it is loaded again, and offers the commit of
 Second, the interface chooses the names. A mutation report is
 `regen/runs/mutate/<date>-<unit>-<commit>.toml`, a run directory is
 `regen/runs/<date>-<unit>-<model>-seed<seed>/`, and a repeated run of the same day gets
-the suffix `-r2`. The scripts of Part B that read `regen/runs/study/` (`rescore.py`)
-need the other pattern then.
+the suffix `-r2`. `babregen rescore regen/runs` then takes these run directories.
 
 Third, the step `local` passes the model, the hash, the context length, the protocol,
 the seed and the attempts, and nothing else. The sampling options then have the
@@ -1283,7 +1404,10 @@ GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `propose_coding.py` reports "no proposal passed" | the model did not write a proposal that passes the check | the run is coded without a proposal; count it |
-| `intake` cannot find the file | the pattern `~/Downloads/gate-*-*.toml` fits no file or several | `ls ~/Downloads/*.toml`, and name the file in full |
+| `intake` ends with `unrecognized arguments` and the name of a downloaded file | the command got two files, for example from a pattern `gate-blind-*.toml` that fits an older download too | `ls -lt ~/Downloads/*.toml`, and name the newest file in full |
+| `coding start` prints `error: the following arguments are required: runs` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding (@sec-fw-coding) |
+| `intake` says that a stage is "out of order" | the file belongs to another stage than the one that is next, for example an old download or a skipped listing | `uv run babregen gate check $G` prints the stage that is reached; continue with the listing of the next stage |
+| `intake` cannot find the file | the browser saved the download elsewhere, or under another name | `ls -lt ~/Downloads/*.toml`, and name the file in full |
 | a command of the gate or the coding refuses a directory "of another version" | babregen was upgraded while the review was open | finish the review with the version that started it |
 
 : Common problems. {#tbl-fw-trouble}

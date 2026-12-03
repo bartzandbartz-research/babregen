@@ -19,6 +19,7 @@ refused).
 | [`measures`](#measures) | pace, coverage and specification size | yes | no |
 | [`mutate`](#mutate) | mutation score of one unit | yes | with `--out` |
 | [`score`](#score) | judge a candidate module by `accept/1` | yes | a run directory |
+| [`rescore`](#rescore) | score the final candidate of every archived run again | yes | with `--out` |
 | [`new-unit`](#new-unit) | draft the record of a module | yes | a new record |
 | [`schema`](#schema) | the JSON Schema of a record kind | no | with `-o` |
 | [`explain`](#explain) | what a check ID means | no | no |
@@ -157,6 +158,41 @@ repository with a commit; the project may be a subfolder of the repository.
 ```{python}
 babregen("score", "core.calc", str(candidate), keep=lambda x: x.startswith(("accepted", "rule", "[final]", "dependents", "evaluations")) , head=8)
 ```
+
+## rescore {#rescore}
+
+`babregen rescore DIR [--python PATH] [--out DIR]` scores the final candidate of archived
+runs again and compares the result with the record of each run. `DIR` is one run
+directory, or a directory whose subdirectories are run directories, for example the
+archive of a study. For every completed run that wrote a module, the candidate
+`<unit>-<n>.py` of its final attempt is judged as `score` judges it, at the base commit
+and with the scoring time limit of its `run.toml`. The verdict, the counts of the final
+attempt and the table `[final]` must be the recorded ones.
+
+The command prints one line for each run: `reproduced`, `DIFFERS` with what differs, or
+`skipped` with the reason (a canary, an aborted run, a run that wrote no module). A last
+line gives the counts. It exits 0 if no run differs, 1 if at least one does, and 2 for a
+directory without a run. Without `--out` nothing is kept. With `--out DIR` the command
+keeps one new run directory for each rescored run below `DIR`, and it refuses a directory
+that is not empty. It is deterministic and calls no model.
+
+The example scores the candidate of the section above once more, this time into a run
+directory below `regen/runs/demo`, and then scores that archive again:
+
+```{python}
+babregen("score", "core.calc", str(candidate), "--out", "regen/runs/demo/first", keep=lambda x: x.startswith("accepted"))
+```
+
+```{python}
+babregen(
+    "rescore", "regen/runs/demo")
+```
+
+For a study the call names the archive and keeps the new runs in it:
+`babregen rescore regen/runs/study --out regen/runs/study/rescore`.
+
+[Scoring and regeneration](drivers.qmd#sec-rescore) has a longer script, which scores
+every attempt of a run and compares the environment as well.
 
 ## new-unit {#new-unit}
 

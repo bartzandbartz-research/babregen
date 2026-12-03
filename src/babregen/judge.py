@@ -14,7 +14,9 @@ same helpers. Nothing here calls a model, and nothing here imports a driver.
 from __future__ import annotations
 
 import ast
+import contextlib
 import hashlib
+import io
 import math
 import os
 import re
@@ -53,6 +55,7 @@ __all__ = [
     "evaluate",
     "final_table",
     "head_state",
+    "rescore",
     "resolve_python",
     "run_dependents",
     "run_keys",
@@ -1634,3 +1637,169 @@ def score(
     print(write_run_toml(out, record))
     print(f"run directory: {out}")
     return 0 if accepted else 1
+
+
+_RUN_ONLY = ("n", "session")
+"""Keys of an ``[[attempt]]`` table that belong to the run that made the candidate: a file
+that is scored again is attempt 1 and has no model session."""
+
+
+def _no_verdict(run: Mapping[str, object]) -> str:
+    """Why an archived run has no verdict to reproduce, or the empty string."""
+    if run.get("protocol") == "canary":
+        return "a canary"
+    if run.get("status") != "completed":
+        return "the run was aborted"
+    if "final" not in run or "accepted" not in run:
+        return "the run wrote no module"
+    return ""
+
+
+def _differences(
+    run: Mapping[str, object], again: Mapping[str, object], code: int
+) -> list[str]:
+    """What the second scoring of the final candidate of `run` gives differently."""
+    found = []
+    if again.get("accepted") != run["accepted"] or code != (
+        0 if run["accepted"] else 1
+    ):
+        found.append(
+            f"accepted is {again.get('accepted')!r}, the run says {run['accepted']!r}"
+        )
+    final: Mapping[str, object] = run["final"]  # type: ignore[assignment]
+    attempt = next(a for a in run["attempt"] if a["n"] == final["attempt"])  # type: ignore[union-attr, index]
+    pairs = (
+        ("final", final, again.get("final", {}), ("attempt",)),
+        ("attempt", attempt, again.get("attempt", [{}])[0], _RUN_ONLY),  # type: ignore[index]
+    )
+    for table, old, new, skip in pairs:
+        for key, value in old.items():  # type: ignore[union-attr]
+            if key not in skip and new.get(key) != value:  # type: ignore[union-attr]
+                found.append(
+                    f"{table}.{key} is {new.get(key)!r}, the run says {value!r}"
+                )  # type: ignore[union-attr]
+    return found
+
+
+def rescore(
+    spec: RegenSpec,
+    directory: Path,
+    *,
+    python: Path | None = None,
+    out: Path | None = None,
+) -> int:
+    """Score the final candidate of every archived run again (``babregen rescore``).
+
+    `directory` is one run directory, or a directory whose subdirectories are run
+    directories. For every completed run that wrote a module, the final candidate
+    ``<unit>-<n>.py`` is judged by `score` at the base commit and with the scoring time
+    limit that ``run.toml`` records. The verdict, the counts of the final attempt and the
+    table ``[final]`` must be the recorded ones. One line is printed for each run:
+    ``reproduced``, ``DIFFERS`` with what differs, or ``skipped`` with the reason (a
+    canary, an aborted run, a run that wrote no module). A last line gives the counts.
+
+    Args:
+        spec: The loaded spec; its root is the repository.
+        directory: A run directory, or the directory above run directories.
+        python: Interpreter that runs pytest, or None for `resolve_python`.
+        out: Directory that keeps one new run directory for each rescored run, or None
+            to keep nothing.
+
+    Returns:
+        int: 0 if every verdict is reproduced, 1 if at least one run differs.
+
+    Raises:
+        ConfigurationError: If `directory` holds no ``run.toml`` and no subdirectory
+            with one, a run has not exactly one file of its final candidate, or a
+            directory below `out` exists and is not empty.
+        ExternalToolError: If ``git`` is not installed.
+        SpecError: If the unit of a run does not exist at its base commit.
+
+    Examples:
+        ```{python}
+        import subprocess
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo, resolve_unit
+        from babregen.judge import rescore, score
+
+        def git(root, *args):
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                cwd=root, check=True, capture_output=True,
+            )
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            git(root, "init", "-q")
+            git(root, "add", ".")
+            git(root, "commit", "-q", "-m", "init")
+            spec = load_spec(root)
+            runs = root / "regen" / "runs" / "study"
+            score(
+                spec, resolve_unit(spec, "core.calc"), root / "src/samplepkg/core/calc.py",
+                base="HEAD", python=None, timeout=60.0, out=runs / "first",
+            )
+            print("exit", rescore(spec, runs))
+        ```
+    """
+    directory = Path(directory)
+    records = (
+        [directory / "run.toml"]
+        if (directory / "run.toml").is_file()
+        else sorted(directory.glob("*/run.toml"))
+    )
+    if not records:
+        raise ConfigurationError(
+            f"{directory}: no run.toml here and in no directory directly below; "
+            "name a run directory or the directory that holds the run directories"
+        )
+    targets = {r: out / r.parent.name for r in records} if out is not None else {}
+    for target in targets.values():
+        if target.exists() and (not target.is_dir() or any(target.iterdir())):
+            raise ConfigurationError(
+                f"{target}: is not empty; remove it or name another --out, "
+                "a rescored run never overwrites one"
+            )
+    reproduced = differ = skipped = 0
+    for record in records:
+        run = tomllib.loads(record.read_text(encoding="utf-8"))
+        name = record.parent.name
+        if reason := _no_verdict(run):
+            print(f"skipped {name}: {reason}")
+            skipped += 1
+            continue
+        number = run["final"]["attempt"]
+        candidates = sorted(record.parent.glob(f"*-{number}.py"))
+        if len(candidates) != 1:
+            raise ConfigurationError(
+                f"{record.parent}: {len(candidates)} files *-{number}.py; "
+                "a run has one file for its final candidate"
+            )
+        with tempfile.TemporaryDirectory(prefix="babregen-rescore-") as scratch:
+            target = targets.get(record, Path(scratch) / name)
+            # `score` prints its run record; a rescoring prints one line for each run.
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = score(
+                    spec,
+                    resolve_unit(spec, str(run["unit"])),
+                    candidates[0],
+                    base=run["base"]["commit"],
+                    python=python,
+                    timeout=float(run["tool"]["scoring_timeout_s"]),
+                    out=target,
+                )
+            again = tomllib.loads((target / "run.toml").read_text(encoding="utf-8"))
+        found = _differences(run, again, code)
+        if found:
+            print(f"DIFFERS {name}: {'; '.join(found)}")
+            differ += 1
+        else:
+            print(f"reproduced {name}")
+            reproduced += 1
+    print(
+        f"rescore: {len(records)} runs, {reproduced} reproduced, {differ} differ, "
+        f"{skipped} skipped"
+    )
+    return 1 if differ else 0

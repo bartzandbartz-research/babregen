@@ -1745,7 +1745,7 @@ the help of the tool.
 | 4 | mutation analysis | `babregen mutate` | operator | `mutation/` |
 | 5 | setup and canary | `shasum`, `pytest`, `babregen local --canary` | operator | `setup/`, `canary/` |
 | 6 | runs | `babregen local` | operator | one directory per run |
-| 7 | reproduction | `babregen score` | operator | `rescore/` |
+| 7 | reproduction | `babregen rescore` | operator | `rescore/` |
 | 8 | gate on the surviving mutants | `babregen gate` | operator, two agents, rater | `gate/` |
 | 9 | coding of the rejected runs | `babregen coding` | operator, one or two agents, coder | `coding/` |
 | 10 | results | `babregen gate report`, `babregen coding report`, `babregen check` | operator | nothing |
@@ -2035,53 +2035,19 @@ the sessions, the gap report of the model and `run.toml`. No candidate is writte
 
 After the last run every final candidate is scored again at the tag. The verdict must be
 the recorded one. A difference is a defect of the harness and not a result about the
-model. Save the loop as `regen/runs/study/rescore.py`:
-
-```python
-import shutil
-import subprocess
-import sys
-import tomllib
-from pathlib import Path
-
-archive = Path("regen/runs/study")
-differ = 0
-for record in sorted(archive.glob("*-try*/run.toml")):
-    run, name = tomllib.loads(record.read_text()), record.parent.name
-    if run["status"] != "completed" or "final" not in run:
-        print("skipped", name)
-        continue
-    n = run["final"]["attempt"]
-    (candidate,) = record.parent.glob(f"*-{n}.py")
-    out = archive / "rescore" / name
-    # `babregen score` needs an output directory that does not exist, so a second pass starts fresh.
-    shutil.rmtree(out, ignore_errors=True)
-    code = subprocess.run(
-        ["babregen", "score", run["unit"], str(candidate), "--base", run["base"]["commit"],
-         "--timeout", str(run["tool"]["scoring_timeout_s"]), "--out", str(out)],
-        capture_output=True, check=False,
-    ).returncode
-    again = tomllib.loads((out / "run.toml").read_text())
-    attempt = next(a for a in run["attempt"] if a["n"] == n)
-    same = (
-        again["accepted"] == run["accepted"]
-        and code == (0 if run["accepted"] else 1)
-        and all(again["final"][k] == v for k, v in run["final"].items() if k != "attempt")
-        # `n` and `session` belong to the model run: the rescored file is attempt 1 and has no session.
-        and all(again["attempt"][0][k] == v for k, v in attempt.items() if k not in ("n", "session"))
-    )
-    print("reproduced" if same else "DIFFERS", name)
-    differ += not same
-sys.exit(differ)
-```
+model. One command does this for the whole archive:
 
 ```bash
-uv run python regen/runs/study/rescore.py
+uv run babregen rescore $A --out $A/rescore
 ```
 
-The loop prints one line per run and ends with the number of runs that differ. The page
-[Scoring and regeneration](../drivers.qmd#sec-rescore) has a longer loop, which scores
-every attempt and compares the environment as well.
+The command prints one line for each run (`reproduced`, `DIFFERS` with what differs, or
+`skipped` with the reason) and a last line with the counts. Its exit code is 0 if no run
+differs. The page [Scoring and regeneration](../drivers.qmd#sec-rescore) has a longer
+loop, which scores every attempt and compares the environment as well.
+
+With babregen 0.5.0, which has no command `rescore`, the same loop is a script:
+[The full workflow, from zero](full-workflow.qmd#sec-fw-rescore) shows it.
 
 ### The commit of the machine part {#sec-study-commit}
 
@@ -2226,7 +2192,7 @@ significance.
 | the attempts of a run and the evaluations that failed | `[[attempt]]` in `run.toml`, `evaluations-<n>.txt` |
 | tokens and seconds | `[[session]]` in `run.toml` |
 | the aborted runs with their classes | `abort_class` in `run.toml` |
-| the reproduced verdicts | the output of `rescore.py` |
+| the reproduced verdicts | the output of `babregen rescore` |
 | the category of each rejected run, own and final answer | `coding report` |
 | every deviation from the protocol record | a file of your own, written when the deviation occurs |
 
@@ -2250,23 +2216,25 @@ tool of the rater. The page [The browser interface](../ui.qmd) walks through one
 from pathlib import Path
 
 study = Path("step-by-step.qmd").read_text(encoding="utf-8")
-study = study.split("\n## A study from the freeze to the archive")[1].split("\n## Summary")[0]
+# The headings are put together here, so that this cell does not hold them as text.
+study = study.split("\n## A study from the freeze " + "to the archive")[1].split("\n## " + "Summary")[0]
 listings = "\n".join(re.findall(r"^```(?:bash|python)\n(.*?)^```", study, flags=re.S | re.M))
 assert f"--branch {EXAMPLES_REF} " in listings
-top = sb.capture("--help")
+HELP = "--" + "help"
+top = sb.capture(HELP)
 commands = set(re.search(r"\{([a-z,-]+)\}", top).group(1).split(","))
 used = set(re.findall(r"babregen (?:--root \S+ )?([a-z][a-z-]*)", listings))
 assert used and used <= commands, used - commands
 steps = {
-    group: set(re.findall(rf"babregen {group} ([a-z]+)", study)) for group in ("gate", "coding")
+    group: set(re.findall(rf"babregen {group} ([a-z]+)", study)) for group in "gate coding".split()
 }
-helps = [top] + [sb.capture(command, "--help") for command in sorted(used)]
+helps = [top] + [sb.capture(command, HELP) for command in sorted(used)]
 for group, names in steps.items():
     assert names, group
-    helps += [sb.capture(group, name, "--help") for name in sorted(names)]
+    helps += [sb.capture(group, name, HELP) for name in sorted(names)]
 known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
 # Options of git, uv, pytest and curl in the listings.
-other = {"--branch", "--detach", "--force"}
+other = set("--branch --detach --force".split())
 options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
 assert options - other <= known, options - other - known
 ```
@@ -2302,5 +2270,5 @@ this page yourself, take the [exercise sheet](step-by-step-exercises.qmd); to wa
 run in a terminal, take the [walkthrough](walkthrough.qmd).
 
 @sec-study adds the two commands of a study that @tbl-summary does not list:
-`babregen gate`, with which a person says what a surviving mutant means, and
-`babregen coding`, with which a person says why a run was rejected.
+`gate`, with which a person says what a surviving mutant means, and `coding`, with which
+a person says why a run was rejected.

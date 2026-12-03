@@ -245,6 +245,8 @@ website:
                 file: docs/reference/judge.run_keys.qmd
               - text: "final_table"
                 file: docs/reference/judge.final_table.qmd
+              - text: "rescore"
+                file: docs/reference/judge.rescore.qmd
               - text: "resolve_python"
                 file: docs/reference/judge.resolve_python.qmd
               - text: "sha256"
@@ -584,6 +586,7 @@ quartodoc:
         - judge.tool_versions
         - judge.run_keys
         - judge.final_table
+        - judge.rescore
         - judge.resolve_python
         - judge.sha256
         - judge.utc_now

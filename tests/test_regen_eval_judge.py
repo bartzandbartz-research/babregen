@@ -39,6 +39,7 @@ from babregen.judge import (
     base_commit,
     evaluate,
     head_state,
+    rescore,
     resolve_python,
     run_dependents,
     run_pytest,
@@ -1190,3 +1191,111 @@ def test_the_other_commands_work_in_a_subfolder(repo, mono, tmp_path, capsys):
     score_record = tomllib.loads(out.read_text(encoding="utf-8"))
     assert score_record["base"] == git(mono, "rev-parse", "HEAD")
     assert score_record["dirty"] is False
+
+
+# --- JDG-12: an archive is scored again ------------------------------------------------
+
+
+def archived(repo: Path, tmp_path: Path) -> Path:
+    """A directory with two archived runs of core.calc: one accepted, one rejected."""
+    spec = load_spec(repo)
+    runs = repo / "regen" / "runs" / "study"
+    for name, source in (("good", GOOD), ("bad", BAD)):
+        candidate = tmp_path / f"{name}.py"
+        candidate.write_text(source, encoding="utf-8")
+        score(
+            spec,
+            resolve_unit(spec, "core.calc"),
+            candidate,
+            base="HEAD",
+            python=PY,
+            timeout=60.0,
+            out=runs / name,
+        )
+    return runs
+
+
+def test_rescore_reproduces_accepted_and_rejected_runs_and_exits_0(
+    repo, tmp_path, capsys
+):
+    runs = archived(repo, tmp_path)
+    capsys.readouterr()
+    before = snapshot(repo)
+    assert rescore(load_spec(repo), runs, python=PY) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "reproduced bad",
+        "reproduced good",
+        "rescore: 2 runs, 2 reproduced, 0 differ, 0 skipped",
+    ]
+    assert snapshot(repo) == before  # without out nothing is kept
+    assert rescore(load_spec(repo), runs / "good", python=PY) == 0  # one run directory
+    assert "rescore: 1 runs, 1 reproduced" in capsys.readouterr().out
+
+
+def test_rescore_names_what_differs_and_exits_1(repo, tmp_path, capsys):
+    runs = archived(repo, tmp_path)
+    record = runs / "good" / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    assert "accepted = true" in text
+    record.write_text(
+        text.replace("accepted = true", "accepted = false"), encoding="utf-8"
+    )
+    capsys.readouterr()
+    assert rescore(load_spec(repo), runs, python=PY) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "reproduced bad"
+    assert out[1].startswith("DIFFERS good: accepted is True, the run says False")
+    assert out[2] == "rescore: 2 runs, 1 reproduced, 1 differ, 0 skipped"
+
+
+def test_rescore_skips_a_run_without_a_verdict_and_says_why(repo, tmp_path, capsys):
+    runs = archived(repo, tmp_path)
+    record = runs / "bad" / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    record.write_text(
+        text.replace('status = "completed"', 'status = "aborted"'), encoding="utf-8"
+    )
+    canary = runs / "canary"
+    canary.mkdir()
+    (canary / "run.toml").write_text(
+        'unit = "core.calc"\nprotocol = "canary"\nstatus = "completed"\n',
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+    assert rescore(load_spec(repo), runs, python=PY) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "skipped bad: the run was aborted",
+        "skipped canary: a canary",
+        "reproduced good",
+        "rescore: 3 runs, 1 reproduced, 0 differ, 2 skipped",
+    ]
+
+
+def test_rescore_keeps_the_new_runs_below_out_and_never_overwrites(repo, tmp_path):
+    runs = archived(repo, tmp_path)
+    out = tmp_path / "again"
+    assert rescore(load_spec(repo), runs, python=PY, out=out) == 0
+    again = tomllib.loads((out / "good" / "run.toml").read_text(encoding="utf-8"))
+    first = tomllib.loads((runs / "good" / "run.toml").read_text(encoding="utf-8"))
+    assert again["accepted"] is True and again["final"] == first["final"]
+    with pytest.raises(ConfigurationError, match="is not empty"):
+        rescore(load_spec(repo), runs, python=PY, out=out)
+
+
+def test_rescore_refuses_a_directory_without_a_run(repo):
+    with pytest.raises(ConfigurationError, match="no run.toml here"):
+        rescore(load_spec(repo), repo / "regen")
+
+
+def test_the_command_rescore_prints_the_lines_and_maps_errors_to_exit_2(
+    repo, tmp_path, capsys, monkeypatch
+):
+    archived(repo, tmp_path)
+    monkeypatch.chdir(repo)
+    capsys.readouterr()
+    assert main(["rescore", "regen/runs/study"]) == 0
+    assert (
+        "rescore: 2 runs, 2 reproduced, 0 differ, 0 skipped" in capsys.readouterr().out
+    )
+    assert main(["rescore", "regen/units"]) == 2
+    assert "no run.toml here" in capsys.readouterr().err

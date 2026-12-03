@@ -23,6 +23,7 @@ Subcommands, in the order of ``--help``::
     babregen add-intent UNIT --scope T --invariant T --reason T
     babregen add-consumer UNIT REF [--kind K] [--note T]
     babregen ui [--port N] [--no-browser] [--check]   # the browser interface, this machine only
+    babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 
 Every command is one module of `babregen.commands` with a ``register`` function, except two
 that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation` and

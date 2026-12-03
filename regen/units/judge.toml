@@ -19,6 +19,7 @@ public = [
     "evaluate",
     "final_table",
     "head_state",
+    "rescore",
     "resolve_python",
     "run_dependents",
     "run_keys",
@@ -290,6 +291,37 @@ evaluations = [
     "test_final_table_has_the_keys_of_the_final_table",
 ]
 decisions = ["runs-bind-to-hashes"]
+
+[[intent]]
+id = "JDG-12"
+scope = "rescore"
+invariant = """
+rescore scores the final candidate of every archived run again, at the base commit and
+with the scoring time limit of its run.toml, for one run directory or for every run
+directory directly below a directory. It prints one line for each run: `reproduced`,
+`DIFFERS` with what differs, or `skipped` with the reason (a canary, an aborted run, a run
+that wrote no module), and a last line with the counts. It exits 0 if no run differs and
+1 if one does. Without `out` it keeps nothing and writes nothing into the repository. With
+`out` it keeps one run directory for each rescored run and refuses a directory that is not
+empty. A directory without a run is a configuration error."""
+reason = """
+A study has to show that its verdicts do not depend on the session that produced them.
+The tutorials gave this loop as a script to copy, and a copy went wrong on the keys that
+only a model run has (`n`, `session`). One tested function removes the copy."""
+evaluations = [
+    "test_rescore_reproduces_accepted_and_rejected_runs_and_exits_0",
+    "test_rescore_names_what_differs_and_exits_1",
+    "test_rescore_skips_a_run_without_a_verdict_and_says_why",
+    "test_rescore_keeps_the_new_runs_below_out_and_never_overwrites",
+    "test_rescore_refuses_a_directory_without_a_run",
+    "test_the_command_rescore_prints_the_lines_and_maps_errors_to_exit_2",
+]
+decisions = ["one-acceptance-rule"]
+
+[[consumers]]
+ref = "src/babregen/commands/rescore.py"
+kind = "code"
+note = "`babregen rescore` calls rescore"
 
 [[consumers]]
 ref = "src/babregen/commands/score.py"

@@ -127,7 +127,7 @@ scope = "build_parser"
 invariant = """
 The commands are listed by --help in a deliberate order: check, deletion-test, context,
 compact, measures, mutate, score, new-unit, local, then schema, explain, example,
-new-decision, add-intent, add-consumer, coding and gate. A command sets its place with the number
+new-decision, add-intent, add-consumer, coding, gate, ui and rescore. A command sets its place with the number
 register.position, commands.order sorts by it (then by module and name), and a command
 without a position comes last."""
 reason = """

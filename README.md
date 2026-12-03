@@ -87,6 +87,7 @@ babregen gate intake DIR FILE
 babregen gate check DIR
 babregen gate report DIR             #   what the verdicts say and the change each asks for
 babregen ui [--port N] [--no-browser] # the steps as pages in a browser, served on this machine
+babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 ```
 
 `--root DIR` selects the repository (default: search upwards for

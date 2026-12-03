@@ -660,3 +660,8 @@ note = ""
 ref = "src/babregen/ui/reviews.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/commands/rescore.py"
+kind = "code"
+note = "takes the loaded spec as the argument of its handler"

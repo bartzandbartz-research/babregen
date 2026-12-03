@@ -275,8 +275,10 @@ with `accepted` and `[final]`. It also compares the versions of Python, pytest a
 babregen and the hash of the installed distributions with `[tool]`: a different
 environment is reported as a difference, because the counts then prove nothing. A run
 with no verdict to reproduce is `skipped`, with the reason: a canary, an aborted run, a
-run that wrote no module. It
-needs no new command, only `babregen score` and the standard library. First an archived
+run that wrote no module. The command [`babregen rescore DIR`](commands.qmd#rescore)
+does this for the final candidate of every run. The script here goes further: it scores
+every attempt and compares the environment. It needs only `babregen score` and the
+standard library. First an archived
 run on the sample repository:
 
 ```bash
