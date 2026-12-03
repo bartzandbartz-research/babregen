@@ -1517,6 +1517,10 @@ cd ~/workspace/babregen
 uv run quarto render docs/tutorials/step-by-step.qmd
 ```
 
+A later release does not need new runs. For babregen 0.6.0 only step 1 was repeated,
+with 0.6.0 in the place of 0.5.0, and the new commit got the tag `babregen-v0.6.0`. The
+runs of the archive are those of 0.5.0, and their records say so.
+
 A hidden cell after @exm-local-run compares the text of this section with the archive.
 If the new runs ended in another way than the text says, for example with a rejected
 candidate or with another number of attempts, the render stops at that cell. The
@@ -1777,7 +1781,7 @@ protocol, and every run names its commit as the base.
 ```bash
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.5.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.6.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
@@ -1786,7 +1790,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The tag `babregen-v0.5.0` pins babregen 0.5.0 in `uv.lock`, and `uv sync` installs it.
+The tag `babregen-v0.6.0` pins babregen 0.6.0 in `uv.lock`, and `uv sync` installs it.
 The test suite must pass, and the strict check must report no error and no warning,
 before anything is frozen.
 
@@ -2045,9 +2049,6 @@ The command prints one line for each run (`reproduced`, `DIFFERS` with what diff
 `skipped` with the reason) and a last line with the counts. Its exit code is 0 if no run
 differs. The page [Scoring and regeneration](../drivers.qmd#sec-rescore) has a longer
 loop, which scores every attempt and compares the environment as well.
-
-With babregen 0.5.0, which has no command `rescore`, the same loop is a script:
-[The full workflow, from zero](full-workflow.qmd#sec-fw-rescore) shows it.
 
 ### The commit of the machine part {#sec-study-commit}
 

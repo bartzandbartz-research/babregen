@@ -57,10 +57,11 @@ session for the whole study: the listings share the shell variables `SHA`, `PROP
 
 The page was written for babregen `{python} babregen.__version__` and the tag
 `{python} EXAMPLES_REF` of the examples, on macOS with Apple silicon. The deterministic
-commands were run in a scratch clone: the freeze, a control, the mutation analysis,
+commands were run in a scratch clone at the tag `babregen-v0.5.0`, with babregen 0.5.0: the freeze, a control, the mutation analysis,
 `gate start` to `gate page`, `coding start` and `coding check`. The three helper
 scripts were run there against LM Studio with the proposer model `qwen3.8-27b`
-(@sec-fw-tested gives the results). Not run for this page are the canary and the runs of
+(@sec-fw-tested gives the results). `babregen rescore`, which is new in 0.6.0, was run on a copy of a finished study. Not run
+for this page are the canary and the runs of
 `babregen local` (@sec-fw-canary, @sec-fw-runs), every `intake`, the second and third
 page of the gate, and the buttons of the browser interface. Their commands are those of
 [babregen step by step](step-by-step.qmd#sec-study) and of the help of the tool. A
@@ -289,17 +290,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.5.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.6.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.5.0` is the state of the examples that was checked against babregen
-0.5.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.6.0` is the state of the examples that was checked against babregen
+0.6.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.5.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.6.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -342,7 +343,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.5.0`, then `26 passed`, then
+The expected output is `babregen 0.6.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -351,7 +352,7 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.5.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 0.6.0, the clone is not at the tag: repeat @sec-fw-clone.
 
 The package has two units, `fibonacci` and `primes`. Look at what a record says before
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
@@ -804,54 +805,6 @@ A line starts with `reproduced`, with `DIFFERS` and what differs, or with `skipp
 the reason: the canary, an aborted run, or a run that wrote no module. The exit code is
 0 if no run differs and 1 if one does. The command refuses a directory below `--out`
 that is not empty. To repeat the step, remove `$A/rescore` first.
-
-::: {.callout-note collapse="true"}
-## With babregen 0.5.0
-
-The command `rescore` is part of the releases after 0.5.0. With 0.5.0, which the tag
-`babregen-v0.5.0` of the examples installs, `babregen rescore` is an unknown command.
-Save this loop as `regen/runs/study/rescore.py` then, and run it with
-`uv run python regen/runs/study/rescore.py`. It does the same for the directories
-`*-try*`.
-
-```python
-import shutil
-import subprocess
-import sys
-import tomllib
-from pathlib import Path
-
-archive = Path("regen/runs/study")
-differ = 0
-for record in sorted(archive.glob("*-try*/run.toml")):
-    run, name = tomllib.loads(record.read_text()), record.parent.name
-    if run["status"] != "completed" or "final" not in run:
-        print("skipped", name)
-        continue
-    n = run["final"]["attempt"]
-    (candidate,) = record.parent.glob(f"*-{n}.py")
-    out = archive / "rescore" / name
-    # `babregen score` needs an output directory that does not exist, so a second pass starts fresh.
-    shutil.rmtree(out, ignore_errors=True)
-    code = subprocess.run(
-        ["babregen", "score", run["unit"], str(candidate), "--base", run["base"]["commit"],
-         "--timeout", str(run["tool"]["scoring_timeout_s"]), "--out", str(out)],
-        capture_output=True, check=False,
-    ).returncode
-    again = tomllib.loads((out / "run.toml").read_text())
-    attempt = next(a for a in run["attempt"] if a["n"] == n)
-    same = (
-        again["accepted"] == run["accepted"]
-        and code == (0 if run["accepted"] else 1)
-        and all(again["final"][k] == v for k, v in run["final"].items() if k != "attempt")
-        # `n` and `session` belong to the model run: the rescored file is attempt 1 and has no session.
-        and all(again["attempt"][0][k] == v for k, v in attempt.items() if k not in ("n", "session"))
-    )
-    print("reproduced" if same else "DIFFERS", name)
-    differ += not same
-sys.exit(differ)
-```
-:::
 
 ## The commit of the machine part {#sec-fw-commit}
 
@@ -1399,7 +1352,7 @@ GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | repeat the two edits and the check of @sec-fw-freeze |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen/qwen3-coder-30b:2` | the model was loaded twice | `lms unload "qwen/qwen3-coder-30b:2"` |
-| `uv run babregen --version` prints a version below 0.5.0 | the clone is not at the tag `babregen-v0.5.0` | clone again with `--branch babregen-v0.5.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.6.0 | the clone is not at the tag `babregen-v0.6.0` | clone again with `--branch babregen-v0.6.0`, then `uv sync` |
 | `gate page` prints `pushed = false` | the branch has no upstream | nothing; the page records it |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
@@ -1419,8 +1372,8 @@ for example `COMPACT06`.
 
 ## What was tested with the helper scripts {#sec-fw-tested}
 
-The scripts were run on 2026-12-02 in a scratch clone at the tag
-`{python} EXAMPLES_REF`, with `qwen3.8-27b` at a context length of 32768
+The scripts were run on 2026-12-02 in a scratch clone at the tag `babregen-v0.5.0`, with
+babregen 0.5.0 and `qwen3.8-27b` at a context length of 32768
 (@tbl-fw-tested). The numbers are small. They say that the scripts work on this
 material and nothing about the quality of the proposals, which no person has rated.
 
