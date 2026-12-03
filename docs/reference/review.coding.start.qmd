@@ -22,9 +22,9 @@ Open a coding: write the manifest, the two briefs and ``proposals/``.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                          |
-|--------|------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a run is aborted, a canary or accepted, a path lies outside ``regen/runs/``, a run is named twice, or ``directory`` is not empty. |
+| Name   | Type                                                       | Description                                                                                                                                           |
+|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a run is aborted, a canary or accepted, a path lies outside ``regen/runs/``, a run is named twice, no run is named, or ``directory`` is not empty. |
 
 ## Examples {.doc-section .doc-section-examples}
 
