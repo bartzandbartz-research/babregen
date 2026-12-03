@@ -4,7 +4,7 @@ SPDX-PackageSupplier = "bartzbeielstein <32470350+bartzbeielstein@users.noreply.
 SPDX-PackageDownloadLocation = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
 
 [[annotations]]
-path = [".gitignore", ".python-version", "pyproject.toml", "uv.lock", "junit.xml", ".pre-commit-config.yaml", "_variables.yml", "objects.json", ".vscode/**", "regen/schemas/**"]
+path = [".gitignore", ".python-version", "pyproject.toml", "uv.lock", "junit.xml", ".pre-commit-config.yaml", "_variables.yml", "_environment", "objects.json", ".vscode/**", "regen/schemas/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 bartzbeielstein"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
