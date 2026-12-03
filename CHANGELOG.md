@@ -1,4 +1,26 @@
 
+## [0.6.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.5.0...v0.6.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **coding:** say what is missing when coding start gets no run ([902b53a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/902b53a8cf50dc0670774f0b630f7fe7899df01f))
+
+
+### Documentation
+
+* refresh freeze cache after the release render ([c045dee](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c045deeb0793207d685c6b6114b790de0740da75))
+* refresh freeze cache after the release render ([7f9a93b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7f9a93b1a4dbd7ce98b4b3a1aa40f8a342c50ab9))
+* refresh freeze cache after the release render ([5db39cc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5db39cc326144560c57738de3927d9008a28a508))
+* **api:** regenerate quartodoc reference stubs ([947ee9f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/947ee9f1c28a104abf0f08d850d546142567800d))
+* refresh freeze cache after the release render ([4384967](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4384967b919dfa329248f36282571f7d012dffe8))
+
+
+### Features
+
+* **judge:** add babregen rescore to score archived runs again ([c6356f0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c6356f0f52b7913e5384fb4c0d5451edc7c7f3fa))
+
+
 ## [0.5.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.4.0...v0.5.0) (2026-12-01)
 
 
