@@ -46,6 +46,7 @@ __all__ = [
     "pilot_status",
     "review_dirs",
     "review_id",
+    "study_rows",
     "waits_for_operator",
 ]
 
@@ -237,13 +238,18 @@ def _read(found: Results, root: Path, path: Path) -> dict | None:
         return None
 
 
-def find_results(root: Path) -> Results:
+def find_results(root: Path, study: str = "") -> Results:
     """Walk ``regen/runs/`` once: mutation reports, run records and review directories.
 
-    A directory named ``sealed`` or ``proposals`` is never entered.
+    A mutation report is a file of ``regen/runs/mutate/`` or, for the study directory
+    `study` (a path below the project root), of its directory ``mutation/``. What lies in
+    the study comes last in each list, so that the result of the study is the one that a
+    row of the overview shows. A directory named ``sealed`` or ``proposals`` is never
+    entered.
     """
     found = Results()
     base = root / "regen" / "runs"
+    places = [base / "mutate"] + ([root / study / "mutation"] if study else [])
     for here, dirs, files in os.walk(base):
         dirs[:] = sorted(d for d in dirs if d not in ("sealed", "proposals"))
         rel = Path(here).relative_to(root).as_posix()
@@ -253,12 +259,64 @@ def find_results(root: Path) -> Results:
             found.codings.append(rel)
         if "run.toml" in files and (run := _read(found, root, Path(here) / "run.toml")):
             found.runs.append((rel, run))
-        if Path(here) == base / "mutate":
+        if Path(here) in places:
             for name in sorted(files):
                 path = Path(here) / name
                 if name.endswith(".toml") and (report := _read(found, root, path)):
                     found.mutations.append((f"{rel}/{name}", report))
+    if study:
+        prefix = study + "/"
+        found.gates.sort(key=lambda rel: rel.startswith(prefix))
+        found.codings.sort(key=lambda rel: rel.startswith(prefix))
+        found.mutations.sort(key=lambda entry: entry[0].startswith(prefix))
     return found
+
+
+def _verdict(run: dict) -> str:
+    accepted = run.get("accepted")
+    if accepted is True:
+        return "accepted"
+    return "rejected" if accepted is False else str(run.get("status", "found"))
+
+
+def study_rows(found: Results, study: str) -> list[list[str]]:
+    """What the study directory `study` holds, one row for each result, from `found`.
+
+    A row is the part of the study (``control``, ``mutation``, ``canary``, ``run`` or
+    ``rescore``), the name of the directory or file, the unit and the result. The parts
+    are the places that ``babregen report`` reads; a run record elsewhere in the
+    directory is left out, as the report leaves it out.
+    """
+    parts = {
+        study: "run",
+        f"{study}/controls": "control",
+        f"{study}/rescore": "rescore",
+    }
+    rows: list[list[str]] = []
+    for rel, data in found.mutations:
+        if rel.startswith(f"{study}/mutation/"):
+            killed, planted = data.get("killed"), data.get("planted")
+            rows.append(
+                [
+                    "mutation",
+                    Path(rel).name,
+                    str(data.get("unit", "")),
+                    f"{killed} of {planted} killed",
+                ]
+            )
+    for rel, data in found.runs:
+        part = parts.get(Path(rel).parent.as_posix())
+        if part is None or (part == "run" and data.get("protocol") == "score"):
+            continue
+        result = _verdict(data)
+        if part == "run" and data.get("protocol") == "canary":
+            part = "canary"
+        elif part == "run":
+            seed = data.get("generator", {}).get("seed", "")
+            result = f"seed {seed}: {result}"
+        rows.append([part, Path(rel).name, str(data.get("unit", "")), result])
+    order = ("control", "mutation", "canary", "run", "rescore")
+    return sorted(rows, key=lambda row: (order.index(row[0]), row[1]))
 
 
 def _names_of(found: Results, root: Path, path: Path, table: str) -> tuple[str, ...]:

@@ -211,3 +211,8 @@ A text of a language model reads like a result. A reader must see who wrote it a
 it made up."""
 evaluations = ["test_a_model_summary_is_marked_and_its_unknown_numbers_are_listed"]
 decisions = ["study-report"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_longsteps.py"
+kind = "test"
+note = "a study made through the interface is read by read_study"

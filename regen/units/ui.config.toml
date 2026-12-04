@@ -2,15 +2,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The two configuration files of the browser interface: regen/ui.toml (the chosen pilots and
-the default protocol of local; committed; only the interface writes it) and machine.toml
-(the port and the options of local for one clone on one machine; below the git directory;
-never committed). Both are loaded strictly, and a file is written in one step."""
+The two configuration files of the browser interface: regen/ui.toml (the chosen pilots, the
+default protocol of local and the study directory; committed; the interface writes the pilots
+and keeps the two keys that a person sets in an editor) and machine.toml (the port and the
+options of local for one clone on one machine, with the template and the reasoning mode of
+the model; below the git directory; never committed). Both are loaded strictly, and a file is
+written in one step."""
 pace = "slow"
 public = [
     "DEFAULT_PORT",
     "DEFAULT_PROTOCOL",
     "FORMAT",
+    "REASONING",
+    "RESERVED",
+    "TEMPLATES",
     "LocalOptions",
     "MachineConfig",
     "UiConfig",
@@ -156,3 +161,22 @@ note = ""
 ref = "tests/test_ui_workflow.py"
 kind = "test"
 note = "the workflow through the interface, step by step"
+
+[[intent]]
+id = "UICFG-4"
+scope = "LocalOptions.template, LocalOptions.reasoning, UiConfig.study"
+invariant = """
+The template and the reasoning mode of local are accepted only if they are values that the
+command line takes for --template and --reasoning, from a file and from the settings form alike.
+The study is the name of one directory directly below regen/runs/: letters, digits, dot, dash
+and underscore, no path, and none of the directories that the interface fills without a study. A
+study that is not set is left out of regen/ui.toml."""
+reason = """
+The values become arguments of a command and a directory that steps write into. A template that
+the command would refuse must be refused when it is set, not at the start of a run, and a study
+must not point outside regen/runs/."""
+evaluations = [
+    "test_the_template_and_the_reasoning_are_values_of_the_command_line",
+    "test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set",
+]
+decisions = ["browser-interface"]

@@ -219,6 +219,7 @@ def message_for(job: Job) -> str | None:
         "mutate": lambda: f"chore(regen): record the mutation analysis of {_one_line(i['unit'])}",
         "score": lambda: f"chore(regen): record the score run of {_one_line(i['unit'])}",
         "local": lambda: f"chore(regen): record the local run of {_one_line(i['unit'])}",
+        "rescore": lambda: "chore(regen): record the rescored runs of the study",
         "gate-start": lambda: f"gate({_where(job)}): start",
         "coding-start": lambda: f"coding({_where(job)}): start",
     }
@@ -227,8 +228,13 @@ def message_for(job: Job) -> str | None:
 
 
 def _where(job: Job) -> str:
-    """The name of the directory that a start job made, for its commit message."""
-    return _one_line(PurePosixPath(job.files[0]).parent.name) if job.files else ""
+    """The name of the directory that a start job made, for its commit message; for the
+    directory ``gate`` or ``coding`` of a study, the name of the study directory."""
+    if not job.files:
+        return ""
+    made = PurePosixPath(job.files[0]).parent
+    named = made.parent if made.name == job.kind.removesuffix("-start") else made
+    return _one_line(named.name)
 
 
 def chain_conflict(paths: Sequence[str]) -> str | None:

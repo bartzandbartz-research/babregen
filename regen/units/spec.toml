@@ -673,3 +673,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_study.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_longsteps.py"
+kind = "test"

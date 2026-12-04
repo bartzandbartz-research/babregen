@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 import shlex
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
@@ -101,9 +102,7 @@ def start_page(request: Request) -> Response:
 def _pilots_job(app: App, pilots: tuple[str, ...]) -> Callable[[], Outcome]:
     def work() -> Outcome:
         current = config.load_ui(app.project.root)
-        path = config.write_ui(
-            app.project.root, config.UiConfig(pilots, current.protocol)
-        )
+        path = config.write_ui(app.project.root, replace(current, pilots=pilots))
         relative = path.relative_to(app.project.root).as_posix()
         return Outcome(
             "ok",
@@ -209,6 +208,31 @@ def _review_rows(reviews: tuple[status.ReviewDir, ...]) -> html.Html:
     return html.table(["directory", "kind", "stage", "next", "facts"], rows)
 
 
+STUDY_STEPS = ("score", "mutate", "local", "rescore", "gate-start", "coding-start")
+"""The steps that write into the study directory, in the order of a study."""
+
+
+def _study_section(study: str, found: status.Results) -> str:
+    """The study directory: the steps that write into it and what it holds."""
+    links = " ".join(
+        html.link(f"/step/{name}", name, new_tab=True) for name in STUDY_STEPS
+    )
+    rows = status.study_rows(found, study)
+    held = (
+        html.table(["part", "name", "unit", "result"], rows)
+        if rows
+        else "<p>It holds no control, no mutation report and no run yet.</p>"
+    )
+    return (
+        f"<h2>Study {html.esc(study)}</h2>"
+        '<p class="note">These steps write into the study directory, in the places that '
+        "babregen report reads: score a control, mutate, local (the canary and the runs), "
+        "rescore, and the starts of the gate and of the coding. Commit after the last "
+        "run: a commit between two runs gives them different base commits.</p>"
+        f"<p>{links}</p>{held}"
+    )
+
+
 def overview_page(request: Request) -> Response:
     """``GET /overview``: the state of every unit of the pilots and the review directories."""
     app = request.app
@@ -225,7 +249,7 @@ def overview_page(request: Request) -> Response:
             f"{html.link('/', 'Choose the package directories')} first.</p>"
         )
         return render(request, "Overview", body, counters=counters)
-    found = status.find_results(app.project.root)
+    found = status.find_results(app.project.root, chosen.study_dir)
     reviews = status.review_dirs(loaded.spec, found)
     sections = []
     heads = ["unit", *status.COLUMNS]
@@ -252,6 +276,8 @@ def overview_page(request: Request) -> Response:
         )
     )
     sections.append(f"<h2>Steps without a unit</h2><p>{tools}</p>")
+    if chosen.study:
+        sections.append(_study_section(chosen.study_dir, found))
     if found.unreadable:
         rows = [[name, reason] for name, reason in found.unreadable]
         sections.append(
@@ -318,8 +344,24 @@ def _commit_section(request: Request, job: Job, states: dict[str, str]) -> str:
         plan = commit.plan_commit(root, job)
     except ConfigurationError as exc:
         return f'<h2>Commit</h2><p class="error">{html.esc(exc)}</p>'
-    return "<h2>Commit</h2>" + sections.commit_block(
-        request, plan, f"/commit/{job.id}", root
+    return (
+        "<h2>Commit</h2>"
+        + _study_note(root, job)
+        + sections.commit_block(request, plan, f"/commit/{job.id}", root)
+    )
+
+
+def _study_note(root: Path, job: Job) -> str:
+    """A sentence above the commit button of a result of the study: when to commit."""
+    study = config.load_ui(root).study_dir
+    if not study or not any(name.startswith(study + "/") for name in job.files):
+        return ""
+    if job.kind not in ("mutate", "score", "local"):
+        return ""
+    return (
+        '<p class="note">This result belongs to the study. A commit moves HEAD, and a run '
+        "that starts afterwards names another base commit, which babregen report lists "
+        "as a deviation. Commit after the last run of the study.</p>"
     )
 
 
@@ -474,6 +516,22 @@ _FIELDS = (
         "The context length the model was loaded with.",
     ),
     ("endpoint", "Endpoint", "URL of the model server on this machine."),
+    (
+        "template",
+        "Template",
+        (
+            f"The prompt format of the model: {', '.join(config.TEMPLATES)}. "
+            "Empty means the default of local."
+        ),
+    ),
+    (
+        "reasoning",
+        "Reasoning",
+        (
+            f"The reasoning mode: {', '.join(config.REASONING)}. "
+            "Empty means the default of local."
+        ),
+    ),
 )
 
 
@@ -485,6 +543,8 @@ def _values(machine: config.MachineConfig) -> dict[str, str]:
         "model_sha256": local.model_sha256,
         "context_length": local.context_length,
         "endpoint": local.endpoint,
+        "template": local.template,
+        "reasoning": local.reasoning,
     }
     return {key: "" if value is None else str(value) for key, value in raw.items()}
 
@@ -553,7 +613,9 @@ def _step(request: Request) -> tuple[steps.Step, steps.Context] | Response:
         )
     ui = config.load_ui(root)
     machine = config.load_machine(request.app.project.state_dir)
-    return step, steps.Context(root, spec, ui.pilots, machine, ui.protocol)
+    return step, steps.Context(
+        root, spec, ui.pilots, machine, ui.protocol, ui.study_dir
+    )
 
 
 def step_page(request: Request) -> Response:

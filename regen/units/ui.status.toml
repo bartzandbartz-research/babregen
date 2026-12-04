@@ -23,6 +23,7 @@ public = [
     "review_id",
     "pilot_status",
     "review_dirs",
+    "study_rows",
     "waits_for_operator",
 ]
 depends_on = [
@@ -193,3 +194,23 @@ to act in a terminal, and a coding in progress had no link in its row. Decision 
 stays: no button for these steps, so the words must lead."""
 evaluations = ["test_every_next_step_of_a_row_has_a_way_to_take_it"]
 decisions = ["browser-interface"]
+
+[[intent]]
+id = "UISTA-7"
+scope = "find_results, study_rows"
+invariant = """
+With a study directory, the mutation reports of its directory mutation/ are found beside those
+of regen/runs/mutate/, and what lies in the study comes last among the reports, the gates and
+the codings, so that a row of the overview shows the result of the study. study_rows lists what
+the study holds by the places that babregen report reads: the controls, the mutation reports,
+the canaries, the runs and the rescored runs. A run record elsewhere and a score run in the
+place of the runs are left out."""
+reason = """
+A person who runs a study in the browser must see which controls and which seeds are done. A
+table that followed another rule than the report would promise a report that the command does
+not write."""
+evaluations = [
+    "test_the_reports_and_the_reviews_of_a_study_are_found_and_come_last",
+    "test_the_overview_lists_what_the_study_holds_and_links_its_steps",
+]
+decisions = ["browser-interface", "study-report"]

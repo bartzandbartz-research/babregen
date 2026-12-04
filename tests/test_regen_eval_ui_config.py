@@ -118,3 +118,54 @@ def test_a_model_that_starts_with_a_dash_is_refused_because_it_becomes_an_argume
     with pytest.raises(ValueError, match="must not start with a dash"):
         config.LocalOptions(model="--help")
     assert config.LocalOptions(model="qwen/x").model == "qwen/x"
+
+
+def _choices(option: str) -> tuple[str, ...]:
+    """The values that the command line takes for an option of ``local``."""
+    from babregen.cli import build_parser
+
+    (commands,) = [a for a in build_parser()._actions if a.dest == "command"]
+    (found,) = [a for a in commands.choices["local"]._actions if a.dest == option]
+    return tuple(found.choices)
+
+
+def test_the_template_and_the_reasoning_are_values_of_the_command_line(tmp_path):
+    assert sorted(config.TEMPLATES) == sorted(_choices("template"))
+    assert sorted(config.REASONING) == sorted(_choices("reasoning"))
+    chosen = config.MachineConfig(
+        None, config.LocalOptions("m", SHA, 4096, None, "qwen4", "off")
+    )
+    path = config.write_machine(tmp_path, chosen)
+    assert 'template = "qwen4"' in path.read_text()
+    assert config.load_machine(tmp_path) == chosen
+    form = config.machine_from_fields({"template": " mistral ", "reasoning": "none"})
+    assert (form.local.template, form.local.reasoning) == ("mistral", "none")
+    assert config.machine_from_fields({"template": ""}).local.template is None
+    for fields, word in (
+        ({"template": "gpt"}, "template"),
+        ({"reasoning": "yes"}, "reasoning"),
+    ):
+        with pytest.raises(ConfigurationError, match=f"{word} must be one of"):
+            config.machine_from_fields(fields)
+    path.write_text('format = 1\n[local]\ntemplate = "gpt"\n')
+    with pytest.raises(ConfigurationError, match="template must be one of: chatml"):
+        config.load_machine(tmp_path)
+
+
+def test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set(tmp_path):
+    assert config.UiConfig().study_dir == ""
+    plain = config.write_ui(tmp_path, config.UiConfig(("samplepkg",))).read_text()
+    assert "study" not in plain
+    chosen = config.UiConfig(("samplepkg",), "my-protocol", "study-2")
+    path = config.write_ui(tmp_path, chosen)
+    assert 'study = "study-2"' in path.read_text()
+    assert config.load_ui(tmp_path) == chosen
+    assert chosen.study_dir == "regen/runs/study-2"
+    for name in ("a/b", "../x", ".hidden", "-x", "with space", *config.RESERVED):
+        path.write_text(f'format = 1\npilots = []\nstudy = "{name}"\n')
+        with pytest.raises(ConfigurationError) as caught:
+            config.load_ui(tmp_path)
+        assert str(path) in str(caught.value) and "study directory" in str(caught.value)
+    path.write_text("format = 1\npilots = []\nstudy = 1\n")
+    with pytest.raises(ConfigurationError, match="study must be a string"):
+        config.load_ui(tmp_path)

@@ -3,7 +3,7 @@
 
 """The results of the long commands, read from the files that the commands wrote.
 
-A long job runs ``mutate``, ``score`` or ``local`` as a subprocess. When it has ended, the
+A long job runs ``mutate``, ``score``, ``local`` or ``rescore`` as a subprocess. When it has ended, the
 functions here read what the command wrote below ``regen/runs/``, the mutation report or
 ``run.toml``, and make the tables, the texts and the list of files of the result page from
 those files; nothing is taken from the terminal output. The overview finds the same files
@@ -24,6 +24,7 @@ __all__ = [
     "MAX_FILES",
     "collect_local",
     "collect_mutate",
+    "collect_rescore",
     "collect_score",
     "free_path",
     "run_dirs",
@@ -192,8 +193,22 @@ def _run_outcome(root: Path, directories: list[str]) -> Outcome:
         summary = "accepted" if data["accepted"] else "rejected"
     else:
         summary = str(data.get("status", "finished"))
-    files = [f for d in directories for f in _files_below(root, root / d)]
     message = "The run is " + ", ".join(directories) + "."
+    files, message = _listed(root, directories, message)
+    return Outcome(
+        summary=summary,
+        message=message,
+        tables=_run_tables(data),
+        files=files,
+    )
+
+
+def _listed(
+    root: Path, directories: list[str], message: str
+) -> tuple[tuple[str, ...], str]:
+    """The files below `directories` for the commit button, and `message` with a sentence
+    added if there are more than `MAX_FILES`: then none is listed."""
+    files = [f for d in directories for f in _files_below(root, root / d)]
     if len(files) > MAX_FILES:
         # No silent cut: a list that leaves files out would let one commit take part of a run.
         message += (
@@ -202,12 +217,7 @@ def _run_outcome(root: Path, directories: list[str]) -> Outcome:
             "in a terminal."
         )
         files = []
-    return Outcome(
-        summary=summary,
-        message=message,
-        tables=_run_tables(data),
-        files=tuple(files),
-    )
+    return tuple(files), message
 
 
 def collect_score(root: Path, out: str) -> Callable[[int], Outcome]:
@@ -231,6 +241,51 @@ def run_dirs(root: Path) -> set[str]:
     }
 
 
-def collect_local(root: Path, before: set[str]) -> Callable[[int], Outcome]:
-    """The collector of a ``local`` job: the run directories that are new since `before`."""
+def collect_local(
+    root: Path, before: set[str], out: str = ""
+) -> Callable[[int], Outcome]:
+    """The collector of a ``local`` job: the run directory `out` that it was told to write,
+    or without one the run directories that are new since `before`."""
+    if out:
+        return lambda code: _run_outcome(root, [out] if (root / out).is_dir() else [])
     return lambda code: _run_outcome(root, sorted(run_dirs(root) - before))
+
+
+def collect_rescore(root: Path, study: str, out: str) -> Callable[[int], Outcome]:
+    """The collector of a ``rescore`` job that was told to keep the rescored runs of the
+    study directory `study` below `out`: one row for each rescored run, with the verdict
+    that the run recorded and the verdict of its rescored copy. Whether every run is
+    reproduced is the exit code of the command, which also compares the counts."""
+
+    def verdict(path: Path) -> str:
+        data = read_toml(path) if path.is_file() else {}
+        return {True: "accepted", False: "rejected"}.get(data.get("accepted"), "none")
+
+    def collect(code: int) -> Outcome:
+        kept = sorted((root / out).glob("*/run.toml"))
+        if not kept:
+            return Outcome(message="The command kept no rescored run.")
+        rows = [
+            [
+                path.parent.name,
+                verdict(root / study / path.parent.name / "run.toml"),
+                verdict(path),
+            ]
+            for path in kept
+        ]
+        said = {0: "every run is reproduced", 1: "at least one run differs"}
+        files, message = _listed(root, [out], f"The rescored runs are below {out}.")
+        return Outcome(
+            summary=f"runs rescored: {len(rows)}, {said.get(code, 'the command failed')}",
+            message=message,
+            tables=(
+                {
+                    "title": "Rescored runs",
+                    "headers": ["run", "recorded", "rescored"],
+                    "rows": rows,
+                },
+            ),
+            files=files,
+        )
+
+    return collect

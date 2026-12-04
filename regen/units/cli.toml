@@ -274,3 +274,8 @@ decisions = ["study-report"]
 [[consumers]]
 ref = "tests/test_report_command.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_config.py"
+kind = "test"
+note = "the values of --template and --reasoning"

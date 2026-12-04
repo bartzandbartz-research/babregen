@@ -80,6 +80,9 @@ class Context:
         pilots (tuple[str, ...]): The chosen pilots, as dotted package names.
         machine (MachineConfig): The settings of this machine (the options of ``local``).
         protocol (str): The default protocol of ``local``, from ``regen/ui.toml``.
+        study (str): The study directory below the project root, from ``regen/ui.toml``;
+            ``""`` if the project has none. With a study, the long steps and the two
+            starts write into the places that ``babregen report`` reads.
     """
 
     root: Path
@@ -87,6 +90,7 @@ class Context:
     pilots: tuple[str, ...] = ()
     machine: MachineConfig = field(default_factory=MachineConfig)
     protocol: str = DEFAULT_PROTOCOL
+    study: str = ""
 
     @property
     def records(self) -> RegenSpec:
@@ -190,7 +194,7 @@ LISTS: dict[str, Callable[[Context], list[tuple[str, str]]]] = {
     "schemas": lambda c: _pairs(sorted(FIELDS)),
     "examples": lambda c: _pairs(sorted(EXAMPLES)),
     "checks": lambda c: [(i, f"{i}: {text}") for i, _level, text in CHECKS],
-    "candidates": lambda c: _pairs(_tracked(c.root)),
+    "candidates": lambda c: _pairs(_candidates(c)),
     "mutation_reports": lambda c: _reports(c),
     "rejected_runs": lambda c: _rejected(c),
     "gate_dirs": lambda c: _dirs(c, "gate"),
@@ -286,10 +290,15 @@ def form_html(
             rows.append(f'<label class="text">{e(f.label)}{field}{hint}</label>')
     missing = step.blockers(context) if step.blockers else []
     if missing:
-        items = "".join(f"<li>{e(m)}</li>" for m in missing)
+        items = "".join(f"<li>{html.esc(m)}</li>" for m in missing)
+        where = (
+            f'<p>Set it on the {html.link("/settings", "settings page")}.</p>'
+            if any("this machine" in m for m in missing)
+            else ""
+        )
         return html.Html(
             f'<p class="error">This step cannot start yet. Missing:</p><ul>{items}</ul>'
-            f'<p>Set it on the {html.link("/settings", "settings page")}.</p>'
+            f"{where}"
         )
     previews = step.writes or step.plan is not None
     phase = '<input type="hidden" name="phase" value="preview">' if previews else ""
@@ -437,6 +446,20 @@ def _tracked(root: Path) -> list[str]:
     return sorted(names)[:2000]
 
 
+def _candidates(c: Context) -> list[str]:
+    """The candidates of ``score``: the tracked Python files and, for a study, the Python
+    files of its directory ``controls/candidates/``, tracked or not."""
+    names = set(_tracked(c.root))
+    place = f"{c.study}/controls/candidates"
+    if c.study and (c.root / place).is_dir():
+        names |= {
+            f"{place}/{p.name}"
+            for p in (c.root / place).iterdir()
+            if p.suffix == ".py" and p.is_file() and not p.is_symlink()
+        }
+    return sorted(names)
+
+
 def _bases(root: Path) -> list[tuple[str, str]]:
     """``HEAD`` and the last ten commits, the revisions that ``score`` may judge against."""
     found = [("HEAD", "HEAD (the current commit)")]
@@ -460,10 +483,14 @@ def _today() -> str:
 
 
 def _plan_mutate(c: Context, v: Values) -> Plan:
-    """``mutate`` writes its report to ``regen/runs/mutate/<date>-<unit>-<commit12>[-r<k>].toml``."""
+    """``mutate`` writes its report to ``regen/runs/mutate/<date>-<unit>-<commit12>[-r<k>].toml``,
+    in a study to ``<study>/mutation/<unit>[-r<k>].toml``."""
     unit = str(v["unit"])
-    stem = f"{_today()}-{_stem(c, unit)}-{_git.commit_of(c.root)[:12]}"
-    path = results.free_path(c.root / "regen" / "runs" / "mutate", stem, ".toml")
+    if c.study:
+        path = results.free_path(c.root / c.study / "mutation", _stem(c, unit), ".toml")
+    else:
+        stem = f"{_today()}-{_stem(c, unit)}-{_git.commit_of(c.root)[:12]}"
+        path = results.free_path(c.root / "regen" / "runs" / "mutate", stem, ".toml")
     out = path.relative_to(c.root).as_posix()
     argv = _command(c, "mutate", unit, "--out", out)
     for key in ("max", "timeout"):
@@ -472,10 +499,16 @@ def _plan_mutate(c: Context, v: Values) -> Plan:
 
 
 def _plan_score(c: Context, v: Values) -> Plan:
-    """``score`` writes a new run directory ``regen/runs/<date>-<unit>-score-<candidate>[-r<k>]/``."""
+    """``score`` writes a new run directory ``regen/runs/<date>-<unit>-score-<candidate>[-r<k>]/``,
+    in a study the control ``<study>/controls/<candidate>[-r<k>]/``."""
     unit, candidate = str(v["unit"]), str(v["candidate"])
-    stem = f"{_today()}-{_stem(c, unit)}-score-{Path(candidate).stem}"
-    path = results.free_path(c.root / "regen" / "runs", stem, "")
+    if c.study:
+        path = results.free_path(
+            c.root / c.study / "controls", Path(candidate).stem, ""
+        )
+    else:
+        stem = f"{_today()}-{_stem(c, unit)}-score-{Path(candidate).stem}"
+        path = results.free_path(c.root / "regen" / "runs", stem, "")
     out = path.relative_to(c.root).as_posix()
     shown = f"./{candidate}" if candidate.startswith("-") else candidate
     argv = _command(c, "score", unit, shown, "--base", str(v["base"]), "--out", out)
@@ -498,27 +531,77 @@ def _local_missing(c: Context) -> list[str]:
     return missing
 
 
+def _study_run(c: Context, v: Values) -> str:
+    """The run directory of ``local`` in a study: ``<study>/canary[-r<k>]`` for a canary,
+    else ``<study>/<unit>-seed<seed>-try<k>`` with the first k that is free."""
+    base = c.root / c.study
+    if v["canary"]:
+        path = results.free_path(base, "canary", "")
+    else:
+        if not v["seed"]:
+            raise ValueError("Seed: a run of a study names its seed")
+        stem, k = f"{_stem(c, str(v['unit']))}-seed{v['seed']}-try", 1
+        while (base / f"{stem}{k}").exists():
+            k += 1
+        path = base / f"{stem}{k}"
+    return path.relative_to(c.root).as_posix()
+
+
 def _plan_local(c: Context, v: Values) -> Plan:
-    """``local`` chooses its own run directory; the new one is found after the job."""
+    """``local`` chooses its own run directory, and the new one is found after the job; in
+    a study the interface names the directory, see `_study_run`."""
     local = c.machine.local
     argv = _command(
         c, "local", str(v["unit"]), "--model", str(local.model),
         "--model-sha256", str(local.model_sha256), "--context-length", str(local.context_length),
         "--protocol", c.protocol,
     )  # fmt: skip
-    if local.endpoint:
-        argv += ["--endpoint", local.endpoint]
+    for key in ("endpoint", "template", "reasoning"):
+        argv += [f"--{key}", got] if (got := getattr(local, key)) else []
     for key in ("attempts", "seed"):
         argv += [f"--{key}", v[key]] if v[key] else []
     argv += ["--canary"] if v["canary"] else []
+    out = _study_run(c, v) if c.study else ""
+    argv += ["--out", out] if out else []
     before = results.run_dirs(c.root)
-    return Plan(tuple(argv), "", lambda: results.collect_local(c.root, before))
+    return Plan(tuple(argv), out, lambda: results.collect_local(c.root, before, out))
+
+
+def _study_missing(c: Context) -> list[str]:
+    """What a step of a study still needs: the study directory."""
+    if c.study:
+        return []
+    return ["the key study in regen/ui.toml, which names the study directory"]
+
+
+def _plan_rescore(c: Context, v: Values) -> Plan:
+    """``rescore`` scores the runs directly below the study directory again and keeps the
+    rescored runs below ``<study>/rescore/``, where ``babregen report`` reads them."""
+    out = f"{c.study}/rescore"
+    if (c.root / out).exists():
+        raise ValueError(
+            f"{out} exists: the runs of this study were rescored, and a rescored run is "
+            "never overwritten. Remove the directory in a terminal to rescore again."
+        )
+    argv = _command(c, "rescore", c.study, "--out", out)
+    return Plan(tuple(argv), out, lambda: results.collect_rescore(c.root, c.study, out))
+
+
+def _in_study(c: Context, rel: str, *places: str) -> bool:
+    """Whether the result `rel` belongs to the lists of a start: without a study every
+    result does, with a study one whose directory is one of `places` of the study."""
+    if not c.study:
+        return True
+    return Path(rel).parent.as_posix() in [f"{c.study}{p}" for p in places]
 
 
 def _reports(c: Context) -> list[tuple[str, str]]:
-    """The mutation reports that have survivors, for ``gate start``."""
+    """The mutation reports that have survivors, for ``gate start``; in a study those of
+    the study."""
     listed = []
-    for rel, data in status.find_results(c.root).mutations:
+    for rel, data in status.find_results(c.root, c.study).mutations:
+        if not _in_study(c, rel, "/mutation"):
+            continue
         planted, killed = data.get("planted"), data.get("killed")
         if type(planted) is int and type(killed) is int and killed < planted:
             listed.append(
@@ -528,11 +611,14 @@ def _reports(c: Context) -> list[tuple[str, str]]:
 
 
 def _rejected(c: Context) -> list[tuple[str, str]]:
-    """The completed runs that were rejected, for ``coding start``."""
+    """The completed runs that were rejected, for ``coding start``; in a study its runs
+    and its controls."""
     return [
         (rel, f"{rel}: {data.get('unit')}")
         for rel, data in status.find_results(c.root).runs
-        if data.get("accepted") is False and data.get("status") == "completed"
+        if data.get("accepted") is False
+        and data.get("status") == "completed"
+        and _in_study(c, rel, "", "/controls")
     ]
 
 
@@ -541,7 +627,18 @@ def _dirs(c: Context, kind: str) -> list[tuple[str, str]]:
 
 
 def _start_dir(c: Context, kind: str, stem: str) -> Path:
-    return results.free_path(c.root / "regen" / "runs" / kind, f"{_today()}-{stem}", "")
+    """The new directory of a gate or a coding; in a study ``<study>/gate`` or
+    ``<study>/coding``, which is refused if it exists, because the report reads one."""
+    if c.study:
+        where = c.root / c.study / kind
+        if where.exists():
+            raise ValueError(
+                f"{c.study}/{kind} exists: the study has its {kind} already, and "
+                "babregen report reads this one directory"
+            )
+        return where
+    name = f"{_today()}-{stem}" if stem else _today()
+    return results.free_path(c.root / "regen" / "runs" / kind, name, "")
 
 
 def _gate_start(c: Context, v: Values, phase: str) -> Outcome:
@@ -549,7 +646,8 @@ def _gate_start(c: Context, v: Values, phase: str) -> Outcome:
     if not picked:
         raise ValueError("choose at least one mutation report")
     units = {
-        rel: data.get("unit") for rel, data in status.find_results(c.root).mutations
+        rel: data.get("unit")
+        for rel, data in status.find_results(c.root, c.study).mutations
     }
     stem = unit_stem(c.records, str(units.get(picked[0], "gate")))
     where = _start_dir(c, "gate", stem)
@@ -573,7 +671,7 @@ def _coding_start(c: Context, v: Values, phase: str) -> Outcome:
     picked = list(v["runs"])
     if not picked:
         raise ValueError("choose at least one rejected run")
-    where = results.free_path(c.root / "regen" / "runs" / "coding", _today(), "")
+    where = _start_dir(c, "coding", "")
     written = coding.start(c.root, where, [c.root / rel for rel in picked])
     rel = where.relative_to(c.root).as_posix()
     files = tuple(f for f in written if (c.root / f).is_file())
@@ -790,6 +888,7 @@ STEPS: dict[str, Step] = {
         Step("mutate", "Mutation analysis", _fields(_UNIT, "max|Maximum number of mutants|int|1:1000|*", "timeout|Seconds per evaluation run|int|1:3600|*"), _never, plan=_plan_mutate),
         Step("score", "Score a candidate", _fields(_UNIT, "candidate|Candidate (a tracked Python file)|select|candidates", "base|Base revision|select|bases"), _never, plan=_plan_score),
         Step("local", "Regenerate with a local model", _fields(_UNIT, "attempts|Attempts|int|1:10|*", "seed|Seed|int|0:1000000|*", "canary|Run the canary only|check||*"), _never, plan=_plan_local, blockers=_local_missing),
+        Step("rescore", "Score the runs of the study again", (), _never, plan=_plan_rescore, blockers=_study_missing),
         Step("new-unit", "New unit", _fields("module|Module|select|unrecorded", "pace|Pace|select|paces"), _new_unit, writes=True),
         Step("add-intent", "Add an intent item", _fields(_UNIT, "scope|Scope", "invariant|Invariant|area", "reason|Reason|area", "id|Id|text||*", "evaluations|Evaluations (one test name per line)|area||*", "decisions|Decisions|pick|decisions|*"), _add_intent, writes=True),
         Step("add-consumer", "Add a consumer", _fields(_UNIT, "ref|Reference (a repository path, or text for external)", "kind|Kind|select|kinds|*", "note|Note|text||*"), _add_consumer, writes=True),

@@ -3,8 +3,9 @@
 
 """The two configuration files of the browser interface, loaded strictly.
 
-``regen/ui.toml`` belongs to the project and is committed; only the interface writes it:
-the chosen pilots and the default protocol of ``local``. ``machine.toml`` belongs to one
+``regen/ui.toml`` belongs to the project and is committed: the chosen pilots, which the
+interface writes, and two keys that a person sets in an editor and the interface keeps, the
+default protocol of ``local`` and the study directory. ``machine.toml`` belongs to one
 clone on one machine, lives below the git directory and can never be committed: the port of
 the server and the options of ``local``. Neither is a record. Both are read against a fixed
 table of keys: an unknown key, a wrong type or a value out of range is a
@@ -29,6 +30,9 @@ __all__ = [
     "DEFAULT_PORT",
     "DEFAULT_PROTOCOL",
     "FORMAT",
+    "REASONING",
+    "RESERVED",
+    "TEMPLATES",
     "LocalOptions",
     "MachineConfig",
     "UiConfig",
@@ -50,6 +54,16 @@ DEFAULT_PORT = 8765
 DEFAULT_PROTOCOL = "regen-protocol"
 """The default ``--protocol`` of ``local``: the id of a decision record."""
 
+TEMPLATES = ("chatml", "mistral", "qwen4")
+"""The values of ``--template`` of ``local``. The command line is the source; a test compares."""
+
+REASONING = ("off", "on", "none")
+"""The values of ``--reasoning`` of ``local``. The command line is the source; a test compares."""
+
+RESERVED = ("mutate", "gate", "coding", "context", "schemas")
+"""The directories below ``regen/runs/`` that the interface fills without a study; none of
+them can be the study directory."""
+
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 _PROTOCOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _SHA = re.compile(r"[0-9a-fA-F]{64}")
@@ -70,11 +84,15 @@ class UiConfig:
         pilots (tuple[str, ...]): Dotted names of the package directories where babregen
             is applied; each starts with the package of the architecture record.
         protocol (str): The default ``--protocol`` of ``local``.
+        study (str): The name of the study directory below ``regen/runs/``; ``""`` if the
+            project has none. With a study, the steps of the interface write into the
+            places that ``babregen report`` reads.
 
     """
 
     pilots: tuple[str, ...] = ()
     protocol: str = DEFAULT_PROTOCOL
+    study: str = ""
 
     def __post_init__(self) -> None:
         for pilot in self.pilots:
@@ -84,6 +102,19 @@ class UiConfig:
             raise ValueError("pilots lists a package twice")
         if not _PROTOCOL.fullmatch(self.protocol):
             raise ValueError(f"protocol {self.protocol!r} is not a decision id")
+        if self.study and (
+            not _PROTOCOL.fullmatch(self.study) or self.study in RESERVED
+        ):
+            raise ValueError(
+                f"study {self.study!r} is not the name of a study directory below "
+                f"regen/runs/ (letters, digits, dot, dash and underscore; not one of "
+                f"{', '.join(RESERVED)})"
+            )
+
+    @property
+    def study_dir(self) -> str:
+        """The study directory below the project root, or ``""`` without a study."""
+        return f"regen/runs/{self.study}" if self.study else ""
 
 
 @dataclass(frozen=True)
@@ -95,6 +126,8 @@ class LocalOptions:
         model_sha256 (str | None): SHA-256 of the model file, 64 hexadecimal digits.
         context_length (int | None): Context length the model was loaded with.
         endpoint (str | None): URL of the model server; only a local address.
+        template (str | None): The prompt format, one of `TEMPLATES`.
+        reasoning (str | None): The reasoning mode, one of `REASONING`.
 
     """
 
@@ -102,6 +135,8 @@ class LocalOptions:
     model_sha256: str | None = None
     context_length: int | None = None
     endpoint: str | None = None
+    template: str | None = None
+    reasoning: str | None = None
 
     def __post_init__(self) -> None:
         if self.model is not None:
@@ -125,6 +160,12 @@ class LocalOptions:
                     "endpoint must be an http(s) URL of this machine "
                     "(127.0.0.1, localhost or ::1)"
                 )
+        for name, value, allowed in (
+            ("template", self.template, TEMPLATES),
+            ("reasoning", self.reasoning, REASONING),
+        ):
+            if value is not None and value not in allowed:
+                raise ValueError(f"{name} must be one of: {', '.join(allowed)}")
 
 
 @dataclass(frozen=True)
@@ -203,7 +244,7 @@ def load_ui(root: Path) -> UiConfig:
         root: The project root.
 
     Returns:
-        UiConfig: The pilots and the protocol.
+        UiConfig: The pilots, the protocol and the study directory.
 
     Raises:
         ConfigurationError: If the file is not valid TOML, has no ``format = 1``, holds
@@ -213,12 +254,14 @@ def load_ui(root: Path) -> UiConfig:
     path = ui_path(root)
     if not path.is_file():
         return UiConfig()
-    data = _read(path, {"pilots": list, "protocol": str})
+    data = _read(path, {"pilots": list, "protocol": str, "study": str})
     pilots = data.get("pilots", [])
     if not all(isinstance(p, str) for p in pilots):
         raise ConfigurationError(f"{path}: pilots must be an array of strings")
     try:
-        return UiConfig(tuple(pilots), data.get("protocol", DEFAULT_PROTOCOL))
+        return UiConfig(
+            tuple(pilots), data.get("protocol", DEFAULT_PROTOCOL), data.get("study", "")
+        )
     except ValueError as exc:
         raise ConfigurationError(f"{path}: {exc}") from exc
 
@@ -250,6 +293,8 @@ def load_machine(state_dir: Path) -> MachineConfig:
             "model_sha256": str,
             "context_length": int,
             "endpoint": str,
+            "template": str,
+            "reasoning": str,
         },
         "local.",
     )
@@ -265,14 +310,15 @@ def machine_from_fields(fields: Mapping[str, str]) -> MachineConfig:
     An empty field means not set.
 
     Args:
-        fields: ``port``, ``model``, ``model_sha256``, ``context_length`` and
-            ``endpoint`` as typed.
+        fields: ``port``, ``model``, ``model_sha256``, ``context_length``,
+            ``endpoint``, ``template`` and ``reasoning`` as typed.
 
     Returns:
         MachineConfig: The validated configuration.
 
     Raises:
-        ConfigurationError: If a field is not a number or out of range.
+        ConfigurationError: If a field is not a number, out of range or not one of
+            the values of its option.
 
     """
 
@@ -295,6 +341,8 @@ def machine_from_fields(fields: Mapping[str, str]) -> MachineConfig:
                 get("model_sha256"),
                 number("context_length"),
                 get("endpoint"),
+                get("template"),
+                get("reasoning"),
             ),
         )
     except ValueError as exc:
@@ -302,13 +350,15 @@ def machine_from_fields(fields: Mapping[str, str]) -> MachineConfig:
 
 
 def dump_ui(config: UiConfig) -> str:
-    """The text of ``regen/ui.toml`` for `config`."""
+    """The text of ``regen/ui.toml`` for `config`; ``study`` is left out if not set."""
     pilots = ", ".join(toml_string(p) for p in config.pilots)
+    study = f"study = {toml_string(config.study)}\n" if config.study else ""
     return (
         "# Written by `babregen ui`; the choice is made on its start page.\n"
         f"format = {FORMAT}\n"
         f"pilots = [{pilots}]\n"
         f"protocol = {toml_string(config.protocol)}\n"
+        f"{study}"
     )
 
 
@@ -325,6 +375,8 @@ def dump_machine(config: MachineConfig) -> str:
             ("model_sha256", local.model_sha256),
             ("context_length", local.context_length),
             ("endpoint", local.endpoint),
+            ("template", local.template),
+            ("reasoning", local.reasoning),
         )
         if value is not None
     ]

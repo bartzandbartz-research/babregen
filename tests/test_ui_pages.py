@@ -91,6 +91,14 @@ def test_the_chosen_protocol_is_kept_when_the_pilots_change(client, git_repo):
     )
 
 
+def test_the_study_directory_is_kept_when_the_pilots_change(client, git_repo):
+    config.write_ui(git_repo, config.UiConfig(("samplepkg",), "my-protocol", "study"))
+    job_of(client.post("/pilots", {"pilot": "samplepkg.core"}))
+    assert config.load_ui(git_repo) == config.UiConfig(
+        ("samplepkg.core",), "my-protocol", "study"
+    )
+
+
 def test_a_pilot_must_be_one_that_the_server_listed(client, git_repo):
     for posted in (
         {"pilot": "samplepkg.nope"},
@@ -152,12 +160,16 @@ def test_the_settings_are_written_below_the_git_directory(client, git_repo, live
             "model_sha256": "ab" * 32,
             "context_length": "32768",
             "endpoint": "http://127.0.0.1:1234",
+            "template": "qwen4",
+            "reasoning": "off",
         },
     )
     job_of(reply)
     state = Project.open(git_repo).state_dir
     saved = config.load_machine(state)
     assert saved.port == 9100 and saved.local.context_length == 32768
+    assert (saved.local.template, saved.local.reasoning) == ("qwen4", "off")
+    assert 'name="template" value="qwen4"' in client.get("/settings").body
     assert stat.S_IMODE((state / "machine.toml").stat().st_mode) == 0o600
     assert 'name="port" value="9100"' in client.get("/settings").body
     assert git(git_repo, "status", "--porcelain") == ""  # never makes the tree dirty
@@ -173,6 +185,8 @@ def test_the_settings_are_written_below_the_git_directory(client, git_repo, live
         {"model_sha256": "abc"},
         {"endpoint": "http://example.org:1234"},
         {"context_length": "0"},
+        {"template": "gpt"},
+        {"reasoning": "maybe"},
     ],
 )
 def test_the_settings_refuse_a_value_out_of_range(client, git_repo, fields):

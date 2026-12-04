@@ -846,3 +846,67 @@ nothing for `regen/ui.toml` and `regen/agents.toml`. Open:
   sandbox. A program of the same user could also give an approval through a pseudo
   terminal. The approval protects against a command that arrives with a repository, not
   against a program that already runs as the user.
+
+## 14. A study directory and the template of the model (2026-12-05)
+
+The tutorial of the full workflow showed two limits of the interface of 0.7.0. The step
+`local` passed no `--template`, so a run used `chatml` whatever the protocol record fixed.
+The steps wrote to the places of section 3, and `babregen report` reads the places of a
+study directory (ADR study-report). The machine part of a study therefore had to be typed
+in a terminal. The owner asked on 2026-12-05 for both limits to be removed.
+
+### The template (section 5)
+
+`machine.toml` gets two keys in `[local]`, `template` and `reasoning`, with the values that
+the command line takes for `--template` and `--reasoning`. They belong to the machine
+because they belong to the model, like its identifier and its hash. The step passes a key
+that is set and leaves out one that is not. The configuration module may not import a
+driver, so it holds the values as constants, and a test compares them with the parser.
+The sampling options and the time limits of `local` get no setting: a protocol that
+changes them is run in a terminal.
+
+### The study directory (sections 3 and 5)
+
+`regen/ui.toml` gets the key `study`, the name of one directory directly below
+`regen/runs/`. Section 5 said that only the interface writes this file. That was never true
+for `protocol`, which has no form, and it is not true for `study`: a person sets both in an
+editor, and the interface keeps them when it writes the pilots. The value is a name and no
+path, and it is none of the directories that the interface fills without a study.
+
+With the key set, the results go to the places that the report reads:
+
+| result | path below the study directory | found again by |
+|:--|:--|:--|
+| mutation report | `mutation/<unit>[-r<k>].toml` | the files of that directory |
+| control (a score run) | `controls/<candidate>[-r<k>]/` | every `run.toml` |
+| canary | `canary[-r<k>]/` | every `run.toml` |
+| local run | `<unit>-seed<seed>-try<k>/` | every `run.toml` |
+| rescored runs | `rescore/<run>/` | every `run.toml` |
+| gate | `gate/` | every `gate.toml` |
+| coding | `coding/` | every `coding.toml` |
+
+The rule of section 3 stays: nothing is overwritten. A report, a control and a canary get
+the suffix `-r<k>`, a run the next `-try<k>`. The report reads one gate, one coding and one
+directory of rescored runs, so these three are refused when they exist, instead of a
+second directory that no command reads.
+
+Four decisions follow from the layout:
+
+- The candidate of a control may be an untracked Python file of `controls/candidates/` of
+  the study. The list is still made by the server from one fixed directory, and a symbolic
+  link is left out. The alternative, a commit of the candidates before the controls, would
+  give the controls and the runs different base commits.
+- `rescore` becomes a step, for a study only. It has no field: the command line is fixed
+  by the study directory. Its result page is made from the rescored run records and from
+  the exit code of the command. `ui` does not import `study`, so the page does not repeat
+  the rule by which the report calls a run reproduced.
+- The page of a result of the study says above its commit button that a commit between two
+  runs changes the base commit of the later run. The button stays: the person decides.
+- The overview gets a section for the study, with the steps and a table of what the study
+  holds. The rows of the units keep their rule and show the last result found anywhere,
+  except that the reports, the gate and the coding of the study come last and so are the
+  ones shown.
+
+Left out: a form for `protocol` and `study`, a step for `babregen report`, and rows of the
+units that count the runs of a study. The freeze by a tag and the files that no command
+writes stay in a terminal.

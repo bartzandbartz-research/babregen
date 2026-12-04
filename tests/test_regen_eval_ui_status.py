@@ -574,3 +574,65 @@ def test_every_next_step_of_a_row_has_a_way_to_take_it(tmp_path, monkeypatch):
     )
     row = way(rows(flow.spec, reviews=(coded,))[UNIT])
     assert row.next == "coding: build the next page" and row.review == coded.id
+
+
+# -- a study directory: its reports are found, and the overview lists what it holds
+
+STUDY = "regen/runs/study"
+
+
+def test_the_reports_and_the_reviews_of_a_study_are_found_and_come_last(sub):
+    outside = fixture_report(sub, survivors=1)
+    inside = fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=2)
+    fixture_report(sub, "regen/runs/zz/mutation/core.calc.toml")  # no study, no place
+    names = [outside.relative_to(sub).as_posix(), inside.relative_to(sub).as_posix()]
+    assert [rel for rel, _ in status.find_results(sub).mutations] == names[:1]
+    found = status.find_results(sub, STUDY)
+    assert [rel for rel, _ in found.mutations] == names
+    for place in ("zz/gate", "study/gate", "zz/coding", "study/coding"):
+        kind = place.rsplit("/", 1)[1]
+        (sub / "regen" / "runs" / place).mkdir(parents=True)
+        (sub / "regen" / "runs" / place / f"{kind}.toml").write_text("format = 1\n")
+    found = status.find_results(sub, STUDY)
+    assert found.gates == ["regen/runs/zz/gate", f"{STUDY}/gate"]
+    assert found.codings == ["regen/runs/zz/coding", f"{STUDY}/coding"]
+    spec = load_spec(sub)
+    reviews = status.review_dirs(spec, found)
+    row = {
+        r.module: r
+        for p in status.pilot_status(spec, ("samplepkg.core",), reviews, found)
+        for r in p.rows
+    }[UNIT]
+    # the row shows the report of the study, in which 2 mutants survive
+    assert cells(row)["mutation"].text.endswith("of 4")
+    assert "start the gate for the 2 survivors" in row.next
+
+
+def test_the_overview_lists_what_the_study_holds_and_links_its_steps(sub):
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=2)
+    run_toml(sub / STUDY / "controls" / "calc-negative")
+    run_toml(sub / STUDY / "canary", protocol="canary", accepted=True)
+    run_toml(sub / STUDY / "core.calc-seed3-try1", protocol="why-add", accepted=True)
+    run_toml(sub / STUDY / "by-hand")  # a score run in the place of the runs
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed3-try1", accepted=True)
+    run_toml(sub / "regen" / "runs" / "2026-01-01-old")  # outside the study
+    rows = status.study_rows(status.find_results(sub, STUDY), STUDY)
+    assert [row[:2] for row in rows] == [
+        ["control", "calc-negative"],
+        ["mutation", "core.calc.toml"],
+        ["canary", "canary"],
+        ["run", "core.calc-seed3-try1"],
+        ["rescore", "core.calc-seed3-try1"],
+    ]
+    assert rows[0][3] == "rejected" and rows[1][3] == "2 of 4 killed"
+    with running(sub) as server:
+        web = Client(server)
+        web.login()
+        assert "<h2>Study" not in web.get("/overview").body
+        config.write_ui(sub, config.UiConfig(("samplepkg.core",), study="study"))
+        page = web.get("/overview").body
+    assert f"<h2>Study {STUDY}</h2>" in page and "Commit after the last run" in page
+    for step in ("score", "mutate", "local", "rescore", "gate-start", "coding-start"):
+        assert f'href="/step/{step}"' in page
+    text = re.sub(r"<[^>]+>", " ", page)
+    assert "core.calc-seed3-try1" in text and "2 of 4 killed" in text

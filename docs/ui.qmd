@@ -99,8 +99,8 @@ chain a new time.
 
 ## Long steps
 
-`mutate`, `score` and `local` can run for minutes or hours. The first press shows the exact
-command line, and the second starts it as a process of its own. The page of the job refreshes
+`mutate`, `score`, `local` and, in a study, `rescore` can run for minutes or hours. The
+first press shows the exact command line, and the second starts it as a process of its own. The page of the job refreshes
 itself and shows the elapsed time, the end of the log and a cancel button. For `mutate` it
 counts the mutants that are done.
 
@@ -109,7 +109,8 @@ a step that writes a file waits until it has ended; steps that only read stay av
 exit code 1 of a command is a result (survivors, a rejected candidate) and is shown as one;
 only exit code 2, a time limit and a crash are failures.
 
-The commands write where they always write, below `regen/runs/`. A repeated run of the same
+The commands write where they always write, below `regen/runs/`, or into the study
+directory if the project names one (@sec-ui-study). A repeated run of the same
 day gets the suffix `-r2`, `-r3` and never overwrites. After a restart of the server the
 overview finds the reports and runs again, because it reads them from these files.
 
@@ -117,6 +118,78 @@ overview finds the reports and runs again, because it reads them from these file
 the context length and the endpoint, in a file below the git directory that belongs to this
 clone and cannot be committed. Until these values are set, the step says what is missing
 instead of offering its button.
+
+The settings page has two more fields for the model, the template and the reasoning mode.
+They take the values of the options `--template` and `--reasoning` of
+[`babregen local`](commands.qmd#local), and the step passes them to the command. A model
+whose prompt format is not the default needs them: Qwen4, for example, needs the template
+`qwen4`. An empty field means the default of the command. The first press of the step shows
+the command line with these options, so that it can be compared with the protocol record
+before the run starts.
+
+## A study {#sec-ui-study}
+
+A study is a directory below `regen/runs/` in which the steps of a protocol leave their
+files. [`babregen report`](commands.qmd#report) reads it. Without a setting, the steps of
+the interface write to places of their own, which the report does not read. The key `study`
+of `regen/ui.toml` names the study directory. The steps then write into its places.
+The key is set in an editor, like the key `protocol`. The file is committed:
+
+```toml
+format = 1
+pilots = ["mathregen"]
+protocol = "my-study"     # the decision record that fixes the protocol
+study = "study"           # the directory regen/runs/study
+```
+
+The value is the name of one directory directly below `regen/runs/`. A path is refused, and
+so are the names `mutate`, `gate`, `coding`, `context`, and `schemas`, which the interface
+uses without a study.
+
+| step | writes, with `study = "study"` | part of the report |
+|:--|:--|:--|
+| `score` | `regen/runs/study/controls/<candidate>/` | the controls |
+| `mutate` | `regen/runs/study/mutation/<unit>.toml` | the mutation analysis |
+| `local`, canary | `regen/runs/study/canary/` | the canary |
+| `local` | `regen/runs/study/<unit>-seed<seed>-try<k>/` | the runs |
+| `rescore` | `regen/runs/study/rescore/<run>/` | the reproduction |
+| `gate start` | `regen/runs/study/gate/` | the gate |
+| `coding start` | `regen/runs/study/coding/` | the coding |
+
+: Where the steps write when a study is set. {#tbl-ui-study}
+
+Five rules hold in a study:
+
+- A control is named by its candidate, without `.py`. The report expects a control whose
+  name ends in `-positive` to be accepted and one that ends in `-negative` to be rejected.
+  The list of candidates also holds the Python files of
+  `regen/runs/study/controls/candidates/`, tracked or not, so that the candidate of a
+  control needs no commit.
+- A run names its seed. The form refuses a run without one. The first run of a unit and
+  a seed is `-try1`. A second run of the same unit and seed is `-try2`, which is the name
+  for the repetition of an aborted run.
+- `rescore` is a step of a study only. It scores the runs directly below the study
+  directory again and has no field.
+- Nothing is overwritten. A second mutation report, control or canary gets the suffix
+  `-r2`. A study has one gate, one coding and one reproduction, so `gate start`,
+  `coding start` and `rescore` refuse when their directory exists.
+- The lists of `gate start` and `coding start` hold the mutation reports of the study and
+  its rejected runs and controls only.
+
+Commit after the last run and not between two runs. `local` judges at the commit of
+`HEAD` and records it as the base commit. A commit moves `HEAD`, even one that holds
+results only. The report lists runs with different base commits as a deviation. The
+page of a result of the study says so above its commit button.
+
+The overview has a section for the study. It links the steps of @tbl-ui-study and lists
+what the study holds: every control, mutation report, canary, run and rescored run with
+its result. The rows of the units above it are not limited to the study. They show the
+last result that is found anywhere below `regen/runs/`, with one exception: the mutation
+report, the gate and the coding of the study come before those in other places.
+
+Three things of a study stay in a terminal: the freeze of the protocol by a tag, the
+files that no command of babregen writes (the hash of the model file and the log of the
+test suite, for example), and `babregen report` itself.
 
 ## The gate and the coding
 

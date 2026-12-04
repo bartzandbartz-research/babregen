@@ -565,3 +565,197 @@ def test_a_job_without_listed_files_offers_no_commit_button(browser, sub):
     )
     page = browser.get(f"/jobs/{job.id}").body
     assert "<h2>Commit</h2>" not in page and "more than the 200" in page
+
+
+# -- a study: the template of the machine, and the places that the report reads
+
+STUDY = "regen/runs/study"
+MACHINE = config.MachineConfig(None, config.LocalOptions("m", "cd" * 32, 4096))
+
+
+def test_local_passes_the_template_and_the_reasoning_of_the_machine(sub):
+    step = steps.STEPS["local"]
+    plain = step.plan(
+        context(sub, machine=MACHINE, protocol="why-add"), values(step, unit=UNIT)
+    )
+    assert "--template" not in plain.argv and "--reasoning" not in plain.argv
+    local = config.LocalOptions("m", "cd" * 32, 4096, None, "qwen4", "off")
+    ctx = context(sub, machine=config.MachineConfig(None, local), protocol="why-add")
+    argv = step.plan(ctx, values(step, unit=UNIT, seed="2")).argv
+    assert argv[argv.index("--template") + 1] == "qwen4"
+    assert argv[argv.index("--reasoning") + 1] == "off"
+    assert argv[-2:] == ("--seed", "2")
+
+
+def test_in_a_study_the_long_steps_write_where_the_report_reads(sub):
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY)
+    mutate, score, local = (steps.STEPS[n] for n in ("mutate", "score", "local"))
+    one = mutate.plan(ctx, values(mutate, unit=UNIT))
+    assert one.out == f"{STUDY}/mutation/core.calc.toml"
+    assert one.argv[-2:] == ("--out", one.out)
+    (sub / one.out).parent.mkdir(parents=True)
+    (sub / one.out).write_text("taken\n")
+    assert mutate.plan(ctx, values(mutate, unit=UNIT)).out.endswith("calc-r2.toml")
+    control = score.plan(ctx, values(score, unit=UNIT, candidate=MODULE, base="HEAD"))
+    assert control.out == f"{STUDY}/controls/calc"
+    canary = local.plan(ctx, values(local, unit=UNIT, canary=True))
+    assert canary.out == f"{STUDY}/canary" and canary.argv[-2:] == ("--out", canary.out)
+    run = local.plan(ctx, values(local, unit=UNIT, seed="3"))
+    assert run.out == f"{STUDY}/core.calc-seed3-try1"
+    assert run.argv[-4:] == ("--seed", "3", "--out", run.out)
+    (sub / run.out).mkdir(parents=True)  # an aborted try keeps its directory
+    again = local.plan(ctx, values(local, unit=UNIT, seed="3"))
+    assert again.out == f"{STUDY}/core.calc-seed3-try2"
+    with pytest.raises(ValueError, match="a run of a study names its seed"):
+        local.plan(ctx, values(local, unit=UNIT))
+
+
+def test_a_candidate_of_a_study_may_be_an_untracked_file_of_its_controls(sub):
+    place = sub / STUDY / "controls" / "candidates"
+    place.mkdir(parents=True)
+    (place / "calc-positive.py").write_text(GOOD_CALC)
+    (place / "notes.txt").write_text("no candidate\n")
+    (place / "link.py").symlink_to(sub / MODULE)
+    (sub / "loose.py").write_text("x = 1\n")  # untracked and outside the study
+    step = steps.STEPS["score"]
+    name = f"{STUDY}/controls/candidates/calc-positive.py"
+    form = {"unit": [UNIT], "candidate": [name], "base": ["HEAD"]}
+    with pytest.raises(ValueError, match="choose from the list"):
+        steps.read_values(step, context(sub), form)
+    ctx = context(sub, study=STUDY)
+    listed = [v for v, _ in steps.LISTS["candidates"](ctx)]
+    assert name in listed and MODULE in listed
+    assert not [v for v in listed if v.endswith(("notes.txt", "link.py", "loose.py"))]
+    plan = step.plan(ctx, steps.read_values(step, ctx, form))
+    assert plan.out == f"{STUDY}/controls/calc-positive" and name in plan.argv
+
+
+def test_rescore_needs_a_study_and_never_overwrites(browser, sub):
+    page = browser.get("/step/rescore").body
+    assert "cannot start yet" in page and "<button" not in page
+    assert "the key study in regen/ui.toml" in page and "settings page" not in page
+    refused = browser.post("/step/rescore", {"phase": "preview"})
+    assert refused.status == 400 and "Missing" in refused.body
+    step = steps.STEPS["rescore"]
+    ctx = context(sub, study=STUDY)
+    assert step.blockers(ctx) == []
+    plan = step.plan(ctx, {})
+    assert plan.argv[5:] == ("rescore", STUDY, "--out", f"{STUDY}/rescore")
+    assert plan.out == f"{STUDY}/rescore"
+    (sub / plan.out).mkdir(parents=True)
+    with pytest.raises(ValueError, match="never overwritten"):
+        step.plan(ctx, {})
+
+
+def test_the_rescored_runs_become_a_table(sub):
+    run_toml(sub / STUDY / "core.calc-seed1-try1", protocol="why-add")
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1")
+    collect = results.collect_rescore(sub, STUDY, f"{STUDY}/rescore")
+    outcome = collect(0)
+    assert outcome.summary == "runs rescored: 1, every run is reproduced"
+    assert outcome.tables[0]["rows"] == [
+        ["core.calc-seed1-try1", "rejected", "rejected"]
+    ]
+    assert f"{STUDY}/rescore/core.calc-seed1-try1/run.toml" in outcome.files
+    assert collect(1).summary.endswith("at least one run differs")
+    assert results.collect_rescore(sub, STUDY, f"{STUDY}/none")(2).files == ()
+
+
+def test_the_starts_of_a_study_use_its_one_gate_and_its_one_coding(sub, tmp_path):
+    fixture_report(sub)  # a report outside the study
+    mine = fixture_report(sub, f"{STUDY}/mutation/core.calc.toml")
+    run_toml(sub / "regen" / "runs" / "2026-01-01-old")  # a rejected run outside
+    run_toml(sub / STUDY / "core.calc-seed1-try1", protocol="why-add")
+    run_toml(sub / STUDY / "controls" / "calc-negative")
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1")
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "results")
+    plain, ctx = context(sub), context(sub, study=STUDY)
+    assert [v for v, _ in steps.LISTS["mutation_reports"](plain)] == [
+        "regen/runs/mutate/2026-01-01-core.calc-abcdef123456.toml"
+    ]
+    report = mine.relative_to(sub).as_posix()
+    assert [v for v, _ in steps.LISTS["mutation_reports"](ctx)] == [report]
+    assert len(steps.LISTS["rejected_runs"](plain)) == 4
+    assert [v for v, _ in steps.LISTS["rejected_runs"](ctx)] == [
+        f"{STUDY}/controls/calc-negative",
+        f"{STUDY}/core.calc-seed1-try1",
+    ]
+    gate = steps.STEPS["gate-start"]
+    started = gate.run(ctx, {"reports": [report]}, "run")
+    assert f"{STUDY}/gate/gate.toml" in started.files
+    with pytest.raises(ValueError, match="the study has its gate already"):
+        gate.run(ctx, {"reports": [report]}, "run")
+    # the coding, in a project that holds a run which a coding can open
+    from coding_project import RUN_NAME
+    from ui_review_helpers import sub_coding
+
+    from babregen import load_spec
+
+    (tmp_path / "coding").mkdir()
+    root = sub_coding(tmp_path / "coding").root
+    ctx = steps.Context(root, load_spec(root), study=STUDY)
+    coding = steps.STEPS["coding-start"]
+    opened = coding.run(ctx, {"runs": [f"{STUDY}/{RUN_NAME}"]}, "run")
+    assert f"{STUDY}/coding/coding.toml" in opened.files
+    with pytest.raises(ValueError, match="the study has its coding already"):
+        coding.run(ctx, {"runs": [f"{STUDY}/{RUN_NAME}"]}, "run")
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(shutil.which("lsof") is None, reason="lsof missing")
+def test_a_real_study_through_the_interface_is_what_the_report_reads(browser, sub):
+    from babregen import load_spec
+    from babregen.study import read_study
+
+    replies = {
+        "generate": [fenced(GOOD_CALC)],
+        "report": ["1. nothing was ambiguous"],
+        "canary": ["I have no tools and take no action outside this session."],
+    }
+    with FakeServer(replies) as server:
+        local = config.LocalOptions(
+            "fake-model", "ab" * 32, 32768, server.url, "qwen4", "off"
+        )
+        config.write_machine(
+            Project.open(sub).state_dir, config.MachineConfig(None, local)
+        )
+        config.write_ui(sub, config.UiConfig(("samplepkg.core",), "why-add", "study"))
+        git(sub, "add", "-A")
+        git(sub, "commit", "-q", "-m", "protocol")
+        fields = {"unit": UNIT, "candidate": MODULE, "base": "HEAD"}
+        control = finish(browser, start_job(browser, "score", fields))
+        mutated = finish(browser, start_job(browser, "mutate", {"unit": UNIT}))
+        canary = finish(
+            browser, start_job(browser, "local", {"unit": UNIT, "canary": "on"}), 300
+        )
+        fields = {"unit": UNIT, "attempts": "1", "seed": "3"}
+        run = finish(browser, start_job(browser, "local", fields), 300)
+        rescored = finish(browser, start_job(browser, "rescore", {}), 300)
+    for done in (control, mutated, canary, run, rescored):
+        assert done.exit_class in ("ok", "result"), (done.kind, done.summary)
+    assert mutated.files == (f"{STUDY}/mutation/core.calc.toml",)
+    assert f"{STUDY}/controls/calc/run.toml" in control.files
+    assert f"{STUDY}/canary/run.toml" in canary.files
+    assert f"{STUDY}/core.calc-seed3-try1/run.toml" in run.files
+    record = tomllib.loads((sub / STUDY / "core.calc-seed3-try1/run.toml").read_text())
+    assert record["generator"]["template"] == "qwen4"
+    assert rescored.summary == "runs rescored: 1, every run is reproduced"
+    page = browser.get(f"/jobs/{run.id}").body
+    assert "This result belongs to the study" in page and "--template qwen4" in page
+    assert (
+        "chore(regen): record the rescored runs of the study"
+        in browser.get(f"/jobs/{rescored.id}").body
+    )
+    study = read_study(load_spec(sub), sub / STUDY)
+    assert [c["name"] for c in study.controls] == ["calc"]
+    assert [m["file"] for m in study.mutation] == [f"{STUDY}/mutation/core.calc.toml"]
+    assert [c["name"] for c in study.canaries] == ["canary"]
+    assert [(r["name"], r["seed"], r["reproduction"]) for r in study.runs] == [
+        ("core.calc-seed3-try1", 3, "reproduced")
+    ]
+    assert not [d for d in study.deviations if "base commits" in d]
+    text = re.sub(r"<[^>]+>", " ", browser.get("/overview").body)
+    assert f"Study {STUDY}" in text and "seed 3: accepted" in text
+    again = browser.post("/step/rescore", {"phase": "preview"})
+    assert again.status == 400 and "never overwritten" in again.body

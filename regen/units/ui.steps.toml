@@ -125,7 +125,7 @@ command as a subprocess. mutate writes a new report below regen/runs/mutate/, sc
 below regen/runs/, and a repeated run gets the suffix -r2, -r3 and never overwrites. local takes model,
 hash, context length and endpoint from the settings of the machine and says what is missing instead of
 offering the button. A candidate is one of the tracked files, and one that starts with a dash is not
-taken for an option."""
+taken for an option. With a study directory the places differ, see UISTP-6."""
 reason = """
 The interface must not become a way to run a free command, and a result is evidence that is never
 overwritten."""
@@ -191,3 +191,31 @@ note = ""
 ref = "tests/test_ui_workflow.py"
 kind = "test"
 note = "the workflow through the interface, step by step"
+
+[[intent]]
+id = "UISTP-6"
+scope = "mutate, score, local, rescore, gate-start, coding-start with a study directory"
+invariant = """
+With a study directory in regen/ui.toml the steps write where babregen report reads: mutate to
+mutation/<unit>.toml, score to controls/<candidate>/, the canary of local to canary/, a run of
+local to <unit>-seed<seed>-try<k>/ with the first k that is free, gate-start to gate/ and
+coding-start to coding/. A run names its seed. rescore scores the runs of the study again and
+keeps them below rescore/; it needs a study. Nothing is overwritten: a taken name gets the next
+suffix, and an existing gate, coding or rescore directory is refused. A candidate may also be a
+Python file of controls/candidates/ of the study, tracked or not, and no symbolic link. The
+lists of the two starts hold the reports and the rejected runs and controls of the study only.
+local passes the template and the reasoning mode of the machine settings."""
+reason = """
+Without this a study could not be made in the browser: local ran with the default template
+whatever the protocol fixed, and the results lay where the report does not read. The places are
+those of the report, so that one rule says where a result of a study is."""
+evaluations = [
+    "test_local_passes_the_template_and_the_reasoning_of_the_machine",
+    "test_in_a_study_the_long_steps_write_where_the_report_reads",
+    "test_a_candidate_of_a_study_may_be_an_untracked_file_of_its_controls",
+    "test_rescore_needs_a_study_and_never_overwrites",
+    "test_the_rescored_runs_become_a_table",
+    "test_the_starts_of_a_study_use_its_one_gate_and_its_one_coding",
+    "test_a_real_study_through_the_interface_is_what_the_report_reads",
+]
+decisions = ["browser-interface", "study-report"]
