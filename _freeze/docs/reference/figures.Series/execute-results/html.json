@@ -1,0 +1,12 @@
+{
+  "hash": "60a4b2a0f3903fecd6b1cff1531cf433",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: figures.Series\n---\n\n\n\n```python\nfigures.Series(name, values)\n```\n\nThe counts of one shade of a chart, one for each category.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type                                  | Description                                             |\n|--------|---------------------------------------|---------------------------------------------------------|\n| name   | [str](`str`)                          | The entry of the legend.                                |\n| values | [tuple](`tuple`)\\[[int](`int`), ...\\] | One count for each category of the chart, not negative. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#89f4e1e3 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.figures import Series\n\nprint(Series(\"accepted\", (4, 5)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nSeries(name='accepted', values=(4, 5))\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "figures.Series_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

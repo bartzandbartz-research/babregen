@@ -1,0 +1,12 @@
+{
+  "hash": "f121f87467ce0715af2c48802c6da614",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: study.ModelSummary\n---\n\n\n\n```python\nstudy.ModelSummary(model, seed, text, report_sha256, unknown_numbers)\n```\n\nA summary of a report that a language model wrote, with what a reader must know.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name            | Type                                  | Description                                                                             |\n|-----------------|---------------------------------------|-----------------------------------------------------------------------------------------|\n| model           | [str](`str`)                          | The identifier of the model.                                                            |\n| seed            | [int](`int`)                          | The seed of the request.                                                                |\n| text            | [str](`str`)                          | The summary as the model wrote it, without surrounding blank lines.                     |\n| report_sha256   | [str](`str`)                          | The SHA-256 of the report text that the model got.                                      |\n| unknown_numbers | [tuple](`tuple`)\\[[str](`str`), ...\\] | The numbers of `text` that do not occur in the report, in the order of their first use. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#0b4322bd .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.study import model_summary\n\nsummary = model_summary(\"# Report\\n\\n11 runs, 9 accepted.\\n\",\n                        \"Of 11 runs 9 were accepted, that is 82%.\", \"m\", 1)\nprint(summary.unknown_numbers)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n('82',)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "study.ModelSummary_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
