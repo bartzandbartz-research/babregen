@@ -267,6 +267,13 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     ),
     (
         "attempt",
+        "fence_lengths",
+        ("regeneration",),
+        "mismatch",
+        "backticks of the opening and of the closing fence of the reply, which differ",
+    ),
+    (
+        "attempt",
         "candidate_class",
         ("regeneration",),
         "unwritten",
@@ -301,7 +308,8 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
 table ``run`` is the top level; ``session`` and ``attempt`` are arrays of tables.
 ``when`` is ``always``, ``aborted`` or ``completed`` (the status of the run), ``final``
 (the run is completed and has a final module), ``report_error`` (the gap report failed),
-``wrote`` or ``unwritten`` (an attempt that wrote a module, or none). The test of every writer, the
+``wrote`` or ``unwritten`` (an attempt that wrote a module, or none) and ``mismatch`` (an
+attempt whose reply closed its code block with a fence of another length). The test of every writer, the
 page ``docs/schema.qmd`` read this one table; it is pinned by the test literal and is part of the
 stability contract of babregen."""
 
@@ -312,8 +320,8 @@ def run_keys(protocol: str, *conditions: str) -> dict[str, tuple[str, ...]]:
     Args:
         protocol: ``"regeneration"``, ``"canary"`` or ``"score"``.
         *conditions: Which of ``"aborted"``, ``"completed"``, ``"final"``,
-            ``"report_error"``, ``"wrote"`` and ``"unwritten"`` hold. The keys that are
-            always written need none.
+            ``"report_error"``, ``"wrote"``, ``"unwritten"`` and ``"mismatch"`` hold.
+            The keys that are always written need none.
 
     Returns:
         dict[str, tuple[str, ...]]: Table name (``"run"`` for the top level) to its

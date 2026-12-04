@@ -1322,7 +1322,7 @@ reports and @tbl-fw-archive are the results.
 :::
 
 The command prints one line for each file that it writes and a last line with the counts,
-for example `report: 12 runs, 4 deviations, 2 recommendations`. It writes three things
+for example `report: 12 runs, 4 deviations, 8 recommendations`. It writes three things
 (@tbl-fw-report-files), reads only, and calls no model.
 
 | file | what it is | for |
@@ -1341,9 +1341,9 @@ Three sections go beyond the two reports of the human steps:
   expectation, a run that is not reproduced. The report states them and does not judge
   them. A second run of seed 1 of `fibonacci` is in the list although the protocol of
   this page plans it; say so where you write up the results.
-- "Recommendations" has one row for each thing to do, from fixed rules: the changes of
-  @tbl-fw-follows with the files of the unit, and the steps of the study that are left.
-  Each row names the finding it rests on.
+- "Recommendations" has one numbered entry for each thing to do, from fixed rules: the
+  changes of @tbl-fw-follows with the files of the unit, the steps of the study that are
+  left, and what the attempts of the runs show. @sec-fw-recommendations reads them.
 - "Limits" says what a study of this size cannot show.
 
 A part that is not there is reported as "not done", so the command can also be run in
@@ -1370,6 +1370,32 @@ cd ~/regen-study/babregen-examples/mathregen
 git add $A/REPORT.md $A/REPORT.html $A/figures
 git commit -m "study: the report and its figures"
 ```
+
+### From the recommendations to a change {#sec-fw-recommendations}
+
+Every recommendation has the same parts: a number and a priority, the finding with its
+counts, the evidence, what to do, how to check, and the files. The table at the top of
+the section lists them by priority. Read the entries of the priority high first. A study
+of `mathregen` with twelve runs gave eight entries, and three of them show how the
+results are used (@tbl-fw-recommendations).
+
+| entry of the report | what it showed | what the maintainer can do |
+|:--|:--|:--|
+| an evaluation fails in the first scored candidate of 6 of 6 runs of a unit | `test_a_bool_index_raises_type_error`; the repair that passes turns `if not isinstance(n, int):` into `if not isinstance(n, int) or isinstance(n, bool):` | The records state the case (the coding says generator error), so nothing is wrong. Plan one repair for every run, or add a sentence to the docstring that `True` and `False` are refused although Python counts them as integers, and count again in a new study |
+| 7 of 29 attempts gave no candidate | five replies open the fence with four backticks and close it with three; two repairs returned the module unchanged | Nothing in the package. A babregen later than 0.6.0 reads a reply that ends with a fence of another length and records `fence_lengths` for the attempt, so a new study does not lose these five attempts. For the unchanged repairs, give the next protocol more attempts, or try another generator |
+| three survivors have the verdict `equivalent` | lines 9 and 13 of `src/mathregen/primes.py`, with your reasons | Nothing is required. A line that no public call reaches can be removed; `babregen mutate primes` then shows fewer survivors |
+
+: Three recommendations of a study of `mathregen` and their use. The counts are those of one study and differ in yours. {#tbl-fw-recommendations}
+
+Three rules keep a change honest. A change of a record or of the generator is a
+hypothesis, and only new runs test it. New runs belong to a new protocol record with a
+new tag: do not repeat a run of this study and do not move its tag. After a change of an
+intent item or of a docstring, `babregen check` reports PROV08 for the unit until it is
+run again, which is the reminder that the archived runs describe the old bundle.
+
+The last part of the section, "What the results confirm", lists what needs no change:
+the controls that behaved as expected, the runs that were reproduced, the evaluations
+that every candidate passed, and the mutants that the evaluations killed.
 
 ### What the study can claim
 

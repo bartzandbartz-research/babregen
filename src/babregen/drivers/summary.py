@@ -27,9 +27,13 @@ INSTRUCTION = (
     "number that you write must stand in the report: do not compute a percentage, a "
     "sum or a rate yourself. Write plain text without headings, tables or lists: first "
     "one paragraph of at most 120 words on what was done and what was found, then one "
-    "paragraph of at most 120 words on the recommendations and the deviations in the "
-    "order of their weight, then one sentence on what the study cannot show. Do not "
-    "praise the study and do not add advice that the report does not give."
+    "paragraph of at most 120 words on the recommendations in the order of their "
+    "priority, each named by its number (R1, R2), and on the deviations, then one "
+    "sentence on what the study cannot show. If a recommendation of the priority high "
+    "names an intent item and the lines that a repair changes, you may add one "
+    "paragraph of at most 60 words that begins with 'Proposal of the model:' and gives "
+    "one sentence for the docstring or the intent item, built from that evidence. Do "
+    "not praise the study and do not add other advice that the report does not give."
 )
 """The system message of the request: what the summary holds and what it must not do."""
 

@@ -442,7 +442,9 @@ Markdown("\n".join(rows))
 
 The column *when* says which runs have the key: `always` (every run of the protocol),
 `aborted` or `completed` (by `status`), `final` (a completed run that has a final module),
-`report_error` (the gap report failed) and, for an attempt, `wrote` or `unwritten` (it wrote a module, or the reply held none).
+`report_error` (the gap report failed) and, for an attempt, `wrote` or `unwritten` (it wrote a module, or the reply held none)
+and `mismatch` (the reply closed its code block with a fence of another length than the
+opening fence, see [Scoring and regeneration](drivers.qmd#tbl-candidate-class)).
 A run that was aborted before its first session has no `[[session]]` and no
 `[[attempt]]`. Every value is a string, an integer, a float, a boolean, a list of these or
 a table; TOML has no null, so the driver records `finish_reason` as `""` when a model
@@ -614,7 +616,8 @@ CHANGELOG entry and a new minor version:
   with such an entry changed with 0.1.0, and archived runs of those units report `PROV08`;
 * the acceptance rule `accept/1`;
 * the Markdown of `deletion-test` and `measures`;
-* the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`;
+* the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`. The
+  release after 0.6.0 added the key `fence_lengths` of an attempt;
 * the file of `babregen mutate --out` as `format = 1` ([score.toml](#sec-score-toml)): the keys
   and their order, and the form of `diff`;
 * the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the

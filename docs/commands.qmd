@@ -209,6 +209,10 @@ The command finds the files by their place:
 | place below `DIR` | what it holds | written by |
 |:--|:--|:--|
 | `<run>/run.toml` | a run of the generator, or the canary | `babregen local` |
+| `<run>/evaluations-<n>.txt` | the evaluations that the candidate of attempt n fails | `babregen local` |
+| `<run>/<module>-<n>.py` | the candidate of attempt n | `babregen local` |
+| `<run>/sessions.jsonl` | the replies of the generator | `babregen local` |
+| `<run>/report.md` | the gap report of the generator | `babregen local` |
 | `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected | `babregen score --out` |
 | `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |
 | `rescore/<run>/run.toml` | a run scored again | `babregen rescore --out` |
@@ -218,15 +222,41 @@ The command finds the files by their place:
 : Where `babregen report` reads. {#tbl-report-places}
 
 The report is deterministic, reads only and holds no time of its writing: the same files
-give the same bytes. The recommendations come from fixed rules. A verdict of the gate and a
-category of the coding give the change that [`gate report` and `coding report`](review.qmd)
-name; a control that deviates, a run that is not reproduced and a step that is left give
-one each. Every recommendation names the finding it rests on, and the tool acts on none.
-The deviations are stated without a judgement, because only the protocol record can say
+give the same bytes. The deviations are stated without a judgement, because only the protocol record can say
 whether a case was planned: a unit and seed with two completed runs, more than one base
 commit or generator, a protocol record without an approver or without a citation at the
 base commit, a missing canary. A report is no check: `gate check`, `coding check` and
 `rescore` verify the files that it trusts.
+
+The recommendations come from fixed rules (@tbl-report-rules), and the tool acts on none.
+Each one has a number (R1, R2, ...), a priority, the finding with its counts, the evidence
+behind it, what to do, how to check that it worked, and the files or the command. The
+priority is a rule as well: high if the finding puts a verdict of the study in doubt,
+stands behind a rejected run or names a promise that no evaluation guards; medium if a
+step of the study is left or the finding costs attempts without a rejected run; low if
+nothing is required. The section lists the recommendations in a table by priority, then
+by the place of the change, and ends with what the results confirm: the parts that need
+no change.
+
+| place | the rule finds | the evidence |
+|:--|:--|:--|
+| harness | a control against its expectation; a run that is not reproduced | the control or the runs |
+| study | runs not scored again; survivors without a verdict; rejected runs without a category | the command of the step |
+| specification | a survivor with the verdict `gap` | the line and the change of the mutant, the reason of the rater |
+| specification, generator, harness | a category of the coding, with the change of [`coding report`](review.qmd) | what each attempt of the run gave |
+| specification | an evaluation that the first scored candidate fails in two or more runs of a unit and in at least half of them | the failure text, the intent item, the lines that the passing repair changes, the categories of the rejected runs |
+| specification | the intent items that at least half of the gap reports of a unit name | none: a gap report is the statement of a model, so the priority is low |
+| generator | attempts without a candidate, by their class (`no_module`, `unchanged`, ...) | the runs, and for `no_module` whether the fences of the reply match |
+| generator | attempts with `fence_lengths`: the module was read from a reply that ends with a fence of another length | the pairs of lengths and the runs; nothing is required |
+| code | a survivor with the verdict `equivalent` | the line and the change of the mutant, the reason of the rater; nothing is required |
+| report | deviations | the section of the deviations |
+
+: The rules behind the recommendations of `babregen report`. {#tbl-report-rules}
+
+A recommendation for the specification or the generator is tested by new runs, and new
+runs belong to a new protocol record: the runs of the study stay as they are. The intent
+items are read from the unit records at the base commit of the runs, so a record that was
+changed after the study does not change its report.
 
 The example reads the archive of the two sections above, which holds one scored candidate
 and nothing else:

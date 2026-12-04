@@ -252,6 +252,26 @@ def test_code_block_uses_the_outermost_fences():
     assert local.code_block(f"````python\n{source}  ````\n") == source
 
 
+def test_a_reply_that_ends_with_a_fence_of_another_length_has_a_module():
+    source = '"""Doc.\n\nExamples:\n    ```{python}\n    X = 1\n    ```\n"""\nY = 2\n'
+    # four backticks opened and three closed, as some generators answer
+    assert local.code_block(f"````python\n{source}```\n") == source
+    assert local._block(f"````python\n{source}```\n") == (source, 4, 3)
+    assert local._block(f"Here:\n````python\n{source}```  \n\n \n") == (source, 4, 3)
+    assert local._block(f"```python\n{source}````\n") == (source, 3, 4)
+    # fences of one length are read as before, and the lengths say so
+    assert local._block(f"````python\n{source}````\nBye\n") == (source, 4, 4)
+    assert local._block(f"```python\n{source}```\n") == (source, 3, 3)
+    # a fence of another length closes the block only as the last line of the reply
+    assert local.code_block(f"````python\n{source}```\nThat is the module.\n") is None
+    # the fence of a docstring is indented and closes nothing
+    assert (
+        local.code_block('````python\n"""Examples:\n    ```{python}\n    ```\n') is None
+    )
+    assert local.code_block("````python\nX = 1\n") is None
+    assert local.code_block("````python\n```\n") == "\n"
+
+
 def test_code_block_splits_lines_on_the_newline_only():
     # \x0b, \x0c, \x85, U+2028 and U+2029 are line breaks for str.splitlines and
     # nothing else: they are part of the module, also in the line of a fence.
@@ -1222,8 +1242,9 @@ def assert_run_keys(
         wanted.pop(table)
     found = keys_of(run)
     for item in run.get("attempt", []):
-        tag = "wrote" if item["wrote_module"] else "unwritten"
-        assert set(item) == set(run_keys(protocol, *conditions, tag)["attempt"]), item
+        tags = ["wrote" if item["wrote_module"] else "unwritten"]
+        tags += ["mismatch"] if "fence_lengths" in item else []
+        assert set(item) == set(run_keys(protocol, *conditions, *tags)["attempt"]), item
     wanted.pop("attempt", None)
     found.pop("attempt", None)
     assert found == wanted
@@ -1593,6 +1614,41 @@ def test_a_repair_that_returns_the_module_that_does_not_compile_is_unchanged(
     assert classes == ["syntax_error", "unchanged"]
     kinds = [s["kind"] for s in run["session"]]
     assert kinds == ["generate", "repair", "generate", "report"]
+
+
+@needs_git
+@needs_lsof
+@pytest.mark.slow
+def test_a_reply_with_fences_of_two_lengths_is_scored_and_its_attempt_says_so(
+    git_repo, tmp_path
+):
+    out = tmp_path / "run"
+    replies = {
+        "generate": [f"````python\n{BAD_CALC}```\n"],
+        "repair": [fenced(GOOD_CALC)],
+        "report": ["1. x"],
+    }
+    with FakeServer(replies) as server:
+        status = run_local(
+            git_repo,
+            "--endpoint",
+            server.url,
+            "--out",
+            str(out),
+            "--python",
+            sys.executable,
+        )
+    assert status == 0
+    run = tomllib.loads((out / "run.toml").read_text())
+    assert_run_keys(run, "regeneration", "completed", "final")
+    first, second = run["attempt"]
+    # the module of the first reply is a candidate like any other: it is scored
+    assert first["wrote_module"] is True and first["fence_lengths"] == [4, 3]
+    assert first["evaluations_failed"] == 1 and "candidate_class" not in first
+    assert (out / "calc-1.py").read_text() == BAD_CALC
+    # fences of one length leave no key
+    assert second["wrote_module"] is True and "fence_lengths" not in second
+    assert run["final"]["attempt"] == 2 and run["accepted"] is True
 
 
 @needs_git

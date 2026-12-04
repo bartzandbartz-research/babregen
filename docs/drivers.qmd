@@ -200,6 +200,18 @@ Replies that are not evaluated use up their attempt and are recorded with
 A change of whitespace alone makes a new module. An unchanged module costs no worktree and
 no pytest run.
 
+The fences of a reply. The prompts ask for one code block that opens with four backticks
+and closes with four, because the docstring of a module holds fences of three. The module
+is the text between the opening fence, which starts in the first column, and the last line
+that matches its length. Some generators open with four backticks and close with three. Such
+a reply holds a complete module, so the driver reads it when the fence of the other length
+is the last line of the reply that is not blank and starts in the first column. The attempt
+then has the key `fence_lengths` with the two numbers, for example `[4, 3]`. A reply that
+ends with anything else stays `no_module`: a fence line further up could belong to a
+docstring of a module that was never closed. A babregen up to 0.6.0 took no module from a
+reply with fences of two lengths, so the attempts of runs of different versions are compared
+with `babregen_version` of `run.toml` in view.
+
 ::: {.callout-important}
 ## An aborted run is a machine failure
 

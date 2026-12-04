@@ -100,3 +100,10 @@ evaluations = [
     "test_git_text_is_read_as_utf_8_and_other_bytes_are_a_configuration_error",
 ]
 decisions = ["review-pages"]
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+note = """
+failing_evaluations reads the list of failing evaluations of an attempt for the report of a
+study"""

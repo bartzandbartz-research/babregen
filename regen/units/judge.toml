@@ -267,7 +267,7 @@ invariant = """
 RUN_KEYS is the one description of the keys of a run.toml: rows (table, key, protocols,
 when, meaning), where the table `run` is the top level, the protocols are regeneration,
 canary and score, and `when` says when the key is written (always, aborted, completed,
-final, wrote, unwritten). run_keys(protocol, *conditions) returns, table by table, the keys
+final, wrote, unwritten, mismatch). run_keys(protocol, *conditions) returns, table by table, the keys
 that a run of that protocol has when the given conditions hold. The run.toml that score
 writes has exactly the keys run_keys gives for protocol score, a completed run with a final
 module and an attempt that wrote a module: none more and none fewer, at the top level and
@@ -279,8 +279,9 @@ that score and local write it the same way. `local` has the further keys host,
 abort_class, report_error and the table control, and no key `served`. The table control
 holds evaluations_passed, evaluations_failed, evaluations_errors, dependents_passed and
 dependents_failed: the counts of the evaluations and of the dependents on the original module
-at the base, which must pass before the first session. docs/schema.qmd renders RUN_KEYS and
-the table of spotregen ADR 0003 is the same table."""
+at the base, which must pass before the first session. An attempt of `local` whose reply
+closed its code block with a fence of another length than the opening fence has the key
+fence_lengths (condition mismatch). docs/schema.qmd renders RUN_KEYS."""
 reason = """
 A key that a writer adds or drops silently changes what the archive can answer. One table
 that the writers are tested against, the documentation renders and the ADR repeats makes

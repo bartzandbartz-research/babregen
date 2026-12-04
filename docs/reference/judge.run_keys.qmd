@@ -8,10 +8,10 @@ The keys that a ``run.toml`` of `protocol` has when the `conditions` hold.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name        | Type         | Description                                                                                                                                                 | Default    |
-|-------------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
-| protocol    | [str](`str`) | ``"regeneration"``, ``"canary"`` or ``"score"``.                                                                                                            | _required_ |
-| *conditions | [str](`str`) | Which of ``"aborted"``, ``"completed"``, ``"final"``, ``"report_error"``, ``"wrote"`` and ``"unwritten"`` hold. The keys that are always written need none. | `()`       |
+| Name        | Type         | Description                                                                                                                                                                 | Default    |
+|-------------|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| protocol    | [str](`str`) | ``"regeneration"``, ``"canary"`` or ``"score"``.                                                                                                                            | _required_ |
+| *conditions | [str](`str`) | Which of ``"aborted"``, ``"completed"``, ``"final"``, ``"report_error"``, ``"wrote"``, ``"unwritten"`` and ``"mismatch"`` hold. The keys that are always written need none. | `()`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

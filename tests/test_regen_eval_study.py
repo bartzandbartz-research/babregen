@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -82,8 +83,10 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
         f'unit = "{UNIT}"\nbase = "{base}"\ndirty = false\nplanted = 3\nkilled = 1\n'
         'evaluations = ["tests/test_regen_eval_calc.py"]\n'
         '[[mutant]]\nid = "M001"\nkilled = true\n'
-        '[[mutant]]\nid = "M002"\nkilled = false\n'
-        '[[mutant]]\nid = "M003"\nkilled = false\n',
+        '[[mutant]]\nid = "M002"\nkilled = false\nline = 6\n'
+        'original = "a + b"\nmutated = "a - b"\n'
+        '[[mutant]]\nid = "M003"\nkilled = false\nline = 9\n'
+        'original = "return 1"\nmutated = "return 2"\n',
     )
     put("canary/run.toml", run_toml(base, protocol="canary"))
     put("calc-seed1-try1/run.toml", run_toml(base, seed=1, attempts=1, sha="a1"))
@@ -105,7 +108,9 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
     put(
         "gate/verdicts.toml",
         f'[[verdict]]\nunit = "{UNIT}"\nid = "M002"\nverdict = "gap"\n'
-        f'[[verdict]]\nunit = "{UNIT}"\nid = "M003"\nverdict = "equivalent"\n',
+        'reason = "no evaluation adds"\n'
+        f'[[verdict]]\nunit = "{UNIT}"\nid = "M003"\nverdict = "equivalent"\n'
+        'reason = "_helper is never called"\n',
     )
     put(
         "coding/answers-final.toml",
@@ -117,6 +122,53 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
 
 def read(root: Path):
     return read_study(load_spec(root), root / STUDY)
+
+
+EVALUATIONS = "tests/test_regen_eval_calc.py"
+FOUR_AND_THREE = "````python\ndef add(a, b):\n    return a + b\n```\n"
+
+
+def set_attempts(root: Path, run: str, *kinds: str) -> None:
+    """Give a run its attempts: ``pass``, a failing test, or a class without a module."""
+    path = root / STUDY / run / "run.toml"
+    lines = [path.read_text().split("[[attempt]]")[0].rstrip()]
+    sessions = []
+    for n, kind in enumerate(kinds, start=1):
+        lines += ["[[attempt]]", f"n = {n}", f"session = {n}"]
+        reply = FOUR_AND_THREE if kind == "no_module" else "```python\nX = 1\n```\n"
+        sessions.append({"session": {"n": n}, "reply": {"choices": [{"text": reply}]}})
+        if kind in ("no_module", "unchanged"):
+            lines += ["wrote_module = false", f'candidate_class = "{kind}"']
+            continue
+        failed = int(kind != "pass")
+        lines += [
+            "wrote_module = true",
+            f"evaluations_passed = {2 - failed}",
+            f"evaluations_failed = {failed}",
+            "evaluations_errors = 0",
+        ]
+        listing = (
+            f"1 failed, 1 passed in <time>\nbabregen: failing evaluations\n"
+            f"FAILED {EVALUATIONS}::{kind}\n    {EVALUATIONS}:9: assert 0 == 2\n"
+            if failed
+            else "2 passed in <time>\n"
+        )
+        (path.parent / f"evaluations-{n}.txt").write_text(listing)
+        (path.parent / f"calc-{n}.py").write_text(
+            "def add(a, b):\n    # a comment\n"
+            + ("    return a - b\n" if failed else "    return a + b\n")
+        )
+    path.write_text("\n".join(lines) + "\n")
+    (path.parent / "sessions.jsonl").write_text(
+        "".join(json.dumps(entry) + "\n" for entry in sessions)
+    )
+
+
+def make_attempts(root: Path) -> None:
+    """Every first candidate of the finished study fails ``test_add``."""
+    set_attempts(root, "calc-seed1-try1", "test_add", "pass")
+    set_attempts(root, "calc-seed2-try1", "no_module", "test_add", "pass")
+    set_attempts(root, "calc-seed3-try1", "no_module", "test_add", "unchanged")
 
 
 def test_the_numbers_of_a_finished_study_are_those_of_its_files(repo):
@@ -162,6 +214,12 @@ def test_the_numbers_of_a_finished_study_are_those_of_its_files(repo):
         ("calc-seed3-try1", UNIT, "missing knowledge")
     ]
     assert study.deviations == ()
+    mutant, _ = mutation["details"]
+    assert (mutant["id"], mutant["line"], mutant["mutated"]) == ("M002", 6, "a - b")
+    assert next(v["reason"] for v in study.verdicts) == "no evaluation adds"
+    assert [(i["id"], i["evaluations"], i["at"]) for i in study.intent] == [
+        ("C-1", ("test_add",), "working tree")
+    ]
 
 
 def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(repo):
@@ -200,18 +258,31 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
 def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
     make_study(repo)
     study = read(repo)
-    assert [(r.place, r.where) for r in study.recommendations] == [
-        ("specification", "regen/units/core.calc.toml, tests/test_regen_eval_calc.py"),
-        ("specification", "regen/units/core.calc.toml, tests/test_regen_eval_calc.py"),
+    files = "regen/units/core.calc.toml, tests/test_regen_eval_calc.py"
+    assert [(r.place, r.priority, r.where) for r in study.recommendations] == [
+        ("specification", "high", files),
+        ("specification", "high", files),
+        ("code", "low", "src/samplepkg/core/calc.py"),
     ]
-    gap, missing = study.recommendations
+    gap, missing, code = study.recommendations
     assert gap.finding.startswith(f"verdict gap for 1 mutants of {UNIT} (M002)")
     assert "add a durable evaluation" in gap.action
+    assert gap.evidence == (
+        "M002, line 6: `a + b` becomes `a - b`. Reason of the rater: no evaluation adds",
+    )
+    assert gap.check == f"`babregen mutate {UNIT}` again: M002 are killed"
     assert missing.finding.startswith(
         f"category missing knowledge for 1 rejected runs of {UNIT} (calc-seed3-try1)"
     )
-    assert "add the intent item" in missing.action
-    # equivalent and output ask for nothing; a generator error points at the generator
+    assert "add the intent item" in missing.action and "PROV08" in missing.check
+    # an equivalent mutant asks for nothing and names the line that it changes
+    assert code.finding == (
+        f"verdict equivalent for 1 surviving mutants of {UNIT} (M003), on 1 lines of "
+        "src/samplepkg/core/calc.py (9)"
+    )
+    assert code.action.startswith("Nothing is required")
+    assert "_helper is never called" in code.evidence[0]
+    # output asks for nothing; a generator error points at the generator
     edit(repo, f"{STUDY}/gate/verdicts.toml", '"gap"', '"output"')
     edit(
         repo,
@@ -219,7 +290,7 @@ def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
         "missing knowledge",
         "generator error",
     )
-    (only,) = read(repo).recommendations
+    only, _ = read(repo).recommendations
     assert only.place == "generator" and "protocol record" in only.where
     edit(repo, f"{STUDY}/coding/answers-final.toml", "generator error", "harness error")
     assert read(repo).recommendations[0].place == "harness"
@@ -267,6 +338,187 @@ def test_a_control_or_a_reproduction_that_fails_is_a_deviation_of_the_harness(re
     assert "3 deviations" in study.recommendations[-1].finding
 
 
+def test_an_evaluation_that_the_first_candidates_fail_is_named_with_its_evidence(repo):
+    make_study(repo)
+    assert read(repo).attempts[0]["scored"] is False  # the record does not say
+    make_attempts(repo)
+    study = read(repo)
+    assert [(a["run"][5:10], a["n"], a["scored"]) for a in study.attempts][:3] == [
+        ("seed1", 1, True),
+        ("seed1", 2, True),
+        ("seed2", 1, False),
+    ]
+    assert study.attempts[0]["failing"] == ((EVALUATIONS, "test_add", "assert 0 == 2"),)
+    first = study.recommendations[2]
+    assert (first.place, first.priority) == ("specification", "high")
+    assert first.finding == (
+        "the evaluation `test_add` fails in the first scored candidate of 3 of 3 runs "
+        f"of {UNIT}: 2 of these runs were accepted after a repair, 1 were rejected "
+        "(calc-seed3-try1)"
+    )
+    assert first.evidence == (
+        f"the failure, in 3 of 3 candidates that fail it: `assert 0 == 2` ({EVALUATIONS})",
+        (
+            "intent item C-1 names this evaluation (unit record of the working tree): "
+            "add(a, b) == a + b"
+        ),
+        (
+            "the repair that passes, in 2 of 2 repaired runs: `return a - b` becomes "
+            f"`return a + b` (`diff {STUDY}/calc-seed1-try1/calc-1.py "
+            f"{STUDY}/calc-seed1-try1/calc-2.py`)"
+        ),
+        (
+            "it is the only evaluation that a scored candidate of the unit fails "
+            "(5 candidates)"
+        ),
+        (
+            "the coding gave 1 of the rejected runs the category missing knowledge: the "
+            "records are silent"
+        ),
+    )
+    assert (
+        "the invariant of C-1" in first.action and "Keep the evaluation" in first.action
+    )
+    assert "3 of 3 first candidates" in first.check and "PROV08" in first.check
+    assert first.where == (
+        f"regen/units/core.calc.toml, {EVALUATIONS}, the docstring in "
+        "src/samplepkg/core/calc.py"
+    )
+    # the category of the rejected run shows what each of its attempts gave
+    assert study.recommendations[1].evidence == (
+        (
+            "calc-seed3-try1: attempt 1 gave no candidate (`no_module`), attempt 2 fails "
+            "`test_add`, attempt 3 gave no candidate (`unchanged`)"
+        ),
+    )
+    # without a rejected run the finding costs attempts only
+    edit(
+        repo, f"{STUDY}/calc-seed3-try1/run.toml", "accepted = false", "accepted = true"
+    )
+    assert [
+        r.priority for r in read(repo).recommendations if "test_add" in r.finding
+    ] == ["medium"]
+    # an evaluation that one run of three fails first is no finding
+    set_attempts(repo, "calc-seed1-try1", "pass")
+    set_attempts(repo, "calc-seed2-try1", "pass")
+    assert not [r for r in read(repo).recommendations if "first scored" in r.finding]
+
+
+def test_attempts_without_a_candidate_are_counted_with_their_class(repo):
+    make_study(repo)
+    assert "generator" not in [r.place for r in read(repo).recommendations]
+    make_attempts(repo)
+    (lost,) = [r for r in read(repo).recommendations if r.place == "generator"]
+    assert lost.priority == "high"
+    assert lost.finding == (
+        "3 of 8 attempts gave no candidate to score (2 `no_module`, 1 `unchanged`); "
+        "1 of 1 rejected runs lost an attempt this way"
+    )
+    assert lost.evidence[:4] == (
+        "`no_module` (2): the reply held no complete fenced Python module",
+        "`unchanged` (1): a repair returned the module that it was shown, byte for byte",
+        (
+            "in 2 of 2 `no_module` replies the fences do not match (2 of them open with 4 "
+            "backticks and end with 3): the module is in the reply, and the driver of the "
+            "run took none from it"
+        ),
+        "in 2 of 4 runs the first attempt gave no candidate",
+    )
+    assert "`--attempts`" in lost.action and "3 of 8 attempts here" in lost.check
+    assert "A babregen later than 0.6.0 reads a reply that ends with" in lost.action
+    edit(
+        repo, f"{STUDY}/calc-seed3-try1/run.toml", "accepted = false", "accepted = true"
+    )
+    (lost,) = [r for r in read(repo).recommendations if r.place == "generator"]
+    assert lost.priority == "medium"
+
+
+def test_an_attempt_read_with_fences_of_two_lengths_is_counted(repo):
+    make_study(repo)
+    make_attempts(repo)
+    assert not [r for r in read(repo).recommendations if "were read" in r.finding]
+    for run in ("calc-seed1-try1", "calc-seed2-try1"):
+        edit(
+            repo,
+            f"{STUDY}/{run}/run.toml",
+            "wrote_module = true\nevaluations_passed = 1",
+            "wrote_module = true\nfence_lengths = [4, 3]\nevaluations_passed = 1",
+        )
+    study = read(repo)
+    assert [a["fence_lengths"] for a in study.attempts if a["fence_lengths"]] == [
+        (4, 3),
+        (4, 3),
+    ]
+    (fences,) = [r for r in study.recommendations if "were read" in r.finding]
+    assert (fences.place, fences.priority) == ("generator", "low")
+    assert fences.finding == (
+        "2 of 8 attempts were read from a reply whose closing fence has another "
+        "length than its opening fence"
+    )
+    assert fences.evidence == (
+        "2 replies open with 4 backticks and end with 3",
+        "2 of 4 runs: calc-seed1-try1, calc-seed2-try1",
+    )
+    assert fences.action.startswith("Nothing is required")
+    assert "`fence_lengths`" in fences.where and "`sessions.jsonl`" in fences.check
+    # the row follows the attempts without a candidate, which have the higher priority
+    places = [r.place for r in study.recommendations]
+    assert places.count("generator") == 2
+    assert study.recommendations[places.index("generator") + 1] is fences
+
+
+def test_the_gap_reports_are_a_place_to_read_and_the_results_confirm_the_rest(repo):
+    make_study(repo)
+    make_attempts(repo)
+    for name, text in (("seed1", "Intent C-1 is silent."), ("seed2", "C-10 and C-1x")):
+        write(repo, f"{STUDY}/calc-{name}-try1/report.md", text)
+    study = read(repo)
+    assert [(g["run"], g["items"]) for g in study.gap_reports] == [
+        ("calc-seed1-try1", ("C-1",)),
+        ("calc-seed2-try1", ()),
+    ]
+    (read_them,) = [r for r in study.recommendations if "gap reports" in r.finding]
+    assert (read_them.place, read_them.priority) == ("specification", "low")
+    assert read_them.finding == (
+        f"the gap reports of 2 runs of {UNIT} name the intent items C-1 (1 reports)"
+    )
+    assert "the statement of a model" in read_them.evidence[0]
+    assert study.confirmed == (
+        (
+            "The 2 controls with an expectation behave as expected: 1 accepted, 1 rejected. "
+            "The evaluations and the judge tell a correct module from a faulty one."
+        ),
+        (
+            "All 3 runs with a verdict are reproduced: a second scoring of the final "
+            "candidate gives the same verdict and the same hash."
+        ),
+        (
+            f"{UNIT}: 2 of 3 completed runs were accepted. For these seeds the records and "
+            "the evaluations were enough to rebuild the module with this generator."
+        ),
+        (
+            f"{UNIT}: 1 evaluation (`test_add`) fails in one or more of the 5 scored "
+            "candidates, and every other evaluation passes in all of them. A passing "
+            "evaluation says that the generator meets its promise, not that the evaluation "
+            "is strong: the mutation analysis measures that."
+        ),
+        (
+            f"{UNIT}: the evaluations kill 1 of 3 mutants. The verdict gap was given to 1 "
+            "of the 2 survivors."
+        ),
+    )
+    # a control against its expectation is not confirmed, and neither is an open gate
+    edit(
+        repo,
+        f"{STUDY}/controls/calc-positive/run.toml",
+        "accepted = true",
+        "accepted = false",
+    )
+    (repo / STUDY / "gate" / "verdicts.toml").unlink()
+    left = read(repo).confirmed
+    assert not [line for line in left if "controls" in line or "mutants" in line]
+
+
 def test_the_deviations_that_the_run_files_show_are_named(repo):
     make_study(repo)
     put = lambda rel, text: write(repo, f"{STUDY}/{rel}", text)
@@ -310,6 +562,12 @@ def test_the_protocol_record_must_exist_be_approved_and_be_cited_at_the_base(git
     assert study.protocol["tags"] == ("study-v1",)
     assert study.protocol["title"] and study.protocol["approved_by"]
     assert study.deviations == ()  # why-add is cited by an intent item of the unit
+    # the intent items are those of the base commit, whatever the working tree says
+    edit(repo, "regen/units/core.calc.toml", "add(a, b) == a + b", "changed later")
+    assert [(i["id"], i["invariant"], i["at"]) for i in read(repo).intent] == [
+        ("C-1", "add(a, b) == a + b", "base commit")
+    ]
+    edit(repo, "regen/units/core.calc.toml", "changed later", "add(a, b) == a + b")
 
     record = (repo / "regen/decisions/why-add.toml").read_text()
     approver = re.search(r'approved_by = "(.*)"', record).group(1)
@@ -370,6 +628,32 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     ):
         assert wanted in text
     assert "![" not in text
+    # the recommendations: a table by priority, then one part for each place
+    make_attempts(repo)
+    text = report_markdown(read(repo))
+    parts = [line[4:] for line in text.splitlines() if line.startswith("### ")]
+    assert parts == [
+        "Specification: the records and the durable evaluations",
+        "Generator and protocol",
+        "Code: the module of a unit",
+        "What the results confirm",
+    ]
+    for wanted in (
+        f"| R1 | high | specification | regen/units/core.calc.toml, {EVALUATIONS} |",
+        "| R5 | low | code | src/samplepkg/core/calc.py |",
+        "R2, priority high: category missing knowledge for 1 rejected runs",
+        (
+            "- Evidence: M002, line 6: `a + b` becomes `a - b`. Reason of the rater: no "
+            "evaluation adds."
+        ),
+        "- What to do: Nothing is required: the mutation score stays as it is.",
+        f"- How to check: `babregen mutate {UNIT}` again: M002 are killed.",
+        "- Files or command: src/samplepkg/core/calc.py",
+        "No rule of this report names a finding for: harness, study, report.",
+    ):
+        assert wanted in text, wanted
+    order = [line[2:4] for line in text.splitlines() if line.startswith("| R")]
+    assert order == ["R1", "R2", "R3", "R4", "R5"]  # high first: R1 to R4, then low
     with_figures = report_markdown(study, "figures")
     assert with_figures.count("](figures/") == 5
     assert (
@@ -408,6 +692,11 @@ def test_the_page_is_one_file_that_loads_nothing(repo):
     assert 'href="' not in page
     assert page.count("<h2>") == 9 and "<code>regen/runs/study</code>" in page
     assert "<td>2 of 3</td>" in page
+    # the page holds the recommendations of the Markdown report, part by part
+    text = report_markdown(study)
+    assert page.count("<h3>") == text.count("\n### ") == 3
+    assert page.count("<p>R") == text.count("\nR") == len(study.recommendations)
+    assert "<li>Evidence: M002, line 6: <code>a + b</code> becomes" in page
     edit(repo, f"{STUDY}/calc-seed1-try1/run.toml", '"local/model"', '"a<b>&c"')
     assert "a&lt;b&gt;&amp;c" in report_html(read(repo))
 

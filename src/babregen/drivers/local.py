@@ -30,7 +30,9 @@ its result in a file; no conversation history is carried from one session to the
    repair shows it with the error. A reply without a complete fenced module, one that
    hits the output token limit and one with a lone surrogate use up their attempt
    without being scored; the next attempt is a repair with the notice in place of the
-   failures. A reply to a repair that returns the module of its prompt unchanged is not
+   failures. A reply that ends with a fence of another length than its opening fence
+   (four backticks opened, three closed) holds a complete module: it is read, and the
+   attempt records both lengths as ``fence_lengths``. A reply to a repair that returns the module of its prompt unchanged is not
    scored either (``unchanged``); the next attempt is a fresh generation. Every
    attempt of one of these classes has ``wrote_module = false`` and a
    ``candidate_class``. The session of attempt n uses the seed plus n minus 1.
@@ -636,17 +638,21 @@ class Session:
 
 
 def code_block(text: str) -> str | None:
-    """The module in `text` between matching outer fences of at least three backticks.
+    """The module in `text` between its outer fences of at least three backticks.
 
-    The opening fence starts in the first column. The closing fence must match
-    its length and can be indented when it has exactly four backticks.
-    All other closing fences start in the first column.
+    The opening fence starts in the first column. The closing fence is the last line
+    that matches its length; it can be indented when it has exactly four backticks, and
+    all other closing fences start in the first column. A reply without such a line
+    still has a module if it ends with a fence of another length: its last line that
+    is not blank consists of at least three backticks and starts in the first column.
+    A generator that is asked for four backticks and closes with three is read this
+    way. A reply that ends with anything else has no module.
 
     Args:
         text: The model's answer.
 
     Returns:
-        str | None: The module source, or None if there is no complete fence pair.
+        str | None: The module source, or None if the block is not closed.
 
     Examples:
         ```{python}
@@ -654,9 +660,16 @@ def code_block(text: str) -> str | None:
 
         answer = "Here:\\n```python\\nX = 1\\n```\\n"
         print(repr(code_block(answer)))
+        print(repr(code_block("````python\\nX = 1\\n```\\n")))
         print(code_block("no fence"))
         ```
     """
+    block = _block(text)
+    return None if block is None else block[0]
+
+
+def _block(text: str) -> tuple[str, int, int] | None:
+    """The module of `code_block` with the backticks of its opening and closing fence."""
     # Only "\n" ends a line: str.splitlines would also split a module at \x0b, \x0c,
     # \x85, U+2028 and U+2029, which Python source may contain.
     lines = text.replace("\r\n", "\n").split("\n")
@@ -673,9 +686,19 @@ def code_block(text: str) -> str | None:
         (i for i in range(len(lines) - 1, start, -1) if trim_fence(lines[i]) == fence),
         None,
     )
+    closing = fence
     if end is None:
-        return None
-    return "\n".join(lines[start + 1 : end]).rstrip() + "\n"
+        # No line closes the block with the length of its opening. A reply that ends
+        # with a fence of another length is read up to that line; a fence line further
+        # up could be one of a docstring in a module that was never closed.
+        last = next(
+            (i for i in range(len(lines) - 1, start, -1) if lines[i].strip()), None
+        )
+        if last is None or not re.fullmatch(r"`{3,}", lines[last].rstrip()):
+            return None
+        end, closing = last, lines[last].rstrip()
+    module = "\n".join(lines[start + 1 : end]).rstrip() + "\n"
+    return module, len(fence), len(closing)
 
 
 def _is_loopback(remote: str) -> bool:
@@ -1196,6 +1219,10 @@ def _regenerate(
             "session": answered,
             "wrote_module": code is not None,
         }
+        if klass != "truncated":  # a truncated reply is not read
+            block = _block(text)
+            if block is not None and block[1] != block[2]:
+                attempt["fence_lengths"] = [block[1], block[2]]
         if code is None:
             attempt |= {"candidate_class": klass, "candidate_error": why}
         else:

@@ -1169,9 +1169,12 @@ assert report.splitlines()[16].startswith("5. ") and "PRI-3" in report.splitline
 assert "including bools" in report.splitlines()[18]
 ```
 
-The candidate was accepted on the third attempt. The first reply of the model held no
-complete module, so the first attempt ended without a candidate (`no_module`). The
-second attempt failed one evaluation:
+The candidate was accepted on the third attempt. The first reply of the model opened its
+code block with four backticks and closed it with three. The babregen that made this run
+took no module from such a reply, so the first attempt ended without a candidate
+(`no_module`). A babregen later than 0.6.0 reads the module and records the two lengths
+as `fence_lengths` ([Scoring and regeneration](../drivers.qmd)). The second attempt
+failed one evaluation:
 
 ```{python}
 show_file(run_dir("fibonacci") / "evaluations-2.txt", -6)

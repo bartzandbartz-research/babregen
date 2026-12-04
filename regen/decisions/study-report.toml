@@ -20,9 +20,11 @@ charts inside, with --figures every chart as SVG and PDF. A part that is missing
 not done. (2) The report is deterministic and reads only: the module study imports no driver, no
 judge and no mutation module, and its text holds no time of writing. (3) The recommendations
 come from fixed rules. The consequence of a verdict and of a category is that of review.results;
-every recommendation names its finding, and the tool acts on none. (4) The deviations are what
-the files show against a protocol; the report states them and leaves the judgement to the
-protocol record. (5) The charts are drawn by the module figures with the standard library: SVG
+every recommendation names its finding, and the tool acts on none. A recommendation has a
+priority, the evidence behind it and a check, and the rules also read what the attempts of the
+runs left: the failing evaluations, the candidates, the replies and the gap reports. (4) The
+deviations are what the files show against a protocol; the report states them and leaves the
+judgement to the protocol record. (5) The charts are drawn by the module figures with the standard library: SVG
 and PDF from one layout, greys with printed numbers. No PNG is written, since text in a raster
 image needs a font renderer. (6) --summary-model asks a model of a local server for a summary of
 the report text. The section is the last one, names the model, the seed and the hash of the text

@@ -31,7 +31,9 @@ its result in a file; no conversation history is carried from one session to the
    repair shows it with the error. A reply without a complete fenced module, one that
    hits the output token limit and one with a lone surrogate use up their attempt
    without being scored; the next attempt is a repair with the notice in place of the
-   failures. A reply to a repair that returns the module of its prompt unchanged is not
+   failures. A reply that ends with a fence of another length than its opening fence
+   (four backticks opened, three closed) holds a complete module: it is read, and the
+   attempt records both lengths as ``fence_lengths``. A reply to a repair that returns the module of its prompt unchanged is not
    scored either (``unchanged``); the next attempt is a fresh generation. Every
    attempt of one of these classes has ``wrote_module = false`` and a
    ``candidate_class``. The session of attempt n uses the seed plus n minus 1.
@@ -184,7 +186,7 @@ with TemporaryDirectory() as tmp:
 | --- | --- |
 | [canary_prompt](#babregen.drivers.local.canary_prompt) | The confinement test prompt for one unit. |
 | [chatml](#babregen.drivers.local.chatml) | The prompt as the model's chat template renders it, ready for generation. |
-| [code_block](#babregen.drivers.local.code_block) | The module in `text` between matching outer fences of at least three backticks. |
+| [code_block](#babregen.drivers.local.code_block) | The module in `text` between its outer fences of at least three backticks. |
 | [mistral](#babregen.drivers.local.mistral) | The prompt as the Devstral Small 2 chat template renders it, for generation. |
 | [probe_endpoint](#babregen.drivers.local.probe_endpoint) | Ask an OpenAI-compatible server which models it serves (``GET /v1/models``). |
 | [read_allowed](#babregen.drivers.local.read_allowed) | The ``--allow`` files as the base commit has them. |
@@ -279,11 +281,15 @@ print(repr(chatml("S", "U", "none")))
 drivers.local.code_block(text)
 ```
 
-The module in `text` between matching outer fences of at least three backticks.
+The module in `text` between its outer fences of at least three backticks.
 
-The opening fence starts in the first column. The closing fence must match
-its length and can be indented when it has exactly four backticks.
-All other closing fences start in the first column.
+The opening fence starts in the first column. The closing fence is the last line
+that matches its length; it can be indented when it has exactly four backticks, and
+all other closing fences start in the first column. A reply without such a line
+still has a module if it ends with a fence of another length: its last line that
+is not blank consists of at least three backticks and starts in the first column.
+A generator that is asked for four backticks and closes with three is read this
+way. A reply that ends with anything else has no module.
 
 #### Parameters {.doc-section .doc-section-parameters}
 
@@ -293,9 +299,9 @@ All other closing fences start in the first column.
 
 #### Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                 | Description                                                                 |
-|--------|----------------------|-----------------------------------------------------------------------------|
-|        | [str](`str`) \| None | str \| None: The module source, or None if there is no complete fence pair. |
+| Name   | Type                 | Description                                                         |
+|--------|----------------------|---------------------------------------------------------------------|
+|        | [str](`str`) \| None | str \| None: The module source, or None if the block is not closed. |
 
 #### Examples {.doc-section .doc-section-examples}
 
@@ -304,6 +310,7 @@ from babregen.drivers.local import code_block
 
 answer = "Here:\n```python\nX = 1\n```\n"
 print(repr(code_block(answer)))
+print(repr(code_block("````python\nX = 1\n```\n")))
 print(code_block("no fence"))
 ```
 

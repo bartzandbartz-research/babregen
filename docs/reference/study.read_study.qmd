@@ -6,9 +6,11 @@ study.read_study(spec, directory)
 
 Read a study directory (see the module text for the places of the files).
 
-The function reads TOML files and asks git for the tags of the base commit and for
-``regen/architecture.toml`` at that commit. Without git, or outside a repository,
-these two facts are left out. Nothing is written and no command is run.
+The function reads TOML files, the lists of failing evaluations and the gap reports
+of the runs. It asks git for the tags of the base commit and for
+``regen/architecture.toml`` and the unit records at that commit. Without git, or
+outside a repository, the tags and the citation are left out, and the intent items
+are those of the working tree. Nothing is written and no command is run.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

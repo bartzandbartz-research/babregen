@@ -1,25 +1,37 @@
 # study.Recommendation { #babregen.study.Recommendation }
 
 ```python
-study.Recommendation(place, finding, action, where)
+study.Recommendation(
+    place,
+    finding,
+    action,
+    where,
+    priority='medium',
+    evidence=(),
+    check='',
+)
 ```
 
 One thing to do after a study, and the finding it rests on.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name    | Type         | Description                                                                                                                                                                                                                          |
-|---------|--------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| place   | [str](`str`) | Where the change is due: ``specification``, ``generator``, ``harness`` (the words of `babregen.review.results.PLACES`), ``study`` for a step of the study that is left, or ``report`` for a statement that the written results need. |
-| finding | [str](`str`) | What the files show.                                                                                                                                                                                                                 |
-| action  | [str](`str`) | What the maintainer can do.                                                                                                                                                                                                          |
-| where   | [str](`str`) | The files or the command that the action concerns.                                                                                                                                                                                   |
+| Name     | Type                                  | Description                                                                                                                                                                                                                                                              |
+|----------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| place    | [str](`str`)                          | Where the change is due: ``specification``, ``generator``, ``harness`` (the words of `babregen.review.results.PLACES`), ``code`` for the module of a unit, ``study`` for a step of the study that is left, or ``report`` for a statement that the written results need.  |
+| finding  | [str](`str`)                          | What the files show, with its counts.                                                                                                                                                                                                                                    |
+| action   | [str](`str`)                          | What the maintainer can do.                                                                                                                                                                                                                                              |
+| where    | [str](`str`)                          | The files or the command that the action concerns.                                                                                                                                                                                                                       |
+| priority | [str](`str`)                          | ``high`` if the finding puts a verdict of the study in doubt, stands behind a rejected run or names a promise that no evaluation guards; ``medium`` if a step of the study is left or the finding costs attempts without a rejected run; ``low`` if nothing is required. |
+| evidence | [tuple](`tuple`)\[[str](`str`), ...\] | The facts behind the finding: a failure text, an intent item, the changed line of a mutant, the attempts of a run.                                                                                                                                                       |
+| check    | [str](`str`)                          | How the maintainer sees that the action worked; empty if the tool has no such test.                                                                                                                                                                                      |
 
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
 from babregen.study import Recommendation
 
-print(Recommendation("study", "3 survivors have no verdict", "run the gate",
-                     "babregen gate start").place)
+item = Recommendation("study", "3 survivors have no verdict", "run the gate",
+                      "babregen gate start")
+print(item.place, item.priority, item.evidence)
 ```

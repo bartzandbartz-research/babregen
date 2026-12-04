@@ -7,8 +7,8 @@
 summary = """
 The reader of a study directory and the writer of its report (`babregen report`): the numbers
 of the controls, the mutation analysis, the runs, the gate and the coding, the deviations
-from the protocol that the files show, recommendations from fixed rules, and the charts. It
-is deterministic, reads only and calls no model."""
+from the protocol that the files show, recommendations from fixed rules with their evidence,
+what the results confirm, and the charts. It is deterministic, reads only and calls no model."""
 pace = "slow"
 public = [
     "ModelSummary",
@@ -26,6 +26,7 @@ depends_on = [
     "babregen.figures",
     "babregen.review",
     "babregen.review.results",
+    "babregen.review.runs",
     "babregen.spec",
 ]
 evaluations = ["tests/test_regen_eval_study.py"]
@@ -50,8 +51,10 @@ DIR/coding/answers-final.toml. The numbers of the Study are those of the files. 
 unit by a suffix and is counted under the dotted name. A control whose name ends in -positive is
 expected to be accepted, one that ends in -negative to be rejected, and another name carries no
 expectation. A run is reproduced if its rescored copy has the same verdict and the same hash of
-the final candidate. A directory that does not exist, or a file that is not TOML, is a
-ConfigurationError."""
+the final candidate. A survivor carries its line and its change, and a verdict and a category
+their reason. The intent items of the units are those of the unit records at the base commit;
+without git they are those of the working tree, and the row says which. A directory that does
+not exist, or a file that is not TOML, is a ConfigurationError."""
 reason = """
 The report is only as good as its reading of the archive, and the layout is a convention of the
 tutorials that no other code states."""
@@ -81,11 +84,15 @@ id = "STU-3"
 scope = "Study.recommendations"
 invariant = """
 The recommendations come from fixed rules and call no model. A verdict or a category gives the
-action and the place of review.results (VERDICT_ACTIONS, CATEGORY_ACTIONS); a verdict whose
-place is nowhere gives none. Each recommendation names its finding with the mutants or the runs,
-and for the specification the unit record and the evaluation files of the unit. A control that
-deviates and a run that is not reproduced are recommendations of the harness that come first,
-and deviations give one last recommendation of the place report."""
+action and the place of review.results (VERDICT_ACTIONS, CATEGORY_ACTIONS). Each recommendation
+names its finding with the mutants or the runs, and for the specification the unit record and
+the evaluation files of the unit. It has a priority, the evidence behind it and a check: a gap
+names the line and the change of each mutant with the reason of the rater, and is high. The
+verdict output gives none. The verdict equivalent gives one of the place code and the priority
+low that requires nothing and names the lines. A control that deviates and a run that is not
+reproduced are recommendations of the harness that come first, and deviations give one last
+recommendation of the place report. The order is that of the places harness, study,
+specification, generator, code, report, and high before medium before low within a place."""
 reason = """
 A recommendation that cannot be traced to a finding cannot be checked, and one that differs
 between two calls cannot be cited."""
@@ -93,6 +100,56 @@ evaluations = [
     "test_a_recommendation_names_its_finding_and_the_files_of_the_unit",
     "test_a_control_or_a_reproduction_that_fails_is_a_deviation_of_the_harness",
 ]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-7"
+scope = "read_study, Study.attempts, Study.repairs, Study.recommendations"
+invariant = """
+The attempts of the runs are read from run.toml, and the evaluations that a scored candidate
+fails from evaluations-<n>.txt. An evaluation that the first scored candidate fails in two or
+more runs of a unit, and in at least half of its runs with a scored candidate, is a
+recommendation of the place specification: high if one of these runs was rejected, else medium.
+It counts the runs, the accepted and the rejected ones, and its evidence holds the failure text,
+the intent items that name the evaluation, the lines that the passing repair changes in the
+first candidate with the diff command of the two files, the other failing evaluations of the
+unit, and the categories of the rejected runs. A category row shows what each attempt of its
+runs gave. Attempts without a module (wrote_module = false) give one recommendation of the place
+generator with the count of each candidate_class: high if a rejected run has such an attempt,
+else medium. For no_module the fence lines of the reply in sessions.jsonl are compared, and
+replies whose opening fence has no closing fence of the same length are counted. Attempts whose
+record has fence_lengths (the driver read the module from a reply that ends with a fence of
+another length) give one recommendation of the place generator with the priority low, which
+counts them and the pairs of lengths and names their runs."""
+reason = """
+A verdict counts whole runs. The maintainer of a package needs the promise that the generator
+breaks, how often, and what the repair added, to decide whether the records, the attempts or the
+generator change. The first study of the tutorial showed one evaluation behind every first
+failure and a fence of four backticks closed with three behind every reply without a module,
+and its report named neither."""
+evaluations = [
+    "test_an_evaluation_that_the_first_candidates_fail_is_named_with_its_evidence",
+    "test_an_attempt_read_with_fences_of_two_lengths_is_counted",
+    "test_attempts_without_a_candidate_are_counted_with_their_class",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-8"
+scope = "Study.gap_reports, Study.confirmed"
+invariant = """
+A gap report (report.md of a run) names an intent item if the id stands in it as a word. For a
+unit with two or more gap reports, the items that at least half of them name give one
+recommendation of the place specification and the priority low, whose evidence says that a gap
+report is the statement of a model. Study.confirmed lists what needs no change: the controls if
+all with an expectation behave as expected, the reproduction if every run with a verdict is
+reproduced, the accepted runs of each unit, the evaluations that fail in a scored candidate
+against those that pass in all, and the killed mutants with the number of survivors that have
+the verdict gap once every survivor has a verdict."""
+reason = """
+A gap report reads like a finding and is none, so it is a place to read. A report that lists
+only changes hides what the study has shown to work."""
+evaluations = ["test_the_gap_reports_are_a_place_to_read_and_the_results_confirm_the_rest"]
 decisions = ["study-report"]
 
 [[intent]]
@@ -122,7 +179,11 @@ id = "STU-5"
 scope = "report_markdown, report_html, study_charts"
 invariant = """
 The report has nine sections in a fixed order, holds no time of its writing and no absolute
-path, and is the same text for the same files. The five charts (runs, attempts, mutation,
+path, and is the same text for the same files. The section of the recommendations numbers them
+R1, R2 and so on, lists them in a table by priority, and gives each place a part with the
+finding, the evidence, what to do, how to check and the files of each recommendation; it names
+the places without a finding and ends with what the results confirm. The HTML page holds the
+same parts. The five charts (runs, attempts, mutation,
 verdicts, categories) count what the tables count. The Markdown shows a chart from a file only
 when a figures directory is given. The HTML page holds the five charts as SVG elements, escapes
 every text of a file and loads nothing: no script, no link, no image."""

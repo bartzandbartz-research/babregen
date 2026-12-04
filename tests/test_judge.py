@@ -33,8 +33,8 @@ from babregen.judge import (
 
 PY = Path(sys.executable)
 SRC = Path(babregen.__file__).parent
-# The keys of run.toml, as pinned by the stability contract (ADR 0001, decision 10); the
-# table of spotregen ADR 0003 at tag v0.15.0 is the same table, with `spotregen_version`.
+# The keys of run.toml, as pinned by the stability contract (ADR 0001, decision 10). The
+# key `fence_lengths` of an attempt was added after 0.6.0.
 PINNED_RUN_KEYS = [
     ("run", "unit", ("regeneration", "canary", "score"), "always", "unit stem"),
     (
@@ -371,6 +371,13 @@ PINNED_RUN_KEYS = [
         ("regeneration", "score"),
         "always",
         "whether a module was written and evaluated",
+    ),
+    (
+        "attempt",
+        "fence_lengths",
+        ("regeneration",),
+        "mismatch",
+        "backticks of the opening and of the closing fence of the reply, which differ",
     ),
     (
         "attempt",
