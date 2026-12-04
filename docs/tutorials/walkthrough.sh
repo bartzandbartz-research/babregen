@@ -36,7 +36,7 @@ set -u
 
 examples_url=https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 # The pinned state of the example: the tag names the babregen release it was checked against.
-examples_ref=babregen-v0.6.0
+examples_ref=babregen-v0.7.0
 
 pause=1
 keep=0
@@ -188,8 +188,8 @@ expect 0 "pytest -q"
 
 section "The architecture"
 add regen/architecture.toml
-note "The decision record that the file names is written in section 'Decisions'."
-edit regen/architecture.toml 'decisions = ["regen-protocol"]' 'decisions = []'
+note "The decision records that the file names are written in section 'Decisions'."
+edit regen/architecture.toml 'decisions = ["regen-protocol", "regen-protocol-qwen4"]' 'decisions = []'
 run "cat regen/architecture.toml"
 expect 0 "babregen check"
 
@@ -285,22 +285,25 @@ run "grep -E '^(accepted|rule|unit_tests_(passed|errors)) =' ../runs/primes_siev
 note "" "A candidate written by a model. The model run is not repeated here. It was made once," \
     "with commands of the form" \
     "    babregen local UNIT --model M --model-sha256 H --context-length N --protocol ID ..." \
-    "The protocol record that the runs name:"
-run "sed -n '1,20p' regen/decisions/regen-protocol.toml"
-note "The archive of the runs, in mathregen/regen/runs of the examples:"
+    "The active protocol record, which the runs name:"
+run "sed -n '1,22p' regen/decisions/regen-protocol-qwen4.toml"
+note "The archive of the runs, in mathregen/regen/runs of the examples. It holds two sets:" \
+    "the runs of the active record and the runs of the superseded record regen-protocol."
 run "ls '$runs'"
-fib=$(ls -d "$runs"/*-fibonacci-*)
-pri=$(ls -d "$runs"/*-primes-*)
+fib=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4"' "$runs"/*-fibonacci-*/run.toml)")
+pri=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4"' "$runs"/*-primes-*/run.toml)")
+old=$(dirname "$(grep -l '^protocol_record = "regen-protocol"' "$runs"/*-primes-*/run.toml)")
 note "What produced the run of fibonacci, and its verdict:"
 run "sed -n '/^\[generator\]/,/^\$/p' '$fib/run.toml'"
 run "grep -E '^(unit|accepted|rule|babregen_version|started) =' '$fib/run.toml' && sed -n '/^\[\[attempt\]\]/,\$p' '$fib/run.toml'"
-note "The first attempt failed the bool evaluation; the repair added the missing condition:"
-run "tail -n 6 '$fib/evaluations-1.txt'"
-run "diff -U1 '$fib/fibonacci-1.py' '$fib/fibonacci-2.py'"
+note "The first candidate passed every evaluation:"
+run "tail -n 2 '$fib/evaluations-1.txt'"
 note "The run of primes went the same way:"
 run "grep -E '^(accepted|unit_tests_errors) =' '$pri/run.toml'"
-note "The gap report of the model, its first items:"
-run "sed -n '1,16p' '$fib/report.md'"
+note "The gap report of the model, its first item:"
+run "sed -n '1,6p' '$pri/report.md'"
+note "The run of primes under the superseded record, with another generator, was rejected:"
+run "grep -E '^(accepted|babregen_version) =' '$old/run.toml' && grep '^model =' '$old/run.toml'"
 note "The commit in [base] of run.toml is a commit of babregen-examples, so an archived" \
     "candidate can be judged again in a clone, here the accepted module of fibonacci:"
 base=$(sed -n '/^\[base\]/,/^$/s/^commit = "\(.\{12\}\).*/\1/p' "$fib/run.toml")

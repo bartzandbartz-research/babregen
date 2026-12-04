@@ -34,7 +34,7 @@ ROOT = HERE.parents[1]
 EXAMPLES_URL = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git"
 # The pinned state of the example: the tag that says which release of babregen the
 # examples were checked against (the tag names the commit).
-EXAMPLES_REF = "babregen-v0.6.0"
+EXAMPLES_REF = "babregen-v0.7.0"
 EXAMPLES_ENV = "BABREGEN_EXAMPLES"
 
 
@@ -283,13 +283,48 @@ class Clone(Sandbox):
 # -- the archived model runs of mathregen/regen/runs ---------------------------------------
 
 
+def protocol_id() -> str:
+    """The id of the active protocol record that archived runs name.
+
+    The archive keeps the runs of an earlier protocol record beside the current ones.
+    That record is superseded, so the status of the records tells the two sets apart.
+    """
+    named = {
+        tomllib.loads(p.read_text()).get("protocol_record", "")
+        for p in sorted(RUNS.glob("*/run.toml"))
+    }
+    active = [
+        name
+        for name in sorted(named)
+        if name
+        and tomllib.loads(
+            (MATHREGEN / "regen" / "decisions" / f"{name}.toml").read_text()
+        ).get("status", "active")
+        == "active"
+    ]
+    if len(active) != 1:
+        raise RuntimeError(
+            f"expected one active protocol record among the runs, found {active}"
+        )
+    return active[0]
+
+
+def run_records() -> list[tuple[Path, dict]]:
+    """The run directories of the active protocol record with their records, sorted."""
+    current = protocol_id()
+    return [
+        (p.parent, record)
+        for p in sorted(RUNS.glob("*/run.toml"))
+        if (record := tomllib.loads(p.read_text())).get("protocol_record") == current
+    ]
+
+
 def run_dir(unit: str) -> Path:
     """The directory of the archived `babregen local` run of one unit."""
     found = [
-        p.parent
-        for p in sorted(RUNS.glob("*/run.toml"))
-        if (record := tomllib.loads(p.read_text())).get("unit") == unit
-        and record.get("protocol") == "regeneration"
+        path
+        for path, record in run_records()
+        if record.get("unit") == unit and record.get("protocol") == "regeneration"
     ]
     if len(found) != 1:
         raise RuntimeError(

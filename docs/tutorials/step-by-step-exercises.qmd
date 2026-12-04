@@ -20,7 +20,7 @@ import shlex
 import tomllib
 from pathlib import Path
 
-from _mathregen_demo import EXAMPLES_REF, EXAMPLES_URL, Clone, run_dir, run_record
+from _mathregen_demo import EXAMPLES_REF, EXAMPLES_URL, RUNS, Clone, protocol_id, run_dir, run_record
 
 PAGE = Path("step-by-step-exercises.qmd").read_text(encoding="utf-8")
 
@@ -73,7 +73,7 @@ against the babregen release of that number, and work on a branch of your own:
 ```bash
 mkdir ~/regen-exercise
 cd ~/regen-exercise
-git clone --branch babregen-v0.6.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.7.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c exercise
 git rm -r -q regen/runs
@@ -893,8 +893,9 @@ Tutorial: [A candidate written by a model](step-by-step.qmd#sec-local).
 
 This exercise needs a model server on your machine, for example LM Studio with a coding
 model, and a clean working tree. Read the decision record
-`regen/decisions/regen-protocol.toml` first: it fixes the procedure, and its id is a
-required option. The page [Scoring and regeneration](../drivers.qmd) describes the
+`regen/decisions/regen-protocol-qwen4.toml` first: it fixes the procedure, and its id is
+a required option. It is the active record. `regen-protocol.toml` beside it is
+superseded, and `babregen local` refuses a superseded record. The page [Scoring and regeneration](../drivers.qmd) describes the
 driver and its options.
 
 Replace the three values in angle brackets. The hash is the SHA-256 that identifies the
@@ -904,10 +905,10 @@ files of your model; the command records it and cannot verify it. Leave out
 
 ```bash
 uv run babregen local fibonacci --model <model> --model-sha256 <sha256> \
-    --context-length <length> --protocol regen-protocol --canary
+    --context-length <length> --protocol regen-protocol-qwen4 --canary
 
 uv run babregen local fibonacci --model <model> --model-sha256 <sha256> \
-    --context-length <length> --protocol regen-protocol \
+    --context-length <length> --protocol regen-protocol-qwen4 \
     --attempts 3 --seed 1
 ```
 
@@ -926,12 +927,15 @@ the check say about the archived run, and why?
 
 ## A model as the author
 
-The answers depend on your model. For comparison, the archived runs of the example,
-made with babregen 0.5.0 and `qwen/qwen3-coder-30b` on 2026-12-02, ended in two ways.
-The candidate of `fibonacci` was accepted on the third attempt, and the run of `primes`
-was rejected after three attempts. In both, the second attempt failed
-`test_a_bool_index_raises_type_error`, the evaluation behind the intent item about
-`bool`. You removed that archive in the setup. It is in `regen/runs/` of the tag.
+The answers depend on your model. For comparison, the archive of the example holds two
+sets of runs. The runs of the active record, made with babregen 0.7.0 and the generator
+`qwen4-35b-a3b`, were both accepted at the first attempt. The runs of the superseded
+record `regen-protocol`, made with babregen 0.5.0 and `qwen/qwen3-coder-30b` on
+2026-12-02, ended in two ways. The candidate of `fibonacci` was accepted on the third
+attempt, and the run of `primes` was rejected after three attempts. In both, the second
+attempt failed `test_a_bool_index_raises_type_error`, the evaluation behind the intent
+item about `bool`. You removed the archive in the setup. It is in `regen/runs/` of the
+tag.
 
 (e) The check reports the warning `PROV08`: the bundle that the newest run judged is no
 longer the bundle that a generator would receive. The verdict of the run is evidence of
@@ -941,20 +945,33 @@ its day only. `uv run babregen explain PROV08` says what to do.
 
 ```{python}
 #| echo: false
+assert protocol_id() == "regen-protocol-qwen4"
 for unit in ("fibonacci", "primes"):
     r = run_record(unit)
+    assert tuple(int(n) for n in r["babregen_version"].split(".")) >= (0, 7, 0)
+    assert r["generator"]["model"] == "qwen4-35b-a3b"
+    assert r["accepted"] is True and r["final"]["attempt"] == 1 and len(r["attempt"]) == 1
+# The runs of the superseded record, which are never changed.
+earlier = {}
+for path in sorted(RUNS.glob("*/run.toml")):
+    r = tomllib.loads(path.read_text())
+    if r.get("protocol_record") == "regen-protocol" and r.get("protocol") == "regeneration":
+        earlier[r["unit"]] = (path.parent, r)
+assert sorted(earlier) == ["fibonacci", "primes"]
+for unit, (directory, r) in earlier.items():
     assert r["babregen_version"] == "0.5.0" and r["started"].startswith("2026-12-02")
     assert r["generator"]["model"] == "qwen/qwen3-coder-30b"
     assert len(r["attempt"]) == 3 and r["attempt"][1]["evaluations_failed"] == 1
-    second = (run_dir(unit) / "evaluations-2.txt").read_text()
+    second = (directory / "evaluations-2.txt").read_text()
     assert f"FAILED tests/test_regen_eval_{unit}.py::test_a_bool_index_raises_type_error" in second
-assert run_record("fibonacci")["accepted"] is True and run_record("fibonacci")["final"]["attempt"] == 3
-assert run_record("primes")["accepted"] is False
+assert earlier["fibonacci"][1]["accepted"] is True and earlier["fibonacci"][1]["final"]["attempt"] == 3
+assert earlier["primes"][1]["accepted"] is False
 options = sb.run("babregen", "local", "--help")[1]
 local = PAGE.split("::: {#exr-local}")[1].split("\n:::\n")[0]
 for option in sorted(set(re.findall(r"--[a-z0-9-]+", local)) - {"--help"}):
     assert f"  {option}" in options or f"[{option}" in options, option
-assert sb.read("regen/decisions/regen-protocol.toml").count('status = "active"') == 1
+assert sb.read("regen/decisions/regen-protocol-qwen4.toml").count('status = "active"') == 1
+assert sb.read("regen/decisions/regen-protocol.toml").count('status = "superseded"') == 1
 # (e), with the archive of the tag in place
 archive = Clone()
 archive.edit("regen/units/fibonacci.toml", "hides a mistake", "conceals a mistake")

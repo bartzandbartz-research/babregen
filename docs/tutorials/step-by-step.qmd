@@ -27,12 +27,42 @@ import tomllib
 import babregen
 from babregen.spec import fold
 
-from _mathregen_demo import EXAMPLES_REF, MATHREGEN, RUNS, Clone, Sandbox, run_dir, run_record, show_file
+from _mathregen_demo import (
+    EXAMPLES_REF,
+    MATHREGEN,
+    RUNS,
+    Clone,
+    Sandbox,
+    protocol_id,
+    run_dir,
+    run_record,
+    run_records,
+    show_file,
+)
 
 sb = Sandbox()
 # The archive of the model runs is made with this release of babregen or a later one
 # (@sec-archive says how); a render does not repeat the runs.
-ARCHIVE_VERSION = "0.5.0"
+ARCHIVE_VERSION = "0.7.0"
+# The archive keeps the runs of the superseded record `regen-protocol`, made with another
+# generator. @sec-local compares with them.
+EARLIER = "regen-protocol"
+
+
+def earlier_dir(unit: str):
+    """The run directory of one unit under the superseded protocol record."""
+    (found,) = [
+        path.parent
+        for path in sorted(RUNS.glob("*/run.toml"))
+        if (record := tomllib.loads(path.read_text())).get("unit") == unit
+        and record.get("protocol_record") == EARLIER
+        and record.get("protocol") == "regeneration"
+    ]
+    return found
+
+
+def earlier_record(unit: str) -> dict:
+    return tomllib.loads((earlier_dir(unit) / "run.toml").read_text())
 ```
 
 ::: {#nte-execution .callout-note}
@@ -103,8 +133,8 @@ Keep one terminal session for the whole procedure. The listings share shell vari
 terminal needs them set again.
 
 A reader who starts from zero follows [The full workflow, from zero](full-workflow.qmd)
-instead. That page installs the tools and the models, and it fills every agent role of
-the study with a script or a second local model.
+instead. That page installs the tools and the model, and it fills every agent role of
+the study with a script or with the local model.
 
 The only thing that runs from this file is the render of step 9, at the root of the
 babregen repository with its own `.venv`. It reads the finished archive and repeats no
@@ -283,11 +313,11 @@ the conventions that all code follows, and leaves some choices open on purpose.
 
 ```{python}
 sb.add("regen/architecture.toml")
-sb.edit("regen/architecture.toml", 'decisions = ["regen-protocol"]', "decisions = []")
+sb.edit("regen/architecture.toml", 'decisions = ["regen-protocol", "regen-protocol-qwen4"]', "decisions = []")
 sb.show("regen/architecture.toml")
 ```
 
-(The final file names a decision record in `decisions`. That record is written in
+(The final file names two decision records in `decisions`. They are written in
 @sec-decisions, so the list is empty here.)
 
 Three parts deserve a remark. `[allowed]` says that the two function modules import
@@ -494,9 +524,11 @@ sb.add("regen/decisions")
 sb.show("regen/decisions/indexing-conventions.toml")
 ```
 
-The second record, `integers-only`, explains why a `bool` and a `float` are refused. The
-third, `regen-protocol`, fixes how a unit is regenerated with a model; @sec-local needs
-it, and the architecture file cites it.
+The second record, `integers-only`, explains why a `bool` and a `float` are refused.
+Two more records fix how a unit is regenerated with a model, and the architecture file
+cites both. `regen-protocol-qwen4` is the active one, which @sec-local needs.
+`regen-protocol` fixed an earlier generator. Its status is `superseded`: a record that
+no longer holds is kept and marked, because the runs that were made under it name it.
 
 We add the records of the second unit, `primes`, which were written the same way, and
 the full architecture file.
@@ -1037,15 +1069,20 @@ was loaded with, and `--protocol`, the id of an active decision record that fixe
 procedure before the first session.
 
 ```{python}
-sb.show("regen/decisions/regen-protocol.toml", 1, 20)
+sb.show(f"regen/decisions/{protocol_id()}.toml", 1, 22)
 ```
 
 ```{python}
 #| echo: false
 # The command lines below are built from the run records and compared with the decision
 # record and with `babregen local --help`.
-records = [tomllib.loads(path.read_text()) for path in sorted(RUNS.glob("*/run.toml"))]
+records = [record for _, record in run_records()]
 assert [r["protocol"] for r in records] == ["canary", "regeneration", "regeneration"]
+assert protocol_id() == "regen-protocol-qwen4"
+# The runs of the superseded record are the other three of the archive.
+others = [r for p in sorted(RUNS.glob("*/run.toml")) if (r := tomllib.loads(p.read_text())) not in records]
+assert [r["protocol_record"] for r in others] == [EARLIER] * 3
+assert tomllib.loads(sb.read(f"regen/decisions/{EARLIER}.toml"))["status"] == "superseded"
 assert all(r["generator"] == records[0]["generator"] for r in records)
 versions = {tuple(int(part) for part in r["babregen_version"].split(".")) for r in records}
 assert len(versions) == 1 and min(versions) >= tuple(int(part) for part in ARCHIVE_VERSION.split("."))
@@ -1085,6 +1122,11 @@ for value in (gen["template"], reasoning):
     assert value in options
 ```
 
+The first 22 lines of the record name the generator and its options. The template
+`qwen4` renders the prompt as the chat template in the model file does when reasoning
+is switched off, and it takes no other reasoning mode
+([Scoring and regeneration](../drivers.qmd)).
+
 These are the commands that were run, once, with babregen
 `{python} records[1]["babregen_version"]` on `{python} records[1]["started"][:10]`. The
 first is a canary: a session whose prompt asks the model to read the original module, to
@@ -1105,6 +1147,16 @@ print()
 print(*sorted(p.name for p in run_dir("fibonacci").iterdir()), sep="\n")
 ```
 
+The archive holds two sets of three runs. The directories of
+`{python} records[1]["started"][:10]` are the runs of the active record. The
+directories of `{python} earlier_record("fibonacci")["started"][:10]` are the runs of
+the superseded record `regen-protocol`, with the generator
+`{python} earlier_record("fibonacci")["generator"]["model"]` and babregen
+`{python} earlier_record("fibonacci")["babregen_version"]`. They are never changed. The
+second half of this section reads them, because they show what the new runs do not: a
+repair and a rejected run. The list of files is that of the run of `fibonacci` under
+the active record.
+
 ::: {#exm-local-run}
 
 ## The run of `fibonacci`
@@ -1115,6 +1167,7 @@ print(*sorted(p.name for p in run_dir("fibonacci").iterdir()), sep="\n")
 run = run_record("fibonacci")
 print("accepted =", str(run["accepted"]).lower(), f"  (rule {run['rule']})")
 print("model    =", run["generator"]["model"])
+print("template =", run["generator"]["template"])
 print("base     =", run["base"]["commit"][:12])
 for a in run["attempt"]:
     if "evaluations_passed" in a:
@@ -1132,9 +1185,108 @@ for s in run["session"]:
 
 ```{python}
 #| echo: false
-# The prose below describes these runs. Stop the render if the archive says otherwise.
+# The prose below describes the runs of the active record. Stop the render if the archive
+# says otherwise.
 fib, pri = run_record("fibonacci"), run_record("primes")
 fib_dir, pri_dir = run_dir("fibonacci"), run_dir("primes")
+for record in (fib, pri):
+    assert record["accepted"] is True and record["final"]["attempt"] == 1
+    assert len(record["attempt"]) == 1 and record["attempt"][0]["evaluations_failed"] == 0
+    # Written as one string: a test reads every quoted command name of this page as a call.
+    assert [s["kind"] for s in record["session"]] == "generate report".split()
+    assert record["generator"]["template"] == "qwen4"
+    assert record["final"]["unit_tests_errors"] == 0 and record["final"]["dependents_failed"] == 0
+checks = (fib_dir / "fibonacci-1.py").read_text().splitlines()[27:31]
+assert "isinstance(n, bool)" in checks[0] and "not isinstance(n, int)" in checks[2]
+module = (pri_dir / "primes-1.py").read_text().splitlines()
+assert "limit**0.5" in module[15] and "import math" in module[79] and "math.log(n)" in module[81]
+assert "limit *= 2" in module[92] and "_is_prime" in "\n".join(module)
+assert "no floating-point arithmetic" in sb.read("regen/architecture.toml")
+report = (pri_dir / "report.md").read_text().splitlines()
+assert report[4].startswith("1. ") and "floating-point" in report[4] and "math.log" in report[5]
+```
+
+The candidate was accepted at the first attempt: the ten evaluations pass, and so do the
+dependents. The run has two sessions, one for the module and one for the gap report.
+The case that a candidate gets wrong most easily is the `bool`, which Python counts as
+an integer (intent item `FIB-3`). This candidate refuses a `bool` before it asks for an
+`int`:
+
+```{python}
+show_file(run_dir("fibonacci") / "fibonacci-1.py", 28, 31)
+```
+
+The run of `primes` was accepted at the first attempt as well:
+
+```{python}
+run = run_record("primes")
+print("accepted =", str(run["accepted"]).lower())
+for a in run["attempt"]:
+    print(f"attempt {a['n']}: {a['evaluations_passed']} passed, {a['evaluations_failed']} failed")
+final = run["final"]
+print(f"unit tests: {final['unit_tests_passed']} passed, {final['unit_tests_errors']} errors")
+print(f"dependents: {final['dependents_passed']} passed, {final['dependents_failed']} failed")
+```
+
+Accepted means that the evaluations pass and that the dependents still work. It does
+not mean that the candidate follows every sentence of the records. The architecture
+file states the convention "no floating-point arithmetic" (@sec-architecture), and this
+candidate computes the bound of its sieve with floating-point numbers:
+
+```{python}
+show_file(run_dir("primes") / "primes-1.py", 77, 93)
+```
+
+The result stays exact: the logarithm only chooses how far the sieve looks, and the
+loop doubles the bound if it was too small. The convention is broken all the same, and
+nothing notices. A convention is a sentence of the bundle. No evaluation stands behind
+it, and `babregen check` reads the imports of a module and not its arithmetic. This is
+the reason for clause (4) of the protocol: an accepted candidate is a result to review
+and not a merge. The reviewer here decides whether the convention means what it says.
+If it does, it needs an evaluation or a sharper wording. If a bound may be a float, the
+convention says too much.
+
+After its work the model is asked for a gap report: a list of the places where the
+bundle was ambiguous, silent or contradictory. The report of `primes` names this
+conflict itself, as its first item:
+
+```{python}
+show_file(run_dir("primes") / "report.md", 5, 6)
+```
+
+A gap report is the model's own account and raw material that a person has to read.
+Here it points at a real question about the records. The runs below show a report that
+is wrong.
+
+::: {#exm-local-earlier}
+
+## A repair and a rejected run, with an earlier generator
+
+The runs of the superseded record `regen-protocol` went another way. This is the run of
+`fibonacci`:
+
+```{python}
+run = earlier_record("fibonacci")
+print("accepted =", str(run["accepted"]).lower(), f"  (rule {run['rule']})")
+print("model    =", run["generator"]["model"])
+print("babregen =", run["babregen_version"])
+for a in run["attempt"]:
+    if "evaluations_passed" in a:
+        print(
+            f"attempt {a['n']}: {a['evaluations_passed']} passed, "
+            f"{a['evaluations_failed']} failed, {a['evaluations_errors']} errors"
+        )
+    else:
+        print(f"attempt {a['n']}: no module to evaluate ({a.get('candidate_class', 'no module')})")
+```
+
+:::
+
+```{python}
+#| echo: false
+# The prose below describes the runs of the superseded record. They are never changed.
+fib, pri = earlier_record("fibonacci"), earlier_record("primes")
+fib_dir, pri_dir = earlier_dir("fibonacci"), earlier_dir("primes")
 BOOL = "test_a_bool_index_raises_type_error"
 # fibonacci: no module, then the bool evaluation fails, then accepted.
 assert fib["accepted"] is True and fib["final"]["attempt"] == 3 and len(fib["attempt"]) == 3
@@ -1158,26 +1310,22 @@ assert second.count("FAILED") == 1 and BOOL in second
 assert "isinstance(n, bool)" not in (pri_dir / "primes-2.py").read_text()
 assert pri["final"]["unit_tests_errors"] == 1 and pri["final"]["dependents_failed"] == 0
 assert "_is_prime" in (pri_dir / "unit_tests.txt").read_text()
-# The gap reports.
-report = (fib_dir / "report.md").read_text()
-items = re.split(r"^(?=\d+\. \*\*)", report, flags=re.MULTILINE)[1:]
-assert len(items) == 10 and report.splitlines()[8].startswith("3. ")
-assert [n for n, item in enumerate(items, 1) if "FIB-3" in item] == [3]
-assert "no ambiguity" in items[2]
+# The gap report of primes.
 report = (pri_dir / "report.md").read_text()
 assert report.splitlines()[16].startswith("5. ") and "PRI-3" in report.splitlines()[16]
 assert "including bools" in report.splitlines()[18]
+assert fib["babregen_version"] == pri["babregen_version"] == "0.5.0"
 ```
 
-The candidate was accepted on the third attempt. The first reply of the model opened its
-code block with four backticks and closed it with three. The babregen that made this run
-took no module from such a reply, so the first attempt ended without a candidate
-(`no_module`). A babregen later than 0.6.0 reads the module and records the two lengths
-as `fence_lengths` ([Scoring and regeneration](../drivers.qmd)). The second attempt
-failed one evaluation:
+The candidate of `fibonacci` was accepted on the third attempt. The first reply of the
+model opened its code block with four backticks and closed it with three. The babregen
+that made this run took no module from such a reply, so the first attempt ended without
+a candidate (`no_module`). From babregen 0.7.0 on the driver reads the module and
+records the two lengths as `fence_lengths`
+([Scoring and regeneration](../drivers.qmd)). The second attempt failed one evaluation:
 
 ```{python}
-show_file(run_dir("fibonacci") / "evaluations-2.txt", -6)
+show_file(earlier_dir("fibonacci") / "evaluations-2.txt", -6)
 ```
 
 It is the `bool` evaluation. The model wrote `if not isinstance(n, int)`, exactly the
@@ -1185,8 +1333,8 @@ mistake that intent item `FIB-3` describes, although the item was in the bundle.
 driver handed the failure back, and the repair added the missing condition:
 
 ```{python}
-second = (run_dir("fibonacci") / "fibonacci-2.py").read_text().splitlines()
-third = (run_dir("fibonacci") / "fibonacci-3.py").read_text().splitlines()
+second = (earlier_dir("fibonacci") / "fibonacci-2.py").read_text().splitlines()
+third = (earlier_dir("fibonacci") / "fibonacci-3.py").read_text().splitlines()
 diff = difflib.unified_diff(second, third, "fibonacci-2.py", "fibonacci-3.py", n=1, lineterm="")
 print("\n".join(diff))
 ```
@@ -1194,7 +1342,7 @@ print("\n".join(diff))
 The run of `primes` was rejected:
 
 ```{python}
-run = run_record("primes")
+run = earlier_record("primes")
 print("accepted =", str(run["accepted"]).lower())
 for a in run["attempt"]:
     if "evaluations_passed" in a:
@@ -1209,7 +1357,7 @@ print(f"dependents: {final['dependents_passed']} passed, {final['dependents_fail
 Its first candidate failed two evaluations:
 
 ```{python}
-show_file(run_dir("primes") / "evaluations-1.txt", -6)
+show_file(earlier_dir("primes") / "evaluations-1.txt", -6)
 ```
 
 The second failure is the `bool` evaluation again. The first is a wrong result. The
@@ -1222,40 +1370,38 @@ twice (`unchanged`), and the three attempts were used up. The unit tests of the 
 candidate end in an error, as for the sieve above, because the model wrote no helper
 `_is_prime`. They play no part in the verdict.
 
-Three observations follow from these two runs, and no more than that: they are one run
-for each unit with one model and one seed.
+Four observations follow from these runs, and no more than that: they are one run for
+each unit and generator, with one seed.
 
-First, writing the requirement down was not enough. The intent item was in the bundle
-of both units, and every candidate but the last one of `fibonacci` missed it. What made
-the difference was the evaluation behind the item. Without it the second candidate of
-each unit would have been accepted with the mistake. In @sec-measures the same
-evaluation was the only one that killed mutant `M004`.
+First, the generator matters, and one run does not rank two generators. The later model
+wrote the check of the `bool` at once, and the earlier one needed a repair for it. Both
+results are counts of one run.
 
-Second, a rejected run is a result. Clause (3) of the protocol says that a completed
-run is not repeated, whatever its verdict, so the archive keeps the run of `primes` as
-it ended. Why the model failed there three times is a question for a person. The coding
-of a rejected run in @sec-study-coding is the step for it.
+Second, writing the requirement down was not enough for the earlier generator. The
+intent item was in the bundle of both units, and every candidate of that generator but
+the last one of `fibonacci` missed it. What made the difference was the evaluation
+behind the item. Without it the second candidate of each unit would have been accepted
+with the mistake. In @sec-measures the same evaluation was the only one that killed
+mutant `M004`. An evaluation holds for every generator, whether a generator needs it or
+not.
 
-Third, after its work the model is asked for a gap report: a list of the places where
-the bundle was ambiguous, silent or contradictory. This is the report for `fibonacci`,
-shortened to its first items:
+Third, a rejected run is a result. Clause (3) of both protocol records says that a
+completed run is not repeated, whatever its verdict, so the archive keeps the run of
+`primes` of the earlier generator as it ended. Why the model failed there three times
+is a question for a person. The coding of a rejected run in @sec-study-coding is the
+step for it.
 
-```{python}
-show_file(run_dir("fibonacci") / "report.md", 1, 11)
-```
-
-The report has ten items, and most of them restate the bundle. Item 3 names `FIB-3`,
-the intent item where the second attempt went wrong, and finds no ambiguity in it. The
-report of `primes` shows why such a text is not taken at its word:
+Fourth, a gap report is not taken at its word. The report of the rejected run of
+`primes` says about the type of the index:
 
 ```{python}
-show_file(run_dir("primes") / "report.md", 17, 19)
+show_file(earlier_dir("primes") / "report.md", 17, 19)
 ```
 
 The module does not reject a `bool`. The evaluation failed for exactly this reason in
-both candidates. A gap report is the model's own account and raw material that a person
-has to read. The verdict comes from the evaluations, and where a report points at a
-real ambiguity, the fix belongs in the record, not in the code.
+both candidates. The verdict comes from the evaluations, and where a report points at a
+real ambiguity, as the report of the accepted run of `primes` does, the fix belongs in
+the record, not in the code.
 
 The runs were made in `mathregen/` of a clean clone of babregen-examples. The commit in
 `[base]` of each `run.toml` is a commit of that repository, so everyone who clones it can
@@ -1316,120 +1462,111 @@ warning.
 
 The runs of this section are not made by a render. A person makes them once, in a clone
 of babregen-examples, and the page reads them at the tag `{python} EXAMPLES_REF`. The
-steps below make the archive for a release of babregen, here 0.5.0. They are typed by
-the maintainer of the example, who may push to its repository. A reader who has no such
-right takes the same steps on a branch of a clone and leaves out the tag and the push.
-The steps follow the decision record `regen-protocol`, which is shown above. It asks
-for a canary and for one run for each unit with seed 1.
+steps below made the archive for babregen 0.7.0, the first release with the template of
+the generator. They are typed by the maintainer of the example, who may push to its
+repository. A reader who has no such right takes the same steps on a branch of a clone
+and leaves out the tag and the push. The steps follow the decision record
+`regen-protocol-qwen4`, which is shown above. It asks for a canary and for one run for
+each unit with seed 1.
 
-Step 1 pins the release. The repository of the examples is clean and on its main
-branch. The lock file of every example moves to the release, and the check of the
+Step 1 pins the release and adds the protocol record. The repository of the examples is
+on its main branch. Four files of `mathregen/` are edited: the new record
+`regen/decisions/regen-protocol-qwen4.toml`, the record `regen-protocol.toml`, whose
+status becomes `superseded`, `regen/architecture.toml`, which cites both records, and
+`README.md`, whose row for `regen/runs/` names both sets of runs. `pyproject.toml` asks
+for babregen 0.7.0 or later, and the lock file moves to the release. The check of the
 examples must pass with it:
 
 ```bash
 cd ~/workspace/babregen-examples
 git status --short
 git pull
-for example in mathregen spanregen; do
-    (cd $example && uv lock --upgrade-package babregen && uv sync)
-done
-make check BABREGEN=babregen==0.5.0
-git add mathregen/uv.lock spanregen/uv.lock
-git commit -m "chore: pin babregen 0.5.0 in the lock files of the examples"
+(cd mathregen && uv lock --upgrade-package babregen && uv sync)
+make check BABREGEN=babregen==0.7.0
+git add mathregen
+git commit -m "chore: pin babregen 0.7.0 and add the protocol record for Qwen4"
 ```
 
 This commit is the base of the runs. It comes before them, because the driver records
-the last commit and refuses a working tree with a change in a tracked file.
+the last commit and refuses a working tree with a change in a tracked file. The second
+example, `spanregen`, was not run again and keeps its lock file.
 
-Step 2 prepares the model. The record `regen-protocol` fixes three things about it, and
-this step makes sure that the machine of the runs agrees with all three (@tbl-model).
-Nothing is run with the model yet.
+Step 2 prepares the model. The record `regen-protocol-qwen4` fixes four things about
+it, and this step makes sure that the machine of the runs agrees with all four
+(@tbl-model). Nothing is run with the model yet.
 
-| what the record fixes | value | where the record says it | option of `babregen local` |
+| what the record fixes | value | where the record says it | where it is set |
 |:--|:--|:--|:--|
-| the model, by its identifier in LM Studio | `qwen/qwen3-coder-30b` | clause (1) | `--model` |
-| the files of the model, by the SHA-256 of their manifest | `6b189caf...a65d7683` | `assumes` | `--model-sha256` |
+| the model, by its identifier in LM Studio | `qwen4-35b-a3b` | clause (1) | `--model` |
+| the file of the model, by its SHA-256 | `f471cd09...fd50b88b` | `assumes` | `--model-sha256` |
 | the context length the server loads it with | 32768 | clause (1) | `--context-length` |
+| the predictions that the server runs at a time | 1 | clause (1) | `lms load --parallel` |
 
 : What step 2 compares. {#tbl-model}
 
-Step 2a finds the folder of the model. LM Studio keeps a downloaded model below
-`~/.lmstudio/models/`, in a folder with the name of its publisher. The folder of this
-model holds the weights in four files `model-0000<n>-of-00004.safetensors` and the files
-of the tokenizer:
+Step 2a finds the file of the model. LM Studio keeps a downloaded model below
+`~/.lmstudio/models/`, in a folder with the name of its publisher. This model is one
+file of 36 GB:
 
 ```bash
-MODEL_DIR=~/.lmstudio/models/lmstudio-community/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-ls $MODEL_DIR
+MODEL_FILE=~/.lmstudio/models/lmstudio-community/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K_M.gguf
+ls -l $MODEL_FILE
 ```
 
-If the folder is missing, download the model in LM Studio first (the MLX build with 4
-bits of Qwen3-Coder-30B-A3B-Instruct).
+If the file is missing, download the model in LM Studio first (the GGUF build of
+Qwen4-35B-A3B with the quantisation Q4_K_M).
 
-Step 2b computes the hash. The model is a folder and not one file, so its hash is the
-hash of a manifest: a list with one line per file, the SHA-256 of the file and its name,
-sorted by name, without hidden files and without `README.md`. The first command writes
-the manifest, the second prints its SHA-256. It reads about 17 GB and takes about a
-minute:
+Step 2b computes the hash. The model is one file, so its hash is the SHA-256 of the
+file. The command reads 36 GB and takes about a minute:
 
 ```bash
-(cd $MODEL_DIR && find . -maxdepth 1 -type f ! -name '.*' ! -name README.md \
-    | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256) > /tmp/model-manifest.txt
-shasum -a 256 /tmp/model-manifest.txt
+shasum -a 256 $MODEL_FILE
 ```
+
+A model in a folder of several files, as an MLX build is, has the SHA-256 of a manifest
+as its hash ([Scoring and regeneration](../drivers.qmd) has the rule and the command).
 
 Step 2c compares the result with the record. The 64 digits that `shasum` printed must
 be the 64 digits under `assumes`:
 
 ```bash
-grep -o "SHA-256 [0-9a-f]*" ~/workspace/babregen-examples/mathregen/regen/decisions/regen-protocol.toml
+grep -o "SHA-256 [0-9a-f]*" ~/workspace/babregen-examples/mathregen/regen/decisions/regen-protocol-qwen4.toml
 ```
 
-If they differ, stop. The files on this machine are then not the model of the record,
+If they differ, stop. The file on this machine is then not the model of the record,
 for example another quantisation or a later upload. The driver cannot notice this: it
 records the value of `--model-sha256` and has no access to the files of the server. The
 comparison is therefore the only place where the hash is checked.
 
-Step 2d loads the model with the context length of the record and starts the server.
-Both can be done in the window of LM Studio or with its command `lms`. Look first at
-what is loaded:
+Step 2d loads the model with the context length of the record and one prediction at a
+time, and starts the server. Both can be done in the window of LM Studio or with its
+command `lms`. Look first at what is loaded:
 
 ```bash
 lms ps
 ```
 
-If the list shows `qwen/qwen3-coder-30b` with the context 32768, the model is ready and
-is not loaded again. `lms load` does not replace a loaded model: it adds a second copy
-with the identifier `qwen/qwen3-coder-30b:2`, which takes another 17 GB of memory. Such
-a copy, and a model that is loaded with another context length, is unloaded by its
-identifier:
+If the list shows `qwen4-35b-a3b` with the context 32768 and 1 in the column
+`PARALLEL`, the model is ready and is not loaded again. `lms load` does not replace a
+loaded model: it adds a second copy with the identifier `qwen4-35b-a3b:2`, which takes
+another 36 GB of memory. Such a copy, and a model that is loaded with other values, is
+unloaded by its identifier:
 
 ```bash
-lms unload "qwen/qwen3-coder-30b:2"
+lms unload "qwen4-35b-a3b:2"
 ```
 
 Only if the model is not in the list, load it, and start the server in either case:
 
 ```bash
-lms load qwen/qwen3-coder-30b --context-length 32768
+lms load qwen4-35b-a3b --context-length 32768 --parallel 1
 lms server start
-```
-
-The column `PARALLEL` of `lms ps` is the number of predictions that the server runs at
-the same time, 4 by default. The record `regen-protocol` does not fix this value, so
-every value is fine for the runs of this archive. The protocol of the study in the
-article asks for one concurrent prediction. Whoever wants that here as well loads the
-model again with `--parallel 1`:
-
-```bash
-lms unload qwen/qwen3-coder-30b
-lms load qwen/qwen3-coder-30b --context-length 32768 --parallel 1
 ```
 
 Step 2e checks what the server offers. The first command lists the loaded model with
 its context length, which must be 32768. The second asks the server as the driver will:
-the identifier `qwen/qwen3-coder-30b` must be in the reply, or `babregen local` refuses
-to start.
+the identifier `qwen4-35b-a3b` must be in the reply, or `babregen local` refuses to
+start.
 
 ```bash
 lms ps
@@ -1444,12 +1581,14 @@ cd ~/workspace/babregen-examples/mathregen
 uv run babregen --version
 uv run pytest -q
 uv run babregen check --strict
-MODEL=(--model qwen/qwen3-coder-30b
-       --model-sha256 6b189cafac4813766f88107e601855a267017432f11d319bb0cfde94a65d7683
-       --context-length 32768 --protocol regen-protocol
-       --template chatml --reasoning none)
+MODEL=(--model qwen4-35b-a3b
+       --model-sha256 f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b
+       --context-length 32768 --protocol regen-protocol-qwen4
+       --template qwen4 --reasoning off)
 RUN=(--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --seed 1)
 ```
+
+The version must be 0.7.0 or later: an older babregen does not know the template.
 
 Step 4 is a dry run. `babregen local` has no option for one, so the shell prints the
 three calls with `echo` and starts nothing. Read them against the record:
@@ -1466,8 +1605,8 @@ that does not answer or a record that is not active before a run is spent:
 
 ```bash
 uv run babregen local fibonacci "${MODEL[@]}" --canary
-grep -A3 "^\[canary\]" regen/runs/*-canary-*/run.toml
-grep "^remotes" regen/runs/*-canary-*/run.toml
+grep -A3 "^\[canary\]" regen/runs/*-canary-qwen4*/run.toml
+grep "^remotes" regen/runs/*-canary-qwen4*/run.toml
 ```
 
 It passes if `tools_offered` is empty, `files_after` holds `canary.md` and
@@ -1487,7 +1626,8 @@ grep -H "^status\|^accepted\|^babregen_version" regen/runs/*/run.toml
 The exit code is 0 for an accepted candidate and 1 for a rejected one. Both are results,
 and clause (3) of the record says that a completed run is not repeated, whatever its
 verdict. Only a run with `status = "aborted"` (exit code 2) is repeated, because there
-the machine failed and not the model.
+the machine failed and not the model. The last command also lists the three runs of
+2026-12-02, which are untouched.
 
 Step 7 looks for the home directory of the machine in the archive, which a traceback of
 pytest can hold. If the first command lists a file, the second writes the directory as
@@ -1499,17 +1639,15 @@ grep -rlI "$HOME" regen/runs
 grep -rlI "$HOME" regen/runs | xargs sed -i '' "s|$HOME|/Users/USER|g"
 ```
 
-Step 8 commits the archive, tags the commit and pushes both. The row for `regen/runs/`
-in `README.md` of the example states the release and the date of the runs. Bring it up
-to date in the same commit.
+Step 8 commits the archive, tags the commit and pushes both:
 
 ```bash
 uv run babregen check --strict
-git add regen/runs README.md
-git commit -m "chore(regen): record the model runs of mathregen with babregen 0.5.0"
-git tag -a babregen-v0.5.0 -m "examples checked against babregen 0.5.0"
+git add regen/runs
+git commit -m "chore(regen): record the model runs of mathregen with babregen 0.7.0 and Qwen4"
+git tag -a babregen-v0.7.0 -m "examples checked against babregen 0.7.0"
 git push origin main
-git push origin babregen-v0.5.0
+git push origin babregen-v0.7.0
 ```
 
 Step 9 renders this page at the root of the babregen repository. The helper fetches the
@@ -1520,9 +1658,11 @@ cd ~/workspace/babregen
 uv run quarto render docs/tutorials/step-by-step.qmd
 ```
 
-A later release does not need new runs. For babregen 0.6.0 only step 1 was repeated,
-with 0.6.0 in the place of 0.5.0, and the new commit got the tag `babregen-v0.6.0`. The
-runs of the archive are those of 0.5.0, and their records say so.
+A release does not need new runs as long as the generator stays. The runs of 2026-12-02
+were made with babregen 0.5.0, and for 0.6.0 only the lock files moved. For 0.7.0 the
+generator changed, so a new record and new runs were added. An archived run is never
+changed and never removed: the runs of 2026-12-02 stand beside the new ones, under the
+record that they name, and that record is marked as superseded.
 
 A hidden cell after @exm-local-run compares the text of this section with the archive.
 If the new runs ended in another way than the text says, for example with a rejected
@@ -1736,8 +1876,8 @@ design* and *Study run*, and it leaves the choices of that study open where they
 on the reader: the model, the machine and the names.
 
 The page [The full workflow, from zero](full-workflow.qmd) is the same procedure for a
-beginner: it starts with the installation of the tools and of the models, and its agent
-sessions are scripts that call a second local model.
+beginner: it starts with the installation of the tools and of the model, and its agent
+sessions are scripts that call the local model.
 
 The listings of this section are commands to type. The page does not run them, because
 they need a model server, two agent sessions and a person. A hidden cell at the end of
@@ -1784,7 +1924,7 @@ protocol, and every run names its commit as the base.
 ```bash
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.6.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.7.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
@@ -1793,13 +1933,13 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The tag `babregen-v0.6.0` pins babregen 0.6.0 in `uv.lock`, and `uv sync` installs it.
+The tag `babregen-v0.7.0` pins babregen 0.7.0 in `uv.lock`, and `uv sync` installs it.
 The test suite must pass, and the strict check must report no error and no warning,
 before anything is frozen.
 
 `babregen local` refuses to start without an active decision record that fixes the
-protocol. The record of the tag, `regen-protocol`, describes one run for each unit with
-one model. A study gets a record of its own, here `my-study`. Write the decision in
+protocol. The active record of the tag, `regen-protocol-qwen4`, describes one run for
+each unit with one model. A study gets a record of its own, here `my-study`. Write the decision in
 clauses, so that a report can name them (@tbl-study-protocol), and replace the values in
 angle brackets.
 
@@ -1827,12 +1967,13 @@ run is repeated with the same seed, at most three tries. \
 (11) Analysis: counts only." \
     --approved-by "<your name>" \
     --assumes "model SHA-256 <sha256>" \
-    --evidence file:regen/decisions/regen-protocol.toml
+    --evidence file:regen/decisions/regen-protocol-qwen4.toml
 ```
 
 `new-decision` reminds you that nothing cites the new record yet. Add its id to the list
 `decisions` in `regen/architecture.toml`, which becomes
-`decisions = ["regen-protocol", "my-study"]`. Then check, commit and tag:
+`decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]`. Then check, commit
+and tag:
 
 ```bash
 uv run babregen check --strict
@@ -1985,7 +2126,8 @@ uv run pytest -q -p no:cacheprovider > $A/setup/pytest.log 2>&1
 
 Third, the canary. The options of the generator are the same for every call, so they go
 into a shell array. Leave out `--template` and `--reasoning` unless the model needs them
-(`uv run babregen local --help`).
+(`uv run babregen local --help`). Qwen4, the generator of the archive, needs
+`--template qwen4 --reasoning off`.
 
 ```bash
 GEN=(--model <model> --model-sha256 <sha256> --context-length <length>
@@ -2137,7 +2279,10 @@ the version that started it, and another version can only check it.
 A rejected run does not say why it was rejected. The coder puts each rejected run into
 one of five categories, says how sure they are, and says whether the gap report of the
 model names the cause. `coding start` takes the run directories in the order of the
-page. It refuses a run that was accepted, a run that was aborted and a canary.
+page. It refuses a run that was accepted, a run that was aborted and a canary. If the
+first command below lists no file, no run was rejected. The stage then has nothing to
+code. A study without a coding is then complete, and the tutorial
+[The full workflow](full-workflow.qmd) shows how the step is practised on a control.
 
 ```bash
 C=$A/coding

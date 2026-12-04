@@ -1,8 +1,8 @@
 ---
 title: "The full workflow, from zero"
-subtitle: "A complete study on mathregen with two local models, in a terminal and in the browser"
+subtitle: "A complete study on mathregen with one local model, in a terminal and in the browser"
 author: "Thomas Bartz-Beielstein"
-date: 2026-12-03
+date: 2026-12-04
 # The page refers to its sections by number, so the headings carry them.
 number-sections: true
 ---
@@ -48,22 +48,31 @@ def show_script(name: str) -> None:
 
 The listings of this page are commands to type. A render of the page runs none of them,
 because they need a model server, commits and a person in a browser. Keep one terminal
-session for the whole study: the listings share the shell variables `SHA`, `PROPOSER`,
-`A`, `G`, `C` and `GEN`. @tbl-fw-variables says how to set them again in a new terminal.
+session for the whole study: the listings share the shell variables `MODEL`, `SHA`,
+`PROPOSER`, `A`, `G`, `C` and `GEN`. @tbl-fw-variables says how to set them again in a new terminal.
 :::
 
 ::: {.callout-note}
 ## What was tested for this page
 
 The page was written for babregen `{python} babregen.__version__` and the tag
-`{python} EXAMPLES_REF` of the examples, on macOS with Apple silicon. The deterministic
-commands were run in a scratch clone at the tag `babregen-v0.5.0`, with babregen 0.5.0: the freeze, a control, the mutation analysis,
-`gate start` to `gate page`, `coding start` and `coding check`. The three helper
-scripts were run there against LM Studio with the proposer model `qwen3.8-27b`
-(@sec-fw-tested gives the results). `babregen rescore`, which is new in 0.6.0, was run on a copy of a finished study. Not run
-for this page are the canary and the runs of
-`babregen local` (@sec-fw-canary, @sec-fw-runs), every `intake`, the second and third
-page of the gate, and the buttons of the browser interface. Their commands are those of
+`{python} EXAMPLES_REF` of the examples. The tested setup is macOS with Apple silicon,
+LM Studio, and the GGUF build of the model on the llama.cpp engine of LM Studio. Three
+kinds of tests stand behind the page (@sec-fw-tested gives the results).
+
+The deterministic commands were run in a scratch clone at the tag `babregen-v0.5.0`,
+with babregen 0.5.0: the freeze, a control, the mutation analysis, `gate start` to
+`gate page`, `coding start` and `coding check`. `babregen rescore` and `babregen report`
+were run on a copy of a finished study.
+
+Part B was followed as a whole once, with babregen 0.6.0 and the models of an earlier
+version of this page: `qwen/qwen3-coder-30b` as generator and `qwen3.8-27b` as proposer.
+@tbl-fw-recommendations is from that study.
+
+With the model of this page, the canary, ten runs of `babregen local` and the three
+helper scripts were run on 2026-12-04, the scripts on a copy of that study. Not run with
+this model are the review pages of the gate and of the coding and their `intake`. The
+buttons of the browser interface were not run for this page. Their commands are those of
 [babregen step by step](step-by-step.qmd#sec-study) and of the help of the tool. A
 hidden cell at the end of the page compares every `babregen` subcommand and option of the
 listings with the help of the tool.
@@ -109,18 +118,24 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 |:--|:--|:--|:--|
 | M | maintainer | approves the records and the protocol, rates the surviving mutants, codes the rejected runs | you |
 | O | operating agent | starts commands and decides nothing | you at the terminal, and the script `operate_gate.sh` for the steps of the gate that you must not see |
-| P | proposing agents | write proposals that the maintainer may follow or not | a second local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
-| G | local generator | writes the candidates | the model `qwen/qwen3-coder-30b` in LM Studio, called by `babregen local` |
+| P | proposing agents | write proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
+| G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen local` |
 | J | judge | applies the acceptance rule, without a model | babregen |
 
 : The roles of @fig-fw-workflow. {#tbl-fw-roles}
 
-The proposer is a second model, so that the model that writes the candidates takes no
-part in the proposals about them.
+One model takes the roles P and G on this page, so the proposing agent is the model
+that made the runs. A proposal about a rejected run then comes from the model whose
+candidate was rejected, and it can share the mistake. This is a limit of the study. The
+protocol record states it (@sec-fw-freeze), and the proposals stay what they are in
+every study: proposals, which a person follows or not. The model has no memory of the
+runs: every proposal is a new request that holds the brief and the files that the brief
+allows. A reader who wants the separation of the article loads a second model and
+names it as the proposer (@sec-fw-models).
 
 | # | stage | section | box of the figure | who | time |
 |:--|:--|:--|:--|:--|:--|
-| 1 | tools, models, clone | @sec-fw-tools to @sec-fw-first-check | (before the figure) | M | 1 h, mostly downloads |
+| 1 | tools, model, clone | @sec-fw-tools to @sec-fw-first-check | (before the figure) | M | 1 h, mostly downloads |
 | 2 | helper scripts and freeze | @sec-fw-scripts, @sec-fw-freeze | check; approve the protocol | M, J | 15 min |
 | 3 | drafts of the records | @sec-fw-drafts | new-unit --dry-run | O | 1 min |
 | 4 | controls | @sec-fw-controls | score, seven controls | O, J | 1 min |
@@ -176,7 +191,7 @@ commit. If the last two lines print nothing, set them with
 
 The study also needs `lsof` and `shasum`, which macOS has, and a browser.
 
-## The two models {#sec-fw-models}
+## The model {#sec-fw-models}
 
 ::: {#def-fw-generator}
 
@@ -184,100 +199,120 @@ The study also needs `lsof` and `shasum`, which macOS has, and a browser.
 
 The *generator* is the model that writes the candidates of the runs, together with its
 prompt template and its reasoning mode. The *proposer* is the model that writes the
-proposals of the gate and of the coding. Both run in LM Studio on this machine.
+proposals of the gate and of the coding, and the optional summary of the report. On
+this page both are one model, which runs in LM Studio on this machine.
 
 :::
 
-| role | identifier in LM Studio | size | used in |
-|:--|:--|:--|:--|
-| generator | `qwen/qwen3-coder-30b` | 17 GB | @sec-fw-canary, @sec-fw-runs |
-| proposer | `qwen3.8-27b` | 16 GB | @sec-fw-gate, @sec-fw-coding |
+| role | used in | how it is called |
+|:--|:--|:--|
+| generator | @sec-fw-canary, @sec-fw-runs | `babregen local`, with the template `qwen4` and without reasoning |
+| proposer | @sec-fw-gate, @sec-fw-coding | the helper scripts, through the chat endpoint of the server |
+| summary of the report | @sec-fw-report | `babregen report --summary-model` |
 
-: The models of this page. {#tbl-fw-models}
+: The three roles of the model Qwen4-35B-A3B on this page. {#tbl-fw-models}
 
-Download both, in the window of LM Studio (the search field of the tab for models) or
-with `lms get`, which asks which build to take. For the generator take the MLX build
-with 4 bits. `lms ls` lists what is on the disk, with the identifiers in the first
-column:
+The model is Qwen4-35B-A3B in the GGUF build with the quantisation Q4_K_M, one file of
+36 GB with the name `Qwen4-35B-A3B-Q4_K_M.gguf`. Download it in the window of LM Studio:
+search for `Qwen4-35B-A3B` in the tab for models and take the build `Q4_K_M` of the
+publisher lmstudio-community. `lms ls` lists what is on the disk, with the identifiers
+in the first column:
 
 ```bash
 # any directory
-lms get qwen/qwen3-coder-30b
-lms get qwen3.8-27b
 lms ls
+MODEL=qwen4-35b-a3b
 ```
 
-Another proposer works as well. The scripts take its identifier as an option. The
-only requirement is that it answers a request with one JSON object. Another generator
-works too, if every place of this page that names `qwen/qwen3-coder-30b`, its context
-length or its hash gets the values of that model. `uv run babregen local --help` says
-which `--template` and `--reasoning` a model needs.
+The identifier is the name by which the server offers the model. On the machine of this
+page it was `qwen4-35b-a3b`. If `lms ls` shows another identifier for the file, set
+`MODEL` to yours. Every later listing uses the variable. A download through the catalog
+of LM Studio installs the same file under the catalog entry `qwen/qwen4-35b-a3b`, with
+a publisher in front of the name and with the defaults of that entry, which this page
+did not test.
 
-Load the generator with a context length of 32768 tokens and one prediction at a time,
-and start the server. Look first at what is loaded:
+::: {.callout-note}
+## The tested build, and other models
+
+The page was tested with this file on the llama.cpp engine of LM Studio (version 2.86.0
+of the engine). Builds of Qwen4 for MLX, the second engine of LM Studio on Apple
+silicon, exist as well. On 2026-12-04 they needed a version of the library mlx-lm that
+was not released, so they were not tested. The loaded model takes about 36 GB of memory.
+The machine of the tests has 128 GB.
+
+Another generator works too, if every place of this page that names the model, its
+template, its context length or its hash gets the values of that model.
+`uv run babregen local --help` says which `--template` and `--reasoning` exist. The
+template `qwen4` needs babregen 0.7.0 or later. A machine with less memory can take the
+models of the earlier version of this page: `qwen/qwen3-coder-30b` (17 GB, an MLX build)
+as generator with `--template chatml --reasoning none`, and `qwen3.8-27b` (16 GB) as
+proposer. Another proposer needs no change of the page: the scripts take its identifier
+as an option, and the only requirement is that it answers a request with one JSON
+object. Set `PROPOSER` to its identifier where @sec-fw-commit sets the variable.
+:::
+
+Load the model with a context length of 32768 tokens and one prediction at a time, and
+start the server. Look first at what is loaded:
 
 ```bash
 # any directory
 lms ps
-lms load qwen/qwen3-coder-30b --context-length 32768 --parallel 1
+lms load $MODEL --context-length 32768 --parallel 1
 lms server start
 lms ps
 curl -s http://127.0.0.1:1234/v1/models
 ```
 
-The second `lms ps` must show the row `qwen/qwen3-coder-30b` with `CONTEXT` 32768 and
-`PARALLEL` 1. The reply of `curl` is a list that must hold the identifier
-`qwen/qwen3-coder-30b`. This is what `babregen local` asks the server before a run.
+The second `lms ps` must show the row of the model with `CONTEXT` 32768 and `PARALLEL`
+1. The reply of `curl` is a list that must hold the identifier. This is what
+`babregen local` asks the server before a run.
 
 ::: {.callout-warning}
 ## `lms load` never replaces a loaded model
 
 If `lms ps` already lists the model, do not load it again. A second `lms load` adds a
-copy with the identifier `qwen/qwen3-coder-30b:2`, which takes another 17 GB of memory.
+copy with the identifier `qwen4-35b-a3b:2`, which takes another 36 GB of memory.
 Unload a copy, or a model that was loaded with other values, by its identifier:
 
 ```bash
 # any directory
-lms unload "qwen/qwen3-coder-30b:2"
+lms unload "qwen4-35b-a3b:2"
 ```
 :::
 
-The proposer is loaded later, in @sec-fw-gate. A machine with 48 GB of memory or more
-holds both models at once. A smaller one unloads the generator after the last run and
-loads the proposer then.
+The model stays loaded for the whole study: the runs, the proposals and the summary
+all use it.
 
 ## The hash of the generator {#sec-fw-hash}
 
 A run record names the model by a hash of its files, so that a reader can tell which
 weights wrote a candidate. The driver records the hash that you pass and cannot verify
 it, so you compute it once, now. LM Studio keeps a model in a folder below
-`~/.lmstudio/models/`. For a model in a folder the hash is the SHA-256 of a manifest: a
-list with one line for each file, the SHA-256 of the file and its name, sorted by name,
-without hidden files and without `README.md`.
+`~/.lmstudio/models/`, in a folder with the name of its publisher. This model is one
+file, and its hash is the SHA-256 of that file.
 
 ```bash
 # any directory
-MODEL_DIR=~/.lmstudio/models/lmstudio-community/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-ls $MODEL_DIR
-(cd $MODEL_DIR && find . -maxdepth 1 -type f ! -name '.*' ! -name README.md \
-    | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256) > /tmp/model-manifest.txt
-SHA=$(shasum -a 256 /tmp/model-manifest.txt | cut -d' ' -f1)
+MODEL_FILE=~/.lmstudio/models/lmstudio-community/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K_M.gguf
+ls -l $MODEL_FILE
+SHA=$(shasum -a 256 $MODEL_FILE | cut -d' ' -f1)
 echo $SHA
 ```
 
-`ls` must list the files of the model, among them four files
-`model-0000<n>-of-00004.safetensors`. If the folder does not exist, look for the folder
-of the model with `ls ~/.lmstudio/models/*/`. The command reads 17 GB and takes about a
-minute. For the build named above `echo` prints
+`ls` must show the file with 36078191840 bytes. If the file does not exist, look for it
+with `ls ~/.lmstudio/models/*/*/`. The folder can hold a second file whose name starts
+with `mmproj`, which belongs to the image input of the model and is no part of the
+hash. `shasum` reads 36 GB and takes about a minute. For the file named above `echo` prints
 
 ```text
-6b189cafac4813766f88107e601855a267017432f11d319bb0cfde94a65d7683
+f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b
 ```
 
-Another value means other files, for example another quantisation or a later upload.
+Another value means another file, for example another quantisation or a later upload.
 This is no error. The study then uses your value. The protocol record states it
-(@sec-fw-freeze). A model that is one file (a GGUF file) has the SHA-256 of that file as
-its hash: `shasum -a 256 <file>`.
+(@sec-fw-freeze). A model that is a folder of several files, as an MLX build is, has the
+SHA-256 of a manifest as its hash.
+[Scoring and regeneration](../drivers.qmd) gives the rule and the command.
 
 ## The clone {#sec-fw-clone}
 
@@ -290,17 +325,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.6.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.7.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.6.0` is the state of the examples that was checked against babregen
-0.6.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.7.0` is the state of the examples that was checked against babregen
+0.7.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.6.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.7.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -343,7 +378,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.6.0`, then `26 passed`, then
+The expected output is `babregen 0.7.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -352,7 +387,8 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.6.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 0.7.0, the clone is not at the tag: repeat @sec-fw-clone.
+The template of the generator exists from 0.7.0 on.
 
 The package has two units, `fibonacci` and `primes`. Look at what a record says before
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
@@ -400,17 +436,18 @@ format = 1
 
 [[agent]]
 role = "coding-propose"
-argv = ["uv", "run", "python", "regen/runs/study/propose_coding.py", "{brief}", "--model", "qwen3.8-27b"]
+argv = ["uv", "run", "python", "regen/runs/study/propose_coding.py", "{brief}", "--model", "qwen4-35b-a3b"]
 timeout_s = 3600
 
 [[agent]]
 role = "coding-check"
-argv = ["uv", "run", "python", "regen/runs/study/propose_coding.py", "{brief}", "--model", "qwen3.8-27b"]
+argv = ["uv", "run", "python", "regen/runs/study/propose_coding.py", "{brief}", "--model", "qwen4-35b-a3b"]
 timeout_s = 3600
 ```
 
-`{brief}` is replaced by the path of the brief of the role. A reader who works in the
-terminal only may leave the file out, and then leaves it out of the commit of
+`{brief}` is replaced by the path of the brief of the role. The file holds the
+identifier of the proposer as text: write yours if `MODEL` has another value
+(@sec-fw-models). A reader who works in the terminal only may leave the file out, and then leaves it out of the commit of
 @sec-fw-freeze as well.
 
 ## The protocol and the freeze {#sec-fw-freeze}
@@ -428,15 +465,17 @@ base.
 :::
 
 This is the box "approve the protocol" of the figure. `babregen local` refuses to start
-without an active decision record. The record of the tag, `regen-protocol`, describes
-one run for each unit. The study gets a record of its own, `my-study`. The command
-writes it. Replace `<your name>`. The variable `$SHA` is the hash of @sec-fw-hash.
+without an active decision record. The active record of the tag,
+`regen-protocol-qwen4`, describes one run for each unit. The study gets a record of its
+own, `my-study`. The command writes it. Replace `<your name>`. The variable `$SHA` is
+the hash of @sec-fw-hash, and `$MODEL` is the identifier of @sec-fw-models. Both must
+print a value.
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-echo $SHA
+echo $MODEL $SHA
 uv run babregen new-decision my-study \
-    --title "A study on mathregen: two local models, five seeds for each unit, one rater" \
+    --title "A study on mathregen: one local model, five seeds for each unit, one rater" \
     --driver "A reader repeats the study on mathregen without a hosted assistant. \
 The protocol is fixed before the first run." \
     --decision "(1) Freeze: the tag my-study-v1, on the commit that holds this record. \
@@ -448,10 +487,11 @@ accepted, candidates/fibonacci_binet.py rejected. If a control fails, no run sta
 (4) Mutation analysis: babregen mutate UNIT --timeout 10 for each unit. \
 (5) Gate: every surviving mutant gets one verdict with babregen gate; one rater. The \
 operator is the script regen/runs/study/operate_gate.sh. The two proposals are written \
-by the model qwen3.8-27b in LM Studio through regen/runs/study/propose_gate.py, in two \
-requests without shared context, at most three requests each. \
-(6) Generator: qwen/qwen3-coder-30b in LM Studio on localhost, context length 32768, \
---template chatml --reasoning none --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 \
+by the model of clause (6) through regen/runs/study/propose_gate.py, in two requests \
+without shared context, at most three requests each. \
+(6) Generator: Qwen4-35B-A3B, the file Qwen4-35B-A3B-Q4_K_M.gguf, in LM Studio on \
+localhost as $MODEL, context length 32768, one prediction at a time, --template qwen4 \
+--reasoning off --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 \
 --score-timeout 120. \
 (7) Setup: the model hash is computed on the run machine, the test suite passes, and \
 one canary run precedes the first run. \
@@ -460,24 +500,27 @@ run is repeated with the same seed, at most three tries. A completed run is neve
 repeated. \
 (9) Reproduction: every final candidate is scored again at the tag. \
 (10) Coding: every rejected run is coded with babregen coding; one coder. The proposals \
-and their checks are written by qwen3.8-27b through regen/runs/study/propose_coding.py, \
-at most four replies for each run. A run without a proposal that passes the check is \
-coded without a proposal. \
-(11) Limit: the proposals come from a local model of the 30B class. They are proposals \
-and never verdicts. \
+and their checks are written by the model of clause (6) through \
+regen/runs/study/propose_coding.py, at most four replies for each run. A run without a \
+proposal that passes the check is coded without a proposal. If no run is rejected, the \
+study has no coding. \
+(11) Limit: the proposing agent is the model that made the runs, a local model of the \
+35B class. Its proposals are proposals and never verdicts. \
 (12) Analysis: counts only." \
     --approved-by "<your name>" \
     --assumes "model SHA-256 $SHA" \
-    --evidence file:regen/decisions/regen-protocol.toml
+    --evidence file:regen/decisions/regen-protocol-qwen4.toml
 ```
 
 The command prints `wrote regen/decisions/my-study.toml` and a reminder that nothing
 cites the new record yet (a warning `COMPACT06`). Two files are now edited by hand, with
 an editor:
 
-- In `regen/architecture.toml` the line `decisions = ["regen-protocol"]` becomes
-  `decisions = ["regen-protocol", "my-study"]`. This cites the record.
-- In `regen/ui.toml` the line `protocol = "regen-protocol"` becomes
+- In `regen/architecture.toml` the line
+  `decisions = ["regen-protocol", "regen-protocol-qwen4"]` becomes
+  `decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]`. This cites the
+  record.
+- In `regen/ui.toml` the line `protocol = "regen-protocol-qwen4"` becomes
   `protocol = "my-study"`. The browser interface of Part C passes this value to
   `babregen local`.
 
@@ -657,30 +700,38 @@ not repaired during the study, because a new evaluation would move the freeze.
 ## Setup and canary {#sec-fw-canary}
 
 The box "setup" asks for the hash of the weights and the test suite. The hash is in
-`$SHA` (@sec-fw-hash). Keep the manifest and a log of the test suite in the archive:
+`$SHA` (@sec-fw-hash). Keep it, with the name of the file, and a log of the test suite
+in the archive:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 mkdir -p $A/setup
-cp /tmp/model-manifest.txt $A/setup/model-manifest.txt
-shasum -a 256 $A/setup/model-manifest.txt
+echo "$SHA  $(basename $MODEL_FILE)" > $A/setup/model-sha256.txt
+cat $A/setup/model-sha256.txt
 uv run pytest -q -p no:cacheprovider > $A/setup/pytest.log 2>&1
 tail -n 1 $A/setup/pytest.log
 lms ps
 ```
 
-`shasum` must print the value of `$SHA`, the log must end with `26 passed`, and `lms ps`
-must show the generator with context 32768.
+`cat` must print the 64 digits of the hash and the name of the file, as `shasum` prints
+them. The log must end with `26 passed`, and `lms ps` must show the model with context
+32768 and one parallel prediction.
 
 The options of the generator are the same for every call, so they go into a shell
 array. They are the options of clause (6) of the protocol record:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
-     --protocol my-study --template chatml --reasoning none
+GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
+     --protocol my-study --template qwen4 --reasoning off
      --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
 ```
+
+`--template qwen4` renders the prompt as the chat template in the model file does when
+reasoning is switched off, and `--reasoning off` is the only value that the template
+takes. Qwen4 can reason before it answers. The driver cannot use that with LM Studio:
+the server leaves the tag that ends the reasoning out of the text of a reply, so the
+driver could not tell where the answer starts.
 
 `babregen local` has no option for a dry run. The shell prints the calls with `echo`
 and starts nothing. Read them against the record before the first real call:
@@ -748,7 +799,10 @@ echo "$name: exit $?"
 grep -H "^status\|^accepted" $A/*-try*/run.toml
 ```
 
-A run takes about a minute with this model. @tbl-fw-run-ends says how a run can end.
+In the test of this page the model needed about half a minute for a run (a median of
+27 s over ten runs), and the scoring comes on top. @tbl-fw-run-ends says how a run can
+end. In that test every run was accepted at its first attempt (@sec-fw-tested). Your
+runs can end otherwise, and a rejected run is a result like an accepted one.
 
 | exit code | `run.toml` | meaning | what to do |
 |:--|:--|:--|:--|
@@ -841,16 +895,16 @@ regen check: 2 units, 0 errors, 1 warnings
 ```
 
 It says that the protocol record `my-study` exists but that nothing cites it. The cause
-is a skipped edit of @sec-fw-freeze: `regen/architecture.toml` still names only
-`regen-protocol`. The runs are not affected. `babregen local` read the record by its
+is a skipped edit of @sec-fw-freeze: `regen/architecture.toml` does not name
+`my-study`. The runs are not affected. `babregen local` read the record by its
 name, and every `run.toml` names it (`protocol_record = "my-study"`) and the commit of
 the freeze. The record itself is unchanged, so the freeze still holds. What is missing
 is the citation, and it is added now, in a commit of its own that says so:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-sed -i '' 's|^decisions = \["regen-protocol"\]|decisions = ["regen-protocol", "my-study"]|' regen/architecture.toml
-sed -i '' 's|^protocol = "regen-protocol"|protocol = "my-study"|' regen/ui.toml
+sed -i '' 's|^decisions = \["regen-protocol", "regen-protocol-qwen4"\]|decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]|' regen/architecture.toml
+sed -i '' 's|^protocol = "regen-protocol-qwen4"|protocol = "my-study"|' regen/ui.toml
 grep -n "my-study" regen/architecture.toml regen/ui.toml
 uv run babregen check --strict
 ```
@@ -879,16 +933,17 @@ git add $A
 git commit -m "study: controls, mutation analysis, canary, runs and reproduction"
 ```
 
-Leave out the second command if the first prints nothing. From now on the generator is
-not needed. Load the proposer, and unload the generator first if the memory is short:
+Leave out the second command if the first prints nothing. The runs are finished. The
+same model now writes the proposals, so it stays loaded:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-lms unload qwen/qwen3-coder-30b
-lms load qwen3.8-27b --context-length 32768
 lms ps
-PROPOSER=qwen3.8-27b
+PROPOSER=$MODEL
 ```
+
+`lms ps` must still show the model. A reader with a second model as proposer loads it
+here and sets `PROPOSER` to its identifier.
 
 ## The gate on the surviving mutants {#sec-fw-gate}
 
@@ -1107,51 +1162,54 @@ This is the middle band of the figure. The decision "a rejected run?" comes firs
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-C=$A/coding
 grep -l "^accepted = false" $A/*-try*/run.toml
 ```
 
-`coding start` takes the directories of the rejected runs, in the order in which the
-page shall show them. It refuses an accepted run, an aborted run and a canary. The
-listing collects the directories of the rejected runs, prints them, and starts the
-coding with all of them. If there is none, it says so and starts nothing:
+The command lists the `run.toml` of every rejected run and prints nothing if there is
+none. Both cases are results, and the page goes on in both (@tbl-fw-coding-cases).
+
+| | a run was rejected | no run was rejected |
+|:--|:--|:--|
+| what the study has | a coding of the rejected runs | no coding. `babregen report` says "not done" for it, which is then the correct state |
+| what you do | code the rejected runs | practise the step on a control |
+| the directory `$C` | `regen/runs/study/coding` | `regen/runs/study/practice/coding` |
+| part of the results | yes | no. It is a demonstration and is reported apart |
+
+: The two cases of the coding. {#tbl-fw-coding-cases}
+
+With the generator of this page the second case is the likely one: in the test of
+2026-12-04 no run was rejected (@sec-fw-tested). The step is then practised on the
+control `fibonacci_binet`, a candidate that is wrong by construction. The practice gets
+a directory of its own, because `babregen report` reads the coding of a study from the
+folder `coding/` and from nowhere else. A control in that folder would stand among the
+results of the study.
+
+`coding start` takes the directories of the runs, in the order in which the page shall
+show them. It refuses an accepted run, an aborted run and a canary, and without a run
+it refuses with `no run directory was given`. The listing therefore decides first. It
+sets `C`, says which case holds, and starts the coding:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 REJECTED=($(grep -l "^accepted = false" $A/*-try*/run.toml | xargs -n 1 dirname))
 if [ ${#REJECTED[@]} -eq 0 ]; then
-    echo "No run was rejected, so this study has no coding. Nothing was started."
+    C=$A/practice/coding
+    echo "No run was rejected. A practice coding of the control fibonacci_binet starts."
+    uv run babregen coding start $C $A/controls/fibonacci_binet
 else
+    C=$A/coding
     printf 'rejected run: %s\n' "${REJECTED[@]}"
     uv run babregen coding start $C "${REJECTED[@]}"
 fi
+echo "C=$C"
 ```
 
-If the listing prints `rejected run:` lines and three lines that start with `wrote`, the
-coding is started. Skip the note below and go on with the page of your own answer.
-Without the test, `coding start` would be called without a run and would refuse with
-`no run directory was given`.
-
-::: {.callout-note collapse="true"}
-
-## Only if no run was rejected: a practice coding
-
-If every run was accepted, the study has no coding. The step can then be practised on
-the control `fibonacci_binet`, a candidate that is wrong by construction. Such a
-demonstration is reported apart from the results. Run this listing only if the listing
-above started nothing:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run babregen coding start $C $A/controls/fibonacci_binet
-```
-
-After a started coding the command refuses with `is not empty; a coding starts in an
-empty directory` and changes nothing. From the release after 0.6.0 the message adds that
-a coding is already started and unchanged. That refusal is harmless: go on with the
-coding that exists.
-
-:::
+The listing must print three lines that start with `wrote` and the value of `C`. If it
+is run a second time, `coding start` refuses with the message that the directory is not
+empty and that the coding that is started there is unchanged. That refusal is harmless:
+go on with the coding that exists. Everything below is the same in both cases. In the
+practice case, say so in the messages of the commits, for example
+`coding (practice): own answers`.
 
 `coding start` writes `coding.toml` with the runs and two briefs, `BRIEF.md` for an
 agent that proposes a category and `BRIEF-CHECK.md` for one that checks the proposal.
@@ -1194,13 +1252,15 @@ uv run babregen coding check $C
 The first call writes `proposals/<run>.toml` for every run: a category, the distinct
 causes of the rejection, and for each cause quotations from the files of the run. The
 second call writes `proposals/<run>.check.toml`, in which the model first decides on
-its own and then says whether it agrees with the proposal. Each call takes
-minutes. While the model works, the terminal shows one line with a turning bar and the
-seconds so far, for example `/ waiting for qwen3.8-27b, 42 s`. The line is erased when
-the reply arrives. `propose_gate.py` shows the same line. The output names no category:
+its own and then says whether it agrees with the proposal. In the test of this page
+each call took about a minute for two runs. While the model works, the terminal shows
+one line with a turning bar and the seconds so far, for example
+`/ waiting for qwen4-35b-a3b, 42 s`. The line is erased when the reply arrives.
+`propose_gate.py` shows the same line. The output names no category. For the practice
+coding it has this form, where the round is a number from 1 to 4:
 
 ```text
-fibonacci_binet: wrote regen/runs/study/coding/proposals/fibonacci_binet.toml, the check passes (round 1)
+fibonacci_binet: wrote regen/runs/study/practice/coding/proposals/fibonacci_binet.toml, the check passes (round 1)
 1 of 1 runs have a proposal that passes
 ```
 
@@ -1257,7 +1317,7 @@ complete (@tbl-fw-last-lines).
 | line | what it prints when all is well | if it prints something else |
 |:--|:--|:--|
 | `gate report` | three blocks: the verdicts for each unit, the ratings of every survivor in their order, and "what follows" | "the gate is not finished": a rating is missing; `gate check $G` names the stage |
-| `coding report` | the own and the final answer of every rejected run, and "what follows" | "no answer is taken in": the first page of the coding is not done. "no coding.toml": no run was rejected and there is no coding, so the line is left out |
+| `coding report` | the own and the final answer of every coded run, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "no answer is taken in": the first page of the coding is not done. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
 | `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
 | `git status --short` | nothing | a file is not committed; commit it with the step it belongs to |
 | `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the seal, the three ratings, the two answers of the coding | a commit that is missing belongs to a listing that was skipped |
@@ -1311,18 +1371,8 @@ uv run babregen report $A --html --figures $A/figures
 open $A/REPORT.html
 ```
 
-::: {.callout-note}
-
-## Needs the release after 0.6.0
-
-`report` is part of the releases after babregen 0.6.0. With 0.6.0, which the tag
-`babregen-v0.6.0` of the examples installs, it is an unknown command, and the two
-reports and @tbl-fw-archive are the results.
-
-:::
-
-The command prints one line for each file that it writes and a last line with the counts,
-for example `report: 12 runs, 4 deviations, 8 recommendations`. It writes three things
+The command prints one line for each file that it writes and a last line with the
+counts of the runs, the deviations and the recommendations. It writes three things
 (@tbl-fw-report-files), reads only, and calls no model.
 
 | file | what it is | for |
@@ -1347,18 +1397,21 @@ Three sections go beyond the two reports of the human steps:
 - "Limits" says what a study of this size cannot show.
 
 A part that is not there is reported as "not done", so the command can also be run in
-the middle of a study to see what is left.
+the middle of a study to see what is left. A study without a rejected run has no coding,
+and "not done" is then its last word on the coding: the practice coding in `practice/`
+is not read.
 
-A summary in plain words can be added by the proposer model. This step is optional and
-not deterministic. The model must be loaded in LM Studio (@sec-fw-commit):
+A summary in plain words can be added by the model. This step is optional and not
+deterministic. The model must be loaded in LM Studio:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen report $A --html --figures $A/figures --summary-model $PROPOSER
 ```
 
-The call takes minutes. It adds a last section "Summary written by a model", which names
-the model, the seed and the hash of the text that the model got, and which ends with
+In the test of this page the call took 38 s. It adds a last section "Summary written by
+a model", which names
+the model, the seed and the hash of the text that the model got. The section ends with
 every number of the summary that does not stand in the report. Treat the section as a
 reading aid: where it differs from the sections above it, they hold. A call without
 `--summary-model` writes the report without the section again.
@@ -1375,17 +1428,21 @@ git commit -m "study: the report and its figures"
 
 Every recommendation has the same parts: a number and a priority, the finding with its
 counts, the evidence, what to do, how to check, and the files. The table at the top of
-the section lists them by priority. Read the entries of the priority high first. A study
-of `mathregen` with twelve runs gave eight entries, and three of them show how the
-results are used (@tbl-fw-recommendations).
+the section lists them by priority. Read the entries of the priority high first.
+
+The study that followed the earlier version of this page, with the generator
+`qwen/qwen3-coder-30b` and babregen 0.6.0, had twelve runs and gave eight entries. Three
+of them show how the results are used (@tbl-fw-recommendations). A study with the
+generator of this page can give fewer entries: where no run is rejected and every first
+candidate passes, the rules about the attempts find nothing.
 
 | entry of the report | what it showed | what the maintainer can do |
 |:--|:--|:--|
 | an evaluation fails in the first scored candidate of 6 of 6 runs of a unit | `test_a_bool_index_raises_type_error`; the repair that passes turns `if not isinstance(n, int):` into `if not isinstance(n, int) or isinstance(n, bool):` | The records state the case (the coding says generator error), so nothing is wrong. Plan one repair for every run, or add a sentence to the docstring that `True` and `False` are refused although Python counts them as integers, and count again in a new study |
-| 7 of 29 attempts gave no candidate | five replies open the fence with four backticks and close it with three; two repairs returned the module unchanged | Nothing in the package. A babregen later than 0.6.0 reads a reply that ends with a fence of another length and records `fence_lengths` for the attempt, so a new study does not lose these five attempts. For the unchanged repairs, give the next protocol more attempts, or try another generator |
+| 7 of 29 attempts gave no candidate | five replies open the fence with four backticks and close it with three; two repairs returned the module unchanged | Nothing in the package. From babregen 0.7.0 on the driver reads a reply that ends with a fence of another length and records `fence_lengths` for the attempt, so a new study does not lose these five attempts. For the unchanged repairs, give the next protocol more attempts, or try another generator |
 | three survivors have the verdict `equivalent` | lines 9 and 13 of `src/mathregen/primes.py`, with your reasons | Nothing is required. A line that no public call reaches can be removed; `babregen mutate primes` then shows fewer survivors |
 
-: Three recommendations of a study of `mathregen` and their use. The counts are those of one study and differ in yours. {#tbl-fw-recommendations}
+: Three recommendations of the study of `mathregen` with the generator `qwen/qwen3-coder-30b` and babregen 0.6.0, and their use. The counts are those of that study and differ in yours. {#tbl-fw-recommendations}
 
 Three rules keep a change honest. A change of a record or of the generator is a
 hypothesis, and only new runs test it. New runs belong to a new protocol record with a
@@ -1401,8 +1458,9 @@ that every candidate passed, and the mutants that the evaluations killed.
 
 A study of this size supports counts: so many of five runs were accepted, so many
 survivors are gaps. It has one rater, one coder and five runs for each unit, so it
-gives no rate and no significance. It says nothing about another model, another
-package, or the quality of the proposals, which come from one local model.
+gives no rate and no significance. It says nothing about another model or another
+package. It says nothing about the quality of the proposals either: they come from the
+model that made the runs, and no second model and no second person has checked them.
 
 The clone has the remote `origin` of the author of the example, to which you cannot
 push. To keep the study on a server, add a remote of your own and push the branch and
@@ -1416,8 +1474,8 @@ the tag there (`git remote add mine <url>`, `git push -u mine study my-study-v1`
 it shows the next step of every unit, runs a step on a button, and commits the files of
 a step on another button. It serves on `127.0.0.1` only. Nothing leaves the machine.
 
-Part C starts from the state after the freeze (@sec-fw-freeze): the clone, both models,
-the three scripts, `regen/agents.toml`, the record `my-study` and the tag. Approve the
+Part C starts from the state after the freeze (@sec-fw-freeze): the clone, the loaded
+model, the three scripts, `regen/agents.toml`, the record `my-study` and the tag. Approve the
 agent commands once, in a terminal, and start the interface:
 
 ```bash
@@ -1435,8 +1493,8 @@ server. Open a second terminal in the same directory for the steps that stay the
 
 On the start page the package `mathregen` is ticked already, from `regen/ui.toml`. The
 settings page of the interface takes the values of the generator for this machine: the
-model `qwen/qwen3-coder-30b`, its hash (the value of `$SHA`) and the context length
-32768. Until they are set, the step `local` says what is missing.
+identifier of the model (the value of `$MODEL`), its hash (the value of `$SHA`) and the
+context length 32768. Until they are set, the step `local` says what is missing.
 
 @tbl-fw-ui maps every command of Part B to its place in the interface.
 
@@ -1446,15 +1504,15 @@ model `qwen/qwen3-coder-30b`, its hash (the value of `$SHA`) and the context len
 | drafts | `babregen new-unit --dry-run` | the step `new-unit` | it shows the text first and writes only on a second press |
 | controls | `babregen score` | the step `score` | for the three files in `candidates/` only: the form lists tracked Python files |
 | mutation analysis | `babregen mutate` | the step `mutate`, with a field for the time limit | the report goes to `regen/runs/mutate/` |
-| canary | `babregen local --canary` | the step `local`, with the box for the canary | |
-| runs | `babregen local --seed N` | the step `local`, with fields for the seed and the attempts | one run for each press |
+| canary | `babregen local --canary` | the step `local`, with the box for the canary | with the template `chatml`: see the third difference below |
+| runs | `babregen local --seed N` | the step `local`, with fields for the seed and the attempts | one run for each press, with the template `chatml` |
 | reproduction | `babregen rescore` | (terminal) | |
 | gate start | `babregen gate start` | the step `gate start`, with the reports to tick | |
 | proposals, assign, seal | `operate_gate.sh` | (terminal) | the interface has no button for these steps |
 | seal commit | `git commit` | the commit button of the gate page | |
 | rating pages | `gate page`, `gate intake`, `git commit` | build, rate, choose the downloaded file, commit, on the page of the gate | |
 | gate check | `babregen gate check` | a button of the gate page | |
-| coding start | `babregen coding start` | the step `coding start`, with the rejected runs to tick | |
+| coding start | `babregen coding start` | the step `coding start`, with the rejected runs to tick | without a rejected run the practice coding is started in the terminal (@sec-fw-coding) |
 | own answer | `coding page`, `coding intake` | build, answer, choose the file, commit | |
 | proposals and checks | `propose_coding.py` | two agent buttons on the page of the coding | from `regen/agents.toml` |
 | final answer | `coding page`, `coding intake` | build, answer, choose the file, commit | |
@@ -1472,7 +1530,7 @@ not start the gate again:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-bash regen/runs/study/operate_gate.sh <gate directory of the page> qwen3.8-27b
+bash regen/runs/study/operate_gate.sh <gate directory of the page> qwen4-35b-a3b
 ```
 
 The page shows the new state when it is loaded again, and offers the commit of
@@ -1484,13 +1542,16 @@ Second, the interface chooses the names. A mutation report is
 the suffix `-r2`. `babregen rescore regen/runs` then takes these run directories.
 
 Third, the step `local` passes the model, the hash, the context length, the protocol,
-the seed and the attempts, and nothing else. The sampling options then have the
-defaults of the driver, which are the values of clause (6): temperature 0.7, top-p 0.8
-and top-k 20. Two values of clause (6) differ from the defaults: `--reasoning none`
-(the default is `off`) and `--score-timeout 120`. A study that makes its runs in the
-browser therefore says so in its protocol record before the freeze, or it makes the
-runs in the terminal and uses the interface for the gate and the coding. The second
-way keeps the protocol of this page and is the one to prefer.
+the seed and the attempts, and nothing else. Every other option then has the default of
+the driver. For the sampling and for the reasoning mode the defaults are the values of
+clause (6): temperature 0.7, top-p 0.8, top-k 20 and `--reasoning off`. The template is
+not: the default is `chatml`, the prompt format of Qwen3.x, and clause (6) asks for
+`qwen4`. A run that is started in the browser is therefore no run of the protocol of
+this page. Make the canary and the runs in the terminal, as in Part B, and use the
+interface for the gate and the coding.
+
+The interface finds a coding in every folder below `regen/runs/`. A practice coding that
+was started in the terminal therefore has its page in the interface too.
 
 The interface also commits more often: each result page offers a commit of its files.
 A run that is made after such a commit has that commit as its base and not the commit
@@ -1512,26 +1573,30 @@ directory of the study and set them again:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-SHA=$(shasum -a 256 regen/runs/study/setup/model-manifest.txt | cut -d' ' -f1)
-PROPOSER=qwen3.8-27b
+MODEL=qwen4-35b-a3b
+MODEL_FILE=~/.lmstudio/models/lmstudio-community/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K_M.gguf
+SHA=$(cut -d' ' -f1 regen/runs/study/setup/model-sha256.txt)
+PROPOSER=$MODEL
 A=regen/runs/study
 G=$A/gate
 C=$A/coding
-GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
-     --protocol my-study --template chatml --reasoning none
+GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
+     --protocol my-study --template qwen4 --reasoning off
      --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
 ```
 
 | variable | value | set in |
 |:--|:--|:--|
-| `SHA` | the hash of the generator | @sec-fw-hash |
+| `MODEL` | the identifier of the model in LM Studio | @sec-fw-models |
+| `MODEL_FILE` | the file of the model | @sec-fw-hash |
+| `SHA` | the hash of the model | @sec-fw-hash |
 | `A` | the archive of the study, `regen/runs/study` | @sec-fw-freeze |
 | `GEN` | the options of the generator | @sec-fw-canary |
-| `PROPOSER` | the identifier of the proposer | @sec-fw-commit |
+| `PROPOSER` | the identifier of the proposer, here the same model | @sec-fw-commit |
 | `G` | the directory of the gate | @sec-fw-gate |
-| `C` | the directory of the coding | @sec-fw-coding |
+| `C` | the directory of the coding, `$A/practice/coding` after a practice coding | @sec-fw-coding |
 
-: The shell variables of the listings. Before @sec-fw-canary the manifest is in `/tmp/model-manifest.txt`. {#tbl-fw-variables}
+: The shell variables of the listings. The file `setup/model-sha256.txt` exists from @sec-fw-canary on. Before that, compute `SHA` again as in @sec-fw-hash. {#tbl-fw-variables}
 
 ## Troubleshooting {#sec-fw-trouble}
 
@@ -1542,14 +1607,17 @@ GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
 | the log says that the model is not offered by the server | the identifier of `--model` is not loaded | `lms ps`; load the model (@sec-fw-models) |
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | repeat the two edits and the check of @sec-fw-freeze |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
-| `lms ps` lists `qwen/qwen3-coder-30b:2` | the model was loaded twice | `lms unload "qwen/qwen3-coder-30b:2"` |
-| `uv run babregen --version` prints a version below 0.6.0 | the clone is not at the tag `babregen-v0.6.0` | clone again with `--branch babregen-v0.6.0`, then `uv sync` |
+| `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
+| `uv run babregen --version` prints a version below 0.7.0 | the clone is not at the tag `babregen-v0.7.0` | clone again with `--branch babregen-v0.7.0`, then `uv sync` |
+| `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0 | the row above |
+| `babregen local` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
+| a run with another template ends with `no_module` in every attempt, and the replies in `sessions.jsonl` hold reasoning and answer without a tag between them | `--reasoning on` with a model whose server leaves the end tag of the reasoning out of the reply | the template `qwen4` with `--reasoning off` |
 | `gate page` prints `pushed = false` | the branch has no upstream | nothing; the page records it |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `propose_coding.py` reports "no proposal passed" | the model did not write a proposal that passes the check | the run is coded without a proposal; count it |
 | `intake` ends with `unrecognized arguments` and the name of a downloaded file | the command got two files, for example from a pattern `gate-blind-*.toml` that fits an older download too | `ls -lt ~/Downloads/*.toml`, and name the newest file in full |
-| `coding start` prints `error: the following arguments are required: runs` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding (@sec-fw-coding) |
+| `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
 | `intake` says that a stage is "out of order" | the file belongs to another stage than the one that is next, for example an old download or a skipped listing | `uv run babregen gate check $G` prints the stage that is reached; continue with the listing of the next stage |
 | `intake` cannot find the file | the browser saved the download elsewhere, or under another name | `ls -lt ~/Downloads/*.toml`, and name the file in full |
@@ -1562,25 +1630,46 @@ writes one beside its output directory, for example `regen/runs/study/canary.log
 `uv run babregen explain <ID>` explains the identifier of a finding of `babregen check`,
 for example `COMPACT06`.
 
-## What was tested with the helper scripts {#sec-fw-tested}
+## What was tested with the model and the helper scripts {#sec-fw-tested}
 
-The scripts were run on 2026-12-02 in a scratch clone at the tag `babregen-v0.5.0`, with
-babregen 0.5.0 and `qwen3.8-27b` at a context length of 32768
-(@tbl-fw-tested). The numbers are small. They say that the scripts work on this
-material and nothing about the quality of the proposals, which no person has rated.
+The tests with the model of this page were made on 2026-12-04, with the file and the
+options of this page: LM Studio with its llama.cpp engine 2.86.0, a context length of
+32768 and one prediction at a time. The numbers are small. They are counts of one
+machine on one day and no rates.
+
+As generator the model made a canary and ten runs in a scratch clone: the units
+`fibonacci` and `primes` with the seeds 1 to 5, under the options of clause (6). Ten of
+ten runs were accepted, each at its first attempt, and the median of the model time of
+a run was 27 s. These runs were made with babregen 0.6.0 and a launcher that rendered
+the prompt of the template `qwen4`. The template of babregen 0.7.0 was then compared
+with the chat template in the model file, byte for byte, and one run of `fibonacci`
+with `--template qwen4` sent the same prompt and was accepted.
+
+As proposer the model ran the scripts on a copy of the study that followed the earlier
+version of this page (@tbl-fw-tested). That study has three survivors of `primes` and
+two rejected runs. The table says that the scripts work with this model on this
+material. It says nothing about the quality of the proposals.
 
 | step | material | result | time |
 |:--|:--|:--|:--|
-| `operate_gate.sh`, both proposals | the 3 survivors of `primes`, twice | accepted by `gate assign` and `gate seal`, first request each time | 6 min |
-| `propose_coding.py`, proposals | the control `fibonacci_binet` and the rejected run of `primes` of the tag | 2 of 2 pass `coding check` in the first round | 7 min |
-| `propose_coding.py`, checks | the same two runs | 2 of 2 written and accepted | 7 min |
+| `propose_gate.py first` | the 3 survivors of `primes` | 3 proposals, first request | 53 s |
+| `propose_gate.py second` | the same survivors with their assigned verdicts | 3 proposals, first request | 16 s |
+| `propose_coding.py`, proposals | the 2 rejected runs | 2 of 2 pass `coding check`, one in round 1 and one in round 2 | 54 s |
+| `propose_coding.py`, checks | the same two runs | 2 of 2 written and accepted, round 1 | 45 s |
+| `babregen report --summary-model` | the report of that study | a summary of which every number stands in the report | 38 s |
 
-: The tests of the helper scripts. {#tbl-fw-tested}
+: The tests of the helper scripts and of the summary with the model of this page. {#tbl-fw-tested}
 
-One property of the proposer shaped the scripts. `qwen3.8-27b` is a reasoning model. If
-a request fixes the form of the reply by a JSON schema, LM Studio returns the answer of
-this model in the field for its reasoning and leaves the content empty. The scripts
-therefore ask for JSON in plain words and parse the reply.
+`operate_gate.sh` as a whole and the control `fibonacci_binet` as material of
+`propose_coding.py` were tested on 2026-12-02 with babregen 0.5.0 and the proposer
+`qwen3.8-27b` of the earlier version of this page: both proposals were accepted by
+`gate assign` and `gate seal`, and the proposal and the check for the control passed
+`coding check` in the first round.
+
+One property of reasoning models shaped the scripts. If a request fixes the form of the
+reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for
+its reasoning and left the content empty. The scripts therefore ask for JSON in plain
+words and parse the reply.
 
 ## The helper scripts in full {#sec-fw-listings}
 
