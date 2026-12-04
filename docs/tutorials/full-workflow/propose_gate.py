@@ -12,9 +12,13 @@ no verdict and no reason. Standard library only.
 """
 
 import argparse
+import contextlib
+import itertools
 import json
 import subprocess
 import sys
+import threading
+import time
 import tomllib
 import urllib.request
 from pathlib import Path
@@ -53,6 +57,36 @@ def material(gate_dir: Path, stage: str) -> tuple[str, list[dict]]:
     return text, gate["survivor"]
 
 
+@contextlib.contextmanager
+def waiting(label: str):
+    """Show on a terminal that a request runs: a turning bar and the seconds so far.
+
+    The line goes to standard error and is erased at the end. Nothing is shown if standard
+    error is not a terminal, for example behind a button of the browser interface.
+    """
+    if not sys.stderr.isatty():
+        yield
+        return
+    done, start = threading.Event(), time.monotonic()
+
+    def turn() -> None:
+        for mark in itertools.cycle("|/-\\"):
+            sys.stderr.write(f"\r{mark} {label}, {int(time.monotonic() - start)} s ")
+            sys.stderr.flush()
+            if done.wait(0.25):
+                return
+
+    thread = threading.Thread(target=turn, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join()
+        sys.stderr.write("\r\033[K")
+        sys.stderr.flush()
+
+
 def ask(endpoint: str, model: str, system: str, user: str, seed: int) -> str:
     """One request to the chat endpoint of the local server; the text of the reply."""
     body = {
@@ -71,7 +105,10 @@ def ask(endpoint: str, model: str, system: str, user: str, seed: int) -> str:
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=1800) as reply:
+    with (
+        waiting(f"waiting for {model}"),
+        urllib.request.urlopen(request, timeout=1800) as reply,
+    ):
         # A reasoning model answers in `content`; its reasoning is not used.
         return json.load(reply)["choices"][0]["message"]["content"] or ""
 

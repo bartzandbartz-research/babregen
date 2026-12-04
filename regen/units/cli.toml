@@ -12,9 +12,12 @@ depends_on = [
     "babregen.commands",
     "babregen.commands._output",
     "babregen.drivers.local",
+    "babregen.drivers.summary",
+    "babregen.figures",
     "babregen.jsonout",
     "babregen.mutation",
     "babregen.spec",
+    "babregen.study",
 ]
 evaluations = ["tests/test_regen_eval_cli.py"]
 unit_tests = ["tests/test_cli.py"]
@@ -127,7 +130,7 @@ scope = "build_parser"
 invariant = """
 The commands are listed by --help in a deliberate order: check, deletion-test, context,
 compact, measures, mutate, score, new-unit, local, then schema, explain, example,
-new-decision, add-intent, add-consumer, coding, gate, ui and rescore. A command sets its place with the number
+new-decision, add-intent, add-consumer, coding, gate, ui, rescore and report. A command sets its place with the number
 register.position, commands.order sorts by it (then by module and name), and a command
 without a position comes last."""
 reason = """
@@ -247,3 +250,27 @@ note = "the workflow through the interface, step by step"
 ref = "tests/test_review_results.py"
 kind = "test"
 note = "calls `main` with `gate report` and `coding report`"
+
+[[intent]]
+id = "CLI-8"
+scope = "report"
+invariant = """
+babregen report DIR writes DIR/REPORT.md (or the file of --out), with --html the page beside it
+and with --figures every chart as SVG and PDF, prints one line for each file and a last line
+with the counts of runs, deviations and recommendations, and exits 0; a directory that does not
+exist exits 2. It writes no other file. The report shows the figures only if their directory
+lies below the report. The command stands last in the order of --help. Without --summary-model
+no driver module is imported and no model is called; with it the model gets the text of the
+report and nothing else, and a failed request exits 2 and leaves an earlier report as it was."""
+reason = """
+The report must stay a deterministic command that a check can run, although one option of it
+calls a model; and a failed model call must not cost the report that exists."""
+evaluations = [
+    "test_report_writes_the_report_the_page_and_the_figures_and_reads_only",
+    "test_building_the_parser_and_a_plain_report_import_no_driver",
+]
+decisions = ["study-report"]
+
+[[consumers]]
+ref = "tests/test_report_command.py"
+kind = "test"

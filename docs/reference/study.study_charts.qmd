@@ -1,0 +1,42 @@
+# study.study_charts { #babregen.study.study_charts }
+
+```python
+study.study_charts(study)
+```
+
+The charts of a study, by the name of their file.
+
+``runs`` counts the runs of each unit as accepted, rejected and aborted. ``attempts``
+counts the completed runs by the number of attempts they made. ``mutation`` counts
+the mutants of each unit as killed and surviving. ``verdicts`` counts the verdicts of
+the gate and ``categories`` the categories of the coding, by unit. A chart of a part
+that is not done has no bar and says "no data".
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                            | Description   | Default    |
+|--------|---------------------------------|---------------|------------|
+| study  | [Study](`babregen.study.Study`) | The study.    | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                              | Description                                                    |
+|--------|-------------------------------------------------------------------|----------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [Chart](`babregen.figures.Chart`)\] | dict[str, Chart]: The five charts, in the order of the report. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.study import read_study, study_charts
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    (root / "regen" / "runs" / "study").mkdir(parents=True)
+    study = read_study(load_spec(root), root / "regen" / "runs" / "study")
+    for name, chart in study_charts(study).items():
+        print(name, "-", chart.title)
+```

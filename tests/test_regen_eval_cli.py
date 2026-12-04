@@ -537,6 +537,7 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "gate",
         "ui",
         "rescore",
+        "report",
     ]
 
 
@@ -584,3 +585,77 @@ def test_a_dry_run_prints_the_bytes_of_the_text_even_where_stdout_translates_new
     translating.flush()
     assert code == 0 and translating.buffer.getvalue() == wanted
     assert b"\r" not in wanted
+
+
+def test_report_writes_the_report_the_page_and_the_figures_and_reads_only(
+    tmp_path, capsys
+):
+    root = make_sample_repo(tmp_path / "demo")
+    study = root / "regen" / "runs" / "study"
+    (study / "mutation").mkdir(parents=True)
+    (study / "mutation" / "calc.toml").write_text(
+        'unit = "samplepkg.core.calc"\nplanted = 2\nkilled = 1\n'
+        '[[mutant]]\nid = "M001"\nkilled = true\n'
+        '[[mutant]]\nid = "M002"\nkilled = false\n'
+    )
+    before = sorted(p for p in root.rglob("*") if p.is_file())
+    assert main(["--root", str(root), "report", str(study)]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == [
+        f"wrote {study / 'REPORT.md'}",
+        "report: 0 runs, 0 deviations, 1 recommendations",
+    ]
+    first = (study / "REPORT.md").read_bytes()
+    assert b"| samplepkg.core.calc | 2 | 1 | 1 | 50.0% | M002 |" in first
+    after = sorted(p for p in root.rglob("*") if p.is_file())
+    assert after == sorted([*before, study / "REPORT.md"])
+    figures = study / "figures"
+    code = main(
+        ["--root", str(root), "report", str(study), "--html", "--figures", str(figures)]
+    )
+    assert code == 0
+    names = sorted(p.name for p in figures.iterdir())
+    assert names == sorted(
+        f"{n}.{e}"
+        for n in ("runs", "attempts", "mutation", "verdicts", "categories")
+        for e in ("svg", "pdf")
+    )
+    assert (figures / "mutation.pdf").read_bytes().startswith(b"%PDF-1.4")
+    text = (study / "REPORT.md").read_text()
+    assert "](figures/mutation.svg)" in text
+    assert (
+        text.replace(
+            "![Mutants of each unit, killed and surviving.](figures/mutation.svg)\n\n",
+            "",
+        )
+        == first.decode()
+    )
+    # the page shows the chart of the one part that is done
+    assert (study / "REPORT.html").read_text().count("<svg") == 1
+    # another place for the report, and figures that do not lie below it
+    other = tmp_path / "out" / "r.md"
+    code = main(
+        ["--root", str(root), "report", str(study), "--out", str(other),
+         "--figures", str(figures)]
+    )  # fmt: skip
+    assert code == 0 and other.read_bytes() == first
+    capsys.readouterr()
+    assert main(["--root", str(root), "report", str(root / "nope")]) == 2
+    assert "is not a directory" in capsys.readouterr().err
+
+
+def test_building_the_parser_and_a_plain_report_import_no_driver(tmp_path):
+    root = make_sample_repo(tmp_path / "demo")
+    (root / "regen" / "runs" / "study").mkdir(parents=True)
+    code = (
+        "import sys\n"
+        "from babregen.cli import main\n"
+        f"assert main(['--root', {str(root)!r}, 'report', "
+        f"{str(root / 'regen' / 'runs' / 'study')!r}]) == 0\n"
+        "assert not [m for m in sys.modules if m.startswith('babregen.drivers.')]\n"
+        "assert 'babregen.mutation' not in sys.modules\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr

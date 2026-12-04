@@ -1,0 +1,27 @@
+# study.ModelSummary { #babregen.study.ModelSummary }
+
+```python
+study.ModelSummary(model, seed, text, report_sha256, unknown_numbers)
+```
+
+A summary of a report that a language model wrote, with what a reader must know.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name            | Type                                  | Description                                                                             |
+|-----------------|---------------------------------------|-----------------------------------------------------------------------------------------|
+| model           | [str](`str`)                          | The identifier of the model.                                                            |
+| seed            | [int](`int`)                          | The seed of the request.                                                                |
+| text            | [str](`str`)                          | The summary as the model wrote it, without surrounding blank lines.                     |
+| report_sha256   | [str](`str`)                          | The SHA-256 of the report text that the model got.                                      |
+| unknown_numbers | [tuple](`tuple`)\[[str](`str`), ...\] | The numbers of `text` that do not occur in the report, in the order of their first use. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.study import model_summary
+
+summary = model_summary("# Report\n\n11 runs, 9 accepted.\n",
+                        "Of 11 runs 9 were accepted, that is 82%.", "m", 1)
+print(summary.unknown_numbers)
+```

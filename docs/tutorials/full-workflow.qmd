@@ -481,18 +481,22 @@ an editor:
   `protocol = "my-study"`. The browser interface of Part C passes this value to
   `babregen local`.
 
-Then check the records and stage the files:
+Then confirm the two edits, check the records and stage the files:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
+grep -n "my-study" regen/architecture.toml regen/ui.toml
 uv run babregen check --strict
 git add regen/architecture.toml regen/ui.toml regen/decisions/my-study.toml \
     regen/agents.toml regen/runs/study
 git status --short
 ```
 
-If the check reports 0 errors and 0 warnings, and the status shows seven lines that
-start with `A` or `M`, commit and tag:
+The `grep` must print two lines, one for each edited file. If it prints one or none, an
+edit is missing: the check then reports the warning `COMPACT06`, and the status shows
+fewer than seven lines. Make the edit and repeat the listing. If the check reports
+0 errors and 0 warnings, and the status shows seven lines that start with `A` or `M`,
+commit and tag:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -821,7 +825,53 @@ grep -rlI "$HOME" $A | xargs sed -i '' "s|$HOME|/Users/USER|g"
 uv run babregen check --strict
 ```
 
-If the check reports 0 errors and 0 warnings, commit the archive:
+The list of file names is the output of the first `grep` and is expected: these are logs
+and outputs of pytest. Only the last line counts. If it reports 0 errors and 0 warnings,
+commit the archive. If it reports anything else, read @imp-fw-late-citation first.
+
+::: {#imp-fw-late-citation .callout-important collapse="true"}
+
+## If the check reports a warning or an error
+
+The usual case at this point is one warning:
+
+```text
+regen/decisions/my-study.toml:1: warning COMPACT06 no intent item references this decision
+regen check: 2 units, 0 errors, 1 warnings
+```
+
+It says that the protocol record `my-study` exists but that nothing cites it. The cause
+is a skipped edit of @sec-fw-freeze: `regen/architecture.toml` still names only
+`regen-protocol`. The runs are not affected. `babregen local` read the record by its
+name, and every `run.toml` names it (`protocol_record = "my-study"`) and the commit of
+the freeze. The record itself is unchanged, so the freeze still holds. What is missing
+is the citation, and it is added now, in a commit of its own that says so:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+sed -i '' 's|^decisions = \["regen-protocol"\]|decisions = ["regen-protocol", "my-study"]|' regen/architecture.toml
+sed -i '' 's|^protocol = "regen-protocol"|protocol = "my-study"|' regen/ui.toml
+grep -n "my-study" regen/architecture.toml regen/ui.toml
+uv run babregen check --strict
+```
+
+The `grep` must print two lines, and the check 0 errors and 0 warnings. Then:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git add regen/architecture.toml regen/ui.toml
+git commit -m "study: cite the protocol record my-study, missed at the freeze"
+```
+
+Do not move the tag `my-study-v1` and do not repeat a run: the runs are bound to the
+commit of the tag, and the late commit is part of the history of the study. Then go on
+with the commit of the archive below.
+
+Any other finding has an identifier of its own. `uv run babregen explain <ID>` prints
+what it means and how it is repaired. Do not commit the archive with `--strict` failing:
+the gate and the coding start from this state.
+
+:::
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1077,16 +1127,31 @@ else
 fi
 ```
 
-Without this test, `coding start` would be called without a run and would answer with
-`error: the following arguments are required: runs`, which only says that no run was
-named. If every run was accepted, the study has no coding. The step can then be practised on
+If the listing prints `rejected run:` lines and three lines that start with `wrote`, the
+coding is started. Skip the note below and go on with the page of your own answer.
+Without the test, `coding start` would be called without a run and would refuse with
+`no run directory was given`.
+
+::: {.callout-note collapse="true"}
+
+## Only if no run was rejected: a practice coding
+
+If every run was accepted, the study has no coding. The step can then be practised on
 the control `fibonacci_binet`, a candidate that is wrong by construction. Such a
-demonstration is reported apart from the results:
+demonstration is reported apart from the results. Run this listing only if the listing
+above started nothing:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen coding start $C $A/controls/fibonacci_binet
 ```
+
+After a started coding the command refuses with `is not empty; a coding starts in an
+empty directory` and changes nothing. From the release after 0.6.0 the message adds that
+a coding is already started and unchanged. That refusal is harmless: go on with the
+coding that exists.
+
+:::
 
 `coding start` writes `coding.toml` with the runs and two briefs, `BRIEF.md` for an
 agent that proposes a category and `BRIEF-CHECK.md` for one that checks the proposal.
@@ -1129,8 +1194,10 @@ uv run babregen coding check $C
 The first call writes `proposals/<run>.toml` for every run: a category, the distinct
 causes of the rejection, and for each cause quotations from the files of the run. The
 second call writes `proposals/<run>.check.toml`, in which the model first decides on
-its own and then says whether it agrees with the proposal. The output names no
-category:
+its own and then says whether it agrees with the proposal. Each call takes
+minutes. While the model works, the terminal shows one line with a turning bar and the
+seconds so far, for example `/ waiting for qwen3.8-27b, 42 s`. The line is erased when
+the reply arrives. `propose_gate.py` shows the same line. The output names no category:
 
 ```text
 fibonacci_binet: wrote regen/runs/study/coding/proposals/fibonacci_binet.toml, the check passes (round 1)
@@ -1184,11 +1251,36 @@ git status --short
 git log --oneline my-study-v1..HEAD
 ```
 
-The two reports print the verdicts and the categories, and for each the change that it
-asks for. The tool acts on none of them: every change of a record or of an evaluation
-is a decision of the maintainer after the study. `git status` must print nothing.
-`git log` lists the commits of the study in their order: the machine part, the seal,
-the three ratings and the two answers of the coding.
+The six lines print the results of the two human steps and confirm that the archive is
+complete (@tbl-fw-last-lines).
+
+| line | what it prints when all is well | if it prints something else |
+|:--|:--|:--|
+| `gate report` | three blocks: the verdicts for each unit, the ratings of every survivor in their order, and "what follows" | "the gate is not finished": a rating is missing; `gate check $G` names the stage |
+| `coding report` | the own and the final answer of every rejected run, and "what follows" | "no answer is taken in": the first page of the coding is not done. "no coding.toml": no run was rejected and there is no coding, so the line is left out |
+| `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
+| `git status --short` | nothing | a file is not committed; commit it with the step it belongs to |
+| `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the seal, the three ratings, the two answers of the coding | a commit that is missing belongs to a listing that was skipped |
+
+: The last listing, line by line. {#tbl-fw-last-lines}
+
+The block "what follows" of a report is the part to act on. It names for every verdict
+and every category where a change is due (@tbl-fw-follows). The tool acts on none of
+them: every change of a record or of an evaluation is a decision of the maintainer
+after the study.
+
+| answer | what it says | where a change is due |
+|:--|:--|:--|
+| verdict `gap` | a promise of the unit is not guarded by an evaluation | specification: add a durable evaluation, then run `mutate` again |
+| verdict `output` | the mutant changes text that no intent item pins | nowhere, unless a consumer relies on the text |
+| verdict `equivalent` | no evaluation through the public names can detect the mutant | nowhere |
+| category `missing knowledge` | the records are silent | specification: add the intent item |
+| category `ambiguous knowledge` | the records allow two readings | specification: reword the intent item |
+| category `byte-level pinning` | an evaluation demands more than the records | specification: loosen the evaluation, or state the text |
+| category `generator error` | the records say it, and the model did not follow | generator: more attempts or another model |
+| category `harness error` | the run says nothing about the records | harness: repair, then repeat the run |
+
+: How to read a verdict and a category. {#tbl-fw-follows}
 
 The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-archive).
 
@@ -1207,6 +1299,79 @@ The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-arc
 | every deviation from the protocol record | a file of your own, written when the deviation occurs |
 
 : What the study reports and where it is read. {#tbl-fw-archive}
+
+### One report of the whole study {#sec-fw-report}
+
+The table above names eleven places. The command `babregen report` reads all of them and
+writes one file:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen report $A --html --figures $A/figures
+open $A/REPORT.html
+```
+
+::: {.callout-note}
+
+## Needs the release after 0.6.0
+
+`report` is part of the releases after babregen 0.6.0. With 0.6.0, which the tag
+`babregen-v0.6.0` of the examples installs, it is an unknown command, and the two
+reports and @tbl-fw-archive are the results.
+
+:::
+
+The command prints one line for each file that it writes and a last line with the counts,
+for example `report: 12 runs, 4 deviations, 2 recommendations`. It writes three things
+(@tbl-fw-report-files), reads only, and calls no model.
+
+| file | what it is | for |
+|:--|:--|:--|
+| `regen/runs/study/REPORT.md` | the report as Markdown, nine sections | the archive; the same files give the same bytes |
+| `regen/runs/study/REPORT.html` | the same report as one page with five charts | reading; the page loads nothing |
+| `regen/runs/study/figures/<name>.svg` and `.pdf` | the charts `runs`, `attempts`, `mutation`, `verdicts`, `categories` | a paper; the PDF is a vector file in greys |
+
+: What `babregen report` writes. {#tbl-fw-report-files}
+
+Three sections go beyond the two reports of the human steps:
+
+- "Deviations" lists what the files show against a protocol: a unit and seed with two
+  completed runs, a protocol record whose `approved_by` is still a placeholder, a
+  citation of the record that was added after the freeze, a control against its
+  expectation, a run that is not reproduced. The report states them and does not judge
+  them. A second run of seed 1 of `fibonacci` is in the list although the protocol of
+  this page plans it; say so where you write up the results.
+- "Recommendations" has one row for each thing to do, from fixed rules: the changes of
+  @tbl-fw-follows with the files of the unit, and the steps of the study that are left.
+  Each row names the finding it rests on.
+- "Limits" says what a study of this size cannot show.
+
+A part that is not there is reported as "not done", so the command can also be run in
+the middle of a study to see what is left.
+
+A summary in plain words can be added by the proposer model. This step is optional and
+not deterministic. The model must be loaded in LM Studio (@sec-fw-commit):
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen report $A --html --figures $A/figures --summary-model $PROPOSER
+```
+
+The call takes minutes. It adds a last section "Summary written by a model", which names
+the model, the seed and the hash of the text that the model got, and which ends with
+every number of the summary that does not stand in the report. Treat the section as a
+reading aid: where it differs from the sections above it, they hold. A call without
+`--summary-model` writes the report without the section again.
+
+Commit the report with the study:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git add $A/REPORT.md $A/REPORT.html $A/figures
+git commit -m "study: the report and its figures"
+```
+
+### What the study can claim
 
 A study of this size supports counts: so many of five runs were accepted, so many
 survivors are gaps. It has one rater, one coder and five runs for each unit, so it
@@ -1359,6 +1524,7 @@ GEN=(--model qwen/qwen3-coder-30b --model-sha256 $SHA --context-length 32768
 | `propose_coding.py` reports "no proposal passed" | the model did not write a proposal that passes the check | the run is coded without a proposal; count it |
 | `intake` ends with `unrecognized arguments` and the name of a downloaded file | the command got two files, for example from a pattern `gate-blind-*.toml` that fits an older download too | `ls -lt ~/Downloads/*.toml`, and name the newest file in full |
 | `coding start` prints `error: the following arguments are required: runs` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding (@sec-fw-coding) |
+| `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
 | `intake` says that a stage is "out of order" | the file belongs to another stage than the one that is next, for example an old download or a skipped listing | `uv run babregen gate check $G` prints the stage that is reached; continue with the listing of the next stage |
 | `intake` cannot find the file | the browser saved the download elsewhere, or under another name | `ls -lt ~/Downloads/*.toml`, and name the file in full |
 | a command of the gate or the coding refuses a directory "of another version" | babregen was upgraded while the review was open | finish the review with the version that started it |

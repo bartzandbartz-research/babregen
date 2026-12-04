@@ -1,0 +1,54 @@
+# study.read_study { #babregen.study.read_study }
+
+```python
+study.read_study(spec, directory)
+```
+
+Read a study directory (see the module text for the places of the files).
+
+The function reads TOML files and asks git for the tags of the base commit and for
+``regen/architecture.toml`` at that commit. Without git, or outside a repository,
+these two facts are left out. Nothing is written and no command is run.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                               | Default    |
+|-----------|----------------------------------------|-------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec; its root is the project. | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The study directory.                      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                            | Description                                          |
+|--------|---------------------------------|------------------------------------------------------|
+| Study  | [Study](`babregen.study.Study`) | The numbers, the deviations and the recommendations. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                        |
+|--------|------------------------------------------------------------|------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `directory` is no directory, or a file in one of the places is not a TOML file. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.study import read_study
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    runs = root / "regen" / "runs" / "study"
+    (runs / "mutation").mkdir(parents=True)
+    (runs / "mutation" / "calc.toml").write_text(
+        'unit = "samplepkg.core.calc"\nplanted = 2\nkilled = 1\n'
+        '[[mutant]]\nid = "M001"\nkilled = true\n'
+        '[[mutant]]\nid = "M002"\nkilled = false\n'
+    )
+    study = read_study(load_spec(root), runs)
+    print(study.mutation[0]["survivors"])
+    for item in study.recommendations:
+        print(item.place, "-", item.finding)
+```

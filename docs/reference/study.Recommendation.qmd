@@ -1,0 +1,25 @@
+# study.Recommendation { #babregen.study.Recommendation }
+
+```python
+study.Recommendation(place, finding, action, where)
+```
+
+One thing to do after a study, and the finding it rests on.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type         | Description                                                                                                                                                                                                                          |
+|---------|--------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| place   | [str](`str`) | Where the change is due: ``specification``, ``generator``, ``harness`` (the words of `babregen.review.results.PLACES`), ``study`` for a step of the study that is left, or ``report`` for a statement that the written results need. |
+| finding | [str](`str`) | What the files show.                                                                                                                                                                                                                 |
+| action  | [str](`str`) | What the maintainer can do.                                                                                                                                                                                                          |
+| where   | [str](`str`) | The files or the command that the action concerns.                                                                                                                                                                                   |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.study import Recommendation
+
+print(Recommendation("study", "3 survivors have no verdict", "run the gate",
+                     "babregen gate start").place)
+```

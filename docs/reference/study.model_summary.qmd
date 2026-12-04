@@ -1,0 +1,38 @@
+# study.model_summary { #babregen.study.model_summary }
+
+```python
+study.model_summary(report, text, model, seed)
+```
+
+Wrap the summary that a model wrote from `report`.
+
+The function calls no model. It records the hash of the report that the model got
+and compares the numbers: every number of `text` (digits, with ``.`` or ``,`` inside)
+that does not stand as a number in `report` is listed, so that a reader sees a figure
+that the model made up or computed itself. A number inside a word or an identifier
+(``M003``, ``seed1``) is not looked at.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                                    | Default    |
+|--------|--------------|----------------------------------------------------------------|------------|
+| report | [str](`str`) | The report text that the model got, without a summary section. | _required_ |
+| text   | [str](`str`) | What the model wrote.                                          | _required_ |
+| model  | [str](`str`) | The identifier of the model.                                   | _required_ |
+| seed   | [int](`int`) | The seed of the request.                                       | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name         | Type                                          | Description                                          |
+|--------------|-----------------------------------------------|------------------------------------------------------|
+| ModelSummary | [ModelSummary](`babregen.study.ModelSummary`) | The summary for `report_markdown` and `report_html`. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.study import model_summary
+
+report = "| all | 12 | 10 | 2 |\n28 of 31 mutants were killed (90.3%).\n"
+summary = model_summary(report, "10 of 12 runs (83%) were accepted.\n", "m", 3)
+print(summary.unknown_numbers, summary.report_sha256[:8])
+```

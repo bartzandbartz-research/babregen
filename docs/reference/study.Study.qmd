@@ -1,0 +1,56 @@
+# study.Study { #babregen.study.Study }
+
+```python
+study.Study(
+    path,
+    protocol,
+    controls,
+    mutation,
+    canaries,
+    runs,
+    gate,
+    verdicts,
+    coding,
+    categories,
+    deviations,
+    recommendations,
+)
+```
+
+The numbers of a study directory, as `read_study` found them.
+
+The rows are mappings with the keys named below; a value that the files do not give
+is ``""`` or None.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name            | Type                                                                                              | Description                                                                                                                                                                                                                                                                                                                                                                                          |
+|-----------------|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| path            | [str](`str`)                                                                                      | The directory, relative to the project root.                                                                                                                                                                                                                                                                                                                                                         |
+| protocol        | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]                          | ``record`` (the id of the protocol record of the runs), ``title``, ``approved_by``, ``status``, ``base`` (the base commits of the runs, the controls and the mutation analysis), ``tags`` (the tags on the first base commit), ``versions`` (the babregen versions), ``models`` (pairs of model and hash), ``context_lengths``, ``started`` and ``finished`` (the first and the last time of a run). |
+| controls        | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\] | ``name``, ``unit``, ``accepted``, ``expected`` (True, False or None).                                                                                                                                                                                                                                                                                                                                |
+| mutation        | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\] | ``unit``, ``planted``, ``killed``, ``survivors`` (the ids), ``evaluations``, ``file``.                                                                                                                                                                                                                                                                                                               |
+| canaries        | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\] | ``name``, ``status``.                                                                                                                                                                                                                                                                                                                                                                                |
+| runs            | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\] | ``name``, ``unit``, ``seed``, ``status``, ``accepted`` (None without a verdict), ``attempts``, ``reproduction`` (``reproduced``, ``differs``, ``not done`` or ``-``).                                                                                                                                                                                                                                |
+| gate            | [str](`str`)                                                                                      | ``not done``, ``open`` or ``complete``.                                                                                                                                                                                                                                                                                                                                                              |
+| verdicts        | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\] | ``unit``, ``id``, ``verdict``.                                                                                                                                                                                                                                                                                                                                                                       |
+| coding          | [str](`str`)                                                                                      | ``not done``, ``open`` or ``complete``.                                                                                                                                                                                                                                                                                                                                                              |
+| categories      | [tuple](`tuple`)\[[Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\], ...\] | ``run``, ``unit``, ``category``, ``confidence``.                                                                                                                                                                                                                                                                                                                                                     |
+| deviations      | [tuple](`tuple`)\[[str](`str`), ...\]                                                             | What the files show against the protocol.                                                                                                                                                                                                                                                                                                                                                            |
+| recommendations | [tuple](`tuple`)\[[Recommendation](`babregen.study.Recommendation`), ...\]                        | What follows, from fixed rules.                                                                                                                                                                                                                                                                                                                                                                      |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.study import read_study
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    (root / "regen" / "runs" / "study").mkdir(parents=True)
+    study = read_study(load_spec(root), root / "regen" / "runs" / "study")
+    print(study.path, study.gate, study.coding, len(study.runs))
+```

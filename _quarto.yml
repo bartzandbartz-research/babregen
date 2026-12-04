@@ -473,10 +473,40 @@ website:
                     file: docs/reference/review.results.CATEGORY_ACTIONS.qmd
                   - text: "PLACES"
                     file: docs/reference/review.results.PLACES.qmd
+          - section: "Study report"
+            contents:
+              - text: "read_study"
+                file: docs/reference/study.read_study.qmd
+              - text: "Study"
+                file: docs/reference/study.Study.qmd
+              - text: "Recommendation"
+                file: docs/reference/study.Recommendation.qmd
+              - text: "report_markdown"
+                file: docs/reference/study.report_markdown.qmd
+              - text: "report_html"
+                file: docs/reference/study.report_html.qmd
+              - text: "study_charts"
+                file: docs/reference/study.study_charts.qmd
+              - text: "model_summary"
+                file: docs/reference/study.model_summary.qmd
+              - text: "ModelSummary"
+                file: docs/reference/study.ModelSummary.qmd
+              - text: "Chart"
+                file: docs/reference/figures.Chart.qmd
+              - text: "Series"
+                file: docs/reference/figures.Series.qmd
+              - text: "chart_svg"
+                file: docs/reference/figures.chart_svg.qmd
+              - text: "chart_pdf"
+                file: docs/reference/figures.chart_pdf.qmd
           - section: "Drivers"
             contents:
               - text: "drivers.local"
                 file: docs/reference/drivers.local.qmd
+              - text: "summarise"
+                file: docs/reference/drivers.summary.summarise.qmd
+              - text: "INSTRUCTION"
+                file: docs/reference/drivers.summary.INSTRUCTION.qmd
           - section: "Browser interface"
             contents:
               - text: "serve"
@@ -702,11 +732,31 @@ quartodoc:
         - review.results.VERDICT_ACTIONS
         - review.results.CATEGORY_ACTIONS
         - review.results.PLACES
+    - title: "Study report"
+      desc: |
+        `babregen report`: what a study directory holds, the deviations that its files show,
+        recommendations from fixed rules, and the charts as SVG and PDF. Deterministic.
+      contents:
+        - study.read_study
+        - study.Study
+        - study.Recommendation
+        - study.report_markdown
+        - study.report_html
+        - study.study_charts
+        - study.model_summary
+        - study.ModelSummary
+        - figures.Chart
+        - figures.Series
+        - figures.chart_svg
+        - figures.chart_pdf
     - title: "Drivers"
       desc: |
-        Regeneration with a local model. Non-deterministic: never part of `make guard`.
+        Regeneration with a local model, and the summary of a study report by one.
+        Non-deterministic: never part of `make guard`.
       contents:
         - drivers.local
+        - drivers.summary.summarise
+        - drivers.summary.INSTRUCTION
     - title: "Browser interface"
       desc: |
         `babregen ui`: a server on this machine for the choice of the pilots, the overview and

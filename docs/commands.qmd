@@ -20,6 +20,7 @@ refused).
 | [`mutate`](#mutate) | mutation score of one unit | yes | with `--out` |
 | [`score`](#score) | judge a candidate module by `accept/1` | yes | a run directory |
 | [`rescore`](#rescore) | score the final candidate of every archived run again | yes | with `--out` |
+| [`report`](#report) | what a study directory holds, with deviations and recommendations | yes | the report |
 | [`new-unit`](#new-unit) | draft the record of a module | yes | a new record |
 | [`schema`](#schema) | the JSON Schema of a record kind | no | with `-o` |
 | [`explain`](#explain) | what a check ID means | no | no |
@@ -193,6 +194,69 @@ For a study the call names the archive and keeps the new runs in it:
 
 [Scoring and regeneration](drivers.qmd#sec-rescore) has a longer script, which scores
 every attempt of a run and compares the environment as well.
+
+## report {#report}
+
+`babregen report DIR [--out FILE] [--html] [--figures DIR] [--summary-model MODEL]` reads a
+study directory below `regen/runs/` and writes one report, by default `DIR/REPORT.md`. The
+report has nine sections: the protocol and the freeze, the controls, the mutation analysis,
+the runs and their reproduction, the gate, the coding, the deviations from the protocol
+that the files show, the recommendations, and the limits. A part that is missing is
+reported as "not done", so the command also says what is left in an unfinished study.
+
+The command finds the files by their place:
+
+| place below `DIR` | what it holds | written by |
+|:--|:--|:--|
+| `<run>/run.toml` | a run of the generator, or the canary | `babregen local` |
+| `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected | `babregen score --out` |
+| `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |
+| `rescore/<run>/run.toml` | a run scored again | `babregen rescore --out` |
+| `gate/verdicts.toml` | the verdicts on the surviving mutants | `babregen gate intake` |
+| `coding/answers-final.toml` | the categories of the rejected runs | `babregen coding intake` |
+
+: Where `babregen report` reads. {#tbl-report-places}
+
+The report is deterministic, reads only and holds no time of its writing: the same files
+give the same bytes. The recommendations come from fixed rules. A verdict of the gate and a
+category of the coding give the change that [`gate report` and `coding report`](review.qmd)
+name; a control that deviates, a run that is not reproduced and a step that is left give
+one each. Every recommendation names the finding it rests on, and the tool acts on none.
+The deviations are stated without a judgement, because only the protocol record can say
+whether a case was planned: a unit and seed with two completed runs, more than one base
+commit or generator, a protocol record without an approver or without a citation at the
+base commit, a missing canary. A report is no check: `gate check`, `coding check` and
+`rescore` verify the files that it trusts.
+
+The example reads the archive of the two sections above, which holds one scored candidate
+and nothing else:
+
+```{python}
+babregen(
+    "report", "regen/runs/demo", keep=lambda x: not x.startswith("wrote"))
+```
+
+```{python}
+#| echo: false
+report_text = (root / "regen" / "runs" / "demo" / "REPORT.md").read_text(encoding="utf-8")
+print("\n".join(line for line in report_text.splitlines() if line.startswith(("## ", "Not done"))))
+```
+
+`--html` also writes `REPORT.html`, one page with five charts as SVG and the tables of
+their numbers. The page loads nothing and can be archived as one file. `--figures DIR`
+writes every chart as `.svg` and as `.pdf` for a paper: `runs`, `attempts`, `mutation`,
+`verdicts` and `categories`. The PDF is a vector file in the standard font Helvetica, drawn
+with the standard library; the fills are greys and every mark carries its number. A PNG is
+not written; `pdftocairo -png -r 300 runs.pdf runs` makes one from the PDF. If `DIR` lies
+below the report, the Markdown report shows the figures.
+
+`--summary-model MODEL` adds a last section that a model of a local server writes from the
+text of the report (`--endpoint`, default `http://127.0.0.1:1234`; only a local address is
+accepted, as for `local`). This part is not deterministic. The section says so: it names
+the model, the seed and the SHA-256 of the text that the model got, and it ends with every
+number of the summary that does not stand in the report. The sections above it are the
+same bytes as without the option. If the request fails, the command exits 2 and an
+earlier report stays as it was.
 
 ## new-unit {#new-unit}
 

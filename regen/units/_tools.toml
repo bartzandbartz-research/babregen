@@ -337,3 +337,19 @@ note = "raises `ConfigurationError`"
 ref = "tests/test_review_results.py"
 kind = "test"
 note = "expects `ConfigurationError`"
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/drivers/summary.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_report_command.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_study.py"
+kind = "test"

@@ -24,12 +24,15 @@ Subcommands, in the order of ``--help``::
     babregen add-consumer UNIT REF [--kind K] [--note T]
     babregen ui [--port N] [--no-browser] [--check]   # the browser interface, this machine only
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
+    babregen report DIR [--html] [--figures DIR] [--summary-model M]
+                                          # what a study directory holds, with recommendations
 
-Every command is one module of `babregen.commands` with a ``register`` function, except two
-that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation` and
-`babregen.drivers`, which the architecture lets only ``cli`` import, and ``local`` keeps its
+Every command is one module of `babregen.commands` with a ``register`` function, except
+three that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation`
+and `babregen.drivers`, which the architecture lets only ``cli`` import, and ``local`` keeps its
 options here so that building the parser and printing ``babregen local --help`` import no
-driver. `build_parser` puts the commands in the order above (`babregen.commands.order`), and
+driver. ``report`` is the third: its report is deterministic (`babregen.study`), and only its
+option ``--summary-model`` imports a driver. `build_parser` puts the commands in the order above (`babregen.commands.order`), and
 `USER_ERRORS` lists the exceptions that exit with code 2. The core commands are deterministic
 and belong in ``make guard``. The driver ``babregen local`` regenerates a unit with an LLM;
 it is non-deterministic and never belongs in ``make guard``; its module is imported only when
@@ -319,7 +322,129 @@ def _mutate(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0 if report.killed == report.planted else 1
 
 
-_BUILTIN = [_register_mutate, _add_local]
+@position(20)
+def _register_report(sub: argparse._SubParsersAction) -> None:
+    report = add_command(
+        sub,
+        "report",
+        _report,
+        help="what a study directory holds: the numbers, the deviations and what follows",
+        description="Read a study directory below regen/runs/ and write one report: the "
+        "protocol and the freeze, the controls, the mutation analysis, the runs and their "
+        "reproduction, the gate, the coding, the deviations from the protocol that the "
+        "files show, and recommendations from fixed rules. A part that is missing is "
+        "reported as not done. The command reads only and is deterministic; only "
+        "--summary-model calls a model, a local one.",
+    )
+    report.add_argument("dir", type=Path, help="the study directory")
+    report.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="the Markdown file to write (default: DIR/REPORT.md)",
+    )
+    report.add_argument(
+        "--html",
+        action="store_true",
+        help="also write one HTML page with the charts inside, beside the Markdown "
+        "file and with its name",
+    )
+    report.add_argument(
+        "--figures",
+        type=Path,
+        default=None,
+        help="also write every chart as SVG and as PDF into this directory, for a paper",
+    )
+    report.add_argument(
+        "--summary-model",
+        default=None,
+        metavar="MODEL",
+        help="add a last section that the model MODEL of a local server writes from "
+        "the report (non-deterministic; the section names the model)",
+    )
+    report.add_argument(
+        "--endpoint",
+        default="http://127.0.0.1:1234",
+        help="URL of the local server for --summary-model; only a local address is "
+        "accepted (default: %(default)s)",
+    )
+    report.add_argument(
+        "--seed", type=int, default=1, help="seed of the request of --summary-model"
+    )
+    report.add_argument(
+        "--summary-tokens",
+        type=int,
+        default=16384,
+        help="upper bound of the reply of the model, its reasoning included "
+        "(default: %(default)s)",
+    )
+    report.add_argument(
+        "--summary-timeout",
+        type=float,
+        default=1800.0,
+        help="seconds that the request of --summary-model may take (default: %(default)s)",
+    )
+
+
+def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
+    """Run ``babregen report``; the driver is imported only for ``--summary-model``."""
+    from babregen.figures import chart_pdf, chart_svg
+    from babregen.study import (
+        model_summary,
+        read_study,
+        report_html,
+        report_markdown,
+        study_charts,
+    )
+
+    study = read_study(spec, args.dir)
+    out: Path = args.out or args.dir / "REPORT.md"
+    figures = None
+    if args.figures is not None:
+        args.figures.mkdir(parents=True, exist_ok=True)
+        for name, chart in study_charts(study).items():
+            (args.figures / f"{name}.svg").write_text(
+                chart_svg(chart), encoding="utf-8"
+            )
+            (args.figures / f"{name}.pdf").write_bytes(chart_pdf(chart))
+            print(f"wrote {args.figures / name}.svg and .pdf")
+        try:
+            relative = args.figures.resolve().relative_to(out.resolve().parent)
+            figures = relative.as_posix() or "."
+        except ValueError:  # not below the report: the report shows the tables only
+            figures = None
+    text = report_markdown(study, figures)
+    summary = None
+    if args.summary_model:
+        from babregen.drivers.summary import summarise
+
+        print(
+            f"asking {args.summary_model} for the summary; this can take minutes",
+            file=sys.stderr,
+        )
+        written = summarise(
+            args.endpoint,
+            args.summary_model,
+            text,
+            seed=args.seed,
+            max_tokens=args.summary_tokens,
+            timeout=args.summary_timeout,
+        )
+        summary = model_summary(text, written, args.summary_model, args.seed)
+        text = report_markdown(study, figures, summary)
+    write_file(out, text)
+    print(f"wrote {out}")
+    if args.html:
+        write_file(out.with_suffix(".html"), report_html(study, summary))
+        print(f"wrote {out.with_suffix('.html')}")
+    print(
+        f"report: {len(study.runs)} runs, {len(study.deviations)} deviations, "
+        f"{len(study.recommendations)} recommendations"
+    )
+    return 0
+
+
+_BUILTIN = [_register_mutate, _add_local, _register_report]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

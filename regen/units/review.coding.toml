@@ -52,7 +52,9 @@ start opens a review directory below regen/runs/ that holds no run.toml and is e
 that are rejected (not accepted, not aborted, not a canary) and named once each, and writes
 coding.toml with the runs in the order given, the two briefs and an empty proposals/. The briefs
 name the directory, the commands and the definitions, and no study, no version and no path of
-one. A run that wrote no module has no final attempt in the manifest."""
+one. A run that wrote no module has no final attempt in the manifest. The refusal of a
+directory that already holds a coding.toml says that this coding is unchanged and names the
+command that goes on with it."""
 reason = """
 The coding must start from a fixed list of runs and a fixed text that the agents got, so that an
 archive can show exactly what they were told, and so that nothing but a rejected run is coded."""

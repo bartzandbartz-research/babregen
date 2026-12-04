@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+A study directory is read into one report by babregen report: deterministic numbers, deviations
+and recommendations, charts as SVG and PDF, and an optional summary by a local model that is
+marked as such"""
+date = 2026-12-04
+status = "active"
+driver = """
+A reader who finishes a study has the output of several commands on the terminal and an archive
+below regen/runs/, and no place that says where each result is, what deviates from the protocol
+and what follows. A report written by hand or by a model for every study would not be
+reproducible, and a plotting library would break the rule that the tool has no runtime
+dependency."""
+decision = """
+(1) babregen report DIR reads a study directory by the places of its files (runs, controls/,
+mutation/, rescore/, gate/, coding/) and writes DIR/REPORT.md, with --html one page with the
+charts inside, with --figures every chart as SVG and PDF. A part that is missing is reported as
+not done. (2) The report is deterministic and reads only: the module study imports no driver, no
+judge and no mutation module, and its text holds no time of writing. (3) The recommendations
+come from fixed rules. The consequence of a verdict and of a category is that of review.results;
+every recommendation names its finding, and the tool acts on none. (4) The deviations are what
+the files show against a protocol; the report states them and leaves the judgement to the
+protocol record. (5) The charts are drawn by the module figures with the standard library: SVG
+and PDF from one layout, greys with printed numbers. No PNG is written, since text in a raster
+image needs a font renderer. (6) --summary-model asks a model of a local server for a summary of
+the report text. The section is the last one, names the model, the seed and the hash of the text
+it got, and lists every number that the report does not hold. Without the option no model is
+called. (7) cli registers the command, as it does for mutate and local, because only cli may
+import a driver."""
+approved_by = "approved by the maintainer on 2026-12-04 (plan of babregen report, in the session that built it)"
+evidence = [
+    "file:src/babregen/study.py",
+    "file:src/babregen/figures.py",
+    "file:src/babregen/drivers/summary.py",
+    "file:regen/architecture.toml",
+]
+
+[[alternatives]]
+option = "a script in the tutorial"
+rejected_because = "a copied script went wrong before (rescore); a tested command does not"
+
+[[alternatives]]
+option = "matplotlib for the figures"
+rejected_because = "the tool has no runtime dependency, and make guard enforces it"
+
+[[alternatives]]
+option = "recommendations written by a model"
+rejected_because = """
+they would differ from call to call and could not be traced to a finding; the model summary is
+an addition that is marked as such"""

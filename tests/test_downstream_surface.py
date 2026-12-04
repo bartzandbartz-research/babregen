@@ -309,7 +309,7 @@ def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
     } <= set(names)
     assert {"new-unit", "local"} <= set(names)  # the nine of 0.15 are all there
     assert (
-        len(names) == 19
+        len(names) == 20
     )  # explain, example, new-decision, add-intent, add-consumer, schema, coding, gate, ui, rescore
 
 

@@ -173,8 +173,17 @@ def test_start_refuses_a_directory_that_is_not_empty_or_not_below_runs(
 ):
     project.coding.mkdir(parents=True)
     (project.coding / "x.txt").write_text("x")
-    with pytest.raises(ConfigurationError, match="is not empty"):
+    with pytest.raises(ConfigurationError, match="is not empty") as stray:
         coding.start(project.root, project.coding, [project.run])
+    assert "already started" not in str(stray.value)
+    (project.coding / "x.txt").unlink()
+    coding.start(project.root, project.coding, [project.run])
+    before = (project.coding / "coding.toml").read_bytes()
+    with pytest.raises(ConfigurationError, match="is not empty") as second:
+        coding.start(project.root, project.coding, [project.run])
+    assert "already started here and is unchanged" in str(second.value)
+    assert "babregen coding page regen/runs/study/coding" in str(second.value)
+    assert (project.coding / "coding.toml").read_bytes() == before
     with pytest.raises(ConfigurationError, match="below regen/runs"):
         coding.start(project.root, project.root / "elsewhere", [project.run])
     with pytest.raises(ConfigurationError, match="below regen/runs"):

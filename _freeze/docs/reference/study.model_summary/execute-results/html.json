@@ -1,0 +1,12 @@
+{
+  "hash": "d8a1fd87c6b75b48479987afad694ccc",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: study.model_summary\n---\n\n\n\n```python\nstudy.model_summary(report, text, model, seed)\n```\n\nWrap the summary that a model wrote from `report`.\n\nThe function calls no model. It records the hash of the report that the model got\nand compares the numbers: every number of `text` (digits, with ``.`` or ``,`` inside)\nthat does not stand as a number in `report` is listed, so that a reader sees a figure\nthat the model made up or computed itself. A number inside a word or an identifier\n(``M003``, ``seed1``) is not looked at.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                                                    | Default    |\n|--------|--------------|----------------------------------------------------------------|------------|\n| report | [str](`str`) | The report text that the model got, without a summary section. | _required_ |\n| text   | [str](`str`) | What the model wrote.                                          | _required_ |\n| model  | [str](`str`) | The identifier of the model.                                   | _required_ |\n| seed   | [int](`int`) | The seed of the request.                                       | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name         | Type                                          | Description                                          |\n|--------------|-----------------------------------------------|------------------------------------------------------|\n| ModelSummary | [ModelSummary](`babregen.study.ModelSummary`) | The summary for `report_markdown` and `report_html`. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#cbae5e4e .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.study import model_summary\n\nreport = \"| all | 12 | 10 | 2 |\\n28 of 31 mutants were killed (90.3%).\\n\"\nsummary = model_summary(report, \"10 of 12 runs (83%) were accepted.\\n\", \"m\", 3)\nprint(summary.unknown_numbers, summary.report_sha256[:8])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n('83',) 07051b8b\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "study.model_summary_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

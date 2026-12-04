@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-04, with the build of `babregen report`. The maintainer reads
+# the intent items and rewrites what he sees differently.
+
+summary = "Bar charts of counts as SVG and as PDF, written with the standard library."
+pace = "slow"
+public = ["Chart", "Series", "chart_pdf", "chart_svg"]
+depends_on = []
+evaluations = ["tests/test_regen_eval_figures.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[intent]]
+id = "FIG-1"
+scope = "chart_svg, chart_pdf"
+invariant = """
+Both writers draw the same chart from one layout: every mark of the SVG has the place and the
+size of its mark in the PDF. The counts of a category are stacked to scale, a count of zero
+draws nothing, every mark of a chart with several series carries its count, and the total stands
+above each bar. The same chart gives the same bytes."""
+reason = """
+The figure of a paper (PDF) and the figure of the page (SVG) must not differ, and a figure that
+changes from call to call cannot be archived with the study."""
+evaluations = [
+    "test_the_bars_are_stacked_to_scale_and_a_zero_has_no_mark",
+    "test_both_writers_are_deterministic_and_place_the_marks_alike",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "FIG-2"
+scope = "chart_svg"
+invariant = """
+The SVG is one element with a viewBox and a title that holds the title, the axis labels, the
+categories, the names of the series and the numbers as text. It has no script, no style sheet
+and no reference to another file. Text is escaped, and a category name with a space that is
+wider than its bar is broken into two lines."""
+reason = """
+The element is put into an offline page as it is, where a reference would fail and an unescaped
+name would break the page."""
+evaluations = [
+    "test_the_svg_is_one_element_that_loads_nothing_and_holds_every_number",
+    "test_text_is_escaped_and_a_long_name_is_broken_at_a_space",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "FIG-3"
+scope = "chart_pdf"
+invariant = """
+The PDF is one page of 480 by 300 points with vector marks and text in the standard font
+Helvetica; no font is embedded. It holds no date and no identifier, and its cross-reference
+table points at its objects. A character outside Latin-1 is drawn as a question mark."""
+reason = """
+The tool has no runtime dependency, so the PDF is written by hand; a wrong offset or an embedded
+date would give a file that readers reject or that differs between two calls."""
+evaluations = ["test_the_pdf_is_one_page_with_the_same_text_and_no_date"]
+decisions = ["study-report"]
+
+[[intent]]
+id = "FIG-4"
+scope = "Chart, Series"
+invariant = """
+The fills are greys with a black edge. A chart without a bar says no data. A series with another
+number of values than the chart has categories, or with a negative count, is a ValueError."""
+reason = """
+A chart must read in a greyscale print, and an empty part of a study must give a figure that
+says so and no error."""
+evaluations = [
+    "test_the_fills_are_greys_with_an_edge_so_the_chart_reads_without_colour",
+    "test_an_empty_chart_says_no_data_and_a_wrong_series_is_refused",
+]
+decisions = ["study-report"]

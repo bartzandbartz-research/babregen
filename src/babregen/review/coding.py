@@ -233,8 +233,14 @@ def start(
             "rejected, there is nothing to code"
         )
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
+        started = (
+            ". A coding is already started here and is unchanged, so nothing is "
+            f"lost: go on with it (babregen coding page {rel})"
+            if path.is_dir() and (path / "coding.toml").is_file()
+            else ""
+        )
         raise ConfigurationError(
-            f"{rel}: is not empty; a coding starts in an empty directory"
+            f"{rel}: is not empty; a coding starts in an empty directory{started}"
         )
     tables: list[dict[str, object]] = []
     seen: set[str] = set()

@@ -16,10 +16,14 @@ proposal that does not pass is removed. The script prints no category. Standard 
 """
 
 import argparse
+import contextlib
 import hashlib
+import itertools
 import json
 import subprocess
 import sys
+import threading
+import time
 import tomllib
 import urllib.request
 from pathlib import Path
@@ -130,6 +134,36 @@ class Run:
         }
 
 
+@contextlib.contextmanager
+def waiting(label: str):
+    """Show on a terminal that a request runs: a turning bar and the seconds so far.
+
+    The line goes to standard error and is erased at the end. Nothing is shown if standard
+    error is not a terminal, for example behind a button of the browser interface.
+    """
+    if not sys.stderr.isatty():
+        yield
+        return
+    done, start = threading.Event(), time.monotonic()
+
+    def turn() -> None:
+        for mark in itertools.cycle("|/-\\"):
+            sys.stderr.write(f"\r{mark} {label}, {int(time.monotonic() - start)} s ")
+            sys.stderr.flush()
+            if done.wait(0.25):
+                return
+
+    thread = threading.Thread(target=turn, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        done.set()
+        thread.join()
+        sys.stderr.write("\r\033[K")
+        sys.stderr.flush()
+
+
 def ask(endpoint: str, model: str, messages: list[dict], seed: int) -> dict:
     """One request to the chat endpoint of the local server; the JSON object of the reply."""
     body = {
@@ -145,7 +179,10 @@ def ask(endpoint: str, model: str, messages: list[dict], seed: int) -> dict:
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=3600) as reply:
+    with (
+        waiting(f"waiting for {model}"),
+        urllib.request.urlopen(request, timeout=3600) as reply,
+    ):
         # A reasoning model answers in `content`; its reasoning is not used.
         text = json.load(reply)["choices"][0]["message"]["content"] or ""
     messages.append({"role": "assistant", "content": text})

@@ -1,0 +1,27 @@
+# figures.Chart { #babregen.figures.Chart }
+
+```python
+figures.Chart(title, x_label, y_label, categories, series)
+```
+
+A bar chart of counts: categories, and series that are stacked in each category.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name       | Type                                                         | Description                                                                                        |
+|------------|--------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| title      | [str](`str`)                                                 | The line above the chart.                                                                          |
+| x_label    | [str](`str`)                                                 | The label of the horizontal axis.                                                                  |
+| y_label    | [str](`str`)                                                 | The label of the vertical axis.                                                                    |
+| categories | [tuple](`tuple`)\[[str](`str`), ...\]                        | The names below the bars. A name with a space that is wider than its bar is broken into two lines. |
+| series     | [tuple](`tuple`)\[[Series](`babregen.figures.Series`), ...\] | The series from the bottom of a bar to its top.                                                    |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.figures import Chart, Series
+
+chart = Chart("Runs", "unit", "runs", ("fibonacci", "primes"),
+              (Series("accepted", (4, 5)), Series("rejected", (2, 0))))
+print(chart.categories, [s.name for s in chart.series])
+```

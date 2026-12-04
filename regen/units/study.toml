@@ -1,0 +1,152 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-04, with the build of `babregen report`. The maintainer reads
+# the intent items and rewrites what he sees differently.
+
+summary = """
+The reader of a study directory and the writer of its report (`babregen report`): the numbers
+of the controls, the mutation analysis, the runs, the gate and the coding, the deviations
+from the protocol that the files show, recommendations from fixed rules, and the charts. It
+is deterministic, reads only and calls no model."""
+pace = "slow"
+public = [
+    "ModelSummary",
+    "Recommendation",
+    "Study",
+    "model_summary",
+    "read_study",
+    "report_html",
+    "report_markdown",
+    "study_charts",
+]
+depends_on = [
+    "babregen._git",
+    "babregen._tools",
+    "babregen.figures",
+    "babregen.review",
+    "babregen.review.results",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_study.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[intent]]
+id = "STU-1"
+scope = "read_study"
+invariant = """
+read_study reads a study directory by the places of its files: DIR/<run>/run.toml for the runs
+and the canary, DIR/controls/, DIR/mutation/, DIR/rescore/, DIR/gate/verdicts.toml and
+DIR/coding/answers-final.toml. The numbers of the Study are those of the files. A run names its
+unit by a suffix and is counted under the dotted name. A control whose name ends in -positive is
+expected to be accepted, one that ends in -negative to be rejected, and another name carries no
+expectation. A run is reproduced if its rescored copy has the same verdict and the same hash of
+the final candidate. A directory that does not exist, or a file that is not TOML, is a
+ConfigurationError."""
+reason = """
+The report is only as good as its reading of the archive, and the layout is a convention of the
+tutorials that no other code states."""
+evaluations = [
+    "test_the_numbers_of_a_finished_study_are_those_of_its_files",
+    "test_a_path_that_is_no_directory_or_no_toml_is_a_configuration_error",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-2"
+scope = "read_study, report_markdown"
+invariant = """
+A part that is missing is not done and never an error: an empty directory gives a report with
+five parts that are not done. A gate or a coding directory without its result file is open. For
+every step that is left the Study holds a recommendation of the place study that names the
+command: rescore for runs that were not scored again, gate for survivors without a verdict,
+coding for rejected runs without a category."""
+reason = """
+A reader asks for the report in the middle of a study too, and then needs to know what is left
+and not a traceback."""
+evaluations = ["test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended"]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-3"
+scope = "Study.recommendations"
+invariant = """
+The recommendations come from fixed rules and call no model. A verdict or a category gives the
+action and the place of review.results (VERDICT_ACTIONS, CATEGORY_ACTIONS); a verdict whose
+place is nowhere gives none. Each recommendation names its finding with the mutants or the runs,
+and for the specification the unit record and the evaluation files of the unit. A control that
+deviates and a run that is not reproduced are recommendations of the harness that come first,
+and deviations give one last recommendation of the place report."""
+reason = """
+A recommendation that cannot be traced to a finding cannot be checked, and one that differs
+between two calls cannot be cited."""
+evaluations = [
+    "test_a_recommendation_names_its_finding_and_the_files_of_the_unit",
+    "test_a_control_or_a_reproduction_that_fails_is_a_deviation_of_the_harness",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-4"
+scope = "Study.deviations"
+invariant = """
+The deviations are what the files show against a protocol: more than one protocol record, base
+commit, babregen version or generator; a unit and seed with more than one completed run (an
+aborted run does not count); a missing or aborted canary; a control against its expectation; a
+run that is not reproduced; a survivor without a verdict after a complete gate; a rejected run
+without a category after a complete coding; a mutation analysis on a dirty tree. The protocol
+record must exist, must have an approver that is no placeholder in angle brackets, and must be
+named by a record at the base commit; if it is named now and was not then, the text says that
+the citation was added later. Without git the last test is left out."""
+reason = """
+These are the mistakes that the first reader of the tutorial made or nearly made: a citation
+added after the freeze, an approver left as a placeholder, a completed run repeated. The report
+states them and leaves the judgement to the protocol record."""
+evaluations = [
+    "test_the_deviations_that_the_run_files_show_are_named",
+    "test_the_protocol_record_must_exist_be_approved_and_be_cited_at_the_base",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-5"
+scope = "report_markdown, report_html, study_charts"
+invariant = """
+The report has nine sections in a fixed order, holds no time of its writing and no absolute
+path, and is the same text for the same files. The five charts (runs, attempts, mutation,
+verdicts, categories) count what the tables count. The Markdown shows a chart from a file only
+when a figures directory is given. The HTML page holds the five charts as SVG elements, escapes
+every text of a file and loads nothing: no script, no link, no image."""
+reason = """
+A report that is archived with a study must be reproducible from the files and readable without
+a network."""
+evaluations = [
+    "test_the_report_is_deterministic_and_holds_every_section_and_number",
+    "test_the_charts_count_what_the_tables_count",
+    "test_the_page_is_one_file_that_loads_nothing",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-6"
+scope = "model_summary"
+invariant = """
+A summary of a model is a last section after the unchanged report. The section names the model,
+the seed and the SHA-256 of the report text that the model got, says that it is not part of the
+deterministic report and may be wrong, and ends with the numbers of the summary that do not
+stand as numbers in the report, or with the statement that there is none. A number inside an
+identifier such as M003 is not looked at. model_summary calls no model."""
+reason = """
+A text of a language model reads like a result. A reader must see who wrote it and which figures
+it made up."""
+evaluations = ["test_a_model_summary_is_marked_and_its_unknown_numbers_are_listed"]
+decisions = ["study-report"]

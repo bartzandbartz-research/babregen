@@ -1,0 +1,12 @@
+{
+  "hash": "b7c380b68d013f1f429408536008fa13",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: study.report_html\n---\n\n\n\n```python\nstudy.report_html(study, summary=None)\n```\n\nThe report of a study as one HTML page with the charts inside.\n\nThe page holds the sections of `report_markdown`, each chart as an SVG element above\nits caption, and the tables with the numbers of the charts. It loads nothing: there\nis no script, no link to a style sheet, a font or an image, so the page can be opened\nfrom a disk without a network and archived as one file.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type                                                  | Description                      | Default    |\n|---------|-------------------------------------------------------|----------------------------------|------------|\n| study   | [Study](`babregen.study.Study`)                       | The study.                       | _required_ |\n| summary | [ModelSummary](`babregen.study.ModelSummary`) \\| None | The summary of a model, or None. | `None`     |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description        |\n|--------|--------------|--------------------|\n| str    | [str](`str`) | The HTML document. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ebea9a46 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.study import read_study, report_html\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    (root / \"regen\" / \"runs\" / \"study\").mkdir(parents=True)\n    study = read_study(load_spec(root), root / \"regen\" / \"runs\" / \"study\")\n    page = report_html(study)\n    print(page.count(\"<svg\"), \"charts,\", \"<script\" in page)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n0 charts, False\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "study.report_html_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

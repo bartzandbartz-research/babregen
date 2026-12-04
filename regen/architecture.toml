@@ -10,7 +10,7 @@ package = "babregen"
 source_dir = "src"
 
 # Provenance of this file.
-decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol"]
+decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "study-report"]
 
 # Where consumers are searched (Deletion). docs/reference/ (generated quartodoc stubs),
 # _site/ and _freeze/ are skipped automatically.
@@ -52,7 +52,11 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # imported by the modules `coding` and `gate` of `commands` and by `ui`, which takes the style
 # sheet of the pages (`review.page.STYLE`); it imports no driver and
 # no mutation module;
-# _git holds the few git calls; review and ui build on it.
+# _git holds the few git calls; review, ui and study build on it.
+# study (ADR study-report) reads a study directory and builds the report of `babregen report`;
+# it imports no driver, no judge and no mutation module, so its report cannot call a model or
+# run a test. figures draws its charts and imports nothing of babregen. cli registers `report`
+# because the option --summary-model alone imports a driver.
 # ui (ADR 0002, the browser interface) is imported only by the module `ui` of `commands`; it
 # builds on spec, _tools, _git and review, on the value-returning modules of the fast commands
 # (checks, compact, context, explain, measures, reports, schema, write) and never imports mutation or drivers (the steps that need them
@@ -77,7 +81,9 @@ mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
-cli = ["_tools", "commands", "drivers", "jsonout", "mutation", "spec"]
+cli = ["_tools", "commands", "drivers", "figures", "jsonout", "mutation", "spec", "study"]
+figures = []
+study = ["_git", "_tools", "figures", "review", "spec"]
 commands = ["_tools", "checks", "compact", "context", "explain", "jsonout", "judge", "measures", "reports", "review", "schema", "spec", "ui", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
