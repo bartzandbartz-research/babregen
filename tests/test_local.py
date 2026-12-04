@@ -234,6 +234,38 @@ def test_mistral_template_has_no_reasoning_mode():
     assert "<|im_end|>" in local.TEMPLATES["chatml"][1]
 
 
+def test_qwen4_renders_the_template_of_the_model_file_without_reasoning():
+    # byte for byte what tokenizer.chat_template of Qwen4-35B-A3B writes for a system
+    # and a user message with enable_thinking=false: its own system block first, and
+    # the empty think block without a line end
+    assert local.qwen4("SYS", "USER", "off") == (
+        "<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n"
+        "<|im_start|>system\nSYS<|im_end|>\n"
+        "<|im_start|>user\nUSER<|im_end|>\n"
+        "<|im_start|>assistant\n<think></think>"
+    )
+    assert local.TEMPLATES["qwen4"] == (local.qwen4, local.TEMPLATES["chatml"][1])
+
+
+def test_qwen4_template_takes_only_reasoning_off():
+    # the end tag of the think block is a control token that the server leaves out
+    with pytest.raises(ConfigurationError, match="</think> is a control token"):
+        local.qwen4("S", "U", "on")
+    with pytest.raises(ConfigurationError, match="use --reasoning off"):
+        local.qwen4("S", "U", "none")
+
+
+def test_a_session_with_the_qwen4_template_sends_its_prompt(tmp_path):
+    reply = "```python\nX = 1\n```\n"
+    with FakeServer({"generate": [reply]}) as server:
+        args = session_args(endpoint=server.url, template="qwen4")
+        session = local.Session(args, tmp_path / "s.jsonl")
+        assert session("generate", "USER", 10) == reply
+    request = server.requests[0]
+    assert request["prompt"] == local.qwen4(local.SYSTEM, "USER", "off")
+    assert request["stop"] == ["<|im_end|>", "<|endoftext|>"]
+
+
 def test_code_block_uses_the_outermost_fences():
     nested = 'Intro\n```python\n"""Doc.\n\nExamples:\n    ```{python}\n    X = 1\n    ```\n"""\nY = 2\n```\nBye\n'
     code = local.code_block(nested)
@@ -857,6 +889,12 @@ def test_a_plainly_local_endpoint_is_accepted(endpoint):
 def test_mistral_with_a_reasoning_mode_is_refused(repo, capsys):
     assert run_local(repo, "--template", "mistral") == 2
     assert "--template mistral has no reasoning mode" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("reasoning", ["on", "none"])
+def test_qwen4_with_another_reasoning_mode_is_refused(repo, capsys, reasoning):
+    assert run_local(repo, "--template", "qwen4", "--reasoning", reasoning) == 2
+    assert "--template qwen4" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

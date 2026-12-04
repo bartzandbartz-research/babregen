@@ -25,6 +25,8 @@ What changed, and what a document has to do instead (the rest is unchanged):
 * The decision records ``pilot-protocol`` and ``rerun-protocol`` of the study, and ``regen/runs/`` of
   the study, are not in babregen; ``regen-tool-spotregen`` is ``regen-tool-babregen``.
 * The units that depend on ``scan`` are five (``write`` joined), the commands are 15, not 9.
+* ``--template`` of ``local`` has a third choice, ``qwen4``, from babregen 0.7.0 on. A document
+  that compares the choices with ``["chatml", "mistral"]`` has to name the third one.
 """
 
 from __future__ import annotations
@@ -105,6 +107,32 @@ COMMAND_LINES = [
         "chatml",
         "--reasoning",
         "none",
+        "--attempts",
+        "3",
+        "--temperature",
+        "0.7",
+        "--top-p",
+        "0.8",
+        "--top-k",
+        "20",
+        "--seed",
+        "1",
+    ],
+    [  # the archive runs of babregen-examples with Qwen4, from babregen 0.7.0 on
+        "local",
+        "fibonacci",
+        "--model",
+        "qwen4-35b-a3b",
+        "--model-sha256",
+        "f471cd09" + "0" * 56,
+        "--context-length",
+        "32768",
+        "--protocol",
+        "regen-protocol-qwen4",
+        "--template",
+        "qwen4",
+        "--reasoning",
+        "off",
         "--attempts",
         "3",
         "--temperature",
@@ -351,7 +379,12 @@ def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
     assert default("--seed") == 1 and default("--endpoint") == "http://127.0.0.1:1234"
     assert default("--max-tokens") == 8192 and default("--session-timeout") == 900.0
     assert ast.literal_eval(option["--reasoning"]["choices"]) == ["off", "on", "none"]
-    assert ast.literal_eval(option["--template"]["choices"]) == ["chatml", "mistral"]
+    # the report reads the first two; qwen4 came with babregen 0.7.0
+    assert ast.literal_eval(option["--template"]["choices"]) == [
+        "chatml",
+        "mistral",
+        "qwen4",
+    ]
     assert {"--allow", "--host", "--canary", "--out", "--attempts"} <= set(option)
     assert option["--score-timeout"]["default"].id == "DEFAULT_TIMEOUT"
     assert re.search(

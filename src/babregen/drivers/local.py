@@ -56,7 +56,8 @@ The model is served by LM Studio on localhost; requests go to its OpenAI-compati
 ``/v1/completions`` endpoint with the standard library's ``http.client``, which asks no
 proxy and follows no redirect, and the whole answer of a session must arrive within
 ``--session-timeout`` seconds of wall clock. The driver renders the prompt itself
-(``--template chatml`` for Qwen, ``--template mistral`` for Devstral, which needs
+(``--template chatml`` for Qwen3.x, ``--template qwen4`` for Qwen4, which needs
+``--reasoning off``, ``--template mistral`` for Devstral, which needs
 ``--reasoning none``), so for a reasoning model it can prefill an empty
 ``<think></think>`` block, which is what the model's chat template does for
 ``enable_thinking=false`` (``--reasoning off``, the default). ``--reasoning on`` opens
@@ -363,9 +364,63 @@ def mistral(system: str, user: str, reasoning: str) -> str:
     return f"<s>[SYSTEM_PROMPT]{system}[/SYSTEM_PROMPT][INST]{user}[/INST]"
 
 
+def qwen4(system: str, user: str, reasoning: str) -> str:
+    """The prompt as the Qwen4 chat template renders it without reasoning.
+
+    The template of the model file (``tokenizer.chat_template``) writes a system block
+    of its own first, ``Reasoning effort is set to off.``, then the system message and
+    the user message, and it ends with the assistant tag and an empty think block,
+    ``<think></think>``, without a line end. That is its rendering for
+    ``enable_thinking=false``, and the only one this function has.
+
+    In the vocabulary of Qwen4 ``</think>`` is a control token. A server that leaves
+    control tokens out of the text of a reply, as LM Studio does for
+    ``/v1/completions``, returns the reasoning and the answer without the tag between
+    them, so `answer` could not find where the answer starts. ``"on"`` is therefore
+    refused. ``"none"`` is refused because the template has no rendering without the
+    block.
+
+    Args:
+        system: The system message.
+        user: The user message.
+        reasoning: Must be ``"off"``.
+
+    Returns:
+        str: The rendered prompt.
+
+    Raises:
+        ConfigurationError: If `reasoning` is not ``"off"``.
+
+    Examples:
+        ```{python}
+        from babregen.drivers.local import qwen4
+
+        print(qwen4("S", "U", "off"))
+        ```
+    """
+    if reasoning == "on":
+        raise ConfigurationError(
+            "--template qwen4 has no reasoning mode in this driver: </think> is a "
+            "control token of Qwen4, a server leaves it out of the reply text, and "
+            "the answer cannot be found after the reasoning; use --reasoning off"
+        )
+    if reasoning != "off":
+        raise ConfigurationError(
+            "--template qwen4 always writes the empty think block of the model's "
+            "chat template; use --reasoning off"
+        )
+    return (
+        "<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n"
+        f"<|im_start|>system\n{system}<|im_end|>\n"
+        f"<|im_start|>user\n{user}<|im_end|>\n"
+        "<|im_start|>assistant\n<think></think>"
+    )
+
+
 TEMPLATES: dict[str, tuple[Callable[[str, str, str], str], list[str]]] = {
     "chatml": (chatml, ["<|im_end|>", "<|endoftext|>"]),
     "mistral": (mistral, ["</s>"]),
+    "qwen4": (qwen4, ["<|im_end|>", "<|endoftext|>"]),
 }
 
 

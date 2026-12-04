@@ -57,7 +57,8 @@ The model is served by LM Studio on localhost; requests go to its OpenAI-compati
 ``/v1/completions`` endpoint with the standard library's ``http.client``, which asks no
 proxy and follows no redirect, and the whole answer of a session must arrive within
 ``--session-timeout`` seconds of wall clock. The driver renders the prompt itself
-(``--template chatml`` for Qwen, ``--template mistral`` for Devstral, which needs
+(``--template chatml`` for Qwen3.x, ``--template qwen4`` for Qwen4, which needs
+``--reasoning off``, ``--template mistral`` for Devstral, which needs
 ``--reasoning none``), so for a reasoning model it can prefill an empty
 ``<think></think>`` block, which is what the model's chat template does for
 ``enable_thinking=false`` (``--reasoning off``, the default). ``--reasoning on`` opens

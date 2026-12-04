@@ -165,9 +165,10 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         "--template",
         # keep in sync with drivers.local.TEMPLATES (cli may not import the driver);
         # tests/test_cli.py::test_local_template_choices_are_the_templates_of_the_driver
-        choices=["chatml", "mistral"],
+        choices=["chatml", "mistral", "qwen4"],
         default="chatml",
-        help="prompt format: chatml (Qwen) or mistral (Devstral)",
+        help="prompt format: chatml (Qwen3.x), mistral (Devstral, needs --reasoning "
+        "none) or qwen4 (Qwen4, needs --reasoning off)",
     )
     local.add_argument("--max-tokens", type=int, default=8192, help="per code session")
     local.add_argument(
