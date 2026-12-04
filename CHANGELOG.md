@@ -1,4 +1,22 @@
 
+## [0.7.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.6.0...v0.7.0) (2026-12-04)
+
+
+### Documentation
+
+* **tutorials:** add the report of a study to the tutorial of the full workflow, and show in the helper scripts of the proposals that a request runs ([bc6cf0a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bc6cf0a045e3313daacabd3c8e496433631c8b1b))
+* **tutorials:** move the examples pin to babregen-v0.6.0 ([be155d9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/be155d998c3f6adb388e756c05e10535fc734d9b))
+
+
+### Features
+
+* **BREAKING:** **local:** read the module of a reply whose closing fence has another length than its opening fence - a reply that opens its code block with four backticks and ends with a line of three (or the reverse) gave no candidate up to 0.6.0 (`candidate_class = "no_module"`). The driver now reads the module when the fence of the other length is the last line of the reply that is not blank and starts in the first column, and it scores that module. The same reply can therefore end a run with another verdict and another number of attempts than under 0.6.0, so runs of different versions are compared with `babregen_version` of `run.toml` in view. The attempt records the two lengths in the new key `fence_lengths` of `run.toml` (for example `[4, 3]`), which joins the keys of `run.toml` in the stability contract with the condition `mismatch`; a reader that accepts only the keys of 0.6.0 breaks. A reply that ends with anything else stays `no_module`. ([81511ba](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/81511bafe83fee827095230433ee37baecf7e9f6))
+* **report:** add the command `babregen report DIR`, which reads a study directory below `regen/runs/` and writes one deterministic report (`DIR/REPORT.md`): the protocol and the freeze, the controls, the mutation analysis, the runs and their reproduction, the gate, the coding, the deviations from the protocol that the files show, and the limits; `--html` writes one page with the charts inside, `--figures DIR` writes every chart as SVG and PDF, and `--summary-model MODEL` adds a last section that a model of a local server writes. Three new modules hold the report, the charts and the summary; the reference lists them. ([bc6cf0a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bc6cf0a045e3313daacabd3c8e496433631c8b1b))
+* **report:** add the recommendations from fixed rules - each has a number, a priority, the finding with its counts, the evidence, what to do, how to check that it worked, and the files or the command; the tool acts on none, and the page of the commands lists the rules. ([81511ba](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/81511bafe83fee827095230433ee37baecf7e9f6))
+* **coding:** say that a started coding is unchanged when `coding start` finds its directory not empty, with the command to go on. ([bc6cf0a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bc6cf0a045e3313daacabd3c8e496433631c8b1b))
+* **local:** add the template qwen4 for Qwen4 without reasoning ([0cd4d16](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0cd4d16324d988a5e5867228f4a34a699a277dac))
+
+
 ## [0.6.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.5.0...v0.6.0) (2026-12-03)
 
 
