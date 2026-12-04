@@ -1,6 +1,6 @@
 ---
 title: "The full workflow, from zero"
-subtitle: "A complete study on mathregen with one local model, in a terminal and in the browser"
+subtitle: "A complete study on mathregen with one local model, in a terminal or in the browser"
 author: "Thomas Bartz-Beielstein"
 date: 2026-12-04
 # The page refers to its sections by number, so the headings carry them.
@@ -13,11 +13,14 @@ to a finished and committed archive of a study. Nothing is assumed about babrege
 regenerative software, mutation analysis or local language models. A terminal, git and
 Python are assumed at a basic level.
 
-The page has three parts. Part A installs what is needed (@sec-fw-tools to
-@sec-fw-first-check). Part B is the study in a terminal, one section for each stage
-(@sec-fw-scripts to @sec-fw-results). Part C is the same study with the browser
-interface (@sec-fw-ui). The page is complete in itself. Links to other pages give
-background and are never needed to go on.
+The page has four parts. Part A holds every step that both ways of the page need, from
+the installation to the commit of the runs (@sec-fw-tools to @sec-fw-two-ways). It is
+typed in a terminal. Two steps of a study need a person: the gate and the coding. The
+page shows two ways to take them: Part B in a terminal (@sec-fw-gate,
+@sec-fw-coding) and Part C in the browser interface (@sec-fw-ui to
+@sec-fw-ui-coding). Part D reads the results of either way (@sec-fw-results). A reader
+follows the parts A, B and D, or the parts A, C and D. The page is complete in itself.
+Links to other pages give background and are never needed to go on.
 
 ```{python}
 #| label: setup
@@ -44,7 +47,7 @@ def show_script(name: str) -> None:
 ```
 
 ::: {#imp-fw-terminal .callout-important}
-## Every command is typed in a terminal
+## The listings are typed in a terminal
 
 The listings of this page are commands to type. A render of the page runs none of them,
 because they need a model server, commits and a person in a browser. Keep one terminal
@@ -71,9 +74,12 @@ version of this page: `qwen/qwen3-coder-30b` as generator and `qwen3.8-27b` as p
 
 With the model of this page, the canary, ten runs of `babregen local` and the three
 helper scripts were run on 2026-12-04, the scripts on a copy of that study. Not run with
-this model are the review pages of the gate and of the coding and their `intake`. The
-buttons of the browser interface were not run for this page. Their commands are those of
-[babregen step by step](step-by-step.qmd#sec-study) and of the help of the tool. A
+this model are the review pages of the gate and of the coding and their `intake`.
+
+Part C was tested on 2026-12-04 in a scratch clone, up to the first review page of the
+gate and of the coding. No rating was given in that test. The file chooser, the commits
+of the ratings and the agent buttons were therefore not pressed. They are described
+after the source of babregen 0.7.0 and the page [The browser interface](../ui.qmd). A
 hidden cell at the end of the page compares every `babregen` subcommand and option of the
 listings with the help of the tool.
 :::
@@ -143,11 +149,11 @@ names it as the proposer (@sec-fw-models).
 | 6 | setup and canary | @sec-fw-canary | setup; local --canary | O, G | 2 min |
 | 7 | runs | @sec-fw-runs | local; acceptance rule | O, G, J | 10 min |
 | 8 | reproduction | @sec-fw-rescore | score, reproduce verdicts | O, J | 1 min |
-| 9 | gate | @sec-fw-gate | gate start to gate check | O, P, M | 30 min |
-| 10 | coding | @sec-fw-coding | coding start to coding check | O, P, M | 30 min |
+| 9 | gate | @sec-fw-gate or @sec-fw-ui-gate | gate start to gate check | O, P, M | 30 min |
+| 10 | coding | @sec-fw-coding or @sec-fw-ui-coding | coding start to coding check | O, P, M | 30 min |
 | 11 | results | @sec-fw-results | (after the figure) | M | 5 min |
 
-: The stages of the study. The times are those of a machine with Apple silicon and are meant as an order of magnitude. {#tbl-fw-stages}
+: The stages of the study. The stages 1 to 8 are Part A, the stages 9 and 10 are Part B or Part C, and stage 11 is Part D. The times are those of a machine with Apple silicon and are meant as an order of magnitude. {#tbl-fw-stages}
 
 The order of this page differs from the figure in one point. The figure draws the gate
 as a branch of the mutation analysis, before the runs. Here the gate comes after the
@@ -155,7 +161,11 @@ runs. The reason is git: `babregen local` judges against the last commit. The ga
 commits after each of its steps. If the gate came first, the runs would not have the
 commit of the freeze as their base (@sec-fw-freeze).
 
-## Part A: from zero {.unnumbered}
+## Part A: from zero to the finished runs {.unnumbered}
+
+Part A is the same for both ways of the page and is typed in a terminal. It ends with
+the commit of everything that needs no person: the controls, the mutation analysis,
+the canary, the runs and their reproduction.
 
 ## Tools {#sec-fw-tools}
 
@@ -394,8 +404,6 @@ The package has two units, `fibonacci` and `primes`. Look at what a record says 
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
 their reasons, and the names of the durable evaluations.
 
-## Part B: the study in a terminal {.unnumbered}
-
 ## The helper scripts {#sec-fw-scripts}
 
 Two steps of the workflow need agents: the gate and the coding. On this page the agents
@@ -427,9 +435,10 @@ ls regen/runs/study
 
 Read the scripts before you use them. They run with your rights.
 
-The browser interface of Part C can start the scripts of the coding by a button. It
+The browser interface of Part C starts the script of the coding by a button. It
 reads the commands from the file `regen/agents.toml`. Create this file now, with an
-editor, so that it is part of the freeze:
+editor, so that it is part of the freeze and the choice between Part B and Part C
+stays open:
 
 ```toml
 format = 1
@@ -447,8 +456,8 @@ timeout_s = 3600
 
 `{brief}` is replaced by the path of the brief of the role. The file holds the
 identifier of the proposer as text: write yours if `MODEL` has another value
-(@sec-fw-models). A reader who works in the terminal only may leave the file out, and then leaves it out of the commit of
-@sec-fw-freeze as well.
+(@sec-fw-models). A reader who is sure to take Part B may leave the file out, and
+then leaves it out of the commit of @sec-fw-freeze as well.
 
 ## The protocol and the freeze {#sec-fw-freeze}
 
@@ -521,8 +530,9 @@ an editor:
   `decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]`. This cites the
   record.
 - In `regen/ui.toml` the line `protocol = "regen-protocol-qwen4"` becomes
-  `protocol = "my-study"`. The browser interface of Part C passes this value to
-  `babregen local`.
+  `protocol = "my-study"`. The browser interface reads this value as the protocol of
+  its step `local`. The study does not use that step (@sec-fw-ui). The edit keeps the
+  file in line with the record.
 
 Then confirm the two edits, check the records and stage the files:
 
@@ -945,7 +955,11 @@ PROPOSER=$MODEL
 `lms ps` must still show the model. A reader with a second model as proposer loads it
 here and sets `PROPOSER` to its identifier.
 
-## The gate on the surviving mutants {#sec-fw-gate}
+## The two steps of the person and two ways to take them {#sec-fw-two-ways}
+
+Two steps of the study are left: the gate on the surviving mutants and the coding of the
+rejected runs. Both need you. Each can be taken in a terminal or in the browser.
+This section says what the two steps are. It is the last one that both ways share.
 
 ::: {#def-fw-gate}
 
@@ -965,7 +979,69 @@ for a verdict that the tool assigned at random. A third page asks again for the 
 survivors. Nobody knows before the end which proposals were planted. For this the
 rater must not see the files below `gate/sealed/`.
 
-The work is divided as in the lower band of the figure (@tbl-fw-gate-roles).
+::: {#def-fw-coding}
+
+## Coding, category
+
+The *coding* is the procedure in which a person puts every rejected run into one of
+five *categories* that say why it was rejected: missing knowledge, ambiguous knowledge,
+byte-level pinning, generator error or harness error. The page of the coding defines
+them.
+
+:::
+
+Only a rejected run is coded, so the coding has two cases (@tbl-fw-coding-cases). Both
+are results, and the page goes on in both.
+
+| | a run was rejected | no run was rejected |
+|:--|:--|:--|
+| what the study has | a coding of the rejected runs | no coding. `babregen report` says "not done" for it, which is then the correct state |
+| what you do | code the rejected runs | practise the step on a control |
+| the directory `$C` | `regen/runs/study/coding` | `regen/runs/study/practice/coding` |
+| part of the results | yes | no. It is a demonstration and is reported apart |
+
+: The two cases of the coding. {#tbl-fw-coding-cases}
+
+With the generator of this page the second case is the likely one: in the test of
+2026-12-04 no run was rejected (@sec-fw-tested). The step is then practised on the
+control `fibonacci_binet`, a candidate that is wrong by construction. The practice gets
+a directory of its own, because `babregen report` reads the coding of a study from the
+folder `coding/` and from nowhere else. A control in that folder would stand among the
+results of the study.
+
+Here the page divides (@tbl-fw-two-ways). Part B takes the two steps in the terminal
+that was used so far. Part C takes them in the browser interface `babregen ui`, with a
+terminal beside it for three listings. Read one of the two parts and go on with Part D.
+
+| | Part B: a terminal | Part C: the browser |
+|:--|:--|:--|
+| sections | @sec-fw-gate, @sec-fw-coding | @sec-fw-ui, @sec-fw-ui-gate, @sec-fw-ui-coding |
+| the operator script of the gate, the start of the coding | a listing | the same listing, in a terminal beside the browser |
+| a review page | built by `gate page` or `coding page` and opened as a file | built by a button and served by the interface |
+| the answers of a page | `intake` with the path of the download | a file chooser on the page of the directory |
+| a commit | `git add` and `git commit` | a button with a fixed list of files and a fixed message |
+| the agents of the coding | the script `propose_coding.py`, typed | two buttons that start the same script |
+| the files that are written | `regen/runs/study/gate`, and `regen/runs/study/coding` or `regen/runs/study/practice/coding` | the same |
+| tested for this page (@sec-fw-tested) | as a whole, with the models of an earlier version of the page | up to the first review page of each step |
+
+: The two ways to take the gate and the coding. {#tbl-fw-two-ways}
+
+Both ways call the same functions of babregen and write the same files to the same
+places, so Part D reads the results of either. Finish a step in the way in which it was
+begun. The browser keeps the answers of a review page for the address of that page. A
+page that was opened as a file has another address than the same page in the
+interface. The gate and the coding are two steps, so one may be taken in the terminal
+and the other in the browser.
+
+## Part B: the gate and the coding in a terminal {.unnumbered}
+
+Part B goes on in the terminal of Part A. A reader who takes the two steps in the
+browser skips it and goes on with Part C.
+
+## The gate on the surviving mutants {#sec-fw-gate}
+
+@sec-fw-two-ways says what the gate is. The work is divided as in the lower band of the
+figure (@tbl-fw-gate-roles).
 
 | box of the figure | command | who |
 |:--|:--|:--|
@@ -1147,17 +1223,6 @@ is bound to the version that started it.
 
 ## The coding of the rejected runs {#sec-fw-coding}
 
-::: {#def-fw-coding}
-
-## Coding, category
-
-The *coding* is the procedure in which a person puts every rejected run into one of
-five *categories* that say why it was rejected: missing knowledge, ambiguous knowledge,
-byte-level pinning, generator error or harness error. The page of the coding defines
-them.
-
-:::
-
 This is the middle band of the figure. The decision "a rejected run?" comes first:
 
 ```bash
@@ -1166,23 +1231,7 @@ grep -l "^accepted = false" $A/*-try*/run.toml
 ```
 
 The command lists the `run.toml` of every rejected run and prints nothing if there is
-none. Both cases are results, and the page goes on in both (@tbl-fw-coding-cases).
-
-| | a run was rejected | no run was rejected |
-|:--|:--|:--|
-| what the study has | a coding of the rejected runs | no coding. `babregen report` says "not done" for it, which is then the correct state |
-| what you do | code the rejected runs | practise the step on a control |
-| the directory `$C` | `regen/runs/study/coding` | `regen/runs/study/practice/coding` |
-| part of the results | yes | no. It is a demonstration and is reported apart |
-
-: The two cases of the coding. {#tbl-fw-coding-cases}
-
-With the generator of this page the second case is the likely one: in the test of
-2026-12-04 no run was rejected (@sec-fw-tested). The step is then practised on the
-control `fibonacci_binet`, a candidate that is wrong by construction. The practice gets
-a directory of its own, because `babregen report` reads the coding of a study from the
-folder `coding/` and from nowhere else. A control in that folder would stand among the
-results of the study.
+none. @tbl-fw-coding-cases says what follows in each case.
 
 `coding start` takes the directories of the runs, in the order in which the page shall
 show them. It refuses an accepted run, an aborted run and a canary, and without a run
@@ -1299,6 +1348,238 @@ cd ~/regen-study/babregen-examples/mathregen
 git add $C
 git commit -m "coding: final answers"
 ```
+
+## Part C: the gate and the coding in the browser {.unnumbered}
+
+## The browser interface {#sec-fw-ui}
+
+`babregen ui` puts the commands behind pages in a browser. It is the tool of the rater:
+it shows the state of every gate and coding directory, builds a review page on a
+button, takes the downloaded answers in, and commits the files of a step on another
+button. It serves on `127.0.0.1` only. Nothing leaves the machine.
+
+Part C starts where Part A ends: the machine part is committed, the model is loaded, and
+the terminal has the variables `MODEL`, `PROPOSER` and `A`. Keep this terminal for the
+three listings of Part C that are not buttons. Open a second terminal for the
+interface, because the server occupies its terminal until Ctrl-C stops it:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen ui --check
+uv run babregen ui --approve
+uv run babregen ui
+```
+
+`--check` prints the address `http://127.0.0.1:8765/` and serves nothing. `--approve`
+shows each command of `regen/agents.toml` (@sec-fw-scripts) in full and asks once. A
+button of the interface runs only a command that was approved this way. A changed
+command needs a new approval. The last command opens the start page in the browser.
+If it stops with the message that the port is taken, another server uses the port:
+stop that server first.
+The file `regen/ui.toml` of the examples names the package `mathregen` already, so the
+top bar says "pilots: 1 chosen". Go on to the page "Overview" of the top bar.
+
+The overview has two parts. The study uses the lower one. The upper part has one
+row for each unit, with a line that starts with "next:". These rows are made for a
+project that is worked with the interface from its first step. They read every run
+record below `regen/runs/` and take mutation reports from `regen/runs/mutate/` only. In
+this clone they mix the study with the archived runs of the examples and with the
+controls. In the test of this page the row of `primes` proposed the mutation analysis,
+although the report of the study existed. The row of `fibonacci` proposed to code a
+rejected run, which was a control. Do not follow these lines. The lower part, "Review
+directories", lists every gate and coding directory below `regen/runs/` with its stage
+and its next step, also one that was started in a terminal. Each directory links to a
+page of its own. Part C works on these two pages, the page of the gate and the page of
+the coding.
+
+The interface has steps for the machine part too. The study does not use them
+(@tbl-fw-ui-unused). The archive of a study has a fixed layout below
+`regen/runs/study/`, which `babregen report` reads (@sec-fw-report). The protocol
+fixes a prompt template that the step `local` does not pass. This is why Part A types
+the machine part in a terminal for both ways.
+
+| step of the interface | why the study does not use it |
+|:--|:--|
+| `score` | it writes the run directory `regen/runs/<date>-<unit>-score-<candidate>/` and not below `regen/runs/study/controls/`. Its form lists tracked Python files only, so the positive and the negative control of a unit cannot be chosen |
+| `mutate` | it writes its report to `regen/runs/mutate/` and not to `regen/runs/study/mutation/` |
+| `local` | it passes the model, the hash, the context length, the protocol, the seed and the attempts. Every other option has the default of the driver. The default template is `chatml`, the prompt format of Qwen3.x. Clause (6) asks for `qwen4`. A run that is started in the browser is therefore no run of the protocol of this page |
+| `gate start` | it lists the mutation reports of `regen/runs/mutate/` only and writes the gate to `regen/runs/gate/<date>-<unit>/` |
+| `coding start` | it writes the coding to `regen/runs/coding/<date>/`. Its list of rejected runs holds the rejected controls and a rejected run of the archive of the examples as well |
+
+: The steps of the interface that the study of this page does not use, for babregen 0.7.0. {#tbl-fw-ui-unused}
+
+The steps that only read can be opened at any time. The step `check` of the overview,
+for example, shows the findings of `babregen check` as a table.
+
+@tbl-fw-ui maps every command of Part B to its place in Part C.
+
+| step | terminal (Part B) | browser (Part C) |
+|:--|:--|:--|
+| start of the gate, proposals, assign, seal | `operate_gate.sh` | the same listing, in the terminal |
+| commit of the seal | `git add`, `git commit` | the button "Commit" on the page of the gate |
+| a rating page | `gate page`, `open` | the button "Build the ... page" and the link to the page |
+| the ratings of a page | `gate intake`, `git commit` | the file chooser with the button "Take the answers in", then "Commit" |
+| check of the gate | `gate check` | the link "Run the check" on the page of the gate |
+| start of the coding | `coding start` | the same listing, in the terminal |
+| the own answers | `coding page`, `coding intake`, `git commit` | build, answer, choose the file, commit, on the page of the coding |
+| proposals and their checks | `propose_coding.py`, twice | the buttons "Run the proposing agent" and "Run the checking agent" |
+| the final answers | `coding page`, `coding intake`, `git commit` | build, answer, choose the file, commit |
+| check of the coding | `coding check` | the link "Run the check" on the page of the coding |
+| reports | `gate report`, `coding report`, `report` | the listings of Part D, in the terminal |
+
+: The commands of Part B and their place in Part C. {#tbl-fw-ui}
+
+## The gate in the browser {#sec-fw-ui-gate}
+
+The interface is used by the rater. Whoever draws and seals the proposals does not
+rate. The interface therefore has no button for the two proposals, for `gate assign` or for
+`gate seal`. The script `operate_gate.sh` takes these steps as the operator, in the
+terminal of Part A. It gets the gate directory, the proposer and the mutation reports
+that have survivors:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+G=$A/gate
+bash $A/operate_gate.sh $G $PROPOSER $A/mutation/primes.toml
+```
+
+The script needs several minutes, most of it for two requests to the model. It starts
+the gate, lets the proposer write a verdict with a reason for every survivor, draws a
+second verdict for each, lets the proposer argue for it in a new request, and seals all
+of this by salted hashes. Its last two lines are
+
+```text
+sealed: 3 survivors, 1 drawn
+next: commit regen/runs/study/gate/seal.toml (and push it if the branch has an upstream), then run `babregen gate page`
+```
+
+The script prints no verdict and no reason, so you can start it and still rate blind.
+It cannot keep you from opening the files. Until the last rating is taken in, do not
+open anything below `regen/runs/study/gate/sealed/` and do not ask the proposer about
+the survivors. If a request fails three times, the script stops with a message and
+writes no file. Start it again then: a step whose file exists is not repeated.
+
+Everything else of the gate is done in the browser:
+
+1. Load the overview again and open `regen/runs/study/gate` in the table "Review
+   directories". The page of the gate shows the stage `sealed` and the line "Next:
+   commit seal.toml". It lists the five files of the commit with their hashes
+   (`seal.toml`, `gate.toml`, the two briefs and `.gitignore`), the branch and the
+   message `gate(primes): seal`. Press "Commit". The branch `study` has no upstream, so
+   there is no push step. The blind page then records `pushed = false`.
+2. The page of the gate now says "Next: build the next page". Press "Build the blind
+   page" and follow the link "Open the blind page". The review page opens in a tab of
+   its own.
+3. Now you are the rater. Read each survivor with its diff, choose a verdict, save it,
+   enter your name, and press the download button of the page. The browser saves the
+   file `gate-blind-<hash8>.toml` in `~/Downloads`, where `<hash8>` is eight digits of
+   the hash of the page. Nothing is sent to the server while you answer.
+4. Go back to the tab with the page of the gate. Choose the downloaded file in the
+   field "The downloaded answers file, unchanged" and press "Take the answers in". The
+   interface passes the bytes of this file to `gate intake`, which checks them as it
+   does on the command line.
+5. The page of the gate then offers the commit of the rating with its page. Press
+   "Commit". Only after this commit can the next page be built.
+6. Repeat the steps 2 to 5 for the second page, which shows a proposal beside every
+   survivor, and for the third page, which holds the drawn survivors only. The commit
+   after the last intake also holds `verdicts.toml`, the files below `sealed/` and the
+   removal of `.gitignore`. The sealed files can be opened from then on.
+7. Follow the link "Run the check" of the page of the gate and press "Run". The summary
+   of the result must end with `0 problems`.
+
+The verdict of a survivor is the second rating if it was not drawn and the third if it
+was. A proposal is never a verdict. With one survivor nothing is drawn, there is no
+third page, and the second intake is the last. Do not upgrade babregen while a gate or
+a coding is open: a review directory is bound to the version that started it.
+
+## The coding in the browser {#sec-fw-ui-coding}
+
+The coding is started in the terminal of Part A, so that it lies where
+`babregen report` reads it. `coding start` takes the directories of the runs and
+refuses an accepted run, an aborted run and a canary. The listing therefore decides
+first between the two cases of @tbl-fw-coding-cases. It sets `C`, says which case
+holds, and starts the coding:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+REJECTED=($(grep -l "^accepted = false" $A/*-try*/run.toml | xargs -n 1 dirname))
+if [ ${#REJECTED[@]} -eq 0 ]; then
+    C=$A/practice/coding
+    echo "No run was rejected. A practice coding of the control fibonacci_binet starts."
+    uv run babregen coding start $C $A/controls/fibonacci_binet
+else
+    C=$A/coding
+    printf 'rejected run: %s\n' "${REJECTED[@]}"
+    uv run babregen coding start $C "${REJECTED[@]}"
+fi
+echo "C=$C"
+```
+
+The listing must print three lines that start with `wrote` and the value of `C`.
+`coding start` wrote `coding.toml` with the runs and two briefs, `BRIEF.md` for an
+agent that proposes a category and `BRIEF-CHECK.md` for one that checks the proposal.
+The rest is done in the browser. Your own answer comes first, before any proposal
+exists:
+
+1. Load the overview again and open the directory of the coding in the table "Review
+   directories". Its page shows the stage `started`. Press "Build the own page" and
+   follow the link "Open the own page".
+2. The review page shows the facts of each run and no proposal. Choose a category for
+   each run, say how sure you are and whether the gap report of the model names the
+   cause, and press the download button. The browser saves `coding-own-<hash8>.toml`.
+3. Go back to the page of the coding, choose the downloaded file and press "Take the
+   answers in". Then press "Commit". The commit has the message `coding: own answers`
+   and holds `answers-own.toml`, `coding.toml`, the two briefs and `coding-own.html`.
+4. After this commit the page of the coding offers the button "Run the proposing
+   agent". It starts `propose_coding.py` with `BRIEF.md`, as `regen/agents.toml` says.
+   The script writes `proposals/<run>.toml` for every run: a category, the distinct
+   causes of the rejection, and for each cause quotations from the files of the run.
+   While and after the agent runs, the page shows its state and its exit and nothing
+   of its output, because the output can hold the proposal.
+5. When a proposal is present, the page offers the button "Run the checking agent",
+   which starts the same script with `BRIEF-CHECK.md`. It writes
+   `proposals/<run>.check.toml`, in which the model first decides on its own and then
+   says whether it agrees with the proposal. In the test of the script each of the two
+   calls took about a minute for two runs.
+6. The line of facts at the top of the page of the coding says whether a proposal is
+   present and whether the proposals pass the check. When they pass, press "Build the
+   final page" and open it. The review page shows your own answer beside the
+   proposal and its check and asks for the final answer. Download the file
+   `coding-final-<hash8>.toml`, take it in on the page of the coding, and press
+   "Commit". The commit has the message `coding: final answers` and holds
+   `answers-final.toml`, `coding-final.html` and the proposals.
+7. Follow the link "Run the check" of the page of the coding and press "Run". The
+   summary of the result must say `0 problems`.
+
+If the page of the coding shows a sentence in the place of an agent button, the
+sentence names the reason. The usual one is that the command is not approved: stop the
+interface with Ctrl-C, run `uv run babregen ui --approve` in the same terminal, and
+start the interface again. A reader who left `regen/agents.toml` out of the freeze types the two
+calls of the script in the terminal of Part A and loads the page of the coding again:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run python $A/propose_coding.py $C/BRIEF.md --model $PROPOSER
+uv run python $A/propose_coding.py $C/BRIEF-CHECK.md --model $PROPOSER
+```
+
+A language model of this size does not copy text reliably, so the script divides the
+work: the model names a quotation by file and line numbers, and the script copies the
+text of these lines. After each reply the script runs `babregen coding check`, which
+compares every quotation with the file and the line that the proposal names. The
+script sends the messages of the check back to the model, at most four times for a
+run. If no reply passes, the
+script removes its file. Such a run is coded without a proposal, which the tool allows.
+Count these runs for your report.
+
+The message of a commit button is fixed, so a practice coding has the message
+`coding: own answers` too. Its directory `practice/coding` says in every commit what it
+is. Stop the interface with Ctrl-C when the coding is committed.
+
+## Part D: the results {.unnumbered}
+
+Part D follows Part B or Part C and is typed in the terminal of Part A. It needs the
+variables `A`, `G`, `C` and `PROPOSER`, which the listings of both parts set.
 
 ## Results and the last check {#sec-fw-results}
 
@@ -1466,104 +1747,6 @@ The clone has the remote `origin` of the author of the example, to which you can
 push. To keep the study on a server, add a remote of your own and push the branch and
 the tag there (`git remote add mine <url>`, `git push -u mine study my-study-v1`).
 
-## Part C: the same study in the browser {.unnumbered}
-
-## The browser interface {#sec-fw-ui}
-
-`babregen ui` puts the commands behind pages in a browser. It is the tool of the rater:
-it shows the next step of every unit, runs a step on a button, and commits the files of
-a step on another button. It serves on `127.0.0.1` only. Nothing leaves the machine.
-
-Part C starts from the state after the freeze (@sec-fw-freeze): the clone, the loaded
-model, the three scripts, `regen/agents.toml`, the record `my-study` and the tag. Approve the
-agent commands once, in a terminal, and start the interface:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run babregen ui --check
-uv run babregen ui --approve
-uv run babregen ui
-```
-
-`--check` prints the address `http://127.0.0.1:8765/` and serves nothing. `--approve`
-shows each command of `regen/agents.toml` in full and asks once. A button of the
-interface runs only a command that was approved this way. A changed command needs a
-new approval. The last command opens the start page in the browser. Ctrl-C stops the
-server. Open a second terminal in the same directory for the steps that stay there.
-
-On the start page the package `mathregen` is ticked already, from `regen/ui.toml`. The
-settings page of the interface takes the values of the generator for this machine: the
-identifier of the model (the value of `$MODEL`), its hash (the value of `$SHA`) and the
-context length 32768. Until they are set, the step `local` says what is missing.
-
-@tbl-fw-ui maps every command of Part B to its place in the interface.
-
-| stage | terminal (Part B) | interface | note |
-|:--|:--|:--|:--|
-| check | `babregen check --strict` | the step `check` of the overview | the result is a table |
-| drafts | `babregen new-unit --dry-run` | the step `new-unit` | it shows the text first and writes only on a second press |
-| controls | `babregen score` | the step `score` | for the three files in `candidates/` only: the form lists tracked Python files |
-| mutation analysis | `babregen mutate` | the step `mutate`, with a field for the time limit | the report goes to `regen/runs/mutate/` |
-| canary | `babregen local --canary` | the step `local`, with the box for the canary | with the template `chatml`: see the third difference below |
-| runs | `babregen local --seed N` | the step `local`, with fields for the seed and the attempts | one run for each press, with the template `chatml` |
-| reproduction | `babregen rescore` | (terminal) | |
-| gate start | `babregen gate start` | the step `gate start`, with the reports to tick | |
-| proposals, assign, seal | `operate_gate.sh` | (terminal) | the interface has no button for these steps |
-| seal commit | `git commit` | the commit button of the gate page | |
-| rating pages | `gate page`, `gate intake`, `git commit` | build, rate, choose the downloaded file, commit, on the page of the gate | |
-| gate check | `babregen gate check` | a button of the gate page | |
-| coding start | `babregen coding start` | the step `coding start`, with the rejected runs to tick | without a rejected run the practice coding is started in the terminal (@sec-fw-coding) |
-| own answer | `coding page`, `coding intake` | build, answer, choose the file, commit | |
-| proposals and checks | `propose_coding.py` | two agent buttons on the page of the coding | from `regen/agents.toml` |
-| final answer | `coding page`, `coding intake` | build, answer, choose the file, commit | |
-| reports | `gate report`, `coding report` | (terminal) | |
-
-: The commands of Part B and their place in the browser interface. {#tbl-fw-ui}
-
-Three differences from Part B follow from the table.
-
-First, the gate keeps its terminal step. The interface is used by the rater. Whoever
-draws and seals the proposals does not rate. After `gate start` in the browser,
-the page of the gate says that it waits for an operator. Run the script in the second
-terminal with the directory that the page names. The script finds `gate.toml` and does
-not start the gate again:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-bash regen/runs/study/operate_gate.sh <gate directory of the page> qwen4-35b-a3b
-```
-
-The page shows the new state when it is loaded again, and offers the commit of
-`seal.toml`. For a branch without an upstream there is no push step.
-
-Second, the interface chooses the names. A mutation report is
-`regen/runs/mutate/<date>-<unit>-<commit>.toml`, a run directory is
-`regen/runs/<date>-<unit>-<model>-seed<seed>/`, and a repeated run of the same day gets
-the suffix `-r2`. `babregen rescore regen/runs` then takes these run directories.
-
-Third, the step `local` passes the model, the hash, the context length, the protocol,
-the seed and the attempts, and nothing else. Every other option then has the default of
-the driver. For the sampling and for the reasoning mode the defaults are the values of
-clause (6): temperature 0.7, top-p 0.8, top-k 20 and `--reasoning off`. The template is
-not: the default is `chatml`, the prompt format of Qwen3.x, and clause (6) asks for
-`qwen4`. A run that is started in the browser is therefore no run of the protocol of
-this page. Make the canary and the runs in the terminal, as in Part B, and use the
-interface for the gate and the coding.
-
-The interface finds a coding in every folder below `regen/runs/`. A practice coding that
-was started in the terminal therefore has its page in the interface too.
-
-The interface also commits more often: each result page offers a commit of its files.
-A run that is made after such a commit has that commit as its base and not the commit
-of the tag. This is allowed by clause (1), which only forbids commits outside
-`regen/runs/`. The base of every run is in its `run.toml`.
-
-While an agent of the coding runs, its page shows the state and the exit and nothing of
-the output, because the output can hold the proposal. A review page is answered and
-finished at the same address: answers that were begun in a page opened as a file are
-not visible in the page that the interface serves. The page
-[The browser interface](../ui.qmd) describes every page with screenshots.
-
 ## Reference {.unnumbered}
 
 ## Shell variables {#sec-fw-variables}
@@ -1593,8 +1776,8 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | `A` | the archive of the study, `regen/runs/study` | @sec-fw-freeze |
 | `GEN` | the options of the generator | @sec-fw-canary |
 | `PROPOSER` | the identifier of the proposer, here the same model | @sec-fw-commit |
-| `G` | the directory of the gate | @sec-fw-gate |
-| `C` | the directory of the coding, `$A/practice/coding` after a practice coding | @sec-fw-coding |
+| `G` | the directory of the gate | @sec-fw-gate or @sec-fw-ui-gate |
+| `C` | the directory of the coding, `$A/practice/coding` after a practice coding | @sec-fw-coding or @sec-fw-ui-coding |
 
 : The shell variables of the listings. The file `setup/model-sha256.txt` exists from @sec-fw-canary on. Before that, compute `SHA` again as in @sec-fw-hash. {#tbl-fw-variables}
 
@@ -1621,16 +1804,20 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
 | `intake` says that a stage is "out of order" | the file belongs to another stage than the one that is next, for example an old download or a skipped listing | `uv run babregen gate check $G` prints the stage that is reached; continue with the listing of the next stage |
 | `intake` cannot find the file | the browser saved the download elsewhere, or under another name | `ls -lt ~/Downloads/*.toml`, and name the file in full |
+| the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/` and not the layout of the study | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
+| the page of the coding shows a sentence in the place of an agent button | the command of `regen/agents.toml` is not approved, or it changed since the approval | stop the interface, run `uv run babregen ui --approve` in the same terminal, start it again |
+| a review page of the interface does not show answers that were begun | the page was begun as a file, or the interface now uses another port | finish the page at the address at which it was begun (@sec-fw-two-ways) |
 | a command of the gate or the coding refuses a directory "of another version" | babregen was upgraded while the review was open | finish the review with the version that started it |
 
 : Common problems. {#tbl-fw-trouble}
 
-In every other case the log of the command is the place to look: each listing of Part B
-writes one beside its output directory, for example `regen/runs/study/canary.log`.
+In every other case the log of the command is the place to look: each listing of the
+machine part in Part A writes one beside its output directory, for example
+`regen/runs/study/canary.log`.
 `uv run babregen explain <ID>` explains the identifier of a finding of `babregen check`,
 for example `COMPACT06`.
 
-## What was tested with the model and the helper scripts {#sec-fw-tested}
+## What was tested with the model, the helper scripts and the interface {#sec-fw-tested}
 
 The tests with the model of this page were made on 2026-12-04, with the file and the
 options of this page: LM Studio with its llama.cpp engine 2.86.0, a context length of
@@ -1665,6 +1852,23 @@ material. It says nothing about the quality of the proposals.
 `qwen3.8-27b` of the earlier version of this page: both proposals were accepted by
 `gate assign` and `gate seal`, and the proposal and the check for the control passed
 `coding check` in the first round.
+
+The interface of Part C was tested on 2026-12-04 with babregen 0.7.0, in a scratch
+clone at the tag `babregen-v0.7.0` with a protocol record of its own, the seven
+controls and the mutation analysis below `regen/runs/study/`. No canary and no run
+were made there. `operate_gate.sh` ran as a whole with the proposer `qwen3.8-27b`:
+both proposals were accepted at the first request. The gate was sealed with three
+survivors, one of them drawn. The interface listed this gate among its review
+directories with the stage `sealed`, committed the five files of the seal with the
+message `gate(primes): seal`, built the blind page and offered the file chooser. Its
+check of the gate reported 0 problems. A practice coding of the control
+`fibonacci_binet` was started in the terminal. The interface listed it with the stage
+`started` and built the own page. The buttons were pressed by the requests of a
+script and not in a browser window. No rating and no answer was given, so the test
+ends there: the intake through the file chooser, the commits of the ratings, the two
+agent buttons and the final page of the coding were not run. The observations of
+@sec-fw-ui on the rows of the units and of @tbl-fw-ui-unused on the lists of
+`gate start` and `coding start` are from this test.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for
