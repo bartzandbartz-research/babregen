@@ -1,4 +1,21 @@
 
+## [0.8.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.7.0...v0.8.0) (2026-12-05)
+
+
+### Documentation
+
+* refresh freeze cache after the release render ([6ad52b4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6ad52b493a0cc746c845c558cce162081daae0e1))
+* **tutorials:** use Qwen4-35B-A3B as generator, proposer and summary model ([b87825b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b87825b6a81a1bdd8e76fd195490b75cce6fb606))
+* refresh freeze cache after the release render ([5195354](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/51953545c922d62e9369e23bcc75e2c70398ca44))
+* **tutorials:** put the shared steps of the full workflow into Part A ([f62c993](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f62c99302562b0bd9f9f1fc9752f8b0a0388cc10))
+
+
+### Features
+
+* **ui:** a study directory and the template of the model for the browser interface ([55c8368](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/55c836857f4670548d50f9cd274248344a22777b))
+* **ui:** a form for the study, its stages and one commit of the machine part ([07bedea](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/07bedeaaa63ce5ad5dd574f020b57f9cde5ed496))
+
+
 ## [0.7.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.6.0...v0.7.0) (2026-12-04)
 
 
