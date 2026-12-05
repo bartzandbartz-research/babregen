@@ -8,6 +8,7 @@ The step pages: forms, jobs, previews and writes of the four writers, refusals.
 
 from __future__ import annotations
 
+import html
 import re
 
 import pytest
@@ -245,16 +246,17 @@ def test_new_decision_previews_then_writes(client, git_repo):
         ).status
         == 303
     )
-    assert (
-        client.post("/step/new-decision", {**fields, "status": "bogus"}).status == 400
-    )
-    assert (
-        client.post("/step/new-decision", {**fields, "title": "a" * 30000}).status
-        == 400
-    )
-    assert (
-        client.post("/step/new-decision", {**fields, "title": "bell\x07"}).status == 400
-    )
+    # each refusal names its field: a post without ``phase`` would be refused as
+    # "Unknown phase." before any value is read
+    for odd_fields, reason in (
+        ({"status": "bogus"}, "Status: choose from the list"),
+        ({"title": "a" * 30000}, "Title: the text is too long"),
+        ({"title": "bell\x07"}, "Title: the text is too long"),
+    ):
+        reply = client.post(
+            "/step/new-decision", {**fields, **odd_fields, "phase": "preview"}
+        )
+        assert reply.status == 400 and reason in html.unescape(reply.body)
 
 
 def test_a_writer_does_not_touch_the_source_or_other_records(client, git_repo):

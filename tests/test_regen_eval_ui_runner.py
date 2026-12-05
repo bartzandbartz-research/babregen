@@ -10,13 +10,16 @@ commands themselves are run by the tests of the step pages.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
 import tomllib
+from pathlib import Path
 
 import pytest
 from ui_client import Client, running
@@ -183,10 +186,15 @@ def test_cancel_also_ends_a_child_that_the_job_started_in_its_own_session(
             break
         time.sleep(0.02)
     child = int(re.search(r"\d+", store.runner.tail(job.id)).group())
-    assert alive(child) and os.getpgid(child) != os.getpgid(job.pid)
-    assert store.runner.cancel(job.id)
-    assert wait(store, job).exit_class == "cancelled"
-    assert gone(job.pid) and gone(child)
+    try:
+        assert alive(child) and os.getpgid(child) != os.getpgid(job.pid)
+        assert store.runner.cancel(job.id)
+        assert wait(store, job).exit_class == "cancelled"
+        assert gone(job.pid) and gone(child)
+    finally:
+        # a failure above must not leave the loop behind: nothing else stops it
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(child, signal.SIGKILL)
 
 
 def test_a_process_that_ignores_the_terminate_signal_is_killed_after_the_grace(
@@ -471,11 +479,13 @@ def test_a_job_that_cannot_be_recorded_after_it_started_is_stopped(
     from babregen.ui import jobs
 
     real = jobs._write
-    calls = []
+    calls: dict[Path, int] = {}
 
     def failing(path, text):
-        calls.append(path.name)
-        if path.name == "job.toml" and len(calls) == 2:
+        # the second record of one job is the one after its start; a count over all
+        # files would let the writer of another file move the failure elsewhere
+        calls[path] = calls.get(path, 0) + 1
+        if path.name == "job.toml" and calls[path] == 2:
             raise OSError("read-only")
         return real(path, text)
 

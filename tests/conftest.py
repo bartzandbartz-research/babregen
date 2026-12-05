@@ -115,6 +115,10 @@ def git_repo(repo):
         'depends_on = []\nunit_tests = ["tests/test_calc.py"]',
     )
     git(repo, "init", "-q")
+    # an identity of the repository: a page with a commit block must not depend on the
+    # global configuration of whoever runs the tests
+    git(repo, "config", "user.name", "t")
+    git(repo, "config", "user.email", "t@example.org")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "init")
     return repo

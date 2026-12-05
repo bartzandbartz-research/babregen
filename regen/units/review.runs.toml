@@ -107,3 +107,8 @@ kind = "code"
 note = """
 failing_evaluations reads the list of failing evaluations of an attempt for the report of a
 study"""
+
+[[consumers]]
+ref = "tests/study_walk.py"
+kind = "test"
+note = "the walk of a whole study on both paths"

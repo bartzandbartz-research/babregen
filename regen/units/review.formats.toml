@@ -195,3 +195,8 @@ note = ""
 ref = "tests/ui_review_helpers.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/study_walk.py"
+kind = "test"
+note = "the walk of a whole study on both paths"

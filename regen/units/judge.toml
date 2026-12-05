@@ -433,3 +433,8 @@ note = "hashes the proposal and the own answers files, as the commands do"
 ref = "tests/test_regen_eval_ui_review.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "tests/study_walk.py"
+kind = "test"
+note = "the walk of a whole study on both paths"

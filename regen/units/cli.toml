@@ -284,3 +284,8 @@ note = "the values of --template and --reasoning"
 ref = "docs/tutorials/full-workflow-browser.qmd"
 kind = "doc"
 note = "a hidden cell reads the defaults of `local` from `build_parser`, which the text states"
+
+[[consumers]]
+ref = "tests/study_walk.py"
+kind = "test"
+note = "the commands of the terminal walk, through cli.main"

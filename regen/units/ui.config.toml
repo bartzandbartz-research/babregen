@@ -180,3 +180,8 @@ evaluations = [
     "test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set",
 ]
 decisions = ["browser-interface"]
+
+[[consumers]]
+ref = "tests/study_walk.py"
+kind = "test"
+note = "the walk of a whole study on both paths"
