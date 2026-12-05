@@ -1660,9 +1660,12 @@ uv run quarto render docs/tutorials/step-by-step.qmd
 
 A release does not need new runs as long as the generator stays. The runs of 2026-12-02
 were made with babregen 0.5.0, and for 0.6.0 only the lock files moved. For 0.7.0 the
-generator changed, so a new record and new runs were added. An archived run is never
-changed and never removed: the runs of 2026-12-02 stand beside the new ones, under the
-record that they name, and that record is marked as superseded.
+generator changed, so a new record and new runs were added. For 0.8.0 the generator
+stayed: only `pyproject.toml` and the lock file of `mathregen` moved, and the new commit
+got the tag `babregen-v0.8.0`. The runs of the active record are those of 0.7.0, as
+their records say. An archived run is never changed and never removed: the runs of
+2026-12-02 stand beside the new ones, under the record that they name, and that record
+is marked as superseded.
 
 A hidden cell after @exm-local-run compares the text of this section with the archive.
 If the new runs ended in another way than the text says, for example with a rejected
@@ -1924,7 +1927,7 @@ protocol, and every run names its commit as the base.
 ```bash
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.7.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.8.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
@@ -1933,7 +1936,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The tag `babregen-v0.7.0` pins babregen 0.7.0 in `uv.lock`, and `uv sync` installs it.
+The tag `babregen-v0.8.0` pins babregen 0.8.0 in `uv.lock`, and `uv sync` installs it.
 The test suite must pass, and the strict check must report no error and no warning,
 before anything is frozen.
 

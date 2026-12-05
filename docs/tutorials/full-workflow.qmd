@@ -45,14 +45,7 @@ from _mathregen_demo import EXAMPLES_REF
 PAGE = Path("full-workflow.qmd").read_text(encoding="utf-8")
 SCRIPTS = Path("full-workflow")
 # The version of babregen that the tag of the examples installs.
-PINNED = tuple(int(n) for n in EXAMPLES_REF.removeprefix("babregen-v").split("."))
-
-
-def only_with_070(text: str) -> None:
-    """Print `text` while the tag of the examples still installs babregen 0.7.0, whose
-    interface has no study directory. The text leaves the page with the next tag."""
-    if PINNED <= (0, 7, 0):
-        print(text)
+PINNED = EXAMPLES_REF.removeprefix("babregen-v")
 
 
 def show_script(name: str) -> None:
@@ -97,8 +90,10 @@ of the ratings and the agent buttons were therefore not pressed. They are descri
 after the source of babregen 0.7.0 and the page [The browser interface](../ui.qmd).
 
 The machine part in the browser (@sec-fw-ui-machine) was tested on 2026-12-05 in a
-scratch clone, with a development version of babregen after 0.7.0, the model of this
-page and three runs in the place of eleven.
+scratch clone, with the development version that became babregen 0.8.0, the model of
+this page and three runs in the place of eleven. With the release 0.8.0 and the tag
+`babregen-v0.8.0`, only the clone, the first check of @sec-fw-first-check and the start
+of the interface with a study directory were repeated.
 
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
@@ -360,17 +355,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.7.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.8.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.7.0` is the state of the examples that was checked against babregen
-0.7.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.8.0` is the state of the examples that was checked against babregen
+0.8.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.7.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.8.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -413,7 +408,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.7.0`, then `26 passed`, then
+The expected output is `babregen 0.8.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -422,8 +417,9 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.7.0, the clone is not at the tag: repeat @sec-fw-clone.
-The template of the generator exists from 0.7.0 on.
+If the version is older than 0.8.0, the clone is not at the tag: repeat @sec-fw-clone.
+The template of the generator exists from 0.7.0 on, the study directory of the browser
+interface from 0.8.0 on.
 
 The package has two units, `fibonacci` and `primes`. Look at what a record says before
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
@@ -563,8 +559,7 @@ below it, `study = "study"`. It names `regen/runs/study` as the study directory 
 interface, whose steps then write where `babregen report` reads. The line must be part
 of the commit of the freeze: `babregen local` refuses a changed tracked file. A later commit would move the base of the runs. The start page of the interface has a form that
 writes both values of `regen/ui.toml` and may be used in the place of the editor, before
-the commit. Leave the line out with babregen 0.7.0, whose interface refuses a file with
-this key.
+the commit.
 
 Then confirm the two edits, check the records and stage the files:
 
@@ -1398,31 +1393,9 @@ with its variables beside the browser, for the listings that are not buttons.
 | typed in the terminal before | @sec-fw-tools to @sec-fw-freeze, and @sec-fw-drafts if wanted | all of Part A |
 | `regen/ui.toml` | holds `study = "study"` (@sec-fw-freeze) | may hold it |
 | read next | this section, @sec-fw-ui-machine, @sec-fw-two-ways, @sec-fw-ui-gate, @sec-fw-ui-coding | this section, @sec-fw-ui-gate, @sec-fw-ui-coding |
-| babregen | later than 0.7.0 | 0.7.0 or later |
+| babregen | 0.8.0 or later | 0.7.0 or later |
 
 : The two entries into Part C. {#tbl-fw-ui-entry}
-
-```{python}
-#| echo: false
-#| output: asis
-only_with_070("""
-::: {.callout-warning}
-## With babregen 0.7.0 the machine part stays in the terminal
-
-The tag `babregen-v0.7.0` of the examples installs babregen 0.7.0. Its interface takes
-the gate and the coding as @sec-fw-ui-gate and @sec-fw-ui-coding describe. It has no
-study directory. Its steps `score`, `mutate` and `local` write to places that
-`babregen report` does not read, its step `local` passes no template, and it refuses a
-file `regen/ui.toml` with the key `study`. The first entry of @tbl-fw-ui-entry therefore
-needs a later version. `uv run babregen --version` prints the installed one.
-
-With 0.7.0, type the machine part as Part A says and enter Part C after its commit. The
-overview of 0.7.0 has no section for the study. Use its table "Review directories" and
-do not follow the lines that start with "next:". They read all of `regen/runs/`, where
-the study lies beside the archived runs of the examples.
-:::
-""")
-```
 
 Open a second terminal for the interface, because the server occupies its terminal until
 Ctrl-C stops it:
@@ -1489,20 +1462,6 @@ of @sec-fw-controls to @sec-fw-commit. A reader who typed those sections skips i
 The interface starts the commands of those sections and writes the same files below
 `regen/runs/study/`. The definitions and the stops of the figure are explained there.
 Each step here links to them.
-
-```{python}
-#| echo: false
-#| output: asis
-only_with_070("""
-::: {.callout-warning}
-## This section needs a babregen later than 0.7.0
-
-`uv run babregen --version` must print a version later than 0.7.0. The tag
-`babregen-v0.7.0` of the examples installs 0.7.0, whose interface has no study
-directory. With 0.7.0, take @sec-fw-controls to @sec-fw-commit in the terminal.
-:::
-""")
-```
 
 The route starts after the freeze (@sec-fw-freeze), in the terminal of Part A. Check
 three things first:
@@ -2096,8 +2055,8 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | repeat the two edits and the check of @sec-fw-freeze |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.7.0 | the clone is not at the tag `babregen-v0.7.0` | clone again with `--branch babregen-v0.7.0`, then `uv sync` |
-| `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0 | the row above |
+| `uv run babregen --version` prints a version below 0.8.0 | the clone is not at the tag `babregen-v0.8.0` | clone again with `--branch babregen-v0.8.0`, then `uv sync` |
+| `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0, so the clone is not at the tag | the row above |
 | `babregen local` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
 | a run with another template ends with `no_module` in every attempt, and the replies in `sessions.jsonl` hold reasoning and answer without a tag between them | `--reasoning on` with a model whose server leaves the end tag of the reasoning out of the reply | the template `qwen4` with `--reasoning off` |
 | `gate page` prints `pushed = false` | the branch has no upstream | nothing; the page records it |
@@ -2109,8 +2068,8 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
 | `intake` says that a stage is "out of order" | the file belongs to another stage than the one that is next, for example an old download or a skipped listing | `uv run babregen gate check $G` prints the stage that is reached; continue with the listing of the next stage |
 | `intake` cannot find the file | the browser saved the download elsewhere, or under another name | `ls -lt ~/Downloads/*.toml`, and name the file in full |
-| the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/`, and `regen/ui.toml` names no study directory or babregen is 0.7.0 | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
-| `babregen ui` refuses `regen/ui.toml` and names the key `study` | babregen is 0.7.0 | remove the line, or take a later version (@sec-fw-ui) |
+| the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/`, and `regen/ui.toml` names no study directory or babregen is older than 0.8.0 | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
+| `babregen ui` refuses `regen/ui.toml` and names the key `study` | babregen is older than 0.8.0, so the clone is not at the tag | the row for a version below 0.8.0 |
 | the overview has no section "Study", and the line `study` is missing in `regen/ui.toml` after the freeze | the edit of @sec-fw-freeze was skipped | before the first control: set the value with the form of the start page, commit the file with the button of the result page, then `git tag -d my-study-v1` and `git tag my-study-v1` |
 | the form of the step `local` says that it cannot start yet | a value of the page "Settings" or the protocol record is missing | follow the link of the message (@sec-fw-ui-machine) |
 | the form of `local` refuses a run because a completed run of this unit and seed exists | a completed run is not repeated | choose the next seed, and tick the repetition only for the run that clause (8) names |
@@ -2176,11 +2135,11 @@ check of the gate reported 0 problems. A practice coding of the control
 `started` and built the own page. The buttons were pressed by the requests of a
 script and not in a browser window. No rating and no answer was given, so the test
 ends there: the intake through the file chooser, the commits of the ratings, the two
-agent buttons and the final page of the coding were not run. The remark of @sec-fw-ui
-on the lines "next:" of the overview of 0.7.0 is from this test.
+agent buttons and the final page of the coding were not run. The row of
+@tbl-fw-trouble on an overview that proposes `mutate` is from this test.
 
-The machine part in the browser (@sec-fw-ui-machine) was tested on 2026-12-05 with a
-development version of babregen after 0.7.0, in a scratch clone at the tag
+The machine part in the browser (@sec-fw-ui-machine) was tested on 2026-12-05 with the
+development version that became babregen 0.8.0, in a scratch clone at the tag
 `babregen-v0.7.0`, with the model and the settings of this page. The pages were
 requested by a script and not in a browser window. The form of the start page wrote the
 protocol and the study directory before the freeze. The seven controls gave the verdicts
@@ -2192,6 +2151,11 @@ and a second run of a completed seed without the tick. `rescore` reproduced the 
 listed one base commit with the tag `my-study-v1`, three reproduced runs and one
 deviation, the repetition that clause (8) names. @fig-fw-ui-study and @fig-fw-ui-local
 are from this test. The gate and the coding were not continued from there.
+
+After the release, on 2026-12-05, a clone at the tag `babregen-v0.8.0` was checked:
+`uv sync` installed babregen 0.8.0, the listing of @sec-fw-first-check printed the
+expected output, and `babregen ui --check` accepted a file `regen/ui.toml` with the
+line `study = "study"`. No control and no run was made with the release.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for
@@ -2243,6 +2207,9 @@ first = [block.splitlines()[0] for block in re.findall(r"^```bash\n(.*?)^```", P
 assert set(first) == {"# any directory", "cd ~", "cd ~/regen-study/babregen-examples/mathregen"}, set(first)
 assert first.count("cd ~") == 1
 assert f"--branch {EXAMPLES_REF} " in listings
+# The version that the page expects is the one that the tag of the examples installs.
+assert f"The expected output is `babregen {PINNED}`" in PAGE
+assert f"prints a version below {PINNED} | the clone is not at the tag `{EXAMPLES_REF}`" in PAGE
 assert tuple(int(n) for n in babregen.__version__.split(".")[:3]) >= (0, 5, 0)
 top = tool("--help")
 commands = set(re.search(r"\{([a-z,-]+)\}", top).group(1).split(","))
