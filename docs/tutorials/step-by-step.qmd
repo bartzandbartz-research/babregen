@@ -132,9 +132,9 @@ Keep one terminal session for the whole procedure. The listings share shell vari
 `MODEL` and `RUN` for the archive, and `A`, `G`, `C` and `GEN` for the study. A new
 terminal needs them set again.
 
-A reader who starts from zero follows [The full workflow, from zero](full-workflow.qmd)
-instead. That page installs the tools and the model, and it fills every agent role of
-the study with a script or with the local model.
+A reader who starts from zero follows [The full workflow](full-workflow-setup.qmd)
+instead. That tutorial installs the tools and the model, and it fills every agent role
+of the study with a script or with the local model.
 
 The only thing that runs from this file is the render of step 9, at the root of the
 babregen repository with its own `.venv`. It reads the finished archive and repeats no
@@ -1878,7 +1878,7 @@ section is that procedure from the first command to the last. It follows the stu
 design* and *Study run*, and it leaves the choices of that study open where they depend
 on the reader: the model, the machine and the names.
 
-The page [The full workflow, from zero](full-workflow.qmd) is the same procedure for a
+The tutorial [The full workflow](full-workflow-setup.qmd) is the same procedure for a
 beginner: it starts with the installation of the tools and of the model, and its agent
 sessions are scripts that call the local model.
 
@@ -2285,7 +2285,7 @@ model names the cause. `coding start` takes the run directories in the order of 
 page. It refuses a run that was accepted, a run that was aborted and a canary. If the
 first command below lists no file, no run was rejected. The stage then has nothing to
 code. A study without a coding is then complete, and the tutorial
-[The full workflow](full-workflow.qmd) shows how the step is practised on a control.
+[The full workflow](full-workflow-terminal.qmd#sec-fw-coding) shows how the step is practised on a control.
 
 ```bash
 C=$A/coding

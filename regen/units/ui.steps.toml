@@ -248,6 +248,6 @@ evaluations = [
 decisions = ["browser-interface", "study-report"]
 
 [[consumers]]
-ref = "docs/tutorials/full-workflow.qmd"
+ref = "docs/tutorials/full-workflow-browser.qmd"
 kind = "doc"
 note = "a hidden cell compares the labels of the step `local` that the text quotes with `STEPS`"
