@@ -444,7 +444,13 @@ ls regen/runs/study
 Read the scripts before you use them. They run with your rights.
 
 The browser interface starts the script of the coding by a button. It reads the
-commands from the file `regen/agents.toml`. Create this file now, with an editor, so
+commands from the file `regen/agents.toml`. Create this file now, with an editor, e.g.. via 
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+touch regen/agents.toml
+open regen/agents.toml
+```
+so
 that it is part of the freeze and the choice between the two pages of the study stays
 open:
 

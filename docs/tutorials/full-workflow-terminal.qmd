@@ -520,14 +520,25 @@ runs can end otherwise, and a rejected run is a result like an accepted one.
 
 The decision "run aborted?" of the figure has one rule: a completed run is never
 repeated, whatever its verdict. A rejected candidate is a result. Only an aborted run is
-repeated, with the same seed and at most three tries. To repeat seed 3 of `primes`:
+repeated, with the same seed and at most three tries.
+
+The next listing is an example and no step of the study. It is typed only after an
+aborted run, with the unit and the seed of that run in the place of `primes` and `3`.
+It starts the second try only if the first one was aborted:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 name=primes-seed3-try2
-uv run babregen local primes "${GEN[@]}" --seed 3 --out $A/$name > $A/$name.log 2>&1
-echo "$name: exit $?"
+if grep -q -s '^status = "aborted"' $A/primes-seed3-try1/run.toml; then
+    uv run babregen local primes "${GEN[@]}" --seed 3 --out $A/$name > $A/$name.log 2>&1
+    echo "$name: exit $?"
+else
+    echo "primes-seed3-try1 is not aborted: no second try"
+fi
 ```
+
+A second try after a completed run is a second completed run of one unit and seed. The
+report of the study lists it as a deviation (@sec-fw-report).
 
 The line `abort_class` of an aborted `run.toml` names the cause. The classes
 `internal`, `egress` and `model_mismatch` are no reason for a second try but for a stop:
@@ -573,7 +584,8 @@ that is not empty. To repeat the step, remove `$A/rescore` first.
 
 The part of the study that needs no person is finished. Look for the home directory of
 the machine in the archive, which a traceback of pytest can hold. If the first command
-lists a file, the second writes the directory as `/Users/USER` in it. `bundle.md`, the
+lists a file, the second writes the directory as `/Users/USER` in it. Leave out the
+second line, the one with `sed`, if the first prints nothing. `bundle.md`, the
 candidates, `run.toml` and `sessions.jsonl` are bound by hashes and must not be among
 the listed files.
 
@@ -636,10 +648,18 @@ the gate and the coding start from this state.
 cd ~/regen-study/babregen-examples/mathregen
 git add $A
 git commit -m "study: controls, mutation analysis, canary, runs and reproduction"
+git status --short
+git log --oneline -1
 ```
 
-Leave out the second command if the first prints nothing. The runs are finished. The
-same model now writes the proposals, so it stays loaded:
+All four lines are typed. `git add` prints nothing, which is no reason to leave out the
+commit. `git status --short` must print nothing after the commit, and the last line
+must show the commit of the machine part. A line of the status that starts with `??`
+names a file that is not committed. The listings of the gate and of the coding commit
+only their own files, so an archive that is not committed here stays out of the
+history to the end of the study.
+
+The runs are finished. The same model now writes the proposals, so it stays loaded:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1040,7 +1060,7 @@ complete (@tbl-fw-last-lines).
 | `gate report` | three blocks: the verdicts for each unit, the ratings of every survivor in their order, and "what follows" | "the gate is not finished": a rating is missing; `gate check $G` names the stage |
 | `coding report` | the own and the final answer of every coded run, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "no answer is taken in": the first page of the coding is not done. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
 | `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
-| `git status --short` | nothing | a file is not committed; commit it with the step it belongs to |
+| `git status --short` | nothing | a file is not committed; commit it with the step it belongs to. Lines that start with `??` and name the controls, the runs and their logs: the machine part was not committed. Commit it now as in @sec-fw-commit and note the late commit as a deviation |
 | `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the seal, the three ratings, the two answers of the coding | a commit that is missing belongs to a listing that was skipped |
 
 : The last listing, line by line. {#tbl-fw-last-lines}
