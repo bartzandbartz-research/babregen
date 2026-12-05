@@ -983,6 +983,7 @@ The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-arc
 | the verdict of each survivor and its ratings in their order | `gate report` |
 | the accepted runs of each unit | `accepted` in the `run.toml` of each run |
 | the attempts of a run and the evaluations that failed | `[[attempt]]` in `run.toml`, `evaluations-<n>.txt` |
+| the tokens and the seconds of each session with the model | `prompt_tokens`, `completion_tokens` and `seconds` of each `[[session]]` in `run.toml` |
 | the aborted runs with their classes | `abort_class` in `run.toml` |
 | the reproduced verdicts | the output of `babregen rescore` |
 | the category of each rejected run, own and final answer | `coding report` |
@@ -993,8 +994,8 @@ The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-arc
 
 ### One report of the whole study {#sec-fw-report}
 
-The table above names eleven places. The command `babregen report` reads all of them and
-writes one file:
+The table above names twelve places. The command `babregen report` reads all of them
+but the tokens and the seconds of the sessions. It writes one file:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen

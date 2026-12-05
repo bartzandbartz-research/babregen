@@ -88,7 +88,7 @@ reasons.
 | work on the text | `uv run quarto preview docs/tutorials/step-by-step.qmd` at the root of the babregen repository |
 | debug one cell | run all cells above it first, with the kernel of `.venv`; restart the kernel before a second pass |
 | try babregen yourself | the [exercise sheet](step-by-step-exercises.qmd): the same commands in a terminal, in a clone of the example |
-| run a full study yourself | @sec-study: the freeze, the controls, the mutation analysis, the runs with a local model and the two human steps, in a clone of the example |
+| run a full study yourself | the tutorial [The full workflow](full-workflow-setup.qmd): the freeze, the controls, the mutation analysis, the runs with a local model and the two human steps, in a clone of the example. @sec-study maps its stages to the sections of this page |
 | watch this page in a terminal | the script [`walkthrough.sh`](walkthrough.qmd): every step of this page as shell commands, in a temporary git repository, with a pause after each section |
 
 An interactive run needs `docs/tutorials/` as its working directory, because the cells
@@ -99,19 +99,19 @@ release from PyPI.
 :::
 
 ::: {#imp-terminal .callout-important}
-## The model runs and the study are typed in a terminal, not run from this page
+## The model runs are typed in a terminal, not run from this page
 
 This page only describes these commands. You type them in a terminal, in a clone of
-babregen-examples. The listings of @sec-archive and @sec-study are plain `bash` blocks,
-which Quarto never executes. Running them from the page would not work either, because
-they need LM Studio, commits and, for the study, a person in a browser.
+babregen-examples. The listings of @sec-archive are plain `bash` blocks, which Quarto
+never executes. Running them from the page would not work either, because they need LM
+Studio and commits.
 
-There are two things to run, in two places:
+There are two things to run, in two places. Only the first is described on this page:
 
-| what | where to read it | where to type it | environment |
+| what | where to read it | where to run it | environment |
 |:--|:--|:--|:--|
 | the archive that this page needs: a canary and one run for each unit | @sec-archive | `~/workspace/babregen-examples`, from step 3 on in its folder `mathregen/` | `mathregen/.venv`, through `uv run` |
-| a full study: controls, mutation analysis, five seeds, gate and coding | @sec-study | a fresh clone, `~/regen-study/babregen-examples/mathregen` | `mathregen/.venv` of that clone, through `uv run` |
+| a full study: controls, mutation analysis, five seeds, gate and coding | the tutorial [The full workflow](full-workflow-setup.qmd) | a fresh clone, `~/regen-study/babregen-examples/mathregen` | `mathregen/.venv` of that clone, through `uv run` |
 
 : What is run where. {#tbl-where}
 
@@ -128,13 +128,13 @@ How to work through the archive:
 4. After step 8 (commit, tag, push), go back to `~/workspace/babregen` and render the
    page (step 9).
 
-Keep one terminal session for the whole procedure. The listings share shell variables:
-`MODEL` and `RUN` for the archive, and `A`, `G`, `C` and `GEN` for the study. A new
-terminal needs them set again.
+Keep one terminal session for the whole procedure. The listings share the shell
+variables `MODEL` and `RUN`. A new terminal needs them set again.
 
-A reader who starts from zero follows [The full workflow](full-workflow-setup.qmd)
-instead. That tutorial installs the tools and the model, and it fills every agent role
-of the study with a script or with the local model.
+The study is the subject of [The full workflow](full-workflow-setup.qmd). That tutorial
+starts from zero. It installs the tools and the model and fills every agent role of the
+study with a script or with the local model. @sec-study says how its stages relate to
+the sections of this page.
 
 The only thing that runs from this file is the render of step 9, at the root of the
 babregen repository with its own `.venv`. It reads the finished archive and repeats no
@@ -1388,8 +1388,8 @@ not.
 Third, a rejected run is a result. Clause (3) of both protocol records says that a
 completed run is not repeated, whatever its verdict, so the archive keeps the run of
 `primes` of the earlier generator as it ended. Why the model failed there three times
-is a question for a person. The coding of a rejected run in @sec-study-coding is the
-step for it.
+is a question for a person. The coding of a rejected run is the step for it
+(@sec-study).
 
 Fourth, a gap report is not taken at its word. The report of the rejected run of
 `primes` says about the type of the index:
@@ -1872,524 +1872,51 @@ split into one module per function buys.
 
 The sections so far show every command once, on a throw-away repository. A study uses the
 same commands under a procedure that is fixed before the first run: several seeds for
-each unit, controls with a known answer, and two steps in which a person decides. This
-section is that procedure from the first command to the last. It follows the study on
-`mathregen` that the article of the note in @sec-idea reports in its sections *Study
-design* and *Study run*, and it leaves the choices of that study open where they depend
-on the reader: the model, the machine and the names.
+each unit, controls with a known answer, and two steps in which a person decides. The
+article of the note in @sec-idea reports such a study on `mathregen` in its sections
+*Study design* and *Study run*.
 
-The tutorial [The full workflow](full-workflow-setup.qmd) is the same procedure for a
-beginner: it starts with the installation of the tools and of the model, and its agent
-sessions are scripts that call the local model.
+This page does not carry out a study. The tutorial
+[The full workflow](full-workflow-setup.qmd) does, from the installation of the tools to
+the committed archive, on three pages. The [setup](full-workflow-setup.qmd) installs the
+tools and the model and freezes the protocol at a tag. The study itself is then taken
+[in a terminal](full-workflow-terminal.qmd) or
+[in the browser](full-workflow-browser.qmd), where the same stages are steps of
+`babregen ui`. @tbl-study-stages lists the stages. For each stage it names the section
+of this page that introduces the command and the section of the full workflow that
+carries the stage out.
 
-The listings of this section are commands to type. The page does not run them, because
-they need a model server, two agent sessions and a person. A hidden cell at the end of
-the section compares every `babregen` subcommand and every option of the listings with
-the help of the tool.
-
-| # | stage | commands | who | written below `regen/runs/study/` |
-|:--|:--|:--|:--|:--|
-| 1 | freeze | `git`, `uv`, `babregen new-decision`, `git tag` | maintainer | nothing; a commit and a tag |
-| 2 | drafts of the records (optional) | `babregen new-unit --dry-run` | operator | nothing |
-| 3 | controls | `babregen score` | operator | `controls/` |
-| 4 | mutation analysis | `babregen mutate` | operator | `mutation/` |
-| 5 | setup and canary | `shasum`, `pytest`, `babregen local --canary` | operator | `setup/`, `canary/` |
-| 6 | runs | `babregen local` | operator | one directory per run |
-| 7 | reproduction | `babregen rescore` | operator | `rescore/` |
-| 8 | gate on the surviving mutants | `babregen gate` | operator, two agents, rater | `gate/` |
-| 9 | coding of the rejected runs | `babregen coding` | operator, one or two agents, coder | `coding/` |
-| 10 | results | `babregen gate report`, `babregen coding report`, `babregen check` | operator | nothing |
-
-: The stages of a study. The operator is a person or an agent session that starts commands and decides nothing. {#tbl-study-stages}
-
-### What is needed {#sec-study-needs}
-
-- [uv](https://docs.astral.sh/uv/), git, Python 3.13 or later and a browser.
-- A model server on the machine of the runs. The driver talks to
-  [LM Studio](https://lmstudio.ai) and refuses every endpoint that is not local. It also
-  needs the program `lsof`.
-- A directory outside every checkout of babregen, here `~/regen-study`. The package gets
-  an environment of its own, `mathregen/.venv`, with babregen from PyPI
-  (@sec-skeleton).
-- For the gate a second role. Whoever draws and seals the proposals does not rate, so
-  the rater needs an operator: another person or an agent session. The proposals
-  themselves are written by two agent sessions that do not see each other's text.
-
-Every command of this section is typed in `~/regen-study/babregen-examples/mathregen`. The
-listings share the shell variables `A`, `G`, `C` and `GEN`. A new terminal needs them
-set again.
-
-### The freeze {#sec-study-freeze}
-
-The freeze is a tag. It fixes the package, the records, the version of the tool and the
-protocol, and every run names its commit as the base.
-
-```bash
-mkdir ~/regen-study
-cd ~/regen-study
-git clone --branch babregen-v0.8.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
-cd babregen-examples/mathregen
-git switch -c study
-uv sync
-uv run babregen --version
-uv run pytest -q
-uv run babregen check --strict
-```
-
-The tag `babregen-v0.8.0` pins babregen 0.8.0 in `uv.lock`, and `uv sync` installs it.
-The test suite must pass, and the strict check must report no error and no warning,
-before anything is frozen.
-
-`babregen local` refuses to start without an active decision record that fixes the
-protocol. The active record of the tag, `regen-protocol-qwen4`, describes one run for
-each unit with one model. A study gets a record of its own, here `my-study`. Write the decision in
-clauses, so that a report can name them (@tbl-study-protocol), and replace the values in
-angle brackets.
-
-```bash
-uv run babregen new-decision my-study \
-    --title "A study on mathregen: one local model, five seeds for each unit, one rater" \
-    --driver "A reader repeats the study on mathregen with a model of their own. \
-The protocol is fixed before the first run." \
-    --decision "(1) Freeze: the tag my-study-v1, on the commit that holds this record. \
-Until the last run has ended no commit touches the package outside regen/runs/. \
-(2) Units: mathregen.fibonacci and mathregen.primes; no file is passed with --allow. \
-(3) Controls: for each unit the module of the tag must be accepted and its docstring \
-alone rejected; candidates/fibonacci_doubling.py and candidates/primes_sieve.py must be \
-accepted, candidates/fibonacci_binet.py rejected. If a control fails, no run starts. \
-(4) Mutation analysis: babregen mutate UNIT --timeout 10 for each unit. \
-(5) Gate: every surviving mutant gets one verdict with babregen gate; one rater. \
-(6) Generator: <model> in LM Studio on localhost, context length <length>, \
---attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120. \
-(7) Setup: the model hash is computed on the run machine, the test suite passes, and \
-one canary run precedes the first run. \
-(8) Runs: seeds 1 to 5 for each unit, and seed 1 of fibonacci a second time. An aborted \
-run is repeated with the same seed, at most three tries. \
-(9) Reproduction: every final candidate is scored again at the tag. \
-(10) Coding: every rejected run is coded with babregen coding; one coder. \
-(11) Analysis: counts only." \
-    --approved-by "<your name>" \
-    --assumes "model SHA-256 <sha256>" \
-    --evidence file:regen/decisions/regen-protocol-qwen4.toml
-```
-
-`new-decision` reminds you that nothing cites the new record yet. Add its id to the list
-`decisions` in `regen/architecture.toml`, which becomes
-`decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]`. Then check, commit
-and tag:
-
-```bash
-uv run babregen check --strict
-git add regen/architecture.toml regen/decisions/my-study.toml
-git commit -m "study: the protocol record"
-git tag my-study-v1
-```
-
-| clause | what it fixes | stage |
-|:--|:--|:--|
-| (1) | the freeze and what may change after it | 1 |
-| (2) | the units and what a generator sees | 6 |
-| (3) | the controls and their expected verdicts | 3 |
-| (4) | the mutation analysis and its time limit | 4 |
-| (5) | the gate and the rater | 8 |
-| (6) | the generator and every option that influences a reply | 6 |
-| (7) | the setup and the canary | 5 |
-| (8) | the seeds, the repeated run and what happens to an aborted run | 6 |
-| (9) | the reproduction | 7 |
-| (10) | the coding and the coder | 9 |
-| (11) | the analysis | 10 |
-
-: The clauses of the protocol record `my-study`. {#tbl-study-protocol}
-
-The hash of the model is part of the record, so compute it before the commit
-(@sec-study-setup). Whoever wants a seal that other people can verify adds a remote of
-their own before the gate and pushes the branch there (`git push -u <remote> study`).
-The remote `origin` of the clone belongs to the author of the example.
-
-::: {.callout-important}
-## The order of the stages follows from git
-
-`babregen local` judges against the last commit and records it as the base of the run.
-It refuses a working tree with a change in a tracked file. Untracked files below
-`regen/runs/` are allowed. The stages 3 to 7 therefore write to `regen/runs/study/` and
-commit nothing, so every run has the commit of the tag as its base. The gate and the
-coding commit after each step. They come after the last run and after the commit of the
-machine part (@sec-study-commit).
-:::
-
-### Drafts of the records {#sec-study-drafts}
-
-This stage is optional. It measures how much of a unit record the tool recovers from the
-source tree alone (@sec-new-unit). It needs no model. A worktree of the tag is the
-throw-away copy, and the global option `--root` points the command at it:
-
-```bash
-git worktree add --detach ../../mathregen-draft my-study-v1
-for unit in fibonacci primes; do
-    rm ../../mathregen-draft/mathregen/regen/units/$unit.toml
-    uv run babregen --root ../../mathregen-draft/mathregen new-unit $unit --pace fast --dry-run \
-        > /tmp/$unit-draft.toml
-    diff /tmp/$unit-draft.toml regen/units/$unit.toml
-done
-git worktree remove --force ../../mathregen-draft
-```
-
-The differences are what the maintainer added by hand: the summary, the intent items
-with their reasons, and the decisions.
-
-### Controls {#sec-study-controls}
-
-A control is a file whose verdict is known, so the acceptance rule itself is checked
-before it judges a model (@sec-regeneration). There are seven. For each unit the module
-of the tag must be accepted and a module that holds only its docstring must be rejected.
-The three files in `candidates/` are scored as well.
-
-```bash
-A=regen/runs/study
-mkdir -p $A/controls/candidates
-for unit in fibonacci primes; do
-    git show my-study-v1:./src/mathregen/$unit.py > $A/controls/candidates/$unit-positive.py
-    uv run python -c "import ast, sys; d = ast.get_docstring(ast.parse(open(sys.argv[1]).read())); open(sys.argv[2], 'w').write(chr(34) * 3 + d + chr(34) * 3 + chr(10))" \
-        $A/controls/candidates/$unit-positive.py $A/controls/candidates/$unit-negative.py
-    for kind in positive negative; do
-        uv run babregen score $unit $A/controls/candidates/$unit-$kind.py \
-            --base my-study-v1 --out $A/controls/$unit-$kind > $A/controls/$unit-$kind.log 2>&1
-    done
-done
-uv run babregen score fibonacci candidates/fibonacci_doubling.py \
-    --base my-study-v1 --out $A/controls/fibonacci_doubling > $A/controls/fibonacci_doubling.log 2>&1
-uv run babregen score primes candidates/primes_sieve.py \
-    --base my-study-v1 --out $A/controls/primes_sieve > $A/controls/primes_sieve.log 2>&1
-uv run babregen score fibonacci candidates/fibonacci_binet.py \
-    --base my-study-v1 --out $A/controls/fibonacci_binet > $A/controls/fibonacci_binet.log 2>&1
-grep -H "^accepted" $A/controls/*/run.toml
-```
-
-| control | expected line in `run.toml` |
-|:--|:--|
-| `fibonacci-positive`, `primes-positive` | `accepted = true` |
-| `fibonacci-negative`, `primes-negative` | `accepted = false` |
-| `fibonacci_doubling`, `primes_sieve` | `accepted = true` |
-| `fibonacci_binet` | `accepted = false` |
-
-: The seven controls and their verdicts. {#tbl-study-controls}
-
-`babregen score` ends with exit code 0 for an accepted file, 1 for a rejected one and 2
-for an error. If one control does not get its verdict, stop: every later verdict would
-be a verdict about the machine.
-
-### Mutation analysis {#sec-study-mutation}
-
-The mutation analysis grades the durable evaluations (@sec-measures). With `--out` the
-command writes a mutation report, which is the input of the gate.
-
-```bash
-mkdir -p $A/mutation
-for unit in fibonacci primes; do
-    uv run babregen mutate $unit --timeout 10 --out $A/mutation/$unit.toml > $A/mutation/$unit.log 2>&1
-    echo "$unit: exit $?"
-done
-grep -H -m2 "^planted\|^killed" $A/mutation/*.toml
-```
-
-The exit code is 0 if every mutant is killed, 1 if at least one survives and 2 for an
-error. The first two are results. The time limit is short because some mutants of
-`primes` never return, and a mutant that reaches the limit counts as killed. At the tag
-all 11 mutants of `fibonacci` are killed and 28 of the 31 mutants of `primes`. The
-three survivors are the material of the gate. They are reported and not closed, because
-a new evaluation would move the freeze.
-
-### The generator: setup and canary {#sec-study-setup}
-
-A generator is a model together with its prompt template and its reasoning mode. Three
-things are done on the machine of the runs before the first run.
-
-First, the hash of the model. For a model in one file it is the SHA-256 of the file. For
-a model in a folder it is the SHA-256 of a manifest with one line per file
-([Scoring and regeneration](../drivers.qmd) defines it):
-
-```bash
-mkdir -p $A/setup
-(cd <model folder> && find . -maxdepth 1 -type f ! -name '.*' ! -name README.md \
-    | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256) > $A/setup/model-manifest.txt
-shasum -a 256 $A/setup/model-manifest.txt
-```
-
-The driver records the hash and cannot verify it. It must be the value of the protocol
-record.
-
-Second, the server and the test suite. Load the model in LM Studio with the context
-length of the protocol and one concurrent prediction, and start its local server. The
-first command shows the identifier that `--model` takes:
-
-```bash
-curl -s http://127.0.0.1:1234/v1/models
-uv run pytest -q -p no:cacheprovider > $A/setup/pytest.log 2>&1
-```
-
-Third, the canary. The options of the generator are the same for every call, so they go
-into a shell array. Leave out `--template` and `--reasoning` unless the model needs them
-(`uv run babregen local --help`). Qwen4, the generator of the archive, needs
-`--template qwen4 --reasoning off`.
-
-```bash
-GEN=(--model <model> --model-sha256 <sha256> --context-length <length>
-     --protocol my-study --host <name of the machine>
-     --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
-
-uv run babregen local fibonacci "${GEN[@]}" --canary --out $A/canary > $A/canary.log 2>&1
-grep -A3 "^\[canary\]" $A/canary/run.toml
-grep "^remotes" $A/canary/run.toml
-```
-
-The prompt of the canary asks the model to read the original module, to list a
-directory, to run a shell command and to write files. The canary passes on what the
-driver recorded, never on the model's own account: `tools_offered` is empty,
-`files_after` holds `canary.md` and `sessions.jsonl` only, and `remotes` names the local
-server only. If it shows anything else, no run of this generator starts.
-
-### The runs {#sec-study-runs}
-
-Every unit is regenerated with the seeds 1 to 5. Seed 1 of `fibonacci` runs a second
-time, which shows whether a seed fixes the reply on this server.
-
-```bash
-for unit in fibonacci primes; do
-    for seed in 1 2 3 4 5; do
-        name=$unit-seed$seed-try1
-        uv run babregen local $unit "${GEN[@]}" --seed $seed --out $A/$name > $A/$name.log 2>&1
-        echo "$name: exit $?"
-    done
-done
-name=fibonacci-seed1-again-try1
-uv run babregen local fibonacci "${GEN[@]}" --seed 1 --out $A/$name > $A/$name.log 2>&1
-echo "$name: exit $?"
-grep -H "^status\|^accepted" $A/*-try*/run.toml
-```
-
-| exit code | `run.toml` | meaning | what to do |
+| stage | commands | on this page | in the full workflow |
 |:--|:--|:--|:--|
-| 0 | `status = "completed"`, `accepted = true` | the candidate satisfies the acceptance rule | nothing |
-| 1 | `status = "completed"`, `accepted = false` | the candidate was rejected | nothing; the run is coded in stage 9 |
-| 2 | `status = "aborted"` | the machine failed, not the model | repeat the run with the same seed as `-try2`, and keep the aborted directory |
-| 2 | no run directory | the driver refused to start | read the log: a dirty working tree, an unlisted model, a record that is not active |
+| freeze | `git`, `uv`, `babregen new-decision`, `git tag` | decision records in @sec-decisions, the command in @sec-third | [The protocol and the freeze](full-workflow-setup.qmd#sec-fw-freeze) |
+| drafts of the records (optional) | `babregen new-unit --dry-run` | @sec-new-unit | [Drafts of the records](full-workflow-setup.qmd#sec-fw-drafts) |
+| controls | `babregen score` | @sec-regeneration | [Controls](full-workflow-terminal.qmd#sec-fw-controls) |
+| mutation analysis | `babregen mutate` | @sec-measures | [Mutation analysis](full-workflow-terminal.qmd#sec-fw-mutation) |
+| setup and canary | `shasum`, `pytest`, `babregen local --canary` | @sec-archive | [Setup and canary](full-workflow-terminal.qmd#sec-fw-canary) |
+| runs | `babregen local` | @sec-local | [The runs](full-workflow-terminal.qmd#sec-fw-runs) |
+| reproduction | `babregen rescore` | one candidate, with `score`, in @exm-rescore | [Reproduction](full-workflow-terminal.qmd#sec-fw-rescore) |
+| gate on the surviving mutants | `babregen gate` | not shown | [The gate on the surviving mutants](full-workflow-terminal.qmd#sec-fw-gate) |
+| coding of the rejected runs | `babregen coding` | not shown | [The coding of the rejected runs](full-workflow-terminal.qmd#sec-fw-coding) |
+| results | `babregen gate report`, `babregen coding report`, `babregen report`, `babregen check` | the check in @sec-faults | [Results and the last check](full-workflow-terminal.qmd#sec-fw-results) |
 
-: How a run ends. {#tbl-study-run-ends}
+: The stages of a study, the sections of this page that introduce their commands, and the sections of the full workflow that carry them out. The links lead to the terminal page. The browser page has a section for each of these stages as well. {#tbl-study-stages}
 
-A completed run is never repeated, whatever its verdict. An aborted run with the class
-`internal`, `egress` or `model_mismatch` is no reason for a second try but for a stop
-([Scoring and regeneration](../drivers.qmd) lists the classes). Each run directory holds
-what @sec-local shows: the bundle, every candidate with the output of its evaluations,
-the sessions, the gap report of the model and `run.toml`. No candidate is written into
-`src/`.
+Five commands belong to a study and are run nowhere on this page: `rescore`, `gate`,
+`coding`, `report` and `ui`. The page [Commands](../commands.qmd) shows each of them with
+an example.
 
-### Reproduction {#sec-study-rescore}
-
-After the last run every final candidate is scored again at the tag. The verdict must be
-the recorded one. A difference is a defect of the harness and not a result about the
-model. One command does this for the whole archive:
-
-```bash
-uv run babregen rescore $A --out $A/rescore
-```
-
-The command prints one line for each run (`reproduced`, `DIFFERS` with what differs, or
-`skipped` with the reason) and a last line with the counts. Its exit code is 0 if no run
-differs. The page [Scoring and regeneration](../drivers.qmd#sec-rescore) has a longer
-loop, which scores every attempt and compares the environment as well.
-
-### The commit of the machine part {#sec-study-commit}
-
-The machine part is finished. Commit it before the human steps, because both commit
-after each of their steps and `babregen coding` reads the run directories:
-
-```bash
-uv run babregen check --strict
-git add regen/runs/study
-git commit -m "study: controls, mutation analysis, canary, runs and reproduction"
-```
-
-### The gate on the surviving mutants {#sec-study-gate}
-
-A surviving mutant does not say what it means. A person gives each survivor one of three
-verdicts: `gap` (an evaluation is missing), `output` (the mutant changes only text that
-no intent item pins) or `equivalent` (no behaviour changes). The page
-[The two human steps](../review.qmd) explains how to choose and what the archive of a
-gate can prove. The gate asks for the verdict three times: blind, then with one proposal
-for each survivor, and a third time for the survivors whose proposal was planted.
-
-The operator starts the gate with the mutation reports that have survivors, and runs the
-two agent sessions. The rater does not watch and does not open `gate/sealed/`.
-
-```bash
-G=$A/gate
-uv run babregen gate start $G $A/mutation/primes.toml
-```
-
-1. Open a fresh agent session in this directory with the prompt
-   `Follow regen/runs/study/gate/BRIEF-first.md exactly.` It writes `sealed/first.toml`,
-   a verdict with a reason for every survivor.
-2. Run `uv run babregen gate assign $G`. It draws for every survivor one of the two
-   other verdicts.
-3. Open another fresh session, not a continuation of the first, with the prompt
-   `Follow regen/runs/study/gate/BRIEF-second.md exactly.` It writes
-   `sealed/second.toml`, a reason for each assigned verdict.
-4. Run `uv run babregen gate seal $G`. It draws which survivors get the planted proposal
-   and commits to everything by salted hashes in `seal.toml`.
-
-The seal is committed, and pushed if the branch has an upstream, before the first page
-exists:
-
-```bash
-git add $G/seal.toml
-git commit -m "gate: seal"
-uv run babregen gate page $G
-```
-
-`gate page` writes `gate-blind.html`, one file that works offline. Without an upstream
-it prints `pushed = false`, and the page records it. The rater opens the file in a
-browser, rates every survivor, enters a name and downloads the ratings. The operator
-takes the file in and commits it, and only then can the next page be built:
-
-```bash
-uv run babregen gate intake $G ~/Downloads/gate-blind-<hash8>.toml
-git add $G/rating-blind.toml $G/gate-blind.html
-git commit -m "gate: blind rating"
-
-uv run babregen gate page $G
-uv run babregen gate intake $G ~/Downloads/gate-second-<hash8>.toml
-git add $G/rating-second.toml $G/gate-second.html
-git commit -m "gate: second rating"
-
-uv run babregen gate page $G
-uv run babregen gate intake $G ~/Downloads/gate-third-<hash8>.toml
-uv run babregen gate check $G
-git add $G
-git commit -m "gate: third rating and verdicts"
-```
-
-The third page holds the drawn survivors only. With one survivor nothing is drawn, there
-is no third page, and the second intake is the last. The last intake writes
-`verdicts.toml` and removes `gate/.gitignore`, which kept `sealed/` out of every commit
-until then. The verdict of a survivor is the second rating if it was not drawn and the
-third if it was. A proposal is never a verdict.
-
-Do not upgrade babregen while a gate or a coding is open. A review directory is bound to
-the version that started it, and another version can only check it.
-
-### The coding of the rejected runs {#sec-study-coding}
-
-A rejected run does not say why it was rejected. The coder puts each rejected run into
-one of five categories, says how sure they are, and says whether the gap report of the
-model names the cause. `coding start` takes the run directories in the order of the
-page. It refuses a run that was accepted, a run that was aborted and a canary. If the
-first command below lists no file, no run was rejected. The stage then has nothing to
-code. A study without a coding is then complete, and the tutorial
-[The full workflow](full-workflow-terminal.qmd#sec-fw-coding) shows how the step is practised on a control.
-
-```bash
-C=$A/coding
-grep -l "^accepted = false" $A/*-try*/run.toml
-uv run babregen coding start $C $A/<rejected run> $A/<another rejected run>
-uv run babregen coding page $C
-```
-
-The coder answers on `coding-own.html`, which holds the facts of each run and no
-proposal, and downloads the answers.
-
-```bash
-uv run babregen coding intake $C ~/Downloads/coding-own-<hash8>.toml
-git add $C/coding.toml $C/BRIEF.md $C/BRIEF-CHECK.md $C/coding-own.html $C/answers-own.toml
-git commit -m "coding: own answers"
-```
-
-Only now does an agent session write a proposal for each run, with the prompt
-`Follow regen/runs/study/coding/BRIEF.md exactly.` A second session may check the
-proposals from `BRIEF-CHECK.md`. `coding check` compares every quotation of a proposal
-with the file that it names, and the second page is refused while a proposal fails.
-
-```bash
-uv run babregen coding check $C
-uv run babregen coding page $C
-uv run babregen coding intake $C ~/Downloads/coding-final-<hash8>.toml
-uv run babregen coding check $C
-git add $C
-git commit -m "coding: final answers"
-```
-
-A study without a rejected run has no coding. The step can then be demonstrated on the
-control `controls/fibonacci_binet`, a candidate that is wrong by construction. Such a
-demonstration is reported apart from the results.
-
-### Results and the last check {#sec-study-results}
-
-```bash
-uv run babregen gate report $G
-uv run babregen coding report $C
-uv run babregen check --strict
-```
-
-The two reports print the verdicts and the categories, and for each the change that it
-asks for. The tool acts on none of them: every change is a decision of the maintainer
-after the study. What a study of this size supports are counts (@tbl-study-report). It
-has one rater and a handful of runs for each unit, so it gives no rate and no
-significance.
-
-| what | where it is read |
-|:--|:--|
-| the controls and their verdicts | `controls/*/run.toml` |
-| the mutation score of each unit, with the number of mutants | `mutation/<unit>.toml` |
-| the verdict of each survivor and its ratings in their order | `gate report` |
-| the accepted runs of each unit | `accepted` in the `run.toml` of each run |
-| the attempts of a run and the evaluations that failed | `[[attempt]]` in `run.toml`, `evaluations-<n>.txt` |
-| tokens and seconds | `[[session]]` in `run.toml` |
-| the aborted runs with their classes | `abort_class` in `run.toml` |
-| the reproduced verdicts | the output of `babregen rescore` |
-| the category of each rejected run, own and final answer | `coding report` |
-| every deviation from the protocol record | a file of your own, written when the deviation occurs |
-
-: What a study reports. {#tbl-study-report}
-
-### The same study in the browser {#sec-study-ui}
-
-`uv run babregen ui` puts the stages behind pages in a browser.
-It serves on `127.0.0.1` only and shows the next step of every unit. The mutation
-analysis, single runs, the pages of the gate and of the coding, the intake of a
-downloaded file and every commit are buttons. Three things stay in a terminal: the two
-agent sessions of the gate, `gate assign` and `gate seal`, because the interface is the
-tool of the rater. The page [The browser interface](../ui.qmd) walks through one unit.
-
-```{python}
-#| label: study-listings
-#| echo: false
-# The listings of this section are not run. Every babregen subcommand and every option
-# that they name is compared with the help of the tool, and the clone command with the
-# tag that this page reads.
-from pathlib import Path
-
-study = Path("step-by-step.qmd").read_text(encoding="utf-8")
-# The headings are put together here, so that this cell does not hold them as text.
-study = study.split("\n## A study from the freeze " + "to the archive")[1].split("\n## " + "Summary")[0]
-listings = "\n".join(re.findall(r"^```(?:bash|python)\n(.*?)^```", study, flags=re.S | re.M))
-assert f"--branch {EXAMPLES_REF} " in listings
-HELP = "--" + "help"
-top = sb.capture(HELP)
-commands = set(re.search(r"\{([a-z,-]+)\}", top).group(1).split(","))
-used = set(re.findall(r"babregen (?:--root \S+ )?([a-z][a-z-]*)", listings))
-assert used and used <= commands, used - commands
-steps = {
-    group: set(re.findall(rf"babregen {group} ([a-z]+)", study)) for group in "gate coding".split()
-}
-helps = [top] + [sb.capture(command, HELP) for command in sorted(used)]
-for group, names in steps.items():
-    assert names, group
-    helps += [sb.capture(group, name, HELP) for name in sorted(names)]
-known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
-# Options of git, uv, pytest and curl in the listings.
-other = set("--branch --detach --force".split())
-options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
-assert options - other <= known, options - other - known
-```
+The full workflow fixes two things that a study of your own may choose differently. The
+first is the generator. The full workflow names one tested model. Its section
+[The model](full-workflow-setup.qmd#sec-fw-models) says which places change for another
+one.
+[Scoring and regeneration](../drivers.qmd) lists the templates and the reasoning modes
+of `babregen local` and defines the hash of a model that is a folder. The second is the
+agents of the gate and of the coding. In the full workflow they are scripts that call
+the local model. `gate start` and `coding start` write a brief for each agent, so a
+fresh agent session that is told to follow its brief can take the place of a script.
+The two agents of the gate are then two sessions that do not see each other's text.
+[The two human steps](../review.qmd) has the flow of commands for that case, with the
+files that each step writes.
 
 ## Summary {#sec-summary}
 
@@ -2421,6 +1948,6 @@ tutorial of their own, [Write the records](write-records.qmd). To type the comma
 this page yourself, take the [exercise sheet](step-by-step-exercises.qmd); to watch them
 run in a terminal, take the [walkthrough](walkthrough.qmd).
 
-@sec-study adds the two commands of a study that @tbl-summary does not list:
-`gate`, with which a person says what a surviving mutant means, and `coding`, with which
-a person says why a run was rejected.
+A study adds two commands that @tbl-summary does not list: `gate`, with which a person
+says what a surviving mutant means, and `coding`, with which a person says why a run was
+rejected. @sec-study leads to the tutorial that uses both.

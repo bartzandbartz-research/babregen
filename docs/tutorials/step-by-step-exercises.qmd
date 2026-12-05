@@ -943,6 +943,11 @@ its day only. `uv run babregen explain PROV08` says what to do.
 
 :::
 
+One run of one unit is not a study. A study fixes the seeds, the controls and the two
+steps of a person before the first run. The tutorial
+[The full workflow](full-workflow-setup.qmd) takes such a study on this package, from
+the installation of the tools to the committed archive.
+
 ```{python}
 #| echo: false
 assert protocol_id() == "regen-protocol-qwen4"
