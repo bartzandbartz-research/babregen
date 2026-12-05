@@ -6,8 +6,9 @@
 The table of the seven primitives in README.md and docs/schema.qmd is compared with the ID
 families of ``checks.CHECKS``; every command and option in a shell example is one that
 ``cli.build_parser`` defines; every check ID the pages name exists; a removed command is
-named only where a page says that it is removed; and the first example of QUICKSTART.md
-gives the output that the page shows.
+named only where a page says that it is removed; the first example of QUICKSTART.md
+gives the output that the page shows; and a passage that two pages of the tutorial on the
+full workflow share is the same text on both.
 """
 
 from __future__ import annotations
@@ -139,6 +140,70 @@ def test_a_removed_command_is_named_by_no_page():
     removed = re.compile(r"babregen(?:-gui|\s+(?:status|claude|gui)\b)")
     for page in PAGES:
         assert not removed.search(text(page)), page
+
+
+# The tutorial on the full workflow is three pages that are read independently, so a
+# passage that more than one of them needs is a copy. The copies are compared here,
+# because a page does not read another page.
+WORKFLOW_PAGES = [
+    f"docs/tutorials/full-workflow-{name}.qmd"
+    for name in ("setup", "terminal", "browser")
+]
+SHARED_BLOCKS = [
+    "def-fw-regenerative",
+    "def-fw-unit",
+    "def-fw-generator",
+    "def-fw-freeze",
+    "def-fw-control",
+    "def-fw-mutant",
+    "def-fw-canary",
+    "def-fw-gate",
+    "def-fw-coding",
+    "imp-fw-directory",
+    "imp-fw-late-citation",
+]
+SHARED_TABLES = ["tbl-fw-roles", "tbl-fw-coding-cases"]
+
+
+def fenced_block(page: str, label: str) -> str | None:
+    """The fenced div with the id `label`, from its opening line to its closing line."""
+    found = re.search(
+        rf"^::: \{{#{label}[ }}].*?^:::$", text(page), re.DOTALL | re.MULTILINE
+    )
+    return found.group(0) if found else None
+
+
+def labelled_table(page: str, label: str) -> str | None:
+    """The table whose caption carries `label`: its rows and its caption."""
+    lines = text(page).splitlines()
+    for end, line in enumerate(lines):
+        if line.startswith(": ") and f"{{#{label}}}" in line:
+            start = end
+            while start and (
+                not lines[start - 1].strip() or lines[start - 1].startswith("|")
+            ):
+                start -= 1
+            return "\n".join(lines[start : end + 1]).strip()
+    return None
+
+
+@pytest.mark.parametrize("label", SHARED_BLOCKS + SHARED_TABLES)
+def test_a_passage_that_pages_of_the_full_workflow_share_is_the_same_text(label: str):
+    read = labelled_table if label.startswith("tbl-") else fenced_block
+    copies = {page: read(page, label) for page in WORKFLOW_PAGES}
+    found = {page: copy for page, copy in copies.items() if copy is not None}
+    assert len(found) >= 2, (label, sorted(found))
+    assert len(set(found.values())) == 1, (label, sorted(found))
+
+
+def test_the_results_of_the_full_workflow_are_the_same_text_on_both_pages_of_the_study():
+    parts = []
+    for page in WORKFLOW_PAGES[1:]:
+        body = text(page)
+        start = body.index("## Results and the last check {#sec-fw-results}")
+        parts.append(body[start : body.index("## Reference {.unnumbered}")])
+    assert parts[0] == parts[1]
+    assert "### What the study can claim" in parts[0]
 
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
