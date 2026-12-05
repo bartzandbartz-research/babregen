@@ -27,7 +27,7 @@ from babregen._tools import ConfigurationError
 from babregen.spec import SpecError
 from babregen.ui import commit, config, html, review_pages, sections, status, steps
 from babregen.ui.jobs import HIDDEN_LOG_KINDS, JOB_ID, Busy, Job, Outcome
-from babregen.ui.project import below_project, load, packages
+from babregen.ui.project import below_project, load, packages, plain
 from babregen.ui.web import (
     App,
     Handler,
@@ -155,13 +155,14 @@ def post_project(request: Request) -> Response:
         return problem(request, 400, "Study", f"Study directory: {exc}")
 
     def work() -> Outcome:
+        same = config.ui_unchanged(root, wanted)
         path = config.write_ui(root, wanted)
         relative = path.relative_to(root).as_posix()
         said = f"the study directory is {wanted.study_dir}" if study else "no study"
         return Outcome(
             "ok",
             f"protocol {protocol}, {said}",
-            message=f"{relative} was written.",
+            message=(UNCHANGED if same else WRITTEN).format(file=relative),
             files=(relative,),
             next=({"text": "Open the overview", "href": "/overview"},),
         )
@@ -177,15 +178,29 @@ def post_project(request: Request) -> Response:
     )
 
 
+WRITTEN = "{file} was written."
+UNCHANGED = "{file} says this already. It was not written, so the file stays as it is."
+"""What a job of the start page says of ``regen/ui.toml``. A save that changes nothing
+does not write the file, which may be written by hand and is frozen with a study."""
+
+
 def _pilots_job(app: App, pilots: tuple[str, ...]) -> Callable[[], Outcome]:
     def work() -> Outcome:
         current = config.load_ui(app.project.root)
-        path = config.write_ui(app.project.root, replace(current, pilots=pilots))
+        wanted = replace(current, pilots=pilots)
+        same = config.ui_unchanged(app.project.root, wanted)
+        path = config.write_ui(app.project.root, wanted)
         relative = path.relative_to(app.project.root).as_posix()
+        study = (
+            ""
+            if wanted.study
+            else ' No study directory is named yet: the form "Study" of the start '
+            "page has a button of its own."
+        )
         return Outcome(
             "ok",
             f"{len(pilots)} pilots chosen",
-            message=f"{relative} was written.",
+            message=(UNCHANGED if same else WRITTEN).format(file=relative) + study,
             files=(relative,),
             next=({"text": "Open the overview", "href": "/overview"},),
         )
@@ -224,11 +239,6 @@ def post_pilots(request: Request) -> Response:
 
 OVERVIEW_REFRESH = 10
 """Seconds after which the overview reloads itself while a gate waits for the operator."""
-
-
-def _not_committed(app: App) -> int:
-    written = sorted({name for job in app.store.all() for name in job.files})
-    return sum(1 for state in file_states(app, written).values() if state != "clean")
 
 
 def _step_address(step: str, unit: str) -> str:
@@ -280,6 +290,9 @@ def _unit_rows(
                 f"<br>This step is taken on the page of the {row.review.split('-')[0]}."
             )
         out.append([html.Html(""), html.Wide(text)])
+    elif row.blocked:
+        # the table of the study orders the step, and the reason is still said
+        out.append([html.Html(""), html.Wide(f"{row.label}: {html.esc(row.blocked)}")])
     return out
 
 
@@ -302,9 +315,11 @@ STUDY_STEPS = ("score", "mutate", "local", "rescore", "gate-start", "coding-star
 def _stage_way(stage: status.Stage) -> object:
     """The way on of a stage: its link, or the command of the operator with what it does."""
     if stage.command:
+        scripted = stage.command.startswith("bash ")
+        note = status.OPERATOR_NOTE if scripted else status.START_NOTE
         return html.Html(
             f'<pre class="log">{html.esc(stage.command)}</pre>'
-            f'<p class="note">{html.esc(status.OPERATOR_NOTE)}</p>'
+            f'<p class="note">{html.esc(note)}</p>'
         )
     return html.link(stage.href, stage.action, new_tab=True) if stage.action else ""
 
@@ -336,12 +351,26 @@ def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
         if rows
         else ""
     )
-    done = (
-        ""
-        if any(stage.next for stage in stages)
-        else "<p>Every stage is done. Write the report in a terminal: "
-        f"<code>babregen report {html.esc(study)}</code></p>"
-    )
+    facts = status.study_facts(found, study, app.project.root, plan)
+    gaps = status.study_gaps(found, study, facts, plan)
+    if any(stage.next for stage in stages) and not any(
+        "cannot be read" in gap for gap in gaps
+    ):
+        done = ""
+    elif gaps:
+        done = (
+            '<p class="error">The study is not whole, and no stage of this table brings '
+            "what is missing:</p><ul>"
+            + "".join(f"<li>{html.esc(gap)}</li>" for gap in gaps)
+            + "</ul><p>babregen report lists a missing or wrong result as a deviation "
+            "and refuses a record that cannot be read. Say in the protocol what "
+            "happened.</p>"
+        )
+    else:
+        done = (
+            "<p>Every stage is done. Write the report in a terminal: "
+            f"<code>babregen report {html.esc(study)}</code></p>"
+        )
     return (
         f"<h2>Study {html.esc(study)}</h2>"
         '<p class="note">The stages of the study in their order. The steps write into the '
@@ -359,7 +388,7 @@ def overview_page(request: Request) -> Response:
     app = request.app
     loaded = load(app.project.root)
     chosen = config.load_ui(app.project.root)
-    counters = bar(app) + [("not committed", _not_committed(app))]
+    counters = bar(app)
     if loaded.spec is None:
         return render(
             request, "Overview", unreadable(request, loaded), counters=counters
@@ -783,14 +812,35 @@ _FIELDS = (
             "review page for one origin. A change takes effect at the next start."
         ),
     ),
-    ("model", "Model", "Model identifier of the model server."),
-    ("model_sha256", "Model SHA-256", "64 hexadecimal digits."),
+    (
+        "model",
+        "Model",
+        "Model identifier of the model server, as the protocol record names it.",
+    ),
+    (
+        "model_sha256",
+        "Model SHA-256",
+        (
+            "64 hexadecimal digits: what shasum -a 256 prints for the file of the model. "
+            "The protocol record names the value that a study expects."
+        ),
+    ),
     (
         "context_length",
         "Context length",
-        "The context length the model was loaded with.",
+        (
+            "The context length the model was loaded with, as the model server shows it. "
+            "The protocol record names the value that a study expects."
+        ),
     ),
-    ("endpoint", "Endpoint", "URL of the model server on this machine."),
+    (
+        "endpoint",
+        "Endpoint",
+        (
+            "The address of the model server on this machine: the scheme http, the host "
+            "localhost, 127.0.0.1 or [::1], and the port, with nothing after the port."
+        ),
+    ),
     (
         "template",
         "Template",
@@ -850,9 +900,24 @@ def _setting(key: str, label: str, hint: str, value: str) -> str:
 
 
 def settings_page(request: Request) -> Response:
-    """``GET /settings``: the values of this machine."""
-    machine = config.load_machine(request.app.project.state_dir)
-    values = _values(machine)
+    """``GET /settings``: the values of this machine. A ``machine.toml`` that cannot be
+    read is said above an empty form, whose save writes the file anew."""
+    try:
+        values = _values(config.load_machine(request.app.project.state_dir))
+        damaged = ""
+    except ConfigurationError as exc:
+        values = _values(config.MachineConfig())
+        project = request.app.project
+        damaged = (
+            f'<p class="error">{html.esc(plain(exc, project.root, project.state_dir))} '
+            "The file cannot be read, so the form is empty. Enter the values again and "
+            "save: the file is then written anew.</p>"
+        )
+    return render(request, "Settings", damaged + _settings_form(request, values))
+
+
+def _settings_form(request: Request, values: dict[str, str]) -> str:
+    """The form of the settings with `values`, and what the step local still misses."""
     inner = "".join(
         _setting(key, label, hint, values[key]) for key, label, hint in _FIELDS
     )
@@ -867,24 +932,28 @@ def settings_page(request: Request) -> Response:
         if needed
         else "<p>The step local has the values that it needs from this page.</p>"
     )
-    body = (
+    return (
         "<p>These values belong to this clone on this machine. They are kept below the "
         "git directory and are never committed. Empty means not set.</p>"
         + ready
         + html.form("/settings", request.token, inner, "Save")
     )
-    return render(request, "Settings", body)
 
 
 def post_settings(request: Request) -> Response:
     """``POST /settings``: a job that writes ``machine.toml``."""
     app = request.app
+    typed = {key: request.one(key).strip() for key, _label, _hint in _FIELDS}
     try:
-        machine = config.machine_from_fields(
-            {key: request.one(key) for key, _label, _hint in _FIELDS}
-        )
+        machine = config.machine_from_fields(typed)
     except ConfigurationError as exc:
-        return problem(request, 400, "Settings", str(exc))
+        # the form again, with what was typed: one wrong field does not cost the others
+        body = (
+            f'<p class="error">{html.esc(exc)}</p>'
+            '<p class="note">Nothing was changed. Correct the field and save again.</p>'
+            + _settings_form(request, typed)
+        )
+        return render(request, "Settings", body, status_code=400)
 
     def work() -> Outcome:
         path = config.write_machine(app.project.state_dir, machine)
@@ -920,7 +989,17 @@ def _step(request: Request) -> tuple[steps.Step, steps.Context] | Response:
             request, 400, step.title, "The records do not load; see the start page."
         )
     ui = config.load_ui(root)
-    machine = config.load_machine(request.app.project.state_dir)
+    try:
+        machine = config.load_machine(request.app.project.state_dir)
+    except ConfigurationError as exc:
+        if step.name == "local":  # the one step that reads the settings of this machine
+            project = request.app.project
+            return problem(
+                request, 400, step.title,
+                f"{plain(exc, project.root, project.state_dir)} Open the settings page "
+                "and save the values again: the file is then written anew.",
+            )  # fmt: skip
+        machine = config.MachineConfig()
     return step, steps.Context(
         root, spec, ui.pilots, machine, ui.protocol, ui.study_dir, ui.plan
     )

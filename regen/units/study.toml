@@ -242,3 +242,8 @@ note = "a study made through the interface is read by read_study"
 ref = "tests/test_ui_job_ends.py"
 kind = "test"
 note = "tests how a long job of the interface ends without a result"
+
+[[consumers]]
+ref = "tests/ui_study_help.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"

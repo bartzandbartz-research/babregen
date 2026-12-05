@@ -1139,3 +1139,29 @@ That stays true for a project without the table `[plan]`. With it the rule is re
   back to the directory.
 - A gate before its blind rating whose branch names an upstream that git cannot read
   says so. The status has no answer on the push then, and the page said nothing.
+
+### What a page survives and counts (sections 6 and 15)
+
+- The stage of a gate of a study never links "start the gate" (decision D2 in full).
+  Without the script of the operator it shows `babregen gate start` with the reports
+  that have survivors.
+- The counter "not committed" is one number on every page: what `git status` lists
+  below the project. Before, the bar counted the files that a job of the interface
+  wrote and the row of the study counted by git, so one page showed 0 and 2.
+- A damaged `regen/ui.toml` or `machine.toml` stops only the page that needs it. The
+  bar says that the file cannot be read, the settings page shows the reason above an
+  empty form, and the message of a refusal names the file below the project and says
+  to correct it and reload.
+- The settings take the endpoint by the rule of the step `local`, so that a wrong
+  address is refused before it is saved. A refused form keeps what was typed.
+- `regen/ui.toml` is not written if nothing changes.
+- A run record that has not the shape of a run is listed with the files that cannot
+  be read. A study that lacks something that no stage still brings is not called
+  done: the section lists the gaps. A removed file of the machine part counts as a
+  change.
+- In the row of a unit a canary, a rescored copy, a control and a practice coding
+  are no run of the unit. An aborted run and a rejected run without a coding keep the
+  row open.
+- A refusal for a browser without a session links nothing. A link whose address holds
+  a control character is shown as text. A connection that the browser drops prints
+  nothing.

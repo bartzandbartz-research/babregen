@@ -34,7 +34,7 @@ from urllib.parse import parse_qs, urlsplit
 from babregen._tools import ConfigurationError
 from babregen.ui import html, multipart, results, routes
 from babregen.ui.jobs import JobStore
-from babregen.ui.project import Project
+from babregen.ui.project import Project, plain
 
 try:
     import fcntl
@@ -388,11 +388,16 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(response.body)
 
     def _fail(self, status: int, message: str, **headers: str) -> None:
+        try:
+            known = self._session() is not None
+        except Exception:  # noqa: BLE001 - the request may not be read that far
+            known = False
         body = html.page(
             title=f"{status}",
             project="",
             counters=[],
             body=f'<p class="error">{html.esc(message)}</p>',
+            nav=known,
         )
         self._send(routes.Response(status, body.encode("utf-8"), headers=headers))
 
@@ -429,7 +434,12 @@ class _Handler(BaseHTTPRequestHandler):
         size = int(length)
         if size > multipart.MAX_UPLOAD:
             self._drain(size)
-            self._fail(413, f"The upload is larger than {multipart.MAX_UPLOAD} bytes.")
+            self._fail(
+                413,
+                f"The upload is larger than {multipart.MAX_UPLOAD} bytes. Nothing was "
+                "taken in. An answers file is far smaller: go back to the page of the "
+                "directory and choose the file that the review page downloaded.",
+            )
             return None
         content_type = self.headers.get("Content-Type", "")
         if not content_type.lower().startswith("multipart/form-data"):
@@ -479,12 +489,27 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _serve(self, method: str) -> None:
         try:
+            self._answer(method)
+        except ConnectionError:
+            # the browser left the page while it loaded: nobody is there to answer
+            self.close_connection = True
+
+    def _answer(self, method: str) -> None:
+        try:
             self._gate(method)
+        except ConnectionError:
+            raise
         except TimeoutError:
             self.close_connection = True
             self._fail(408, "The request took too long.")
         except (ConfigurationError, FileNotFoundError, ValueError) as exc:
-            self._fail(500, str(exc))
+            project = self.ui.app.project
+            self._fail(
+                500,
+                f"{plain(exc, project.root, project.state_dir)} Nothing was changed. "
+                "Correct what the message names, in an editor or a terminal, and "
+                "reload this page.",
+            )
         except Exception as exc:  # noqa: BLE001 - a page must not stop the server
             self._fail(500, f"Internal error: {type(exc).__name__}.")
             traceback.print_exception(exc, file=sys.stderr)

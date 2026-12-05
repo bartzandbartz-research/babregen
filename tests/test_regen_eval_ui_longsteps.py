@@ -229,9 +229,9 @@ def test_local_says_what_is_missing_instead_of_offering_the_button(browser, sub)
     page = browser.get("/step/local").body
     assert "cannot start yet" in page and "<button" not in page
     for missing in (
-        "model in the settings",
-        "model_sha256 in the settings",
-        "context_length in the settings",
+        "&quot;Model&quot; on the settings page",
+        "&quot;Model SHA-256&quot; on the settings page",
+        "&quot;Context length&quot; on the settings page",
         "decision record",
     ):
         assert missing in page

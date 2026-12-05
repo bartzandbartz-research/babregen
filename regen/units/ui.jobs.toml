@@ -271,3 +271,13 @@ note = ""
 ref = "tests/test_ui_job_ends.py"
 kind = "test"
 note = "tests how a long job of the interface ends without a result"
+
+[[consumers]]
+ref = "tests/test_ui_escape.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "tests/test_ui_study_commit_and_page.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"

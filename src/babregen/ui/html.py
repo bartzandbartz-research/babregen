@@ -121,7 +121,9 @@ def link(
         new_tab: Whether it opens in a new tab.
 
     """
-    if not href.startswith("/") or href.startswith(("//", "/\\")):
+    # a browser drops tabs and line ends from an address before it reads it
+    bare = "".join(c for c in href if c >= " " and c != "\x7f")
+    if bare != href or not href.startswith("/") or href.startswith(("//", "/\\")):
         return Html(esc(text))
     target = ' target="_blank" rel="noopener"' if new_tab else ""
     look = f' class="badge {_kind(kind)}"' if kind is not None else ""
@@ -226,6 +228,7 @@ def page(
     counters: Sequence[tuple[str, object]],
     body: str,
     refresh: int = 0,
+    nav: bool = True,
 ) -> str:
     """One complete page: the sticky bar with the project name and counters, then ``<main>``.
 
@@ -235,6 +238,8 @@ def page(
         counters: Label and value pairs for the right of the bar; both are escaped.
         body: The content of ``<main>``, as HTML built with this module.
         refresh: Seconds after which the page reloads itself; 0 for never.
+        nav: Whether the bar links the pages of the interface. A refusal for a browser
+            without a session links nothing, because every link would be refused too.
 
     Returns:
         str: The document.
@@ -248,9 +253,13 @@ def page(
         f'<link rel="stylesheet" href="{STYLE_PATH}"></head>'
         f'<body data-refresh="{int(refresh)}">'
         f'<div class="bar"><strong>babregen &middot; {esc(project)}</strong>'
-        '<nav class="nav"><a href="/">Start</a><a href="/overview">Overview</a>'
-        '<a href="/jobs">Jobs</a><a href="/settings">Settings</a></nav>'
-        f'<span class="count">{shown}</span></div>'
+        + (
+            '<nav class="nav"><a href="/">Start</a><a href="/overview">Overview</a>'
+            '<a href="/jobs">Jobs</a><a href="/settings">Settings</a></nav>'
+            if nav
+            else ""
+        )
+        + f'<span class="count">{shown}</span></div>'
         f"<main><h1>{esc(title)}</h1>\n{body}\n</main>"
         f'<script src="{SCRIPT_PATH}"></script></body></html>\n'
     )

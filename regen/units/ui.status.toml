@@ -20,6 +20,8 @@ public = [
     "GATE_COMMANDS",
     "GATE_NEXT",
     "OPERATOR_NOTE",
+    "START_NOTE",
+    "study_gaps",
     "OPERATOR_SCRIPT",
     "OPERATOR_STEPS",
     "Cell",
@@ -249,14 +251,24 @@ the next stage, until every run with a verdict has its copy; a copy that differs
 commit is offered only then, and the gate and the coding only after it. A unit is counted once,
 with the survivors of its newest report, and a unit with more than one report is named. A run
 directory without a record is named as no result. Only a rejected run asks for a coding.
-Where the study directory holds the script operate_gate.sh, the stage of a gate that is not
-started has no link: it carries the command line of the script with the gate directory and the
-reports that have survivors, and it is still the next stage. A coding without a proposal has
-the label "finished", not "blocked".
-study_changes lists the files of the machine part that are new or changed against HEAD and on
-disk: everything below the study directory but its gate, its coding, a practice coding, the
+The stage of a gate that is not started has no link and is still the next stage: it carries
+the command line of an operator with the gate directory and the reports that have survivors,
+which is the script operate_gate.sh where the study directory holds it and babregen gate
+start otherwise. A complete gate that holds fewer survivors than the study says so. A coding
+without a proposal has the label "finished", not "blocked". study_gaps names what a study
+lacks that no stage can still bring (a record that cannot be read, runs without a completed
+canary, a control against its expectation, results that the plan names), and the overview
+does not call such a study done.
+study_changes lists the files of the machine part that are new, changed or removed against
+HEAD: everything below the study directory but its gate, its coding, a practice coding, the
 figures, the report REPORT.* and a run directory without a run.toml, and without a file that
-git ignores, a symbolic link or anything below sealed/ or proposals/."""
+git ignores, a symbolic link or anything below sealed/ or proposals/.
+A run record whose generator, base, final or judge is no table is listed with the files that
+cannot be read and takes no page down. For the row of a unit, a canary, a rescored copy, a
+control and a practice coding are no run of the unit; a rejected run without a coding asks for
+one also when a later run was accepted; an aborted run asks for the same seed again; and a
+complete gate that rated another number of survivors than the newest report is "of another
+report"."""
 reason = """
 A person who is new to a study must be told what comes next, and the order matters: a commit
 between two runs gives them different base commits, which babregen report lists as a deviation.
@@ -273,3 +285,28 @@ evaluations = [
     "test_with_a_study_its_table_and_not_the_unit_row_orders_the_steps",
 ]
 decisions = ["browser-interface", "study-report"]
+
+[[consumers]]
+ref = "tests/test_ui_study_commit_and_page.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "tests/test_ui_study_overview_vs_report.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "tests/test_ui_study_stage_links.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "tests/test_ui_study_unit_row.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "tests/ui_study_help.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""DRAFT tests of review agent R4 (deep check of the browser path, 2026-12-05): the commits
+"""Tests from the deep check of 2026-12-05: the commits
 and the push of a gate, in states that the person does not choose.
 
 A test whose name starts with ``test_finding_`` states what would be right and FAILS today;

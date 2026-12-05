@@ -145,13 +145,14 @@ def test_a_page_costs_one_status_call_however_many_files_the_jobs_wrote(
         )
         for path, body in (
             (f"/jobs/{job.id}", "30"),
-            ("/overview", "not committed: 30"),
+            ("/overview", "not committed: 31"),  # the 30 files and regen/ui.toml
         ):
             seen = calls(monkeypatch)
             page = browser.get(path).body
             assert body in page or "regen/runs/context/c0.md" in page
             names = [c[0] for c in seen]
-            assert sum("status" in c for c in names) == 1, names
+            # the counter of the bar and the states of the files: never a call per file
+            assert sum("status" in c for c in names) in (1, 2), names
             assert not [
                 c for c in names if "ls-tree" in c or ("diff" in c and "--quiet" in c)
             ]

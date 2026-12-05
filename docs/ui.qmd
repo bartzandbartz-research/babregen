@@ -86,7 +86,16 @@ the line under a unit is left out for these steps.
 
 A mutation report or a run is marked stale when the module or the evaluations it was made
 from have changed, and the overview then proposes the rerun. The top bar shows the pilots,
-the job that runs and the number of files of the interface that are not committed.
+the job that runs and the number of files that are not committed. The number is what
+`git status` lists below the project, whoever wrote the files, and it is the same on every
+page. If `regen/ui.toml` cannot be read, the bar says so in the place of the pilots, and the
+pages that do not need the file are still served.
+
+A run record that was edited by hand and no longer has the shape of a run is listed under
+"Files that cannot be read" and does not stop the page. In the row of a unit, a canary, a
+rescored copy, a control and a practice coding do not count as a run of the unit. An
+aborted run asks for the same seed again. A rejected run asks for a coding until one
+exists, also when a later run was accepted.
 
 Below the units, the overview lists every gate and coding directory under `regen/runs/`
 with its stage and its next step, also those that were started in a terminal.
@@ -160,6 +169,17 @@ overview finds the reports and runs again, because it reads them from these file
 the context length and the endpoint, in a file below the git directory that belongs to this
 clone and cannot be committed. Until these values are set, the step says what is missing
 instead of offering its button.
+
+The endpoint is `http://localhost:PORT`, `http://127.0.0.1:PORT` or `http://[::1]:PORT`,
+with nothing after the port. The settings refuse every other form, such as an address with
+`/v1`, because the step `local` would refuse it when it runs. A refused form comes back with
+what was typed. If the file of the settings is damaged, the page says so above an empty
+form, and a save writes the file anew. The other steps do not read the file and stay
+available.
+
+"Save and continue" and "Save" of the start page write `regen/ui.toml` only if a value
+changes. The file is tracked, may be written by hand and is frozen with a study, so a save
+that changes nothing leaves it as it is.
 
 The settings page has two more fields for the model, the template and the reasoning mode.
 Each is a list of the values of the options `--template` and `--reasoning` of
@@ -285,7 +305,7 @@ stage on. One row carries the mark "next".
 | runs | `local` | until the plan is met or the reproduction has begun, and not after a control against its expectation |
 | reproduction | `rescore` | from the first run on, to be taken after the last one, until every run with a verdict has its copy |
 | commit | the page "Commit the machine part of the study" | after the reproduction, while a file is not committed |
-| gate | the command of the operator script or `gate start`, then the page of the gate | after the commit, if a mutant survived |
+| gate | the command of the operator, then the page of the gate | after the commit, if a mutant survived |
 | coding | `coding start`, then the page of the coding | after the commit, if a run was rejected |
 
 : The stages of a study on the overview. {#tbl-ui-stages}
@@ -299,12 +319,18 @@ no result of the machine part. The page shows the files before the press. The co
 refused if a file changed in between. Without a study the single result pages keep
 their commit button.
 
-The stage of the gate has a link only where no operator script exists. If the study directory
-holds `operate_gate.sh`, as after the setup of the tutorial, the row shows the command line
-of the script with the gate directory and the reports that have survivors, and says what
-the script does. The script prints no verdict, so the rater may start it. A gate that was
-started by the link waits for an operator at once, which is why the row offers the
-command and not the link.
+The stage of the gate has no link. A gate that is started waits for an operator at once,
+so the row shows the command of the operator with the gate directory and the reports that
+have survivors. If the study directory holds `operate_gate.sh`, as after the setup of the
+tutorial, this is the command line of the script, and the row says what the script does.
+The script prints no verdict, so the rater may start it. Without the script the row shows
+`babregen gate start`. The step "Start a gate" stays for a gate outside a study.
+
+A study can lack something that no stage still brings: a record that cannot be read, runs
+without a completed canary, a control against its expectation, or a result that the plan
+names. The section then lists these gaps below the table and does not say that every stage
+is done. A file of the machine part that was committed and then removed counts as a change,
+and the commit of the machine part takes the removal.
 
 A stage says what the files show against the plan. A control against its expectation
 stops the study on the controls: the row keeps the mark "next", names the control, and

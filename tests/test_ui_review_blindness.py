@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""DRAFT tests of review agent R4 (deep check of the browser path, 2026-12-05): blindness.
+"""Tests from the deep check of 2026-12-05: blindness.
 
 Both tests hold today. They try, at every stage of a gate and of a coding, every address of
 the interface that reads a file, shows a hash, a log or the text of an exception, with files

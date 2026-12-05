@@ -21,7 +21,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from babregen._tools import ConfigurationError
 from babregen.spec import toml_string
@@ -44,6 +43,7 @@ __all__ = [
     "machine_from_fields",
     "machine_path",
     "ui_path",
+    "ui_unchanged",
     "write_machine",
     "write_ui",
 ]
@@ -71,6 +71,11 @@ _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 _PROTOCOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _SHA = re.compile(r"[0-9a-fA-F]{64}")
 _LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+_ENDPOINT = re.compile(
+    r"http://(?P<host>[A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::(?P<port>[0-9]{1,5}))?/?"
+)
+"""The whole text of an endpoint, as the step ``local`` reads it (`drivers.local`): the
+settings refuse what that step would refuse when it runs."""
 
 
 def _oneline(label: str, value: object) -> str:
@@ -202,7 +207,7 @@ class UiConfig:
         if not _PROTOCOL.fullmatch(self.protocol):
             raise ValueError(f"protocol {self.protocol!r} is not a decision id")
         if self.study and (
-            not _PROTOCOL.fullmatch(self.study) or self.study in RESERVED
+            not _PROTOCOL.fullmatch(self.study) or self.study.lower() in RESERVED
         ):
             raise ValueError(
                 f"study {self.study!r} is not the name of a study directory below "
@@ -253,13 +258,15 @@ class LocalOptions:
         ):
             raise ValueError("context_length must be a positive integer")
         if self.endpoint is not None:
-            parts = urlsplit(_oneline("endpoint", self.endpoint))
-            if parts.scheme not in ("http", "https") or (
-                parts.hostname not in _LOCAL_HOSTS
-            ):
+            found = _ENDPOINT.fullmatch(_oneline("endpoint", self.endpoint))
+            host = found["host"].lower().strip("[]") if found else ""
+            port = int(found["port"] or 80) if found else 0
+            if host not in _LOCAL_HOSTS or not 0 < port < 65536:
                 raise ValueError(
-                    "endpoint must be an http(s) URL of this machine "
-                    "(127.0.0.1, localhost or ::1)"
+                    "endpoint must be an address of this machine: "
+                    "http://localhost:PORT, http://127.0.0.1:PORT or http://[::1]:PORT, "
+                    "with nothing after the port (no path such as /v1, no https, no "
+                    "user). This is the rule of the step local"
                 )
         for name, value, allowed in (
             ("template", self.template, TEMPLATES),
@@ -568,8 +575,22 @@ def write_ui(root: Path, config: UiConfig) -> Path:
     The file is replaced in one step, so a reader never sees half of it.
     """
     path = ui_path(root)
-    _write(path, dump_ui(config), 0o644)
+    if not ui_unchanged(root, config):
+        _write(path, dump_ui(config), 0o644)
     return path
+
+
+def ui_unchanged(root: Path, config: UiConfig) -> bool:
+    """Whether ``regen/ui.toml`` exists and says exactly what `config` says.
+
+    `write_ui` leaves such a file as it is. The file is tracked and may be written by hand,
+    with a comment or another layout, and a study freezes it: a save that changes nothing
+    must not make the tree dirty.
+    """
+    try:
+        return ui_path(root).is_file() and load_ui(root) == config
+    except ConfigurationError:
+        return False
 
 
 def write_machine(state_dir: Path, config: MachineConfig) -> Path:

@@ -771,6 +771,7 @@ def study_table(page: str) -> dict[str, dict[str, object]]:
             "holds": text_of(cells[1]).strip(),
             "action": text_of(link.group(2)).strip() if link else "",
             "href": _html.unescape(link.group(1)) if link else "",
+            "way": text_of(cells[2]).strip(),
             "next": "next" in text_of(cells[0]).split(),
         }
     return stages

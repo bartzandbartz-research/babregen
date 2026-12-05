@@ -683,7 +683,12 @@ def test_the_overview_lists_what_the_study_holds_and_links_its_steps(sub):
     # the gate commits by itself: it is offered after the commit of the machine part
     assert 'href="/step/gate-start"' not in page
     assert "It starts after the commit of the machine part" in page
-    assert 'href="/step/gate-start"' in committed
+    # an operator starts the gate: the row shows the command and no link (decision D2)
+    assert 'href="/step/gate-start"' not in committed
+    assert (
+        f"babregen gate start {STUDY}/gate {STUDY}/mutation/core.calc.toml" in committed
+    )
+    assert html.esc(status.START_NOTE) in committed
     assert 'href="/study/commit"' not in committed
     assert 'href="/step/coding-start"' not in committed  # no run was rejected
     for address in ("score", "mutate", "local", "rescore"):
@@ -751,7 +756,10 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
     # a rejected control is no run: nothing asks for a coding
     assert closed["coding"].holds == "none needed: no run was rejected"
     assert upcoming() == ["gate"]  # committed: the survivors come next
-    assert stages()["gate"].href == "/step/gate-start"
+    assert (stages()["gate"].action, stages()["gate"].href) == ("", "")
+    assert stages()["gate"].command == (
+        f"babregen gate start {STUDY}/gate {STUDY}/mutation/core.calc.toml"
+    )
     (sub / STUDY / status.OPERATOR_SCRIPT).write_text("#!/bin/sh\n", encoding="utf-8")
     found = status.find_results(sub, STUDY)
     scripted = {s.name: s for s in status.study_stages(found, STUDY, root=sub)}["gate"]

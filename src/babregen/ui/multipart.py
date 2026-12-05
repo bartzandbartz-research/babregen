@@ -138,6 +138,11 @@ def parse(body: bytes, content_type: str) -> Upload:
         if given or "content-disposition" not in headers:
             raise ValueError("A part of the upload has a header that is not accepted.")
         disposition = _DISPOSITION.fullmatch(headers["content-disposition"])
+        if disposition is None and "\\" in headers["content-disposition"]:
+            raise ValueError(
+                "The name of the chosen file holds a backslash, which is not accepted. "
+                "Rename the file and choose it again."
+            )
         if disposition is None:
             raise ValueError("A part of the upload is not a form-data field.")
         name, filename = disposition.group(1), disposition.group(2)

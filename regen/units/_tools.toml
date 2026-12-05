@@ -366,3 +366,18 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_ui_shutdown.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/ui/web.py"
+kind = "code"
+note = "code of the interface"
+
+[[consumers]]
+ref = "tests/test_ui_settings.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "tests/test_ui_study_commit_and_page.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"

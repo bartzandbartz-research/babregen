@@ -45,6 +45,7 @@ __all__ = [
     "OPERATOR_NOTE",
     "OPERATOR_SCRIPT",
     "OPERATOR_STEPS",
+    "START_NOTE",
     "STOP_CLASSES",
     "Cell",
     "PilotStatus",
@@ -59,6 +60,7 @@ __all__ = [
     "review_id",
     "study_changes",
     "study_facts",
+    "study_gaps",
     "study_rows",
     "study_stages",
     "waits_for_operator",
@@ -276,6 +278,11 @@ def _in_order(name: str) -> tuple[str, int]:
     return found["stem"] + (found["suffix"] or ""), int(found["k"])
 
 
+_RUN_TABLES = ("generator", "base", "final", "judge")
+"""The keys of a run record that hold a table. A record that was edited by hand and holds
+a text or a list there is listed with the files that cannot be read."""
+
+
 def find_results(root: Path, study: str = "") -> Results:
     """Walk ``regen/runs/`` once: mutation reports, run records and review directories.
 
@@ -296,7 +303,13 @@ def find_results(root: Path, study: str = "") -> Results:
         if "coding.toml" in files:
             found.codings.append(rel)
         if "run.toml" in files and (run := _read(found, root, Path(here) / "run.toml")):
-            found.runs.append((rel, run))
+            odd = [k for k in _RUN_TABLES if k in run and not isinstance(run[k], dict)]
+            if odd:
+                found.unreadable.append(
+                    (f"{rel}/run.toml", f"{', '.join(odd)}: no table, as a run has it")
+                )
+            else:
+                found.runs.append((rel, run))
         if Path(here) in places:
             for name in sorted(files, key=_in_order):
                 path = Path(here) / name
@@ -364,6 +377,15 @@ OPERATOR_SCRIPT = "operate_gate.sh"
 setup of the tutorial puts it there. Where it exists, the stage "gate" of the study shows
 its command line and no link, so that the rater does not start a gate that then waits for
 an operator."""
+
+START_NOTE = (
+    "An operator runs this in a terminal, in the project root, and then lets the two "
+    "agents write their proposals as the page of the gate says. The interface has no "
+    "button for these steps: whoever draws and seals the proposals does not rate. When "
+    "the gate is started, load this page: the row then links the gate."
+)
+"""What the overview says below the command that starts a gate of a study without the
+script of the operator."""
 
 OPERATOR_NOTE = (
     "An operator runs this in a terminal, in the project root. PROPOSER is the proposer "
@@ -450,6 +472,7 @@ class StudyFacts:
         wrong (tuple[str, ...]): One sentence for each control against its expectation.
         mutated (dict[str, int]): The survivors of each unit, from its newest report.
         reports (dict[str, str]): That report of each unit, as a path below the root.
+        protocols (tuple[str, ...]): The protocol records that the runs name, sorted.
         canary (bool): Whether a canary is completed.
         tries (dict[tuple[str, str], list[tuple[str, dict]]]): The run directories with a
             record, by unit and seed, each list in the order of its tries.
@@ -468,6 +491,7 @@ class StudyFacts:
     wrong: tuple[str, ...]
     mutated: dict[str, int]
     reports: dict[str, str]
+    protocols: tuple[str, ...]
     canary: bool
     tries: dict[tuple[str, str], list[tuple[str, dict]]]
     done: set[tuple[str, str]]
@@ -561,6 +585,15 @@ def study_facts(
         wrong=wrong,
         mutated=mutated,
         reports=reports,
+        protocols=tuple(
+            sorted(
+                {
+                    str(data["protocol_record"])
+                    for data in runs.values()
+                    if data.get("protocol_record")
+                }
+            )
+        ),
         canary=canary,
         tries=tries,
         done={
@@ -636,9 +669,16 @@ def study_stages(
         got = review.get(kind)
         if got is not None:
             done = got.stage == "complete"
+            said = got.stage if done else f"{got.stage}, next: {got.next}"
+            rated = _rated(got) if kind == "gate" else None
+            if done and rated is not None and rated < needed:
+                said += (
+                    f" for {rated} of the {needed} survivors of the study: a report "
+                    "with survivors was left out, which babregen report lists as a "
+                    "deviation"
+                )
             return Stage(
-                kind, got.stage if done else f"{got.stage}, next: {got.next}",
-                "" if done else f"open the {kind}", f"/review/{got.id}/",
+                kind, said, "" if done else f"open the {kind}", f"/review/{got.id}/",
             )  # fmt: skip
         if not needed:
             return Stage(kind, none)
@@ -647,17 +687,19 @@ def study_stages(
             return Stage(
                 kind, f"{holds}. It starts after the commit of the machine part"
             )
-        script = f"{study}/{OPERATOR_SCRIPT}"
-        if kind == "gate" and root is not None and (root / script).is_file():
-            # the operator starts the gate with the script: no link, the command (ADR, D2)
+        if kind == "gate":
+            # an operator starts the gate: no link, the command (ADR, decision D2)
             given = " ".join(
                 facts.reports[unit]
                 for unit, alive in sorted(facts.mutated.items())
                 if alive and unit in facts.reports
             )
-            return Stage(
-                kind, holds, command=f"bash {script} {study}/gate $PROPOSER {given}"
-            )
+            script = f"{study}/{OPERATOR_SCRIPT}"
+            if root is not None and (root / script).is_file():
+                command = f"bash {script} {study}/gate $PROPOSER {given}"
+            else:
+                command = f"babregen gate start {study}/gate {given}"
+            return Stage(kind, holds, command=command)
         return Stage(kind, holds, f"start the {kind}", f"/step/{kind}-start")
 
     scored = len(part["control"])
@@ -702,6 +744,11 @@ def study_stages(
         )
     if len(facts.bases) > 1:
         said += f". The results name {len(facts.bases)} base commits"
+    if len(facts.protocols) > 1:
+        said += (
+            f". The runs name {len(facts.protocols)} protocol records: "
+            + ", ".join(facts.protocols)
+        )
     more_runs = len(facts.done) < planned if planned else True
     if not needed:
         reproduction = "not rescored"
@@ -777,6 +824,44 @@ def study_stages(
     )
 
 
+def study_gaps(
+    found: Results, study: str, facts: StudyFacts, plan: StudyPlan | None = None
+) -> list[str]:
+    """What a study lacks that no stage can still bring, in plain words.
+
+    The table of the stages can have no next stage while the study is not whole: a record
+    that cannot be read, runs without a completed canary, a control against its
+    expectation, and, with a plan, a control, a unit or a run that the plan names and the
+    study does not hold. ``babregen report`` refuses the first and lists the others as
+    deviations, so the overview does not call such a study done.
+    """
+    gaps = [
+        f"{name} cannot be read, and babregen report refuses the study until it is "
+        "corrected or removed"
+        for name, _reason in found.unreadable
+        if name.startswith(f"{study}/")
+    ]
+    if facts.tries and not facts.canary:
+        gaps.append("the runs have no completed canary")
+    gaps += [f"the control {said}" for said in facts.wrong]
+    if plan is not None:
+        gaps += [
+            f"the control {c.name} of the plan is not scored"
+            for c in plan.controls
+            if c.name not in facts.controls
+        ]
+        gaps += [
+            f"the unit {unit} of the plan has no mutation report"
+            for unit in plan.units
+            if unit not in facts.mutated
+        ]
+        if len(facts.done) < len(plan.runs):
+            gaps.append(
+                f"{len(facts.done)} of {len(plan.runs)} runs of the plan are completed"
+            )
+    return gaps
+
+
 def study_changes(root: Path, study: str, inside: str | None = None) -> list[str]:
     """The files of the machine part of the study that are not committed as they are.
 
@@ -825,6 +910,10 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
             continue  # a stopped command left it without a record: no result
         if (root / rel).is_file() and not (root / rel).is_symlink():
             names.append(rel)
+        elif "D" in entry[:2] and not (root / rel).exists():
+            names.append(
+                rel
+            )  # a committed file that was removed: the commit removes it
     return sorted(names)
 
 
@@ -888,6 +977,24 @@ def waits_for_operator(reviews: tuple[ReviewDir, ...]) -> bool:
         r.kind == "gate" and r.raw is not None and r.raw.next_step in OPERATOR_STEPS
         for r in reviews
     )
+
+
+def _rated(review: ReviewDir) -> int | None:
+    """How many survivors a gate holds, from its status or its facts; ``None`` if neither
+    says it."""
+    if review.raw is not None and review.raw.survivors is not None:
+        return int(review.raw.survivors)
+    for fact in review.facts:
+        found = re.fullmatch(r"([0-9]+) survivors?", fact)
+        if found:
+            return int(found[1])
+    return None
+
+
+_NO_RUN = ("rescore", "controls", "practice")
+"""The directories below which a run record is no run of its unit for the row of the unit:
+a rescored copy repeats a run, a control scores a prepared candidate, and a practice
+coding is no result."""
 
 
 def _about(names: tuple[str, ...], spec: RegenSpec, module: str) -> bool:
@@ -977,15 +1084,32 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
     else:
         mutated = Cell("not run", "", "mutate")
     mine = [r for r in reviews if r.kind == "gate" and _about(r.units, spec, module)]
+    # a complete gate that rated another number of survivors was made for another report
+    rated = _rated(mine[-1]) if mine else None
+    other_gate = (
+        f"the gate {mine[-1].path} is complete for {rated} survivors, and the newest "
+        f"report of {stem} has {survivors}"
+        if mine and mine[-1].stage == "complete" and survivors
+        and rated is not None and rated != survivors
+        else ""
+    )  # fmt: skip
     gated = (
         Cell(mine[-1].stage, "ok" if mine[-1].stage == "complete" else "result")
-        if mine
+        if mine and not other_gate
+        else Cell("of another report", "result") if other_gate
         else Cell("none needed", "ok") if survivors == 0 else Cell("none")
-    )
+    )  # fmt: skip
     runs = sorted(
-        (d for p, d in found.runs if d.get("unit") in (stem, module)),
+        (
+            d
+            for p, d in found.runs
+            if d.get("unit") in (stem, module)
+            and d.get("protocol") != "canary"  # a canary judges no module
+            and not set(Path(p).parts) & set(_NO_RUN)
+        ),
         key=lambda d: str(d.get("started", "")),
     )
+    rejected = [d for d in runs if d.get("accepted") is False]
     stale_run = [f for f in findings if f.id in ("PROV08", "PROV09")]
     if runs:
         accepted = runs[-1].get("accepted")
@@ -1005,11 +1129,17 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         )
     else:
         ran = Cell("not run", "", "score")
-    coded = [r for r in reviews if r.kind == "coding" and _about(r.units, spec, module)]
+    coded = [
+        r
+        for r in reviews
+        if r.kind == "coding"
+        and _about(r.units, spec, module)
+        and "practice" not in Path(r.path).parts
+    ]
     coding_cell = (
         Cell(coded[-1].stage, "ok" if coded[-1].stage == "complete" else "result")
         if coded
-        else Cell("none needed", "ok") if runs and ran.text == "accepted" else Cell("waits" if not runs else "none")
+        else Cell("none needed", "ok") if runs and not rejected else Cell("waits" if not runs else "none")
     )  # fmt: skip
     cells = (Cell("ok"), checked, deleted, mutated, gated, ran, coding_cell)
 
@@ -1022,9 +1152,11 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         return row(f"run the mutation analysis of {stem} again", damaged, "mutate")
     if stale_report:
         return row(f"run the mutation analysis of {stem} again", stale_report, "mutate")
-    if survivors and not mine:
+    if survivors and (not mine or other_gate):
         return row(
-            f"start the gate for the {survivors} survivors of {stem}", "", "gate-start"
+            f"start the gate for the {survivors} survivors of {stem}",
+            other_gate,
+            "gate-start",
         )
     if mine and mine[-1].stage != "complete":
         last = mine[-1]
@@ -1041,7 +1173,14 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
         return row(
             f"judge or regenerate {stem} again", stale_run[0].message, "score", "local"
         )
-    if ran.text == "rejected" and not coded:
+    if ran.text == "aborted":
+        return row(
+            f"start the aborted run of {stem} again, with the same seed: the machine "
+            "failed, not the model",
+            "",
+            "local",
+        )
+    if rejected and not coded:
         return row("code the failure of the rejected run", "", "coding-start")
     if coded and coded[-1].stage != "complete":
         return UnitRow(

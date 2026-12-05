@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""DRAFT tests of review agent R4 (deep check of the browser path, 2026-12-05): the coding.
+"""Tests from the deep check of 2026-12-05: the coding.
 
 A test whose name starts with ``test_finding_`` states what would be right and FAILS today;
 the others hold. Everything is a FIXTURE in a temporary project: the answers are dummy

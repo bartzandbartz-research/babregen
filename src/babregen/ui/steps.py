@@ -428,7 +428,7 @@ def form_html(
         where = "".join(
             f"<p>Set it on the {html.link(href, text)}.</p>"
             for word, href, text in (
-                ("this machine", "/settings", "settings page"),
+                ("settings page", "/settings", "settings page"),
                 ("start page", "/", "start page"),
             )
             if any(word in m for m in missing)
@@ -755,13 +755,11 @@ def _local_missing(c: Context) -> list[str]:
     """What ``local`` still needs: the options of this machine and the protocol record."""
     local = c.machine.local
     wanted = (
-        ("model", local.model),
-        ("model_sha256", local.model_sha256),
-        ("context_length", local.context_length),
+        ("Model", local.model),
+        ("Model SHA-256", local.model_sha256),
+        ("Context length", local.context_length),
     )
-    missing = [
-        f"{name} in the settings of this machine" for name, got in wanted if got is None
-    ]
+    missing = [f'"{name}" on the settings page' for name, got in wanted if got is None]
     if c.spec is not None and c.protocol not in c.spec.decisions:
         missing.append(
             f"the decision record {c.protocol!r} that fixes the protocol: write it with "

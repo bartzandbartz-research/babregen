@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""DRAFT helpers of review agent R4 (deep check of the browser path, 2026-12-05).
+"""Helpers for the tests of the gate and the coding in the browser.
 
 Everything here is a FIXTURE. Nothing is a human rating. The helpers walk a gate and a coding
 through the interface by requests and through the commands of the terminal, so that the two

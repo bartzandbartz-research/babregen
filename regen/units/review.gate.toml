@@ -376,3 +376,13 @@ note = "helper or test of the gate and coding pages of the interface"
 ref = "tests/ui_review_walk.py"
 kind = "test"
 note = "helper or test of the gate and coding pages of the interface"
+
+[[consumers]]
+ref = "tests/test_ui_study_commit_and_page.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "tests/test_ui_study_stage_links.py"
+kind = "test"
+note = "test or helper of the interface, from the deep check of 2026-12-05"

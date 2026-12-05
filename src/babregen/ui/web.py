@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen._tools import ConfigurationError
 from babregen.ui import config, html
 from babregen.ui.jobs import Busy, JobStore, Outcome
 from babregen.ui.project import Loaded, Project, below_project, plain
@@ -118,12 +119,33 @@ class Route:
     handler: Handler
 
 
+def not_committed(app: App) -> str:
+    """How many files of the project git reports as new, changed or removed: the one
+    counter "not committed" of every page. It counts what ``git status`` lists below the
+    project, whoever wrote it, so it agrees with the row of the study and with a terminal.
+    """
+    done = _git.run(
+        app.project.root, "status", "--porcelain=v1", "-z", "--untracked-files=all",
+        "--no-renames", "--", ".",
+    )  # fmt: skip
+    if done.returncode != 0:
+        return "unknown"
+    return str(sum(1 for entry in done.stdout.split("\0") if len(entry) > 3))
+
+
 def bar(app: App) -> list[tuple[str, object]]:
-    pilots = len(config.load_ui(app.project.root).pilots)
+    """The counters of the top bar. A ``regen/ui.toml`` that cannot be read is said in the
+    place of the count of the pilots: a page that does not need the file is still served.
+    """
+    try:
+        pilots = f"{len(config.load_ui(app.project.root).pilots)} chosen"
+    except ConfigurationError:
+        pilots = "regen/ui.toml cannot be read"
     running = app.store.current()
     return [
-        ("pilots", f"{pilots} chosen"),
+        ("pilots", pilots),
         ("running", running.title if running else "nothing"),
+        ("not committed", not_committed(app)),
     ]
 
 

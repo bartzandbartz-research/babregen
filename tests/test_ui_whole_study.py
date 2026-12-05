@@ -519,7 +519,11 @@ def test_the_gate_is_not_led_before_the_runs(study, tmp_path):
     assert "come after its machine part" in text_of(early.body)
     assert not (study / A / "gate").exists()
     assert before["action"] == ""  # rescored, not committed yet
-    assert after["action"] == "start the gate" and after["next"]
+    # committed: the gate is next, with the command of the operator and no link (D2)
+    assert after["action"] == "" and after["next"]
+    way = str(after["way"])
+    assert f"{A}/gate {A}/mutation/{STEM}.toml" in way.replace("$PROPOSER ", "")
+    assert way.startswith(("bash ", "babregen gate start "))
     _, report = report_of(study, tmp_path)
     assert "the files name 2 base commits" not in section(report, "Deviations")
 
@@ -551,8 +555,8 @@ def test_no_commit_button_moves_the_base_between_two_runs(study, tmp_path):
 def test_the_gate_started_by_the_link_of_the_overview_ends_as_the_gate_of_the_script(
     machine_part, walks, tmp_path
 ):
-    """The gate is started by the link "start the
-    gate" and its start is committed by the button of the result page. The operator script
+    """The gate is started by the step "Start a gate", which the row of the study no longer
+    links, and its start is committed by the button of the result page. The operator script
     then finds ``gate.toml`` and goes on, the commit of the seal lists one file, and the
     gate ends with the same files and the same ``gate report`` as the gate that the script
     started."""
@@ -560,8 +564,8 @@ def test_the_gate_started_by_the_link_of_the_overview_ends_as_the_gate_of_the_sc
     with interface(root) as web:
         walk = Walk(root)
         row = study_table(web.get("/overview").body)["gate"]
-        assert row["action"] == "start the gate" and row["next"]
-        form = web.get(str(row["href"])).body
+        assert row["action"] == "" and row["next"]
+        form = web.get("/step/gate-start").body
         offered = re.findall(r'name="reports" value="([^"]+)"', form)
         assert offered == [f"{A}/mutation/{STEM}.toml"]
         started = wait_job(web, web.post("/step/gate-start", {"reports": offered}))
