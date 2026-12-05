@@ -32,7 +32,7 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlsplit
 
 from babregen._tools import ConfigurationError
-from babregen.ui import html, multipart, results, routes
+from babregen.ui import html, multipart, results, routes, web
 from babregen.ui.jobs import JobStore
 from babregen.ui.project import Project, plain
 
@@ -46,6 +46,8 @@ __all__ = [
     "POLICY",
     "TIMEOUT",
     "UPLOAD_PATH",
+    "AlreadyRunning",
+    "Handler",
     "UiServer",
     "create_server",
 ]
@@ -164,7 +166,7 @@ class UiServer(ThreadingHTTPServer):
     """The server of one project.
 
     Attributes:
-        app (routes.App): The project and its jobs.
+        app (web.App): The project and its jobs.
         launch_token (str | None): The token of the launch address; ``None`` once used.
         sessions (set[str]): The valid session cookies.
         on_launch (Callable | None): Called once when the launch token was used.
@@ -189,14 +191,14 @@ class UiServer(ThreadingHTTPServer):
         except BaseException:
             self.lock.release()
             raise
-        self.app = routes.App(project, store)
+        self.app = web.App(project, store)
         self.launch_token: str | None = secrets.token_urlsafe(32)
         self.sessions: set[str] = set()
         self.on_launch = None
         self._secret = secrets.token_bytes(32)
         self._guard = threading.Lock()
         try:
-            super().__init__(("127.0.0.1", port), _Handler)
+            super().__init__(("127.0.0.1", port), Handler)
         except OSError as exc:
             self.lock.release()
             raise ConfigurationError(
@@ -334,7 +336,7 @@ class _Deadline:
         self._raw.close()
 
 
-class _Handler(BaseHTTPRequestHandler):
+class Handler(BaseHTTPRequestHandler):
     timeout = TIMEOUT
     _policy = POLICY  # a response may carry its own, see Response.policy
     protocol_version = "HTTP/1.0"
@@ -369,7 +371,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     # -- plumbing
 
-    def _send(self, response: routes.Response, cookie: str = "") -> None:
+    def _send(self, response: web.Response, cookie: str = "") -> None:
         self.send_response(response.status)
         self.send_header("Content-Type", response.content_type)
         self.send_header("Content-Length", str(len(response.body)))
@@ -399,7 +401,7 @@ class _Handler(BaseHTTPRequestHandler):
             body=f'<p class="error">{html.esc(message)}</p>',
             nav=known,
         )
-        self._send(routes.Response(status, body.encode("utf-8"), headers=headers))
+        self._send(web.Response(status, body.encode("utf-8"), headers=headers))
 
     def _session(self) -> str | None:
         cookies = SimpleCookie()
@@ -549,7 +551,7 @@ class _Handler(BaseHTTPRequestHandler):
             )
             return
         route, groups = found
-        request = routes.Request(
+        request = web.Request(
             method,
             path,
             parse_qs(parts.query, keep_blank_values=True),
@@ -600,7 +602,7 @@ class _Handler(BaseHTTPRequestHandler):
             if self._session() is not None:
                 # a reload of the launch address, or the back button to it: the browser
                 # has its session already
-                self._send(routes.redirect("/"))
+                self._send(web.redirect("/"))
                 return
             self._fail(
                 403,
@@ -609,4 +611,4 @@ class _Handler(BaseHTTPRequestHandler):
                 "runs, it keeps running with its job and opens a new address for it.",
             )
             return
-        self._send(routes.redirect("/"), cookie=session)
+        self._send(web.redirect("/"), cookie=session)

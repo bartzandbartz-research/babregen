@@ -26,6 +26,9 @@ from babregen import ui
 from babregen._tools import ConfigurationError
 from babregen.ui.project import Project
 
+pytestmark = pytest.mark.regen
+
+
 SERVE = """
 import sys, time
 from pathlib import Path

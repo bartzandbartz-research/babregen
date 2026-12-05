@@ -349,7 +349,7 @@ def test_a_body_that_is_not_utf8_is_refused(client):
 
 
 def test_a_silent_connection_is_closed_after_the_time_limit(live, monkeypatch, client):
-    monkeypatch.setattr(server._Handler, "timeout", 0.3)
+    monkeypatch.setattr(server.Handler, "timeout", 0.3)
     with socket.create_connection(("127.0.0.1", live.port), timeout=5) as raw:
         raw.sendall(b"POST /settings HTTP/1.0\r\n")  # never finishes
         assert raw.recv(65536) == b""  # the server closed the connection
@@ -357,7 +357,7 @@ def test_a_silent_connection_is_closed_after_the_time_limit(live, monkeypatch, c
 
 
 def test_a_slow_body_gets_408(live, client, monkeypatch):
-    monkeypatch.setattr(server._Handler, "timeout", 0.3)
+    monkeypatch.setattr(server.Handler, "timeout", 0.3)
     with socket.create_connection(("127.0.0.1", live.port), timeout=5) as raw:
         raw.sendall(
             (
@@ -382,7 +382,7 @@ def test_a_crash_of_a_page_is_a_500_and_the_server_goes_on(
     def boom(request):
         raise RuntimeError("secret detail")
 
-    from babregen.ui import routes
+    from babregen.ui import routes, web
 
     route = routes.ROUTES[3]
     assert route.pattern.pattern == "/jobs"
@@ -391,7 +391,7 @@ def test_a_crash_of_a_page_is_a_500_and_the_server_goes_on(
         "ROUTES",
         (
             *routes.ROUTES[:3],
-            routes.Route("GET", route.pattern, boom),
+            web.Route("GET", route.pattern, boom),
             *routes.ROUTES[4:],
         ),
     )
@@ -435,7 +435,7 @@ def test_a_client_that_sends_headers_slowly_is_cut_off_by_the_deadline_of_the_re
     live, client, monkeypatch
 ):
     monkeypatch.setattr(
-        server._Handler, "timeout", 1.0
+        server.Handler, "timeout", 1.0
     )  # each pause below stays under it
     head = f"GET / HTTP/1.0\r\nHost: {live.host}\r\nCookie: {client.cookie}\r\nX-Pad: ".encode()
     ended = dribble(live, client, head, b"a" * 40, 0.3, 6)
@@ -446,7 +446,7 @@ def test_a_client_that_sends_headers_slowly_is_cut_off_by_the_deadline_of_the_re
 def test_a_client_that_sends_the_body_slowly_is_cut_off_by_the_deadline_of_the_request(
     live, client, monkeypatch
 ):
-    monkeypatch.setattr(server._Handler, "timeout", 1.0)
+    monkeypatch.setattr(server.Handler, "timeout", 1.0)
     head = (
         f"POST /settings HTTP/1.0\r\nHost: {live.host}\r\nOrigin: {live.origin}\r\n"
         f"Cookie: {client.cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n"

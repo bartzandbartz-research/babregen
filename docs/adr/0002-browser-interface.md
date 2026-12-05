@@ -1165,3 +1165,18 @@ That stays true for a project without the table `[plan]`. With it the rule is re
 - A refusal for a browser without a session links nothing. A link whose address holds
   a control character is shown as text. A connection that the browser drops prints
   nothing.
+
+### The records of the interface (section 14)
+
+Three modules of the interface had no unit record: the server, the rules of the review
+pages and the route table. They hold the decisions that the deep check changed, so each
+has a record now, with the tests of those decisions as its evaluations.
+
+- `ui.server`: the launch address, the session and the form token, the port and the
+  lock of the project, the stop of the server.
+- `ui.reviews`: the two paths leave the same files, a committed file is no step, the
+  files of the start are in every commit list, and the dead ends of the pages.
+- `ui.routes`: the settings page, a damaged or hand-written configuration file, the
+  overview and the commit of the machine part.
+
+`babregen check` reads 29 units.

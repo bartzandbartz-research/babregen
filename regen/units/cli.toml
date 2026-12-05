@@ -291,7 +291,7 @@ kind = "test"
 note = "the commands of the terminal walk, through cli.main"
 
 [[consumers]]
-ref = "tests/test_ui_session.py"
+ref = "tests/test_regen_eval_ui_server.py"
 kind = "test"
 
 [[consumers]]

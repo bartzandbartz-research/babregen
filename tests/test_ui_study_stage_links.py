@@ -65,7 +65,7 @@ def overview(web) -> str:
 # --- the link "start the gate" (known finding 1) ---------------------------------------
 
 
-def test_r3_10_the_next_stage_after_the_commit_is_not_a_link_that_ends_in_a_terminal(
+def test_the_next_stage_after_the_commit_is_not_a_link_that_ends_in_a_terminal(
     sub,
 ):
     """R3-10 (known finding 1). After the commit of the machine part the mark "next" is on
@@ -84,7 +84,7 @@ def test_r3_10_the_next_stage_after_the_commit_is_not_a_link_that_ends_in_a_term
     assert re.search("operator.*terminal", status.START_NOTE)
 
 
-def test_r3_10b_what_start_the_gate_does_and_what_the_overview_says_then(sub):
+def test_what_start_the_gate_does_and_what_the_overview_says_then(sub):
     """R3-10, recorded (this test passes; it says what happens today). The link it writes ``<study>/gate`` (gate.toml, two briefs,
     .gitignore), offers a commit button for them, and from then on the overview reloads
     itself every ten seconds and the row of the gate links a page without a button."""
@@ -122,7 +122,7 @@ def test_r3_10b_what_start_the_gate_does_and_what_the_overview_says_then(sub):
     assert re.findall(r'href="(/step/[a-z-]+)', gate_page) == ["/step/gate-check"]
 
 
-def test_r3_11_the_gate_can_be_started_while_the_runs_are_made(sub):
+def test_the_gate_can_be_started_while_the_runs_are_made(sub):
     """R3-11. "start the gate" is offered from the first report with a survivor on, before
     the canary and the runs. A gate that is started there keeps the overview reloading
     every ten seconds for the rest of the machine part (hours), because it waits for the
@@ -142,7 +142,7 @@ def test_r3_11_the_gate_can_be_started_while_the_runs_are_made(sub):
 # --- the link "start the coding" (known finding 4) --------------------------------------
 
 
-def test_r3_12_only_controls_are_rejected_then_nothing_writes_the_coding_of_the_study(
+def test_only_controls_are_rejected_then_nothing_writes_the_coding_of_the_study(
     sub,
 ):
     """R3-12 (known finding 4). No run was rejected; the negative control was, as it must
@@ -165,7 +165,7 @@ def test_r3_12_only_controls_are_rejected_then_nothing_writes_the_coding_of_the_
     assert not (sub / STUDY / "coding" / "coding.toml").exists()
 
 
-def test_r3_12b_after_the_practice_the_overview_leads_into_it_as_a_stage_of_the_study(
+def test_after_the_practice_the_overview_leads_into_it_as_a_stage_of_the_study(
     sub,
 ):
     """R3-12, what follows: with ``<study>/coding`` on disk the stage "coding" carries the
@@ -180,7 +180,7 @@ def test_r3_12b_after_the_practice_the_overview_leads_into_it_as_a_stage_of_the_
     assert upcoming(sub) == ["coding"]  # recorded: this is what happens today
 
 
-def test_r3_13_the_coding_of_a_study_counts_and_lists_its_rejected_runs_only(sub):
+def test_the_coding_of_a_study_counts_and_lists_its_rejected_runs_only(sub):
     """R3-13. One run was rejected. The stage says "not started: 2 rejected runs or
     controls", and the form of the step lists the control beside the run. A reader who
     ticks what the stage counts puts a control among the coded runs of the study. The
@@ -202,7 +202,7 @@ def test_r3_13_the_coding_of_a_study_counts_and_lists_its_rejected_runs_only(sub
 # --- which stage is next ------------------------------------------------------------------
 
 
-def test_sound_exactly_one_stage_is_marked_or_none(sub):
+def test_exactly_one_stage_is_marked_or_none(sub):
     """Sound: in every state that this file builds at most one stage carries the mark."""
     seen = []
     seen.append(upcoming(sub, 0))
@@ -231,7 +231,7 @@ def test_sound_exactly_one_stage_is_marked_or_none(sub):
     ]
 
 
-def test_sound_a_gate_outside_the_study_is_not_the_gate_of_the_study(sub):
+def test_a_gate_outside_the_study_is_not_the_gate_of_the_study(sub):
     """Sound: a gate elsewhere below regen/runs/ does not close the stage of the study;
     the report reads ``<study>/gate`` and nothing else, and so does the stage."""
     from babregen import load_spec
@@ -247,7 +247,7 @@ def test_sound_a_gate_outside_the_study_is_not_the_gate_of_the_study(sub):
     assert stages(sub, 0)["gate"].holds == "not started: 2 survivors"
 
 
-def test_sound_nothing_rejected_and_no_survivor_ends_the_table_with_the_report(sub):
+def test_nothing_rejected_and_no_survivor_ends_the_table_with_the_report(sub):
     """Sound: no survivor, nothing rejected, everything committed: no stage is marked and
     the page names the command of the report."""
     head = {"commit": git(sub, "rev-parse", "HEAD")}

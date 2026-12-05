@@ -45,7 +45,7 @@ from babregen.ui.web import (
     unreadable,
 )
 
-__all__ = ["ROUTES", "App", "Request", "Response", "Route", "resolve"]
+__all__ = ["NOT_ENDED", "ROUTES", "resolve", "unit_rows"]
 
 
 # --- start page and pilots -------------------------------------------------------
@@ -255,7 +255,7 @@ def _cell(unit: str, cell: status.Cell) -> html.Html:
     )
 
 
-def _unit_rows(
+def unit_rows(
     root: Path, row: status.UnitRow, study: bool = False
 ) -> list[list[object]]:
     first = (
@@ -411,7 +411,7 @@ def overview_page(request: Request) -> Response:
         rows = [
             r
             for row in pilot.rows
-            for r in _unit_rows(app.project.root, row, bool(chosen.study))
+            for r in unit_rows(app.project.root, row, bool(chosen.study))
         ]
         sections.append(
             f'{title}<p class="note">{html.esc(pilot.path)}</p>'

@@ -368,7 +368,7 @@ kind = "test"
 note = "starts a coding with `start`"
 
 [[consumers]]
-ref = "tests/test_ui_study_commit_and_page.py"
+ref = "tests/test_regen_eval_ui_study_pages.py"
 kind = "test"
 note = "test or helper of the interface, from the deep check of 2026-12-05"
 

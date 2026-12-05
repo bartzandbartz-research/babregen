@@ -218,7 +218,7 @@ def test_a_coding_in_progress_is_linked_from_the_row_of_its_unit(flow, web):
     # the row as the overview renders it
     from babregen.ui import routes
 
-    rendered = routes._unit_rows(flow.root, row)
+    rendered = routes.unit_rows(flow.root, row)
     cell = str(rendered[1][1])
     assert f"/review/{review.id}/" in links(cell), text_of(cell)
 

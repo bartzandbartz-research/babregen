@@ -39,7 +39,7 @@ def canary(where) -> None:
     )
 
 
-def test_r3_15_a_canary_is_no_run_of_the_unit(sub):
+def test_a_canary_is_no_run_of_the_unit(sub):
     """R3-15. Without a study directory the row is the only guide. After the mutation
     analysis and the canary the cell "run" says "completed" and the row names no next
     step: the canary, which judges no module, counts as the run of the unit."""
@@ -51,7 +51,7 @@ def test_r3_15_a_canary_is_no_run_of_the_unit(sub):
     assert row.next == "judge a candidate or regenerate core.calc"
 
 
-def test_r3_16_an_aborted_run_is_to_be_repeated(sub):
+def test_an_aborted_run_is_to_be_repeated(sub):
     """R3-16. The last run of the unit was aborted: the machine failed, the tutorial says
     to start the same unit and seed again. The cell says "aborted" and the row names no
     next step."""
@@ -65,7 +65,7 @@ def test_r3_16_an_aborted_run_is_to_be_repeated(sub):
     assert row.next != "", "an aborted run is the last word of the row"
 
 
-def test_r3_17_a_copy_of_a_run_does_not_hide_the_rejected_run_of_the_unit(sub):
+def test_a_copy_of_a_run_does_not_hide_the_rejected_run_of_the_unit(sub):
     """R3-17. The row takes the newest ``run.toml`` of the unit anywhere below regen/runs/:
     a control, a rescored copy and a candidate scored by hand count like a run. After
     ``rescore`` the newest record is the copy of the last run in the order of the names.
@@ -87,7 +87,7 @@ def test_r3_17_a_copy_of_a_run_does_not_hide_the_rejected_run_of_the_unit(sub):
     ), "the row of the unit contradicts the stage coding of the study"
 
 
-def test_r3_18_the_reason_of_a_stale_report_is_shown_with_a_study_too(sub):
+def test_the_reason_of_a_stale_report_is_shown_with_a_study_too(sub):
     """R3-18. With a study directory the overview drops the line "next: ..." of a unit
     whose step is one of the study (`routes._unit_rows`), and with it the reason. A report
     of the study that is stale (the module changed, or ``dirty = true``, which the report
@@ -106,7 +106,7 @@ def test_r3_18_the_reason_of_a_stale_report_is_shown_with_a_study_too(sub):
     assert "uncommitted changes" in named
 
 
-def test_r3_19_a_gate_of_an_older_report_does_not_answer_for_new_survivors(sub):
+def test_a_gate_of_an_older_report_does_not_answer_for_new_survivors(sub):
     """R3-19. The row takes the last gate that names the unit, whatever report it was
     started for. A complete gate of an earlier report (the archive of an earlier study)
     and a new report with survivors: the cell says "complete" and the row goes on to the
@@ -123,7 +123,7 @@ def test_r3_19_a_gate_of_an_older_report_does_not_answer_for_new_survivors(sub):
     assert "complete for 2 survivors" in row.blocked
 
 
-def test_sound_runs_without_a_time_keep_the_order_of_their_names(sub):
+def test_runs_without_a_time_keep_the_order_of_their_names(sub):
     """Sound, with a limit: two runs with the same or no ``started`` are ordered by their
     path (`os.walk` with sorted names, a stable sort), so the row does not change between
     two loads of the page."""
@@ -134,7 +134,7 @@ def test_sound_runs_without_a_time_keep_the_order_of_their_names(sub):
     assert seen == {"accepted"}
 
 
-def test_sound_the_report_of_the_study_wins_over_one_outside(sub):
+def test_the_report_of_the_study_wins_over_one_outside(sub):
     """Sound: with a study the row shows the newest report of the study, also when a
     report outside it has a later date in its name."""
     fixture_report(
@@ -146,7 +146,7 @@ def test_sound_the_report_of_the_study_wins_over_one_outside(sub):
     assert cells(unit_row(sub, ""))["mutation"].text == "3 of 4"
 
 
-def test_r3_19b_the_row_links_the_coding_of_the_study_and_not_the_practice(sub):
+def test_the_row_links_the_coding_of_the_study_and_not_the_practice(sub):
     """R3-19, second half. With a coding of the study and a practice coding below
     ``<study>/practice/coding`` (the place that the tutorial gives it), the row of the unit
     takes the last coding directory in the order of the paths, which is the practice."""
@@ -175,7 +175,7 @@ def test_r3_19b_the_row_links_the_coding_of_the_study_and_not_the_practice(sub):
     ), "the row of the unit opens the practice coding"
 
 
-def test_r3_28_a_complete_gate_that_left_out_a_report_is_not_the_end_of_the_gate(sub):
+def test_a_complete_gate_that_left_out_a_report_is_not_the_end_of_the_gate(sub):
     """R3-28. The gate of the study was started for one of two reports with survivors (the
     form of gate-start has one box for each report, none ticked). When that gate is
     complete, the stage says "complete" and offers nothing; a second gate is refused in

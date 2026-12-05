@@ -24,6 +24,8 @@ from babregen.cli import main
 from babregen.ui import config, server
 from babregen.ui.project import Project
 
+pytestmark = pytest.mark.regen
+
 
 @pytest.fixture
 def live(git_repo):

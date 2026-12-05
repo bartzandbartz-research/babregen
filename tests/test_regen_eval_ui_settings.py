@@ -18,6 +18,8 @@ from babregen.drivers import local as driver
 from babregen.ui import config
 from babregen.ui.project import Project
 
+pytestmark = pytest.mark.regen
+
 
 @pytest.fixture
 def live(git_repo):

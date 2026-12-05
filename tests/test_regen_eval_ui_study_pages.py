@@ -32,6 +32,9 @@ from ui_study_help import (
 from babregen.ui import status
 from babregen.ui.jobs import Outcome
 
+pytestmark = pytest.mark.regen
+
+
 MACHINE = "commit of the machine part"
 
 
@@ -54,7 +57,7 @@ def committed_machine_part(sub) -> None:
 # --- R3-20: what the machine part is -----------------------------------------------------
 
 
-def test_r3_20_a_practice_coding_and_the_report_are_no_machine_part(sub):
+def test_a_practice_coding_and_the_report_are_no_machine_part(sub):
     """R3-20. `study_changes` takes every file of the study directory outside ``gate/`` and
     ``coding/``. The tutorial puts two more things there after the commit of the machine
     part: the practice coding (``practice/coding``) and the report (``REPORT.md``,
@@ -75,7 +78,7 @@ def test_r3_20_a_practice_coding_and_the_report_are_no_machine_part(sub):
     assert upcoming(sub) == [], f"next: {upcoming(sub)}, files: {taken}"
 
 
-def test_r3_21_a_removed_file_of_the_machine_part_is_counted(sub):
+def test_a_removed_file_of_the_machine_part_is_counted(sub):
     """R3-21. The step rescore says "Remove the directory in a terminal to rescore again".
     After the removal of a committed directory git has changes below the study, the stage
     says "nothing to commit", and no button commits the removal: `study_changes` counts
@@ -92,7 +95,7 @@ def test_r3_21_a_removed_file_of_the_machine_part_is_counted(sub):
 # --- R3-22: the counter of the top bar ----------------------------------------------------
 
 
-def test_r3_22_the_counter_of_the_bar_and_the_row_of_the_study_count_the_same(sub):
+def test_the_counter_of_the_bar_and_the_row_of_the_study_count_the_same(sub):
     """R3-22 (known finding 7). "not committed" of the top bar counts the files that a job
     of the interface wrote and that are not clean (`routes._not_committed`). The row of
     the study counts by git. Files that a terminal wrote show in the row and not in the
@@ -114,7 +117,7 @@ def test_r3_22_the_counter_of_the_bar_and_the_row_of_the_study_count_the_same(su
     assert bar == row, f"the bar says {bar}, the row of the study says {row}"
 
 
-def test_r3_23_the_counter_returns_to_zero_when_everything_is_committed(sub):
+def test_the_counter_returns_to_zero_when_everything_is_committed(sub):
     """R3-23. A file that a job wrote, that was committed and later removed with a commit
     (the ``.gitignore`` of a gate at its last commit, a ``rescore`` directory that was
     removed to rescore again) counts as not committed for ever: `_git.states` calls a path
@@ -143,7 +146,7 @@ def test_r3_23_the_counter_returns_to_zero_when_everything_is_committed(sub):
 # --- the commit itself -------------------------------------------------------------------
 
 
-def test_sound_a_file_that_appears_between_the_page_and_the_button_stops_the_commit(
+def test_a_file_that_appears_between_the_page_and_the_button_stops_the_commit(
     sub,
 ):
     """Sound: the page showed four files; a fifth appears, and one changes, before the
@@ -172,7 +175,7 @@ def test_sound_a_file_that_appears_between_the_page_and_the_button_stops_the_com
         assert '<span class="badge failed">failed</span>' in body
 
 
-def test_sound_ignored_files_and_the_gate_stay_out_of_the_commit(sub):
+def test_ignored_files_and_the_gate_stay_out_of_the_commit(sub):
     """Sound: a file that git ignores, the gate, the coding of the study and everything
     below ``sealed`` or ``proposals`` are not listed; a result of a repeated step is."""
     (sub / ".gitignore").write_text("*.log\n")
@@ -192,7 +195,7 @@ def test_sound_ignored_files_and_the_gate_stay_out_of_the_commit(sub):
 # --- the reload ----------------------------------------------------------------------------
 
 
-def test_sound_the_overview_has_no_field_that_a_reload_could_empty(sub):
+def test_the_overview_has_no_field_that_a_reload_could_empty(sub):
     """Sound: the overview holds no form and no field, so its reload loses nothing typed.
     R3-24 (reading only) is what it does hide: the list "Every result of the study" is a
     ``<details>`` without ``open``, which every reload closes again."""
@@ -235,7 +238,7 @@ ODD_RUNS = {
 
 
 @pytest.mark.parametrize("case", sorted(ODD_RUNS))
-def test_r3_25_one_odd_run_record_does_not_take_the_overview_down(sub, case):
+def test_one_odd_run_record_does_not_take_the_overview_down(sub, case):
     """R3-25. A ``run.toml`` in the place of the runs that is TOML but not of the shape of
     a run must show as a file that cannot be read and leave the rest of the page."""
     name_the_study(sub)
@@ -267,7 +270,7 @@ ODD_REPORTS = {
 
 
 @pytest.mark.parametrize("case", sorted(ODD_REPORTS))
-def test_r3_25b_one_odd_mutation_report_does_not_take_the_overview_down(sub, case):
+def test_one_odd_mutation_report_does_not_take_the_overview_down(sub, case):
     """R3-25, the same for a mutation report of the study."""
     import tomllib
 
@@ -292,7 +295,7 @@ def test_r3_25b_one_odd_mutation_report_does_not_take_the_overview_down(sub, cas
     assert reply.status == 200, f"{case}: {reply.status} {text_of(reply.body)[-300:]}"
 
 
-def test_sound_a_file_without_the_right_to_read_is_listed_and_the_page_goes_on(sub):
+def test_a_file_without_the_right_to_read_is_listed_and_the_page_goes_on(sub):
     """Sound: a ``run.toml`` and a mutation report that the server may not read are listed
     under "Files that cannot be read"; the rest of the page is there."""
     if os.geteuid() == 0:
@@ -315,7 +318,7 @@ def test_sound_a_file_without_the_right_to_read_is_listed_and_the_page_goes_on(s
     assert "1 run: 1 accepted" in text_of(reply.body)
 
 
-def test_r3_26_a_record_that_cannot_be_read_is_said_in_the_table_of_the_study(sub):
+def test_a_record_that_cannot_be_read_is_said_in_the_table_of_the_study(sub):
     """R3-26. A run record of the study that is not TOML is listed at the foot of the page
     under "Files that cannot be read". The table of the study counts without it and can
     say "Every stage is done. Write the report in a terminal", and ``babregen report``
@@ -342,7 +345,7 @@ def test_r3_26_a_record_that_cannot_be_read_is_said_in_the_table_of_the_study(su
 # --- the start page --------------------------------------------------------------------------
 
 
-def test_r3_27_the_start_page_saves_what_was_typed_with_either_button(sub):
+def test_the_job_of_the_pilots_says_that_no_study_directory_is_named(sub):
     """R3-27. The start page has two forms: the pilots ("Save and continue") and the
     protocol with the study directory ("Save"). A reader who ticks a pilot, types the
     study directory and presses "Save and continue" loses the study directory without a

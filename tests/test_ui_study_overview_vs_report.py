@@ -47,7 +47,7 @@ def closed(sub, *names):
 # --- R3-1: a repeated mutation report -------------------------------------------------
 
 
-def test_r3_1_a_repeated_report_is_counted_once_in_the_stage_and_in_the_gate(sub):
+def test_a_repeated_report_is_counted_once_in_the_stage_and_in_the_gate(sub):
     """R3-1 (known finding 3). `mutate` was run twice for one unit: the stage "mutation
     analysis" and the stage "gate" sum the survivors of both reports, the row of the unit
     on the same page counts those of the newest."""
@@ -65,7 +65,7 @@ def test_r3_1_a_repeated_report_is_counted_once_in_the_stage_and_in_the_gate(sub
 # --- R3-2: the controls ----------------------------------------------------------------
 
 
-def test_r3_2_a_control_with_the_wrong_verdict_stops_the_study_on_the_overview(sub):
+def test_a_control_with_the_wrong_verdict_stops_the_study_on_the_overview(sub):
     """R3-2. The positive control is rejected. The report lists it as a deviation; the
     tutorial says that no run starts then. The overview counts "1 accepted, 2 rejected"
     and marks the next stage."""
@@ -84,7 +84,7 @@ def test_r3_2_a_control_with_the_wrong_verdict_stops_the_study_on_the_overview(s
     assert now["runs"].action == ""  # no run starts before this is understood
 
 
-def test_r3_3_a_repeated_control_keeps_its_expected_verdict_in_the_report(sub):
+def test_a_repeated_control_keeps_its_expected_verdict_in_the_report(sub):
     """R3-3. A control that is scored twice in the browser gets the name
     ``calc-positive-r2`` (`results.free_path`). ``babregen report`` reads the expected
     verdict from the end of the name, so the second control has none, and a wrong verdict
@@ -104,7 +104,7 @@ def test_r3_3_a_repeated_control_keeps_its_expected_verdict_in_the_report(sub):
 # --- R3-4: a cancelled run --------------------------------------------------------------
 
 
-def test_r3_4_a_run_directory_without_a_record_is_named_before_it_is_committed(sub):
+def test_a_run_directory_without_a_record_is_named_before_it_is_committed(sub):
     """R3-4 (known finding 8). A run that was cancelled in the browser leaves a directory
     without ``run.toml`` (SIGTERM, `jobs.cancel`; Ctrl-C in a terminal writes an aborted
     record). The overview and the report do not count it, both say nothing about it,
@@ -133,7 +133,7 @@ def test_r3_4_a_run_directory_without_a_record_is_named_before_it_is_committed(s
 # --- R3-5, R3-6, R3-7: the reproduction -------------------------------------------------
 
 
-def test_r3_5_runs_that_are_not_rescored_keep_the_reproduction_open(sub):
+def test_runs_that_are_not_rescored_keep_the_reproduction_open(sub):
     """R3-5. ``rescore`` was started before the last run (the link is offered from the
     first run on), or it was cancelled. The stage says "1 of 3 runs rescored", offers no
     link, and the next stage is the commit. The report says "not done" for two runs. The
@@ -150,7 +150,7 @@ def test_r3_5_runs_that_are_not_rescored_keep_the_reproduction_open(sub):
     assert upcoming(sub, changed=5) == ["reproduction"]
 
 
-def test_r3_6_a_rescored_run_that_differs_is_said_on_the_overview(sub):
+def test_a_rescored_run_that_differs_is_said_on_the_overview(sub):
     """R3-6. The rescored copy of a run has another verdict. The report lists the
     deviation and recommends not to use the verdicts. The stage "reproduction" says
     "1 of 1 run rescored" and the commit is next."""
@@ -166,7 +166,7 @@ def test_r3_6_a_rescored_run_that_differs_is_said_on_the_overview(sub):
     )
 
 
-def test_r3_7_the_reproduction_counts_the_runs_that_can_be_rescored(sub):
+def test_the_reproduction_counts_the_runs_that_can_be_rescored(sub):
     """R3-7. An aborted run has no verdict and is never rescored. With one completed and
     one aborted run, both sources agree that everything is reproduced, but the stage says
     "1 of 2 runs rescored". A score run in the place of the runs is rescored too and
@@ -178,7 +178,7 @@ def test_r3_7_the_reproduction_counts_the_runs_that_can_be_rescored(sub):
     assert stages(sub, 0)["reproduction"].holds == "1 of 1 run rescored"
 
 
-def test_r3_7b_a_score_run_in_the_place_of_the_runs_is_not_a_rescored_run(sub):
+def test_a_score_run_in_the_place_of_the_runs_is_not_a_rescored_run(sub):
     """R3-7, second half: ``rescore`` scores every ``*/run.toml`` of the study again,
     also a candidate that was scored by hand there. The overview leaves that run out of
     the runs and counts its copy as rescored: "2 of 1 run rescored"."""
@@ -192,7 +192,7 @@ def test_r3_7b_a_score_run_in_the_place_of_the_runs_is_not_a_rescored_run(sub):
 # --- R3-8: what the report calls a deviation ---------------------------------------------
 
 
-def test_r3_8_the_overview_says_that_the_results_name_two_base_commits(sub):
+def test_the_overview_says_that_the_results_name_two_base_commits(sub):
     """R3-8 (known finding 5, seen from the overview). The reader pressed the commit
     button of a result page between two runs. Each run names the commit it started from.
     The report lists "the files name 2 base commits". The overview has every record in
@@ -219,7 +219,7 @@ def test_r3_8_the_overview_says_that_the_results_name_two_base_commits(sub):
     assert "2 base commits" in text_of(page)
 
 
-def test_r3_9_a_closed_study_without_canary_controls_and_reports_is_not_done(sub):
+def test_a_closed_study_without_canary_controls_and_reports_is_not_done(sub):
     """R3-9. After ``rescore`` the marks of the controls, the mutation analysis and the
     canary are switched off. A study that has runs and their copies but no canary says
     "Every stage is done. Write the report"; the report says "the runs have no canary".
@@ -251,7 +251,7 @@ def test_r3_9_a_closed_study_without_canary_controls_and_reports_is_not_done(sub
 # --- what holds ---------------------------------------------------------------------------
 
 
-def test_sound_the_rows_of_the_study_are_the_runs_controls_and_canaries_of_the_report(
+def test_the_rows_of_the_study_are_the_runs_controls_and_canaries_of_the_report(
     sub,
 ):
     """Sound: two canaries, an aborted run, a repeated run ("again"), a rejected run, a
@@ -292,7 +292,7 @@ def test_sound_the_rows_of_the_study_are_the_runs_controls_and_canaries_of_the_r
     assert stages(sub, 0)["runs"].holds == "4 runs: 2 accepted, 1 rejected, 1 aborted"
 
 
-def test_sound_a_stale_report_of_the_study_is_shown_in_the_row_of_its_unit(sub):
+def test_a_stale_report_of_the_study_is_shown_in_the_row_of_its_unit(sub):
     """Sound, with a limit (see R3-13): the row of the unit marks a report of the study
     as stale when the module changed since."""
     fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=0)
@@ -305,7 +305,7 @@ def test_sound_a_stale_report_of_the_study_is_shown_in_the_row_of_its_unit(sub):
     assert row.module == UNIT
 
 
-def test_r3_8b_the_overview_says_which_protocol_record_the_runs_name(sub):
+def test_the_overview_says_which_protocol_record_the_runs_name(sub):
     """R3-8, second half. The protocol record of ``regen/ui.toml`` was changed between two
     runs (the form of the start page takes any decision record at any time). The report
     lists "the runs name 2 protocol records". The section of the study names no protocol
