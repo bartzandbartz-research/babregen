@@ -274,6 +274,11 @@ def _unit_rows(
         if row.hint:
             said = f" <code>{html.esc(row.command)}</code>" if row.command else ""
             text += f"<br>{html.esc(row.hint)}{said}"
+        elif row.review:
+            # no step of the operator: the page of the directory has the button or the link
+            text += (
+                f"<br>This step is taken on the page of the {row.review.split('-')[0]}."
+            )
         out.append([html.Html(""), html.Wide(text)])
     return out
 

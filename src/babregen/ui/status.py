@@ -22,6 +22,7 @@ import hashlib
 import os
 import re
 import tomllib
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -87,6 +88,10 @@ GATE_COMMANDS = {
 OPERATOR_STEPS = (*_AGENT_STEPS, *GATE_COMMANDS)
 """The next steps of a gate that nobody can take in the interface."""
 
+_GIT_STEPS = ("commit-", "push-")
+"""How the next steps start that are a commit or a push by a button of the page of the
+directory: their reason names what is to do and refuses nothing."""
+
 _AGENT_HINT = (
     "An operator takes this step in a terminal, not in this interface. The page of the gate "
     "shows the prompt for the agent and the command that follows."
@@ -136,7 +141,7 @@ class UnitRow:
             overview shows each as a link.
         review (str): The address of the gate directory that the next step is in; ``""`` if
             it is in none.
-        label (str): What the reason is: ``blocked`` or ``waiting for``.
+        label (str): What the reason is: ``blocked``, ``waiting for`` or ``to do``.
         hint (str): Where the next step is taken if it is not taken in the interface, in
             plain words; ``""`` if the links of the row are the way.
         command (str): The command line that `hint` is about; ``""`` if it names none.
@@ -198,10 +203,13 @@ class ReviewDir:
 
     @property
     def label(self) -> str:
-        """What `blocked` is: ``waiting for`` if an agent of the operator acts, else
+        """What `blocked` is: ``waiting for`` if an agent of the operator acts, ``to do``
+        if the next step is the commit or the push that the reason asks for, else
         ``blocked``."""
-        waits = self.raw is not None and self.raw.next_step in _AGENT_STEPS
-        return "waiting for" if waits else "blocked"
+        step = self.raw.next_step if self.raw is not None else ""
+        if step in _AGENT_STEPS:
+            return "waiting for"
+        return "to do" if step.startswith(_GIT_STEPS) else "blocked"
 
 
 @dataclass(frozen=True)
@@ -242,14 +250,28 @@ def _read(found: Results, root: Path, path: Path) -> dict | None:
         return None
 
 
+_REPEATED = re.compile(r"^(?P<stem>.+)-r(?P<k>[0-9]+)(?P<suffix>\.[^.]+)?$")
+
+
+def _in_order(name: str) -> tuple[str, int]:
+    """The key that sorts ``primes.toml`` before ``primes-r2.toml`` and that before
+    ``primes-r10.toml``: a repeated result has the name of the first one with ``-r2``,
+    ``-r3`` and so on, which the order of the characters puts first. A directory such as
+    ``canary-r2`` is ordered in the same way."""
+    found = _REPEATED.match(name)
+    if found is None:
+        return name, 1
+    return found["stem"] + (found["suffix"] or ""), int(found["k"])
+
+
 def find_results(root: Path, study: str = "") -> Results:
     """Walk ``regen/runs/`` once: mutation reports, run records and review directories.
 
     A mutation report is a file of ``regen/runs/mutate/`` or, for the study directory
     `study` (a path below the project root), of its directory ``mutation/``. What lies in
-    the study comes last in each list, so that the result of the study is the one that a
-    row of the overview shows. A directory named ``sealed`` or ``proposals`` is never
-    entered.
+    the study comes last in each list, and a repeated report (``-r2``, ``-r3``) comes after
+    the one that it repeats, so that the newest result of the study is the one that a row
+    of the overview shows. A directory named ``sealed`` or ``proposals`` is never entered.
     """
     found = Results()
     base = root / "regen" / "runs"
@@ -264,7 +286,7 @@ def find_results(root: Path, study: str = "") -> Results:
         if "run.toml" in files and (run := _read(found, root, Path(here) / "run.toml")):
             found.runs.append((rel, run))
         if Path(here) in places:
-            for name in sorted(files):
+            for name in sorted(files, key=_in_order):
                 path = Path(here) / name
                 if name.endswith(".toml") and (report := _read(found, root, path)):
                     found.mutations.append((f"{rel}/{name}", report))
@@ -322,7 +344,7 @@ def study_rows(found: Results, study: str) -> list[list[str]]:
             result = f"seed {seed}: {result}"
         rows.append([part, Path(rel).name, str(data.get("unit", "")), result])
     order = ("control", "mutation", "canary", "run", "rescore")
-    return sorted(rows, key=lambda row: (order.index(row[0]), row[1]))
+    return sorted(rows, key=lambda row: (order.index(row[0]), _in_order(row[1])))
 
 
 @dataclass(frozen=True)
@@ -368,8 +390,8 @@ def study_stages(
     holds and the link that takes it on; one stage is marked as the next.
 
     The order is that of the tutorial: the controls, the mutation analysis, the canary,
-    the runs, the reproduction, the commit of all of them, then the gate and the coding,
-    which commit by themselves. The interface does not know how many runs the protocol
+    the runs, the reproduction, the commit of all of them (the machine part), then the gate
+    and the coding, which commit by themselves on the page of their directory. The interface does not know how many runs the protocol
     plans, so the reproduction is offered from the first run on, to be taken after the
     last one. The reproduction closes the machine part: from then on the controls, the
     mutation analysis and the runs offer no link, and the commit does.
@@ -392,8 +414,13 @@ def study_stages(
         and type(d.get("planted")) is int
         and type(d.get("killed")) is int
     )
-    rejected = sum(
-        1 for r in part["control"] + part["run"] if r[3].endswith("rejected")
+    per_unit = Counter(r[2] for r in part["mutation"])
+    repeated = ", ".join(
+        f"{unit} has {n} reports" for unit, n in sorted(per_unit.items()) if n > 1
+    )
+    rejected_runs = sum(1 for r in part["run"] if r[3].endswith("rejected"))
+    rejected = rejected_runs + sum(
+        1 for r in part["control"] if r[3].endswith("rejected")
     )
     review = {r.kind: r for r in reviews if r.path == f"{study}/{r.kind}"}
     canary = any(r[3] in ("completed", "accepted") for r in part["canary"])
@@ -404,11 +431,18 @@ def study_stages(
         if got is not None:
             done = got.stage == "complete"
             return Stage(
-                kind, f"{got.stage}: {got.next}", "" if done else f"open the {kind}",
-                f"/review/{got.id}/",
+                kind, got.stage if done else f"{got.stage}, next: {got.next}",
+                "" if done else f"open the {kind}", f"/review/{got.id}/",
             )  # fmt: skip
         if not needed:
             return Stage(kind, none)
+        if kind == "coding" and not rejected_runs:
+            # a rejected control can be coded for practice, but the study asks for no coding
+            practice = _some(needed, "rejected control")
+            return Stage(
+                kind, f"none needed: no run was rejected ({practice} can be coded for practice)",
+                f"start the {kind}", f"/step/{kind}-start",
+            )  # fmt: skip
         return Stage(kind, f"not started: {_some(needed, *what)}", f"start the {kind}", f"/step/{kind}-start")  # fmt: skip
 
     stages = [
@@ -422,6 +456,7 @@ def study_stages(
         Stage(
             "mutation analysis",
             f"{_some(len(part['mutation']), 'report')}, {_some(survivors, 'survivor')}"
+            + (f" ({repeated})" if repeated else "")
             if part["mutation"]
             else "no report",
             "" if rescored else "mutate a unit", "/step/mutate",
@@ -444,7 +479,7 @@ def study_stages(
             "" if rescored or not runs else "rescore after the last run", "/step/rescore",
         ),
         Stage(
-            "commit",
+            "commit of the machine part",
             f"not committed: {_some(changed, 'file')}" if changed else "nothing to commit",
             "commit the machine part" if changed and rescored else "", "/study/commit",
         ),
@@ -734,7 +769,7 @@ def _row(spec: RegenSpec, module: str, found: Results, reviews: tuple[ReviewDir,
     if coded and coded[-1].stage != "complete":
         return UnitRow(
             module, rel, cells, f"coding: {coded[-1].next}", coded[-1].blocked,
-            review=coded[-1].id,
+            review=coded[-1].id, label=coded[-1].label,
         )  # fmt: skip
     return UnitRow(module, rel, cells)
 

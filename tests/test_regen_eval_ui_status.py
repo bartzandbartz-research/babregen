@@ -151,7 +151,15 @@ def test_only_the_two_agent_steps_of_a_gate_wait_and_a_refusal_is_blocked(tmp_pa
     look()
     waiting = {step for step, label in labels.items() if label == "waiting for"}
     assert waiting == {"write-first", "write-second"}
-    assert labels["commit-seal"] == "blocked"
+    # the commit that the reason asks for is the next step itself: it is to do, not blocked
+    assert labels["commit-seal"] == "to do"
+    config.write_ui(flow.root, config.UiConfig(("samplepkg.core", "samplepkg.app")))
+    with running(flow.root) as srv:
+        browser = Client(srv)
+        browser.login()
+        page = browser.get("/overview").body
+    assert "to do: " in page and "blocked: " not in page
+    assert "This step is taken on the page of the gate." in page
 
 
 def test_the_text_of_the_overview_is_the_text_of_the_status(tmp_path):
@@ -180,7 +188,7 @@ def test_a_gate_of_another_version_says_why(tmp_path):
     (review,) = status.review_dirs(flow.spec)
     assert review.stage == "other-version"
     assert review.blocked == gate.status(flow.spec, flow.root / review.path).blocked
-    assert "use babregen 0.0.1" in review.blocked
+    assert "use babregen 0.0.1" in review.blocked and review.label == "blocked"
 
 
 def test_a_review_directory_that_cannot_be_read_is_shown_not_hidden(tmp_path):
@@ -579,6 +587,7 @@ def test_every_next_step_of_a_row_has_a_way_to_take_it(tmp_path, monkeypatch):
 # -- a study directory: its reports are found, and the overview lists what it holds
 
 STUDY = "regen/runs/study"
+MACHINE = "commit of the machine part"
 
 
 def test_the_reports_and_the_reviews_of_a_study_are_found_and_come_last(sub):
@@ -606,6 +615,30 @@ def test_the_reports_and_the_reviews_of_a_study_are_found_and_come_last(sub):
     # the row shows the report of the study, in which 2 mutants survive
     assert cells(row)["mutation"].text.endswith("of 4")
     assert "start the gate for the 2 survivors" in row.next
+
+
+def test_a_repeated_report_of_a_study_comes_after_the_one_that_it_repeats(sub):
+    place = f"{STUDY}/mutation"
+    fixture_report(sub, f"{place}/core.calc-r10.toml", survivors=1)
+    fixture_report(sub, f"{place}/core.calc.toml", survivors=3)
+    fixture_report(sub, f"{place}/core.calc-r2.toml", survivors=2)
+    found = status.find_results(sub, STUDY)
+    names = ["core.calc.toml", "core.calc-r2.toml", "core.calc-r10.toml"]
+    assert [rel for rel, _ in found.mutations] == [f"{place}/{n}" for n in names]
+    assert [row[1] for row in status.study_rows(found, STUDY)] == names
+    spec = load_spec(sub)
+    reviews = status.review_dirs(spec, found)
+    row = {
+        r.module: r
+        for p in status.pilot_status(spec, ("samplepkg.core",), reviews, found)
+        for r in p.rows
+    }[UNIT]
+    # the row shows the newest report, and the stage says that the unit has three
+    assert "start the gate for the 1 survivors" in row.next
+    stages = {s.name: s for s in status.study_stages(found, STUDY)}
+    assert stages["mutation analysis"].holds == (
+        f"3 reports, 6 survivors ({UNIT} has 3 reports)"
+    )
 
 
 def test_the_overview_lists_what_the_study_holds_and_links_its_steps(sub):
@@ -661,7 +694,7 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
         "canary",
         "runs",
         "reproduction",
-        "commit",
+        "commit of the machine part",
         "gate",
         "coding",
     ]
@@ -683,16 +716,18 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
     assert upcoming(changed=9) == ["runs"]  # the next run, until the runs are rescored
     assert now["runs"].holds == "2 runs: 1 accepted, 1 aborted"
     assert now["reproduction"].action == "rescore after the last run"
-    assert now["commit"].holds == "not committed: 9 files"
-    assert now["commit"].action == ""  # a commit between two runs moves the base
+    assert now[MACHINE].holds == "not committed: 9 files"
+    assert now[MACHINE].action == ""  # a commit between two runs moves the base
     run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
     closed = stages(changed=9)
-    assert upcoming(changed=9) == ["commit"]
-    assert closed["commit"].href == "/study/commit"
+    assert upcoming(changed=9) == [MACHINE]
+    assert closed[MACHINE].href == "/study/commit"
     for name in ("controls", "mutation analysis", "runs", "reproduction"):
         assert closed[name].action == "", name  # the machine part is closed
     assert closed["reproduction"].holds == "1 of 2 runs rescored"
-    assert closed["coding"].holds == "not started: 1 rejected run or control"
+    assert closed["coding"].holds == (
+        "none needed: no run was rejected (1 rejected control can be coded for practice)"
+    )
     assert upcoming() == ["gate"]  # committed: the survivors come next
     assert stages()["gate"].href == "/step/gate-start"
     # a rejected control can be coded for practice, but nothing asks for it
@@ -705,6 +740,10 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
     reviews = status.review_dirs(spec, found)
     opened = stages(reviews=reviews)["gate"]
     assert opened.action == "open the gate" and opened.href.startswith("/review/gate-")
+    assert opened.holds == f"started, next: {status.GATE_NEXT['write-first']}"
+    run_toml(sub / STUDY / "core.calc-seed3-try1", protocol="why-add", accepted=False)
+    asked = stages(reviews=reviews)["coding"]
+    assert asked.holds == "not started: 2 rejected runs or controls"
     assert upcoming(reviews=reviews) == ["gate"]
 
 

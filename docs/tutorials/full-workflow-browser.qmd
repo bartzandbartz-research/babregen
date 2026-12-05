@@ -760,7 +760,7 @@ the gate and the coding start from this state.
 
 :::
 
-Then load the overview again. The row "commit" carries the mark "next" and says how
+Then load the overview again. The row of the commit carries the mark "next" and says how
 many files are not committed (@fig-fw-ui-study). Follow the link "commit the machine
 part". The page lists every file of `regen/runs/study/` that is new or changed, each
 with its hash, and the fixed message
