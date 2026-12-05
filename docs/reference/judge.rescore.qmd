@@ -16,12 +16,12 @@ canary, an aborted run, a run that wrote no module). A last line gives the count
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name      | Type                                   | Description                                                                                | Default    |
-|-----------|----------------------------------------|--------------------------------------------------------------------------------------------|------------|
-| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec; its root is the repository.                                               | _required_ |
-| directory | [Path](`pathlib.Path`)                 | A run directory, or the directory above run directories.                                   | _required_ |
-| python    | [Path](`pathlib.Path`) \| None         | Interpreter that runs pytest, or None for `resolve_python`.                                | `None`     |
-| out       | [Path](`pathlib.Path`) \| None         | Directory that keeps one new run directory for each rescored run, or None to keep nothing. | `None`     |
+| Name      | Type                                   | Description                                                                                                                                                                                                                                                                                                                                                                                    | Default    |
+|-----------|----------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec; its root is the repository.                                                                                                                                                                                                                                                                                                                                                   | _required_ |
+| directory | [Path](`pathlib.Path`)                 | A run directory, or the directory above run directories.                                                                                                                                                                                                                                                                                                                                       | _required_ |
+| python    | [Path](`pathlib.Path`) \| None         | Interpreter that runs pytest, or None for `resolve_python`.                                                                                                                                                                                                                                                                                                                                    | `None`     |
+| out       | [Path](`pathlib.Path`) \| None         | Directory that keeps one new run directory for each rescored run, or None to keep nothing. A run that has its directory with a ``run.toml`` there is not scored again: the kept copy is compared, so a rescoring that was stopped goes on where it stopped and a rescored run is never overwritten. A directory there without a ``run.toml`` is what a stopped rescoring left; it is replaced. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -31,11 +31,11 @@ canary, an aborted run, a run that wrote no module). A last line gives the count
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                                                                   |
-|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `directory` holds no ``run.toml`` and no subdirectory with one, a run has not exactly one file of its final candidate, or a directory below `out` exists and is not empty. |
-|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``git`` is not installed.                                                                                                                                                  |
-|        | [SpecError](`babregen.spec.SpecError`)                     | If the unit of a run does not exist at its base commit.                                                                                                                       |
+| Name   | Type                                                       | Description                                                                                                                                                                       |
+|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `directory` holds no ``run.toml`` and no subdirectory with one, a run has not exactly one file of its final candidate, or a path below `out` that a run needs is no directory. |
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``git`` is not installed.                                                                                                                                                      |
+|        | [SpecError](`babregen.spec.SpecError`)                     | If the unit of a run does not exist at its base commit.                                                                                                                           |
 
 ## Examples {.doc-section .doc-section-examples}
 

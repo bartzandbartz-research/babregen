@@ -305,7 +305,8 @@ def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
         changed = len(status.study_changes(app.project.root, study, app.project.prefix))
     except ConfigurationError:
         changed = 0
-    stages = status.study_stages(found, study, reviews, changed)
+    plan = config.load_ui(app.project.root).plan
+    stages = status.study_stages(found, study, reviews, changed, plan, app.project.root)
     lines = [
         [
             html.Html(
@@ -435,10 +436,24 @@ STUDY_NOTE = (
 
 def _study_plan(app: App) -> tuple[str, list[str]]:
     """The study directory and its files that the commit of the machine part would take."""
-    study = config.load_ui(app.project.root).study_dir
+    ui = config.load_ui(app.project.root)
+    study = ui.study_dir
     if not study:
         return "", []
-    return study, status.study_changes(app.project.root, study, app.project.prefix)
+    root = app.project.root
+    facts = status.study_facts(status.find_results(root, study), study, root, ui.plan)
+    if not facts.closed:
+        raise ConfigurationError(NOT_REPRODUCED)
+    return study, status.study_changes(root, study, app.project.prefix)
+
+
+NOT_REPRODUCED = (
+    "The machine part of a study is committed once, after its reproduction: every run "
+    "with a verdict has its rescored copy then. A commit before that moves HEAD, and a "
+    "result that follows names another base commit, which babregen report lists as a "
+    "deviation. Go on with the stage that the overview marks as next."
+)
+"""Why the commit of the machine part is refused before the reproduction is complete."""
 
 
 def study_commit_page(request: Request) -> Response:
@@ -541,28 +556,37 @@ def _commit_section(request: Request, job: Job, states: dict[str, str]) -> str:
         return ""
     if all(states[f] == "clean" for f in job.files):
         return "<h2>Commit</h2><p>The files are committed as they are.</p>"
+    if _of_study(root, job):
+        return (
+            f'<h2>Commit</h2><p class="note">{html.esc(STUDY_RESULT)}</p>'
+            f"<p>{html.link('/study/commit', 'The commit of the machine part')} takes "
+            "this result with the others.</p>"
+        )
     try:
         plan = commit.plan_commit(root, job)
     except ConfigurationError as exc:
         return f'<h2>Commit</h2><p class="error">{html.esc(exc)}</p>'
-    return (
-        "<h2>Commit</h2>"
-        + _study_note(root, job)
-        + sections.commit_block(request, plan, f"/commit/{job.id}", root)
+    return "<h2>Commit</h2>" + sections.commit_block(
+        request, plan, f"/commit/{job.id}", root
     )
 
 
-def _study_note(root: Path, job: Job) -> str:
-    """A sentence above the commit button of a result of the study: when to commit."""
+STUDY_RESULT = (
+    "This result belongs to the machine part of the study, which is committed once, "
+    "after the reproduction. A commit of this result alone would move HEAD, and a "
+    "result that follows would name another base commit, which babregen report lists "
+    "as a deviation."
+)
+"""What the page of a result of the study says in the place of a commit button."""
+
+
+def _of_study(root: Path, job: Job) -> bool:
+    """Whether `job` wrote a result of the machine part of the study (decision D4)."""
     study = config.load_ui(root).study_dir
-    if not study or not any(name.startswith(study + "/") for name in job.files):
-        return ""
-    if job.kind not in ("mutate", "score", "local"):
-        return ""
     return (
-        '<p class="note">This result belongs to the study. A commit moves HEAD, and a run '
-        "that starts afterwards names another base commit, which babregen report lists "
-        "as a deviation. Commit after the last run of the study.</p>"
+        bool(study)
+        and job.kind in ("mutate", "score", "local", "rescore")
+        and any(name.startswith(study + "/") for name in job.files)
     )
 
 
@@ -879,7 +903,7 @@ def _step(request: Request) -> tuple[steps.Step, steps.Context] | Response:
     ui = config.load_ui(root)
     machine = config.load_machine(request.app.project.state_dir)
     return step, steps.Context(
-        root, spec, ui.pilots, machine, ui.protocol, ui.study_dir
+        root, spec, ui.pilots, machine, ui.protocol, ui.study_dir, ui.plan
     )
 
 
@@ -890,7 +914,8 @@ def step_page(request: Request) -> Response:
         return found
     step, context = found
     chosen = {k: v[0] for k, v in request.query.items() if v}
-    if step.refuses and chosen and (reason := step.refuses(context, chosen)):
+    chosen = {**steps.plan_defaults(step, context), **chosen}
+    if step.refuses and (reason := step.refuses(context, chosen)):
         return problem(request, 409, step.title, reason)
     return render(
         request,
@@ -985,6 +1010,8 @@ def post_commit(request: Request) -> Response:
         return problem(
             request, 404, "Not found", "There is nothing to commit for this job."
         )
+    if _of_study(root, job):
+        return problem(request, 409, f"Commit the files of {job.id}", STUDY_RESULT)
     return sections.commit_job(
         request,
         f"Commit the files of {job.id}",

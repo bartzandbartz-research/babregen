@@ -202,6 +202,13 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     ("generator", "seed", _GEN, "always", "seed of the first session"),
     (
         "generator",
+        "attempts",
+        _GEN,
+        "always",
+        "the most attempts the run may take: the first one and its repairs",
+    ),
+    (
+        "generator",
         "failure_chars",
         _GEN,
         "always",
@@ -1711,7 +1718,10 @@ def rescore(
         directory: A run directory, or the directory above run directories.
         python: Interpreter that runs pytest, or None for `resolve_python`.
         out: Directory that keeps one new run directory for each rescored run, or None
-            to keep nothing.
+            to keep nothing. A run that has its directory with a ``run.toml`` there is
+            not scored again: the kept copy is compared, so a rescoring that was stopped
+            goes on where it stopped and a rescored run is never overwritten. A directory
+            there without a ``run.toml`` is what a stopped rescoring left; it is replaced.
 
     Returns:
         int: 0 if every verdict is reproduced, 1 if at least one run differs.
@@ -1719,7 +1729,7 @@ def rescore(
     Raises:
         ConfigurationError: If `directory` holds no ``run.toml`` and no subdirectory
             with one, a run has not exactly one file of its final candidate, or a
-            directory below `out` exists and is not empty.
+            path below `out` that a run needs is no directory.
         ExternalToolError: If ``git`` is not installed.
         SpecError: If the unit of a run does not exist at its base commit.
 
@@ -1765,12 +1775,11 @@ def rescore(
         )
     targets = {r: out / r.parent.name for r in records} if out is not None else {}
     for target in targets.values():
-        if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        if target.exists() and not target.is_dir():
             raise ConfigurationError(
-                f"{target}: is not empty; remove it or name another --out, "
-                "a rescored run never overwrites one"
+                f"{target}: is no directory; remove it or name another --out"
             )
-    reproduced = differ = skipped = 0
+    reproduced = differ = skipped = kept = 0
     for record in records:
         run = tomllib.loads(record.read_text(encoding="utf-8"))
         name = record.parent.name
@@ -1785,6 +1794,22 @@ def rescore(
                 f"{record.parent}: {len(candidates)} files *-{number}.py; "
                 "a run has one file for its final candidate"
             )
+        before = targets.get(record)
+        if before is not None and (before / "run.toml").is_file():
+            # an earlier rescoring kept this run: it is compared, never scored over
+            again = tomllib.loads((before / "run.toml").read_text(encoding="utf-8"))
+            found = _differences(run, again, 0 if again.get("accepted") else 1)
+            kept += 1
+            if found:
+                print(f"DIFFERS {name} (rescored before): {'; '.join(found)}")
+                differ += 1
+            else:
+                print(f"reproduced {name} (rescored before)")
+                reproduced += 1
+            continue
+        if before is not None and before.is_dir() and any(before.iterdir()):
+            # a rescoring that was stopped left files and no record: no rescored run
+            shutil.rmtree(before)
         with tempfile.TemporaryDirectory(prefix="babregen-rescore-") as scratch:
             target = targets.get(record, Path(scratch) / name)
             # `score` prints its run record; a rescoring prints one line for each run.
@@ -1808,6 +1833,6 @@ def rescore(
             reproduced += 1
     print(
         f"rescore: {len(records)} runs, {reproduced} reproduced, {differ} differ, "
-        f"{skipped} skipped"
+        f"{skipped} skipped" + (f" ({kept} rescored before)" if kept else "")
     )
     return 1 if differ else 0

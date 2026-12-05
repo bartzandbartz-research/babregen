@@ -17,6 +17,7 @@ public = [
     "about",
     "form_html",
     "hidden_fields",
+    "plan_defaults",
     "preview",
     "read_values",
 ]
@@ -202,11 +203,13 @@ With a study directory in regen/ui.toml the steps write where babregen report re
 mutation/<unit>.toml, score to controls/<candidate>/, the canary of local to canary/, a run of
 local to <unit>-seed<seed>-try<k>/ with the first k that is free, gate-start to gate/ and
 coding-start to coding/. A run names its seed. rescore scores the runs of the study again and
-keeps them below rescore/; it needs a study. Nothing is overwritten: a taken name gets the next
-suffix, and an existing gate, coding or rescore directory is refused. A candidate may also be a
+keeps them below rescore/; it needs a study and runs with a verdict, and it is refused only when
+every such run has its rescored copy, so a rescoring that was stopped goes on. Nothing is
+overwritten, and an existing gate or coding directory is refused. A candidate may also be a
 Python file of controls/candidates/ of the study, tracked or not, and no symbolic link. The
-lists of the two starts hold the reports and the rejected runs and controls of the study only.
-local passes the template and the reasoning mode of the machine settings."""
+list of gate-start holds the reports of the study, and the list of coding-start its rejected
+runs: a control is no run. local passes the template and the reasoning mode of the machine
+settings."""
 reason = """
 Without this a study could not be made in the browser: local ran with the default template
 whatever the protocol fixed, and the results lay where the report does not read. The places are
@@ -219,6 +222,36 @@ evaluations = [
     "test_the_rescored_runs_become_a_table",
     "test_the_starts_of_a_study_use_its_one_gate_and_its_one_coding",
     "test_a_real_study_through_the_interface_is_what_the_report_reads",
+]
+decisions = ["browser-interface", "study-report"]
+
+[[intent]]
+id = "UISTP-8"
+scope = "mutate, score, local, gate-start, coding-start in a study: the guards"
+invariant = """
+A step of a study is taken once: a second mutation report of a unit, a second scoring of a
+control and a canary after a completed one are refused with the name of the result that exists
+and the command that removes it. Outside a study a repeated result keeps the name with -r2. A
+run directory that is empty is no try and its name is used; one with files and no run.toml is
+refused with the command that removes it. A run is refused before a completed canary, after a
+control against its expectation, after a try that was aborted with a stop class (internal,
+egress, model_mismatch), and, like a control, a mutation report and a canary, once the
+reproduction has begun. The gate and the coding of a study are refused until the machine part
+is reproduced and committed. With the table [plan] the forms take the time limit of mutate and
+the attempts of a run from it, and a value outside the plan (a unit, a seed, a control, a limit,
+a try beyond the planned tries, a run before every planned control is scored) is refused with
+the name of the plan."""
+reason = """
+The interface offered what the terminal path cannot do, and most of it was silent: a repeated
+control lost its expected verdict in the report and the survivors of a repeated mutation report
+were counted twice, a run after the reproduction could never be rescored, a gate before the runs
+gave the runs another base commit, and a form accepted limits that the protocol does not name
+(deep check of 2026-12-05, findings F2, F4, F5 and F7, decisions D1 and D3). A refusal names the result and the way
+out, so that a person who must repeat a step does it knowingly and says so in the protocol."""
+evaluations = [
+    "test_a_step_of_a_study_is_taken_once",
+    "test_a_run_of_a_study_is_refused_out_of_its_order",
+    "test_the_plan_of_a_study_fixes_the_values_of_its_forms",
 ]
 decisions = ["browser-interface", "study-report"]
 

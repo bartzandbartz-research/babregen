@@ -577,8 +577,10 @@ rescore: 12 runs, 11 reproduced, 0 differ, 1 skipped
 
 A line starts with `reproduced`, with `DIFFERS` and what differs, or with `skipped` and
 the reason: the canary, an aborted run, or a run that wrote no module. The exit code is
-0 if no run differs and 1 if one does. The command refuses a directory below `--out`
-that is not empty. To repeat the step, remove `$A/rescore` first.
+0 if no run differs and 1 if one does. A run that has its rescored copy below `--out`
+is not scored again: its copy is compared, and the line ends with "(rescored before)".
+The command can therefore be run again after it was stopped. To score every run anew,
+remove `$A/rescore` first.
 
 ## The commit of the machine part {#sec-fw-commit}
 

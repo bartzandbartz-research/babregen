@@ -26,7 +26,7 @@ import pytest
 from conftest import GOOD_CALC, git
 from test_local import FakeServer, fenced
 from ui_client import Client, running
-from ui_longhelp import UNIT, finish, job_id
+from ui_longhelp import UNIT, finish, job_id, run_toml
 
 from babregen import load_spec
 from babregen.study import read_study
@@ -67,6 +67,7 @@ def study(sub, endpoint: str) -> None:
     )
     config.write_machine(Project.open(sub).state_dir, config.MachineConfig(None, local))
     config.write_ui(sub, config.UiConfig(("samplepkg.core",), "why-add", "study"))
+    run_toml(sub / STUDY / "canary", protocol="canary")  # a run needs a canary
     git(sub, "add", "-A")
     git(sub, "commit", "-q", "-m", "protocol")
 
@@ -143,9 +144,11 @@ def test_a_command_that_crashes_has_failed_and_is_no_result(browser, sub):
     first = finish(browser, job_id(start_job(browser, "score", fields)))
     assert first.summary == "accepted"
     for seed in (1, 2):  # two runs, made from the scored control
-        shutil.copytree(
-            sub / STUDY / "controls" / "calc-positive",
-            sub / STUDY / f"core.calc-seed{seed}-try1",
+        run = sub / STUDY / f"core.calc-seed{seed}-try1"
+        shutil.copytree(sub / STUDY / "controls" / "calc-positive", run)
+        record = (run / "run.toml").read_text()
+        (run / "run.toml").write_text(
+            record.replace('protocol = "score"', 'protocol = "why-add"')
         )
     broken = sub / STUDY / "core.calc-seed2-try1" / "calc-1.py"
     broken.chmod(0)

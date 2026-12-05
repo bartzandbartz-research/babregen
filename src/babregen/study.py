@@ -297,7 +297,12 @@ def _cited_at(root: Path, commit: str, record: str) -> bool | None:
     return {0: True, 1: False}.get(done.returncode)
 
 
+_AGAIN = re.compile(r"-r[0-9]+$")
+"""The end of the name of a result that repeats another one of the same name."""
+
+
 def _expected(name: str) -> bool | None:
+    name = _AGAIN.sub("", name)  # a repeated control has the expectation of the first
     if name.endswith("-positive"):
         return True
     if name.endswith("-negative"):
@@ -567,6 +572,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
 
     mutation = []
     dirty = []
+    timeouts: set[str] = set()
     bases = Counter(str(_table(r, "base").get("commit", "")) for r in raw)
     files = sorted((path / "mutation").glob("*.toml")) if path.is_dir() else []
     for file in files:
@@ -574,6 +580,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         if "unit" not in record:
             continue
         bases[str(record.get("base", ""))] += 1
+        if "timeout_s" in record:
+            timeouts.add(f"{float(record['timeout_s']):g} s")  # type: ignore[arg-type]
         if record.get("dirty"):
             dirty.append(file.name)
         mutation.append(
@@ -669,6 +677,17 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 {str(g["context_length"]) for g in generators if "context_length" in g}
             )
         ),
+        "attempts": tuple(
+            sorted(
+                {
+                    str(_table(r, "generator")["attempts"])
+                    for r in raw
+                    if r.get("protocol") != "canary"
+                    and "attempts" in _table(r, "generator")
+                }
+            )
+        ),
+        "mutate_timeouts": tuple(sorted(timeouts)),
         "started": times[0] if times else "",
         "finished": times[-1] if times else "",
     }
@@ -795,6 +814,8 @@ def _deviations(
         ("versions", "versions of babregen"),
         ("models", "generators (model and hash)"),
         ("context_lengths", "context lengths"),
+        ("attempts", "limits of the attempts of a run"),
+        ("mutate_timeouts", "time limits of the mutation analysis"),
     ):
         values = protocol[key]
         if len(values) > 1:  # type: ignore[arg-type]
@@ -819,6 +840,12 @@ def _deviations(
     for canary in study.canaries:
         if canary["status"] != "completed":
             found.append(f"the canary {canary['name']} is {canary['status']}")
+    done = [str(c["name"]) for c in study.canaries if c["status"] == "completed"]
+    if len(done) > 1:
+        found.append(
+            f"the study has {len(done)} completed canaries ({', '.join(done)}); a "
+            "protocol names one"
+        )
     for control in study.controls:
         expected = control["expected"]
         if expected is not None and control["accepted"] is not expected:
@@ -826,11 +853,33 @@ def _deviations(
                 f"the control {control['name']} is "
                 f"{_verdict(control['accepted'])}, expected was {_verdict(expected)}"
             )
+        if _AGAIN.search(str(control["name"])):
+            found.append(
+                f"the control {control['name']} repeats the control "
+                f"{_AGAIN.sub('', str(control['name']))}; both are counted"
+            )
+    reports: dict[str, list[str]] = {}
+    for entry in study.mutation:
+        reports.setdefault(str(entry["unit"]), []).append(Path(str(entry["file"])).name)
+    for unit, names in sorted(reports.items()):
+        if len(names) > 1:
+            found.append(
+                f"the unit {unit} has {len(names)} mutation reports "
+                f"({', '.join(names)}); the mutation analysis counts the survivors of "
+                "each of them"
+            )
     for run in study.runs:
         if run["reproduction"] == "differs":
             found.append(
                 f"the run {run['name']} is not reproduced by its rescored copy"
             )
+    again = [r for r in study.runs if r["reproduction"] in ("reproduced", "differs")]
+    left = [str(r["name"]) for r in study.runs if r["reproduction"] == "not done"]
+    if again and left:
+        found.append(
+            f"{len(left)} of {len(again) + len(left)} runs with a verdict are not "
+            f"scored again: {', '.join(left)}. The reproduction covers a part of the runs"
+        )
     if study.gate == "complete":
         judged = {(v["unit"], v["id"]) for v in study.verdicts}
         missing = [f"{u} {i}" for u, i in _survivors(study) if (u, i) not in judged]
@@ -843,6 +892,16 @@ def _deviations(
         missing = [str(r["name"]) for r in _rejected(study) if r["name"] not in coded]
         if missing:
             found.append(f"rejected runs have no category: {', '.join(missing)}")
+        names = {str(r["name"]) for r in study.runs}
+        foreign = sorted(
+            str(c["run"]) for c in study.categories if c["run"] not in names
+        )
+        if foreign:
+            found.append(
+                f"the coding holds {len(foreign)} entries that are no run of the study "
+                f"({', '.join(foreign)}); a control is no run, and its category is no "
+                "finding about the generator"
+            )
     return found
 
 

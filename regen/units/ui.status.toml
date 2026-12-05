@@ -11,6 +11,12 @@ pace = "slow"
 public = [
     "CODING_NEXT",
     "COLUMNS",
+    "MACHINE_PARTS",
+    "NOT_MACHINE",
+    "STOP_CLASSES",
+    "StudyFacts",
+    "expected_verdict",
+    "study_facts",
     "GATE_COMMANDS",
     "GATE_NEXT",
     "OPERATOR_STEPS",
@@ -37,6 +43,7 @@ depends_on = [
     "babregen.review",
     "babregen.spec.RegenSpec",
     "babregen.spec.SpecError",
+    "babregen.ui.config.StudyPlan",
     "babregen.ui.project.packages",
 ]
 evaluations = ["tests/test_regen_eval_ui_status.py"]
@@ -231,20 +238,30 @@ invariant = """
 study_stages lists the stages of a study in the order of a study: the controls, the mutation
 analysis, the canary, the runs, the reproduction, the commit of the machine part, the gate and
 the coding. Each stage says what the study directory holds and names the link that takes it on,
-and one stage is marked as the next. The reproduction closes the machine part: from then on the
-controls, the mutation analysis and the runs offer no link, and the commit is offered only then.
-A unit with more than one mutation report is named. Only a rejected run asks for a coding: with
-none, the stage says that no coding is needed and offers a rejected control for practice.
+and one stage is marked as the next. With the table [plan] a stage is counted against the plan
+and stays the next one until the plan is met; without it a stage is left with its first result.
+A control against its expectation stops the study on the controls: the stage keeps the mark,
+says which control, and neither it nor the runs offer a link. From the first rescored copy on
+the controls, the mutation analysis and the runs offer no link. The reproduction is open, and
+the next stage, until every run with a verdict has its copy; a copy that differs is named. The
+commit is offered only then, and the gate and the coding only after it. A unit is counted once,
+with the survivors of its newest report, and a unit with more than one report is named. A run
+directory without a record is named as no result. Only a rejected run asks for a coding.
 study_changes lists the files of the machine part that are new or changed against HEAD and on
-disk: everything below the study directory outside its gate and its coding, without a file that
+disk: everything below the study directory but its gate, its coding, a practice coding, the
+figures, the report REPORT.* and a run directory without a run.toml, and without a file that
 git ignores, a symbolic link or anything below sealed/ or proposals/."""
 reason = """
 A person who is new to a study must be told what comes next, and the order matters: a commit
 between two runs gives them different base commits, which babregen report lists as a deviation.
 The gate and the coding commit by themselves in an order that their checks verify, so a commit
-of the whole directory would break them."""
+of the whole directory would break them. The mark "next" was wrong in four states: it left the
+controls after one of seven, it said nothing of a control against its expectation, a partial
+rescoring closed the machine part, and the practice coding and the report brought its commit
+back (deep check of 2026-12-05, findings F12 and the class 3 findings on the mark)."""
 evaluations = [
     "test_the_stages_of_a_study_name_what_is_next",
+    "test_the_stages_of_a_study_count_against_its_plan",
     "test_the_changes_of_a_study_are_its_machine_part",
     "test_the_machine_part_of_a_study_is_committed_with_one_button",
     "test_with_a_study_its_table_and_not_the_unit_row_orders_the_steps",

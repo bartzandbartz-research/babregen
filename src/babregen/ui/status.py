@@ -32,6 +32,7 @@ from babregen.checks import check_unit
 from babregen.reports import deletion_test
 from babregen.review import coding, gate
 from babregen.spec import RegenSpec, SpecError
+from babregen.ui.config import StudyPlan
 from babregen.ui.project import below_project, packages, plain, read_toml, unit_stem
 
 __all__ = [
@@ -39,17 +40,23 @@ __all__ = [
     "COLUMNS",
     "GATE_COMMANDS",
     "GATE_NEXT",
+    "MACHINE_PARTS",
+    "NOT_MACHINE",
     "OPERATOR_STEPS",
+    "STOP_CLASSES",
     "Cell",
     "PilotStatus",
     "ReviewDir",
     "Stage",
+    "StudyFacts",
     "UnitRow",
+    "expected_verdict",
     "find_results",
     "pilot_status",
     "review_dirs",
     "review_id",
     "study_changes",
+    "study_facts",
     "study_rows",
     "study_stages",
     "waits_for_operator",
@@ -380,51 +387,221 @@ def _counted(rows: list[list[str]], *words: str) -> str:
     return ", ".join(said)
 
 
+STOP_CLASSES = ("internal", "egress", "model_mismatch")
+"""The abort classes that are no reason for a second try but for a stop: the driver, the
+network isolation or the loaded model is not what the protocol says."""
+
+MACHINE_PARTS = ("controls", "mutation", "rescore")
+"""The directories of a study that the commands of its machine part fill, beside the run
+directories and the canaries, which lie directly below the study directory."""
+
+NOT_MACHINE = ("gate", "coding", "practice", "figures")
+"""The directories of a study that are no part of its machine part: the gate and the
+coding commit by themselves, a practice coding is no result, and the figures belong to
+the report."""
+
+_RUN_NAME = re.compile(r"-try[0-9]+$|^canary(-r[0-9]+)?$")
+
+
+def expected_verdict(name: str, plan: StudyPlan | None = None) -> str:
+    """The verdict that the control `name` must give: what the plan says, else what the
+    name states by ``-positive`` or ``-negative``, else ``""``. A repeated control
+    (``-r2``) has the expectation of the one it repeats."""
+    stem = _in_order(name)[0]
+    planned = plan.control(stem) if plan is not None else None
+    if planned is not None:
+        return planned.expected
+    if stem.endswith("-positive"):
+        return "accepted"
+    return "rejected" if stem.endswith("-negative") else ""
+
+
+@dataclass(frozen=True)
+class StudyFacts:
+    """What the study directory holds, counted for the stages and for the guards of the
+    steps. Every name is the name of a directory or file of the study.
+
+    Attributes:
+        controls (dict[str, str]): The verdict of each scored control.
+        wrong (tuple[str, ...]): One sentence for each control against its expectation.
+        mutated (dict[str, int]): The survivors of each unit, from its newest report.
+        canary (bool): Whether a canary is completed.
+        tries (dict[tuple[str, str], list[tuple[str, dict]]]): The run directories with a
+            record, by unit and seed, each list in the order of its tries.
+        done (set[tuple[str, str]]): The unit and seed of every completed run.
+        verdicts (tuple[str, ...]): The runs that have a verdict to reproduce.
+        kept (tuple[str, ...]): Those of them that have a rescored copy.
+        differ (tuple[str, ...]): Those whose rescored copy gives another result.
+        begun (bool): Whether the reproduction has begun: a rescored copy exists.
+        closed (bool): Whether every run with a verdict has its rescored copy.
+        rejected (tuple[str, ...]): The completed runs that were rejected.
+        empty (tuple[str, ...]): Directories of the study that hold a run of no record.
+        bases (tuple[str, ...]): The base commits that the results name.
+    """
+
+    controls: dict[str, str]
+    wrong: tuple[str, ...]
+    mutated: dict[str, int]
+    canary: bool
+    tries: dict[tuple[str, str], list[tuple[str, dict]]]
+    done: set[tuple[str, str]]
+    verdicts: tuple[str, ...]
+    kept: tuple[str, ...]
+    differ: tuple[str, ...]
+    begun: bool
+    closed: bool
+    rejected: tuple[str, ...]
+    empty: tuple[str, ...]
+    bases: tuple[str, ...]
+
+
+def _has_verdict(run: dict) -> bool:
+    return (
+        run.get("status") == "completed"
+        and "accepted" in run
+        and isinstance(run.get("final"), dict)
+    )
+
+
+def study_facts(
+    found: Results, study: str, root: Path | None = None, plan: StudyPlan | None = None
+) -> StudyFacts:
+    """Count what the study directory `study` holds, from `found`. With `root` the
+    directories of the study that hold files but no record are named as well."""
+    here: dict[str, dict[str, dict]] = {"run": {}, "control": {}, "rescore": {}}
+    parts = {
+        study: "run",
+        f"{study}/controls": "control",
+        f"{study}/rescore": "rescore",
+    }
+    for rel, data in found.runs:
+        part = parts.get(Path(rel).parent.as_posix())
+        if part is not None:
+            here[part][Path(rel).name] = data
+    controls = {name: _verdict(data) for name, data in here["control"].items()}
+    wrong = tuple(
+        f"{name} is {got}, expected was {want}"
+        for name, got in sorted(controls.items())
+        if (want := expected_verdict(name, plan)) and got != want
+    )
+    mutated: dict[str, int] = {}
+    bases: list[str] = []
+    for rel, data in found.mutations:
+        if not rel.startswith(f"{study}/mutation/"):
+            continue
+        planted, killed = data.get("planted"), data.get("killed")
+        if type(planted) is int and type(killed) is int:
+            mutated[str(data.get("unit", ""))] = planted - killed
+        bases.append(str(data.get("base", "")))
+    tries: dict[tuple[str, str], list[tuple[str, dict]]] = {}
+    canary = False
+    for name, data in sorted(here["run"].items()):
+        if data.get("protocol") == "canary":
+            canary = canary or data.get("status") == "completed"
+        elif data.get("protocol") != "score":
+            generator = data.get("generator")
+            seed = generator.get("seed", "") if isinstance(generator, dict) else ""
+            tries.setdefault((str(data.get("unit", "")), str(seed)), []).append(
+                (name, data)
+            )
+    runs = {name: data for found_ in tries.values() for name, data in found_}
+    for data in (*here["control"].values(), *runs.values()):
+        base = data.get("base")
+        bases.append(str(base.get("commit", "")) if isinstance(base, dict) else "")
+    verdicts = tuple(name for name, data in runs.items() if _has_verdict(data))
+    kept = tuple(name for name in verdicts if name in here["rescore"])
+
+    def same(name: str) -> bool:
+        one, two = runs[name], here["rescore"][name]
+        final = two.get("final")
+        return one.get("accepted") == two.get("accepted") and (
+            isinstance(final, dict)
+            and final.get("sha256") == one["final"].get("sha256")
+        )
+
+    empty: list[str] = []
+    if root is not None and (root / study).is_dir():
+        for path in sorted((root / study).iterdir()):
+            if (
+                path.is_dir()
+                and not (path / "run.toml").exists()
+                and _RUN_NAME.search(path.name)
+            ):
+                empty.append(path.name)
+    return StudyFacts(
+        controls=controls,
+        wrong=wrong,
+        mutated=mutated,
+        canary=canary,
+        tries=tries,
+        done={
+            key
+            for key, found_ in tries.items()
+            if any(d.get("status") == "completed" for _, d in found_)
+        },
+        verdicts=verdicts,
+        kept=kept,
+        differ=tuple(name for name in kept if not same(name)),
+        begun=bool(here["rescore"]),
+        closed=bool(verdicts) and len(kept) == len(verdicts),
+        rejected=tuple(
+            name
+            for name, data in runs.items()
+            if data.get("status") == "completed" and data.get("accepted") is False
+        ),
+        empty=tuple(empty),
+        bases=tuple(sorted({b for b in bases if b})),
+    )
+
+
 def study_stages(
     found: Results,
     study: str,
     reviews: tuple[ReviewDir, ...] = (),
     changed: int = 0,
+    plan: StudyPlan | None = None,
+    root: Path | None = None,
 ) -> tuple[Stage, ...]:
     """The stages of the study directory `study` in the order of a study, with what each
     holds and the link that takes it on; one stage is marked as the next.
 
     The order is that of the tutorial: the controls, the mutation analysis, the canary,
     the runs, the reproduction, the commit of all of them (the machine part), then the gate
-    and the coding, which commit by themselves on the page of their directory. The interface does not know how many runs the protocol
-    plans, so the reproduction is offered from the first run on, to be taken after the
-    last one. The reproduction closes the machine part: from then on the controls, the
-    mutation analysis and the runs offer no link, and the commit does.
+    and the coding, which commit by themselves on the page of their directory.
+
+    With a `plan` each stage is counted against it ("2 of 7"), and a stage is the next one
+    until the plan is met. Without one the interface does not know how many results the
+    protocol asks for: a stage is left with its first result, and the reproduction is
+    offered from the first run on, to be taken after the last one. A control against its
+    expectation keeps the mark on the controls and offers no link: no run starts before
+    it is understood. The reproduction is open until every run with a verdict has its
+    rescored copy. From its first copy on, the controls, the mutation analysis and the
+    runs offer no link. The gate and the coding are offered after the commit of the
+    machine part, because their commits would move the base of a later run.
 
     Args:
         found: What lies below ``regen/runs/``.
         study: The study directory below the project root.
         reviews: The gate and coding directories with their status.
         changed: How many files of the machine part are not committed (`study_changes`).
+        plan: The plan of the study, if ``regen/ui.toml`` holds one.
+        root: The project root, to name a run directory that holds no record.
     """
     rows = study_rows(found, study)
     part = {
         name: [r for r in rows if r[0] == name]
         for name in ("control", "mutation", "canary", "run", "rescore")
     }
-    survivors = sum(
-        d["planted"] - d["killed"]
-        for rel, d in found.mutations
-        if rel.startswith(f"{study}/mutation/")
-        and type(d.get("planted")) is int
-        and type(d.get("killed")) is int
-    )
+    facts = study_facts(found, study, root, plan)
+    survivors = sum(facts.mutated.values())
     per_unit = Counter(r[2] for r in part["mutation"])
     repeated = ", ".join(
         f"{unit} has {n} reports" for unit, n in sorted(per_unit.items()) if n > 1
     )
-    rejected_runs = sum(1 for r in part["run"] if r[3].endswith("rejected"))
-    rejected = rejected_runs + sum(
-        1 for r in part["control"] if r[3].endswith("rejected")
-    )
     review = {r.kind: r for r in reviews if r.path == f"{study}/{r.kind}"}
-    canary = any(r[3] in ("completed", "accepted") for r in part["canary"])
-    runs, rescored = len(part["run"]), len(part["rescore"])
+    runs, kept, needed = len(part["run"]), len(facts.kept), len(facts.verdicts)
+    recorded = facts.closed and not changed
+    open_ = not facts.begun  # the machine part takes new results
 
     def reviewed(kind: str, needed: int, what: tuple[str, str], none: str) -> Stage:
         got = review.get(kind)
@@ -436,72 +613,123 @@ def study_stages(
             )  # fmt: skip
         if not needed:
             return Stage(kind, none)
-        if kind == "coding" and not rejected_runs:
-            # a rejected control can be coded for practice, but the study asks for no coding
-            practice = _some(needed, "rejected control")
+        holds = f"not started: {_some(needed, *what)}"
+        if not recorded:
             return Stage(
-                kind, f"none needed: no run was rejected ({practice} can be coded for practice)",
-                f"start the {kind}", f"/step/{kind}-start",
-            )  # fmt: skip
-        return Stage(kind, f"not started: {_some(needed, *what)}", f"start the {kind}", f"/step/{kind}-start")  # fmt: skip
+                kind, f"{holds}. It starts after the commit of the machine part"
+            )
+        return Stage(kind, holds, f"start the {kind}", f"/step/{kind}-start")
 
+    scored = len(part["control"])
+    if not scored:
+        controls = "none scored"
+    else:
+        of = f" of {len(plan.controls)}" if plan and plan.controls else ""
+        controls = (
+            f"{scored}{of} scored: {_counted(part['control'], 'accepted', 'rejected')}"
+        )
+        if facts.wrong:
+            controls += ". Stop: " + "; ".join(facts.wrong)
+        elif plan and plan.controls:
+            controls += ", each as the plan expects"
+    more_controls = (
+        scored < len(plan.controls) if plan and plan.controls else not scored
+    )
+    units_done = len(per_unit)
+    if part["mutation"]:
+        of = (
+            f" for {units_done} of {_some(len(plan.units), 'unit')}"
+            if plan and plan.units
+            else ""
+        )
+        mutation = (
+            f"{_some(len(part['mutation']), 'report')}{of}, {_some(survivors, 'survivor')}"
+            + (f" ({repeated})" if repeated else "")
+        )
+    else:
+        mutation = "no report"
+    more_units = units_done < len(plan.units) if plan and plan.units else not units_done
+    planned = len(plan.runs) if plan and plan.runs else 0
+    if runs:
+        of = f"{len(facts.done)} of {planned} runs completed, " if planned else ""
+        said = f"{of}{_some(runs, 'run')}: {_counted(part['run'], 'accepted', 'rejected', 'aborted')}"
+    else:
+        said = f"none of {planned}" if planned else "none"
+    if facts.empty:
+        said += (
+            f". {_some(len(facts.empty), 'directory', 'directories')} without a record, "
+            f"which is no result: {', '.join(facts.empty)}"
+        )
+    if len(facts.bases) > 1:
+        said += f". The results name {len(facts.bases)} base commits"
+    more_runs = len(facts.done) < planned if planned else True
+    if not needed:
+        reproduction = "not rescored"
+    else:
+        reproduction = (
+            f"{kept} of {_some(needed, 'run')} rescored" if kept else "not rescored"
+        )
+        if facts.differ:
+            reproduction += f". Not reproduced: {', '.join(facts.differ)}"
+    rescore = ""
+    if needed and not facts.closed:
+        rescore = (
+            "rescore the runs that have no copy"
+            if kept
+            else "rescore after the last run"
+        )
+    stopped = bool(facts.wrong)
     stages = [
         Stage(
-            "controls",
-            f"{len(part['control'])} scored: {_counted(part['control'], 'accepted', 'rejected')}"
-            if part["control"]
-            else "none scored",
-            "" if rescored else "score a control", "/step/score",
+            "controls", controls,
+            "score a control" if open_ and not stopped and (more_controls or not plan) else "",
+            "/step/score",
         ),
         Stage(
-            "mutation analysis",
-            f"{_some(len(part['mutation']), 'report')}, {_some(survivors, 'survivor')}"
-            + (f" ({repeated})" if repeated else "")
-            if part["mutation"]
-            else "no report",
-            "" if rescored else "mutate a unit", "/step/mutate",
+            "mutation analysis", mutation,
+            "mutate a unit" if open_ and (more_units or not plan) else "", "/step/mutate",
         ),
         Stage(
             "canary",
             ", ".join(r[3] for r in part["canary"]) or "not run",
-            "" if canary else "run the canary", "/step/local?canary=on",
+            "" if facts.canary or not open_ else "run the canary", "/step/local?canary=on",
         ),
         Stage(
-            "runs",
-            f"{_some(runs, 'run')}: {_counted(part['run'], 'accepted', 'rejected', 'aborted')}"
-            if runs
-            else "none",
-            "" if rescored else "start a run", "/step/local",
+            "runs", said,
+            "start a run" if open_ and not stopped and more_runs else "", "/step/local",
         ),
-        Stage(
-            "reproduction",
-            f"{rescored} of {_some(runs, 'run')} rescored" if rescored else "not rescored",
-            "" if rescored or not runs else "rescore after the last run", "/step/rescore",
-        ),
+        Stage("reproduction", reproduction, rescore, "/step/rescore"),
         Stage(
             "commit of the machine part",
             f"not committed: {_some(changed, 'file')}" if changed else "nothing to commit",
-            "commit the machine part" if changed and rescored else "", "/study/commit",
+            "commit the machine part" if changed and facts.closed else "", "/study/commit",
         ),
         reviewed("gate", survivors, ("survivor", ""), "none needed: no mutant survived"),
         reviewed(
-            "coding", rejected, ("rejected run or control", "rejected runs or controls"),
-            "none needed: nothing was rejected",
+            "coding", len(facts.rejected), ("rejected run", ""),
+            "none needed: no run was rejected",
         ),
     ]  # fmt: skip
-    waiting = (
-        not part["control"],
-        not part["mutation"],
-        not canary,
-        True,  # the runs: the next one, until the reproduction is there
-        False,
-        bool(changed) and bool(rescored),
-        bool(stages[6].action),
-        bool(stages[7].action)
-        and ("coding" in review or any(r[3].endswith("rejected") for r in part["run"])),
-    )
-    if rescored:  # the machine part is closed: what is left is its commit
-        waiting = (False, False, False, False, *waiting[4:])
+    if facts.begun:
+        # the reproduction has begun: what is left of the machine part is its end
+        waiting = (
+            False,
+            False,
+            False,
+            False,
+            not facts.closed,
+            bool(changed) and facts.closed,
+        )
+    else:
+        waiting = (
+            more_controls or stopped,
+            more_units,
+            not facts.canary,
+            more_runs,
+            bool(planned) and bool(needed),  # with a plan, after the last planned run
+            False,
+        )
+    waiting += (bool(stages[6].action), bool(stages[7].action))
     first = next((i for i, w in enumerate(waiting) if w), None)
     return tuple(
         Stage(s.name, s.holds, s.action, s.href, i == first)
@@ -512,10 +740,12 @@ def study_stages(
 def study_changes(root: Path, study: str, inside: str | None = None) -> list[str]:
     """The files of the machine part of the study that are not committed as they are.
 
-    The machine part is everything below the study directory outside its ``gate`` and its
-    ``coding``, which commit by themselves in the order that their checks ask for. A file
-    counts if it is on disk and new or changed against ``HEAD``; a file that git ignores
-    does not.
+    The machine part is everything below the study directory but what `NOT_MACHINE`
+    names (the gate and the coding, which commit by themselves in the order that their
+    checks ask for, a practice coding and the figures), the report ``REPORT.*`` and a run
+    directory that a stopped command left without a ``run.toml``, which is no result. A
+    file counts if it is on disk and new or changed against ``HEAD``; a file that git
+    ignores does not.
 
     Args:
         root: The project root.
@@ -544,8 +774,15 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
             continue
         rel = entry[3:][len(where) :]
         parts = Path(rel).relative_to(study).parts
-        if parts[0] in ("gate", "coding") or {"sealed", "proposals"} & set(parts):
+        if {"sealed", "proposals"} & set(parts) or parts[0] in NOT_MACHINE:
             continue
+        if len(parts) == 1 and parts[0].startswith("REPORT."):
+            continue  # the report is written after the study and commits by itself
+        if (
+            _RUN_NAME.search(parts[0])
+            and not (root / study / parts[0] / "run.toml").is_file()
+        ):
+            continue  # a stopped command left it without a record: no result
         if (root / rel).is_file() and not (root / rel).is_symlink():
             names.append(rel)
     return sorted(names)

@@ -517,12 +517,12 @@ page shows the summary, tables that are read from the files of the step, and the
 It links back to the overview.
 
 One long step runs at a time. Wait for the result page before the next step is started.
-A step that is repeated does not replace its first result: the new one gets the next
-free name, such as `mutation/primes-r2.toml` or `canary-r2`, and both stay in the
-study.
-A result page also has a commit button, with a note above it. Do not press it in this
-study: a commit between two runs gives them different base commits. The machine part is
-committed once, in @sec-fw-commit.
+A step of a study is taken once. A second press for the same control, the same unit of
+the mutation analysis or a completed canary is refused, and the refusal names the
+result that exists.
+A result page of the study has no commit button. A commit between two runs would give
+them different base commits, so the machine part is committed once, in @sec-fw-commit,
+and the result page links that commit.
 
 ## Controls {#sec-fw-controls}
 

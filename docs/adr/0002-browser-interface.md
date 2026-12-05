@@ -1053,3 +1053,54 @@ and "After a restart a job without an end is shown as interrupted" where they di
   or says that its end was not seen.
 - The page of a job that was cancelled, interrupted or failed says that nothing is
   taken back and links the form of the same step with the values of the job.
+
+### The plan of a study as data (section 15)
+
+Section 15 says that the interface does not know how many runs the protocol plans.
+That stays true for a project without the table `[plan]`. With it the rule is replaced.
+
+- `regen/ui.toml` may hold a table `[plan]` (decision D1): the controls with the unit
+  and the expected verdict of each, the units, the seeds, the time limit of `mutate`,
+  the attempts of a run and the tries of one unit and seed. The protocol record stays
+  the authority in words. The table lives in the tracked file, so it is frozen with
+  the tag of the study.
+- With the table a stage is counted against the plan and stays the next one until the
+  plan is met. The forms of `mutate` and `local` take the limits from it, and a value
+  outside the plan is refused in the preview with the name of the plan. Before, a
+  form accepted 120 seconds where the protocol said 10, and neither `run.toml` nor
+  the report could show it.
+- A run records the limit of its attempts as `generator.attempts`. The mutation
+  report records its time limit already. `babregen report` lists different limits
+  within one study as a deviation.
+
+### The steps of a study (sections 6 and 15)
+
+- A step of a study is taken once (decision D3). A repeated control, mutation report
+  or completed canary is refused with the name of the result and the command that
+  removes it. The name with `-r2` stays for work without a study. Before, the report
+  read both results: a repeated positive control had no expectation, and the
+  survivors of a repeated mutation report were counted twice. `babregen report` now
+  lists a result with `-r<k>` in an older study as a deviation and reads the
+  expectation of a repeated control from the name that it repeats.
+- A run is refused before a completed canary, after a control against its
+  expectation, after a try that was aborted with a stop class, and once the
+  reproduction has begun. The stage of the controls keeps the mark "next" and says
+  which control is against its expectation.
+- The reproduction is open until every run with a verdict has its rescored copy.
+  `babregen rescore --out` no longer refuses a directory that is not empty: a run
+  that has its copy is compared and not scored again, so a rescoring that was stopped
+  goes on and a rescored run is still never overwritten. Before, "1 of 3 runs
+  rescored" closed the machine part and no page offered the rest.
+- A result of the study has no commit button (decision D4). Its page links the commit
+  of the machine part, which is refused before the reproduction is complete. The
+  note above the button did not keep a press from moving the base commit of the next
+  result.
+- The gate and the coding of a study are offered and accepted only after the commit
+  of the machine part, because their commits would move the base commit of a later
+  run. The coding of a study lists its rejected runs only. A control is no run:
+  coded controls gave a recommendation of priority high about the generator "for 2
+  rejected runs of an unknown unit".
+- The machine part is everything below the study directory but the gate, the coding,
+  a practice coding, the figures, the report `REPORT.*` and a run directory without
+  a `run.toml`. The practice coding and the report brought the commit of the machine
+  part back as the next stage.

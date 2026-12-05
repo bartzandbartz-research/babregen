@@ -1502,6 +1502,7 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
             "top_p": args.top_p,
             "top_k": args.top_k,
             "seed": args.seed,
+            "attempts": args.attempts,
             "failure_chars": args.failure_chars,
         },
     }

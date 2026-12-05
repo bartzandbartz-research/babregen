@@ -243,6 +243,13 @@ PINNED_RUN_KEYS = [
     ),
     (
         "generator",
+        "attempts",
+        ("regeneration", "canary"),
+        "always",
+        "the most attempts the run may take: the first one and its repairs",
+    ),
+    (
+        "generator",
         "failure_chars",
         ("regeneration", "canary"),
         "always",

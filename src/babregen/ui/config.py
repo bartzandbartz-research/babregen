@@ -33,8 +33,11 @@ __all__ = [
     "REASONING",
     "RESERVED",
     "TEMPLATES",
+    "VERDICTS",
+    "Control",
     "LocalOptions",
     "MachineConfig",
+    "StudyPlan",
     "UiConfig",
     "load_machine",
     "load_ui",
@@ -76,6 +79,99 @@ def _oneline(label: str, value: object) -> str:
     return value
 
 
+VERDICTS = ("accepted", "rejected")
+"""The verdicts that a control of the plan can be expected to give."""
+
+
+@dataclass(frozen=True)
+class Control:
+    """One control of the plan of a study.
+
+    Attributes:
+        name (str): The name of the candidate file without ``.py``, which is the name of
+            the directory of the control below ``controls/``.
+        unit (str): The unit that the candidate is scored for.
+        expected (str): The verdict that the control must give, one of `VERDICTS`.
+
+    """
+
+    name: str
+    unit: str
+    expected: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _PROTOCOL.fullmatch(self.name):
+            raise ValueError(f"plan: control {self.name!r} is not the name of a file")
+        if not isinstance(self.unit, str) or not _NAME.fullmatch(self.unit):
+            raise ValueError(f"plan: control {self.name}: unit must be a dotted name")
+        if self.expected not in VERDICTS:
+            raise ValueError(
+                f"plan: control {self.name}: expected must be one of: "
+                + ", ".join(VERDICTS)
+            )
+
+
+def _count(label: str, value: object, low: int = 1) -> None:
+    if value is not None and (
+        isinstance(value, bool) or not isinstance(value, int) or value < low
+    ):
+        raise ValueError(f"plan: {label} must be a whole number of at least {low}")
+
+
+@dataclass(frozen=True)
+class StudyPlan:
+    """The plan of a study as data: the table ``[plan]`` of ``regen/ui.toml``.
+
+    The protocol record states the plan in words and stays the authority. This table
+    repeats what the interface must count and compare: without it no page can say "2 of
+    7", fill a form or refuse a value that the protocol does not name.
+
+    Attributes:
+        controls (tuple[Control, ...]): The controls, in the order they are scored.
+        units (tuple[str, ...]): The units of the mutation analysis and of the runs.
+        seeds (tuple[int, ...]): The seeds; each unit runs once with each seed.
+        mutate_timeout (int | None): The time limit of one evaluation run of ``mutate``,
+            in seconds; ``None`` if the plan leaves it open.
+        attempts (int | None): The attempts of one run; ``None`` if left open.
+        tries (int | None): The most tries of one unit and seed, counting the aborted
+            ones; ``None`` if left open.
+
+    """
+
+    controls: tuple[Control, ...] = ()
+    units: tuple[str, ...] = ()
+    seeds: tuple[int, ...] = ()
+    mutate_timeout: int | None = None
+    attempts: int | None = None
+    tries: int | None = None
+
+    def __post_init__(self) -> None:
+        names = [c.name for c in self.controls]
+        if len(set(names)) != len(names):
+            raise ValueError("plan: controls names a control twice")
+        for unit in self.units:
+            if not isinstance(unit, str) or not _NAME.fullmatch(unit):
+                raise ValueError(f"plan: unit {unit!r} is not a dotted name")
+        if len(set(self.units)) != len(self.units):
+            raise ValueError("plan: units lists a unit twice")
+        for seed in self.seeds:
+            _count("a seed", seed, 0)
+        if len(set(self.seeds)) != len(self.seeds):
+            raise ValueError("plan: seeds lists a seed twice")
+        _count("mutate_timeout", self.mutate_timeout)
+        _count("attempts", self.attempts)
+        _count("tries", self.tries)
+
+    @property
+    def runs(self) -> tuple[tuple[str, int], ...]:
+        """The planned runs as (unit, seed), unit by unit."""
+        return tuple((unit, seed) for unit in self.units for seed in self.seeds)
+
+    def control(self, name: str) -> Control | None:
+        """The control with this name, or ``None``."""
+        return next((c for c in self.controls if c.name == name), None)
+
+
 @dataclass(frozen=True)
 class UiConfig:
     """The content of ``regen/ui.toml``.
@@ -87,12 +183,15 @@ class UiConfig:
         study (str): The name of the study directory below ``regen/runs/``; ``""`` if the
             project has none. With a study, the steps of the interface write into the
             places that ``babregen report`` reads.
+        plan (StudyPlan | None): The plan of the study as data, or ``None`` if the file
+            has no table ``[plan]``: the interface then cannot count against a plan.
 
     """
 
     pilots: tuple[str, ...] = ()
     protocol: str = DEFAULT_PROTOCOL
     study: str = ""
+    plan: StudyPlan | None = None
 
     def __post_init__(self) -> None:
         for pilot in self.pilots:
@@ -110,6 +209,8 @@ class UiConfig:
                 f"regen/runs/ (letters, digits, dot, dash and underscore; not one of "
                 f"{', '.join(RESERVED)})"
             )
+        if self.plan is not None and not self.study:
+            raise ValueError("plan: a plan needs the study directory (key study)")
 
     @property
     def study_dir(self) -> str:
@@ -254,16 +355,56 @@ def load_ui(root: Path) -> UiConfig:
     path = ui_path(root)
     if not path.is_file():
         return UiConfig()
-    data = _read(path, {"pilots": list, "protocol": str, "study": str})
+    data = _read(path, {"pilots": list, "protocol": str, "study": str, "plan": dict})
     pilots = data.get("pilots", [])
     if not all(isinstance(p, str) for p in pilots):
         raise ConfigurationError(f"{path}: pilots must be an array of strings")
     try:
         return UiConfig(
-            tuple(pilots), data.get("protocol", DEFAULT_PROTOCOL), data.get("study", "")
+            tuple(pilots),
+            data.get("protocol", DEFAULT_PROTOCOL),
+            data.get("study", ""),
+            _plan(path, data["plan"]) if "plan" in data else None,
         )
     except ValueError as exc:
         raise ConfigurationError(f"{path}: {exc}") from exc
+
+
+_PLAN_KEYS: dict[str, type] = {
+    "controls": list,
+    "units": list,
+    "seeds": list,
+    "mutate_timeout": int,
+    "attempts": int,
+    "tries": int,
+}
+_CONTROL_KEYS: dict[str, type] = {"name": str, "unit": str, "expected": str}
+
+
+def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
+    """The table ``[plan]``, read as strictly as the rest of the file."""
+    _strict(path, table, _PLAN_KEYS, "plan.")
+    controls = []
+    for entry in table.get("controls", []):
+        if not isinstance(entry, dict):
+            raise ConfigurationError(
+                f"{path}: plan.controls must be an array of tables"
+            )
+        _strict(path, entry, _CONTROL_KEYS, "plan.controls.")
+        missing = [key for key in _CONTROL_KEYS if key not in entry]
+        if missing:
+            raise ConfigurationError(
+                f"{path}: a control of plan.controls lacks {', '.join(missing)}"
+            )
+        controls.append(Control(entry["name"], entry["unit"], entry["expected"]))
+    return StudyPlan(
+        tuple(controls),
+        tuple(table.get("units", [])),
+        tuple(table.get("seeds", [])),
+        table.get("mutate_timeout"),
+        table.get("attempts"),
+        table.get("tries"),
+    )
 
 
 def load_machine(state_dir: Path) -> MachineConfig:
@@ -350,7 +491,8 @@ def machine_from_fields(fields: Mapping[str, str]) -> MachineConfig:
 
 
 def dump_ui(config: UiConfig) -> str:
-    """The text of ``regen/ui.toml`` for `config`; ``study`` is left out if not set."""
+    """The text of ``regen/ui.toml`` for `config`; ``study`` and the table ``[plan]`` are
+    left out if not set."""
     pilots = ", ".join(toml_string(p) for p in config.pilots)
     study = f"study = {toml_string(config.study)}\n" if config.study else ""
     return (
@@ -359,7 +501,30 @@ def dump_ui(config: UiConfig) -> str:
         f"pilots = [{pilots}]\n"
         f"protocol = {toml_string(config.protocol)}\n"
         f"{study}"
+        f"{_dump_plan(config.plan) if config.plan is not None else ''}"
     )
+
+
+def _dump_plan(plan: StudyPlan) -> str:
+    lines = [
+        "",
+        "# The plan of the study as data. The protocol record states it in words.",
+        "[plan]",
+        f"units = [{', '.join(toml_string(u) for u in plan.units)}]",
+        f"seeds = [{', '.join(str(s) for s in plan.seeds)}]",
+    ]
+    for key in ("mutate_timeout", "attempts", "tries"):
+        if (value := getattr(plan, key)) is not None:
+            lines.append(f"{key} = {value}")
+    for control in plan.controls:
+        lines += [
+            "",
+            "[[plan.controls]]",
+            f"name = {toml_string(control.name)}",
+            f"unit = {toml_string(control.unit)}",
+            f"expected = {toml_string(control.expected)}",
+        ]
+    return "\n".join(lines) + "\n"
 
 
 def dump_machine(config: MachineConfig) -> str:

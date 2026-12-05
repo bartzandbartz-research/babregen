@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -1271,15 +1272,42 @@ def test_rescore_skips_a_run_without_a_verdict_and_says_why(repo, tmp_path, caps
     ]
 
 
-def test_rescore_keeps_the_new_runs_below_out_and_never_overwrites(repo, tmp_path):
+def test_rescore_keeps_the_new_runs_below_out_and_never_overwrites(
+    repo, tmp_path, capsys
+):
     runs = archived(repo, tmp_path)
     out = tmp_path / "again"
     assert rescore(load_spec(repo), runs, python=PY, out=out) == 0
     again = tomllib.loads((out / "good" / "run.toml").read_text(encoding="utf-8"))
     first = tomllib.loads((runs / "good" / "run.toml").read_text(encoding="utf-8"))
     assert again["accepted"] is True and again["final"] == first["final"]
-    with pytest.raises(ConfigurationError, match="is not empty"):
-        rescore(load_spec(repo), runs, python=PY, out=out)
+    kept = (out / "good" / "run.toml").read_bytes()
+    (out / "good" / "mark.txt").write_text("the first rescoring\n")
+    # a rescoring that was stopped: the second run has files and no record
+    shutil.rmtree(out / "bad")
+    (out / "bad").mkdir()
+    (out / "bad" / "evaluations-1.txt").write_text("half\n")
+    capsys.readouterr()
+    assert rescore(load_spec(repo), runs, python=PY, out=out) == 0
+    said = capsys.readouterr().out
+    assert "reproduced good (rescored before)" in said and "reproduced bad\n" in said
+    assert "2 reproduced, 0 differ, 0 skipped (1 rescored before)" in said
+    # the kept copy is compared and never scored over; the half one is replaced
+    assert (out / "good" / "run.toml").read_bytes() == kept
+    assert (out / "good" / "mark.txt").is_file()
+    assert (out / "bad" / "run.toml").is_file()
+    # a kept copy that differs is said, also at the second look
+    text = (out / "good" / "run.toml").read_text()
+    (out / "good" / "run.toml").write_text(
+        text.replace("accepted = true", "accepted = false")
+    )
+    assert rescore(load_spec(repo), runs, python=PY, out=out) == 1
+    assert "DIFFERS good (rescored before)" in capsys.readouterr().out
+    blocked = tmp_path / "file-out"
+    blocked.mkdir()
+    (blocked / "good").write_text("a file\n")
+    with pytest.raises(ConfigurationError, match="is no directory"):
+        rescore(load_spec(repo), runs, python=PY, out=blocked)
 
 
 def test_rescore_refuses_a_directory_without_a_run(repo):

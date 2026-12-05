@@ -303,8 +303,11 @@ directory directly below a directory. It prints one line for each run: `reproduc
 `DIFFERS` with what differs, or `skipped` with the reason (a canary, an aborted run, a run
 that wrote no module), and a last line with the counts. It exits 0 if no run differs and
 1 if one does. Without `out` it keeps nothing and writes nothing into the repository. With
-`out` it keeps one run directory for each rescored run and refuses a directory that is not
-empty. A directory without a run is a configuration error."""
+`out` it keeps one run directory for each rescored run. A run whose directory there holds a
+run.toml is not scored again: the kept copy is compared and its line says "rescored before",
+so a rescored run is never overwritten and a rescoring that was stopped goes on where it
+stopped. A directory there without a run.toml is what a stopped rescoring left and is
+replaced. A directory without a run is a configuration error."""
 reason = """
 A study has to show that its verdicts do not depend on the session that produced them.
 The tutorials gave this loop as a script to copy, and a copy went wrong on the keys that

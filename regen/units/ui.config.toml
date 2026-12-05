@@ -16,9 +16,12 @@ public = [
     "REASONING",
     "RESERVED",
     "TEMPLATES",
+    "Control",
     "LocalOptions",
     "MachineConfig",
+    "StudyPlan",
     "UiConfig",
+    "VERDICTS",
     "load_machine",
     "load_ui",
     "machine_from_fields",
@@ -181,6 +184,30 @@ evaluations = [
 ]
 decisions = ["browser-interface"]
 
+[[intent]]
+id = "UICFG-5"
+scope = "StudyPlan, Control, UiConfig.plan"
+invariant = """
+The table [plan] of regen/ui.toml holds the plan of a study as data: the controls with the unit
+and the verdict that each must give, the units, the seeds, and the limits that the protocol
+fixes (the time limit of mutate, the attempts of a run, the tries of one unit and seed). It is
+read as strictly as the rest of the file: an unknown key, a wrong type, a control without one of
+its three keys, a name twice or a number below its bound is refused with the key. A plan needs
+the study directory. A file without the table has no plan, and a limit may be left open. The
+interface keeps the table when it writes the file."""
+reason = """
+The plan of a study was prose in the protocol record, so no page could count "2 of 7", fill a
+form or refuse a value that the protocol does not name: a time limit of 120 seconds where the
+protocol says 10 went into a study without a word (deep check of 2026-12-05, decision D1). The protocol record stays
+the authority in words. The table repeats what the interface must count and compare, in the
+tracked file that is frozen with the tag."""
+evaluations = [
+    "test_the_plan_of_a_study_is_a_table_of_the_tracked_file",
+    "test_a_plan_with_an_odd_value_is_refused_with_its_key",
+    "test_a_plan_without_a_study_directory_is_refused",
+]
+decisions = ["browser-interface"]
+
 [[consumers]]
 ref = "tests/study_walk.py"
 kind = "test"
@@ -194,3 +221,8 @@ kind = "test"
 ref = "tests/test_ui_job_ends.py"
 kind = "test"
 note = "tests how a long job of the interface ends without a result"
+
+[[consumers]]
+ref = "src/babregen/ui/status.py"
+kind = "code"
+note = "reads the plan of the study to count the stages against it"

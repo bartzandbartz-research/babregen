@@ -212,6 +212,27 @@ it made up."""
 evaluations = ["test_a_model_summary_is_marked_and_its_unknown_numbers_are_listed"]
 decisions = ["study-report"]
 
+[[intent]]
+id = "STU-9"
+scope = "the deviations of read_study: repeated results, a partial reproduction, limits"
+invariant = """
+The report lists as deviations: a control whose name ends in -r<k>, which repeats another one
+and has the expectation of the name that it repeats, a unit with more than one mutation report,
+more than one completed canary, runs with a verdict that are not scored again while others are,
+runs that record different limits of their attempts, mutation reports that record different
+time limits, and an entry of the coding that is no run of the study. Without any rescored copy
+the reproduction is a step that is left and no deviation."""
+reason = """
+The report was the last place that could see what a form or a terminal had allowed, and it was
+silent: a repeated positive control had "no expectation in the name", the survivors of a
+repeated mutation report were counted twice, a run after the reproduction was counted outside
+the deviations, and the coding of two controls gave a recommendation of priority high about the
+generator (deep check of 2026-12-05, findings F2, F3, F4 and F7, decision D7)."""
+evaluations = [
+    "test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviations",
+]
+decisions = ["study-report"]
+
 [[consumers]]
 ref = "tests/test_regen_eval_ui_longsteps.py"
 kind = "test"

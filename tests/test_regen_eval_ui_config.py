@@ -9,6 +9,7 @@ public contract and build every file below a temporary directory.
 
 from __future__ import annotations
 
+import re
 import stat
 
 import pytest
@@ -168,4 +169,91 @@ def test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set(tmp_pat
         assert str(path) in str(caught.value) and "study directory" in str(caught.value)
     path.write_text("format = 1\npilots = []\nstudy = 1\n")
     with pytest.raises(ConfigurationError, match="study must be a string"):
+        config.load_ui(tmp_path)
+
+
+PLAN = """
+[plan]
+units = ["samplepkg.core.calc"]
+seeds = [1, 2, 3]
+mutate_timeout = 10
+attempts = 3
+tries = 2
+
+[[plan.controls]]
+name = "calc-positive"
+unit = "samplepkg.core.calc"
+expected = "accepted"
+
+[[plan.controls]]
+name = "calc_minus"
+unit = "samplepkg.core.calc"
+expected = "rejected"
+"""
+
+
+def _ui(root, text: str) -> None:
+    (root / "regen").mkdir(exist_ok=True)
+    (root / "regen" / "ui.toml").write_text(text, encoding="utf-8")
+
+
+def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
+    """Decision D1: the plan of a study as data. It is read strictly, it survives a write
+    of the interface byte for byte in its values, and it needs the study directory."""
+    head = 'format = 1\npilots = ["samplepkg.core"]\nstudy = "study"\n'
+    _ui(tmp_path, head + PLAN)
+    ui = config.load_ui(tmp_path)
+    plan = ui.plan
+    assert plan is not None and [c.name for c in plan.controls] == [
+        "calc-positive",
+        "calc_minus",
+    ]
+    assert plan.control("calc_minus").expected == "rejected"
+    assert plan.control("nope") is None
+    assert plan.runs == tuple(("samplepkg.core.calc", seed) for seed in (1, 2, 3))
+    assert (plan.mutate_timeout, plan.attempts, plan.tries) == (10, 3, 2)
+    # the interface writes the file when the pilots change: the plan is kept
+    config.write_ui(
+        tmp_path, config.UiConfig(("samplepkg.app",), ui.protocol, ui.study, plan)
+    )
+    again = config.load_ui(tmp_path)
+    assert again.plan == plan and again.pilots == ("samplepkg.app",)
+    # a file without the table has no plan, and a plan may leave its limits open
+    _ui(tmp_path, head)
+    assert config.load_ui(tmp_path).plan is None
+    _ui(tmp_path, head + '[plan]\nunits = ["a.b"]\n')
+    open_ = config.load_ui(tmp_path).plan
+    assert (open_.mutate_timeout, open_.attempts, open_.tries, open_.runs) == (
+        None,
+        None,
+        None,
+        (),
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (PLAN.replace("tries = 2", "trys = 2"), "unknown key plan.'trys'"),
+        (PLAN.replace("seeds = [1, 2, 3]", 'seeds = "1"'), "plan.seeds must be an array"),
+        (PLAN.replace("seeds = [1, 2, 3]", "seeds = [1, 1]"), "seeds lists a seed twice"),
+        (PLAN.replace("mutate_timeout = 10", "mutate_timeout = 0"), "at least 1"),
+        (PLAN.replace('"rejected"', '"failed"'), "expected must be one of"),
+        (PLAN.replace('name = "calc_minus"', 'name = "calc-positive"'), "a control twice"),
+        (PLAN.replace('expected = "rejected"\n', ""), "lacks expected"),
+        (PLAN.replace('expected = "rejected"', 'expected = "rejected"\nnote = "x"'),
+         "unknown key plan.controls.'note'"),
+        (PLAN.replace('units = ["samplepkg.core.calc"]', 'units = ["not a name"]'),
+         "is not a dotted name"),
+    ],
+)  # fmt: skip
+def test_a_plan_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said):
+    _ui(tmp_path, 'format = 1\npilots = []\nstudy = "study"\n' + text)
+    with pytest.raises(ConfigurationError, match=re.escape(said)):
+        config.load_ui(tmp_path)
+
+
+def test_a_plan_without_a_study_directory_is_refused(tmp_path):
+    _ui(tmp_path, "format = 1\npilots = []\n" + PLAN)
+    with pytest.raises(ConfigurationError, match="a plan needs the study directory"):
         config.load_ui(tmp_path)

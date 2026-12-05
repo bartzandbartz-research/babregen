@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -737,3 +738,56 @@ def test_a_path_that_is_no_directory_or_no_toml_is_a_configuration_error(repo):
     (repo / STUDY / "calc-seed1-try1" / "run.toml").write_text("not = [toml")
     with pytest.raises(ConfigurationError, match="run.toml: is not a TOML file"):
         read(repo)
+
+
+def test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviations(repo):
+    """What the forms of the interface allowed before they knew the plan of a study, and
+    what a terminal still allows: the report says it."""
+    make_study(repo)
+    put = lambda rel, text: write(repo, f"{STUDY}/{rel}", text)
+    assert read(repo).deviations == ()
+    positive = (repo / STUDY / "controls/calc-positive/run.toml").read_text()
+    put("controls/calc-positive-r2/run.toml", positive.replace("true", "false"))
+    mutation = (repo / STUDY / "mutation/calc.toml").read_text()
+    edit(
+        repo,
+        f"{STUDY}/mutation/calc.toml",
+        "planted = 3",
+        "timeout_s = 10.0\nplanted = 3",
+    )
+    put(
+        "mutation/calc-r2.toml",
+        mutation.replace("planted = 3", "timeout_s = 120.0\nplanted = 3"),
+    )
+    put("canary-r2/run.toml", run_toml("c0ffee", protocol="canary"))
+    put(
+        "calc-seed5-try1/run.toml", run_toml("c0ffee", seed=5, sha="a5")
+    )  # not rescored
+    for name, limit in (("calc-seed1-try1", 3), ("calc-seed2-try1", 5)):
+        edit(
+            repo,
+            f"{STUDY}/{name}/run.toml",
+            "[generator]",
+            f"[generator]\nattempts = {limit}",
+        )
+    (repo / STUDY / "coding" / "answers-final.toml").write_text(
+        '[[run]]\nname = "calc-seed3-try1"\ncategory = "missing knowledge"\n'
+        '[[run]]\nname = "calc-negative"\ncategory = "generator error"\n'
+    )
+    study = read(repo)
+    found = "\n".join(study.deviations)
+    for wanted in (
+        # the repeated control has the expectation of the one that it repeats
+        "the control calc-positive-r2 is rejected, expected was accepted",
+        "the control calc-positive-r2 repeats the control calc-positive",
+        f"the unit {UNIT} has 2 mutation reports (calc-r2.toml, calc.toml)",
+        "the study has 2 completed canaries (canary, canary-r2)",
+        "1 of 4 runs with a verdict are not scored again: calc-seed5-try1",
+        "the files name 2 limits of the attempts of a run: 3, 5",
+        "the files name 2 time limits of the mutation analysis: 10 s, 120 s",
+        "the coding holds 1 entries that are no run of the study (calc-negative)",
+    ):
+        assert wanted in found, wanted
+    # without a rescored copy at all the reproduction is a step that is left, no deviation
+    shutil.rmtree(repo / STUDY / "rescore")
+    assert "not scored again" not in "\n".join(read(repo).deviations)

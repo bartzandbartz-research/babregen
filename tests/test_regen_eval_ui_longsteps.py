@@ -593,21 +593,135 @@ def test_in_a_study_the_long_steps_write_where_the_report_reads(sub):
     one = mutate.plan(ctx, values(mutate, unit=UNIT))
     assert one.out == f"{STUDY}/mutation/core.calc.toml"
     assert one.argv[-2:] == ("--out", one.out)
-    (sub / one.out).parent.mkdir(parents=True)
-    (sub / one.out).write_text("taken\n")
-    assert mutate.plan(ctx, values(mutate, unit=UNIT)).out.endswith("calc-r2.toml")
     control = score.plan(ctx, values(score, unit=UNIT, candidate=MODULE, base="HEAD"))
     assert control.out == f"{STUDY}/controls/calc"
     canary = local.plan(ctx, values(local, unit=UNIT, canary=True))
     assert canary.out == f"{STUDY}/canary" and canary.argv[-2:] == ("--out", canary.out)
+    with pytest.raises(ValueError, match="holds no completed canary"):
+        local.plan(ctx, values(local, unit=UNIT, seed="3"))
+    run_toml(sub / canary.out, protocol="canary")
     run = local.plan(ctx, values(local, unit=UNIT, seed="3"))
     assert run.out == f"{STUDY}/core.calc-seed3-try1"
     assert run.argv[-4:] == ("--seed", "3", "--out", run.out)
-    (sub / run.out).mkdir(parents=True)  # an aborted try keeps its directory
-    again = local.plan(ctx, values(local, unit=UNIT, seed="3"))
-    assert again.out == f"{STUDY}/core.calc-seed3-try2"
+    (sub / run.out).mkdir(parents=True)  # an empty directory is no try
+    assert local.plan(ctx, values(local, unit=UNIT, seed="3")).out == run.out
+    (sub / run.out / "bundle.md").write_text("left by a killed command\n")
+    with pytest.raises(ValueError, match="holds files but no run.toml"):
+        local.plan(ctx, values(local, unit=UNIT, seed="3"))
     with pytest.raises(ValueError, match="a run of a study names its seed"):
         local.plan(ctx, values(local, unit=UNIT))
+
+
+def test_a_step_of_a_study_is_taken_once(sub):
+    """Decision D3: a repeated control, mutation report or canary is refused with the
+    name of the result that exists and the command that removes it. Outside a study a
+    repeated result keeps the name with -r2."""
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY)
+    mutate, score, local = (steps.STEPS[n] for n in ("mutate", "score", "local"))
+    report = sub / STUDY / "mutation" / "core.calc.toml"
+    report.parent.mkdir(parents=True)
+    report.write_text("taken\n")
+    with pytest.raises(ValueError) as refused:
+        mutate.plan(ctx, values(mutate, unit=UNIT))
+    said = str(refused.value)
+    assert f"{STUDY}/mutation/core.calc.toml exists" in said and "taken once" in said
+    assert f"rm -r {STUDY}/mutation/core.calc.toml" in said
+    run_toml(sub / STUDY / "controls" / "calc")
+    with pytest.raises(ValueError, match="the control calc is scored"):
+        score.plan(ctx, values(score, unit=UNIT, candidate=MODULE, base="HEAD"))
+    (sub / STUDY / "controls" / "left").mkdir()  # no record: the name is free
+    run_toml(sub / STUDY / "canary", protocol="canary", status="aborted")
+    second = local.plan(ctx, values(local, unit=UNIT, canary=True))
+    assert second.out == f"{STUDY}/canary-r2"  # an aborted canary is tried again
+    run_toml(sub / second.out, protocol="canary")
+    with pytest.raises(ValueError, match="the canary of this study is completed"):
+        local.plan(ctx, values(local, unit=UNIT, canary=True))
+    free = context(sub, machine=MACHINE, protocol="why-add")
+    stem = mutate.plan(free, values(mutate, unit=UNIT)).out
+    (sub / stem).parent.mkdir(parents=True)
+    (sub / stem).write_text("taken\n")
+    assert mutate.plan(free, values(mutate, unit=UNIT)).out.endswith("-r2.toml")
+
+
+def test_a_run_of_a_study_is_refused_out_of_its_order(sub):
+    """No run before the canary, after a control against its expectation, after a stop
+    class, or after the reproduction has begun."""
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY)
+    local, score = steps.STEPS["local"], steps.STEPS["score"]
+    ask = lambda **more: local.plan(ctx, values(local, unit=UNIT, seed="1", **more))
+    run_toml(sub / STUDY / "canary", protocol="canary")
+    run_toml(sub / STUDY / "controls" / "calc-positive")  # rejected
+    with pytest.raises(ValueError) as refused:
+        ask()
+    assert "calc-positive is rejected, expected was accepted" in str(refused.value)
+    shutil.rmtree(sub / STUDY / "controls")
+    run_toml(
+        sub / STUDY / "core.calc-seed1-try1", protocol="why-add", status="aborted",
+        abort_class="egress",
+    )  # fmt: skip
+    with pytest.raises(ValueError, match="no reason for a second try but for a stop"):
+        ask()
+    shutil.rmtree(sub / STUDY / "core.calc-seed1-try1")
+    run_toml(
+        sub / STUDY / "core.calc-seed1-try1", protocol="why-add", status="aborted",
+        abort_class="network",
+    )  # fmt: skip
+    assert ask().out == f"{STUDY}/core.calc-seed1-try2"
+    run_toml(sub / STUDY / "core.calc-seed2-try1", protocol="why-add")
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed2-try1")
+    for step, given in (
+        (local, values(local, unit=UNIT, seed="1")),
+        (local, values(local, unit=UNIT, canary=True)),
+        (score, values(score, unit=UNIT, candidate=MODULE, base="HEAD")),
+        (steps.STEPS["mutate"], values(steps.STEPS["mutate"], unit=UNIT)),
+    ):
+        with pytest.raises(
+            ValueError, match="the reproduction of this study has begun"
+        ):
+            step.plan(ctx, given)
+
+
+def test_the_plan_of_a_study_fixes_the_values_of_its_forms(sub):
+    """Decision D1: with the table [plan] the forms take unit, seed, time limit and
+    attempts from it; a value outside the plan is refused with its clause."""
+    plan = config.StudyPlan(
+        (config.Control("calc-positive", UNIT, "accepted"),),
+        (UNIT,), (1, 2), mutate_timeout=10, attempts=3, tries=2,
+    )  # fmt: skip
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY, plan=plan)
+    mutate, score, local = (steps.STEPS[n] for n in ("mutate", "score", "local"))
+    assert steps.plan_defaults(mutate, ctx) == {"timeout": "10"}
+    assert steps.plan_defaults(local, ctx) == {"attempts": "3"}
+    assert steps.plan_defaults(score, ctx) == {}
+    assert steps.plan_defaults(mutate, context(sub, study=STUDY)) == {}
+    filled = mutate.plan(ctx, values(mutate, unit=UNIT))
+    assert filled.argv[-2:] == ("--timeout", "10")
+    assert mutate.plan(ctx, values(mutate, unit=UNIT, timeout="10")).argv == filled.argv
+    with pytest.raises(ValueError, match="names 10, and the form says 120"):
+        mutate.plan(ctx, values(mutate, unit=UNIT, timeout="120"))
+    with pytest.raises(ValueError, match="names no limit"):
+        mutate.plan(ctx, values(mutate, unit=UNIT, max="5"))
+    with pytest.raises(ValueError, match="names the controls calc-positive"):
+        score.plan(ctx, values(score, unit=UNIT, candidate=MODULE, base="HEAD"))
+    run_toml(sub / STUDY / "canary", protocol="canary")
+    with pytest.raises(
+        ValueError, match="controls that are not scored yet: calc-positive"
+    ):
+        local.plan(ctx, values(local, unit=UNIT, seed="1"))
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True)
+    run = local.plan(ctx, values(local, unit=UNIT, seed="1"))
+    assert ("--attempts", "3") == run.argv[run.argv.index("--attempts") :][:2]
+    with pytest.raises(ValueError, match="Attempts: .* names 3, and the form says 5"):
+        local.plan(ctx, values(local, unit=UNIT, seed="1", attempts="5"))
+    with pytest.raises(ValueError, match="names the seeds 1, 2"):
+        local.plan(ctx, values(local, unit=UNIT, seed="7"))
+    for k in (1, 2):
+        run_toml(
+            sub / STUDY / f"core.calc-seed1-try{k}", protocol="why-add",
+            status="aborted", abort_class="network",
+        )  # fmt: skip
+    with pytest.raises(ValueError, match="allows 2 tries of one unit and seed"):
+        local.plan(ctx, values(local, unit=UNIT, seed="1"))
 
 
 def test_a_candidate_of_a_study_may_be_an_untracked_file_of_its_controls(sub):
@@ -633,6 +747,7 @@ def test_a_candidate_of_a_study_may_be_an_untracked_file_of_its_controls(sub):
 def test_a_completed_run_of_a_study_is_repeated_only_if_the_form_says_so(sub):
     ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY)
     local = steps.STEPS["local"]
+    run_toml(sub / STUDY / "canary", protocol="canary")
     run_toml(sub / STUDY / "core.calc-seed3-try1", protocol="why-add", status="aborted")
     second = local.plan(ctx, values(local, unit=UNIT, seed="3"))
     assert second.out == f"{STUDY}/core.calc-seed3-try2"  # the try after an abort
@@ -729,10 +844,17 @@ def test_rescore_needs_a_study_and_never_overwrites(browser, sub):
     step = steps.STEPS["rescore"]
     ctx = context(sub, study=STUDY)
     assert step.blockers(ctx) == []
+    with pytest.raises(ValueError, match="nothing to score again"):
+        step.plan(ctx, {})
+    for seed in (1, 2):
+        run_toml(sub / STUDY / f"core.calc-seed{seed}-try1", protocol="why-add")
     plan = step.plan(ctx, {})
     assert plan.argv[5:] == ("rescore", STUDY, "--out", f"{STUDY}/rescore")
     assert plan.out == f"{STUDY}/rescore"
-    (sub / plan.out).mkdir(parents=True)
+    # a rescoring that was stopped goes on: one run has its copy, the other has none
+    run_toml(sub / plan.out / "core.calc-seed1-try1")
+    assert step.plan(ctx, {}).argv == plan.argv
+    run_toml(sub / plan.out / "core.calc-seed2-try1")
     with pytest.raises(ValueError, match="never overwritten"):
         step.plan(ctx, {})
 
@@ -767,11 +889,19 @@ def test_the_starts_of_a_study_use_its_one_gate_and_its_one_coding(sub, tmp_path
     report = mine.relative_to(sub).as_posix()
     assert [v for v, _ in steps.LISTS["mutation_reports"](ctx)] == [report]
     assert len(steps.LISTS["rejected_runs"](plain)) == 4
+    # a control is no run: the coding of a study lists its runs only
     assert [v for v, _ in steps.LISTS["rejected_runs"](ctx)] == [
-        f"{STUDY}/controls/calc-negative",
         f"{STUDY}/core.calc-seed1-try1",
     ]
     gate = steps.STEPS["gate-start"]
+    assert gate.refuses(ctx, {}) == ""  # rescored and committed
+    (sub / STUDY / "controls" / "calc-negative" / "run.toml").write_text("x = 1\n")
+    assert "is not committed yet" in gate.refuses(ctx, {})
+    git(sub, "checkout", "--", ".")
+    shutil.rmtree(sub / STUDY / "rescore")
+    assert "come after its machine part" in steps.STEPS["coding-start"].refuses(ctx, {})
+    assert gate.refuses(plain, {}) == ""  # no study: no order
+    git(sub, "checkout", "--", ".")
     started = gate.run(ctx, {"reports": [report]}, "run")
     assert f"{STUDY}/gate/gate.toml" in started.files
     with pytest.raises(ValueError, match="the study has its gate already"):
@@ -832,11 +962,12 @@ def test_a_real_study_through_the_interface_is_what_the_report_reads(browser, su
     assert record["generator"]["template"] == "qwen4"
     assert rescored.summary == "runs rescored: 1, every run is reproduced"
     page = browser.get(f"/jobs/{run.id}").body
-    assert "This result belongs to the study" in page and "--template qwen4" in page
-    assert (
-        "chore(regen): record the rescored runs of the study"
-        in browser.get(f"/jobs/{rescored.id}").body
-    )
+    # decision D4: a result of the study has no commit button of its own
+    assert "This result belongs to the machine part of the study" in page
+    assert "--template qwen4" in page and 'action="/commit/' not in page
+    after = browser.get(f"/jobs/{rescored.id}").body
+    assert 'href="/study/commit"' in after and 'action="/commit/' not in after
+    assert browser.post(f"/commit/{run.id}", {"digest": "0" * 64}).status == 409
     study = read_study(load_spec(sub), sub / STUDY)
     assert [c["name"] for c in study.controls] == ["calc"]
     assert [m["file"] for m in study.mutation] == [f"{STUDY}/mutation/core.calc.toml"]

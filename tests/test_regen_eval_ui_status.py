@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shutil
 
 import pytest
 from conftest import GOOD_CALC, UNIT_FILE, edit, git
@@ -633,11 +634,12 @@ def test_a_repeated_report_of_a_study_comes_after_the_one_that_it_repeats(sub):
         for p in status.pilot_status(spec, ("samplepkg.core",), reviews, found)
         for r in p.rows
     }[UNIT]
-    # the row shows the newest report, and the stage says that the unit has three
+    # the row shows the newest report, and the stage says that the unit has three; a unit
+    # is counted once, with the survivors of its newest report
     assert "start the gate for the 1 survivors" in row.next
     stages = {s.name: s for s in status.study_stages(found, STUDY)}
     assert stages["mutation analysis"].holds == (
-        f"3 reports, 6 survivors ({UNIT} has 3 reports)"
+        f"3 reports, 1 survivor ({UNIT} has 3 reports)"
     )
 
 
@@ -665,9 +667,17 @@ def test_the_overview_lists_what_the_study_holds_and_links_its_steps(sub):
         assert "No study directory is named" in bare and "badge running" not in bare
         config.write_ui(sub, config.UiConfig(("samplepkg.core",), study="study"))
         page = web.get("/overview").body
+        git(sub.parent, "add", "-A")
+        git(sub.parent, "commit", "-q", "-m", "the machine part")
+        committed = web.get("/overview").body
     assert f"<h2>Study {STUDY}</h2>" in page and "after the last run" in page
-    for address in ("/step/gate-start", "/step/coding-start", "/study/commit"):
-        assert f'href="{address}"' in page
+    assert 'href="/study/commit"' in page
+    # the gate commits by itself: it is offered after the commit of the machine part
+    assert 'href="/step/gate-start"' not in page
+    assert "It starts after the commit of the machine part" in page
+    assert 'href="/step/gate-start"' in committed
+    assert 'href="/study/commit"' not in committed
+    assert 'href="/step/coding-start"' not in committed  # no run was rejected
     for address in ("score", "mutate", "local", "rescore"):
         # the runs of this study are rescored: its machine part is closed
         assert f'href="/step/{address}"' not in page
@@ -724,14 +734,17 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
     assert closed[MACHINE].href == "/study/commit"
     for name in ("controls", "mutation analysis", "runs", "reproduction"):
         assert closed[name].action == "", name  # the machine part is closed
-    assert closed["reproduction"].holds == "1 of 2 runs rescored"
-    assert closed["coding"].holds == (
-        "none needed: no run was rejected (1 rejected control can be coded for practice)"
+    # the aborted run has no verdict to reproduce
+    assert closed["reproduction"].holds == "1 of 1 run rescored"
+    assert closed["gate"].action == ""  # the gate commits by itself, after this commit
+    assert closed["gate"].holds.endswith(
+        "It starts after the commit of the machine part"
     )
+    # a rejected control is no run: nothing asks for a coding
+    assert closed["coding"].holds == "none needed: no run was rejected"
     assert upcoming() == ["gate"]  # committed: the survivors come next
     assert stages()["gate"].href == "/step/gate-start"
-    # a rejected control can be coded for practice, but nothing asks for it
-    assert stages()["coding"].action == "start the coding"
+    assert stages()["coding"].action == ""
     spec = load_spec(sub)
     gate.start(
         spec, sub / STUDY / "gate", [sub / STUDY / "mutation" / "core.calc.toml"]
@@ -742,9 +755,74 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
     assert opened.action == "open the gate" and opened.href.startswith("/review/gate-")
     assert opened.holds == f"started, next: {status.GATE_NEXT['write-first']}"
     run_toml(sub / STUDY / "core.calc-seed3-try1", protocol="why-add", accepted=False)
+    # a run that came after the reproduction: the reproduction is open again and next
+    late = stages(reviews=reviews)
+    assert late["reproduction"].holds == "1 of 2 runs rescored"
+    assert late["reproduction"].action == "rescore the runs that have no copy"
+    assert upcoming(reviews=reviews) == ["reproduction"]
+    assert late["coding"].holds == (
+        "not started: 1 rejected run. It starts after the commit of the machine part"
+    )
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed3-try1", accepted=False)
     asked = stages(reviews=reviews)["coding"]
-    assert asked.holds == "not started: 2 rejected runs or controls"
+    assert (asked.holds, asked.action) == (
+        "not started: 1 rejected run",
+        "start the coding",
+    )
     assert upcoming(reviews=reviews) == ["gate"]
+
+
+def test_the_stages_of_a_study_count_against_its_plan(sub):
+    """With the table [plan] a stage is next until the plan is met, and a control against
+    its expectation stops the study on the controls."""
+    plan = config.StudyPlan(
+        (
+            config.Control("calc-positive", UNIT, "accepted"),
+            config.Control("calc_minus", UNIT, "rejected"),
+        ),
+        (UNIT, "samplepkg.app.main"), (1, 2), mutate_timeout=10,
+    )  # fmt: skip
+
+    def stages():
+        found = status.find_results(sub, STUDY)
+        got = status.study_stages(found, STUDY, plan=plan, root=sub)
+        return {s.name: s for s in got}, [s.name for s in got if s.next]
+
+    assert stages()[0]["runs"].holds == "none of 4"
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True)
+    now, upcoming = stages()
+    assert upcoming == ["controls"]  # one of two: the mark stays
+    assert (
+        now["controls"].holds == "1 of 2 scored: 1 accepted, each as the plan expects"
+    )
+    run_toml(sub / STUDY / "controls" / "calc_minus", accepted=True)
+    now, upcoming = stages()
+    assert upcoming == ["controls"] and now["controls"].action == ""
+    assert now["controls"].holds == (
+        "2 of 2 scored: 2 accepted. Stop: calc_minus is accepted, expected was rejected"
+    )
+    assert now["runs"].action == ""  # no run starts before this is understood
+    shutil.rmtree(sub / STUDY / "controls" / "calc_minus")
+    run_toml(sub / STUDY / "controls" / "calc_minus")
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=2)
+    now, upcoming = stages()
+    assert upcoming == ["mutation analysis"]  # one of two units
+    assert now["mutation analysis"].holds == "1 report for 1 of 2 units, 2 survivors"
+    assert now["controls"].action == ""  # every planned control is scored
+    fixture_report(
+        sub, f"{STUDY}/mutation/app.main.toml", survivors=0, unit="samplepkg.app.main"
+    )
+    run_toml(sub / STUDY / "canary", protocol="canary")
+    (sub / STUDY / "core.calc-seed9-try1").mkdir()
+    (sub / STUDY / "core.calc-seed9-try1" / "bundle.md").write_text("left\n")
+    run_toml(sub / STUDY / "core.calc-seed1-try1", protocol="why-add", accepted=True)
+    now, upcoming = stages()
+    assert upcoming == ["runs"]
+    assert now["runs"].holds == (
+        "1 of 4 runs completed, 1 run: 1 accepted. 1 directory without a record, "
+        "which is no result: core.calc-seed9-try1"
+    )
+    assert now["reproduction"].action == "rescore after the last run"
 
 
 def test_the_changes_of_a_study_are_its_machine_part(sub):

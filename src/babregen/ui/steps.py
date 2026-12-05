@@ -41,7 +41,7 @@ from babregen.spec import (
     resolve_unit,
 )
 from babregen.ui import html, results, reviews, status
-from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig
+from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig, StudyPlan
 from babregen.ui.jobs import Outcome
 from babregen.ui.project import pilot_modules, read_toml, unit_stem
 from babregen.write import (
@@ -62,6 +62,7 @@ __all__ = [
     "about",
     "form_html",
     "hidden_fields",
+    "plan_defaults",
     "preview",
     "read_values",
 ]
@@ -85,6 +86,8 @@ class Context:
         study (str): The study directory below the project root, from ``regen/ui.toml``;
             ``""`` if the project has none. With a study, the long steps and the two
             starts write into the places that ``babregen report`` reads.
+        plan (StudyPlan | None): The plan of the study, from the table ``[plan]`` of
+            ``regen/ui.toml``; ``None`` if the file has none.
     """
 
     root: Path
@@ -93,6 +96,7 @@ class Context:
     machine: MachineConfig = field(default_factory=MachineConfig)
     protocol: str = DEFAULT_PROTOCOL
     study: str = ""
+    plan: StudyPlan | None = None
 
     @property
     def records(self) -> RegenSpec:
@@ -297,7 +301,8 @@ def _where(c: Context, step: str) -> list[str]:
         return [
             (
                 f"It reads the runs directly below {s} and keeps the rescored runs below "
-                f"{s}/rescore. Press it once, after the last run."
+                f"{s}/rescore. Press it after the last run. A run that has its copy is "
+                "not scored again, so a rescoring that was stopped goes on where it stopped."
             )
         ]
     if step == "gate-start":
@@ -314,8 +319,9 @@ def _where(c: Context, step: str) -> list[str]:
             return ["The coding goes below regen/runs/coding/."]
         return [
             (
-                f"The coding goes to {s}/coding, and the list holds the rejected runs and "
-                "controls of the study. A study has one coding."
+                f"The coding goes to {s}/coding, and the list holds the rejected runs of "
+                "the study. A control is no run and is not coded here. A study has one "
+                "coding."
             )
         ]
     return []
@@ -625,12 +631,87 @@ def _today() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
+PLAN = "the plan of the study (the table [plan] of regen/ui.toml)"
+"""How a refusal names the plan."""
+
+
+def _facts(c: Context) -> status.StudyFacts:
+    return status.study_facts(
+        status.find_results(c.root, c.study), c.study, c.root, c.plan
+    )
+
+
+def _closed(c: Context, facts: status.StudyFacts, what: str) -> None:
+    """Refuse a new result of the machine part once the reproduction has begun."""
+    if facts.begun:
+        raise ValueError(
+            f"{c.study}/rescore holds rescored runs: the reproduction of this study has "
+            f"begun, and it comes after the last result. {what} that is added now would "
+            "not be part of what was reproduced. If the protocol allows it, remove "
+            f"{c.study}/rescore in a terminal first and rescore again afterwards."
+        )
+
+
+def _once(c: Context, rel: str, what: str) -> None:
+    """Refuse a step of a study whose result `rel` exists (decision D3)."""
+    raise ValueError(
+        f"{rel} exists: {what}. A step of a study is taken once, and a second result "
+        "beside the first is a deviation that babregen report lists. To take the step "
+        f"again, remove the result in a terminal (rm -r {shlex.quote(rel)}) and say so "
+        "in the protocol record."
+    )
+
+
+def _planned(label: str, given: object, planned: int | None) -> str:
+    """The value of a field that the plan fixes: the planned one for an empty field, and a
+    refusal for another one."""
+    if planned is None:
+        return str(given or "")
+    if given and str(given) != str(planned):
+        raise ValueError(
+            f"{label}: {PLAN} names {planned}, and the form says {given}. A study is "
+            "run with the values of its protocol."
+        )
+    return str(planned)
+
+
+def plan_defaults(step: Step, c: Context) -> dict[str, str]:
+    """The values that the plan of the study fixes for the form of `step`."""
+    if c.plan is None or not c.study:
+        return {}
+    fixed = {
+        "mutate": {"timeout": c.plan.mutate_timeout},
+        "local": {"attempts": c.plan.attempts},
+    }.get(step.name, {})
+    return {key: str(value) for key, value in fixed.items() if value is not None}
+
+
 def _plan_mutate(c: Context, v: Values) -> Plan:
     """``mutate`` writes its report to ``regen/runs/mutate/<date>-<unit>-<commit12>[-r<k>].toml``,
     in a study to ``<study>/mutation/<unit>[-r<k>].toml``."""
     unit = str(v["unit"])
     if c.study:
-        path = results.free_path(c.root / c.study / "mutation", _stem(c, unit), ".toml")
+        path = c.root / c.study / "mutation" / f"{_stem(c, unit)}.toml"
+        rel = path.relative_to(c.root).as_posix()
+        if path.exists():
+            _once(c, rel, "the mutation report of this unit")
+        _closed(c, _facts(c), "A mutation report")
+        if c.plan is not None:
+            if c.plan.units and resolve_unit(c.records, unit).name not in c.plan.units:
+                raise ValueError(
+                    f"Unit: {PLAN} names the units {', '.join(c.plan.units)}"
+                )
+            v = {
+                **v,
+                "timeout": _planned(
+                    "Seconds per evaluation run", v["timeout"], c.plan.mutate_timeout
+                ),
+            }
+            if v["max"]:
+                raise ValueError(
+                    f"Maximum number of mutants: {PLAN} names no limit, so every "
+                    "mutant is planted"
+                )
     else:
         stem = f"{_today()}-{_stem(c, unit)}-{_git.commit_of(c.root)[:12]}"
         path = results.free_path(c.root / "regen" / "runs" / "mutate", stem, ".toml")
@@ -646,9 +727,21 @@ def _plan_score(c: Context, v: Values) -> Plan:
     in a study the control ``<study>/controls/<candidate>[-r<k>]/``."""
     unit, candidate = str(v["unit"]), str(v["candidate"])
     if c.study:
-        path = results.free_path(
-            c.root / c.study / "controls", Path(candidate).stem, ""
-        )
+        name = Path(candidate).stem
+        path = c.root / c.study / "controls" / name
+        rel = path.relative_to(c.root).as_posix()
+        if (path / "run.toml").exists():
+            _once(c, rel, f"the control {name} is scored")
+        _closed(c, _facts(c), "A control")
+        if c.plan is not None and c.plan.controls:
+            planned = c.plan.control(name)
+            if planned is None:
+                names = ", ".join(x.name for x in c.plan.controls)
+                raise ValueError(f"Candidate: {PLAN} names the controls {names}")
+            if resolve_unit(c.records, unit).name != planned.unit:
+                raise ValueError(
+                    f"Unit: {PLAN} scores the control {name} for {planned.unit}"
+                )
     else:
         stem = f"{_today()}-{_stem(c, unit)}-score-{Path(candidate).stem}"
         path = results.free_path(c.root / "regen" / "runs", stem, "")
@@ -684,15 +777,37 @@ def _study_run(c: Context, v: Values) -> str:
     repetition that the protocol names: its directory is ``<unit>-seed<seed>-again-try<k>``.
     """
     base = c.root / c.study
+    facts = _facts(c)
+    _closed(c, facts, "A canary" if v["canary"] else "A run")
     if v["canary"]:
+        if facts.canary:
+            _once(c, f"{c.study}/canary", "the canary of this study is completed")
         return results.free_path(base, "canary", "").relative_to(c.root).as_posix()
     if not v["seed"]:
         raise ValueError("Seed: a run of a study names its seed")
+    _run_order(c, v, facts)
     tail = "-again-try" if v.get("again") else "-try"
     stem, k = f"{_stem(c, str(v['unit']))}-seed{v['seed']}{tail}", 1
     while (base / f"{stem}{k}").exists():
         record = base / f"{stem}{k}" / "run.toml"
-        done = read_toml(record) if record.is_file() else {}
+        if not record.is_file():
+            if not any((base / f"{stem}{k}").iterdir()):
+                break  # an empty directory is no try: its name is used
+            raise ValueError(
+                f"{c.study}/{stem}{k} holds files but no run.toml: a command that was "
+                "killed left it. It is no result of the study. Remove it in a terminal "
+                f"(rm -r {shlex.quote(f'{c.study}/{stem}{k}')}); the run then takes "
+                "this name."
+            )
+        done = read_toml(record)
+        if done.get("abort_class") in status.STOP_CLASSES:
+            raise ValueError(
+                f"{c.study}/{stem}{k} was aborted with the class "
+                f"{done['abort_class']}. This class is no reason for a second try but "
+                "for a stop: the driver, the network isolation or the loaded model is "
+                "not what the protocol says. Find the cause first; a run after it "
+                "belongs to a decision that the protocol record names."
+            )
         if done.get("status") == "completed":
             raise ValueError(
                 f"{c.study}/{stem}{k} is a completed run of this unit with this seed. A "
@@ -706,13 +821,49 @@ def _study_run(c: Context, v: Values) -> str:
                 )
             )
         k += 1
+    if c.plan is not None and c.plan.tries is not None and k > c.plan.tries:
+        raise ValueError(
+            f"{PLAN} allows {c.plan.tries} tries of one unit and seed, and "
+            f"{c.study}/{stem}{k - 1} is the last of them"
+        )
     return (base / f"{stem}{k}").relative_to(c.root).as_posix()
+
+
+def _run_order(c: Context, v: Values, facts: status.StudyFacts) -> None:
+    """Refuse a run of a study that is out of the order of the protocol."""
+    if facts.wrong:
+        raise ValueError(
+            "A control is against its expectation: " + "; ".join(facts.wrong) + ". No "
+            "run starts before this is understood: the judge or the machine is not what "
+            "the protocol assumes."
+        )
+    if not facts.canary:
+        raise ValueError(
+            f"{c.study} holds no completed canary. The canary shows that the model "
+            "server answers as the settings say, and it runs before the first run."
+        )
+    if c.plan is None:
+        return
+    missing = [x.name for x in c.plan.controls if x.name not in facts.controls]
+    if missing:
+        raise ValueError(
+            f"{PLAN} names controls that are not scored yet: {', '.join(missing)}. "
+            "The controls come before the runs."
+        )
+    unit = resolve_unit(c.records, str(v["unit"])).name
+    if c.plan.units and unit not in c.plan.units:
+        raise ValueError(f"Unit: {PLAN} names the units {', '.join(c.plan.units)}")
+    if c.plan.seeds and int(v["seed"]) not in c.plan.seeds:
+        seeds = ", ".join(str(x) for x in c.plan.seeds)
+        raise ValueError(f"Seed: {PLAN} names the seeds {seeds}")
 
 
 def _plan_local(c: Context, v: Values) -> Plan:
     """``local`` chooses its own run directory, and the new one is found after the job; in
     a study the interface names the directory, see `_study_run`."""
     local = c.machine.local
+    if c.study and c.plan is not None and not v["canary"]:
+        v = {**v, "attempts": _planned("Attempts", v["attempts"], c.plan.attempts)}
     argv = _command(
         c, "local", str(v["unit"]), "--model", str(local.model),
         "--model-sha256", str(local.model_sha256), "--context-length", str(local.context_length),
@@ -740,10 +891,17 @@ def _plan_rescore(c: Context, v: Values) -> Plan:
     """``rescore`` scores the runs directly below the study directory again and keeps the
     rescored runs below ``<study>/rescore/``, where ``babregen report`` reads them."""
     out = f"{c.study}/rescore"
-    if (c.root / out).exists():
+    facts = _facts(c)
+    if facts.closed:
         raise ValueError(
-            f"{out} exists: the runs of this study were rescored, and a rescored run is "
-            "never overwritten. Remove the directory in a terminal to rescore again."
+            f"{out} holds a rescored copy of every run of this study that has a "
+            "verdict, and a rescored run is never overwritten. Remove the directory in "
+            "a terminal to rescore again."
+        )
+    if not facts.verdicts:
+        raise ValueError(
+            f"{c.study} holds no completed run with a final candidate, so there is "
+            "nothing to score again"
         )
     argv = _command(c, "rescore", c.study, "--out", out)
     return Plan(tuple(argv), out, lambda: results.collect_rescore(c.root, c.study, out))
@@ -773,15 +931,38 @@ def _reports(c: Context) -> list[tuple[str, str]]:
 
 
 def _rejected(c: Context) -> list[tuple[str, str]]:
-    """The completed runs that were rejected, for ``coding start``; in a study its runs
-    and its controls."""
+    """The completed runs that were rejected, for ``coding start``; in a study its runs.
+    A control is no run: the coding of a study, which babregen report reads, holds none.
+    """
     return [
         (rel, f"{rel}: {data.get('unit')}")
         for rel, data in status.find_results(c.root).runs
         if data.get("accepted") is False
         and data.get("status") == "completed"
-        and _in_study(c, rel, "", "/controls")
+        and _in_study(c, rel, "")
     ]
+
+
+def _after_machine_part(c: Context, v: Values) -> str:
+    """Why a gate or a coding of a study cannot start yet: its commits would move the
+    base commit of a later result of the machine part."""
+    if not c.study:
+        return ""
+    facts = _facts(c)
+    if not facts.closed:
+        return (
+            "The gate and the coding of a study come after its machine part. They "
+            "commit by themselves, and a commit before the last run gives the runs "
+            "another base commit than the controls, which babregen report lists as a "
+            "deviation. First end the runs and rescore them."
+        )
+    if status.study_changes(c.root, c.study):
+        return (
+            "The machine part of the study is not committed yet. Commit it first "
+            '(the row "commit of the machine part" of the overview): the gate and the '
+            "coding commit by themselves, after it."
+        )
+    return ""
 
 
 def _dirs(c: Context, kind: str) -> list[tuple[str, str]]:
@@ -1041,8 +1222,8 @@ STEPS: dict[str, Step] = {
         Step("deletion-test", "Deletion test", _fields(_UNIT), _deletion),
         Step("context", "Context", _fields(_UNIT, "save|Save it below regen/runs/context/|check||*"), _context),
         Step("compact", "Compaction", (), _compact),
-        Step("gate-start", "Start a gate", _fields("reports|Mutation reports with survivors|pick|mutation_reports|*"), _gate_start, locks=True),
-        Step("coding-start", "Start a coding", _fields("runs|Rejected runs|pick|rejected_runs|*"), _coding_start, locks=True),
+        Step("gate-start", "Start a gate", _fields("reports|Mutation reports with survivors|pick|mutation_reports|*"), _gate_start, locks=True, refuses=_after_machine_part),
+        Step("coding-start", "Start a coding", _fields("runs|Rejected runs|pick|rejected_runs|*"), _coding_start, locks=True, refuses=_after_machine_part),
         Step("gate-check", "Check a gate", _fields("dir|Gate directory|select|gate_dirs"), _gate_check),
         Step("coding-check", "Check a coding", _fields("dir|Coding directory|select|coding_dirs"), _coding_check, refuses=_coding_refusal),
         Step("measures", "Measures", (), _measures),

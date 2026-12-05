@@ -202,7 +202,7 @@ uses without a study.
 
 : Where the steps write when a study is set. {#tbl-ui-study}
 
-Six rules hold in a study:
+Eight rules hold in a study:
 
 - A control is named by its candidate, without `.py`. The report expects a control whose
   name ends in `-positive` to be accepted and one that ends in `-negative` to be rejected.
@@ -216,17 +216,60 @@ Six rules hold in a study:
   A protocol that names such a repetition is served by the box "Repeat a completed run
   of this seed". The directory is then `<unit>-seed<seed>-again-try<k>`.
 - `rescore` is a step of a study only. It scores the runs directly below the study
-  directory again and has no field.
-- Nothing is overwritten. A second mutation report, control or canary gets the suffix
-  `-r2`. A study has one gate, one coding and one reproduction, so `gate start`,
-  `coding start` and `rescore` refuse when their directory exists.
-- The lists of `gate start` and `coding start` hold the mutation reports of the study and
-  its rejected runs and controls only.
+  directory again and has no field. A run that has its rescored copy is not scored
+  again, so a rescoring that was stopped goes on where it stopped. The step is refused
+  when every run with a verdict has its copy.
+- A step of a study is taken once. A second mutation report of a unit, a second scoring
+  of a control and a canary after a completed one are refused. The refusal names the
+  result that exists and the command that removes it. Without a study a repeated result
+  gets the suffix `-r2`. A study has one gate and one coding, so `gate start` and
+  `coding start` refuse when their directory exists.
+- The order of a study is kept. A run is refused before a completed canary, after a
+  control against its expectation and after a try that was aborted with the class
+  `internal`, `egress` or `model_mismatch`. A control, a mutation report, a canary and a
+  run are refused once the reproduction has begun. `gate start` and `coding start` are
+  refused until the machine part is reproduced and committed.
+- The list of `gate start` holds the mutation reports of the study, and the list of
+  `coding start` its rejected runs. A control is no run and is not coded there.
+- A result of the study has no commit button of its own. Its page links the commit of
+  the machine part, which is refused before the reproduction is complete.
 
-Commit after the last run and not between two runs. `local` judges at the commit of
-`HEAD` and records it as the base commit. A commit moves `HEAD`, even one that holds
-results only. The report lists runs with different base commits as a deviation. The
-page of a result of the study says so above its commit button.
+`local` judges at the commit of `HEAD` and records it as the base commit. A commit moves
+`HEAD`, even one that holds results only, and the report lists results with different
+base commits as a deviation. The machine part is therefore committed once, after the
+reproduction, and the gate and the coding, which commit by themselves, come after it.
+
+### The plan of a study as data {#sec-ui-plan}
+
+The protocol record states the plan of a study in words. The table `[plan]` of
+`regen/ui.toml` repeats what the interface must count and compare:
+
+```toml
+[plan]
+units = ["mathregen.fibonacci", "mathregen.primes"]
+seeds = [1, 2, 3, 4, 5]
+mutate_timeout = 10
+attempts = 3
+tries = 3
+
+[[plan.controls]]
+name = "fibonacci-positive"
+unit = "mathregen.fibonacci"
+expected = "accepted"
+```
+
+Each control has a name, the unit that its candidate is scored for and the verdict that
+it must give, `accepted` or `rejected`. `mutate_timeout`, `attempts` and `tries` may be
+left out. The table is read strictly, like the rest of the file, and needs the key
+`study`. The interface keeps it when it writes the file.
+
+With the table the stages are counted against the plan ("2 of 7 scored"), and a stage
+stays the next one until the plan is met. The forms of `mutate` and `local` open with
+the time limit and the attempts of the plan. A value outside the plan is refused in the
+preview with the name of the plan: another limit, a unit or a seed that the plan does not
+name, a candidate that is no control of the plan, a run before every planned control is
+scored, a try beyond `tries`. Without the table the interface cannot count. A stage is
+then left with its first result, and the forms accept what the command accepts.
 
 ![The section of a study on the overview, after the runs were rescored: the commit of the machine part is the next stage.](img/ui-study.png){#fig-ui-study}
 
@@ -236,23 +279,30 @@ stage on. One row carries the mark "next".
 
 | stage | step behind the link | the link is offered |
 |:--|:--|:--|
-| controls | `score` | until the runs are rescored |
-| mutation analysis | `mutate` | until the runs are rescored |
+| controls | `score` | until the plan is met or the reproduction has begun, and not after a control against its expectation |
+| mutation analysis | `mutate` | until the plan is met or the reproduction has begun |
 | canary | `local` with the box "canary" ticked | until a canary is completed |
-| runs | `local` | until the runs are rescored |
-| reproduction | `rescore` | from the first run on, to be taken after the last one |
-| commit | the page "Commit the machine part of the study" | after `rescore`, while a file is not committed |
-| gate | `gate start`, then the page of the gate | if a mutant survived |
-| coding | `coding start`, then the page of the coding | if a run or a control was rejected |
+| runs | `local` | until the plan is met or the reproduction has begun, and not after a control against its expectation |
+| reproduction | `rescore` | from the first run on, to be taken after the last one, until every run with a verdict has its copy |
+| commit | the page "Commit the machine part of the study" | after the reproduction, while a file is not committed |
+| gate | `gate start`, then the page of the gate | after the commit, if a mutant survived |
+| coding | `coding start`, then the page of the coding | after the commit, if a run was rejected |
 
 : The stages of a study on the overview. {#tbl-ui-stages}
 
-The reproduction closes the machine part. The page then lists
-every file of the study directory that is new or changed, outside the gate and the coding,
-and commits them with one button and a fixed message. The gate and the coding are left
-out because they commit by themselves, in an order that their checks verify. The page
-shows the files before the press. The commit is refused if a file changed in between.
-The buttons of the single result pages stay. They are meant for work without a study.
+The reproduction closes the machine part. The page then lists every file of the machine
+part that is new or changed and commits them with one button and a fixed message. The
+gate and the coding are left out because they commit by themselves, in an order that
+their checks verify. A practice coding below `practice/`, the report `REPORT.*` with
+its `figures/` and a run directory without a `run.toml` are left out as well: they are
+no result of the machine part. The page shows the files before the press. The commit is
+refused if a file changed in between. Without a study the single result pages keep
+their commit button.
+
+A stage says what the files show against the plan. A control against its expectation
+stops the study on the controls: the row keeps the mark "next", names the control, and
+neither it nor the runs offer a link. A rescored copy that differs is named in the row
+of the reproduction, and a run directory without a record in the row of the runs.
 
 Below the table of the stages, the line "Every result of the study" opens the list of
 every control, mutation report, canary, run and rescored run with its result. The rows of

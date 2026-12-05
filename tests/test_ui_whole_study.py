@@ -54,7 +54,6 @@ from study_walk import (
     interface,
     plain_git,
     save_settings,
-    start_long,
     study_table,
     text_of,
     tree,
@@ -338,108 +337,118 @@ def test_babregen_report_and_the_two_reports_are_the_same_in_both_paths(walks):
 # --- orders of ordinary clicks that the tutorial does not take ---------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="P3: a repeated step of a study is refused, and the report names an old one",
-)
-def test_a_repeated_step_is_named_by_the_report(study, tmp_path):
-    """ "mutate a unit" and
-    "score a control" stay links of the study until the reproduction, and the form of the
-    canary starts a second canary. The terminal overwrites a control and a mutation report
-    and refuses a second canary and a second run in the same directory. The interface
-    keeps both results under ``-r2``, and ``babregen report`` then reads both: the unit has
-    two rows in the mutation analysis, the repeated positive control has "no expectation in
-    the name", and the section "Deviations" is silent about all three."""
+def test_a_repeated_step_of_a_study_is_refused(study, tmp_path):
+    """Decision D3. The terminal overwrites a control and a mutation report and refuses a
+    second canary. The interface kept a second result under ``-r2``, which ``babregen
+    report`` read as well. Now a second press is refused with the name of the result and
+    the command that removes it, and the study holds each result once."""
     with simple_model() as model, interface(study) as web:
         person = Clicks(web, study, Walk(study))
         save_settings(web, model.url)
         files_that_no_command_writes(study)
         person.control(*CONTROLS[0])
-        again = person.control(*CONTROLS[0])
         person.mutate()
-        second = person.mutate()
         person.canary()
-        canary, _ = start_long(web, "local", {"unit": UNIT, "canary": "on"})
+        name, candidate = CONTROLS[0]
+        refused = {
+            "control": web.post(
+                "/step/score",
+                {
+                    "unit": UNIT,
+                    "candidate": candidate,
+                    "base": "HEAD",
+                    "phase": "preview",
+                },
+            ),
+            "mutation": web.post("/step/mutate", {"unit": UNIT, "phase": "preview"}),
+            "canary": web.post(
+                "/step/local", {"unit": UNIT, "canary": "on", "phase": "preview"}
+            ),
+        }
         stages = study_table(web.get("/overview").body)
-    assert f"{A}/controls/calc-positive-r2/run.toml" in again.files
-    assert second.files == (f"{A}/mutation/{STEM}-r2.toml",)
-    assert f"{A}/canary-r2/run.toml" in canary.files
-    assert stages["mutation analysis"]["holds"] == (
-        "2 reports, 4 survivors (samplepkg.core.calc has 2 reports)"
+    for what, reply in refused.items():
+        assert reply.status == 400, what
+        said = text_of(reply.body)
+        assert "A step of a study is taken once" in said and "rm -r " in said, what
+    assert f"{A}/controls/{name} exists" in text_of(refused["control"].body)
+    assert not list((study / A).glob("**/*-r2*"))
+    assert stages["mutation analysis"]["holds"] == "1 report, 2 survivors"
+    _, report = report_of(study, tmp_path)
+    assert section(report, "Mutation analysis").count("| samplepkg.core.calc |") == 1
+
+
+def test_the_report_names_a_repeated_result_of_an_older_study(study, tmp_path):
+    """Decision D7. A study that was made before the refusal can hold ``-r2`` results.
+    The report reads the expectation of a repeated control from the name that it repeats
+    and lists each repetition as a deviation."""
+    with simple_model() as model, interface(study) as web:
+        person = Clicks(web, study, Walk(study))
+        save_settings(web, model.url)
+        files_that_no_command_writes(study)
+        person.control(*CONTROLS[0])
+        person.mutate()
+        person.canary()
+    name = CONTROLS[0][0]
+    shutil.copytree(
+        study / A / "controls" / name, study / A / "controls" / f"{name}-r2"
     )
+    shutil.copyfile(
+        study / A / "mutation" / f"{STEM}.toml",
+        study / A / "mutation" / f"{STEM}-r2.toml",
+    )
+    shutil.copytree(study / A / "canary", study / A / "canary-r2")
     _, report = report_of(study, tmp_path)
     deviations = section(report, "Deviations")
-    problems = []
-    twice = section(report, "Mutation analysis").count("| samplepkg.core.calc |") != 1
-    if twice and "mutation" not in deviations:
-        problems.append("two mutation reports of one unit, and no deviation names it")
-    if (
-        "| calc-positive-r2 | samplepkg.core.calc | no expectation in the name |"
-        in report
-    ):
-        problems.append(
-            "the repeated positive control has no expectation in the report"
-        )
-    if "`canary-r2`" in report and "canary-r2" not in deviations:
-        problems.append("two canaries, and no deviation names the second")
-    assert problems == [], deviations
+    assert f"the control {name}-r2 repeats the control {name}" in deviations
+    assert "samplepkg.core.calc has 2 mutation reports" in deviations
+    assert "2 completed canaries" in deviations
+    assert (
+        f"| {name}-r2 | samplepkg.core.calc | no expectation in the name |"
+        not in report
+    )
 
 
-@pytest.mark.xfail(strict=True, reason="P3: the coding of a study lists runs only")
 def test_the_coding_started_by_the_link_of_the_overview_codes_no_control(
     machine_part, tmp_path
 ):
-    """The row "coding" of the study links
-    "start the coding". Its form lists the rejected run and the two rejected controls in
-    one list, "Rejected runs", with no box ticked. A person who ticks what is offered codes
-    the controls in ``regen/runs/study/coding``; every later page says ok, the check finds
-    0 problems, and ``babregen report`` lists the controls in "Coding of the rejected
-    runs", writes a recommendation of priority high about the generator "for 2 rejected
-    runs of an unknown unit" and names no deviation. The listing of the terminal page
-    passes only the directories ``*-try*``."""
-    root, downloads = machine_part, tmp_path / "downloads"
+    """The form of the coding of a study listed the rejected run and the two rejected
+    controls in one list, "Rejected runs". A person who ticked what was offered coded the
+    controls, and ``babregen report`` wrote a recommendation of priority high about the
+    generator "for 2 rejected runs of an unknown unit". The form now lists the runs only,
+    and the row of the overview counts the runs only."""
+    root = machine_part
     with interface(root) as web:
         row = study_table(web.get("/overview").body)["coding"]
         assert row["action"] == "start the coding"
-        assert row["holds"] == "not started: 3 rejected runs or controls"
+        assert row["holds"] == "not started: 1 rejected run"
         form = web.get(str(row["href"])).body
         offered = re.findall(r'name="runs" value="([^"]+)"', form)
+        assert offered and not [name for name in offered if "/controls/" in name]
+        assert "A control is no run" in text_of(form)
+        control = f"{A}/controls/calc-negative"
+        assert web.post("/step/coding-start", {"runs": [control]}).status == 400
         started = wait_job(web, web.post("/step/coding-start", {"runs": offered}))
-        assert started.summary == "3 runs opened"
-        address = address_of(web, "coding")
-        assert wait_job(web, press(web, address, "page")).exit_class == "ok"
-        page = web.get(f"{address}coding-own.html").body
-        own = coding_download(root, "own", page, downloads)
-        assert wait_job(web, give(web, address, own)).exit_class == "ok"
-        assert wait_job(web, press(web, address, "commit")).exit_class == "ok"
-        for role in ("coding-propose", "coding-check"):
-            ended = wait_job(web, web.post(f"{address}agent", {"role": role}), 120)
-            assert ended.exit_class == "ok", (role, ended.summary)
-        assert wait_job(web, press(web, address, "page")).exit_class == "ok"
-        page = web.get(f"{address}coding-final.html").body
-        final = coding_download(root, "final", page, downloads)
-        assert wait_job(web, give(web, address, final)).exit_class == "ok"
-        assert wait_job(web, press(web, address, "commit")).exit_class == "ok"
-        checked = wait_job(web, web.post("/step/coding-check", {"dir": C}))
-        assert checked.summary == "0 problems"
-        assert study_table(web.get("/overview").body)["coding"]["holds"] == "complete"
+        assert started.summary == "1 runs opened"
+
+
+def test_the_report_names_a_coded_control_of_an_older_study(machine_part, tmp_path):
+    """Decision D7. A coding that holds a control, made before the form listed the runs
+    only or in a terminal, is named by the report as a deviation."""
+    root = machine_part
+    place = root / A / "coding"
+    place.mkdir()
+    (place / "answers-final.toml").write_text(
+        '[[run]]\nname = "calc-negative"\ncategory = "specification"\n'
+        'confidence = "high"\nreason = "a control"\n'
+    )
     _, report = report_of(root, tmp_path)
-    coded = section(report, "Coding of the rejected runs")
-    problems = []
-    if any("/controls/" in name for name in offered):
-        problems.append(f"the form offers controls among the rejected runs: {offered}")
-    if "| calc-negative | - |" in coded or "| calc_minus | - |" in coded:
-        problems.append("the report lists controls as coded runs")
-    if "rejected runs of an unknown unit (calc-negative, calc_minus)" in report:
-        problems.append("a recommendation about the generator rests on two controls")
-    if "control" not in section(report, "Deviations"):
-        problems.append("no deviation names the coded controls")
-    assert problems == []
+    deviations = section(report, "Deviations")
+    assert (
+        "the coding holds 1 entries that are no run of the study (calc-negative)"
+        in deviations
+    )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="P3: no run after the reproduction, and rescore goes on"
-)
 def test_a_run_after_the_reproduction_is_refused_or_can_be_rescored(study, tmp_path):
     """ "rescore after the last run" is a link from the first run on. After it the
     rows of the runs offer no link, but the form of ``local`` (a second tab, the back
@@ -483,63 +492,59 @@ def test_a_run_after_the_reproduction_is_refused_or_can_be_rescored(study, tmp_p
     assert problems == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="P3: the gate is led after the commit of the machine part"
-)
 def test_the_gate_is_not_led_before_the_runs(study, tmp_path):
-    """The figure of both pages draws the gate before the runs, and the row "gate"
-    of the study links "start the gate" as soon as a mutant survived. The page of the gate
-    then leads through four commit buttons, and none of them says that a commit before the
-    last run moves the base of the runs (the result pages of ``score``, ``mutate`` and
-    ``local`` say it). The runs afterwards name another base commit than the controls and
-    the mutation analysis: ``babregen report`` lists two base commits and finds no tag on
-    "the" base commit."""
-    downloads = tmp_path / "downloads"
+    """The row "gate" of the study linked "start the gate" as soon as a mutant survived.
+    The page of the gate then led through four commit buttons, and the runs afterwards
+    named another base commit than the controls. The gate is now offered after the commit
+    of the machine part, and its start is refused before."""
     with simple_model() as model, interface(study) as web:
-        walk = Walk(study)
-        person = Clicks(web, study, walk)
+        person = Clicks(web, study, Walk(study))
         save_settings(web, model.url)
         files_that_no_command_writes(study)
         person.control(*CONTROLS[0])
         person.mutate()
         row = study_table(web.get("/overview").body)["gate"]
-        browser_gate(web, study, downloads, walk)
-        warned = [
-            what
-            for what, body in web.seen
-            if what.startswith("GET /review/gate-") and "base commit" in body
-        ]
+        early = web.post("/step/gate-start", {"reports": [f"{A}/mutation/{STEM}.toml"]})
+        form = web.get("/step/gate-start")
         person.canary()
         person.run(1)
         person.rescore()
+        before = study_table(web.get("/overview").body)["gate"]
         person.commit_machine_part()
+        after = study_table(web.get("/overview").body)["gate"]
+    assert row["action"] == "" and not row["next"]
+    assert row["holds"] == (
+        "not started: 2 survivors. It starts after the commit of the machine part"
+    )
+    assert early.status == form.status == 409
+    assert "come after its machine part" in text_of(early.body)
+    assert not (study / A / "gate").exists()
+    assert before["action"] == ""  # rescored, not committed yet
+    assert after["action"] == "start the gate" and after["next"]
     _, report = report_of(study, tmp_path)
-    problems = []
-    if row["action"] == "start the gate" and not warned:
-        problems.append("the gate is offered before the runs, and no page of it warns")
-    if "the files name 2 base commits" in section(report, "Deviations"):
-        problems.append("the report lists two base commits")
-    if "| tags on the base commit | none found |" in report:
-        problems.append("the report finds no tag on the base commit")
-    assert problems == []
+    assert "the files name 2 base commits" not in section(report, "Deviations")
 
 
-@pytest.mark.xfail(strict=True, reason="P3: a result of the study has no commit button")
 def test_no_commit_button_moves_the_base_between_two_runs(study, tmp_path):
-    """The result page of a run of the study has a commit
-    button under a note that says what it does. Pressed between two runs, it gives them
-    different base commits, which ``babregen report`` lists as a deviation."""
+    """Decision D4. The result page of a run of the study had a commit button under a
+    note. Pressed between two runs, it gave them different base commits. The page now
+    links the commit of the machine part, which is refused before the reproduction."""
     with simple_model() as model, interface(study) as web:
         person = Clicks(web, study, Walk(study))
         save_settings(web, model.url)
         files_that_no_command_writes(study)
         person.canary()
         first = person.run(1)
-        _, page = person.commit_of_result_page(first)
-        assert "A commit moves HEAD, and a run that starts afterwards names another base" in page  # fmt: skip
+        page = web.get(f"/jobs/{first.id}").body
+        pressed = web.post(f"/commit/{first.id}", {"digest": "0" * 64})
+        early = web.get("/study/commit")
         person.run(2)
         person.rescore()
         person.commit_machine_part()
+    assert 'action="/commit/' not in page and 'href="/study/commit"' in page
+    assert "which is committed once, after the reproduction" in text_of(page)
+    assert pressed.status == 409
+    assert early.status == 400 and "after its reproduction" in text_of(early.body)
     _, report = report_of(study, tmp_path)
     assert "the files name 2 base commits" not in section(report, "Deviations")
 

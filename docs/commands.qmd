@@ -174,8 +174,12 @@ The command prints one line for each run: `reproduced`, `DIFFERS` with what diff
 `skipped` with the reason (a canary, an aborted run, a run that wrote no module). A last
 line gives the counts. It exits 0 if no run differs, 1 if at least one does, and 2 for a
 directory without a run. Without `--out` nothing is kept. With `--out DIR` the command
-keeps one new run directory for each rescored run below `DIR`, and it refuses a directory
-that is not empty. It is deterministic and calls no model.
+keeps one new run directory for each rescored run below `DIR`. A run that has its
+directory with a `run.toml` there is not scored again: the kept copy is compared, and its
+line ends with "(rescored before)". A rescoring that was stopped therefore goes on where
+it stopped, and a rescored run is never overwritten. A directory there without a
+`run.toml` is what a stopped rescoring left, and it is replaced. The command is
+deterministic and calls no model.
 
 The example scores the candidate of the section above once more, this time into a run
 directory below `regen/runs/demo`, and then scores that archive again:
