@@ -33,6 +33,13 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 bartzbeielstein"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# The logos are artwork of the project under the licence of the project.
+[[annotations]]
+path = "logos/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 bartzbeielstein"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 # Run archives (regen/runs/**) are evidence, not source. Archived bundles and candidates
 # hold licence lines that are data and not statements about the files, so the annotation
 # overrides.
