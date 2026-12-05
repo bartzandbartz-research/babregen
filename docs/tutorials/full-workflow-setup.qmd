@@ -538,17 +538,27 @@ The command prints `wrote regen/decisions/my-study.toml` and a reminder that not
 cites the new record yet (a warning `COMPACT06`). Two files are now edited by hand, with
 an editor:
 
-- In `regen/architecture.toml` the line
+* In `regen/architecture.toml` the line
   `decisions = ["regen-protocol", "regen-protocol-qwen4"]` becomes
   `decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]`. This cites the
   record.
-- In `regen/ui.toml` the line `protocol = "regen-protocol-qwen4"` becomes
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+open regen/architecture.toml
+```
+* In `regen/ui.toml` the line `protocol = "regen-protocol-qwen4"` becomes
   `protocol = "my-study"`. The browser interface reads this value as the protocol of
   its step `local`.
-
-Add one line below it, `study = "study"`. It names `regen/runs/study` as the study
+* In `regen/ui.toml`, add one line below it, `study = "study"`. It names `regen/runs/study` as the study
 directory of the interface, whose steps then write where `babregen report` reads. The
-page in the browser needs the line. Only the interface reads `regen/ui.toml`, so the
+page in the browser needs the line. 
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+open regen/ui.toml 
+```
+
+
+Only the interface reads `regen/ui.toml`, so the
 commands of the page in a terminal do not see it. The line must be part of the commit
 of the freeze: `babregen local` refuses a changed tracked file. A later commit would
 move the base of the runs. The start page of the interface has a form that writes both
