@@ -21,7 +21,7 @@ from ui_longhelp import (
 
 from babregen import load_spec, run_checks
 from babregen.review import _engine, coding, gate, vocab
-from babregen.ui import config, status
+from babregen.ui import config, html, status
 
 pytestmark = pytest.mark.regen
 
@@ -670,6 +670,14 @@ def test_the_overview_lists_what_the_study_holds_and_links_its_steps(sub):
         git(sub.parent, "add", "-A")
         git(sub.parent, "commit", "-q", "-m", "the machine part")
         committed = web.get("/overview").body
+        (sub / STUDY / "operate_gate.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        git(sub.parent, "add", "-A")
+        git(sub.parent, "commit", "-q", "-m", "the script of the operator")
+        scripted = web.get("/overview").body
+    # with the script of the operator the row shows its command and no link (decision D2)
+    assert 'href="/step/gate-start"' not in scripted
+    assert f"bash {STUDY}/operate_gate.sh {STUDY}/gate $PROPOSER" in scripted
+    assert html.esc(status.OPERATOR_NOTE) in scripted
     assert f"<h2>Study {STUDY}</h2>" in page and "after the last run" in page
     assert 'href="/study/commit"' in page
     # the gate commits by itself: it is offered after the commit of the machine part
@@ -744,6 +752,14 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
     assert closed["coding"].holds == "none needed: no run was rejected"
     assert upcoming() == ["gate"]  # committed: the survivors come next
     assert stages()["gate"].href == "/step/gate-start"
+    (sub / STUDY / status.OPERATOR_SCRIPT).write_text("#!/bin/sh\n", encoding="utf-8")
+    found = status.find_results(sub, STUDY)
+    scripted = {s.name: s for s in status.study_stages(found, STUDY, root=sub)}["gate"]
+    assert scripted.next and (scripted.action, scripted.href) == ("", "")
+    assert scripted.command == (
+        f"bash {STUDY}/operate_gate.sh {STUDY}/gate $PROPOSER {STUDY}/mutation/core.calc.toml"
+    )
+    (sub / STUDY / status.OPERATOR_SCRIPT).unlink()
     assert stages()["coding"].action == ""
     spec = load_spec(sub)
     gate.start(

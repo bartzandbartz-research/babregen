@@ -862,9 +862,10 @@ figure (@tbl-fw-gate-roles).
 
 The interface is used by the rater. Whoever draws and seals the proposals does not rate.
 The interface therefore has no button for the two proposals, for `gate assign` or for
-`gate seal`. It has one for the start: the row "gate" of the study on the overview
-offers the link "start the gate". Do not follow it here, because the script starts the
-gate itself. @tip-fw-gate-started says how to go on if the gate was started there.
+`gate seal`. After the commit of the machine part, the row "gate" of the study on the
+overview shows the command of the script below and no link, because the script starts
+the gate itself. The step "Start a gate" still exists for a gate outside a study.
+@tip-fw-gate-started says how to go on if a gate of the study was started with it.
 
 The script `operate_gate.sh` takes the steps without a button as the operator, in the
 terminal of @sec-fw-start. It gets the gate directory, the proposer and the mutation
@@ -896,7 +897,7 @@ writes no file. Start it again then: a step whose file exists is not repeated.
 
 ## If the gate was started in the browser
 
-After the link "start the gate" the page of the gate shows the stage `started` and
+After the step "Start a gate" the page of the gate shows the stage `started` and
 this line:
 
 ```text

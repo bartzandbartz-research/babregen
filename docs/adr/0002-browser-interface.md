@@ -1100,7 +1100,42 @@ That stays true for a project without the table `[plan]`. With it the rule is re
   run. The coding of a study lists its rejected runs only. A control is no run:
   coded controls gave a recommendation of priority high about the generator "for 2
   rejected runs of an unknown unit".
+- The operator steps of a gate keep "no button" (decision D2, section 12). Where the
+  study directory holds the script `operate_gate.sh`, the stage of the gate shows the
+  command line of the script and no link "start the gate". The link started a gate
+  that then had no next action in the browser, and it carried the mark "next". The
+  script prints no verdict, so the rater may start it. The step `gate-start` stays
+  for a gate outside a study and for a study without the script.
 - The machine part is everything below the study directory but the gate, the coding,
   a practice coding, the figures, the report `REPORT.*` and a run directory without
   a `run.toml`. The practice coding and the report brought the commit of the machine
   part back as the next stage.
+
+### The gate and the coding on their pages (sections 6 and 12)
+
+- A file of a review directory is committed once (finding F6, decision D7). A committed
+  file of the commit lists that differs now is never offered for a commit: the page
+  shows the problem in place of the next step, and the button answers 409. Before, a
+  blind rating that was changed after the second page showed the proposals was offered
+  as the next step "commit the rating". `gate check` and `coding check` now report a
+  seal, a rating or an answers file that more than one commit changed, on both paths.
+- Every commit list names the files of the start again (commit rule 4). `gate seal` and
+  `coding intake` name one file for the commit in a terminal, and the files of the
+  start were in the first list only, so a mixed path ended "complete" with `gate.toml`
+  and the briefs untracked.
+- The check of a coding is offered once `answers-own.toml` is committed and unchanged.
+  The rule read the field of the status that speaks of the file of the next step, so
+  the check was refused after the final answers were taken in, and for a coding of
+  another version for good.
+- A coding without a proposal is finished after its first stage and is shown so: no
+  wait for an agent, no reload, no error, and the label "finished" on the overview.
+- An agent command is started by the path as it was found. The approval stays bound
+  to the resolved file. The resolved path of the `python` of a virtual environment
+  is the base interpreter, which does not know the environment.
+- The page of a failed agent job names its log files and who may read them. The
+  output stays hidden in the browser.
+- The refusal of a page file that is not the rebuild names the file and the command
+  that removes it. The job of a commit, a push or a new branch of a directory links
+  back to the directory.
+- A gate before its blind rating whose branch names an upstream that git cannot read
+  says so. The status has no answer on the push then, and the page said nothing.

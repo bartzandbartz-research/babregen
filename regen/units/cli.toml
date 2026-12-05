@@ -293,3 +293,8 @@ note = "the commands of the terminal walk, through cli.main"
 [[consumers]]
 ref = "tests/test_ui_session.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/ui_review_walk.py"
+kind = "test"
+note = "helper or test of the gate and coding pages of the interface"

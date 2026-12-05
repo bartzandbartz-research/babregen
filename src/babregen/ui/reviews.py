@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import cast
 
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.review import coding, gate, vocab
 from babregen.review.formats import load
@@ -28,6 +29,7 @@ from babregen.spec import RegenSpec
 from babregen.ui.status import GATE_COMMANDS, ReviewDir
 
 __all__ = [
+    "CHANGED",
     "CLOCK_LIMITS",
     "COMMIT_STEPS",
     "SEALED_FILES",
@@ -36,6 +38,8 @@ __all__ = [
     "agent_allowed",
     "candidate_paths",
     "candidates",
+    "changed_after_commit",
+    "changed_text",
     "check_refusal",
     "commit_files",
     "next_stage",
@@ -161,9 +165,11 @@ WHO: dict[str, dict[str, Step]] = {
             "agent runs only after this commit, so that the own answer comes first.",
         ),
         "propose": Step(
-            "agent",
-            "The agent writes a proposal for each run from BRIEF.md. Its output is not "
-            "shown here.",
+            "nobody",
+            "No run has a proposal, so the coding is finished after the first stage: coding "
+            "check verifies it and coding report reports the own answers. Nothing is left "
+            "to do. If the study plans proposals, an agent writes one for each run from "
+            "BRIEF.md, and the second stage follows. Its output is not shown here.",
         ),
         "check": Step(
             "agent",
@@ -235,7 +241,7 @@ def commit_files(
         return None
     wanted, message = candidates(info, names)
     step = status.next_step
-    if step not in wanted:
+    if step not in wanted or changed_after_commit(info, states_of, names):
         return None
     files = []
     for name in wanted[step]:
@@ -245,6 +251,53 @@ def commit_files(
         if (present and state != "clean") or (not present and state == "modified"):
             files.append(rel)
     return files, message[step]
+
+
+_GATE_START = ("gate.toml", "BRIEF-first.md", "BRIEF-second.md")
+_CODING_START = ("coding.toml", "BRIEF.md", "BRIEF-CHECK.md", "coding-own.html")
+"""The files of the start of a gate and of a coding and the first page of a coding. The first
+commit of the directory takes them. Every later commit names them again, because that first
+commit may be one of a terminal, where `gate seal` and `coding intake` name one file only: a
+file of them that is committed and unchanged is left out, and one that is not goes in."""
+
+CHANGED = (
+    "{names} changed after {it} committed. A file of a gate or a coding is committed "
+    "once and never written again, so this is a problem and no step: nothing is committed "
+    "here, and the check of the directory reports it. If the change was a slip, bring the "
+    "committed file back in a terminal with: git restore {paths}"
+)
+"""What the page of a directory says in place of its next step when a committed file of the
+directory differs now. ``{it}`` is "it was" or "they were"."""
+
+
+def changed_after_commit(
+    info: ReviewDir, states_of: dict[str, str], names: tuple[str, ...] = ()
+) -> list[str]:
+    """The files of the commit lists of a directory that are committed and differ now, or
+    that are committed and gone, as paths below the project root.
+
+    A rating, an answers file, a seal, a manifest, a brief, a page and a proposal are written
+    once. One that differs from its committed version is never offered for a commit: a blind
+    rating that was changed after the second page was seen would get a second commit by a
+    button that says "commit the rating". ``.gitignore`` is the one file of the lists that
+    changes by design, at the last commit of a gate.
+    """
+    return [
+        path
+        for path in candidate_paths(info, names)
+        if not path.endswith("/.gitignore") and states_of.get(path) == "modified"
+    ]
+
+
+def changed_text(paths: list[str]) -> str:
+    """`CHANGED` for these paths; ``""`` for none."""
+    if not paths:
+        return ""
+    return CHANGED.format(
+        names=", ".join(PurePosixPath(p).name for p in paths),
+        it="it was" if len(paths) == 1 else "they were",
+        paths=" ".join(paths),
+    )
 
 
 def candidates(
@@ -261,10 +314,10 @@ def candidates(
         pages = [f"gate-{s}.html" for s in vocab.GATE_STAGES]
         return (
             {
-                "commit-seal": ["seal.toml", "gate.toml", "BRIEF-first.md", "BRIEF-second.md", ".gitignore"],
-                "commit-rating": [*ratings, *pages],
+                "commit-seal": ["seal.toml", *_GATE_START, ".gitignore"],
+                "commit-rating": [*ratings, *pages, *_GATE_START, ".gitignore"],
                 "commit-last": [
-                    *ratings, *pages, "verdicts.toml", ".gitignore",
+                    *ratings, *pages, "verdicts.toml", ".gitignore", *_GATE_START,
                     *(f"sealed/{n}.toml" for n in SEALED_FILES),
                 ],
             },
@@ -281,8 +334,8 @@ def candidates(
     ]
     return (
         {
-            "commit-answers": ["answers-own.toml", "coding.toml", "BRIEF.md", "BRIEF-CHECK.md", "coding-own.html"],
-            "commit-final": ["answers-final.toml", "coding-final.html", *proposals],
+            "commit-answers": ["answers-own.toml", *_CODING_START],
+            "commit-final": ["answers-final.toml", "coding-final.html", *proposals, *_CODING_START],
         },
         {"commit-answers": "coding: own answers", "commit-final": "coding: final answers"},
     )  # fmt: skip
@@ -297,9 +350,13 @@ def check_refusal(root: Path, info: ReviewDir) -> str:
     That is an existence test of the files with fixed names, as ``status`` does, and reads
     nothing. A gate has no such rule.
     """
-    status = info.raw
-    if info.kind != "coding" or status is None or status.committed is True:
+    if info.kind != "coding":
         return ""
+    try:
+        if _git.is_committed_clean(root, f"{info.path}/answers-own.toml"):
+            return ""
+    except ConfigurationError:
+        pass
     names = run_names(root, info)
     base = root / info.path / "proposals"
     if any(

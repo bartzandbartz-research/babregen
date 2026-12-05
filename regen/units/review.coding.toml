@@ -25,6 +25,20 @@ depends_on = [
 evaluations = ["tests/test_regen_eval_review_coding.py", "tests/test_regen_eval_review_coding_cli.py", "tests/test_regen_eval_review_coding_status.py"]
 unit_tests = []
 
+[[intent]]
+id = "COD-9"
+scope = "check: an answers file is committed once"
+invariant = """
+check reports answers-own.toml and answers-final.toml if more than one commit changed the
+file, with the number of the commits, whatever the file holds now."""
+reason = """
+The own answers come before the proposals, and the history is what shows it. Own answers that
+were rewritten after the final page showed the proposals, and committed again, equalled their
+committed version, and the finished coding checked with 0 problems (deep check of 2026-12-05, finding F6,
+decision D7)."""
+evaluations = ["test_answers_that_a_second_commit_changed_are_named_whatever_they_hold_now"]
+decisions = ["review-pages"]
+
 [[consumers]]
 ref = "src/babregen/commands/coding.py"
 kind = "code"

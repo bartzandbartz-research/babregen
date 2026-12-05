@@ -43,7 +43,7 @@ from babregen.spec import (
 from babregen.ui import html, results, reviews, status
 from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig, StudyPlan
 from babregen.ui.jobs import Outcome
-from babregen.ui.project import pilot_modules, read_toml, unit_stem
+from babregen.ui.project import pilot_modules, plain, read_toml, unit_stem
 from babregen.write import (
     add_consumer,
     add_intent,
@@ -1033,12 +1033,16 @@ def _gate_check(c: Context, v: Values, phase: str) -> Outcome:
             {
                 "title": "Problems",
                 "headers": ["problem"],
-                "rows": [[p] for p in done.problems],
+                "rows": [[plain(p, c.root)] for p in done.problems],
             }
         )
     if done.notes:
         tables.append(
-            {"title": "Notes", "headers": ["note"], "rows": [[n] for n in done.notes]}
+            {
+                "title": "Notes",
+                "headers": ["note"],
+                "rows": [[plain(n, c.root)] for n in done.notes],
+            }
         )
     summary = f"reached {done.reached}: {len(done.problems)} problems"
     return Outcome("result" if done.problems else "ok", summary, tables=tuple(tables))

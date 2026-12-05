@@ -39,6 +39,22 @@ depends_on = [
 evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_git.py", "tests/test_regen_eval_review_gate_status.py"]
 unit_tests = ["tests/test_cli_gate.py"]
 
+[[intent]]
+id = "GAT-8"
+scope = "check: an evidence file is committed once"
+invariant = """
+check reports seal.toml and every rating file that more than one commit changed, with the
+number of the commits, whatever the file holds now: also when it equals its committed version,
+and also when a later commit brought the first text back."""
+reason = """
+check asked which commit added a rating and whether the file equals its committed version. A
+blind rating that was rewritten after the second page showed the proposals, and committed
+again, passed both questions, and the finished gate checked with 0 problems (deep check of 2026-12-05, finding
+F6, decision D7). The history is the only witness of the order, so a second commit of an
+evidence file is a problem by itself."""
+evaluations = ["test_a_rating_that_a_second_commit_changed_is_named_whatever_it_holds_now"]
+decisions = ["review-pages"]
+
 [[consumers]]
 ref = "src/babregen/review/coding.py"
 kind = "code"
@@ -350,3 +366,13 @@ note = ""
 ref = "tests/test_ui_workflow.py"
 kind = "test"
 note = "the workflow through the interface, step by step"
+
+[[consumers]]
+ref = "tests/test_ui_review_blindness.py"
+kind = "test"
+note = "helper or test of the gate and coding pages of the interface"
+
+[[consumers]]
+ref = "tests/ui_review_walk.py"
+kind = "test"
+note = "helper or test of the gate and coding pages of the interface"

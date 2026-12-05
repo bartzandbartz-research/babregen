@@ -1632,6 +1632,12 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
                 problems.append(
                     f"{after}: its commit does not descend from the commit of {before}"
                 )
+    for name, commit in chain:
+        again = commit and _git_try(
+            problems, name, lambda n=name: _engine.rewritten(s.root, s.rel(n))
+        )
+        if again:
+            problems.append(f"{name}: {again}")
     problems += _committed_problems(s, taken, complete, notes, chain)
     # ratings, the chain, the pages, the times
     other = _engine.other_version(str(s.gate["babregen_version"]))

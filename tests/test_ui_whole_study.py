@@ -12,9 +12,8 @@ the frozen protocol to the committed archive with gate and coding. The second gr
 orders of ordinary clicks that the tutorial does not take and looks at what
 ``babregen report`` then says.
 
-The tests come from the deep check of the browser path of 2026-12-05. A test that is
-marked ``xfail`` states a fault that was found there and names the work package that
-closes it. The mark is strict, so the fix has to remove it. Everything is a FIXTURE: the
+The tests come from the deep check of the browser path of 2026-12-05. Each one states what
+is right where a fault was found there. Everything is a FIXTURE: the
 proposals, the ratings and the answers are dummy data.
 
     uv run pytest tests/test_ui_whole_study.py -m slow
@@ -596,7 +595,6 @@ def test_the_gate_started_by_the_link_of_the_overview_ends_as_the_gate_of_the_sc
 # --- the agent button and the python of a virtual environment ----------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="P4: an agent runs the program as it was found")
 @pytest.mark.skipif(
     not Path(sys.executable).is_symlink() or sys.prefix == sys.base_prefix,
     reason="the tests do not run in a virtual environment whose python is a link",
@@ -604,13 +602,10 @@ def test_the_gate_started_by_the_link_of_the_overview_ends_as_the_gate_of_the_sc
 def test_an_agent_command_that_starts_with_the_python_of_an_environment_runs_in_it(
     machine_part, tmp_path
 ):
-    """`agents.resolve_program` follows the symbolic links of the first word of an
-    agent command, and `review_pages.post_agent` starts the resolved file. For
-    ``.venv/bin/python script.py`` that is the base interpreter, outside the environment:
-    the script cannot import what the environment holds. The same line typed in a terminal
-    runs in the environment. The job of the button ends as "result" with the summary "the
-    coding-propose agent ended", its output is hidden, and the page of the coding says "A
-    proposal is present: no."."""
+    """The first word of an agent command is started by the path that a terminal would
+    start it by, with its symbolic links kept. For ``.venv/bin/python script.py`` that is the
+    interpreter of the environment, which can import what the environment holds. The
+    approval stays bound to the resolved file."""
     root = machine_part
     script = root / A / "which_python.py"
     script.write_text(

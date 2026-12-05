@@ -1400,3 +1400,27 @@ def test_a_check_without_pages_or_answers_has_no_note_for_another_version(
     write_proposal(started)
     monkeypatch.setattr(_engine, "__version__", "9.9.9")
     assert notes_of(started) == ([], [])
+
+
+def test_answers_that_a_second_commit_changed_are_named_whatever_they_hold_now(
+    complete,
+):
+    """An answers file is committed once. One that was changed and committed again equals
+    its committed version, so "changed since its commit" does not see it."""
+    path = complete.coding / "answers-own.toml"
+    before = path.read_text(encoding="utf-8")
+    rel = path.relative_to(complete.root).as_posix()
+    path.write_text(before.replace("fixture", "edited"), encoding="utf-8")
+    git(complete.root, "commit", "-q", "-m", "the own answers, again", "--", rel)
+    said = problems_of(complete, None)
+    assert any(rel in p and "2 commits changed it" in p for p in said), said
+    assert not any("changed since its commit" in p for p in said)
+    path.write_text(before, encoding="utf-8")
+    git(complete.root, "commit", "-q", "-m", "the own answers, as they were", "--", rel)
+    said = problems_of(complete, None)
+    assert [p for p in said if "answers-own.toml" in p] == [
+        (
+            f"{rel}:1: 3 commits changed it; an evidence file is committed once and "
+            "never written again"
+        )
+    ]

@@ -299,6 +299,16 @@ STUDY_STEPS = ("score", "mutate", "local", "rescore", "gate-start", "coding-star
 """The steps that write into the study directory, in the order of a study."""
 
 
+def _stage_way(stage: status.Stage) -> object:
+    """The way on of a stage: its link, or the command of the operator with what it does."""
+    if stage.command:
+        return html.Html(
+            f'<pre class="log">{html.esc(stage.command)}</pre>'
+            f'<p class="note">{html.esc(status.OPERATOR_NOTE)}</p>'
+        )
+    return html.link(stage.href, stage.action, new_tab=True) if stage.action else ""
+
+
 def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
     """The study directory: its stages with the next one marked, and what it holds."""
     try:
@@ -314,7 +324,7 @@ def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
                 + (" " + html.badge("next", "running") if stage.next else "")
             ),
             stage.holds,
-            html.link(stage.href, stage.action, new_tab=True) if stage.action else "",
+            _stage_way(stage),
         ]
         for stage in stages
     ]
@@ -627,6 +637,15 @@ def _process_section(request: Request, job: Job) -> str:
         if job.running:
             parts.append(
                 html.form(f"/jobs/{job.id}/cancel", request.token, "", "Cancel")
+            )
+        elif job.exit_class != "ok":
+            logs = request.app.store.directory / job.id
+            parts.append(
+                "<p>The command did not end well, and the reason is in its output. It is "
+                f"kept on this machine in <code>{html.esc(logs / 'stderr.log')}</code> and "
+                "<code>stdout.log</code> beside it. Whoever runs the agents may read the "
+                "two files in a terminal. Whoever codes does not read them before the "
+                "coding is complete, because they can hold a proposal.</p>"
             )
         return "".join(parts)
     if job.kind == "mutate":

@@ -100,6 +100,23 @@ def committed_reason(root: Path, rel: str) -> str | None:
     return f"{rel}: commit it first (it must be committed and unchanged)"
 
 
+def rewritten(root: Path, rel: str) -> str | None:
+    """The problem of an evidence file that more than one commit changed, or ``None``.
+
+    A seal, a rating and an answers file are committed once. A second commit of the same file
+    is a rewriting after the fact, whatever it holds now, and the check of the directory says
+    so: it asks which commit added the file, and without this rule a rating that was changed
+    and committed again after the next page was seen would check clean.
+    """
+    count = len(_git.commits_of(root, rel))
+    if count < 2:
+        return None
+    return (
+        f"{count} commits changed it; an evidence file is committed once and never "
+        "written again"
+    )
+
+
 def require_committed(root: Path, rel: str) -> str:
     """The commit that added a project file, which must be committed and unchanged.
 

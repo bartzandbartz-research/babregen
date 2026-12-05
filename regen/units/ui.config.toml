@@ -226,3 +226,8 @@ note = "tests how a long job of the interface ends without a result"
 ref = "src/babregen/ui/status.py"
 kind = "code"
 note = "reads the plan of the study to count the stages against it"
+
+[[consumers]]
+ref = "tests/test_ui_review_coding.py"
+kind = "test"
+note = "helper or test of the gate and coding pages of the interface"

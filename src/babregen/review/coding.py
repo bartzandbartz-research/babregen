@@ -1368,6 +1368,10 @@ def _commit_problems(ctx: _Coding, notes: list[str] | None) -> list[Problem]:
         except ConfigurationError as exc:
             out.append(Problem(rel, 1, str(exc)))
             continue
+        if commits[name]:
+            again = _engine.rewritten(ctx.root, rel)
+            if again:
+                out.append(Problem(rel, 1, again))
         if where == "modified":
             out.append(Problem(rel, 1, "changed since its commit"))
         elif where == "untracked" and index == len(names) - 1:

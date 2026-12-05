@@ -19,6 +19,8 @@ public = [
     "study_facts",
     "GATE_COMMANDS",
     "GATE_NEXT",
+    "OPERATOR_NOTE",
+    "OPERATOR_SCRIPT",
     "OPERATOR_STEPS",
     "Cell",
     "PilotStatus",
@@ -247,6 +249,10 @@ the next stage, until every run with a verdict has its copy; a copy that differs
 commit is offered only then, and the gate and the coding only after it. A unit is counted once,
 with the survivors of its newest report, and a unit with more than one report is named. A run
 directory without a record is named as no result. Only a rejected run asks for a coding.
+Where the study directory holds the script operate_gate.sh, the stage of a gate that is not
+started has no link: it carries the command line of the script with the gate directory and the
+reports that have survivors, and it is still the next stage. A coding without a proposal has
+the label "finished", not "blocked".
 study_changes lists the files of the machine part that are new or changed against HEAD and on
 disk: everything below the study directory but its gate, its coding, a practice coding, the
 figures, the report REPORT.* and a run directory without a run.toml, and without a file that

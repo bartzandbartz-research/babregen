@@ -200,3 +200,18 @@ note = ""
 ref = "tests/study_walk.py"
 kind = "test"
 note = "the walk of a whole study on both paths"
+
+[[consumers]]
+ref = "tests/test_ui_review_blindness.py"
+kind = "test"
+note = "helper or test of the gate and coding pages of the interface"
+
+[[consumers]]
+ref = "tests/test_ui_review_coding.py"
+kind = "test"
+note = "helper or test of the gate and coding pages of the interface"
+
+[[consumers]]
+ref = "tests/ui_review_walk.py"
+kind = "test"
+note = "helper or test of the gate and coding pages of the interface"

@@ -31,6 +31,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote
 
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.review import coding, gate
 from babregen.spec import RegenSpec
@@ -342,7 +343,11 @@ def _next_step(info: status.ReviewDir, st: gate.ReviewStatus) -> str:
         out.append(_operator(info, step))
     if st.blocked:
         waits = info.label == "waiting for"
-        failing = not waits and st.next_step not in (*reviews.COMMIT_STEPS, "push-seal")
+        failing = not waits and st.next_step not in (
+            *reviews.COMMIT_STEPS,
+            "push-seal",
+            *(("propose",) if info.label == "finished" else ()),
+        )
         lead = "Waiting for: " if waits else ""
         out.append(
             f'<p class="{"error" if failing else ""}">{lead}{html.esc(st.blocked)}</p>'
@@ -374,6 +379,30 @@ def _buttons(
     return "".join(out)
 
 
+UNREAD_UPSTREAM = (
+    "The branch names the upstream {name}, and git cannot read it here, so nothing shows "
+    "that the seal was pushed before the rating: the blind page will record pushed = false. "
+    "If the seal is to be on the upstream first, run git fetch in a terminal, load this page "
+    "again and push."
+)
+
+
+def _unread_upstream(root: Path, info: status.ReviewDir, st: gate.ReviewStatus) -> str:
+    """The note of a gate before its blind rating whose branch names an upstream that git
+    cannot read. The status then has no answer on the push, as for a branch without an
+    upstream, and the page would say nothing of a push."""
+    before_blind = st.stage in ("ready", "page-built") and st.drawn is None
+    if info.kind != "gate" or not before_blind or st.pushed is not None:
+        return ""
+    try:
+        name = _git.upstream_named(root)
+    except ConfigurationError:
+        return ""
+    if not name:
+        return ""
+    return f'<p class="error">{html.esc(UNREAD_UPSTREAM.format(name=name))}</p>'
+
+
 def directory_page(request: Request) -> Response:
     """``GET /review/<id>/``: where the directory stands, who acts next and the buttons."""
     got = _found(request)
@@ -394,17 +423,25 @@ def directory_page(request: Request) -> Response:
             f"<p>Only the check is offered here. {_check_link(root, info)}</p>"
         )
         return render(request, title, "".join(parts))
+    states, names = _states(request.app, info)
+    changed = reviews.changed_text(reviews.changed_after_commit(info, states, names))
+    if changed:
+        parts.append(
+            f'<h2>A committed file changed</h2><p class="error">{html.esc(changed)}</p>'
+            f"<p>{_check_link(root, info)}</p>"
+        )
+        return render(request, title, "".join(parts))
     waits = (
         reviews.WHO[info.kind].get(st.next_step, reviews.Step("person", "")).who
         == "operator"
     )
     parts += [
         _next_step(info, st),
+        _unread_upstream(root, info, st),
         _buttons(request, spec, info, st),
         f"<p>{_check_link(root, info)}</p>",
     ]
-    refresh = 5 if waits or st.next_step == "propose" else 0
-    return render(request, title, "".join(parts), refresh=refresh)
+    return render(request, title, "".join(parts), refresh=5 if waits else 0)
 
 
 # --- serving a review page --------------------------------------------------------------------------
@@ -444,9 +481,14 @@ def serve_page(request: Request) -> Response:
         return problem(request, 409, "Not served", plain(exc, root))
     data = path.read_bytes()
     if data not in wanted:
+        rel = f"{info.path}/{name}.html"
         return problem(
             request, 409, "Not served",
-            "The page file is not the page that the records give; it is not served.",
+            f"The page file {rel} is not the page that the records give; it is not "
+            "served. It was changed after it was built, or a record that it is built from "
+            "was. Nothing is lost with the file: your answers are kept by the browser, not "
+            f"in it. Delete it in a terminal with: rm {rel} Then load the page of the "
+            f'directory again and press "Build the {stage} page".',
         )  # fmt: skip
     return Response(200, data, "text/html; charset=utf-8", policy=page_policy(data))
 
@@ -611,6 +653,11 @@ def _taken_gate(
     )
 
 
+def _back(info: status.ReviewDir) -> tuple[dict[str, str], ...]:
+    """The way on of a job of a directory: its page, where the next step is."""
+    return ({"text": "Back to the directory", "href": f"/review/{info.id}/"},)
+
+
 def post_commit(request: Request) -> Response:
     """``POST /review/<id>/commit``: commit the fixed files of the next step; a job of its own."""
     got = _guarded(request, *reviews.COMMIT_STEPS)
@@ -619,6 +666,9 @@ def post_commit(request: Request) -> Response:
     _spec, info = got
     app, root = request.app, request.app.project.root
     states, names = _states(app, info)
+    changed = reviews.changed_text(reviews.changed_after_commit(info, states, names))
+    if changed:
+        return problem(request, 409, "Not now", changed)
     picked = reviews.commit_files(root, info, states, names)
     if picked is None or not picked[0]:
         return problem(
@@ -629,6 +679,7 @@ def post_commit(request: Request) -> Response:
     return sections.commit_job(
         request, f"Commit the files of {info.path}", inputs,
         lambda digest: commit.run_files(root, files, message, digest), "review-commit",
+        _back(info),
     )  # fmt: skip
 
 
@@ -637,7 +688,9 @@ def post_push(request: Request) -> Response:
     got = _guarded(request, "push-seal")
     if isinstance(got, Response):
         return got
-    return sections.push_job(request, f"Push for {got[1].path}", {"dir": got[1].path})
+    return sections.push_job(
+        request, f"Push for {got[1].path}", {"dir": got[1].path}, _back(got[1])
+    )
 
 
 def post_branch(request: Request) -> Response:
@@ -646,7 +699,10 @@ def post_branch(request: Request) -> Response:
     if isinstance(got, Response):
         return got
     return sections.branch_job(
-        request, f"Branch without an upstream for {got[1].path}", {"dir": got[1].path}
+        request,
+        f"Branch without an upstream for {got[1].path}",
+        {"dir": got[1].path},
+        _back(got[1]),
     )
 
 
@@ -684,9 +740,8 @@ def post_agent(request: Request) -> Response:
         f"{info.path}/{'BRIEF.md' if role == 'coding-propose' else 'BRIEF-CHECK.md'}"
     )
     argv = agents.expand(agent, brief, f"{info.path}/proposals")
-    argv[0] = str(
-        agents.resolve_program(root, agent.argv[0])
-    )  # exactly what was approved
+    # the approved program, started by the path that a terminal would start it by
+    argv[0] = str(agents.program_as_found(root, agent.argv[0]))
 
     def collect(code: int) -> Outcome:
         return Outcome(

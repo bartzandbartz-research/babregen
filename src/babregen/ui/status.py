@@ -42,6 +42,8 @@ __all__ = [
     "GATE_NEXT",
     "MACHINE_PARTS",
     "NOT_MACHINE",
+    "OPERATOR_NOTE",
+    "OPERATOR_SCRIPT",
     "OPERATOR_STEPS",
     "STOP_CLASSES",
     "Cell",
@@ -109,7 +111,7 @@ CODING_NEXT = {
     "page": "build the next page",
     "intake": "answer on the page and take in the answers",
     "commit-answers": "commit answers-own.toml",
-    "propose": "waiting for the agent: it writes the proposals",
+    "propose": "nothing, unless an agent writes proposals: the coding is finished after the first stage",
     "check": "run coding check",
     "commit-final": "commit answers-final.toml",
     "none": "nothing: the coding is complete",
@@ -211,11 +213,14 @@ class ReviewDir:
     @property
     def label(self) -> str:
         """What `blocked` is: ``waiting for`` if an agent of the operator acts, ``to do``
-        if the next step is the commit or the push that the reason asks for, else
+        if the next step is the commit or the push that the reason asks for, ``finished``
+        for a coding without a proposal, which is complete after its first stage, else
         ``blocked``."""
         step = self.raw.next_step if self.raw is not None else ""
         if step in _AGENT_STEPS:
             return "waiting for"
+        if self.kind == "coding" and step == "propose":
+            return "finished"
         return "to do" if step.startswith(_GIT_STEPS) else "blocked"
 
 
@@ -354,6 +359,22 @@ def study_rows(found: Results, study: str) -> list[list[str]]:
     return sorted(rows, key=lambda row: (order.index(row[0]), _in_order(row[1])))
 
 
+OPERATOR_SCRIPT = "operate_gate.sh"
+"""The script of the study directory with which the operator starts and seals the gate. The
+setup of the tutorial puts it there. Where it exists, the stage "gate" of the study shows
+its command line and no link, so that the rater does not start a gate that then waits for
+an operator."""
+
+OPERATOR_NOTE = (
+    "An operator runs this in a terminal, in the project root. PROPOSER is the proposer "
+    "that the protocol names. The script starts the gate, lets the proposer write the "
+    "proposals and seals them. It prints no verdict and no reason, so you may start it "
+    "and still rate. Do not open anything below gate/sealed/ before the last rating is "
+    "taken in. When the script has ended, load this page: the row then links the gate."
+)
+"""What the overview says below the command of `OPERATOR_SCRIPT`."""
+
+
 @dataclass(frozen=True)
 class Stage:
     """One stage of a study, as the overview shows it.
@@ -365,6 +386,8 @@ class Stage:
             nothing to do in the interface.
         href (str): The address of that link.
         next (bool): Whether this is the stage to go on with.
+        command (str): The command line of an operator that takes the stage on in a
+            terminal, where the interface has no button; ``""`` if there is none.
     """
 
     name: str
@@ -372,6 +395,7 @@ class Stage:
     action: str = ""
     href: str = ""
     next: bool = False
+    command: str = ""
 
 
 def _some(n: int, one: str, many: str = "") -> str:
@@ -425,6 +449,7 @@ class StudyFacts:
         controls (dict[str, str]): The verdict of each scored control.
         wrong (tuple[str, ...]): One sentence for each control against its expectation.
         mutated (dict[str, int]): The survivors of each unit, from its newest report.
+        reports (dict[str, str]): That report of each unit, as a path below the root.
         canary (bool): Whether a canary is completed.
         tries (dict[tuple[str, str], list[tuple[str, dict]]]): The run directories with a
             record, by unit and seed, each list in the order of its tries.
@@ -442,6 +467,7 @@ class StudyFacts:
     controls: dict[str, str]
     wrong: tuple[str, ...]
     mutated: dict[str, int]
+    reports: dict[str, str]
     canary: bool
     tries: dict[tuple[str, str], list[tuple[str, dict]]]
     done: set[tuple[str, str]]
@@ -485,6 +511,7 @@ def study_facts(
         if (want := expected_verdict(name, plan)) and got != want
     )
     mutated: dict[str, int] = {}
+    reports: dict[str, str] = {}
     bases: list[str] = []
     for rel, data in found.mutations:
         if not rel.startswith(f"{study}/mutation/"):
@@ -492,6 +519,7 @@ def study_facts(
         planted, killed = data.get("planted"), data.get("killed")
         if type(planted) is int and type(killed) is int:
             mutated[str(data.get("unit", ""))] = planted - killed
+            reports[str(data.get("unit", ""))] = rel
         bases.append(str(data.get("base", "")))
     tries: dict[tuple[str, str], list[tuple[str, dict]]] = {}
     canary = False
@@ -532,6 +560,7 @@ def study_facts(
         controls=controls,
         wrong=wrong,
         mutated=mutated,
+        reports=reports,
         canary=canary,
         tries=tries,
         done={
@@ -617,6 +646,17 @@ def study_stages(
         if not recorded:
             return Stage(
                 kind, f"{holds}. It starts after the commit of the machine part"
+            )
+        script = f"{study}/{OPERATOR_SCRIPT}"
+        if kind == "gate" and root is not None and (root / script).is_file():
+            # the operator starts the gate with the script: no link, the command (ADR, D2)
+            given = " ".join(
+                facts.reports[unit]
+                for unit, alive in sorted(facts.mutated.items())
+                if alive and unit in facts.reports
+            )
+            return Stage(
+                kind, holds, command=f"bash {script} {study}/gate $PROPOSER {given}"
             )
         return Stage(kind, holds, f"start the {kind}", f"/step/{kind}-start")
 
@@ -729,10 +769,10 @@ def study_stages(
             bool(planned) and bool(needed),  # with a plan, after the last planned run
             False,
         )
-    waiting += (bool(stages[6].action), bool(stages[7].action))
+    waiting += (bool(stages[6].action or stages[6].command), bool(stages[7].action))
     first = next((i for i, w in enumerate(waiting) if w), None)
     return tuple(
-        Stage(s.name, s.holds, s.action, s.href, i == first)
+        Stage(s.name, s.holds, s.action, s.href, i == first, s.command)
         for i, s in enumerate(stages)
     )
 

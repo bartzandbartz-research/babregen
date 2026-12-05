@@ -48,6 +48,7 @@ __all__ = [
     "find",
     "is_approved",
     "load_agents",
+    "program_as_found",
     "resolve_program",
 ]
 
@@ -201,6 +202,22 @@ def resolve_program(root: Path, name: str) -> Path | None:
     Returns:
         Path | None: The absolute path of the program, or ``None`` if there is none.
     """
+    found = program_as_found(root, name)
+    return found.resolve() if found is not None else None
+
+
+def program_as_found(root: Path, name: str) -> Path | None:
+    """The program of a command by the rule of `resolve_program`, with its symbolic links
+    kept: the absolute path that a terminal in the project root would start.
+
+    This is what runs. The ``python`` of a virtual environment is a link to the interpreter
+    that the environment was made from, and that interpreter knows the environment only
+    when it is started by the link. The approval is bound to the resolved file
+    (`resolve_program`), so a link that points elsewhere later needs a new approval.
+
+    Returns:
+        Path | None: The absolute path, or ``None`` if there is no such executable file.
+    """
     if os.path.isabs(name):
         found: str | None = name
     elif "/" in name:
@@ -209,7 +226,7 @@ def resolve_program(root: Path, name: str) -> Path | None:
         found = shutil.which(name)
     if not found:
         return None
-    path = Path(found).resolve()
+    path = Path(os.path.abspath(found))
     return path if path.is_file() and os.access(path, os.X_OK) else None
 
 

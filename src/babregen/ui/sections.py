@@ -13,6 +13,7 @@ difference is what the form posts to and where the plan comes from.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from babregen._tools import ConfigurationError
@@ -99,24 +100,41 @@ def push_block(request: Request, action: str) -> str:
     )
 
 
+def _led(run: Callable[[], Outcome], back: tuple[dict[str, str], ...]):  # type: ignore[no-untyped-def]
+    """`run`, with the way on of its outcome replaced by `back` if one is given: the job of
+    a review directory leads back to the page of the directory, where the next step is.
+    """
+    if not back:
+        return run
+    return lambda: replace(run(), next=back)
+
+
 def commit_job(
     request: Request,
     title: str,
     inputs: dict,
     run: Callable[[str], Outcome],
     kind: str = "commit",
+    back: tuple[dict[str, str], ...] = (),
 ) -> Response:
     """Run a commit as a job of its own: `run` gets the digest that the page showed."""
     digest = request.one("digest")
-    return start(request, kind, title, inputs, lambda: run(digest), True)
+    return start(request, kind, title, inputs, _led(lambda: run(digest), back), True)
 
 
-def push_job(request: Request, title: str, inputs: dict) -> Response:
+def push_job(
+    request: Request, title: str, inputs: dict, back: tuple[dict[str, str], ...] = ()
+) -> Response:
     """Run a push as a job of its own: the head that the page showed is checked first."""
     root = request.app.project.root
     head = request.one("head")
     return start(
-        request, "push", title, inputs, lambda: commit.run_push(root, head), True
+        request,
+        "push",
+        title,
+        inputs,
+        _led(lambda: commit.run_push(root, head), back),
+        True,
     )
 
 
@@ -147,7 +165,9 @@ def branch_block(request: Request, action: str) -> str:
     )
 
 
-def branch_job(request: Request, title: str, inputs: dict) -> Response:
+def branch_job(
+    request: Request, title: str, inputs: dict, back: tuple[dict[str, str], ...] = ()
+) -> Response:
     """Switch to the new branch as a job of its own: head and name are checked first."""
     root = request.app.project.root
     head, name = request.one("head"), request.one("name")
@@ -156,6 +176,6 @@ def branch_job(request: Request, title: str, inputs: dict) -> Response:
         "branch",
         title,
         inputs,
-        lambda: commit.run_branch(root, head, name),
+        _led(lambda: commit.run_branch(root, head, name), back),
         True,
     )

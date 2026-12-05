@@ -20,6 +20,7 @@ __all__ = [
     "added_in",
     "commit_of",
     "commit_time",
+    "commits_of",
     "is_ancestor",
     "is_committed_clean",
     "prefix",
@@ -27,6 +28,7 @@ __all__ = [
     "state",
     "states",
     "upstream_contains",
+    "upstream_named",
 ]
 
 
@@ -140,6 +142,26 @@ def upstream_contains(root: Path, commit: str) -> bool | None:
     return is_ancestor(root, commit, upstream.stdout.strip())
 
 
+def upstream_named(root: Path) -> str:
+    """The upstream that the configuration of the current branch names, as ``remote/branch``;
+    ``""`` if it names none or the head is detached.
+
+    The configuration can name an upstream that git cannot read, because the
+    remote-tracking ref is gone (a pruned fetch, a renamed branch of the remote).
+    `upstream_contains` answers ``None`` then, as for a branch without an upstream, and this
+    function tells the two apart.
+    """
+    branch = run(root, "symbolic-ref", "-q", "--short", "HEAD")
+    if branch.returncode != 0:
+        return ""
+    name = branch.stdout.strip()
+    remote = run(root, "config", "--get", f"branch.{name}.remote")
+    merge = run(root, "config", "--get", f"branch.{name}.merge")
+    if remote.returncode != 0 or merge.returncode != 0:
+        return ""
+    return f"{remote.stdout.strip()}/{merge.stdout.strip().removeprefix('refs/heads/')}"
+
+
 def added_in(root: Path, path: str) -> str:
     """The oldest commit in which a project file appears at its path; ``""`` if none.
 
@@ -147,6 +169,19 @@ def added_in(root: Path, path: str) -> str:
     copied another one to it; the log of one path starts at that commit. The log of the
     path is asked without rename detection and without ``log.follow``, whatever the
     configuration of the user says, so that it does not continue under the old name.
+
+    Raises:
+        ConfigurationError: If the repository has no commit.
+    """
+    seen = commits_of(root, path)
+    return seen[-1] if seen else ""
+
+
+def commits_of(root: Path, path: str) -> list[str]:
+    """Every commit that changed a project file at its path, the newest first.
+
+    An evidence file of a gate or a coding is committed once, so more than one commit says
+    that it was written again after it was committed. The log is asked as in `added_in`.
 
     Raises:
         ConfigurationError: If the repository has no commit.
@@ -162,7 +197,7 @@ def added_in(root: Path, path: str) -> str:
         "--",
         path,
     )
-    return seen.splitlines()[-1] if seen else ""
+    return seen.splitlines()
 
 
 def commit_time(root: Path, commit: str) -> int:

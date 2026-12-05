@@ -11,6 +11,7 @@ the vocabularies, and nothing below sealed/ or proposals/ is ever shown."""
 pace = "medium"
 public = ["ROUTES", "page_policy"]
 depends_on = [
+    "babregen._git",
     "babregen._tools.ConfigurationError",
     "babregen.review",
     "babregen.spec.RegenSpec",

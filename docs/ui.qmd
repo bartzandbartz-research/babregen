@@ -285,7 +285,7 @@ stage on. One row carries the mark "next".
 | runs | `local` | until the plan is met or the reproduction has begun, and not after a control against its expectation |
 | reproduction | `rescore` | from the first run on, to be taken after the last one, until every run with a verdict has its copy |
 | commit | the page "Commit the machine part of the study" | after the reproduction, while a file is not committed |
-| gate | `gate start`, then the page of the gate | after the commit, if a mutant survived |
+| gate | the command of the operator script or `gate start`, then the page of the gate | after the commit, if a mutant survived |
 | coding | `coding start`, then the page of the coding | after the commit, if a run was rejected |
 
 : The stages of a study on the overview. {#tbl-ui-stages}
@@ -298,6 +298,13 @@ its `figures/` and a run directory without a `run.toml` are left out as well: th
 no result of the machine part. The page shows the files before the press. The commit is
 refused if a file changed in between. Without a study the single result pages keep
 their commit button.
+
+The stage of the gate has a link only where no operator script exists. If the study directory
+holds `operate_gate.sh`, as after the setup of the tutorial, the row shows the command line
+of the script with the gate directory and the reports that have survivors, and says what
+the script does. The script prints no verdict, so the rater may start it. A gate that was
+started by the link waits for an operator at once, which is why the row offers the
+command and not the link.
 
 A stage says what the files show against the plan. A control against its expectation
 stops the study on the controls: the row keeps the mark "next", names the control, and
@@ -405,7 +412,22 @@ Three things follow from this:
   built. The list of files of such a commit is fixed: a rating goes with its page; the last
   rating goes with `verdicts.toml`, the sealed files and the removal of `.gitignore`; the own
   answers go with `coding.toml`, the briefs and the first page; the final answers go with the
-  final page and the proposals.
+  final page and the proposals. The files of the start are named in every later list too. If
+  the seal or the own answers were committed in a terminal, which names one file only, the
+  next commit by a button takes the files that are still missing.
+
+A file of a gate or a coding is committed once. If a committed rating, answers file, page or
+record of the directory differs now, the page of the directory shows no next step. It names
+the file, says that this is a problem and gives the command that brings the committed file
+back. `gate check` and `coding check` report the same state, and they also report a rating
+or an answers file that a second commit changed, whatever the file holds now.
+
+If a page file is not the page that the records give, it is not served. The refusal names the
+file and the way out: delete the file in a terminal and build the page again. The answers
+are kept by the browser and not in the file, so nothing is lost.
+
+After a commit, a push or a new branch, the page of the job links back to the directory,
+where the next step is.
 
 ### The agents of the coding
 
@@ -427,7 +449,10 @@ bound to the project, the role, the text of the command, the program that its fi
 resolves to, and the content of every file of the project that the command names. If one of
 them changes, the button disappears until you approve again. The program is resolved with the
 `PATH` of the server, so approve in a terminal that has the same environment as the one that
-started `babregen ui`.
+started `babregen ui`. The approval is bound to the file behind every symbolic link. The
+command is started by the path as it was found, with its links, as a terminal starts it. A
+command that begins with the `python` of a virtual environment therefore runs in that
+environment.
 
 An agent command runs with your rights and your environment, without a sandbox. The approval
 covers what `--approve` shows, not what the program does or which other files it reads.
@@ -435,7 +460,13 @@ covers what `--approve` shows, not what the program does or which other files it
 While and after an agent runs, the page shows its state and its exit and nothing of its
 output, because the output can hold the proposal. The log becomes visible on the page of the
 job once the final answers are taken in. No agent runs once the final page exists, because
-the hash of that page depends on the proposals.
+the hash of that page depends on the proposals. If an agent fails, the page of its job names
+the two log files on this machine. Whoever runs the agents may read them in a terminal.
+Whoever codes does not read them before the coding is complete.
+
+A coding without a proposal is finished after its first stage. The page says so and names
+nobody who acts, and the overview labels the directory "finished". If the study plans
+proposals, the agent buttons stay on the page.
 
 ### Directories of another version
 

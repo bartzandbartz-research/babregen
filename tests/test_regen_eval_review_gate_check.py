@@ -692,3 +692,20 @@ def test_a_directory_without_a_gate_file_is_a_usage_error(tmp_path):
     flow.dir.mkdir(parents=True)
     with pytest.raises(ConfigurationError, match="missing"):
         gate.check(flow.spec, flow.dir)
+
+
+def test_a_rating_that_a_second_commit_changed_is_named_whatever_it_holds_now(done):
+    """A rating is committed once. One that was changed and committed again equals its
+    committed version, so "changed since its commit" does not see it."""
+    path = done.dir / "rating-blind.toml"
+    before = path.read_text(encoding="utf-8")
+    rel = path.relative_to(done.root).as_posix()
+    path.write_text(before.replace("fixture reason", "edited reason"), encoding="utf-8")
+    git(done.root, "commit", "-q", "-m", "the blind rating, again", "--", rel)
+    says(done, "rating-blind.toml", "2 commits changed it")
+    assert not any("changed since its commit" in p for p in problems(done))
+    # the old text in a third commit does not take the two commits back
+    path.write_text(before, encoding="utf-8")
+    git(done.root, "commit", "-q", "-m", "the blind rating, as it was", "--", rel)
+    says(done, "rating-blind.toml", "3 commits changed it")
+    assert [p for p in problems(done) if "rating-second.toml" in p] == []
