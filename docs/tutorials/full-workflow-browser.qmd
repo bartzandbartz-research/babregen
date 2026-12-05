@@ -1038,6 +1038,7 @@ deterministic. The model must be loaded in LM Studio:
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen report $A --html --figures $A/figures --summary-model $PROPOSER
+open $A/REPORT.html
 ```
 
 In the test of this page the call took 38 s. It adds a last section "Summary written by
