@@ -32,7 +32,7 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlsplit
 
 from babregen._tools import ConfigurationError
-from babregen.ui import html, multipart, routes
+from babregen.ui import html, multipart, results, routes
 from babregen.ui.jobs import JobStore
 from babregen.ui.project import Project
 
@@ -183,7 +183,9 @@ class UiServer(ThreadingHTTPServer):
         self.lock = ServerLock(project.state_dir)
         self.lock.acquire()
         try:
-            store = JobStore(project.state_dir)
+            store = JobStore(
+                project.state_dir, lambda job: results.unseen(project.root, job)
+            )
         except BaseException:
             self.lock.release()
             raise

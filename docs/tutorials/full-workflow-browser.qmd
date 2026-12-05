@@ -654,8 +654,11 @@ the interface left to the defaults.
 
 The rule for the decision "run aborted?" of the figure is built into the form:
 
-- After an aborted run, start the same unit and seed again. The form gives the
+- After an aborted run, start the same unit and seed again. The page of the aborted
+  job links the form with the unit and the seed filled in. The form gives the
   directory `-try2` and keeps the aborted one.
+- A run that is cancelled on its page ends as after Ctrl-C in a terminal: it is
+  recorded as aborted with the class `interrupted`.
 - A completed run is not repeated, whatever its verdict. The form refuses a unit and a
   seed that have a completed run.
 - Clause (8) names one repetition, seed 1 of `fibonacci`, which shows whether a seed

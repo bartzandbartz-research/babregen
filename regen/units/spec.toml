@@ -677,3 +677,8 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_ui_longsteps.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_ui_job_ends.py"
+kind = "test"
+note = "tests how a long job of the interface ends without a result"

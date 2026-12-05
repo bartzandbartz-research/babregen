@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from babregen._tools import ConfigurationError
 from babregen.spec import SpecError
@@ -619,6 +619,32 @@ def _process_section(request: Request, job: Job) -> str:
     return "".join(parts)
 
 
+NOT_ENDED = (
+    "This command did not end with a result. What it had written stays where it is, "
+    "and nothing of it is taken back. To go on, start the step again: its form opens "
+    "with the same values."
+)
+"""What the page of a long job says that was cancelled, interrupted or failed."""
+
+
+def _again(job: Job) -> dict[str, str] | None:
+    """The link that starts the step of a long job again, for a job that was cancelled,
+    interrupted or failed: the form of the step, filled with the values of the job."""
+    if job.exit_class not in ("cancelled", "interrupted", "failed"):
+        return None
+    step = steps.STEPS.get(job.kind)
+    if step is None or step.plan is None:
+        return None
+    names = {f.name for f in step.fields}
+    given = {
+        k: "on" if v is True else str(v)
+        for k, v in job.inputs.items()
+        if k in names and isinstance(v, str | int) and v is not False
+    }
+    address = f"/step/{job.kind}" + ("?" + urlencode(given) if given else "")
+    return {"text": f"Start this step again: {step.title}", "href": address}
+
+
 def job_page(request: Request) -> Response:
     """``GET /jobs/<id>``: the progress or the result of one job, and its commit button."""
     app = request.app
@@ -689,6 +715,10 @@ def job_page(request: Request) -> Response:
         parts.append(_commit_section(request, job, states))
     if not job.running:
         after = [i for i in (result or {}).get("next", []) if isinstance(i, dict)]
+        again = _again(job)
+        if again:
+            parts.append(f"<p>{html.esc(NOT_ENDED)}</p>")
+            after.insert(0, again)
         if not any(i.get("href") == "/overview" for i in after):
             after.append({"text": "Back to the overview", "href": "/overview"})
         links = "".join(

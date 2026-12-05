@@ -129,8 +129,27 @@ counts the mutants that are done.
 
 One long step runs per project. A second one is refused with a link to the one that runs, and
 a step that writes a file waits until it has ended; steps that only read stay available. The
-exit code 1 of a command is a result (survivors, a rejected candidate) and is shown as one;
-only exit code 2, a time limit and a crash are failures.
+exit code 1 of a command is a result (survivors, a rejected candidate) and is shown as one.
+Exit code 2, a time limit and a crash are failures. A crash is a command that ended with a
+traceback: started with `python -m babregen`, it has the exit code 70, so it is never read as
+a result.
+
+The cancel button sends the interrupt signal, which is what Ctrl-C sends in a terminal. A
+run of `local` therefore ends as it does there, with `status = "aborted"` and the class
+`interrupted` in its `run.toml`, and the job says "cancelled by the person, recorded as
+aborted: interrupted". A command that does not end within 5 seconds gets the terminate
+signal, and 5 seconds later it is killed. Stopping the server stops a long job the same
+way.
+
+An aborted run fails its job, and the summary names the class of the abort, for example
+"aborted: network". The page of a job that was cancelled, interrupted or failed links the
+form of the same step, filled with the values of the job. Nothing that the command wrote
+is taken back.
+
+A command runs as a process of its own. If the server is killed, the command goes on, and
+at the next start the job shows the result that the command wrote, with the words "the
+command ended while no server ran". If the files do not tell how the command ended, the job
+says that its end was not seen.
 
 The commands write where they always write, below `regen/runs/`, or into the study
 directory if the project names one (@sec-ui-study). A repeated run of the same

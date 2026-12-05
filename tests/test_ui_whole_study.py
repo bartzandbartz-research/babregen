@@ -247,9 +247,6 @@ def test_the_browser_path_walks_a_whole_study_to_the_committed_archive(walks):
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="P2: the summary of the collector is kept for an aborted run"
-)
 def test_an_aborted_run_is_called_aborted_on_its_result_page(walks):
     """The browser page says that the summary of a run is "accepted", "rejected" or
     "aborted" with the class of the abort, and that an aborted run is started again. The

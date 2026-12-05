@@ -1025,3 +1025,31 @@ and the reason.
 - SIGHUP stops the server like SIGTERM, so that a closed terminal does not leave a long
   job running with nobody who records it. The stop names the job in the terminal, and a
   second Ctrl-C during the stop is ignored.
+
+### The end of a long job (section 6, the rules of a job)
+
+These rules replace "Only exit code 2, a time limit and a crash are failures of a job"
+and "After a restart a job without an end is shown as interrupted" where they differ.
+
+- Cancel, a time limit and the stop of the server send the interrupt signal first, the
+  terminate signal 5 seconds later and the kill signal 5 seconds after that, each to
+  what is left of the job (decision D5). The interrupt signal is what Ctrl-C sends in a
+  terminal. `local` records an interrupted run as aborted, and the terminate signal
+  does not let it: a cancelled run of a study left a directory without `run.toml`,
+  which neither the overview nor `babregen report` counted, while the commit of the
+  machine part took its files and the next run was `-try2`.
+- `python -m babregen` ends an exception that no command expected with exit code 70.
+  Exit code 1 is the answer of a command and also the code of a Python traceback, so a
+  crash of `rescore` was shown as the result "at least one run differs". The command
+  `babregen` of a terminal keeps its behaviour.
+- A command that is no command of babregen, the agent of a coding, fails its job with
+  every exit code but 0.
+- A collector marks its summary as recorded when the command wrote it about an end
+  that is no verdict. The job keeps it: an aborted run has the summary "aborted:
+  network" and not the last line of its log.
+- A job that was recorded as running when the server starts is interrupted only if its
+  command had to be stopped. A command that is gone ended by itself: the job takes the
+  result that the files of the command tell (the record of a run, a mutation report),
+  or says that its end was not seen.
+- The page of a job that was cancelled, interrupted or failed says that nothing is
+  taken back and links the form of the same step with the values of the job.

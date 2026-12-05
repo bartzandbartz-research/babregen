@@ -197,17 +197,149 @@ def test_cancel_also_ends_a_child_that_the_job_started_in_its_own_session(
             os.kill(child, signal.SIGKILL)
 
 
-def test_a_process_that_ignores_the_terminate_signal_is_killed_after_the_grace(
+DEAF = (
+    "import signal, time; "
+    "[signal.signal(s, signal.SIG_IGN) for s in (signal.SIGINT, signal.SIGTERM)]; "
+    "print('ready', flush=True); time.sleep(60)"
+)
+
+
+def test_a_process_that_ignores_both_signals_is_killed_after_patience_and_grace(
     store, tmp_path
 ):
-    code = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('ready', flush=True); time.sleep(60)"
-    job = start(store, tmp_path, code)
+    store.runner.patience = 0.4
+    job = start(store, tmp_path, DEAF)
     while "ready" not in store.runner.tail(job.id):
         time.sleep(0.02)
     began = time.monotonic()
     store.runner.cancel(job.id)
     assert wait(store, job).exit_class == "cancelled" and gone(job.pid)
-    assert 0.3 < time.monotonic() - began < 5
+    assert 0.8 < time.monotonic() - began < 5
+
+
+def test_a_stop_sends_the_interrupt_signal_first_then_the_terminate_signal(
+    store, tmp_path
+):
+    """Ctrl-C in a terminal is the interrupt signal, and a command that records its own
+    interruption needs it: the cancel button sends it first. A command that does not end
+    on it gets the terminate signal `patience` seconds later."""
+    seen = tmp_path / "seen.txt"
+    code = (
+        "import signal, sys, time\n"
+        "def note(number, frame):\n"
+        "    open(sys.argv[1], 'a').write(signal.Signals(number).name + '\\n')\n"
+        "    if number == signal.SIGTERM: sys.exit(3)\n"
+        "signal.signal(signal.SIGINT, note); signal.signal(signal.SIGTERM, note)\n"
+        "print('ready', flush=True)\n"
+        "while True: time.sleep(0.05)\n"
+    )
+    store.runner.patience = 0.4
+    job = start(store, tmp_path, code, str(seen))
+    while "ready" not in store.runner.tail(job.id):
+        time.sleep(0.02)
+    store.runner.cancel(job.id)
+    assert wait(store, job).exit_class == "cancelled"
+    assert seen.read_text().split() == ["SIGINT", "SIGTERM"]
+
+
+def test_a_command_that_ends_on_the_interrupt_gets_no_other_signal(store, tmp_path):
+    seen = tmp_path / "seen.txt"
+    code = (
+        "import signal, sys, time\n"
+        "def note(number, frame):\n"
+        "    open(sys.argv[1], 'a').write(signal.Signals(number).name + '\\n')\n"
+        "signal.signal(signal.SIGTERM, note)\n"
+        "print('ready', flush=True)\n"
+        "try:\n"
+        "    time.sleep(60)\n"
+        "except KeyboardInterrupt:\n"
+        "    open(sys.argv[1], 'a').write('interrupted\\n')\n"
+    )
+    job = start(store, tmp_path, code, str(seen))
+    while "ready" not in store.runner.tail(job.id):
+        time.sleep(0.02)
+    began = time.monotonic()
+    store.runner.cancel(job.id)
+    assert wait(store, job).exit_class == "cancelled"
+    assert seen.read_text().split() == ["interrupted"]
+    assert time.monotonic() - began < 3  # no wait for the patience
+
+
+def test_a_stopped_job_takes_the_word_of_a_command_that_recorded_its_end(
+    store, tmp_path
+):
+    """``local`` writes ``status = "aborted"`` when it is interrupted. The collector
+    marks such a summary as recorded, and the stopped job shows it with its tables."""
+    table = {"title": "Run", "headers": ["status"], "rows": [["aborted"]]}
+    seen = lambda code: Outcome(
+        summary="aborted: interrupted",
+        message="The run is x.",
+        tables=(table,),
+        files=("x/run.toml",),
+        recorded=True,
+    )
+    job = start(store, tmp_path, "import time; time.sleep(60)", collect=seen)
+    store.runner.cancel(job.id)
+    done = wait(store, job)
+    assert (done.exit_class, done.summary, done.files) == (
+        "cancelled",
+        "cancelled by the person, recorded as aborted: interrupted",
+        ("x/run.toml",),
+    )
+    assert store.result(job.id)["tables"] == [table]
+    # a collector that only lists files adds nothing but the files
+    plain = lambda code: Outcome(summary="accepted", message="m", files=("y",))
+    job = start(store, tmp_path, "import time; time.sleep(60)", collect=plain)
+    store.runner.cancel(job.id)
+    done = wait(store, job)
+    assert (done.summary, done.files) == ("cancelled by the person", ("y",))
+    assert store.result(job.id)["message"] == ""
+
+
+def test_a_recorded_summary_is_kept_when_the_exit_code_fails_the_job(store, tmp_path):
+    """An aborted run ends with exit code 2 and the last line ``run directory: ...``.
+    The summary is the abort that ``run.toml`` records, not that line."""
+    code = "import sys; print('run directory: /somewhere'); sys.exit(2)"
+    aborted = lambda code: Outcome(summary="aborted: network", recorded=True)
+    done = wait(store, start(store, tmp_path, code, collect=aborted))
+    assert (done.exit_class, done.summary) == ("failed", "aborted: network")
+    plain = lambda code: Outcome(summary="accepted")
+    done = wait(store, start(store, tmp_path, code, collect=plain))
+    assert (done.exit_class, done.summary) == ("failed", "run directory: /somewhere")
+
+
+def test_a_crash_of_a_command_fails_the_job_with_the_last_line_of_the_error(
+    store, tmp_path
+):
+    """``python -m babregen`` ends a traceback with exit code 70: the job has failed, and
+    the summary is the exception, not the last line that the command printed."""
+    code = (
+        "import sys; print('a line of progress'); "
+        "print('Traceback ...\\nPermissionError: no', file=sys.stderr); sys.exit(70)"
+    )
+    said = lambda code: Outcome(summary="runs rescored: 1, at least one run differs")
+    done = wait(store, start(store, tmp_path, code, collect=said))
+    assert (done.exit_class, done.summary) == (
+        "failed",
+        "the command crashed: PermissionError: no",
+    )
+
+
+def test_a_command_that_is_no_command_of_babregen_fails_with_every_code_but_0(
+    store, tmp_path
+):
+    """Exit code 1 of an agent is a crash or ``sys.exit("a message")``, never a result."""
+    ended = lambda code: Outcome(summary="the agent ended")
+
+    def run(code: int):
+        job = store.runner.start(
+            "agent", "an agent", {}, program(f"import sys; sys.exit({code})"),
+            tmp_path, ended, results=False,
+        )  # fmt: skip
+        return wait(store, job)
+
+    assert (run(1).exit_class, run(1).summary) == ("failed", "exit code 1")
+    assert (run(0).exit_class, run(0).summary) == ("ok", "the agent ended")
 
 
 def test_a_job_killed_by_a_signal_is_interrupted(store, tmp_path):
@@ -290,7 +422,60 @@ def test_a_restart_with_a_dead_pid_only_marks_the_job(tmp_path):
     quick.wait()
     first = JobStore(state)
     job = record_as_running(first, program("pass"), quick.pid)
-    assert JobStore(state).get(job.id).exit_class == "interrupted"
+    done = JobStore(state).get(job.id)
+    # the command ended while no server ran: it was not interrupted by a stop
+    assert done.exit_class == "interrupted"
+    assert (
+        done.summary == "the end of this command was not seen: the server had stopped"
+    )
+
+
+def test_a_job_whose_command_ended_unseen_takes_the_result_that_the_files_tell(
+    tmp_path,
+):
+    """A run that went on after its server was killed is complete. The next start reads
+    its result from the files; a job whose files tell nothing says that its end was not
+    seen. A job whose command had to be stopped stays interrupted."""
+    state = tmp_path / "state"
+    quick = subprocess.Popen(program("pass"))
+    quick.wait()
+    first = JobStore(state)
+    told = record_as_running(first, program("pass"), quick.pid)
+    asked = []
+
+    def unseen(job):
+        asked.append(job.id)
+        return Outcome("ok", "accepted", "The run is x.", files=("x/run.toml",))
+
+    second = JobStore(state, unseen)
+    done = second.get(told.id)
+    assert asked == [told.id]
+    assert (done.exit_class, done.files) == ("ok", ("x/run.toml",))
+    assert done.summary == "accepted (the command ended while no server ran)"
+    assert "did not see its exit code" in second.result(told.id)["message"]
+    assert "The run is x." in second.result(told.id)["message"]
+    # a reader that fails, or knows nothing, leaves the plain statement
+    for reader in (lambda job: None, lambda job: 1 / 0):
+        left = record_as_running(second, program("pass"), quick.pid)
+        assert JobStore(state, reader).get(left.id).summary.startswith("the end of")
+    # a command that still ran was stopped by this start: interrupted, with its files
+    child = subprocess.Popen(
+        program("import time; time.sleep(60)"), start_new_session=True
+    )
+    try:
+        live = record_as_running(
+            second, program("import time; time.sleep(60)"), child.pid
+        )
+        done = JobStore(state, unseen).get(live.id)
+        child.wait(10)
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(child.pid, signal.SIGKILL)
+    assert (done.exit_class, done.summary, done.files) == (
+        "interrupted",
+        "interrupted: the server stopped",
+        ("x/run.toml",),
+    )
 
 
 def test_the_job_page_of_a_running_job_shows_time_log_progress_and_cancel(

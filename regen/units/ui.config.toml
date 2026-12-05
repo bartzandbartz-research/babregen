@@ -189,3 +189,8 @@ note = "the walk of a whole study on both paths"
 [[consumers]]
 ref = "tests/test_ui_session.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_ui_job_ends.py"
+kind = "test"
+note = "tests how a long job of the interface ends without a result"

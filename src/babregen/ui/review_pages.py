@@ -699,7 +699,7 @@ def post_agent(request: Request) -> Response:
     try:
         job = request.app.store.runner.start(
             "agent", f"Run the {role} agent", {"dir": info.path, "role": role},
-            argv, root, collect, timeout=agent.timeout_s,
+            argv, root, collect, timeout=agent.timeout_s, results=False,
         )  # fmt: skip
     except Busy as exc:
         return busy(request, exc)

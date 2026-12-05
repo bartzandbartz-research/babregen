@@ -33,6 +33,7 @@ from babregen._tools import ConfigurationError
 from babregen.spec import SpecError, toml_string
 
 __all__ = [
+    "CRASH_CODE",
     "EXIT_CLASSES",
     "HIDDEN_LOG_KINDS",
     "JOB_ID",
@@ -53,6 +54,10 @@ EXIT_CLASSES = ("running", "ok", "result", "failed", "interrupted", "cancelled")
 findings or survivors; only ``failed`` (a refusal, a crash, a time limit) and
 ``interrupted`` (the server stopped, or the process was killed by a signal) are failures of
 the job itself. ``cancelled`` is a stop that the person asked for."""
+
+CRASH_CODE = 70
+"""The exit code of ``python -m babregen`` after an exception that no command expected: a
+crash. It is no code of a command, so a job never reads a traceback as a result."""
 
 HIDDEN_LOG_KINDS = ("agent",)
 """The kinds of job whose log is not shown before the stage that allows it."""
@@ -126,6 +131,10 @@ class Outcome:
         tables (tuple[dict, ...]): Tables to show, each ``{"title", "headers", "rows"}``.
         files (tuple[str, ...]): The files written, as POSIX paths below the project root.
         next (tuple[dict, ...]): Links to the next steps, each ``{"text", "href"}``.
+        recorded (bool): Whether `summary` is what the command itself recorded about an
+            end that is no verdict, for example ``aborted: network`` from ``run.toml``.
+            Such a summary is kept when the exit code fails the job, and it is added to
+            the summary of a job that was stopped.
 
     """
 
@@ -137,6 +146,7 @@ class Outcome:
     next: tuple[dict[str, str], ...] = ()
     texts: tuple[dict[str, str], ...] = ()
     form: dict[str, Any] = field(default_factory=dict)
+    recorded: bool = False
 
     @classmethod
     def problems(cls, summary: str, lines: Sequence[str], **more: Any) -> Outcome:
@@ -240,14 +250,22 @@ def _read(path: Path) -> Job:
 class JobStore:
     """The jobs of one project, below its state directory.
 
-    Opening the store marks every job without an end as interrupted.
+    Opening the store ends every job without an end. A command that still runs is
+    stopped and its job is interrupted. A command that is gone ended while no server
+    watched it: its job takes the result that `unseen` reads from the files of the
+    command, or says that its end was not seen.
 
     Args:
         state_dir: The state directory of the project; the jobs live in ``jobs/`` there.
+        unseen: Reads what the command of a job left, for a job whose end no server saw:
+            an `Outcome` with the exit class of the result, or ``None`` if the files do
+            not tell how the command ended.
 
     """
 
-    def __init__(self, state_dir: Path) -> None:
+    def __init__(
+        self, state_dir: Path, unseen: Callable[[Job], Outcome | None] | None = None
+    ) -> None:
         self.directory = state_dir / "jobs"
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._lock = threading.Lock()
@@ -255,11 +273,30 @@ class JobStore:
         self.runner = Runner(self)
         for job in self.all():
             if job.running:
-                self.runner.recover(job)
-                self._close(
-                    job,
-                    Outcome("interrupted", "interrupted: the server stopped"),
-                )
+                stopped = self.runner.recover(job)
+                self._close(job, self._left(job, stopped, unseen))
+
+    @staticmethod
+    def _left(
+        job: Job, stopped: bool, unseen: Callable[[Job], Outcome | None] | None
+    ) -> Outcome:
+        """How a job ended that was recorded as running when the store opened. A job
+        without a command ran in the server and stopped with it."""
+        if not job.pid:
+            return Outcome("interrupted", STOPPED)
+        try:
+            seen = unseen(job) if unseen else None
+        except Exception:  # noqa: BLE001 - files that cannot be read tell nothing
+            seen = None
+        if stopped:
+            return _stopped(Outcome("interrupted", STOPPED), seen)
+        if seen is None:
+            return Outcome("interrupted", UNSEEN, message=UNSEEN_MESSAGE)
+        return replace(
+            seen,
+            summary=f"{seen.summary} (the command ended while no server ran)",
+            message=f"{UNSEEN_MESSAGE} {seen.message}".strip(),
+        )
 
     def _dir(self, job_id: str) -> Path | None:
         return self.directory / job_id if JOB_ID.fullmatch(job_id) else None
@@ -408,6 +445,35 @@ class JobStore:
             self._lock.release()
 
 
+STOPPED = "interrupted: the server stopped"
+"""The summary of a job whose command the server stopped when it stopped itself."""
+
+UNSEEN = "the end of this command was not seen: the server had stopped"
+"""The summary of a job whose command ended while no server ran and left no result that
+tells how."""
+
+UNSEEN_MESSAGE = (
+    "The server stopped while this command ran. The command went on and ended by "
+    "itself, so the interface did not see its exit code."
+)
+
+
+def _stopped(base: Outcome, seen: Outcome | None) -> Outcome:
+    """The outcome of a job that was stopped (`base` says by whom), with what its command
+    left: the files, and the tables and the word of the command if it recorded its own
+    end, as ``local`` does after an interrupt."""
+    if seen is None:
+        return base
+    if not seen.recorded:
+        return replace(base, files=seen.files)
+    return replace(
+        seen,
+        exit_class=base.exit_class,
+        summary=f"{base.summary}, recorded as {seen.summary}",
+        recorded=False,
+    )
+
+
 @dataclass
 class _Running:
     """A long job that this server started."""
@@ -415,6 +481,7 @@ class _Running:
     job: Job
     process: subprocess.Popen
     collect: Callable[[int], Outcome]
+    results: bool = True
     cancelled: bool = False
     stopped: bool = False
     timed_out: float = 0.0
@@ -422,8 +489,9 @@ class _Running:
 
 
 _CLASS = {0: "ok", 1: "result"}
-"""The exit class of a command by its exit code: 1 is a result of the tool (survivors, a
-rejected candidate), anything but 0 and 1 fails the job; a signal interrupts it."""
+"""The exit class of a command of babregen by its exit code: 1 is a result of the tool
+(survivors, a rejected candidate), anything but 0 and 1 fails the job; a signal interrupts
+it. A command that is no command of babregen (an agent) fails with every code but 0."""
 
 
 def _same_process(pid: int, argv: tuple[str, ...]) -> bool:
@@ -501,10 +569,15 @@ class Runner:
 
     One long job runs per project. A thread waits for the process and ends the job: exit
     code 0 is ``ok``, 1 is a ``result``, any other code fails, a signal interrupts, and a
-    stop that the person asked for is ``cancelled``. `grace` seconds after the terminate
-    signal the group is killed.
+    stop that the person asked for is ``cancelled``.
+
+    A stop sends the interrupt signal first, which is what Ctrl-C sends in a terminal: a
+    command that records its own interruption (``local`` writes ``status = "aborted"``)
+    does so. `patience` seconds later the terminate signal follows, and `grace` seconds
+    after that the group is killed.
     """
 
+    patience = 5.0
     grace = 5.0
 
     def __init__(self, store: JobStore) -> None:
@@ -526,6 +599,7 @@ class Runner:
         collect: Callable[[int], Outcome],
         *,
         timeout: float | None = None,
+        results: bool = True,
     ) -> Job:
         """Start `argv` as a job and return its record; the process runs on its own.
 
@@ -540,6 +614,8 @@ class Runner:
                 files of the result. The exit class comes from the exit code.
             timeout: Seconds after which the process group is stopped and the job fails with
                 that reason; ``None`` for no limit.
+            results: Whether exit code 1 is a result of the tool, as for the commands of
+                babregen. Without it every exit code but 0 fails the job.
 
         Raises:
             Busy: If another long job runs (the error names it) or an in-process action
@@ -585,7 +661,7 @@ class Runner:
                     return self.store.finish(
                         job, Outcome("failed", f"cannot record the job: {exc}")
                     )
-                self._running = _Running(job, process, collect)
+                self._running = _Running(job, process, collect, results)
                 threading.Thread(
                     target=self._watch, args=(self._running,), daemon=True
                 ).start()
@@ -626,34 +702,43 @@ class Runner:
                 elif run.cancelled:
                     outcome = Outcome("cancelled", "cancelled by the person")
                 elif run.stopped:
-                    outcome = Outcome("interrupted", "interrupted: the server stopped")
+                    outcome = Outcome("interrupted", STOPPED)
                 else:
                     outcome = Outcome(
                         "interrupted", f"interrupted: killed by signal {-code}"
                     )
-                outcome = replace(outcome, files=self._written(run, code))
+                outcome = _stopped(outcome, self._left(run, code))
             else:
                 outcome = run.collect(code)
-                outcome = replace(outcome, exit_class=_CLASS.get(code, "failed"))
-                if code not in _CLASS:
-                    outcome = replace(outcome, summary=last or f"exit code {code}")
+                kind = (
+                    _CLASS.get(code, "failed") if run.results or not code else "failed"
+                )
+                if kind == "failed" and not outcome.recorded:
+                    # the word of the collector is about files; the command did not end well
+                    reason = last or f"exit code {code}"
+                    if code == CRASH_CODE:
+                        said = self.tail(run.job.id, 1, names=("stderr.log",)).strip()
+                        reason = f"the command crashed: {said}".rstrip(": ")
+                    outcome = replace(outcome, summary=reason)
                 elif not outcome.summary:
                     outcome = replace(outcome, summary=last)
+                outcome = replace(outcome, exit_class=kind, recorded=False)
         except Exception as exc:  # noqa: BLE001 - an unreadable result fails the job
             outcome = Outcome("failed", f"cannot read the result: {exc}")
         with self._guard:
             self.store._close(run.job, outcome)
 
     @staticmethod
-    def _written(run: _Running, code: int) -> tuple[str, ...]:
-        """The files that a stopped job had written so far, as far as its collector sees them."""
+    def _left(run: _Running, code: int) -> Outcome | None:
+        """What a stopped job had written so far, as far as its collector sees it."""
         try:
-            return run.collect(code).files
+            return run.collect(code)
         except Exception:  # noqa: BLE001 - a half-written result has nothing to list
-            return ()
+            return None
 
     def cancel(self, job_id: str) -> bool:
-        """Stop the long job `job_id`: terminate its group, kill it after `grace` seconds.
+        """Stop the long job `job_id`: interrupt its group, terminate it after `patience`
+        seconds, kill it after `grace` more.
 
         Returns:
             bool: Whether `job_id` is the long job that runs now.
@@ -667,20 +752,21 @@ class Runner:
 
     def _terminate(self, run: _Running) -> None:
         groups = _groups(run.job.pid)
-        for group in groups:
-            _kill_group(group, signal.SIGTERM)
+        threading.Thread(target=self._stop_groups, args=(groups,), daemon=True).start()
 
-        def later() -> None:
-            run.done.wait(self.grace)
-            deadline = time.monotonic() + self.grace
+    def _stop_groups(self, groups: list[int]) -> None:
+        """Interrupt `groups`, terminate what is left after `patience` seconds and kill what
+        is left after `grace` more. Each wait ends as soon as no group has a member."""
+        for sig, wait in ((signal.SIGINT, self.patience), (signal.SIGTERM, self.grace)):
+            for group in groups:
+                _kill_group(group, sig)
+            deadline = time.monotonic() + wait
             while time.monotonic() < deadline and any(
                 _kill_group(group, 0) for group in groups
             ):
                 time.sleep(0.05)
-            for group in groups:
-                _kill_group(group, signal.SIGKILL)
-
-        threading.Thread(target=later, daemon=True).start()
+        for group in groups:
+            _kill_group(group, signal.SIGKILL)
 
     def stop(self) -> None:
         """Stop the long job when the server stops, and wait until it is recorded."""
@@ -689,10 +775,11 @@ class Runner:
             return
         run.stopped = True
         self._terminate(run)
-        run.done.wait(self.grace + 5)
+        run.done.wait(self.patience + self.grace + 5)
 
-    def recover(self, job: Job) -> None:
-        """For a job that was recorded as running when this server started: stop what it left.
+    def recover(self, job: Job) -> bool:
+        """For a job that was recorded as running when this server started: stop what it left,
+        with the signals of a stop. Whether there was something to stop.
 
         If its pid still is that job (the same command line), its group and its descendants
         are stopped. If the leader is gone but its group still has members, they are stopped
@@ -701,22 +788,22 @@ class Runner:
         left alone.
         """
         if job.pid <= 1:
-            return
+            return False
         same = bool(job.argv) and _same_process(job.pid, job.argv)
         leaderless = not _alive(job.pid) and _kill_group(job.pid, 0)
         if not (same or leaderless):
-            return
-        groups = _groups(job.pid) if same else [job.pid]
-        for group in groups:
-            _kill_group(group, signal.SIGTERM)
-        deadline = time.monotonic() + self.grace
-        while time.monotonic() < deadline and any(_kill_group(g, 0) for g in groups):
-            time.sleep(0.05)
-        for group in groups:
-            _kill_group(group, signal.SIGKILL)
+            return False
+        self._stop_groups(_groups(job.pid) if same else [job.pid])
+        return True
 
     def tail(
-        self, job_id: str, lines: int = 25, size: int = 8192, *, reveal: bool = False
+        self,
+        job_id: str,
+        lines: int = 25,
+        size: int = 8192,
+        *,
+        reveal: bool = False,
+        names: tuple[str, ...] = ("stderr.log", "stdout.log"),
     ) -> str:
         """The last `lines` lines, at most `size` bytes of each log, of a job: the standard
         error first (``mutate`` reports its progress there), then the standard output.
@@ -732,7 +819,7 @@ class Runner:
         known = self.store.get(job_id)
         if known is not None and known.kind in HIDDEN_LOG_KINDS and not reveal:
             return text
-        for name in ("stderr.log", "stdout.log"):
+        for name in names:
             try:
                 with (directory / name).open("rb") as handle:
                     handle.seek(0, os.SEEK_END)

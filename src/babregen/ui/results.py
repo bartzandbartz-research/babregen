@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
-from babregen.ui.jobs import Outcome
+from babregen.ui.jobs import Job, Outcome
 from babregen.ui.project import read_toml
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "collect_score",
     "free_path",
     "run_dirs",
+    "unseen",
 ]
 
 MAX_FILES = 200
@@ -215,20 +217,63 @@ def _run_outcome(root: Path, directories: list[str]) -> Outcome:
         return Outcome(message="The command wrote no run directory.")
     first = root / directories[0] / "run.toml"
     data = read_toml(first) if first.is_file() else {}
-    if data.get("status") == "aborted":
+    aborted = data.get("status") == "aborted"
+    message = "The run is " + ", ".join(directories) + "."
+    if aborted:
         summary = f"aborted: {data.get('abort_class', '')}"
+        message += " " + ABORTED
     elif "accepted" in data:
         summary = "accepted" if data["accepted"] else "rejected"
-    else:
+    elif data:
         summary = str(data.get("status", "finished"))
-    message = "The run is " + ", ".join(directories) + "."
+    else:
+        # no word of the collector: the job says how the command ended
+        summary = ""
+        message = f"The directory {directories[0]} has no run.toml. {NO_RECORD}"
     files, message = _listed(root, directories, message)
     return Outcome(
         summary=summary,
         message=message,
-        tables=_run_tables(data),
+        tables=_run_tables(data) if data else (),
         files=files,
+        recorded=aborted,
     )
+
+
+ABORTED = (
+    "It is recorded as aborted: the session failed, which is no verdict on the model. "
+    "The abort class says why. A new run of the same unit and seed is the next try."
+)
+"""What the result page says below an aborted run."""
+
+NO_RECORD = (
+    "The command ended before it recorded a run, so neither the overview nor babregen "
+    "report counts this directory."
+)
+"""What the result page says of a run directory without ``run.toml``."""
+
+
+def unseen(root: Path, job: Job) -> Outcome | None:
+    """The result of a job whose command ended while no server ran, read from the files
+    that the command was told to write. The exit code is not known, so only a result that
+    names its own verdict is taken: the record of a run (``score``, ``local``) and a
+    mutation report. ``None`` for every other job and for a result that is not there."""
+    out = job.inputs.get("out")
+    if not isinstance(out, str) or not out:
+        return None
+    if job.kind in ("score", "local"):
+        if not (root / out / "run.toml").is_file():
+            return None
+        outcome = _run_outcome(root, [out])
+        kind = {"accepted": "ok", "rejected": "result"}.get(outcome.summary, "failed")
+        return replace(outcome, exit_class=kind)
+    if job.kind == "mutate":
+        if not (root / out).is_file():
+            return None
+        outcome = collect_mutate(root, out)(0)
+        survivors = any(t.get("title") == "Survivors" for t in outcome.tables)
+        return replace(outcome, exit_class="result" if survivors else "ok")
+    return None
 
 
 def _listed(
