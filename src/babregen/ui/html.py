@@ -53,6 +53,10 @@ dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margi
 dl.facts dt{font-weight:600}dl.facts dd{margin:0}
 .log{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}
 .note{color:#555;font-size:.9rem}
+.lead{border:1px solid #1f3a5f;border-left-width:.4rem;border-radius:.3rem;padding:.2rem 1rem .6rem;margin:1rem 0;background:#fff}
+.lead.stop{border-color:#a01818}.lead.done{border-color:#1d6b2f}
+.lead h2{margin-top:.6rem}
+a.go{display:inline-block;padding:.35rem .9rem;border:1px solid #1f3a5f;border-radius:.3rem;background:#1f3a5f;color:#fff;text-decoration:none}
 label.text .note,fieldset .note{display:block;font-weight:400}
 label.text select,label.text input[type=number]{display:block;margin-top:.2rem;font:inherit;max-width:100%}
 label.text input[type=number]{width:9rem}
@@ -254,7 +258,7 @@ def page(
         f'<body data-refresh="{int(refresh)}">'
         f'<div class="bar"><strong>babregen &middot; {esc(project)}</strong>'
         + (
-            '<nav class="nav"><a href="/">Start</a><a href="/overview">Overview</a>'
+            '<nav class="nav"><a href="/">Start</a><a href="/study">Study</a><a href="/overview">Overview</a>'
             '<a href="/jobs">Jobs</a><a href="/settings">Settings</a></nav>'
             if nav
             else ""

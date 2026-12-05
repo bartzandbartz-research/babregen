@@ -259,6 +259,48 @@ Eight rules hold in a study:
 base commits as a deviation. The machine part is therefore committed once, after the
 reproduction, and the gate and the coding, which commit by themselves, come after it.
 
+### The page "Study": one next action {#sec-ui-guide}
+
+The page "Study" of the bar (`/study`) leads through a study. Its first block names the
+one action that the study needs now, and nothing else is offered beside it:
+
+- a heading that starts with "Next:", "Running:", "Stop:" or "Done:" and names the
+  action, for example "Next: score the control fibonacci-negative (2 of 7)";
+- one line on who acts and where: you in the browser, you in a terminal, an operator in
+  a terminal, or nobody because a step runs;
+- one or two sentences on what is expected and what a result means;
+- one button that opens the form of the step with the values of the action, or one
+  command line for a terminal.
+
+Below the block, a table shows the stages with what the study holds against the plan,
+and a second table lists every result. The result page of a step links back with "Back
+to the study" and the action that is next now, so a study is one loop in one tab.
+
+| state of the study | the action |
+|:--|:--|
+| a value of the settings is missing, before the canary | open the settings |
+| the candidate of the next control is not there | write it, in a terminal |
+| a control of the plan is not scored | score it; the form opens with unit, candidate and HEAD |
+| a control gave another verdict than the plan expects | stop, no button |
+| a unit of the plan has no mutation report | mutate it, with the time limit of the plan |
+| no completed canary | run the canary |
+| a step runs | wait; the page of the step is linked |
+| a run of the plan is missing | start it, with unit, seed and attempts |
+| the last try of a run was aborted | the same unit and seed again |
+| every planned run is completed | score the final candidates again |
+| the reproduction is complete | commit the machine part, with the check of the records beside it |
+| mutants survived and the gate is not sealed | the command of the operator, no button |
+| a gate or a coding is open | the page of its directory |
+| runs were rejected and no coding exists | start the coding of these runs |
+| a record cannot be read | stop, with the name of the file |
+| every stage is done | `babregen report`, in a terminal |
+
+: The states of a study and the action of the page "Study". {#tbl-ui-guide}
+
+The action is decided by `babregen.ui.guide.next_action` from the same facts as the
+stages of the overview. Without the table `[plan]` the page still names the stage, and
+says that it cannot name the control, the unit or the seed.
+
 ### The plan of a study as data {#sec-ui-plan}
 
 The protocol record states the plan of a study in words. The table `[plan]` of

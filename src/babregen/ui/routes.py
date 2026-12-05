@@ -25,7 +25,16 @@ from urllib.parse import quote, urlencode
 
 from babregen._tools import ConfigurationError
 from babregen.spec import SpecError
-from babregen.ui import commit, config, html, review_pages, sections, status, steps
+from babregen.ui import (
+    commit,
+    config,
+    guide,
+    html,
+    review_pages,
+    sections,
+    status,
+    steps,
+)
 from babregen.ui.jobs import HIDDEN_LOG_KINDS, JOB_ID, Busy, Job, Outcome
 from babregen.ui.project import below_project, load, packages, plain
 from babregen.ui.web import (
@@ -45,7 +54,7 @@ from babregen.ui.web import (
     unreadable,
 )
 
-__all__ = ["NOT_ENDED", "ROUTES", "resolve", "unit_rows"]
+__all__ = ["NOT_ENDED", "NO_STUDY", "ROUTES", "resolve", "unit_rows"]
 
 
 # --- start page and pilots -------------------------------------------------------
@@ -65,7 +74,7 @@ def start_page(request: Request) -> Response:
     for package in found:
         box = html.Html(
             f'<input type="checkbox" name="pilot" value="{html.esc(package.name)}"'
-            f'{" checked" if package.name in chosen else ""}>'
+            f"{' checked' if package.name in chosen else ''}>"
         )
         modules = ", ".join(m.rsplit(".", 1)[-1] for m in package.modules) or "none"
         rows.append(
@@ -308,6 +317,122 @@ def _review_rows(reviews: tuple[status.ReviewDir, ...]) -> html.Html:
     return html.table(["directory", "kind", "stage", "next", "facts"], rows)
 
 
+def _action_html(action: guide.Action) -> str:
+    """The block of the one next action: its heading, who acts, the words, and one control."""
+    look = {"Stop": " stop", "Done": " done"}.get(action.lead, "")
+    parts = [
+        (
+            f'<div class="lead{look}"><h2>{html.esc(action.lead)}: '
+            f"{html.esc(action.title)}</h2>"
+        ),
+        f'<p class="note">{html.esc(guide.WHO[action.who])}</p>',
+    ]
+    if action.text:
+        parts.append(f"<p>{html.esc(action.text)}</p>")
+    if action.command:
+        parts.append(f'<pre class="log">{html.esc(action.command)}</pre>')
+    if action.href:
+        go = html.link(action.href, action.label)
+        parts.append(f"<p>{str(go).replace('<a ', '<a class="go" ', 1)}</p>")
+    for text, href in action.also:
+        parts.append(f"<p>{html.link(href, text)}</p>")
+    return "".join(parts) + "</div>"
+
+
+def _guide(app: App, spec, ui: config.UiConfig) -> tuple[guide.Action, tuple, int]:
+    """The next action of the study with the stages that it was decided from."""
+    root, study = app.project.root, ui.study_dir
+    found = status.find_results(root, study)
+    reviews = status.review_dirs(spec, found)
+    try:
+        changed = len(status.study_changes(root, study, app.project.prefix))
+    except ConfigurationError:
+        changed = 0
+    try:
+        machine = config.load_machine(app.project.state_dir)
+    except ConfigurationError:
+        machine = config.MachineConfig()
+    action = guide.next_action(
+        root, spec, ui, machine, found, reviews, changed, app.store.current()
+    )
+    stages = status.study_stages(found, study, reviews, changed, ui.plan, root)
+    return action, stages, len(status.study_rows(found, study))
+
+
+NO_STUDY = (
+    "No study directory is named. Name one on the start page: the steps then write where "
+    "babregen report reads, and this page says what to do next."
+)
+"""What the page "Study" says in a project that names no study directory."""
+
+
+def study_page(request: Request) -> Response:
+    """``GET /study``: the one next action of the study, then its stages and results."""
+    app = request.app
+    loaded = load(app.project.root)
+    if loaded.spec is None:
+        return render(request, "Study", unreadable(request, loaded))
+    ui = config.load_ui(app.project.root)
+    if not ui.study:
+        body = (
+            f"<p>{html.esc(NO_STUDY)}</p><p>{html.link('/', 'Open the start page')}</p>"
+        )
+        return render(request, "Study", body)
+    action, stages, results = _guide(app, loaded.spec, ui)
+    here = next((s.name for s in stages if s.next), "")
+    lines = [
+        [
+            html.Html(
+                html.esc(s.name)
+                + (" " + html.badge("here", "running") if s.name == here else "")
+            ),
+            s.holds,
+        ]
+        for s in stages
+    ]
+    plan = (
+        "" if ui.plan is not None else f'<p class="note">{html.esc(guide.NO_PLAN)}</p>'
+    )
+    found = status.find_results(app.project.root, ui.study_dir)
+    rows = status.study_rows(found, ui.study_dir)
+    held = (
+        f"<h2>The results of the study ({results})</h2>"
+        + html.table(["part", "name", "unit", "result"], rows)
+        if rows
+        else ""
+    )
+    body = (
+        f'<p class="note">Study {html.esc(ui.study_dir)}, protocol record '
+        f"{html.esc(ui.protocol)}.</p>"
+        + _action_html(action)
+        + plan
+        + "<h2>The stages of the study</h2>"
+        + html.table(["stage", "the study holds"], lines)
+        + held
+        + f"<p>{html.link('/overview', 'The overview')} has every unit and the single "
+        "steps for work outside the study.</p>"
+    )
+    return render(request, "Study", body, refresh=5 if action.state == "running" else 0)
+
+
+def _back_to_study(app: App, job: Job) -> dict | None:
+    """The link of a result page back to the study, with the action that is next now."""
+    if job.kind not in (*STUDY_STEPS, "check", "commit"):
+        return None
+    loaded = load(app.project.root)
+    try:
+        ui = config.load_ui(app.project.root)
+    except ConfigurationError:
+        return None
+    if loaded.spec is None or not ui.study:
+        return None
+    action, _stages, _n = _guide(app, loaded.spec, ui)
+    return {
+        "text": f"Back to the study. {action.lead}: {action.title}",
+        "href": "/study",
+    }
+
+
 STUDY_STEPS = ("score", "mutate", "local", "rescore", "gate-start", "coding-start")
 """The steps that write into the study directory, in the order of a study."""
 
@@ -418,6 +543,12 @@ def overview_page(request: Request) -> Response:
             + html.table(heads, rows)
         )
     if chosen.study:
+        sections.insert(
+            0,
+            f"<p>{html.link('/study', 'The page Study')} leads through the study "
+            f"{html.esc(chosen.study_dir)} one action at a time. The tables of the units "
+            "below show all results below regen/runs/.</p>",
+        )
         sections.append(_study_section(app, chosen.study_dir, found, reviews))
     else:
         sections.append(
@@ -738,6 +869,10 @@ def job_page(request: Request) -> Response:
         + "".join(f"<dt>{html.esc(k)}</dt><dd>{html.cell(v)}</dd>" for k, v in facts)
         + "</dl>"
     ]
+    back = None if job.running else _back_to_study(app, job)
+    if back:
+        go = str(html.link(back["href"], back["text"]))
+        parts.append(f"<p>{go.replace('<a ', '<a class=\"go\" ', 1)}</p>")
     shown = [
         (k, ", ".join(v) if isinstance(v, list) else str(v))
         for k, v in job.inputs.items()
@@ -791,6 +926,8 @@ def job_page(request: Request) -> Response:
         if again:
             parts.append(f"<p>{html.esc(NOT_ENDED)}</p>")
             after.insert(0, again)
+        if back:
+            after.insert(0, back)
         if not any(i.get("href") == "/overview" for i in after):
             after.append({"text": "Back to the overview", "href": "/overview"})
         links = "".join(
@@ -1159,6 +1296,7 @@ ROUTES: tuple[Route, ...] = (
     _route("GET", r"/settings", settings_page),
     _route("POST", r"/settings", post_settings),
     _route("POST", r"/project", post_project),
+    _route("GET", r"/study", study_page),
     _route("GET", r"/study/commit", study_commit_page),
     _route("POST", r"/study/commit", post_study_commit),
     _route("GET", r"/step/([a-z-]+)", step_page),

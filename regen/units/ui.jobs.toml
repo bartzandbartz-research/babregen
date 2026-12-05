@@ -281,3 +281,13 @@ note = "test or helper of the interface, from the deep check of 2026-12-05"
 ref = "tests/test_regen_eval_ui_study_pages.py"
 kind = "test"
 note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "src/babregen/ui/guide.py"
+kind = "code"
+note = "the job that runs is the action"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_guide.py"
+kind = "test"
+note = "a running job"

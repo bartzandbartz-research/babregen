@@ -247,3 +247,23 @@ note = "test or helper of the interface, from the deep check of 2026-12-05"
 ref = "tests/ui_study_help.py"
 kind = "test"
 note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "src/babregen/ui/guide.py"
+kind = "code"
+note = "the plan of the study and the settings of this machine"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_guide.py"
+kind = "test"
+note = "builds a plan and the settings"
+
+[[consumers]]
+ref = "tests/test_ui_study_page.py"
+kind = "test"
+note = "writes a plan into regen/ui.toml"
+
+[[consumers]]
+ref = "tests/test_ui_whole_study.py"
+kind = "test"
+note = "writes the plan of the walked study"

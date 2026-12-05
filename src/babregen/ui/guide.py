@@ -1,0 +1,471 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The one next action of a study.
+
+A study has many states and one right thing to do in each. `next_action` decides it from
+what the study directory holds, the plan of ``regen/ui.toml``, the settings of this machine
+and the job that runs, and returns an `Action`: what to do, who does it, where, the words
+for the page, and a link or a command line. The page "Study" shows exactly this, so that a
+person who is new to a study is led by the interface and not by a tutorial beside it.
+
+The function decides nothing that `babregen.ui.status` does not decide: the stage that is
+next comes from `status.study_stages`, and the facts from `status.study_facts`. It adds the
+detail that a table row cannot carry, such as which control, which unit and which seed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlencode
+
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen.spec import RegenSpec
+from babregen.ui import status
+from babregen.ui.config import MachineConfig, StudyPlan, UiConfig
+from babregen.ui.jobs import Job
+from babregen.ui.project import unit_stem
+
+__all__ = ["LEADS", "NO_PLAN", "WHO", "Action", "next_action"]
+
+WHO = {
+    "browser": "You act, in the browser.",
+    "terminal": "You act, in a terminal, in the project root.",
+    "operator": "An operator acts, in a terminal, in the project root.",
+    "wait": "Nobody acts: the step runs.",
+    "nobody": "Nobody acts.",
+}
+"""Who takes the next action and where, as the page says it."""
+
+LEADS = ("Next", "Running", "Stop", "Done")
+"""How the heading of an action starts. "Next" is used for the one next action only."""
+
+REPETITION = (
+    (
+        "a repetition that the protocol names is started before this step: open the form "
+        "of a run"
+    ),
+    "/step/local",
+)
+"""The second link of the reproduction, as text and address, until the first copy exists."""
+
+NO_PLAN = (
+    "regen/ui.toml has no table [plan], so the interface does not know how many results "
+    "the protocol asks for and cannot say which one is next. Take what the protocol "
+    "record names."
+)
+"""What an action says where only the plan could name the unit, the seed or the control."""
+
+
+@dataclass(frozen=True)
+class Action:
+    """The next action of a study.
+
+    Attributes:
+        state (str): The state of the study, a fixed word such as ``controls``.
+        title (str): What to do, to follow the lead: "score the control x (2 of 7)".
+        who (str): A key of `WHO`.
+        text (str): One or two sentences for the page: why, what is expected, what a
+            result means.
+        label (str): The text of the link that takes the action; ``""`` if it has none.
+        href (str): The address of that link.
+        command (str): The command line for a terminal; ``""`` if the action has none.
+        lead (str): One of `LEADS`.
+        also (tuple[tuple[str, str], ...]): More links, as text and address, for a state
+            that has two ways on.
+    """
+
+    state: str
+    title: str
+    who: str
+    text: str = ""
+    label: str = ""
+    href: str = ""
+    command: str = ""
+    lead: str = "Next"
+    also: tuple[tuple[str, str], ...] = ()
+
+
+def _step(name: str, **values: object) -> str:
+    """The address of the form of a step with these values filled in."""
+    given = {
+        key: str(value) for key, value in values.items() if value not in (None, "")
+    }
+    return f"/step/{name}" + (f"?{urlencode(given)}" if given else "")
+
+
+def _names(spec: RegenSpec, module: str) -> tuple[str, str]:
+    """The two names under which a record can name a unit: the module and its stem."""
+    try:
+        return module, unit_stem(spec, module)
+    except (KeyError, ValueError):
+        return module, module
+
+
+def _settings(machine: MachineConfig, ui: UiConfig, spec: RegenSpec) -> Action | None:
+    local = machine.local
+    missing = [
+        label
+        for label, value in (
+            ("Model", local.model),
+            ("Model SHA-256", local.model_sha256),
+            ("Context length", local.context_length),
+        )
+        if value is None
+    ]
+    if missing:
+        return Action(
+            "settings",
+            "enter the settings of this machine",
+            "browser",
+            f"Missing: {', '.join(missing)}. The step local needs them to reach the "
+            f"model server, and the protocol record {ui.protocol} names the values that "
+            "the study expects.",
+            "open the settings",
+            "/settings",
+        )
+    if ui.protocol not in spec.decisions:
+        return Action(
+            "protocol",
+            "choose the protocol record of the study",
+            "browser",
+            f"regen/ui.toml names the protocol record {ui.protocol}, and regen/decisions/ "
+            "holds no such record. Choose the record of the study on the start page.",
+            "open the start page",
+            "/",
+        )
+    return None
+
+
+def _candidate(root: Path, study: str, name: str) -> str:
+    """The candidate file of the control `name`: the file of the study directory, or the
+    one tracked Python file of the project with this name; ``""`` if neither is there.
+    """
+    own = f"{study}/controls/candidates/{name}.py"
+    if (root / own).is_file():
+        return own
+    done = _git.run(root, "ls-files", "-z", "--", f"{name}.py", f"*/{name}.py")
+    tracked = [n for n in done.stdout.split("\0") if n] if done.returncode == 0 else []
+    return tracked[0] if len(tracked) == 1 else ""
+
+
+def _control(
+    root: Path, study: str, plan: StudyPlan | None, facts: status.StudyFacts
+) -> Action:
+    if plan is None or not plan.controls:
+        return Action(
+            "controls",
+            "score a control",
+            "browser",
+            f"A control is a candidate whose verdict is known beforehand. {NO_PLAN}",
+            "score a control",
+            _step("score", base="HEAD"),
+        )
+    position, control = next(
+        (i, c) for i, c in enumerate(plan.controls, 1) if c.name not in facts.controls
+    )
+    count = f"{position} of {len(plan.controls)}"
+    candidate = _candidate(root, study, control.name)
+    if not candidate:
+        return Action(
+            "candidate",
+            f"write the candidate of the control {control.name} ({count})",
+            "terminal",
+            f"The plan names the control {control.name}, and its candidate "
+            f"{study}/controls/candidates/{control.name}.py is not there. Write the "
+            "file as the protocol says, in an editor or a terminal. It needs no commit. "
+            "Then load this page again.",
+        )
+    return Action(
+        "controls",
+        f"score the control {control.name} ({count})",
+        "browser",
+        f"Expected: {control.expected}. The form opens with the unit and the candidate "
+        "of this control and judges against HEAD, as a study does. A control against "
+        "its expectation stops the study.",
+        f"score {control.name}",
+        _step("score", unit=control.unit, candidate=candidate, base="HEAD"),
+    )
+
+
+def _mutation(
+    spec: RegenSpec, plan: StudyPlan | None, facts: status.StudyFacts
+) -> Action:
+    if plan is None or not plan.units:
+        return Action(
+            "mutation",
+            "run the mutation analysis of a unit",
+            "browser",
+            "The mutation analysis plants small faults in the module and counts those "
+            f"that the evaluations do not catch. {NO_PLAN}",
+            "mutate a unit",
+            _step("mutate"),
+        )
+    position, unit = next(
+        (i, u)
+        for i, u in enumerate(plan.units, 1)
+        if not set(_names(spec, u)) & set(facts.mutated)
+    )
+    limit = (
+        f" Each evaluation run has {plan.mutate_timeout} seconds, as the plan says."
+        if plan.mutate_timeout
+        else ""
+    )
+    return Action(
+        "mutation",
+        f"run the mutation analysis of {unit} ({position} of {len(plan.units)})",
+        "browser",
+        "It plants small faults in the module and counts those that the evaluations do "
+        f"not catch. A mutant that survives goes to the gate later.{limit}",
+        f"mutate {unit}",
+        _step("mutate", unit=unit),
+    )
+
+
+def _canary(plan: StudyPlan | None) -> Action:
+    unit = plan.units[0] if plan and plan.units else ""
+    return Action(
+        "canary",
+        "run the canary",
+        "browser",
+        "The canary shows that the model server answers as the settings say and that the "
+        "model has no tool and no file. It judges no module and takes seconds. No run "
+        "starts before a canary is completed.",
+        "run the canary",
+        _step("local", canary="on", unit=unit),
+    )
+
+
+def _run(spec: RegenSpec, plan: StudyPlan | None, facts: status.StudyFacts) -> Action:
+    rescore = (("rescore after the last run", _step("rescore")),)
+    if plan is None or not plan.runs:
+        return Action(
+            "runs",
+            "start a run",
+            "browser",
+            f"A run lets the model write the module of one unit with one seed. {NO_PLAN} "
+            "After the last run of the protocol, score the runs again.",
+            "start a run",
+            _step("local"),
+            also=rescore if facts.verdicts else (),
+        )
+    total = len(plan.runs)
+    for position, (unit, seed) in enumerate(plan.runs, 1):
+        keys = [(name, str(seed)) for name in _names(spec, unit)]
+        if any(key in facts.done for key in keys):
+            continue
+        tries = [t for key in keys for t in facts.tries.get(key, [])]
+        if tries:
+            _name, last = tries[-1]
+            why = str(last.get("abort_class", "") or "no class is recorded")
+            return Action(
+                "aborted",
+                f"start run {position} of {total} again: {unit}, seed {seed}, "
+                f"as try {len(tries) + 1}",
+                "browser",
+                f"The last try was aborted ({why}): the machine failed, not the model, "
+                "so the run counts as no result and the same unit and seed are taken "
+                "again.",
+                f"start {unit}, seed {seed} again",
+                _step("local", unit=unit, seed=seed),
+            )
+        return Action(
+            "runs",
+            f"start run {position} of {total}: {unit}, seed {seed}",
+            "browser",
+            "The form opens with this unit and seed and the attempts of the plan. One "
+            "run takes minutes. Wait for its result before the next one.",
+            f"start {unit}, seed {seed}",
+            _step("local", unit=unit, seed=seed),
+        )
+    return Action(  # every planned run is completed: the stage is left by the caller
+        "runs", "score the runs again", "browser", "", "rescore", _step("rescore")
+    )
+
+
+def _review(
+    kind: str, stage: status.Stage, reviews: tuple[status.ReviewDir, ...], study: str
+) -> Action:
+    """The gate or the coding: its start, or the page of its directory."""
+    if stage.command:
+        scripted = stage.command.startswith("bash ")
+        return Action(
+            "gate-start",
+            "start and seal the gate" if scripted else "start the gate",
+            "operator",
+            status.OPERATOR_NOTE if scripted else status.START_NOTE,
+            command=stage.command,
+        )
+    mine = next((r for r in reviews if r.path == f"{study}/{kind}"), None)
+    if mine is None:
+        return Action(
+            "coding-start",
+            "start the coding of the rejected runs",
+            "browser",
+            f"{stage.holds.removeprefix('not started: ').capitalize()} of the study "
+            "get a coding: you say for each why it was rejected, before you see what "
+            "an agent proposes. A control is no run and is not coded here.",
+            "start the coding",
+            _step("coding-start"),
+        )
+    step = mine.raw.next_step if mine.raw is not None else ""
+    if kind == "gate" and step in status.OPERATOR_STEPS:
+        command = status.GATE_COMMANDS.get(step, "").replace("{dir}", mine.path)
+        return Action(
+            "gate-operator",
+            f"the gate waits for the operator: {mine.next.split(': ', 1)[-1]}",
+            "operator",
+            "The interface has no button for the proposals and the seal of a gate, "
+            "because whoever draws and seals them does not rate. The page of the gate "
+            "shows the brief and the prompt for the agent. Do not open anything below "
+            "gate/sealed/.",
+            f"open the {kind}",
+            f"/review/{mine.id}/",
+            command,
+        )
+    return Action(
+        kind,
+        f"the {kind}: {mine.next}",
+        "browser",
+        f"The {kind} is at the stage {mine.stage}. The page of its directory has the "
+        "button of each step and says who acts.",
+        f"open the {kind}",
+        f"/review/{mine.id}/",
+    )
+
+
+def next_action(
+    root: Path,
+    spec: RegenSpec,
+    ui: UiConfig,
+    machine: MachineConfig,
+    found: status.Results,
+    reviews: tuple[status.ReviewDir, ...] = (),
+    changed: int = 0,
+    running: Job | None = None,
+) -> Action:
+    """The next action of the study that ``regen/ui.toml`` names.
+
+    Args:
+        root: The project root.
+        spec: The records of the project.
+        ui: The tracked settings of the interface; `ui.study_dir` names the study.
+        machine: The settings of this machine.
+        found: What lies below ``regen/runs/`` (`status.find_results` for the study).
+        reviews: The gate and coding directories with their status.
+        changed: How many files of the machine part are not committed.
+        running: The job that runs, if one does.
+
+    Returns:
+        Action: What to do now. There is always exactly one.
+    """
+    study, plan = ui.study_dir, ui.plan
+    if running is not None:
+        return Action(
+            "running",
+            running.title,
+            "wait",
+            "One long step runs at a time. Its page shows the log and reloads itself. "
+            "Cancel stops the step, and a run that is stopped is recorded as aborted.",
+            "open the page of the step",
+            f"/jobs/{running.id}",
+            lead="Running",
+        )
+    facts = status.study_facts(found, study, root, plan)
+    gaps = status.study_gaps(found, study, facts, plan)
+    unreadable = [gap for gap in gaps if "cannot be read" in gap]
+    if unreadable:
+        return Action(
+            "unreadable",
+            "a record of the study cannot be read",
+            "terminal",
+            f"{unreadable[0].capitalize()}. Correct or remove the file, say in the "
+            "protocol what happened, and load this page again.",
+            lead="Stop",
+        )
+    if facts.wrong:
+        return Action(
+            "control-wrong",
+            f"the control {facts.wrong[0]}",
+            "nobody",
+            "A control whose verdict is known gave another one, so the judge or the "
+            "evaluations do not do what the study assumes. No run starts before this "
+            "is understood. Find the cause, and say in the protocol what happened "
+            "before a result is removed.",
+            lead="Stop",
+        )
+    stages = {
+        s.name: s
+        for s in status.study_stages(found, study, reviews, changed, plan, root)
+    }
+    upcoming = next((s for s in stages.values() if s.next), None)
+    machine_part = ("controls", "mutation analysis", "canary", "runs", "reproduction")
+    if upcoming is not None and upcoming.name in machine_part:
+        waits = (
+            _settings(machine, ui, spec)
+            if upcoming.name in ("canary", "runs")
+            else None
+        )
+        if waits is not None:
+            return waits
+    if upcoming is None:
+        if gaps:
+            return Action(
+                "gaps",
+                "the study is not whole",
+                "nobody",
+                "No stage brings what is missing: "
+                + "; ".join(gaps)
+                + ". babregen report lists this as deviations. Say in the protocol "
+                "what happened, then write the report.",
+                command=f"babregen report {study}",
+                lead="Stop",
+            )
+        return Action(
+            "done",
+            "every stage of the study is done",
+            "terminal",
+            "Write the report. It reads the study directory and writes nothing into "
+            "it but the report.",
+            command=f"babregen report {study}",
+            lead="Done",
+        )
+    if upcoming.name == "controls":
+        return _control(root, study, plan, facts)
+    if upcoming.name == "mutation analysis":
+        return _mutation(spec, plan, facts)
+    if upcoming.name == "canary":
+        return _canary(plan)
+    if upcoming.name == "runs":
+        return _run(spec, plan, facts)
+    if upcoming.name == "reproduction":
+        left = len(facts.verdicts) - len(facts.kept)
+        return Action(
+            "reproduction",
+            (
+                f"score the {left} runs again that have no copy yet"
+                if facts.kept
+                else "score every final candidate again"
+            ),
+            "browser",
+            "The step judges the final candidate of every run a second time and keeps "
+            "the copies below rescore/. It calls no model. A copy that differs from its "
+            "run is a deviation. After this step the machine part takes no new result.",
+            "rescore the runs",
+            _step("rescore"),
+            also=() if facts.begun else (REPETITION,),
+        )
+    if upcoming.name == "commit of the machine part":
+        return Action(
+            "commit",
+            f"commit the machine part, {changed} file{'' if changed == 1 else 's'}",
+            "browser",
+            "This is the one commit of the controls, the mutation reports, the canary, "
+            "the runs and their copies. Run the check of the records first: it must "
+            "find no error. The page of the commit lists every file before the press.",
+            "commit the machine part",
+            "/study/commit",
+            also=(("check the records first", _step("check")),),
+        )
+    return _review(upcoming.name, upcoming, reviews, study)

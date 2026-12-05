@@ -552,9 +552,59 @@ open regen/architecture.toml
 * In `regen/ui.toml`, add one line below it, `study = "study"`. It names `regen/runs/study` as the study
 directory of the interface, whose steps then write where `babregen report` reads. The
 page in the browser needs the line. 
+* In `regen/ui.toml`, add the table `[plan]` at the end of the file. It repeats, as
+  data, what clauses of the protocol record say in words: the seven controls with the
+  verdict that each must give, the two units, the five seeds, the time limit of the
+  mutation analysis and the attempts of a run. The page "Study" of the interface counts
+  against it, names the control or the run that is next, and opens each form with these
+  values. Without the table the interface cannot count, and you would type every value
+  yourself.
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 open regen/ui.toml 
+```
+
+```toml
+[plan]
+units = ["mathregen.fibonacci", "mathregen.primes"]
+seeds = [1, 2, 3, 4, 5]
+mutate_timeout = 10
+attempts = 3
+
+[[plan.controls]]
+name = "fibonacci-positive"
+unit = "mathregen.fibonacci"
+expected = "accepted"
+
+[[plan.controls]]
+name = "fibonacci-negative"
+unit = "mathregen.fibonacci"
+expected = "rejected"
+
+[[plan.controls]]
+name = "primes-positive"
+unit = "mathregen.primes"
+expected = "accepted"
+
+[[plan.controls]]
+name = "primes-negative"
+unit = "mathregen.primes"
+expected = "rejected"
+
+[[plan.controls]]
+name = "fibonacci_doubling"
+unit = "mathregen.fibonacci"
+expected = "accepted"
+
+[[plan.controls]]
+name = "primes_sieve"
+unit = "mathregen.primes"
+expected = "accepted"
+
+[[plan.controls]]
+name = "fibonacci_binet"
+unit = "mathregen.fibonacci"
+expected = "rejected"
 ```
 
 
@@ -653,6 +703,8 @@ ls regen/runs/study
 ```
 
 The `grep` must print the lines `protocol = "my-study"` and `study = "study"`. The
+table `[plan]` is checked by `uv run babregen ui --check`, which names a key that it
+cannot read. The
 status must print nothing. The third command must show the commit of the freeze. `ls`
 must list the three helper scripts.
 
@@ -664,12 +716,12 @@ their reproduction, the gate, the coding and the results.
 |:--|:--|:--|
 | candidates of the controls, files of the setup | a listing | the same commands, in the terminal |
 | options of the generator | the shell array `GEN` | the page "Settings", and the defaults of `local` |
-| controls | `babregen score`, seven times, with `--base my-study-v1` | "score a control", seven times, with the base `HEAD` |
-| mutation analysis | `babregen mutate --timeout 10` | "mutate a unit", with 10 seconds |
+| controls | `babregen score`, seven times, with `--base my-study-v1` | the page "Study" names each control, with the base `HEAD` |
+| mutation analysis | `babregen mutate --timeout 10` | the page "Study" names each unit, with 10 seconds |
 | canary | `babregen local --canary`, then `grep` in `run.toml` | "run the canary", then the table of the result page |
-| runs | `babregen local --seed`, in a loop | "start a run", once for each run |
+| runs | `babregen local --seed`, in a loop | the page "Study" names each run |
 | an aborted run | the same command with the name `-try2` | the same form, which gives `-try2` |
-| reproduction | `babregen rescore` | "rescore after the last run" |
+| reproduction | `babregen rescore` | the page "Study" names it after the last run |
 | home directory, check of the records | a listing | the same listing, in the terminal |
 | commit of the machine part | `git add`, `git commit` | "commit the machine part" |
 | the log of a command | a file `.log` in the archive | the page of the job, outside the archive |

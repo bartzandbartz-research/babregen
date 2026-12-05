@@ -702,3 +702,13 @@ note = "test or helper of the interface, from the deep check of 2026-12-05"
 ref = "tests/ui_study_help.py"
 kind = "test"
 note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "src/babregen/ui/guide.py"
+kind = "code"
+note = "the records of the project, to name a unit by its module and its stem"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_guide.py"
+kind = "test"
+note = "loads the sample project"

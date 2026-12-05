@@ -1220,3 +1220,67 @@ def copy_frozen(frozen: Path, work: Path) -> Path:
 
 def read_toml(path: Path) -> dict:
     return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def form_values(page: str) -> dict[str, str]:
+    """The values that a form sends if its button is pressed as the page shows it."""
+    form = page.split("<form", 1)[1].split("</form>", 1)[0]
+    values: dict[str, str] = {}
+    for tag in re.findall(r"<input [^>]*>", form):
+        name = re.search(r'name="([^"]+)"', tag)
+        kind = re.search(r'type="([^"]+)"', tag)
+        value = re.search(r'value="([^"]*)"', tag)
+        if not name or (kind and kind.group(1) == "checkbox" and " checked" not in tag):
+            continue
+        values[name.group(1)] = (
+            _html.unescape(value.group(1))
+            if value
+            else ("on" if kind and kind.group(1) == "checkbox" else "")
+        )
+    for name, options in re.findall(
+        r'<select name="([^"]+)"[^>]*>(.*?)</select>', form, re.DOTALL
+    ):
+        chosen = re.search(r'<option value="([^"]*)" selected', options)
+        first = re.search(r'<option value="([^"]*)"', options)
+        picked = chosen or first
+        values[name] = _html.unescape(picked.group(1)) if picked else ""
+    values.pop("token", None)
+    values.pop("phase", None)
+    return values
+
+
+def lead_of(page: str) -> tuple[str, str]:
+    """The heading of the next action of the page "Study" and the address of its one
+    control (``""`` if it has none)."""
+    block = page.split('<div class="lead', 1)[1].split("</div>", 1)[0]
+    title = text_of(re.search(r"<h2>(.*?)</h2>", block, re.DOTALL).group(1)).strip()
+    go = re.search(r'<a class="go" href="([^"]+)"', block)
+    return title, _html.unescape(go.group(1)) if go else ""
+
+
+def follow_the_study(web: Browser, limit: int = 30) -> list[str]:
+    """A person who knows nothing but the page "Study": read the next action, follow its
+    one control, press the form as it opens, and come back by the link of the result page.
+    Ends at the first action without a control of a step. Returns the headings read."""
+    read: list[str] = []
+    for _ in range(limit):
+        title, href = lead_of(web.get("/study").body)
+        read.append(title)
+        if href.startswith("/step/"):
+            step = href.split("?")[0].removeprefix("/step/")
+            done, _line = start_long(web, step, form_values(web.get(href).body))
+            result = web.get(f"/jobs/{done.id}").body
+            assert done.exit_class in ("ok", "result"), (
+                title,
+                done.summary,
+                text_of(result)[-700:],
+            )
+            assert 'href="/study"' in result, f"{step}: no way back to the study"
+        elif href == "/study/commit":
+            page = web.get(href).body
+            digest = re.search(r'name="digest" value="([0-9a-f]{64})"', page).group(1)
+            done = wait_job(web, web.post(href, {"digest": digest}))
+            assert done.exit_class == "ok", done.summary
+        else:
+            return read
+    raise AssertionError(f"the study does not end: {read[-3:]}")

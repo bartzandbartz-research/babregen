@@ -1,0 +1,282 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Evaluations of `babregen.ui.guide`: the one next action of a study.
+
+One test per state of a study. Each builds the state from fixture files and says what the
+action is, who takes it, and where its link or its command leads.
+"""
+
+from __future__ import annotations
+
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from conftest import git
+from ui_longhelp import fixture_report
+from ui_study_help import PILOTS, STUDY, UNIT, run, run_toml
+
+from babregen import load_spec
+from babregen.ui import config, guide, status
+from babregen.ui.jobs import Job
+
+pytestmark = pytest.mark.regen
+
+PLAN = config.StudyPlan(
+    controls=(
+        config.Control("calc-positive", UNIT, "accepted"),
+        config.Control("calc-negative", UNIT, "rejected"),
+    ),
+    units=(UNIT,),
+    seeds=(1, 2),
+    mutate_timeout=10,
+    attempts=3,
+    tries=3,
+)
+SET = config.MachineConfig(
+    local=config.LocalOptions(model="m", model_sha256="0" * 64, context_length=4096)
+)
+
+
+def act(sub, plan=PLAN, machine=SET, running=None, changed=None) -> guide.Action:
+    ui = config.UiConfig(PILOTS, protocol="why-add", study="study", plan=plan)
+    spec = load_spec(sub)
+    found = status.find_results(sub, STUDY)
+    reviews = status.review_dirs(spec, found)
+    if changed is None:
+        changed = len(status.study_changes(sub, STUDY))
+    return guide.next_action(sub, spec, ui, machine, found, reviews, changed, running)
+
+
+def query(action: guide.Action) -> tuple[str, dict[str, str]]:
+    parts = urlsplit(action.href)
+    return parts.path, {k: v[0] for k, v in parse_qs(parts.query).items()}
+
+
+def candidates(sub) -> None:
+    place = sub / STUDY / "controls" / "candidates"
+    place.mkdir(parents=True)
+    for name in ("calc-positive", "calc-negative"):
+        (place / f"{name}.py").write_text("def add(a, b):\n    return a + b\n")
+
+
+def controls(sub, negative: bool = False) -> None:
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    candidates(sub)
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True, base=base)
+    run_toml(sub / STUDY / "controls" / "calc-negative", accepted=negative, base=base)
+
+
+def mutated(sub) -> None:
+    controls(sub)
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=2)
+
+
+def canary(sub) -> None:
+    mutated(sub)
+    (sub / STUDY / "canary").mkdir(parents=True)
+    (sub / STUDY / "canary" / "run.toml").write_text(
+        'unit = "calc"\nprotocol = "canary"\nstatus = "completed"\n'
+    )
+
+
+def runs(sub, second: bool = True) -> None:
+    canary(sub)
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run(sub, "core.calc-seed1-try1", 1, accepted=True, base=base)
+    run(sub, "core.calc-seed2-try1", 2, accepted=second, base=base)
+
+
+def rescored(sub, second: bool = True) -> None:
+    runs(sub, second)
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed2-try1", accepted=second)
+
+
+def committed(sub, second: bool = True) -> None:
+    rescored(sub, second)
+    config.write_ui(sub, config.UiConfig(PILOTS, study="study"))
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "chore(regen): the machine part")
+
+
+def test_there_is_exactly_one_action_and_its_words_are_known(sub):
+    action = act(sub)
+    assert action.lead in guide.LEADS
+    assert action.who in guide.WHO
+    assert action.title and action.text
+
+
+def test_no_candidate_of_a_control_is_written_in_a_terminal(sub):
+    action = act(sub)
+    assert action.state == "candidate" and action.who == "terminal"
+    assert action.title == "write the candidate of the control calc-positive (1 of 2)"
+    assert f"{STUDY}/controls/candidates/calc-positive.py" in action.text
+    assert not action.href
+
+
+def test_a_control_may_be_a_tracked_file_of_the_project(sub):
+    (sub / "candidates").mkdir()
+    (sub / "candidates" / "calc-positive.py").write_text(
+        "def add(a, b):\n    return 0\n"
+    )
+    git(sub, "add", "candidates")
+    action = act(sub)
+    assert action.state == "controls"
+    assert query(action)[1]["candidate"] == "candidates/calc-positive.py"
+
+
+def test_the_next_control_is_named_with_its_count_and_its_expectation(sub):
+    candidates(sub)
+    first = act(sub)
+    assert first.title == "score the control calc-positive (1 of 2)"
+    assert first.who == "browser" and "Expected: accepted" in first.text
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True, base=base)
+    second = act(sub)
+    assert second.title == "score the control calc-negative (2 of 2)"
+    assert "Expected: rejected" in second.text
+    assert query(second) == (
+        "/step/score",
+        {
+            "unit": UNIT,
+            "candidate": f"{STUDY}/controls/candidates/calc-negative.py",
+            "base": "HEAD",
+        },
+    )
+
+
+def test_a_control_against_its_expectation_stops_the_study(sub):
+    controls(sub, negative=True)
+    action = act(sub)
+    assert action.state == "control-wrong" and action.lead == "Stop"
+    assert action.who == "nobody" and not action.href and not action.command
+    assert "calc-negative is accepted, expected was rejected" in action.title
+    assert "No run starts" in action.text
+
+
+def test_the_mutation_analysis_names_the_unit_and_the_limit_of_the_plan(sub):
+    controls(sub)
+    action = act(sub)
+    assert action.title == f"run the mutation analysis of {UNIT} (1 of 1)"
+    assert "10 seconds" in action.text
+    assert query(action) == ("/step/mutate", {"unit": UNIT})
+
+
+def test_the_canary_comes_before_the_first_run(sub):
+    mutated(sub)
+    action = act(sub)
+    assert action.state == "canary" and action.title == "run the canary"
+    path, values = query(action)
+    assert path == "/step/local" and values["canary"] == "on"
+
+
+def test_missing_settings_come_before_the_canary_and_not_before_the_controls(sub):
+    assert act(sub, machine=config.MachineConfig()).state == "candidate"
+    mutated(sub)
+    action = act(sub, machine=config.MachineConfig())
+    assert action.state == "settings" and action.href == "/settings"
+    assert "Model, Model SHA-256, Context length" in action.text
+
+
+def test_the_next_run_is_named_with_its_unit_and_its_seed(sub):
+    canary(sub)
+    first = act(sub)
+    assert first.title == f"start run 1 of 2: {UNIT}, seed 1"
+    assert query(first) == ("/step/local", {"unit": UNIT, "seed": "1"})
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run(sub, "core.calc-seed1-try1", 1, accepted=True, base=base)
+    second = act(sub)
+    assert second.title == f"start run 2 of 2: {UNIT}, seed 2"
+    assert query(second)[1]["seed"] == "2"
+
+
+def test_an_aborted_run_is_taken_again_with_the_same_unit_and_seed(sub):
+    canary(sub)
+    run(sub, "core.calc-seed1-try1", 1, status="aborted", abort_class="network")
+    action = act(sub)
+    assert action.state == "aborted"
+    assert action.title == f"start run 1 of 2 again: {UNIT}, seed 1, as try 2"
+    assert "aborted (network)" in action.text and "not the model" in action.text
+    assert query(action) == ("/step/local", {"unit": UNIT, "seed": "1"})
+
+
+def test_a_running_step_is_the_action_and_nothing_else_is_offered(sub):
+    canary(sub)
+    job = Job("20261206-000000-aaaaaa", "local", "local: calc, seed 1", {}, "now")
+    action = act(sub, running=job)
+    assert (action.state, action.lead, action.who) == ("running", "Running", "wait")
+    assert action.title == "local: calc, seed 1"
+    assert action.href == f"/jobs/{job.id}"
+
+
+def test_after_the_last_run_the_candidates_are_scored_again(sub):
+    runs(sub)
+    action = act(sub)
+    assert action.state == "reproduction"
+    assert action.title == "score every final candidate again"
+    assert action.href == "/step/rescore"
+
+
+def test_a_partial_reproduction_goes_on_where_it_stopped(sub):
+    runs(sub)
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
+    action = act(sub)
+    assert action.state == "reproduction"
+    assert action.title == "score the 1 runs again that have no copy yet"
+
+
+def test_the_machine_part_is_committed_once_after_the_check(sub):
+    rescored(sub)
+    action = act(sub)
+    assert action.state == "commit" and action.href == "/study/commit"
+    assert action.title.startswith("commit the machine part, ")
+    assert action.also == (("check the records first", "/step/check"),)
+
+
+def test_survivors_go_to_the_operator_with_a_command_and_no_link(sub):
+    committed(sub)
+    action = act(sub)
+    assert action.state == "gate-start" and action.who == "operator"
+    assert not action.href
+    assert action.command.startswith(("bash ", "babregen gate start "))
+    assert f"{STUDY}/gate" in action.command
+    assert action.text in (status.OPERATOR_NOTE, status.START_NOTE)
+
+
+def test_rejected_runs_without_a_coding_start_the_coding_of_the_runs(sub):
+    committed(sub, second=False)
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=0)
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "chore(regen): no survivor")
+    action = act(sub)
+    assert action.state == "coding-start" and action.href == "/step/coding-start"
+    assert "A control is no run" in action.text
+
+
+def test_a_study_without_survivors_and_rejections_ends_with_the_report(sub):
+    committed(sub)
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=0)
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "chore(regen): no survivor")
+    action = act(sub)
+    assert (action.state, action.lead, action.who) == ("done", "Done", "terminal")
+    assert action.command == f"babregen report {STUDY}"
+
+
+def test_a_record_that_cannot_be_read_stops_before_any_step(sub):
+    canary(sub)
+    (sub / STUDY / "core.calc-seed1-try1").mkdir()
+    (sub / STUDY / "core.calc-seed1-try1" / "run.toml").write_text("unit = [\n")
+    action = act(sub)
+    assert action.state == "unreadable" and action.lead == "Stop"
+    assert "cannot be read" in action.text and not action.href
+
+
+def test_without_a_plan_the_action_says_that_it_cannot_count(sub):
+    action = act(sub, plan=None)
+    assert action.state == "controls" and action.title == "score a control"
+    assert guide.NO_PLAN in action.text
+    assert action.href == "/step/score?base=HEAD"
+    canary(sub)
+    assert guide.NO_PLAN in act(sub, plan=None).text

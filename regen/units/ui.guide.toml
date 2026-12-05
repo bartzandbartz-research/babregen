@@ -1,0 +1,125 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The one next action of a study: from what the study directory holds, the plan of
+regen/ui.toml, the settings of this machine and the job that runs, what to do now, who does
+it, where, the words for the page, and a link or a command line."""
+pace = "medium"
+public = ["LEADS", "NO_PLAN", "WHO", "Action", "next_action"]
+depends_on = [
+    "babregen._git",
+    "babregen.spec",
+    "babregen.ui",
+    "babregen.ui.config",
+    "babregen.ui.jobs",
+    "babregen.ui.project",
+]
+evaluations = [
+    "tests/test_regen_eval_ui_guide.py",
+]
+unit_tests = []
+
+[[intent]]
+id = "UIGDE-1"
+scope = "next_action: one action in every state"
+invariant = """
+Every state of a study has exactly one action, with a lead of LEADS, an actor of WHO, a
+title and a text. A step that runs is the action, and nothing else is offered beside it. A
+record that cannot be read and a control against its expectation stop the study: the action
+has no link and no command of a step. A study whose every stage is done ends with the
+command of the report."""
+reason = """
+The owner walked a study on 2026-12-05 and found that the pages offered several ways on in
+most states, among them ways that the tutorial forbids, and none in others (decision D8). A
+person who is new to a study can follow one action, and cannot choose among five."""
+evaluations = [
+    "test_there_is_exactly_one_action_and_its_words_are_known",
+    "test_a_running_step_is_the_action_and_nothing_else_is_offered",
+    "test_a_record_that_cannot_be_read_stops_before_any_step",
+    "test_a_control_against_its_expectation_stops_the_study",
+    "test_a_study_without_survivors_and_rejections_ends_with_the_report",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UIGDE-2"
+scope = "the machine part: the action names what the plan names"
+invariant = """
+With a plan the action names the control with its count and its expected verdict, the unit
+of the mutation analysis with the time limit, and the run with its unit and seed, and its
+link opens the form with these values and with HEAD as the base of a control. A control
+whose candidate is missing is an action for a terminal, and a candidate may be a tracked file
+of the project. The settings of this machine are asked for before the canary and not before
+a control. The canary comes before the first run. An aborted run is taken again with the
+same unit and seed. After the last run the candidates are scored again, a partial
+reproduction goes on where it stopped, and the machine part is committed once, with the
+check of the records offered beside it. Without a plan the action says that the interface
+cannot count."""
+reason = """
+The forms accepted any unit, seed and limit, and the page could not say which of seven
+controls or eleven runs was next, because the plan was prose in the protocol record (root
+cause A of the deep check of 2026-12-05, decision D1). A form that opens with the right
+values is the difference between being led and being allowed."""
+evaluations = [
+    "test_no_candidate_of_a_control_is_written_in_a_terminal",
+    "test_a_control_may_be_a_tracked_file_of_the_project",
+    "test_the_next_control_is_named_with_its_count_and_its_expectation",
+    "test_the_mutation_analysis_names_the_unit_and_the_limit_of_the_plan",
+    "test_the_canary_comes_before_the_first_run",
+    "test_missing_settings_come_before_the_canary_and_not_before_the_controls",
+    "test_the_next_run_is_named_with_its_unit_and_its_seed",
+    "test_an_aborted_run_is_taken_again_with_the_same_unit_and_seed",
+    "test_after_the_last_run_the_candidates_are_scored_again",
+    "test_a_partial_reproduction_goes_on_where_it_stopped",
+    "test_the_machine_part_is_committed_once_after_the_check",
+    "test_without_a_plan_the_action_says_that_it_cannot_count",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UIGDE-3"
+scope = "the gate and the coding"
+invariant = """
+Survivors go to the operator: the action is a command line for a terminal and has no link,
+with the words of status.OPERATOR_NOTE or status.START_NOTE. Rejected runs without a coding
+start the coding of the runs, and the text says that a control is no run."""
+reason = """
+The interface has no button for the steps of the operator, because whoever draws and seals
+the proposals does not rate (decision D2). The link "start the gate" led to a gate that had
+no next action in the browser, and "start the coding" listed rejected controls as runs
+(findings F11 and F3)."""
+evaluations = [
+    "test_survivors_go_to_the_operator_with_a_command_and_no_link",
+    "test_rejected_runs_without_a_coding_start_the_coding_of_the_runs",
+]
+decisions = ["browser-interface", "review-pages"]
+
+[[consumers]]
+ref = "src/babregen/ui/routes.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_guide.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_ui_study_page.py"
+kind = "test"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[consumers]]
+ref = "docs/tutorials/full-workflow-browser.qmd"
+kind = "doc"
+note = "quotes the lines of WHO and the leads of an action"
+
+[[consumers]]
+ref = "docs/ui.qmd"
+kind = "doc"
+note = "names next_action and the states of a study"

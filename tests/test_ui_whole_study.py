@@ -47,6 +47,7 @@ from study_walk import (
     comparable,
     copy_frozen,
     files_that_no_command_writes,
+    follow_the_study,
     free_port,
     freeze,
     history,
@@ -639,3 +640,41 @@ def test_an_agent_command_that_starts_with_the_python_of_an_environment_runs_in_
     assert (
         prefix == sys.prefix
     ), f"the button ran {prefix}, the terminal runs {sys.prefix} (base {base_prefix})"
+
+
+def test_the_page_of_the_study_leads_through_the_machine_part(study):
+    """Decision D8. A person who reads nothing but the page "Study" and presses every form
+    as it opens reaches the gate: each control with its candidate, the mutation analysis
+    with the limit of the plan, the canary, each run with its seed, the reproduction and
+    the one commit. The headings are the path."""
+    from babregen.ui import config
+
+    ui = config.load_ui(study)
+    plan = config.StudyPlan(
+        controls=(
+            config.Control("calc-positive", UNIT, "accepted"),
+            config.Control("calc-negative", UNIT, "rejected"),
+        ),
+        units=(UNIT,),
+        seeds=(1, 2),
+        mutate_timeout=10,
+    )
+    config.write_ui(study, config.UiConfig(ui.pilots, ui.protocol, ui.study, plan))
+    plain_git(study, "commit", "-q", "-m", "chore(regen): the plan", "regen/ui.toml")
+    with simple_model() as model, interface(study) as web:
+        save_settings(web, model.url)
+        files_that_no_command_writes(study)
+        read = follow_the_study(web)
+        last = web.get("/study").body
+    assert read[:-1] == [
+        "Next: score the control calc-positive (1 of 2)",
+        "Next: score the control calc-negative (2 of 2)",
+        f"Next: run the mutation analysis of {UNIT} (1 of 1)",
+        "Next: run the canary",
+        f"Next: start run 1 of 2: {UNIT}, seed 1",
+        f"Next: start run 2 of 2: {UNIT}, seed 2",
+        "Next: score every final candidate again",
+        "Next: commit the machine part, " + read[7].rsplit(", ", 1)[-1],
+    ]
+    assert read[-1] in ("Next: start and seal the gate", "Next: start the gate")
+    assert 'class="go"' not in last and f"{A}/gate" in last

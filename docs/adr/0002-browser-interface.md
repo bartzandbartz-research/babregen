@@ -1180,3 +1180,28 @@ has a record now, with the tests of those decisions as its evaluations.
   overview and the commit of the machine part.
 
 `babregen check` reads 29 units.
+
+### One guided page for the study (section 15, decision D8)
+
+The overview shows a study as a table of stages with a link in each row. The walk of
+2026-12-05 showed that this allows a study and does not lead through it: most states
+offered several ways on, the forms opened empty, every step opened a new tab, and the
+terminal steps between two browser steps stood on no page.
+
+The page "Study" (`/study`) shows one next action. `babregen.ui.guide.next_action`
+decides it from the stages and facts of `ui.status`, the plan of `regen/ui.toml`, the
+settings and the running job. The action carries who acts and where, its words, and
+either the address of a form with its values or a command line. It never has both a
+button and a second way of equal weight.
+
+- The link of an action opens in the same tab, and the result page of a step of the
+  study links back with the action that is next now.
+- A control against its expectation and a record that cannot be read are an action
+  "Stop" without a button.
+- The steps of the operator stay without a button (section 12). The action shows the
+  command of the stage "gate".
+- A repetition that the protocol names and the plan does not count is linked below the
+  button of the reproduction, before the first copy exists.
+- The overview keeps its section of the study and links the page above its tables.
+
+The module has the record `ui.guide`. `babregen check` reads 30 units.

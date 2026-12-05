@@ -401,7 +401,9 @@ the browser lost its session, which a page shows as "This browser has no session
 interface".
 :::
 
-The overview has three parts. The upper part has one row for each unit. It shows for
+The page "Study" of the bar leads through the study (@sec-fw-ui-step). The overview
+shows everything at once and is not needed to go on. It has three parts. The upper part
+has one row for each unit. It shows for
 each step the last result that is found anywhere below `regen/runs/`, which in this
 clone includes the archived runs of the examples. The middle part exists if
 `regen/ui.toml` names a study directory. This section, "Study regen/runs/study", has one
@@ -509,12 +511,25 @@ the working tree dirty for `babregen local`.
 
 ## How a step is taken {#sec-fw-ui-step}
 
-Open "Overview" and find the section "Study regen/runs/study". Work through its table
-from top to bottom. Every step has three pages. The form starts with a box that says
-what the step does and where it writes. The button "Preview" leads to a page with the
-exact command line. Nothing runs before the button "Start" of that page. The result
-page shows the summary, tables that are read from the files of the step, and the log.
-It links back to the overview.
+Open "Study" in the bar. The page has one block at its top, which starts with "Next:"
+and names the one action that the study needs now: which control, which unit, which
+run. The line below it says who acts and where, for example "You act, in the browser."
+The block has one button, or one command line if the action is typed in a terminal.
+Below the block, a table counts what the study holds against the plan of the setup
+("2 of 7 scored"), and a second table lists every result.
+
+Follow the button of the block. It opens the form of the step with the values of the
+action filled in. Every step has three pages. The form starts with a box that says what
+the step does and where it writes. The button "Preview" leads to a page with the exact
+command line. Nothing runs before the button "Start" of that page. The result page
+shows the summary, tables that are read from the files of the step, and the log. Its
+first link is "Back to the study", with the action that is next now. The whole machine
+part is this loop: read the block, follow its button, press "Preview" and "Start", read
+the result, go back.
+
+While a step runs, the block starts with "Running:" and offers nothing else. A block
+that starts with "Stop:" has no button. It says what was found, and the study does not
+go on before that is understood.
 
 One long step runs at a time. Wait for the result page before the next step is started.
 A step of a study is taken once. A second press for the same control, the same unit of
@@ -544,9 +559,11 @@ numbers, which must be rejected.
 The step `score` of the interface runs `babregen score UNIT FILE`, which judges one file
 by the acceptance rule and writes a run directory with the record `run.toml`.
 
-Follow the link "score a control" seven times, with the values of @tbl-fw-ui-controls.
-The base revision is "HEAD (the current commit)" each time, which is the commit of the
-freeze.
+The page "Study" names the seven controls one after the other, from "Next: score the
+control fibonacci-positive (1 of 7)" on, each with its expected verdict. The form opens
+with the unit and the candidate of @tbl-fw-ui-controls and with the base revision "HEAD
+(the current commit)", which is the commit of the freeze. Press "Preview" and "Start"
+each time.
 
 | unit | candidate | name of the control | summary |
 |:--|:--|:--|:--|
@@ -565,7 +582,9 @@ A control is named by its candidate, without `.py`. It lies in
 "failed", because the exit code 1 of `score` is a verdict. After the seventh control the
 row "controls" of the overview must say "7 scored: 4 accepted, 3 rejected". This is the
 first stop of the figure ("verdicts as expected?"). With another count, no run starts:
-every later verdict would be a verdict about the machine and not about a model.
+every later verdict would be a verdict about the machine and not about a model. The
+page says this by itself: a control against its expectation turns the block into "Stop:"
+with the name of the control, and the form of a run is refused.
 
 ## Mutation analysis {#sec-fw-mutation}
 
@@ -582,8 +601,10 @@ it, and it *survives* if all pass. The *mutation score* is the share of killed m
 This is the box "mutate UNIT". A survivor shows a fault that the durable evaluations
 would not notice, so the analysis grades the evaluations and not the module.
 
-Follow the link "mutate a unit" once for each unit. Leave "Maximum number of mutants"
-empty and type `10` into "Seconds per evaluation run", as clause (4) says. The summary
+The page names the two units in turn ("Next: run the mutation analysis of
+mathregen.fibonacci (1 of 2)"). The form opens with the unit and with `10` in "Seconds
+per evaluation run", as clause (4) says. Leave "Maximum number of mutants" empty. The
+summary
 must be `11 of 11 mutants killed` for `mathregen.fibonacci` and
 `28 of 31 mutants killed` for `mathregen.primes`. The result page of `primes` lists the
 three survivors with their diffs. They are the material of the gate (the decision
@@ -607,8 +628,9 @@ read the original module does not regenerate it.
 
 :::
 
-The link "run the canary" opens the form of the step `local` with the box "Run the
-canary only" ticked. Choose `mathregen.fibonacci` and press "Preview". Read the command
+The action "Next: run the canary" opens the form of the step `local` with the box "Run
+the canary only" ticked and `mathregen.fibonacci` chosen. Press "Preview". Read the
+command
 line against clause (6) before the start. It must name `--model`, `--model-sha256`,
 `--context-length 32768`, `--protocol my-study`, `--template qwen4`, `--reasoning off`,
 `--canary` and `--out regen/runs/study/canary`. Then press "Start".
@@ -644,9 +666,10 @@ written into `src/`.
 
 ![The form of the step `local` in a study. The box at the top names the generator of the settings, the protocol and the place of a run.](../img/ui-local.png){#fig-fw-ui-local}
 
-The link "start a run" opens the same form without the tick (@fig-fw-ui-local). Choose
-the unit, type the seed, leave "Attempts" empty and press "Preview" and "Start". The
-protocol asks for ten runs: each of the two units with the seeds 1 to 5. A run goes to
+The protocol asks for ten runs: each of the two units with the seeds 1 to 5. The page
+names them in turn, from "Next: start run 1 of 10: mathregen.fibonacci, seed 1" on. Each
+action opens the same form without the tick (@fig-fw-ui-local), with the unit, the seed
+and the attempts of the plan. Press "Preview" and "Start". A run goes to
 `regen/runs/study/<unit>-seed<seed>-try1`. Its summary is "accepted", "rejected" or
 "aborted" with the class of the abort (@tbl-fw-run-ends). The table "Generator, as the
 run recorded it" of the result page shows the options of clause (6), also those that
@@ -654,19 +677,22 @@ the interface left to the defaults.
 
 The rule for the decision "run aborted?" of the figure is built into the form:
 
-- After an aborted run, start the same unit and seed again. The page of the aborted
-  job links the form with the unit and the seed filled in. The form gives the
-  directory `-try2` and keeps the aborted one.
+- After an aborted run, the same unit and seed are started again. The page "Study" says
+  so ("Next: start run 3 of 10 again: ..., as try 2") and names the class of the abort.
+  The form gives the directory `-try2` and keeps the aborted one.
 - A run that is cancelled on its page ends as after Ctrl-C in a terminal: it is
   recorded as aborted with the class `interrupted`.
 - A completed run is not repeated, whatever its verdict. The form refuses a unit and a
   seed that have a completed run.
 - Clause (8) names one repetition, seed 1 of `fibonacci`, which shows whether a seed
-  fixes the reply on this server. Start it with the box "Repeat a completed run of this
-  seed" ticked. Its directory is `fibonacci-seed1-again-try1`. Tick the box for no
-  other run.
+  fixes the reply on this server. The plan does not count it. After the tenth run the
+  page says "Next: score every final candidate again" and links, below its button, the
+  form of a run for a repetition. Follow that link first: choose `mathregen.fibonacci`,
+  type the seed 1 and tick the box "Repeat a completed run of this seed". Its directory
+  is `fibonacci-seed1-again-try1`. Tick the box for no other run.
 
-After the eleventh run the row "runs" counts eleven runs with their verdicts.
+After the eleventh run the row "runs" of the table of the stages counts eleven runs
+with their verdicts.
 
 In the test of the generator the model needed about half a minute for a run (a median of
 27 s over ten runs), and the scoring comes on top. @tbl-fw-run-ends says how a run can
@@ -696,8 +722,8 @@ This is the box "score UNIT FILE, reproduce verdicts". Every final candidate is 
 again at the tag, without a model. The verdict must be the recorded one. A difference
 is a defect of the judge or of the machine and no result about the model.
 
-Follow the link "rescore after the last run". The step has no field. Press "Preview"
-and "Start". The summary names the number of rescored runs and must end with "every run
+Follow the button of "Next: score every final candidate again". The step has no field.
+Press "Preview" and "Start". The summary names the number of rescored runs and must end with "every run
 is reproduced". The canary and an aborted run are not scored again.
 The reproduction closes the machine part: the rows of the controls, of the mutation
 analysis and of the runs offer no link from then on.
@@ -765,9 +791,8 @@ the gate and the coding start from this state.
 
 :::
 
-Then load the overview again. The row of the commit carries the mark "next" and says how
-many files are not committed (@fig-fw-ui-study). Follow the link "commit the machine
-part". The page lists every file of `regen/runs/study/` that is new or changed, each
+Then open "Study" again. The block says "Next: commit the machine part" with the number
+of files that are not committed. Follow its button. The page lists every file of `regen/runs/study/` that is new or changed, each
 with its hash, and the fixed message
 `chore(regen): record the controls, the mutation analysis and the runs of the study`.
 Press "Commit". The commit holds exactly the listed files. If a file changed after the
@@ -864,8 +889,9 @@ The interface is used by the rater. Whoever draws and seals the proposals does n
 The interface therefore has no button for the two proposals, for `gate assign` or for
 `gate seal`. After the commit of the machine part, the row "gate" of the study on the
 overview shows the command of the script below and no link, because the script starts
-the gate itself. The step "Start a gate" still exists for a gate outside a study.
-@tip-fw-gate-started says how to go on if a gate of the study was started with it.
+the gate itself. The page "Study" shows the same command under "Next: start and seal the
+gate", with the line "An operator acts, in a terminal, in the project root." The step
+"Start a gate" still exists for a gate outside a study.
 
 The script `operate_gate.sh` takes the steps without a button as the operator, in the
 terminal of @sec-fw-start. It gets the gate directory, the proposer and the mutation
@@ -892,31 +918,6 @@ It cannot keep you from opening the files. Until the last rating is taken in, do
 open anything below `regen/runs/study/gate/sealed/` and do not ask the proposer about
 the survivors. If a request fails three times, the script stops with a message and
 writes no file. Start it again then: a step whose file exists is not repeated.
-
-::: {#tip-fw-gate-started .callout-tip}
-
-## If the gate was started in the browser
-
-After the step "Start a gate" the page of the gate shows the stage `started` and
-this line:
-
-```text
-Next: waiting for the operator: the first agent writes its proposal
-```
-
-The page has no button at this stage. Its only link is "Run the check", which opens
-the step "Check a gate" in a tab of its own. The check verifies what the directory
-holds and takes no step, so its summary is `reached started: 0 problems` and the page
-of the gate stays as it is.
-
-Nothing is lost. Type the listing above in the terminal. The script finds `gate.toml`,
-does not start the gate a second time and goes on with the first proposal. The
-mutation reports of the listing are not read then: the gate keeps the survivors of the
-reports that were chosen in the browser. After the last line of the script, load the
-page of the gate again and go on with step 1 below. If the start was committed in the
-browser, the commit of that step lists one file, `seal.toml`, in the place of five.
-
-:::
 
 Everything else of the gate is done in the browser:
 
@@ -958,9 +959,11 @@ answers of a review page for the address of that page.
 ## The coding in the browser {#sec-fw-coding}
 
 The coding is started in the terminal of @sec-fw-start, so that it lies where
-`babregen report` reads it. The link "start the coding" of the study on the overview is
-not used: it writes to `regen/runs/study/coding`, where a practice coding would stand
-among the results. `coding start` takes the directories of the runs and
+`babregen report` reads it. If a run was rejected, the page "Study" offers the same
+start as "Next: start the coding of the rejected runs", for the same directory
+`regen/runs/study/coding`. The listing below also covers the case that no run was
+rejected, which the page does not offer. `coding start` takes the directories of the
+runs and
 refuses an accepted run, an aborted run and a canary. The listing therefore decides
 first between the two cases of @tbl-fw-coding-cases. It sets `C`, says which case
 holds, and starts the coding:
@@ -1257,7 +1260,6 @@ C=$A/coding
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
 | `uv run babregen --version` prints a version below 0.8.0 | the clone is not at the tag `babregen-v0.8.0` | clone again with `--branch babregen-v0.8.0`, then `uv sync` |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
-| the page of the gate says "waiting for the operator: the first agent writes its proposal", and "Run the check" changes nothing | the gate was started in the browser and the proposals are not written yet; the check takes no step | run `operate_gate.sh` in the terminal and load the page again (@tip-fw-gate-started) |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
@@ -1409,6 +1411,12 @@ for stated in ("--attempts 3", "--temperature 0.7", "--top-p 0.8", "--top-k 20",
 from babregen.ui import routes, steps as ui_steps
 
 assert routes.STUDY_MESSAGE in PAGE
+from babregen.ui import guide
+
+for who in ("browser", "operator"):
+    assert guide.WHO[who] in PAGE, who
+for lead in guide.LEADS[:3]:
+    assert f'"{lead}:' in PAGE, lead
 assert {"score", "mutate", "local", "rescore"} <= set(ui_steps.STEPS)
 for quoted in ("Run the canary only", "Repeat a completed run of this seed"):
     assert any(quoted == field.label for field in ui_steps.STEPS["local"].fields), quoted

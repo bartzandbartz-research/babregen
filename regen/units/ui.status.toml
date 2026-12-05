@@ -310,3 +310,13 @@ note = "test or helper of the interface, from the deep check of 2026-12-05"
 ref = "tests/ui_study_help.py"
 kind = "test"
 note = "test or helper of the interface, from the deep check of 2026-12-05"
+
+[[consumers]]
+ref = "src/babregen/ui/guide.py"
+kind = "code"
+note = "the stages and the facts of the study, from which the action is decided"
+
+[[consumers]]
+ref = "tests/test_regen_eval_ui_guide.py"
+kind = "test"
+note = "finds the results of the fixture study"
