@@ -515,6 +515,9 @@ page shows the summary, tables that are read from the files of the step, and the
 It links back to the overview.
 
 One long step runs at a time. Wait for the result page before the next step is started.
+A step that is repeated does not replace its first result: the new one gets the next
+free name, such as `mutation/primes-r2.toml` or `canary-r2`, and both stay in the
+study.
 A result page also has a commit button, with a note above it. Do not press it in this
 study: a commit between two runs gives them different base commits. The machine part is
 committed once, in @sec-fw-commit.
@@ -854,7 +857,11 @@ figure (@tbl-fw-gate-roles).
 
 The interface is used by the rater. Whoever draws and seals the proposals does not rate.
 The interface therefore has no button for the two proposals, for `gate assign` or for
-`gate seal`. The script `operate_gate.sh` takes these steps as the operator, in the
+`gate seal`. It has one for the start: the row "gate" of the study on the overview
+offers the link "start the gate". Do not follow it here, because the script starts the
+gate itself. @tip-fw-gate-started says how to go on if the gate was started there.
+
+The script `operate_gate.sh` takes the steps without a button as the operator, in the
 terminal of @sec-fw-start. It gets the gate directory, the proposer and the mutation
 reports that have survivors:
 
@@ -863,9 +870,6 @@ cd ~/regen-study/babregen-examples/mathregen
 G=$A/gate
 bash $A/operate_gate.sh $G $PROPOSER $A/mutation/primes.toml
 ```
-
-The row "gate" of the study on the overview offers the link "start the gate". Do not
-follow it here: the script starts the gate itself.
 
 The script needs several minutes, most of it for two requests to the model. It starts
 the gate, lets the proposer write a verdict with a reason for every survivor, draws a
@@ -882,6 +886,31 @@ It cannot keep you from opening the files. Until the last rating is taken in, do
 open anything below `regen/runs/study/gate/sealed/` and do not ask the proposer about
 the survivors. If a request fails three times, the script stops with a message and
 writes no file. Start it again then: a step whose file exists is not repeated.
+
+::: {#tip-fw-gate-started .callout-tip}
+
+## If the gate was started in the browser
+
+After the link "start the gate" the page of the gate shows the stage `started` and
+this line:
+
+```text
+Next: waiting for the operator: the first agent writes its proposal
+```
+
+The page has no button at this stage. Its only link is "Run the check", which opens
+the step "Check a gate" in a tab of its own. The check verifies what the directory
+holds and takes no step, so its summary is `reached started: 0 problems` and the page
+of the gate stays as it is.
+
+Nothing is lost. Type the listing above in the terminal. The script finds `gate.toml`,
+does not start the gate a second time and goes on with the first proposal. The
+mutation reports of the listing are not read then: the gate keeps the survivors of the
+reports that were chosen in the browser. After the last line of the script, load the
+page of the gate again and go on with step 1 below. If the start was committed in the
+browser, the commit of that step lists one file, `seal.toml`, in the place of five.
+
+:::
 
 Everything else of the gate is done in the browser:
 
@@ -1222,6 +1251,7 @@ C=$A/coding
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
 | `uv run babregen --version` prints a version below 0.8.0 | the clone is not at the tag `babregen-v0.8.0` | clone again with `--branch babregen-v0.8.0`, then `uv sync` |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
+| the page of the gate says "waiting for the operator: the first agent writes its proposal", and "Run the check" changes nothing | the gate was started in the browser and the proposals are not written yet; the check takes no step | run `operate_gate.sh` in the terminal and load the page again (@tip-fw-gate-started) |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
