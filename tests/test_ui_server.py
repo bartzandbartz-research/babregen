@@ -73,7 +73,7 @@ def test_the_launch_token_is_valid_once_and_sets_the_session_cookie(live):
     assert reply.headers["location"] == "/"
     cookie = reply.headers["set-cookie"]
     assert cookie.startswith(f"babregen-ui-{live.port}=")
-    assert "HttpOnly" in cookie and "SameSite=Strict" in cookie
+    assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
     assert live.launch_url is None
     assert browser.get("/").status == 200
     again = Client(live).get("/launch?token=" + "x" * 43, cookie=False)

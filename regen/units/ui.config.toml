@@ -185,3 +185,7 @@ decisions = ["browser-interface"]
 ref = "tests/study_walk.py"
 kind = "test"
 note = "the walk of a whole study on both paths"
+
+[[consumers]]
+ref = "tests/test_ui_session.py"
+kind = "test"

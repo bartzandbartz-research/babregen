@@ -990,3 +990,38 @@ An error page says that nothing was changed and how to go back.
 Left out: a step for `babregen report`, a page that writes the files that no command
 writes, a check of the settings against the protocol record, and a count of the planned
 runs. The freeze by a tag stays in a terminal.
+
+## 16. What the deep check of 2026-12-05 changed
+
+The owner walked a study in the browser as a reader of the tutorial and found the path
+unreliable and confusing. Seven review agents then checked the interface slice by slice
+and reported about 120 findings, most of them with a failing test. The owner approved
+ten decisions. Each subsection below names what changed, the section that it amends,
+and the reason.
+
+### The way into the interface (section 6, rule 2)
+
+- The session cookie is `SameSite=Lax` and has a lifetime of 30 days. The launch file
+  is a `file://` page, so the request after the redirect of `/launch` is a navigation
+  from another site. Chrome and Edge do not send a `Strict` cookie with it, and the
+  first page of the default start was "403 No session". `Lax` sends the cookie with a
+  navigation only. Rule 3 is what protects a change: a POST with the own origin and
+  the form token. A cookie without a lifetime was dropped when the browser quit, which
+  locked a person out of a server with a running job.
+- A launch address stays valid once, but the running server makes a new one on
+  request. A second `babregen ui` for the project asks it by SIGUSR1 and opens or
+  prints the new address. Before, the only way to a new session was to stop the
+  server, which stops the long job. The lock file says in a third word that the
+  server answers the signal, because the signal would end a server of an older
+  version. A second start signals only a server that says so.
+- The used launch address leads a browser that has a session to the start page.
+- The server sets `SO_REUSEADDR` on macOS and Linux. A stopped server leaves closed
+  connections that the system keeps for about half a minute, and a restart in that
+  time was refused as "port not available" although nothing listened. The option does
+  not let two servers share a port on these systems, which a test pins.
+- The message of a port that is in use names the command that finds the program and
+  says what another port costs (section 5, "The port is fixed for a project"). A start
+  with `--port` that differs from the settings says so.
+- SIGHUP stops the server like SIGTERM, so that a closed terminal does not leave a long
+  job running with nobody who records it. The stop names the job in the terminal, and a
+  second Ctrl-C during the stop is ignored.

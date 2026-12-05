@@ -363,7 +363,7 @@ of the top bar.
 The last command of the listing can stop with this line:
 
 ```text
-babregen: port 8765 on 127.0.0.1 is not available (Address already in use). Stop what uses it, or choose the port with --port or in the settings.
+babregen: port 8765 on 127.0.0.1 is not available (Address already in use): another program listens on it. Find it with `lsof -nP -iTCP:8765 -sTCP:LISTEN` and stop it. Another port (--port, or the settings) also works, but the browser keeps the answers of a review page for one address: answers that were begun under this port are not shown under another one.
 ```
 
 Another program listens on the port. Most often it is a `babregen ui` of another project
@@ -394,9 +394,11 @@ The message also offers `--port`. Use another port only if no review page of thi
 was begun. The browser keeps the answers of a review page for one address, and the port
 is part of the address.
 
-An interface of this project that still runs gives another message, `babregen ui already
-runs for this project`, with its address. Open that address, or stop that interface with
-Ctrl-C in its terminal.
+If an interface of this project still runs, `uv run babregen ui` starts no second one.
+It asks the running interface for a new address, opens it, and says so in the terminal.
+The running interface keeps its job. This is also the way back into the interface after
+the browser lost its session, which a page shows as "This browser has no session of the
+interface".
 :::
 
 The overview has three parts. The upper part has one row for each unit. It shows for

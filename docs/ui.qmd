@@ -25,7 +25,8 @@ uv run babregen ui
 ```
 
 The server binds `127.0.0.1` and opens the start page in the browser. It prints its address;
-Ctrl-C stops it, together with a long step that still runs. The interface needs a git
+Ctrl-C stops it, together with a long step that still runs. The terminal names that step. A
+closed terminal stops both in the same way. The interface needs a git
 repository, because it keeps its jobs below the git directory and because the steps of the
 evidence chain are commits. It runs on macOS and Linux.
 
@@ -33,10 +34,15 @@ The browser gets in by a launch token that is valid once. The server writes a sm
 only the user can read, and the browser is started with that file, not with the token. With
 `--no-browser` the server prints the address with the token instead, which is the way to use
 another browser. After the first request the browser holds a session cookie, and the token is
-worth nothing.
+worth nothing. If a browser has no session while the server runs (it was quit, or it is
+another browser), run `babregen ui` again in a terminal of the project. It starts no second
+server. The running one makes a new address, which is opened or printed. It keeps its long
+step.
 
 The port is fixed for a project (8765 unless the settings page or `--port` says otherwise).
-If the port is taken, `babregen ui` stops with the reason and does not choose another one.
+If another program listens on the port, `babregen ui` stops with the reason and the command
+that finds the program, and does not choose another port. A start with `--port` that differs
+from the settings says so.
 The reason is the review pages: the browser keeps the answers of a page for one address, and
 the port is part of the address. `babregen ui --check` loads the configuration, prints the
 address and serves nothing.

@@ -289,3 +289,7 @@ note = "a hidden cell reads the defaults of `local` from `build_parser`, which t
 ref = "tests/study_walk.py"
 kind = "test"
 note = "the commands of the terminal walk, through cli.main"
+
+[[consumers]]
+ref = "tests/test_ui_session.py"
+kind = "test"

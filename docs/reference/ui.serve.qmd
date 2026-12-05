@@ -18,9 +18,13 @@ is chosen.
 | open_browser | [bool](`bool`)                                                                                        | Whether to open the browser with the launch file. If not, the address with the launch token is printed.                  | `True`     |
 | ready        | [Callable](`collections.abc.Callable`)\[\[[UiServer](`babregen.ui.server.UiServer`)\], None\] \| None | Called with the server after it is bound and before it serves; a test uses it to learn the port.                         | `None`     |
 
-A SIGTERM or Ctrl-C stops the server, and with it the long job that runs: its process
-group is terminated, then killed after a short grace, and the job is recorded as
-interrupted.
+A SIGTERM, a SIGHUP (the terminal was closed) or Ctrl-C stops the server, and with it
+the long job that runs: its process group is terminated, then killed after a short
+grace, and the job is recorded as interrupted. The terminal names the job.
+
+If a server of the project runs already, no second one is started: the running one is
+asked for a new launch address, which is opened or printed, and it keeps its sessions
+and its job. This is the way in for a browser that has no session cookie.
 
 ## Raises {.doc-section .doc-section-raises}
 

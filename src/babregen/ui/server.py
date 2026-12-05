@@ -65,8 +65,46 @@ MAX_BODY = 64 * 1024
 TIMEOUT = 10
 """Seconds a connection may stay silent before it is closed."""
 
+COOKIE_AGE = 30 * 24 * 3600
+"""Seconds a browser keeps the session cookie. The session itself ends with the server.
+
+The cookie is ``SameSite=Lax``: the launch file is a ``file://`` page, so the request that
+follows the redirect of ``/launch`` is a navigation from another site, and a browser does
+not send a ``Strict`` cookie with it. ``Lax`` sends the cookie with a navigation and with
+nothing else from a foreign page. That is enough, because only a POST changes something,
+and a POST needs the own origin and the form token.
+"""
+
+NO_SESSION = (
+    "This browser has no session of the interface. Run `babregen ui` again in a terminal "
+    "of the project: if the server still runs, it keeps running with its job and opens a "
+    "new address for it. Values of a form that was not sent are not saved."
+)
+"""What a request without a valid session cookie is told."""
+
 _DRAIN = 1024 * 1024
 _PRINTABLE = frozenset(range(0x21, 0x7F))
+
+
+class AlreadyRunning(ConfigurationError):
+    """Another server of this project holds the lock.
+
+    Attributes:
+        address (str): The address that the server announced, or ``""``.
+        pid (int | None): Its process id, if the lock file names one.
+        renews (bool): Whether that server makes a new launch address on SIGUSR1.
+
+    """
+
+    def __init__(self, address: str, pid: int | None, renews: bool) -> None:
+        self.address, self.pid, self.renews = address, pid, renews
+        where = f" at {address}" if address else ""
+        who = f" (process {pid})" if pid is not None else ""
+        super().__init__(
+            f"babregen ui already runs for this project{where}{who}. It keeps its long "
+            "job, which a second server would stop. Use the browser that it opened, or "
+            f"stop it first{'' if pid is None else f' (Ctrl-C in its terminal, or kill {pid})'}."
+        )
 
 
 class ServerLock:
@@ -74,8 +112,11 @@ class ServerLock:
 
     The lock is an exclusive ``flock`` that lives as long as the process: a server that is
     killed leaves a file that nobody holds, and the next server takes it. The file holds the
-    address of the server that holds it, without the launch token, so that a second server
-    can say which one runs. On a system without ``fcntl`` nothing is locked.
+    address of the server that holds it, without the launch token, and its process id, so
+    that a second start can say which one runs. A third word, ``renews``, says that the
+    server answers SIGUSR1 with a new launch address (`babregen.ui.serve`); a second
+    start signals only a server that says so. On a system without ``fcntl`` nothing is
+    locked.
     """
 
     def __init__(self, state_dir: Path) -> None:
@@ -86,8 +127,8 @@ class ServerLock:
         """Take the lock.
 
         Raises:
-            ConfigurationError: If another server of this project holds it; the message
-                names the address that it announced.
+            AlreadyRunning: If another server of this project holds it; the message
+                names the address that it announced and its process.
         """
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
@@ -98,19 +139,19 @@ class ServerLock:
                 os.lseek(descriptor, 0, os.SEEK_SET)
                 said = os.read(descriptor, 400).decode("utf-8", "replace").split()
                 os.close(descriptor)
-                where = f" at {said[0]}" if said else ""
-                raise ConfigurationError(
-                    f"babregen ui already runs for this project{where}. Stop it first; it "
-                    "keeps its long job, which a second server would stop."
+                pid = int(said[1]) if len(said) > 1 and said[1].isdigit() else None
+                raise AlreadyRunning(
+                    said[0] if said else "", pid, said[2:3] == ["renews"]
                 ) from None
         self._fd = descriptor
 
-    def announce(self, address: str) -> None:
-        """Write the address of the server that holds the lock."""
+    def announce(self, address: str, renews: bool = False) -> None:
+        """Write the address and the process of the server that holds the lock."""
         if self._fd is not None:
+            mark = "renews\n" if renews else ""
             os.ftruncate(self._fd, 0)
             os.lseek(self._fd, 0, os.SEEK_SET)
-            os.write(self._fd, f"{address}\n{os.getpid()}\n".encode())
+            os.write(self._fd, f"{address}\n{os.getpid()}\n{mark}".encode())
 
     def release(self) -> None:
         """Give the lock up; harmless if it is not held."""
@@ -131,7 +172,11 @@ class UiServer(ThreadingHTTPServer):
     """
 
     daemon_threads = True
-    allow_reuse_address = False  # a port that is taken is an error, not a shared port
+    # A server that stops closes its connections first, and the system keeps each of them
+    # for about half a minute. Without SO_REUSEADDR a restart in that time is refused as
+    # "Address already in use" although nothing listens. On macOS and Linux the option does
+    # not let two servers listen on one port; on Windows it would, so it stays off there.
+    allow_reuse_address = os.name != "nt"
 
     def __init__(self, project: Project, port: int) -> None:
         # The lock comes first: only the one server of a project may recover its jobs.
@@ -153,8 +198,11 @@ class UiServer(ThreadingHTTPServer):
         except OSError as exc:
             self.lock.release()
             raise ConfigurationError(
-                f"port {port} on 127.0.0.1 is not available ({exc.strerror}). "
-                "Stop what uses it, or choose the port with --port or in the settings."
+                f"port {port} on 127.0.0.1 is not available ({exc.strerror}): another "
+                f"program listens on it. Find it with `lsof -nP -iTCP:{port} -sTCP:LISTEN` "
+                "and stop it. Another port (--port, or the settings) also works, but the "
+                "browser keeps the answers of a review page for one address: answers that "
+                "were begun under this port are not shown under another one."
             ) from exc
 
         self.lock.announce(f"{self.origin}/")
@@ -204,6 +252,17 @@ class UiServer(ThreadingHTTPServer):
         if self.on_launch is not None:
             self.on_launch()
         return session
+
+    def renew_launch(self) -> str:
+        """Make a new launch address, valid once, and return it.
+
+        The sessions that exist stay valid. An address that was made before and not used
+        is worth nothing afterwards. This is the way into a running server for a browser
+        that has no session cookie: a second ``babregen ui`` asks for it.
+        """
+        with self._guard:
+            self.launch_token = secrets.token_urlsafe(32)
+            return f"{self.origin}/launch?token={self.launch_token}"
 
     def valid_session(self, session: str) -> bool:
         """Whether `session` is a session that the launch created."""
@@ -317,7 +376,8 @@ class _Handler(BaseHTTPRequestHandler):
         if cookie:
             self.send_header(
                 "Set-Cookie",
-                f"{self.ui.cookie_name}={cookie}; HttpOnly; SameSite=Strict; Path=/",
+                f"{self.ui.cookie_name}={cookie}; HttpOnly; SameSite=Lax; Path=/; "
+                f"Max-Age={COOKIE_AGE}",
             )
         for name, value in response.headers.items():
             self.send_header(name, value)
@@ -443,11 +503,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         session = self._session()
         if session is None:
-            self._fail(
-                403,
-                "No session. Open the interface with the launch file or the address "
-                "that babregen ui printed; its token is valid once.",
-            )
+            self._fail(403, NO_SESSION)
             return
         form: dict[str, list[str]] = {}
         files: dict[str, bytes] = {}
@@ -502,17 +558,28 @@ class _Handler(BaseHTTPRequestHandler):
         if not hmac.compare_digest(
             offered.encode(), server.token_for(session).encode()
         ):
-            self._fail(403, "The form token is missing or wrong. Reload the page.")
+            self._fail(
+                403,
+                "The form token is missing or wrong: the form is from a session before "
+                "the last start of the server. Nothing was changed. Go back, reload the "
+                "form and send it again.",
+            )
             return None
         return form, files
 
     def _launch(self, offered: str) -> None:
         session = self.ui.use_launch_token(offered)
         if session is None:
+            if self._session() is not None:
+                # a reload of the launch address, or the back button to it: the browser
+                # has its session already
+                self._send(routes.redirect("/"))
+                return
             self._fail(
                 403,
-                "This launch address is wrong or was used. Start babregen ui again "
-                "for a new one.",
+                "This launch address is wrong or was used; an address is valid once. Run "
+                "`babregen ui` again in a terminal of the project: if the server still "
+                "runs, it keeps running with its job and opens a new address for it.",
             )
             return
         self._send(routes.redirect("/"), cookie=session)

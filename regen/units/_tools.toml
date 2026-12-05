@@ -358,3 +358,11 @@ kind = "test"
 ref = "src/babregen/ui/status.py"
 kind = "code"
 note = "raises `ConfigurationError`"
+
+[[consumers]]
+ref = "tests/test_ui_session.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_ui_shutdown.py"
+kind = "test"
