@@ -26,7 +26,8 @@ itself. Links to other pages give background and are never needed to go on.
 | what is typed | section |
 |:--|:--|
 | the check of the setup, the shell variables, the loading of the model | @sec-fw-start |
-| the start of the interface, in a second terminal | @sec-fw-ui |
+| the start of the interface, in a second terminal, and the look for the process of a port that is taken | @sec-fw-ui |
+| the values for the page "Settings" | @sec-fw-ui-settings |
 | the files that no command writes | @sec-fw-ui-files |
 | the home directory in the archive and the check of the records | @sec-fw-commit |
 | the operator script of the gate | @sec-fw-gate |
@@ -348,13 +349,55 @@ shows each command of `regen/agents.toml` in full and asks once. The setup wrote
 file. It names the script `propose_coding.py` for the two agent buttons of the coding. A
 button of the interface runs only a command that was approved this way. A changed
 command needs a new approval. The last command opens the start page in the browser. If
-it stops with the message that the port is taken, another server uses the port: stop
-that server first. The file `regen/ui.toml` of the examples names the package
+it stops with a message about the port, read @tip-fw-port first. The file
+`regen/ui.toml` of the examples names the package
 `mathregen` already, so the top bar says "pilots: 1 chosen". Below the pilots, the start
 page has the form "The protocol and the study directory". It shows the two values of the
 freeze. Save nothing there after the freeze: the form writes `regen/ui.toml`, a tracked
 file, and `babregen local` refuses a changed tracked file. Go on to the page "Overview"
 of the top bar.
+
+::: {#tip-fw-port .callout-tip}
+## If the port is not available
+
+The last command of the listing can stop with this line:
+
+```text
+babregen: port 8765 on 127.0.0.1 is not available (Address already in use). Stop what uses it, or choose the port with --port or in the settings.
+```
+
+Another program listens on the port. Most often it is a `babregen ui` of another project
+that still runs in another terminal. Go to that terminal and stop it with Ctrl-C. If the
+terminal cannot be found, ask the system which process holds the port:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+lsof -nP -iTCP:8765 -sTCP:LISTEN
+```
+
+The output is a heading and one line. The column `COMMAND` names the program and the
+column `PID` the number of its process. A `babregen ui` appears as a Python program,
+for example as `python3.1`, because `lsof` cuts the name after nine characters. Stop the
+process with its number, look again, and start the interface:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+kill <PID>
+lsof -nP -iTCP:8765 -sTCP:LISTEN
+uv run babregen ui
+```
+
+The second `lsof` must print nothing. Stop only a process that you know. A job that the
+stopped interface was running is recorded as interrupted.
+
+The message also offers `--port`. Use another port only if no review page of this study
+was begun. The browser keeps the answers of a review page for one address, and the port
+is part of the address.
+
+An interface of this project that still runs gives another message, `babregen ui already
+runs for this project`, with its address. Open that address, or stop that interface with
+Ctrl-C in its terminal.
+:::
 
 The overview has three parts. The upper part has one row for each unit. It shows for
 each step the last result that is found anywhere below `regen/runs/`, which in this
@@ -370,6 +413,68 @@ to a page of its own. The gate and the coding are worked on these two pages.
 
 The steps that only read can be opened at any time. The step `check` of the overview,
 for example, shows the findings of `babregen check` as a table.
+
+## Set up the Settings {#sec-fw-ui-settings}
+
+Open "Settings" in the top bar. The page holds what the step `local` must know about the
+model server. In a new clone every field is empty (@fig-fw-ui-settings), and the page
+says in red:
+
+```text
+The step local cannot start yet. Missing: Model, Model SHA-256, Context length.
+```
+
+![The page "Settings" of a new clone, before a value is entered. The red line names the three values that the step `local` needs.](../img/ui-settings.png){#fig-fw-ui-settings}
+
+The grey text in an empty field is a hint and no value. "8765" and "such as 32768" are
+such hints.
+
+Two of the values are in the shell variables of @sec-fw-start. Print them in the
+terminal of that section, the first one, in which the interface does not run:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+echo $MODEL
+echo $SHA
+lms ps
+```
+
+The first line of the output is the identifier of the model and the second the 64
+digits of its hash. `lms ps` shows the context length with which the model is loaded in
+the column `CONTEXT`. Copy the values into the fields of the page (@tbl-fw-ui-settings).
+
+| field | what to enter | where the value comes from | needed |
+|:--|:--|:--|:--|
+| Port of the server | nothing | empty means port 8765 | no |
+| Model | the output of `echo $MODEL`, here `qwen4-35b-a3b` | @sec-fw-start | yes |
+| Model SHA-256 | the output of `echo $SHA`, 64 digits in one line without a space | @sec-fw-start | yes |
+| Context length | `32768` | clause (6) of the protocol record, and the column `CONTEXT` of `lms ps` | yes |
+| Endpoint | nothing | empty means `http://127.0.0.1:1234`, the server of LM Studio | no |
+| Template | choose `qwen4` in the list | clause (6) | for this generator |
+| Reasoning | choose `off` in the list | clause (6) | for this generator |
+
+: The fields of the page "Settings" and the values for the generator of this page. {#tbl-fw-ui-settings}
+
+The page asks for the first three values that the column "needed" marks with "yes". The
+lists "Template" and "Reasoning" may stay at "the default of local" for another model.
+For Qwen4 they must be set: the protocol record fixes `--template qwen4 --reasoning off`,
+and a run with another prompt format is not a run of this protocol.
+
+Press "Save". The result page says "settings saved" and names the file `machine.toml`,
+which is written below the git directory of this clone and is never committed. Follow
+its link "Back to the settings". The red line is gone, and the page says:
+
+```text
+The step local has the values that it needs from this page.
+```
+
+The page refuses a hash that does not have 64 hexadecimal digits and a context length
+that is no positive whole number. Copy the value again if that happens.
+
+The other options of clause (6) are `--attempts 3`, `--temperature 0.7`, `--top-p 0.8`,
+`--top-k 20` and `--score-timeout 120`. These are the defaults of `babregen local`, so
+the interface does not pass them. A hidden cell of this page compares them with the
+tool. A protocol that fixes other values for these options is run in a terminal.
 
 ## The files that no command writes {#sec-fw-ui-files}
 
@@ -399,30 +504,6 @@ docstring alone (`-negative`). `cat` must print the 64 digits of the hash and th
 of the model file. The log must end with `26 passed`. `lms ps` must show the model with
 context 32768 and one parallel prediction. New files below `regen/runs/` do not make
 the working tree dirty for `babregen local`.
-
-## The settings of this machine {#sec-fw-ui-settings}
-
-Start the interface (@sec-fw-ui) and open "Settings" in the top bar. The page holds what
-the step `local` must know about the model server (@tbl-fw-ui-settings). The values are
-kept below the git directory of this clone and are never committed.
-
-| field | value | fixed by |
-|:--|:--|:--|
-| Port of the server | empty | |
-| Model | the identifier in `$MODEL`, here `qwen4-35b-a3b` | @sec-fw-start |
-| Model SHA-256 | the 64 digits that `echo $SHA` prints | @sec-fw-start |
-| Context length | `32768` | clause (6) |
-| Endpoint | empty, which means `http://127.0.0.1:1234` | the server of LM Studio |
-| Template | `qwen4` | clause (6) |
-| Reasoning | `off` | clause (6) |
-
-: The settings for the generator of this page. {#tbl-fw-ui-settings}
-
-Press "Save". The page then says that the step `local` has the values that it needs.
-The other options of clause (6) are `--attempts 3`, `--temperature 0.7`, `--top-p 0.8`,
-`--top-k 20` and `--score-timeout 120`. These are the defaults of `babregen local`, so
-the interface does not pass them. A hidden cell of this page compares them with the
-tool. A protocol that fixes other values for these options is run in a terminal.
 
 ## How a step is taken {#sec-fw-ui-step}
 
@@ -1149,6 +1230,7 @@ C=$A/coding
 | the overview has no section "Study", and the line `study` is missing in `regen/ui.toml` after the freeze | the edit at the freeze was skipped | before the first control: set the value with the form of the start page, commit the file with the button of the result page, then `git tag -d my-study-v1` and `git tag my-study-v1` |
 | the form of the step `local` says that it cannot start yet | a value of the page "Settings" or the protocol record is missing | follow the link of the message (@sec-fw-ui-settings) |
 | the form of `local` refuses a run because a completed run of this unit and seed exists | a completed run is not repeated | choose the next seed, and tick the repetition only for the run that clause (8) names |
+| `babregen ui` stops with `port 8765 on 127.0.0.1 is not available` | another program listens on the port, most often a `babregen ui` of another project | stop that program: Ctrl-C in its terminal, or `lsof` and `kill` (@tip-fw-port) |
 | a step is refused with a link to a job that runs | one long step runs at a time | wait for the result page of that job |
 | the page of the coding shows a sentence in the place of an agent button | the command of `regen/agents.toml` is not approved, or it changed since the approval | stop the interface, run `uv run babregen ui --approve` in the same terminal, start it again |
 | a review page of the interface does not show answers that were begun | the page was begun as a file, or the interface now uses another port | finish the page at the address at which it was begun (@sec-fw-gate) |
