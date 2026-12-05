@@ -270,6 +270,10 @@ def test_the_messages_are_one_line_and_fixed(clone):
         == "feat(regen): add the unit record of a.b Signed-off-by: x"
     )
     assert "\n" not in commit.message_for(odd)
+    named = job("regen/ui.toml", kind="project", protocol="p", study="study")
+    assert commit.message_for(named) == (
+        "chore(regen): set the protocol and the study directory of the interface"
+    )
     dated = job("regen/runs/gate/2026-01-01-calc/gate.toml", kind="gate-start")
     assert commit.message_for(dated) == "gate(2026-01-01-calc): start"
     # the gate and the coding of a study are named by the study directory

@@ -18,16 +18,20 @@ public = [
     "PilotStatus",
     "ReviewDir",
     "Results",
+    "Stage",
     "UnitRow",
     "find_results",
     "review_id",
     "pilot_status",
     "review_dirs",
+    "study_changes",
     "study_rows",
+    "study_stages",
     "waits_for_operator",
 ]
 depends_on = [
     "babregen._git",
+    "babregen._tools.ConfigurationError",
     "babregen.checks.check_unit",
     "babregen.reports.deletion_test",
     "babregen.review",
@@ -212,5 +216,30 @@ not write."""
 evaluations = [
     "test_the_reports_and_the_reviews_of_a_study_are_found_and_come_last",
     "test_the_overview_lists_what_the_study_holds_and_links_its_steps",
+]
+decisions = ["browser-interface", "study-report"]
+
+[[intent]]
+id = "UISTA-8"
+scope = "study_stages, study_changes, Stage"
+invariant = """
+study_stages lists the stages of a study in the order of a study: the controls, the mutation
+analysis, the canary, the runs, the reproduction, the commit of the machine part, the gate and
+the coding. Each stage says what the study directory holds and names the link that takes it on,
+and one stage is marked as the next. The reproduction closes the machine part: from then on the
+controls, the mutation analysis and the runs offer no link, and the commit is offered only then.
+study_changes lists the files of the machine part that are new or changed against HEAD and on
+disk: everything below the study directory outside its gate and its coding, without a file that
+git ignores, a symbolic link or anything below sealed/ or proposals/."""
+reason = """
+A person who is new to a study must be told what comes next, and the order matters: a commit
+between two runs gives them different base commits, which babregen report lists as a deviation.
+The gate and the coding commit by themselves in an order that their checks verify, so a commit
+of the whole directory would break them."""
+evaluations = [
+    "test_the_stages_of_a_study_name_what_is_next",
+    "test_the_changes_of_a_study_are_its_machine_part",
+    "test_the_machine_part_of_a_study_is_committed_with_one_button",
+    "test_with_a_study_its_table_and_not_the_unit_row_orders_the_steps",
 ]
 decisions = ["browser-interface", "study-report"]

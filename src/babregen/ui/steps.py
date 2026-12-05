@@ -43,7 +43,7 @@ from babregen.spec import (
 from babregen.ui import html, results, reviews, status
 from babregen.ui.config import DEFAULT_PROTOCOL, MachineConfig
 from babregen.ui.jobs import Outcome
-from babregen.ui.project import pilot_modules, unit_stem
+from babregen.ui.project import pilot_modules, read_toml, unit_stem
 from babregen.write import (
     add_consumer,
     add_intent,
@@ -53,11 +53,13 @@ from babregen.write import (
 )
 
 __all__ = [
+    "ABOUT",
     "STEPS",
     "Context",
     "Field",
     "Plan",
     "Step",
+    "about",
     "form_html",
     "hidden_fields",
     "preview",
@@ -207,6 +209,124 @@ LISTS: dict[str, Callable[[Context], list[tuple[str, str]]]] = {
 """The lists that the server makes from the project, by name."""
 
 
+ABOUT: dict[str, str] = {
+    "check": "Compares the records below regen/ with the source tree and lists every "
+    "finding. Nothing is written.",
+    "deletion-test": "Shows what breaks if the module of the unit is deleted, and which "
+    "knowledge its record does not hold yet. Nothing is written.",
+    "context": "Builds the bundle that a generator gets for the unit: its record, its "
+    "decisions and its evaluations.",
+    "compact": "Lists what the records carry that nothing needs any more. Nothing is "
+    "written.",
+    "measures": "Shows the pace, the intent coverage and the size of the specification "
+    "of every unit. Nothing is written.",
+    "schema": "Prints the JSON Schema of a kind of record, for an editor.",
+    "explain": "Explains one check: its condition, a wrong and a right fragment, and the "
+    "usual fix.",
+    "example": "Prints one complete, valid, commented record of a kind.",
+    "mutate": "Plants small faults (mutants) in the module of the unit and runs its "
+    "evaluations against each one. A mutant that no evaluation notices survives.",
+    "score": "Judges a module that exists as a candidate for the unit: the evaluations, "
+    "the unit tests and the dependents run against it. A control of a study is scored "
+    "this way.",
+    "local": "The local model writes the module of the unit anew from its bundle, and the "
+    "result is judged as score judges a candidate. The canary sends only one short "
+    "prompt: it shows that the model server answers as the settings say, before a long "
+    "run starts.",
+    "rescore": "Judges the final module of every run of the study again and compares each "
+    "verdict with the recorded one. This is the reproduction of the study.",
+    "gate-start": "Opens a gate for the surviving mutants of the chosen reports. In a gate "
+    "two agents propose a verdict for each survivor, and a person rates the survivors "
+    "blind.",
+    "coding-start": "Opens a coding for the chosen rejected runs. In a coding a person "
+    "names why each run failed, with the proposal of an agent or without one.",
+    "gate-check": "Verifies what the gate directory holds at the stage it has reached. "
+    "Nothing is written.",
+    "coding-check": "Compares every quote of a proposal with its file and verifies the "
+    "pages and the answers. Nothing is written.",
+    "new-unit": "Drafts the record of a module that has none yet.",
+    "add-intent": "Appends one intent item to the record of a unit: a scope, an invariant, "
+    "a reason and the evaluations that hold it.",
+    "add-consumer": "Appends one consumer to the record of a unit: who breaks when the "
+    "unit changes.",
+    "new-decision": "Writes a decision record below regen/decisions/. The protocol of a "
+    "study is such a record.",
+}
+"""What each step does, in one or two sentences, for the head of its form."""
+
+
+def _where(c: Context, step: str) -> list[str]:
+    """Where a step writes and what its lists hold, with a study directory and without."""
+    s = c.study
+    if step == "mutate":
+        place = f"{s}/mutation/<unit>.toml" if s else "regen/runs/mutate/"
+        return [f"The report goes to {place}."]
+    if step == "score":
+        if not s:
+            return ["The run directory goes below regen/runs/."]
+        return [
+            (
+                f"The control goes to {s}/controls/<name of the candidate file>. A name that "
+                "ends in -positive or -negative states the verdict that the control is "
+                "expected to give."
+            ),
+            (
+                f"The list of candidates also holds the Python files of {s}/controls/"
+                "candidates/, tracked or not."
+            ),
+        ]
+    if step == "local":
+        local, default = c.machine.local, "the default of local"
+        lines = []
+        if local.model:
+            lines.append(
+                f"Generator: {local.model}, template {local.template or default}, "
+                f"reasoning {local.reasoning or default}, context length "
+                f"{local.context_length}. Protocol: {c.protocol}."
+            )
+        if s:
+            lines.append(
+                f"A run goes to {s}/<unit>-seed<seed>-try<k> and needs a seed. The canary "
+                f"goes to {s}/canary. A completed run is not repeated. After an aborted "
+                "run the same unit and seed give -try2."
+            )
+        else:
+            lines.append("The run directory goes below regen/runs/.")
+        return lines
+    if step == "rescore" and s:
+        return [
+            (
+                f"It reads the runs directly below {s} and keeps the rescored runs below "
+                f"{s}/rescore. Press it once, after the last run."
+            )
+        ]
+    if step == "gate-start":
+        if not s:
+            return ["The gate goes below regen/runs/gate/."]
+        return [
+            (
+                f"The gate goes to {s}/gate, and the list holds the reports of {s}/mutation. "
+                "A study has one gate."
+            )
+        ]
+    if step == "coding-start":
+        if not s:
+            return ["The coding goes below regen/runs/coding/."]
+        return [
+            (
+                f"The coding goes to {s}/coding, and the list holds the rejected runs and "
+                "controls of the study. A study has one coding."
+            )
+        ]
+    return []
+
+
+def about(step: Step, c: Context) -> list[str]:
+    """What `step` does and where it writes for this project, as the lines that its form
+    shows first."""
+    return [ABOUT[step.name], *_where(c, step.name)] if step.name in ABOUT else []
+
+
 def read_values(step: Step, context: Context, form: Mapping[str, list[str]]) -> Values:
     """The validated values of a form.
 
@@ -248,38 +368,44 @@ def read_values(step: Step, context: Context, form: Mapping[str, list[str]]) -> 
 def form_html(
     step: Step, context: Context, token: str, chosen: Mapping[str, str]
 ) -> html.Html:
-    """The form of a step; `chosen` preselects an option that the overview linked, if listed."""
+    """The form of a step, below what the step does and where it writes; `chosen` fills a
+    field that a link of the overview names: a listed option, a number or a check box.
+    """
+    e = html.esc
     rows = []
     for f in step.fields:
-        e, name = html.esc, f.name
+        name, picked = f.name, chosen.get(f.name, "")
         hint = f'<span class="note">{e(f.help)}</span>' if f.help else ""
         options = LISTS[f.options](context) if f.kind in ("select", "pick") else []
         if f.kind == "int":
             lo, hi = f.options.split(":")
-            field = f'<input type="number" name="{name}" min="{lo}" max="{hi}">'
+            given = (
+                picked.isascii()
+                and picked.isdigit()
+                and int(lo) <= int(picked) <= int(hi)
+            )
+            value = f' value="{int(picked)}"' if given else ""
+            field = f'<input type="number" name="{name}" min="{lo}" max="{hi}"{value}>'
             rows.append(f'<label class="text">{e(f.label)}{field}{hint}</label>')
         elif f.kind == "check":
+            on = " checked" if picked == "on" else ""
             rows.append(
-                f'<label><input type="checkbox" name="{name}"> {e(f.label)}</label><br>'
+                f'<label><input type="checkbox" name="{name}"{on}> {e(f.label)}</label>'
+                f"{hint}<br>"
             )
         elif f.kind == "pick":
-            boxes = "".join(
-                f'<label><input type="checkbox" name="{name}" value="{e(v)}"> {e(t)}</label> '
-                for v, t in options
+            boxes = (
+                "".join(
+                    f'<label><input type="checkbox" name="{name}" value="{e(v)}"> {e(t)}</label> '
+                    for v, t in options
+                )
+                or '<span class="note">The list is empty.</span>'
             )
             rows.append(
                 f"<fieldset><legend>{e(f.label)}</legend>{boxes}{hint}</fieldset>"
             )
         elif f.kind == "select":
-            picked = chosen.get(name, "")
-            items = "".join(
-                f'<option value="{e(v)}"{" selected" if v == picked else ""}>{e(t)}</option>'
-                for v, t in options
-            )
-            blank = (
-                "" if picked in dict(options) else '<option value="">choose</option>'
-            )
-            field = f'<select name="{name}">{blank}{items}</select>'
+            field = html.select(name, options, picked)
             rows.append(f'<label class="text">{e(f.label)}{field}{hint}</label>')
         else:
             field = (
@@ -288,22 +414,37 @@ def form_html(
                 else f'<input type="text" name="{name}">'
             )
             rows.append(f'<label class="text">{e(f.label)}{field}{hint}</label>')
+    said = "".join(f"<p>{e(line)}</p>" for line in about(step, context))
+    head = f'<div class="about">{said}</div>' if said else ""
     missing = step.blockers(context) if step.blockers else []
     if missing:
-        items = "".join(f"<li>{html.esc(m)}</li>" for m in missing)
-        where = (
-            f'<p>Set it on the {html.link("/settings", "settings page")}.</p>'
-            if any("this machine" in m for m in missing)
-            else ""
+        items = "".join(f"<li>{e(m)}</li>" for m in missing)
+        where = "".join(
+            f"<p>Set it on the {html.link(href, text)}.</p>"
+            for word, href, text in (
+                ("this machine", "/settings", "settings page"),
+                ("start page", "/", "start page"),
+            )
+            if any(word in m for m in missing)
         )
         return html.Html(
-            f'<p class="error">This step cannot start yet. Missing:</p><ul>{items}</ul>'
-            f"{where}"
+            f'{head}<p class="error">This step cannot start yet. Missing:</p>'
+            f"<ul>{items}</ul>{where}"
         )
     previews = step.writes or step.plan is not None
     phase = '<input type="hidden" name="phase" value="preview">' if previews else ""
     button = "Preview" if previews else "Run"
-    return html.form(f"/step/{step.name}", token, "".join(rows) + phase, button)
+    note = (
+        '<p class="note">The preview shows what would be written or run. Nothing '
+        "happens before you confirm it there.</p>"
+        if previews
+        else ""
+    )
+    return html.Html(
+        head
+        + html.form(f"/step/{step.name}", token, "".join(rows) + phase, button)
+        + note
+    )
 
 
 # --- results as data: tables, text, files -----------------------------------------------
@@ -447,17 +588,19 @@ def _tracked(root: Path) -> list[str]:
 
 
 def _candidates(c: Context) -> list[str]:
-    """The candidates of ``score``: the tracked Python files and, for a study, the Python
-    files of its directory ``controls/candidates/``, tracked or not."""
-    names = set(_tracked(c.root))
+    """The candidates of ``score``: for a study the Python files of its directory
+    ``controls/candidates/`` first, tracked or not, then the tracked Python files."""
     place = f"{c.study}/controls/candidates"
-    if c.study and (c.root / place).is_dir():
-        names |= {
+    first = (
+        sorted(
             f"{place}/{p.name}"
             for p in (c.root / place).iterdir()
             if p.suffix == ".py" and p.is_file() and not p.is_symlink()
-        }
-    return sorted(names)
+        )
+        if c.study and (c.root / place).is_dir()
+        else []
+    )
+    return first + [name for name in _tracked(c.root) if name not in first]
 
 
 def _bases(root: Path) -> list[tuple[str, str]]:
@@ -527,24 +670,43 @@ def _local_missing(c: Context) -> list[str]:
         f"{name} in the settings of this machine" for name, got in wanted if got is None
     ]
     if c.spec is not None and c.protocol not in c.spec.decisions:
-        missing.append(f"the decision record {c.protocol!r} that fixes the protocol")
+        missing.append(
+            f"the decision record {c.protocol!r} that fixes the protocol: write it with "
+            "the step new-decision, or choose another record on the start page"
+        )
     return missing
 
 
 def _study_run(c: Context, v: Values) -> str:
     """The run directory of ``local`` in a study: ``<study>/canary[-r<k>]`` for a canary,
-    else ``<study>/<unit>-seed<seed>-try<k>`` with the first k that is free."""
+    else ``<study>/<unit>-seed<seed>-try<k>`` with the first k that is free, which is the
+    next try after an aborted run. A completed run is refused, unless the form asks for the
+    repetition that the protocol names: its directory is ``<unit>-seed<seed>-again-try<k>``.
+    """
     base = c.root / c.study
     if v["canary"]:
-        path = results.free_path(base, "canary", "")
-    else:
-        if not v["seed"]:
-            raise ValueError("Seed: a run of a study names its seed")
-        stem, k = f"{_stem(c, str(v['unit']))}-seed{v['seed']}-try", 1
-        while (base / f"{stem}{k}").exists():
-            k += 1
-        path = base / f"{stem}{k}"
-    return path.relative_to(c.root).as_posix()
+        return results.free_path(base, "canary", "").relative_to(c.root).as_posix()
+    if not v["seed"]:
+        raise ValueError("Seed: a run of a study names its seed")
+    tail = "-again-try" if v.get("again") else "-try"
+    stem, k = f"{_stem(c, str(v['unit']))}-seed{v['seed']}{tail}", 1
+    while (base / f"{stem}{k}").exists():
+        record = base / f"{stem}{k}" / "run.toml"
+        done = read_toml(record) if record.is_file() else {}
+        if done.get("status") == "completed":
+            raise ValueError(
+                f"{c.study}/{stem}{k} is a completed run of this unit with this seed. A "
+                "completed run is not repeated, whatever its verdict: babregen report "
+                "lists a second one as a deviation that the protocol must name. "
+                + (
+                    "This repetition is completed as well."
+                    if v.get("again")
+                    else "Choose another seed, or tick the repetition if the protocol "
+                    "record names it."
+                )
+            )
+        k += 1
+    return (base / f"{stem}{k}").relative_to(c.root).as_posix()
 
 
 def _plan_local(c: Context, v: Values) -> Plan:
@@ -571,7 +733,7 @@ def _study_missing(c: Context) -> list[str]:
     """What a step of a study still needs: the study directory."""
     if c.study:
         return []
-    return ["the key study in regen/ui.toml, which names the study directory"]
+    return ["the study directory, which is named on the start page"]
 
 
 def _plan_rescore(c: Context, v: Values) -> Plan:
@@ -750,8 +912,8 @@ def preview(step: Step, plan: Plan, values: Values) -> Outcome:
     """What a long step would run, before the click: the command line and where it writes."""
     out = f" It writes {plan.out}." if plan.out else " It writes a new run directory."
     message = (
-        "The server runs exactly this command line, without a shell, in its own process "
-        f"group, and stops it when you cancel.{out}"
+        "Nothing has run yet. Start runs exactly this command line, without a shell, in "
+        f"its own process group, and Cancel stops it.{out}"
     )
     fields = {
         "action": f"/step/{step.name}",
@@ -863,8 +1025,10 @@ def _fields(*specs: str) -> tuple[Field, ...]:
     out = []
     for spec in specs:
         name, label, *rest = spec.split("|")
-        rest += [""] * (3 - len(rest))
-        out.append(Field(name, label, rest[0] or "text", rest[1], rest[2] != "*"))
+        rest += [""] * (4 - len(rest))
+        out.append(
+            Field(name, label, rest[0] or "text", rest[1], rest[2] != "*", rest[3])
+        )
     return tuple(out)
 
 
@@ -885,9 +1049,9 @@ STEPS: dict[str, Step] = {
         Step("schema", "Schema", _fields("kind|Kind|select|schemas", "write|Write it to regen/schemas/ (never overwrites)|check||*"), _schema, needs_spec=False),
         Step("explain", "Explain", _fields("id|Check|select|checks"), _explain, needs_spec=False),
         Step("example", "Example", _fields("kind|Kind|select|examples"), _example, needs_spec=False),
-        Step("mutate", "Mutation analysis", _fields(_UNIT, "max|Maximum number of mutants|int|1:1000|*", "timeout|Seconds per evaluation run|int|1:3600|*"), _never, plan=_plan_mutate),
-        Step("score", "Score a candidate", _fields(_UNIT, "candidate|Candidate (a tracked Python file)|select|candidates", "base|Base revision|select|bases"), _never, plan=_plan_score),
-        Step("local", "Regenerate with a local model", _fields(_UNIT, "attempts|Attempts|int|1:10|*", "seed|Seed|int|0:1000000|*", "canary|Run the canary only|check||*"), _never, plan=_plan_local, blockers=_local_missing),
+        Step("mutate", "Mutation analysis", _fields(_UNIT, "max|Maximum number of mutants|int|1:1000|*|Empty: every mutant.", "timeout|Seconds per evaluation run|int|1:3600|*|Empty: the default of mutate. A slower mutant counts as killed."), _never, plan=_plan_mutate),
+        Step("score", "Score a candidate", _fields(_UNIT, "candidate|Candidate|select|candidates||A Python file that is judged in place of the module of the unit: a tracked file, or in a study a file of its controls.", "base|Base revision|select|bases||The commit whose records and evaluations judge the candidate. A study uses HEAD."), _never, plan=_plan_score),
+        Step("local", "Regenerate with a local model", _fields(_UNIT, "attempts|Attempts|int|1:10|*|The first try and its repairs. Empty: the default of local.", "seed|Seed|int|0:1000000|*|The seed of the first session. A run of a study needs one.", "canary|Run the canary only|check||*| It judges no module and takes seconds. Run it once before the runs.", "again|Repeat a completed run of this seed|check||*| Only if the protocol record names the repetition. In a study the directory is <unit>-seed<seed>-again-try<k>."), _never, plan=_plan_local, blockers=_local_missing),
         Step("rescore", "Score the runs of the study again", (), _never, plan=_plan_rescore, blockers=_study_missing),
         Step("new-unit", "New unit", _fields("module|Module|select|unrecorded", "pace|Pace|select|paces"), _new_unit, writes=True),
         Step("add-intent", "Add an intent item", _fields(_UNIT, "scope|Scope", "invariant|Invariant|area", "reason|Reason|area", "id|Id|text||*", "evaluations|Evaluations (one test name per line)|area||*", "decisions|Decisions|pick|decisions|*"), _add_intent, writes=True),

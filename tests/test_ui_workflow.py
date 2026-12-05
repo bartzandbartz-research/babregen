@@ -72,7 +72,8 @@ def next_line(page: str, module: str = UNIT) -> str:
         if re.sub(r"<[^>]+>", "", first) != module:
             continue
         below = rows[index + 1] if index + 1 < len(rows) else ""
-        found = re.match(r"<td></td><td>(next: .*?)</td>", below, re.DOTALL)
+        # the line spans the columns after the first
+        found = re.match(r'<td></td><td colspan="7">(next: .*?)</td>', below, re.DOTALL)
         return found.group(1) if found else ""
     raise Precondition(f"the overview has no row for {module}")
 

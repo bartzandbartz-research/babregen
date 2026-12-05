@@ -910,3 +910,83 @@ Four decisions follow from the layout:
 Left out: a form for `protocol` and `study`, a step for `babregen report`, and rows of the
 units that count the runs of a study. The freeze by a tag and the files that no command
 writes stay in a terminal.
+
+## 15. A form for the study, the stages and one commit of the machine part (2026-12-05)
+
+The owner asked on 2026-12-05 for the form that section 14 left out and for an interface
+that a beginner can use without the tutorial open beside it. A trial of the machine part
+of a study through the pages showed where a person had to know something that no page
+said: what a step does, where it writes, which step comes next, when to commit and how
+to commit some ninety files that belong to several jobs.
+
+### The form (section 5)
+
+The start page gets a second form with the protocol and the study directory. The
+protocol is chosen from the decision records of the project. A value of the file that
+is no record stays selectable and is marked as such, so that the form never changes a
+value silently. The study directory is typed, because it does not exist yet when it is
+named. It is a name and is checked by the rule of section 14. The form writes
+`regen/ui.toml` through the same function as the pilots, as a job with a commit button.
+A study that is named after the freeze commit has been made needs a second commit before
+the first run. The form does not prevent this. The tutorial sets the key before the
+freeze.
+
+### The stages of a study (section 4)
+
+The section of the study on the overview becomes a table of eight stages in the order
+of a study: controls, mutation analysis, canary, runs, reproduction, commit, gate, and
+coding. Each row says what the study holds and names one link. One row is marked as
+the next. Three rules decide the links:
+
+- The runs stay the next stage until they are rescored, because the interface does not
+  know how many runs the protocol plans. The reproduction is offered from the first run
+  on and says that it comes after the last one.
+- The reproduction closes the machine part. From then on the controls, the mutation
+  analysis and the runs offer no link, and the commit does. A person can still open the
+  steps by their address. The table stops proposing them.
+- With a study, the line "next:" under a unit is left out for the steps of the study. Two
+  proposals with different orders on one page were the main source of doubt in the trial.
+
+The list of every result moves into a closed `details` element below the table.
+
+### The commit of the machine part (section 6)
+
+Section 6 knows two kinds of commit: the files of one job and the files that a review
+command reports. A study adds a third. Its machine part is written by many jobs, must be
+committed once, and holds files that no job wrote (the candidates of the controls, the
+hash of the model file, the log of the test suite). The page `/study/commit` therefore
+lists what git reports as new or changed below the study directory, without ignored
+files, symbolic links, the directories `gate` and `coding`, and anything below `sealed/`
+or `proposals/`. The rest of section 6 holds unchanged: the page shows the files and the
+fixed message, the form carries the digest of the list and of the content, and the commit
+is refused if the digest of the files on disk differs at the press. The server checks
+after the hooks that the commit holds exactly these files.
+
+The list comes from the disk and not from a job. This is acceptable for this one
+directory because every file below it is a result of the study by the layout of
+section 14. The person also sees the list before the press. No other directory gets such
+a page.
+
+### A completed run is not repeated
+
+The step `local` in a study refuses a unit and a seed that have a completed run. Before
+this change it wrote `-try2`, which is the name for the repetition of an aborted run and
+which the report lists as a deviation. A protocol may name a repetition, as the protocol
+of the tutorial does for one seed. The form has a box for this case. The directory
+then ends in `-again-try<k>`. The interface does not read the protocol record, so it
+cannot check that the record names the repetition. The label of the box says so.
+
+### What a page says
+
+Every step form starts with what the step does and where it writes for this project.
+The texts are constants of the step module, one for each step. A test compares their
+keys with the steps. The settings page offers the template and the reasoning mode as
+lists and says whether `local` has what it needs. The page of a run shows the generator
+as the run recorded it. The page of a canary shows the tools offered, the files after
+the session and the remotes, which are the three facts that a protocol asks the person to
+check. The page of a job is titled by its action and always links back to the overview.
+An error page says that nothing was changed and how to go back.
+
+Left out: a step for `babregen report`, a page that writes the files that no command
+writes, a check of the settings against the protocol record, and a count of the planned
+runs. The freeze by a tag stays in a terminal.

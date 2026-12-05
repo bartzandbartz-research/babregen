@@ -168,6 +168,34 @@ def _run_tables(data: dict) -> tuple[dict, ...]:
                 "rows": attempts,
             }
         )
+    generator = data.get("generator")
+    if isinstance(generator, dict):
+        keys = ("model", "template", "reasoning", "context_length", "temperature",
+                "top_p", "top_k", "seed")  # fmt: skip
+        tables.append(
+            {
+                "title": "Generator, as the run recorded it",
+                "headers": [k.replace("_", " ") for k in keys],
+                "rows": [[generator.get(k, "") for k in keys]],
+            }
+        )
+    canary = data.get("canary")
+    if isinstance(canary, dict):
+        listed = lambda value: ", ".join(str(x) for x in value) or "none"
+        remotes = data.get("egress", {}).get("remotes", [])
+        tables.append(
+            {
+                "title": "Canary: what the driver recorded",
+                "headers": ["tools offered", "files after the session", "remotes"],
+                "rows": [
+                    [
+                        listed(canary.get("tools_offered", [])),
+                        listed(canary.get("files_after", [])),
+                        listed(remotes),
+                    ]
+                ],
+            }
+        )
     final = data.get("final")
     if final:
         keys = ("attempt", "unit_tests_passed", "unit_tests_failed", "unit_tests_errors",

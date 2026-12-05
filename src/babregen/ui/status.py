@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen._tools import ConfigurationError
 from babregen.checks import check_unit
 from babregen.reports import deletion_test
 from babregen.review import coding, gate
@@ -41,12 +42,15 @@ __all__ = [
     "Cell",
     "PilotStatus",
     "ReviewDir",
+    "Stage",
     "UnitRow",
     "find_results",
     "pilot_status",
     "review_dirs",
     "review_id",
+    "study_changes",
     "study_rows",
+    "study_stages",
     "waits_for_operator",
 ]
 
@@ -273,6 +277,8 @@ def find_results(root: Path, study: str = "") -> Results:
 
 
 def _verdict(run: dict) -> str:
+    if run.get("status", "completed") != "completed":
+        return str(run["status"])  # an aborted run has no verdict
     accepted = run.get("accepted")
     if accepted is True:
         return "accepted"
@@ -317,6 +323,197 @@ def study_rows(found: Results, study: str) -> list[list[str]]:
         rows.append([part, Path(rel).name, str(data.get("unit", "")), result])
     order = ("control", "mutation", "canary", "run", "rescore")
     return sorted(rows, key=lambda row: (order.index(row[0]), row[1]))
+
+
+@dataclass(frozen=True)
+class Stage:
+    """One stage of a study, as the overview shows it.
+
+    Attributes:
+        name (str): The stage, such as ``controls``.
+        holds (str): What the study directory holds of it, in plain words.
+        action (str): The text of the link that takes the stage on; ``""`` if there is
+            nothing to do in the interface.
+        href (str): The address of that link.
+        next (bool): Whether this is the stage to go on with.
+    """
+
+    name: str
+    holds: str
+    action: str = ""
+    href: str = ""
+    next: bool = False
+
+
+def _some(n: int, one: str, many: str = "") -> str:
+    """``1 run`` or ``3 runs``; `many` is the plural if it is not `one` with an s."""
+    return f"{n} {one if n == 1 else many or one + 's'}"
+
+
+def _counted(rows: list[list[str]], *words: str) -> str:
+    """``3 accepted, 1 rejected``: how many results of `rows` end in each of `words`."""
+    counts = [(sum(1 for r in rows if r[3].endswith(w)), w) for w in words]
+    other = len(rows) - sum(n for n, _ in counts)
+    said = [f"{n} {w}" for n, w in counts if n] + ([f"{other} other"] if other else [])
+    return ", ".join(said)
+
+
+def study_stages(
+    found: Results,
+    study: str,
+    reviews: tuple[ReviewDir, ...] = (),
+    changed: int = 0,
+) -> tuple[Stage, ...]:
+    """The stages of the study directory `study` in the order of a study, with what each
+    holds and the link that takes it on; one stage is marked as the next.
+
+    The order is that of the tutorial: the controls, the mutation analysis, the canary,
+    the runs, the reproduction, the commit of all of them, then the gate and the coding,
+    which commit by themselves. The interface does not know how many runs the protocol
+    plans, so the reproduction is offered from the first run on, to be taken after the
+    last one. The reproduction closes the machine part: from then on the controls, the
+    mutation analysis and the runs offer no link, and the commit does.
+
+    Args:
+        found: What lies below ``regen/runs/``.
+        study: The study directory below the project root.
+        reviews: The gate and coding directories with their status.
+        changed: How many files of the machine part are not committed (`study_changes`).
+    """
+    rows = study_rows(found, study)
+    part = {
+        name: [r for r in rows if r[0] == name]
+        for name in ("control", "mutation", "canary", "run", "rescore")
+    }
+    survivors = sum(
+        d["planted"] - d["killed"]
+        for rel, d in found.mutations
+        if rel.startswith(f"{study}/mutation/")
+        and type(d.get("planted")) is int
+        and type(d.get("killed")) is int
+    )
+    rejected = sum(
+        1 for r in part["control"] + part["run"] if r[3].endswith("rejected")
+    )
+    review = {r.kind: r for r in reviews if r.path == f"{study}/{r.kind}"}
+    canary = any(r[3] in ("completed", "accepted") for r in part["canary"])
+    runs, rescored = len(part["run"]), len(part["rescore"])
+
+    def reviewed(kind: str, needed: int, what: tuple[str, str], none: str) -> Stage:
+        got = review.get(kind)
+        if got is not None:
+            done = got.stage == "complete"
+            return Stage(
+                kind, f"{got.stage}: {got.next}", "" if done else f"open the {kind}",
+                f"/review/{got.id}/",
+            )  # fmt: skip
+        if not needed:
+            return Stage(kind, none)
+        return Stage(kind, f"not started: {_some(needed, *what)}", f"start the {kind}", f"/step/{kind}-start")  # fmt: skip
+
+    stages = [
+        Stage(
+            "controls",
+            f"{len(part['control'])} scored: {_counted(part['control'], 'accepted', 'rejected')}"
+            if part["control"]
+            else "none scored",
+            "" if rescored else "score a control", "/step/score",
+        ),
+        Stage(
+            "mutation analysis",
+            f"{_some(len(part['mutation']), 'report')}, {_some(survivors, 'survivor')}"
+            if part["mutation"]
+            else "no report",
+            "" if rescored else "mutate a unit", "/step/mutate",
+        ),
+        Stage(
+            "canary",
+            ", ".join(r[3] for r in part["canary"]) or "not run",
+            "" if canary else "run the canary", "/step/local?canary=on",
+        ),
+        Stage(
+            "runs",
+            f"{_some(runs, 'run')}: {_counted(part['run'], 'accepted', 'rejected', 'aborted')}"
+            if runs
+            else "none",
+            "" if rescored else "start a run", "/step/local",
+        ),
+        Stage(
+            "reproduction",
+            f"{rescored} of {_some(runs, 'run')} rescored" if rescored else "not rescored",
+            "" if rescored or not runs else "rescore after the last run", "/step/rescore",
+        ),
+        Stage(
+            "commit",
+            f"not committed: {_some(changed, 'file')}" if changed else "nothing to commit",
+            "commit the machine part" if changed and rescored else "", "/study/commit",
+        ),
+        reviewed("gate", survivors, ("survivor", ""), "none needed: no mutant survived"),
+        reviewed(
+            "coding", rejected, ("rejected run or control", "rejected runs or controls"),
+            "none needed: nothing was rejected",
+        ),
+    ]  # fmt: skip
+    waiting = (
+        not part["control"],
+        not part["mutation"],
+        not canary,
+        True,  # the runs: the next one, until the reproduction is there
+        False,
+        bool(changed) and bool(rescored),
+        bool(stages[6].action),
+        bool(stages[7].action)
+        and ("coding" in review or any(r[3].endswith("rejected") for r in part["run"])),
+    )
+    if rescored:  # the machine part is closed: what is left is its commit
+        waiting = (False, False, False, False, *waiting[4:])
+    first = next((i for i, w in enumerate(waiting) if w), None)
+    return tuple(
+        Stage(s.name, s.holds, s.action, s.href, i == first)
+        for i, s in enumerate(stages)
+    )
+
+
+def study_changes(root: Path, study: str, inside: str | None = None) -> list[str]:
+    """The files of the machine part of the study that are not committed as they are.
+
+    The machine part is everything below the study directory outside its ``gate`` and its
+    ``coding``, which commit by themselves in the order that their checks ask for. A file
+    counts if it is on disk and new or changed against ``HEAD``; a file that git ignores
+    does not.
+
+    Args:
+        root: The project root.
+        study: The study directory below the project root.
+        inside: The path of the project inside its repository, with a trailing slash, if
+            the caller knows it; asked of git otherwise.
+
+    Returns:
+        list[str]: Paths below the project root, sorted.
+
+    Raises:
+        ConfigurationError: If git fails.
+    """
+    where = _git.prefix(root) if inside is None else inside
+    done = _git.run(
+        root, "--literal-pathspecs", "status", "--porcelain=v1", "-z",
+        "--untracked-files=all", "--no-renames", "--", study,
+    )  # fmt: skip
+    if done.returncode != 0:
+        raise ConfigurationError(
+            f"{root}: {done.stderr.strip() or 'git status failed'}"
+        )
+    names = []
+    for entry in done.stdout.split("\0"):
+        if len(entry) <= 3 or entry[2] != " " or not entry[3:].startswith(where):
+            continue
+        rel = entry[3:][len(where) :]
+        parts = Path(rel).relative_to(study).parts
+        if parts[0] in ("gate", "coding") or {"sealed", "proposals"} & set(parts):
+            continue
+        if (root / rel).is_file() and not (root / rel).is_symlink():
+            names.append(rel)
+    return sorted(names)
 
 
 def _names_of(found: Results, root: Path, path: Path, table: str) -> tuple[str, ...]:

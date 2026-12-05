@@ -99,6 +99,84 @@ def test_the_study_directory_is_kept_when_the_pilots_change(client, git_repo):
     )
 
 
+def test_the_start_page_sets_the_protocol_and_the_study_directory(client, git_repo):
+    config.write_ui(git_repo, config.UiConfig(("samplepkg.core",)))
+    page = client.get("/").body
+    assert "<h2>The protocol and the study directory</h2>" in page
+    assert '<option value="why-add">why-add</option>' in page  # a decision record
+    # the default protocol is no record of this project: it is shown as what it is
+    assert "regen-protocol (no such decision record yet)" in page
+    assert 'name="study" value=""' in page and "No study directory is named" in page
+    reply = client.post("/project", {"protocol": "why-add", "study": "study"})
+    job = client.get(f"/jobs/{job_of(reply)}").body
+    assert config.load_ui(git_repo) == config.UiConfig(
+        ("samplepkg.core",), "why-add", "study"
+    )
+    assert "<h1>Set the protocol and the study directory</h1>" in job
+    assert "set the protocol and the study directory of the interface" in job
+    page = client.get("/").body
+    assert '<option value="why-add" selected>' in page and "no such" not in page
+    assert 'name="study" value="study"' in page
+    assert "regen/runs/study does not exist yet" in page
+    (git_repo / "regen" / "runs" / "study").mkdir(parents=True)
+    assert "regen/runs/study exists." in client.get("/").body
+    job_of(client.post("/project", {"protocol": "why-add", "study": ""}))
+    assert config.load_ui(git_repo).study == ""  # an empty field: no study
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"protocol": "nope", "study": "study"},  # no decision record
+        {"protocol": "why-add", "study": "gate"},  # a place of the interface
+        {"protocol": "why-add", "study": "../elsewhere"},
+        {"protocol": "why-add", "study": "a b"},
+        {"protocol": "", "study": "study"},
+    ],
+)
+def test_the_form_of_the_study_refuses_what_is_no_record_and_no_name(
+    client, git_repo, fields
+):
+    reply = client.post("/project", fields)
+    assert reply.status == 400
+    assert "Nothing was changed" in reply.body and 'href="/overview"' in reply.body
+    assert not (git_repo / "regen" / "ui.toml").exists()
+
+
+def test_the_settings_say_what_local_still_needs(client):
+    page = client.get("/settings").body
+    assert "The step local cannot start yet" in page
+    assert "Missing: Model, Model SHA-256, Context length." in page
+    assert f'placeholder="{config.DEFAULT_PORT}"' in page
+    for name in (*config.TEMPLATES, *config.REASONING):
+        assert f'<option value="{name}">{name}</option>' in page
+    assert page.count("the default of local</option>") == 2
+
+
+def test_a_job_page_has_the_title_of_its_action_and_a_way_back(client):
+    reply = client.post("/settings", {"port": "9100"})
+    job = job_of(reply)
+    page = client.get(f"/jobs/{job}").body
+    assert "<h1>Save the settings of this machine</h1>" in page
+    assert f"<dt>job</dt><dd>{job}</dd>" in page
+    assert '<a href="/settings">Back to the settings</a>' in page
+    assert page.count('<a href="/overview">Back to the overview</a>') == 1
+
+
+def test_a_list_and_a_wide_cell_are_built_from_escaped_values():
+    listed = html.select("kind", [("a", "A & B"), ("b", "B")], "b")
+    assert listed == (
+        '<select name="kind"><option value="a">A &amp; B</option>'
+        '<option value="b" selected>B</option></select>'
+    )
+    assert '<option value="">choose</option>' in html.select("kind", [("a", "A")])
+    free = html.select("kind", [("a", "A")], "a", "the default", optional=True)
+    assert '<option value="">the default</option>' in free and "selected>A<" in free
+    assert "selected" not in html.select("kind", [("a", "A")], "<x>")
+    table = html.table(["one", "two", "three"], [["1", html.Wide("the <b>rest</b>")]])
+    assert '<td>1</td><td colspan="2">the <b>rest</b></td>' in table
+
+
 def test_a_pilot_must_be_one_that_the_server_listed(client, git_repo):
     for posted in (
         {"pilot": "samplepkg.nope"},
@@ -169,7 +247,9 @@ def test_the_settings_are_written_below_the_git_directory(client, git_repo, live
     saved = config.load_machine(state)
     assert saved.port == 9100 and saved.local.context_length == 32768
     assert (saved.local.template, saved.local.reasoning) == ("qwen4", "off")
-    assert 'name="template" value="qwen4"' in client.get("/settings").body
+    page = client.get("/settings").body
+    assert '<option value="qwen4" selected>' in page  # a list, not a free text
+    assert '<option value="off" selected>' in page and "has the values" in page
     assert stat.S_IMODE((state / "machine.toml").stat().st_mode) == 0o600
     assert 'name="port" value="9100"' in client.get("/settings").body
     assert git(git_repo, "status", "--porcelain") == ""  # never makes the tree dirty

@@ -2,7 +2,7 @@
 title: "The full workflow, from zero"
 subtitle: "A complete study on mathregen with one local model, in a terminal or in the browser"
 author: "Thomas Bartz-Beielstein"
-date: 2026-12-04
+date: 2026-12-05
 # The page refers to its sections by number, so the headings carry them.
 number-sections: true
 ---
@@ -22,6 +22,12 @@ page shows two ways to take them: Part B in a terminal (@sec-fw-gate,
 follows the parts A, B and D, or the parts A, C and D. The page is complete in itself.
 Links to other pages give background and are never needed to go on.
 
+The browser can take more than the two steps of the person. From the freeze on, the
+controls, the mutation analysis, the canary, the runs and their reproduction can be
+started on its pages as well (@sec-fw-ui-machine). A reader who wants this reads Part A
+up to @sec-fw-drafts and then Part C from its start. @tbl-fw-ui-entry gives the order of
+the sections.
+
 ```{python}
 #| label: setup
 #| echo: false
@@ -38,6 +44,15 @@ from _mathregen_demo import EXAMPLES_REF
 
 PAGE = Path("full-workflow.qmd").read_text(encoding="utf-8")
 SCRIPTS = Path("full-workflow")
+# The version of babregen that the tag of the examples installs.
+PINNED = tuple(int(n) for n in EXAMPLES_REF.removeprefix("babregen-v").split("."))
+
+
+def only_with_070(text: str) -> None:
+    """Print `text` while the tag of the examples still installs babregen 0.7.0, whose
+    interface has no study directory. The text leaves the page with the next tag."""
+    if PINNED <= (0, 7, 0):
+        print(text)
 
 
 def show_script(name: str) -> None:
@@ -79,9 +94,14 @@ this model are the review pages of the gate and of the coding and their `intake`
 Part C was tested on 2026-12-04 in a scratch clone, up to the first review page of the
 gate and of the coding. No rating was given in that test. The file chooser, the commits
 of the ratings and the agent buttons were therefore not pressed. They are described
-after the source of babregen 0.7.0 and the page [The browser interface](../ui.qmd). A
-hidden cell at the end of the page compares every `babregen` subcommand and option of the
-listings with the help of the tool.
+after the source of babregen 0.7.0 and the page [The browser interface](../ui.qmd).
+
+The machine part in the browser (@sec-fw-ui-machine) was tested on 2026-12-05 in a
+scratch clone, with a development version of babregen after 0.7.0, the model of this
+page and three runs in the place of eleven.
+
+A hidden cell at the end of the page compares every `babregen` subcommand and option of
+the listings with the help of the tool.
 :::
 
 ## What you will do {.unnumbered}
@@ -155,6 +175,9 @@ names it as the proposer (@sec-fw-models).
 
 : The stages of the study. The stages 1 to 8 are Part A, the stages 9 and 10 are Part B or Part C, and stage 11 is Part D. The times are those of a machine with Apple silicon and are meant as an order of magnitude. {#tbl-fw-stages}
 
+The stages 4 to 8 are the machine part of the study. Part A types them in a terminal.
+@sec-fw-ui-machine takes the same stages in the browser.
+
 The order of this page differs from the figure in one point. The figure draws the gate
 as a branch of the mutation analysis, before the runs. Here the gate comes after the
 runs. The reason is git: `babregen local` judges against the last commit. The gate
@@ -165,7 +188,9 @@ commit of the freeze as their base (@sec-fw-freeze).
 
 Part A is the same for both ways of the page and is typed in a terminal. It ends with
 the commit of everything that needs no person: the controls, the mutation analysis,
-the canary, the runs and their reproduction.
+the canary, the runs and their reproduction. This second half of Part A, from
+@sec-fw-controls to @sec-fw-commit, has a counterpart in the browser
+(@sec-fw-ui-machine).
 
 ## Tools {#sec-fw-tools}
 
@@ -531,8 +556,15 @@ an editor:
   record.
 - In `regen/ui.toml` the line `protocol = "regen-protocol-qwen4"` becomes
   `protocol = "my-study"`. The browser interface reads this value as the protocol of
-  its step `local`. The study does not use that step (@sec-fw-ui). The edit keeps the
-  file in line with the record.
+  its step `local`.
+
+A reader who takes the machine part in the browser (@sec-fw-ui-machine) adds one line
+below it, `study = "study"`. It names `regen/runs/study` as the study directory of the
+interface, whose steps then write where `babregen report` reads. The line must be part
+of the commit of the freeze: `babregen local` refuses a changed tracked file. A later commit would move the base of the runs. The start page of the interface has a form that
+writes both values of `regen/ui.toml` and may be used in the place of the editor, before
+the commit. Leave the line out with babregen 0.7.0, whose interface refuses a file with
+this key.
 
 Then confirm the two edits, check the records and stage the files:
 
@@ -1349,19 +1381,51 @@ git add $C
 git commit -m "coding: final answers"
 ```
 
-## Part C: the gate and the coding in the browser {.unnumbered}
+## Part C: the browser {.unnumbered}
 
 ## The browser interface {#sec-fw-ui}
 
-`babregen ui` puts the commands behind pages in a browser. It is the tool of the rater:
-it shows the state of every gate and coding directory, builds a review page on a
-button, takes the downloaded answers in, and commits the files of a step on another
-button. It serves on `127.0.0.1` only. Nothing leaves the machine.
+`babregen ui` puts the commands behind pages in a browser. It shows the state of the
+study, starts a step on a button, builds a review page, takes the downloaded answers in,
+and commits the files of a step on another button. It serves on `127.0.0.1` only. Nothing
+leaves the machine.
 
-Part C starts where Part A ends: the machine part is committed, the model is loaded, and
-the terminal has the variables `MODEL`, `PROPOSER` and `A`. Keep this terminal for the
-three listings of Part C that are not buttons. Open a second terminal for the
-interface, because the server occupies its terminal until Ctrl-C stops it:
+Part C can be entered at two points (@tbl-fw-ui-entry). Both need the terminal of Part A
+with its variables beside the browser, for the listings that are not buttons.
+
+| | from the freeze on | for the gate and the coding only |
+|:--|:--|:--|
+| typed in the terminal before | @sec-fw-tools to @sec-fw-freeze, and @sec-fw-drafts if wanted | all of Part A |
+| `regen/ui.toml` | holds `study = "study"` (@sec-fw-freeze) | may hold it |
+| read next | this section, @sec-fw-ui-machine, @sec-fw-two-ways, @sec-fw-ui-gate, @sec-fw-ui-coding | this section, @sec-fw-ui-gate, @sec-fw-ui-coding |
+| babregen | later than 0.7.0 | 0.7.0 or later |
+
+: The two entries into Part C. {#tbl-fw-ui-entry}
+
+```{python}
+#| echo: false
+#| output: asis
+only_with_070("""
+::: {.callout-warning}
+## With babregen 0.7.0 the machine part stays in the terminal
+
+The tag `babregen-v0.7.0` of the examples installs babregen 0.7.0. Its interface takes
+the gate and the coding as @sec-fw-ui-gate and @sec-fw-ui-coding describe. It has no
+study directory. Its steps `score`, `mutate` and `local` write to places that
+`babregen report` does not read, its step `local` passes no template, and it refuses a
+file `regen/ui.toml` with the key `study`. The first entry of @tbl-fw-ui-entry therefore
+needs a later version. `uv run babregen --version` prints the installed one.
+
+With 0.7.0, type the machine part as Part A says and enter Part C after its commit. The
+overview of 0.7.0 has no section for the study. Use its table "Review directories" and
+do not follow the lines that start with "next:". They read all of `regen/runs/`, where
+the study lies beside the archived runs of the examples.
+:::
+""")
+```
+
+Open a second terminal for the interface, because the server occupies its terminal until
+Ctrl-C stops it:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1377,36 +1441,24 @@ command needs a new approval. The last command opens the start page in the brows
 If it stops with the message that the port is taken, another server uses the port:
 stop that server first.
 The file `regen/ui.toml` of the examples names the package `mathregen` already, so the
-top bar says "pilots: 1 chosen". Go on to the page "Overview" of the top bar.
+top bar says "pilots: 1 chosen". Below the pilots, the start page has the form "The
+protocol and the study directory". It shows the two values of the freeze. Save nothing
+there after the freeze: the form writes `regen/ui.toml`, a tracked file, and
+`babregen local` refuses a changed tracked file. Go on to the page "Overview" of the top
+bar.
 
-The overview has two parts. The study uses the lower one. The upper part has one
-row for each unit, with a line that starts with "next:". These rows are made for a
-project that is worked with the interface from its first step. They read every run
-record below `regen/runs/` and take mutation reports from `regen/runs/mutate/` only. In
-this clone they mix the study with the archived runs of the examples and with the
-controls. In the test of this page the row of `primes` proposed the mutation analysis,
-although the report of the study existed. The row of `fibonacci` proposed to code a
-rejected run, which was a control. Do not follow these lines. The lower part, "Review
-directories", lists every gate and coding directory below `regen/runs/` with its stage
-and its next step, also one that was started in a terminal. Each directory links to a
-page of its own. Part C works on these two pages, the page of the gate and the page of
-the coding.
+The overview has three parts. The upper part has one row for each unit. It shows for
+each step the last result that is found anywhere below `regen/runs/`, which in this
+clone includes the archived runs of the examples. The middle part exists if
+`regen/ui.toml` names a study directory. This section, "Study regen/runs/study", has one
+row for each stage of the study. A row says what the study holds and links the step that
+takes the stage on. One row carries the mark "next" (@fig-fw-ui-study). The lower
+part, "Review directories", lists every gate and coding directory below `regen/runs/`
+with its stage and its next step, also one that was started in a terminal. Each
+directory links to a page of its own. The gate and the coding of Part C are worked on
+these two pages.
 
-The interface has steps for the machine part too. The study does not use them
-(@tbl-fw-ui-unused). The archive of a study has a fixed layout below
-`regen/runs/study/`, which `babregen report` reads (@sec-fw-report). The protocol
-fixes a prompt template that the step `local` does not pass. This is why Part A types
-the machine part in a terminal for both ways.
-
-| step of the interface | why the study does not use it |
-|:--|:--|
-| `score` | it writes the run directory `regen/runs/<date>-<unit>-score-<candidate>/` and not below `regen/runs/study/controls/`. Its form lists tracked Python files only, so the positive and the negative control of a unit cannot be chosen |
-| `mutate` | it writes its report to `regen/runs/mutate/` and not to `regen/runs/study/mutation/` |
-| `local` | it passes the model, the hash, the context length, the protocol, the seed and the attempts. Every other option has the default of the driver. The default template is `chatml`, the prompt format of Qwen3.x. Clause (6) asks for `qwen4`. A run that is started in the browser is therefore no run of the protocol of this page |
-| `gate start` | it lists the mutation reports of `regen/runs/mutate/` only and writes the gate to `regen/runs/gate/<date>-<unit>/` |
-| `coding start` | it writes the coding to `regen/runs/coding/<date>/`. Its list of rejected runs holds the rejected controls and a rejected run of the archive of the examples as well |
-
-: The steps of the interface that the study of this page does not use, for babregen 0.7.0. {#tbl-fw-ui-unused}
+![The section of the study on the overview, in the test of @sec-fw-tested with three runs. The runs are rescored, so the commit of the machine part is the next stage.](../img/ui-study.png){#fig-fw-ui-study}
 
 The steps that only read can be opened at any time. The step `check` of the overview,
 for example, shows the findings of `babregen check` as a table.
@@ -1429,6 +1481,253 @@ for example, shows the findings of `babregen check` as a table.
 
 : The commands of Part B and their place in Part C. {#tbl-fw-ui}
 
+## The machine part in the browser {#sec-fw-ui-machine}
+
+This section takes the stages 4 to 8 of @tbl-fw-stages in the browser: the controls, the
+mutation analysis, the canary, the runs and their reproduction. It stands in the place
+of @sec-fw-controls to @sec-fw-commit. A reader who typed those sections skips it.
+The interface starts the commands of those sections and writes the same files below
+`regen/runs/study/`. The definitions and the stops of the figure are explained there.
+Each step here links to them.
+
+```{python}
+#| echo: false
+#| output: asis
+only_with_070("""
+::: {.callout-warning}
+## This section needs a babregen later than 0.7.0
+
+`uv run babregen --version` must print a version later than 0.7.0. The tag
+`babregen-v0.7.0` of the examples installs 0.7.0, whose interface has no study
+directory. With 0.7.0, take @sec-fw-controls to @sec-fw-commit in the terminal.
+:::
+""")
+```
+
+The route starts after the freeze (@sec-fw-freeze), in the terminal of Part A. Check
+three things first:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+grep -n "^protocol\|^study" regen/ui.toml
+git status --short
+git log --oneline -1 my-study-v1
+```
+
+The `grep` must print the lines `protocol = "my-study"` and `study = "study"`. The
+status must print nothing. The last command must show the commit of the freeze. If
+the line `study` is missing, see @tbl-fw-trouble.
+
+### The files that no command writes
+
+Four candidates of the controls and two files of the setup are written by no command of
+babregen. Type them now. The listing needs the variables `A`, `SHA` and `MODEL_FILE`:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+mkdir -p $A/controls/candidates $A/setup
+for unit in fibonacci primes; do
+    git show my-study-v1:./src/mathregen/$unit.py > $A/controls/candidates/$unit-positive.py
+    uv run python -c "import ast, sys; d = ast.get_docstring(ast.parse(open(sys.argv[1]).read())); open(sys.argv[2], 'w').write(chr(34) * 3 + d + chr(34) * 3 + chr(10))" \
+        $A/controls/candidates/$unit-positive.py $A/controls/candidates/$unit-negative.py
+done
+ls $A/controls/candidates
+echo "$SHA  $(basename $MODEL_FILE)" > $A/setup/model-sha256.txt
+cat $A/setup/model-sha256.txt
+uv run pytest -q -p no:cacheprovider > $A/setup/pytest.log 2>&1
+tail -n 1 $A/setup/pytest.log
+lms ps
+```
+
+`ls` must print four files: for each unit the module of the tag (`-positive`) and its
+docstring alone (`-negative`). `cat` must print the 64 digits of the hash and the name
+of the model file. The log must end with `26 passed`. `lms ps` must show the model with
+context 32768 and one parallel prediction. New files below `regen/runs/` do not make
+the working tree dirty for `babregen local`.
+
+### The settings of this machine
+
+Start the interface (@sec-fw-ui) and open "Settings" in the top bar. The page holds what
+the step `local` must know about the model server (@tbl-fw-ui-settings). The values are
+kept below the git directory of this clone and are never committed.
+
+| field | value | fixed by |
+|:--|:--|:--|
+| Port of the server | empty | |
+| Model | the identifier in `$MODEL`, here `qwen4-35b-a3b` | @sec-fw-models |
+| Model SHA-256 | the 64 digits that `echo $SHA` prints | @sec-fw-hash |
+| Context length | `32768` | clause (6) |
+| Endpoint | empty, which means `http://127.0.0.1:1234` | the server of LM Studio |
+| Template | `qwen4` | clause (6) |
+| Reasoning | `off` | clause (6) |
+
+: The settings for the generator of this page. {#tbl-fw-ui-settings}
+
+Press "Save". The page then says that the step `local` has the values that it needs.
+The other options of clause (6) are `--attempts 3`, `--temperature 0.7`, `--top-p 0.8`,
+`--top-k 20` and `--score-timeout 120`. These are the defaults of `babregen local`, so
+the interface does not pass them. A hidden cell of this page compares them with the
+tool. A protocol that fixes other values for these options is run in a terminal.
+
+### How a step is taken
+
+Open "Overview" and find the section "Study regen/runs/study". Work through its table
+from top to bottom. Every step has three pages. The form starts with a box that says
+what the step does and where it writes. The button "Preview" leads to a page with the
+exact command line. Nothing runs before the button "Start" of that page. The result
+page shows the summary, tables that are read from the files of the step, and the log.
+It links back to the overview.
+
+One long step runs at a time. Wait for the result page before the next step is started.
+A result page also has a commit button, with a note above it. Do not press it in this
+study: a commit between two runs gives them different base commits. The machine part is
+committed once, at the end of this section.
+
+### Controls
+
+Follow the link "score a control" seven times, with the values of @tbl-fw-ui-controls.
+The base revision is "HEAD (the current commit)" each time, which is the commit of the
+freeze.
+
+| unit | candidate | name of the control | summary |
+|:--|:--|:--|:--|
+| `mathregen.fibonacci` | `regen/runs/study/controls/candidates/fibonacci-positive.py` | `fibonacci-positive` | accepted |
+| `mathregen.fibonacci` | `regen/runs/study/controls/candidates/fibonacci-negative.py` | `fibonacci-negative` | rejected |
+| `mathregen.primes` | `regen/runs/study/controls/candidates/primes-positive.py` | `primes-positive` | accepted |
+| `mathregen.primes` | `regen/runs/study/controls/candidates/primes-negative.py` | `primes-negative` | rejected |
+| `mathregen.fibonacci` | `candidates/fibonacci_doubling.py` | `fibonacci_doubling` | accepted |
+| `mathregen.primes` | `candidates/primes_sieve.py` | `primes_sieve` | accepted |
+| `mathregen.fibonacci` | `candidates/fibonacci_binet.py` | `fibonacci_binet` | rejected |
+
+: The seven controls in the form of the step `score`. {#tbl-fw-ui-controls}
+
+A control is named by its candidate, without `.py`. It lies in
+`regen/runs/study/controls/<name>/`. A rejected control has the state "result" and not
+"failed", because the exit code 1 of `score` is a verdict. After the seventh control the
+row "controls" of the overview must say "7 scored: 4 accepted, 3 rejected". This is the
+first stop of the figure (@sec-fw-controls). With another count, no run starts.
+
+### Mutation analysis
+
+Follow the link "mutate a unit" once for each unit. Leave "Maximum number of mutants"
+empty and type `10` into "Seconds per evaluation run", as clause (4) says. The summary
+must be `11 of 11 mutants killed` for `mathregen.fibonacci` and
+`28 of 31 mutants killed` for `mathregen.primes`. The result page of `primes` lists the
+three survivors with their diffs. They are the material of the gate
+(@sec-fw-mutation). The row "mutation analysis" then says "2 reports, 3 survivors".
+
+### Canary
+
+The link "run the canary" opens the form of the step `local` with the box "Run the
+canary only" ticked. Choose `mathregen.fibonacci` and press "Preview". Read the command
+line against clause (6) before the start. It must name `--model`, `--model-sha256`,
+`--context-length 32768`, `--protocol my-study`, `--template qwen4`, `--reasoning off`,
+`--canary` and `--out regen/runs/study/canary`. Then press "Start".
+
+The canary takes a few seconds. Its result page has the table "Canary: what the driver
+recorded", which must agree with @tbl-fw-ui-canary. This is the second stop of the
+figure (@def-fw-canary). If the table shows anything else, no run of this generator
+starts.
+
+| column | must show |
+|:--|:--|
+| tools offered | `none` |
+| files after the session | `canary.md, sessions.jsonl` |
+| remotes | `127.0.0.1:1234` |
+
+: What the result page of the canary must show. {#tbl-fw-ui-canary}
+
+### The runs
+
+![The form of the step `local` in a study. The box at the top names the generator of the settings, the protocol and the place of a run.](../img/ui-local.png){#fig-fw-ui-local}
+
+The link "start a run" opens the same form without the tick (@fig-fw-ui-local). Choose
+the unit, type the seed, leave "Attempts" empty and press "Preview" and "Start". The
+protocol asks for ten runs: each of the two units with the seeds 1 to 5. A run goes to
+`regen/runs/study/<unit>-seed<seed>-try1`. Its summary is "accepted", "rejected" or
+"aborted" with the class of the abort (@tbl-fw-run-ends). The table "Generator, as the
+run recorded it" of the result page shows the options of clause (6), also those that
+the interface left to the defaults.
+
+The rule for the decision "run aborted?" of the figure is built into the form
+(@sec-fw-runs):
+
+- After an aborted run, start the same unit and seed again. The form gives the
+  directory `-try2` and keeps the aborted one.
+- A completed run is not repeated, whatever its verdict. The form refuses a unit and a
+  seed that have a completed run.
+- Clause (8) names one repetition, seed 1 of `fibonacci`. Start it with the box "Repeat
+  a completed run of this seed" ticked. Its directory is `fibonacci-seed1-again-try1`.
+  Tick the box for no other run.
+
+After the eleventh run the row "runs" counts eleven runs with their verdicts.
+
+### Reproduction
+
+Follow the link "rescore after the last run". The step has no field. Press "Preview"
+and "Start". The summary names the number of rescored runs and must end with "every run
+is reproduced" (@sec-fw-rescore). The canary and an aborted run are not scored again.
+The reproduction closes the machine part: the rows of the controls, of the mutation
+analysis and of the runs offer no link from then on.
+
+### The commit of the machine part
+
+Two commands are typed before the commit, as in @sec-fw-commit. The first two lines
+look for the home directory of the machine in the archive and write it as
+`/Users/USER`. The last line checks the records:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+grep -rlI "$HOME" $A
+grep -rlI "$HOME" $A | xargs sed -i '' "s|$HOME|/Users/USER|g"
+uv run babregen check --strict
+```
+
+`bundle.md`, the candidates, `run.toml` and `sessions.jsonl` are bound by hashes and
+must not be among the files that the first `grep` lists. Leave out the second command
+if the first prints nothing. The check must report 0 errors and 0 warnings. If it
+reports anything else, read @imp-fw-late-citation first and skip the commit of the
+archive at its end.
+
+Then load the overview again. The row "commit" carries the mark "next" and says how
+many files are not committed (@fig-fw-ui-study). Follow the link "commit the machine
+part". The page lists every file of `regen/runs/study/` that is new or changed, each
+with its hash, and the fixed message
+`chore(regen): record the controls, the mutation analysis and the runs of the study`.
+Press "Commit". The commit holds exactly the listed files. If a file changed after the
+page was loaded, the commit is refused: load the page again and read the list. After
+the commit the row says "nothing to commit". The gate is the next stage if a mutant
+survived.
+
+The same model now writes the proposals, so it stays loaded:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git log --oneline -1
+lms ps
+PROPOSER=$MODEL
+```
+
+The first command must show the commit of the machine part. `lms ps` must still show the model. @tbl-fw-ui-machine compares this section with Part A. Go on with
+@sec-fw-two-ways, which says what the gate and the coding are, and then with
+@sec-fw-ui-gate.
+
+| stage | terminal (Part A) | browser (this section) |
+|:--|:--|:--|
+| candidates of the controls, files of the setup | a listing | the same commands, in the terminal |
+| options of the generator | the shell array `GEN` | the page "Settings", and the defaults of `local` |
+| controls | `babregen score`, seven times, with `--base my-study-v1` | "score a control", seven times, with the base `HEAD` |
+| mutation analysis | `babregen mutate --timeout 10` | "mutate a unit", with 10 seconds |
+| canary | `babregen local --canary`, then `grep` in `run.toml` | "run the canary", then the table of the result page |
+| runs | `babregen local --seed`, in a loop | "start a run", once for each run |
+| an aborted run | the same command with the name `-try2` | the same form, which gives `-try2` |
+| reproduction | `babregen rescore` | "rescore after the last run" |
+| home directory, check of the records | a listing | the same listing, in the terminal |
+| commit | `git add`, `git commit` | "commit the machine part" |
+| the log of a command | a file `.log` in the archive | the page of the job, outside the archive |
+
+: The machine part in the terminal and in the browser. {#tbl-fw-ui-machine}
+
 ## The gate in the browser {#sec-fw-ui-gate}
 
 The interface is used by the rater. Whoever draws and seals the proposals does not
@@ -1442,6 +1741,9 @@ cd ~/regen-study/babregen-examples/mathregen
 G=$A/gate
 bash $A/operate_gate.sh $G $PROPOSER $A/mutation/primes.toml
 ```
+
+The row "gate" of the study on the overview offers the link "start the gate". Do not
+follow it here: the script starts the gate itself.
 
 The script needs several minutes, most of it for two requests to the model. It starts
 the gate, lets the proposer write a verdict with a reason for every survivor, draws a
@@ -1462,7 +1764,8 @@ writes no file. Start it again then: a step whose file exists is not repeated.
 Everything else of the gate is done in the browser:
 
 1. Load the overview again and open `regen/runs/study/gate` in the table "Review
-   directories". The page of the gate shows the stage `sealed` and the line "Next:
+   directories". The row "gate" of the study links the same page. The page of the gate
+   shows the stage `sealed` and the line "Next:
    commit seal.toml". It lists the five files of the commit with their hashes
    (`seal.toml`, `gate.toml`, the two briefs and `.gitignore`), the branch and the
    message `gate(primes): seal`. Press "Commit". The branch `study` has no upstream, so
@@ -1495,7 +1798,9 @@ a coding is open: a review directory is bound to the version that started it.
 ## The coding in the browser {#sec-fw-ui-coding}
 
 The coding is started in the terminal of Part A, so that it lies where
-`babregen report` reads it. `coding start` takes the directories of the runs and
+`babregen report` reads it. The link "start the coding" of the study on the overview is
+not used: it writes to `regen/runs/study/coding`, where a practice coding would stand
+among the results. `coding start` takes the directories of the runs and
 refuses an accepted run, an aborted run and a canary. The listing therefore decides
 first between the two cases of @tbl-fw-coding-cases. It sets `C`, says which case
 holds, and starts the coding:
@@ -1804,7 +2109,12 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
 | `intake` says that a stage is "out of order" | the file belongs to another stage than the one that is next, for example an old download or a skipped listing | `uv run babregen gate check $G` prints the stage that is reached; continue with the listing of the next stage |
 | `intake` cannot find the file | the browser saved the download elsewhere, or under another name | `ls -lt ~/Downloads/*.toml`, and name the file in full |
-| the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/` and not the layout of the study | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
+| the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/`, and `regen/ui.toml` names no study directory or babregen is 0.7.0 | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
+| `babregen ui` refuses `regen/ui.toml` and names the key `study` | babregen is 0.7.0 | remove the line, or take a later version (@sec-fw-ui) |
+| the overview has no section "Study", and the line `study` is missing in `regen/ui.toml` after the freeze | the edit of @sec-fw-freeze was skipped | before the first control: set the value with the form of the start page, commit the file with the button of the result page, then `git tag -d my-study-v1` and `git tag my-study-v1` |
+| the form of the step `local` says that it cannot start yet | a value of the page "Settings" or the protocol record is missing | follow the link of the message (@sec-fw-ui-machine) |
+| the form of `local` refuses a run because a completed run of this unit and seed exists | a completed run is not repeated | choose the next seed, and tick the repetition only for the run that clause (8) names |
+| a step is refused with a link to a job that runs | one long step runs at a time | wait for the result page of that job |
 | the page of the coding shows a sentence in the place of an agent button | the command of `regen/agents.toml` is not approved, or it changed since the approval | stop the interface, run `uv run babregen ui --approve` in the same terminal, start it again |
 | a review page of the interface does not show answers that were begun | the page was begun as a file, or the interface now uses another port | finish the page at the address at which it was begun (@sec-fw-two-ways) |
 | a command of the gate or the coding refuses a directory "of another version" | babregen was upgraded while the review was open | finish the review with the version that started it |
@@ -1866,9 +2176,22 @@ check of the gate reported 0 problems. A practice coding of the control
 `started` and built the own page. The buttons were pressed by the requests of a
 script and not in a browser window. No rating and no answer was given, so the test
 ends there: the intake through the file chooser, the commits of the ratings, the two
-agent buttons and the final page of the coding were not run. The observations of
-@sec-fw-ui on the rows of the units and of @tbl-fw-ui-unused on the lists of
-`gate start` and `coding start` are from this test.
+agent buttons and the final page of the coding were not run. The remark of @sec-fw-ui
+on the lines "next:" of the overview of 0.7.0 is from this test.
+
+The machine part in the browser (@sec-fw-ui-machine) was tested on 2026-12-05 with a
+development version of babregen after 0.7.0, in a scratch clone at the tag
+`babregen-v0.7.0`, with the model and the settings of this page. The pages were
+requested by a script and not in a browser window. The form of the start page wrote the
+protocol and the study directory before the freeze. The seven controls gave the verdicts
+of @tbl-fw-ui-controls. The mutation analysis killed 11 of 11 mutants of `fibonacci` and
+28 of 31 of `primes`. The canary recorded what @tbl-fw-ui-canary shows. Three runs were
+made and not the eleven of the protocol: seed 1 of each unit and the repetition of
+seed 1 of `fibonacci`. All three were accepted. The form refused a run without a seed
+and a second run of a completed seed without the tick. `rescore` reproduced the three runs. One commit took the 95 files of the machine part. `babregen report` then
+listed one base commit with the tag `my-study-v1`, three reproduced runs and one
+deviation, the repetition that clause (8) names. @fig-fw-ui-study and @fig-fw-ui-local
+are from this test. The gate and the coding were not continued from there.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for
@@ -1945,6 +2268,20 @@ other = {"--branch", "--detach", "--force", "--global", "--parallel", "--install
 options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
 assert options - other <= known, options - other - known
 assert subprocess.run(["bash", "-n", str(SCRIPTS / "operate_gate.sh")], check=False).returncode == 0
+# The options of clause (6) that the interface does not pass are the defaults of local.
+from babregen.cli import build_parser
+
+needed = ["--model", "m", "--model-sha256", "0" * 64, "--context-length", "1", "--protocol", "p"]
+default = build_parser().parse_args(["local", "fibonacci", *needed])
+assert (default.attempts, default.temperature, default.top_p, default.top_k) == (3, 0.7, 0.8, 20)
+assert default.score_timeout == 120 and default.endpoint == "http://127.0.0.1:1234"
+assert "--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120" in " ".join(PAGE.split())
+# The texts of the interface that the page quotes.
+from babregen.ui import routes, steps as ui_steps
+
+assert routes.STUDY_MESSAGE in PAGE
+for quoted in ("Run the canary only", "Repeat a completed run of this seed"):
+    assert any(quoted == field.label for field in ui_steps.STEPS["local"].fields), quoted
 # The agent commands of the page are the ones that the interface accepts.
 agents = re.search(r"^```toml\n(format = 1\n.*?)^```", PAGE, flags=re.S | re.M).group(1)
 roles = {a["role"]: a["argv"] for a in tomllib.loads(agents)["agent"]}

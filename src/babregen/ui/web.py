@@ -149,7 +149,11 @@ def render(
 
 
 def problem(request: Request, status_code: int, title: str, message: str) -> Response:
-    body = f'<p class="error">{html.esc(message)}</p>'
+    body = (
+        f'<p class="error">{html.esc(message)}</p>'
+        '<p class="note">Nothing was changed. The back button of the browser returns to '
+        f"the page you came from, or go to the {html.link('/overview', 'overview')}.</p>"
+    )
     return render(request, title, body, status_code=status_code, counters=[])
 
 

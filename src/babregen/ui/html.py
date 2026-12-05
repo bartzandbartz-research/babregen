@@ -27,6 +27,7 @@ __all__ = [
     "EXTRA_STYLE",
     "SCRIPT",
     "Html",
+    "Wide",
     "badge",
     "cell",
     "editor_link",
@@ -34,6 +35,7 @@ __all__ = [
     "form",
     "link",
     "page",
+    "select",
     "stylesheet",
     "table",
 ]
@@ -51,7 +53,12 @@ dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem;margi
 dl.facts dt{font-weight:600}dl.facts dd{margin:0}
 .log{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap}
 .note{color:#555;font-size:.9rem}
-input[type=number]{font:inherit}
+label.text .note,fieldset .note{display:block;font-weight:400}
+label.text select,label.text input[type=number]{display:block;margin-top:.2rem;font:inherit;max-width:100%}
+label.text input[type=number]{width:9rem}
+.about{background:#fff;border:1px solid #d8d8d2;border-radius:8px;padding:.6rem 1rem;margin:.8rem 0}
+.about p{margin:.3rem 0}
+h2{margin-top:1.4rem}
 """
 """The rules that the interface adds to the style sheet of the review pages."""
 
@@ -143,13 +150,56 @@ def badge(text: str, kind: str = "") -> Html:
     return Html(f'<span class="badge {_kind(kind)}">{esc(text)}</span>')
 
 
+class Wide(Html):
+    """The content of a table cell that spans the columns to the end of its row."""
+
+    __slots__ = ()
+
+
 def table(headers: Sequence[object], rows: Iterable[Sequence[object]]) -> Html:
-    """A table; a cell that is not `Html` is escaped."""
+    """A table; a cell that is not `Html` is escaped, and a `Wide` cell, the last of its
+    row, spans the columns that are left."""
     head = "".join(f"<th>{esc(h)}</th>" for h in headers)
-    body = "".join(
-        "<tr>" + "".join(f"<td>{cell(c)}</td>" for c in row) + "</tr>" for row in rows
-    )
+
+    def one(row: Sequence[object]) -> str:
+        cells = []
+        for at, c in enumerate(row):
+            span = f' colspan="{len(headers) - at}"' if isinstance(c, Wide) else ""
+            cells.append(f"<td{span}>{cell(c)}</td>")
+        return "<tr>" + "".join(cells) + "</tr>"
+
+    body = "".join(one(row) for row in rows)
     return Html(f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>")
+
+
+def select(
+    name: str,
+    options: Iterable[tuple[str, str]],
+    picked: str = "",
+    blank: str = "choose",
+    optional: bool = False,
+) -> Html:
+    """A drop-down list; values and texts are escaped.
+
+    Args:
+        name: The form field.
+        options: Value and text pairs.
+        picked: The value that is selected, if it is one of the options.
+        blank: The text of the first option, whose value is empty.
+        optional: Whether the empty option stays when `picked` is an option: an empty
+            value is then an answer. Otherwise the empty option is shown only as long as
+            nothing is picked.
+
+    """
+    listed = list(options)
+    known = picked in [value for value, _ in listed]
+    first = f'<option value="">{esc(blank)}</option>' if optional or not known else ""
+    items = "".join(
+        f'<option value="{esc(value)}"{" selected" if known and value == picked else ""}>'
+        f"{esc(text)}</option>"
+        for value, text in listed
+    )
+    return Html(f'<select name="{esc(name)}">{first}{items}</select>')
 
 
 def form(action: str, token: str, inner: str, button: str = "Save") -> Html:

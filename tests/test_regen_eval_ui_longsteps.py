@@ -624,16 +624,106 @@ def test_a_candidate_of_a_study_may_be_an_untracked_file_of_its_controls(sub):
         steps.read_values(step, context(sub), form)
     ctx = context(sub, study=STUDY)
     listed = [v for v, _ in steps.LISTS["candidates"](ctx)]
-    assert name in listed and MODULE in listed
+    assert listed[0] == name and MODULE in listed  # the files of the study come first
     assert not [v for v in listed if v.endswith(("notes.txt", "link.py", "loose.py"))]
     plan = step.plan(ctx, steps.read_values(step, ctx, form))
     assert plan.out == f"{STUDY}/controls/calc-positive" and name in plan.argv
 
 
+def test_a_completed_run_of_a_study_is_repeated_only_if_the_form_says_so(sub):
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY)
+    local = steps.STEPS["local"]
+    run_toml(sub / STUDY / "core.calc-seed3-try1", protocol="why-add", status="aborted")
+    second = local.plan(ctx, values(local, unit=UNIT, seed="3"))
+    assert second.out == f"{STUDY}/core.calc-seed3-try2"  # the try after an abort
+    run_toml(sub / STUDY / "core.calc-seed3-try2", protocol="why-add", accepted=True)
+    with pytest.raises(ValueError, match="completed run .* tick the repetition"):
+        local.plan(ctx, values(local, unit=UNIT, seed="3"))
+    named = local.plan(ctx, values(local, unit=UNIT, seed="3", again=True))
+    assert named.out == f"{STUDY}/core.calc-seed3-again-try1"
+    run_toml(sub / STUDY / "core.calc-seed3-again-try1", protocol="why-add")
+    with pytest.raises(ValueError, match="This repetition is completed as well"):
+        local.plan(ctx, values(local, unit=UNIT, seed="3", again=True))
+    other = local.plan(ctx, values(local, unit=UNIT, seed="4"))
+    assert other.out == f"{STUDY}/core.calc-seed4-try1"
+    free = context(sub, machine=MACHINE, protocol="why-add")  # no study: no rule
+    assert local.plan(free, values(local, unit=UNIT, seed="3", again=True)).out == ""
+
+
+def test_every_form_says_what_its_step_does_and_where_it_writes(browser, sub):
+    assert set(steps.ABOUT) == set(steps.STEPS)
+    options = config.LocalOptions("qwen4-35b-a3b", "cd" * 32, 32768, None, "qwen4")
+    machine = config.MachineConfig(None, options)
+    bare = context(sub, machine=machine, protocol="why-add")
+    named = context(sub, machine=machine, protocol="why-add", study=STUDY)
+    told = {
+        name: " ".join(steps.about(step, named)) for name, step in steps.STEPS.items()
+    }
+    assert f"{STUDY}/mutation/<unit>.toml" in told["mutate"]
+    assert f"{STUDY}/controls/candidates/" in told["score"]
+    assert f"{STUDY}/<unit>-seed<seed>-try<k>" in told["local"]
+    assert (
+        "Generator: qwen4-35b-a3b, template qwen4, reasoning the default"
+        in told["local"]
+    )
+    assert "Protocol: why-add." in told["local"]
+    assert f"{STUDY}/rescore" in told["rescore"]
+    assert f"{STUDY}/gate" in told["gate-start"]
+    assert f"{STUDY}/coding" in told["coding-start"]
+    assert "regen/runs/mutate/" in " ".join(steps.about(steps.STEPS["mutate"], bare))
+    assert STUDY not in " ".join(steps.about(steps.STEPS["local"], bare))
+    page = browser.get("/step/mutate").body
+    assert '<div class="about"><p>Plants small faults' in page
+    assert "Empty: every mutant." in page  # the hint of a field
+    assert "Nothing happens before you confirm it there" in page
+    assert (
+        "Nothing happens before" not in browser.get("/step/check").body
+    )  # it only reads
+
+
+def test_a_link_fills_a_number_and_a_check_box_of_a_form(sub):
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY)
+    local = steps.STEPS["local"]
+    page = steps.form_html(local, ctx, "t", {"canary": "on", "seed": "4", "unit": UNIT})
+    assert (
+        'name="canary" checked>' in page
+        and 'name="seed" min="0" max="1000000" value="4">' in page
+    )
+    assert f'<option value="{UNIT}" selected>' in page and 'name="again">' in page
+    odd = steps.form_html(local, ctx, "t", {"canary": "yes", "seed": "99999999"})
+    assert "checked" not in odd and 'value="99999999"' not in odd
+    assert (
+        "value="
+        not in steps.form_html(local, ctx, "t", {"seed": "<b>"}).split("seed")[1][:60]
+    )
+
+
+def test_the_page_of_a_canary_shows_what_the_driver_recorded(sub):
+    out = f"{STUDY}/canary"
+    (sub / out).mkdir(parents=True)
+    (sub / out / "run.toml").write_text(
+        'unit = "core.calc"\nprotocol = "canary"\nstatus = "completed"\n'
+        '[generator]\nmodel = "m"\ntemplate = "qwen4"\nreasoning = "off"\n'
+        "context_length = 32768\ntemperature = 0.7\ntop_p = 0.8\ntop_k = 20\nseed = 1\n"
+        '[canary]\ntools_offered = []\nfiles_after = ["canary.md", "sessions.jsonl"]\n'
+        '[egress]\nremotes = ["127.0.0.1:1234"]\n'
+    )
+    outcome = results.collect_local(sub, set(), out)(0)
+    tables = {t["title"]: t for t in outcome.tables}
+    assert outcome.summary == "completed"
+    assert tables["Canary: what the driver recorded"]["rows"] == [
+        ["none", "canary.md, sessions.jsonl", "127.0.0.1:1234"]
+    ]
+    generator = tables["Generator, as the run recorded it"]
+    assert generator["headers"][:3] == ["model", "template", "reasoning"]
+    assert generator["rows"] == [["m", "qwen4", "off", 32768, 0.7, 0.8, 20, 1]]
+
+
 def test_rescore_needs_a_study_and_never_overwrites(browser, sub):
     page = browser.get("/step/rescore").body
     assert "cannot start yet" in page and "<button" not in page
-    assert "the key study in regen/ui.toml" in page and "settings page" not in page
+    assert "the study directory, which is named on the start page" in page
+    assert '<a href="/">start page</a>' in page and "settings page" not in page
     refused = browser.post("/step/rescore", {"phase": "preview"})
     assert refused.status == 400 and "Missing" in refused.body
     step = steps.STEPS["rescore"]

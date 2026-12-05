@@ -628,11 +628,171 @@ def test_the_overview_lists_what_the_study_holds_and_links_its_steps(sub):
     with running(sub) as server:
         web = Client(server)
         web.login()
-        assert "<h2>Study" not in web.get("/overview").body
+        bare = web.get("/overview").body
+        assert "No study directory is named" in bare and "badge running" not in bare
         config.write_ui(sub, config.UiConfig(("samplepkg.core",), study="study"))
         page = web.get("/overview").body
-    assert f"<h2>Study {STUDY}</h2>" in page and "Commit after the last run" in page
-    for step in ("score", "mutate", "local", "rescore", "gate-start", "coding-start"):
-        assert f'href="/step/{step}"' in page
+    assert f"<h2>Study {STUDY}</h2>" in page and "after the last run" in page
+    for address in ("/step/gate-start", "/step/coding-start", "/study/commit"):
+        assert f'href="{address}"' in page
+    for address in ("score", "mutate", "local", "rescore"):
+        # the runs of this study are rescored: its machine part is closed
+        assert f'href="/step/{address}"' not in page
     text = re.sub(r"<[^>]+>", " ", page)
     assert "core.calc-seed3-try1" in text and "2 of 4 killed" in text
+    assert "1 of 1 run rescored" in text and "1 report, 2 survivors" in text
+
+
+def test_the_stages_of_a_study_name_what_is_next(sub):
+    def stages(changed=0, reviews=()):
+        found = status.find_results(sub, STUDY)
+        return {
+            stage.name: stage
+            for stage in status.study_stages(found, STUDY, reviews, changed)
+        }
+
+    def upcoming(**given):
+        return [name for name, stage in stages(**given).items() if stage.next]
+
+    first = stages()
+    assert list(first) == [
+        "controls",
+        "mutation analysis",
+        "canary",
+        "runs",
+        "reproduction",
+        "commit",
+        "gate",
+        "coding",
+    ]
+    assert upcoming() == ["controls"] and first["controls"].holds == "none scored"
+    assert first["canary"].href == "/step/local?canary=on"
+    assert first["reproduction"].action == ""  # nothing to rescore yet
+    run_toml(sub / STUDY / "controls" / "calc-negative")
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True)
+    assert upcoming() == ["mutation analysis"]
+    assert stages()["controls"].holds == "2 scored: 1 accepted, 1 rejected"
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=2)
+    assert upcoming() == ["canary"]
+    assert stages()["mutation analysis"].holds == "1 report, 2 survivors"
+    run_toml(sub / STUDY / "canary", protocol="canary", accepted=True)
+    assert upcoming() == ["runs"] and stages()["canary"].action == ""
+    run_toml(sub / STUDY / "core.calc-seed1-try1", protocol="why-add", accepted=True)
+    run_toml(sub / STUDY / "core.calc-seed2-try1", protocol="why-add", status="aborted")
+    now = stages(changed=9)
+    assert upcoming(changed=9) == ["runs"]  # the next run, until the runs are rescored
+    assert now["runs"].holds == "2 runs: 1 accepted, 1 aborted"
+    assert now["reproduction"].action == "rescore after the last run"
+    assert now["commit"].holds == "not committed: 9 files"
+    assert now["commit"].action == ""  # a commit between two runs moves the base
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
+    closed = stages(changed=9)
+    assert upcoming(changed=9) == ["commit"]
+    assert closed["commit"].href == "/study/commit"
+    for name in ("controls", "mutation analysis", "runs", "reproduction"):
+        assert closed[name].action == "", name  # the machine part is closed
+    assert closed["reproduction"].holds == "1 of 2 runs rescored"
+    assert closed["coding"].holds == "not started: 1 rejected run or control"
+    assert upcoming() == ["gate"]  # committed: the survivors come next
+    assert stages()["gate"].href == "/step/gate-start"
+    # a rejected control can be coded for practice, but nothing asks for it
+    assert stages()["coding"].action == "start the coding"
+    spec = load_spec(sub)
+    gate.start(
+        spec, sub / STUDY / "gate", [sub / STUDY / "mutation" / "core.calc.toml"]
+    )
+    found = status.find_results(sub, STUDY)
+    reviews = status.review_dirs(spec, found)
+    opened = stages(reviews=reviews)["gate"]
+    assert opened.action == "open the gate" and opened.href.startswith("/review/gate-")
+    assert upcoming(reviews=reviews) == ["gate"]
+
+
+def test_the_changes_of_a_study_are_its_machine_part(sub):
+    def touch(rel: str, text: str = "x\n") -> None:
+        path = sub / STUDY / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    assert status.study_changes(sub, STUDY) == []
+    for rel in (
+        "controls/calc/run.toml",
+        "mutation/core.calc.toml",
+        "core.calc-seed1-try1/run.toml",
+        "rescore/core.calc-seed1-try1/run.toml",
+        "gate/gate.toml",
+        "gate/sealed/first.toml",
+        "coding/coding.toml",
+        "coding/proposals/a.toml",
+        "ignored.log",
+    ):
+        touch(rel)
+    (sub / ".gitignore").write_text("*.log\n")
+    (sub / STUDY / "link.toml").symlink_to(sub / STUDY / "mutation" / "core.calc.toml")
+    (sub / "regen" / "runs" / "elsewhere.toml").write_text("x\n")
+    machine = [
+        f"{STUDY}/controls/calc/run.toml",
+        f"{STUDY}/core.calc-seed1-try1/run.toml",
+        f"{STUDY}/mutation/core.calc.toml",
+        f"{STUDY}/rescore/core.calc-seed1-try1/run.toml",
+    ]
+    assert status.study_changes(sub, STUDY) == machine
+    git(sub, "add", "--", *machine)
+    git(sub, "commit", "-q", "-m", "the machine part")
+    assert status.study_changes(sub, STUDY) == []
+    touch("mutation/core.calc.toml", "changed\n")
+    assert status.study_changes(sub, STUDY) == [f"{STUDY}/mutation/core.calc.toml"]
+
+
+def test_the_machine_part_of_a_study_is_committed_with_one_button(sub):
+    run_toml(sub / STUDY / "controls" / "calc-negative")
+    run_toml(sub / STUDY / "core.calc-seed1-try1", protocol="why-add", accepted=True)
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
+    (sub / STUDY / "gate").mkdir()
+    (sub / STUDY / "gate" / "gate.toml").write_text("x = 1\n")
+    before = git(sub, "rev-parse", "HEAD")
+    with running(sub) as server:
+        web = Client(server)
+        web.login()
+        assert web.get("/study/commit").status == 400  # no study is named
+        config.write_ui(sub, config.UiConfig(("samplepkg.core",), study="study"))
+        git(sub, "add", "regen/ui.toml")
+        git(sub, "commit", "-q", "-m", "name the study")
+        overview = web.get("/overview").body
+        assert (
+            'href="/study/commit"' in overview and "not committed: 6 files" in overview
+        )
+        page = web.get("/study/commit").body
+        assert "6 files of regen/runs/study are new or changed" in page
+        assert "after the last run and after rescore" in page
+        assert "gate.toml" not in page  # the gate commits by itself
+        digest = re.search(r'name="digest" value="([0-9a-f]{64})"', page).group(1)
+        assert web.post("/study/commit", {"digest": "0" * 64}).status == 303
+        job = web.post("/study/commit", {"digest": digest})
+        assert job.status == 303
+        done = web.get(job.headers["location"]).body
+        again = web.get("/study/commit").body
+        assert web.post("/study/commit", {"digest": digest}).status == 404
+    assert "committed" in done and "is committed as it is" in again
+    log = git(sub, "log", "--format=%s", f"{before}..HEAD").splitlines()
+    assert log[0] == (
+        "chore(regen): record the controls, the mutation analysis and the runs of the "
+        "study"
+    )
+    assert len(log) == 2  # the wrong digest committed nothing
+    held = git(sub, "show", "--name-only", "--format=", "HEAD").split()
+    assert len(held) == 6 and all("/study/" in name for name in held)
+    assert not [name for name in held if "/gate/" in name]
+
+
+def test_with_a_study_its_table_and_not_the_unit_row_orders_the_steps(sub):
+    with running(sub) as server:
+        web = Client(server)
+        web.login()
+        bare = web.get("/overview").body
+        config.write_ui(sub, config.UiConfig(("samplepkg.core",), study="study"))
+        named = web.get("/overview").body
+    assert "next: run the mutation analysis of core.calc" in bare
+    assert "next: run the mutation analysis" not in named
+    assert 'colspan="7"' in bare  # the line of a unit spans the row
+    assert '<span class="badge running">next</span>' in named

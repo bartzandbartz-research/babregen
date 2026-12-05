@@ -279,3 +279,8 @@ kind = "test"
 ref = "tests/test_regen_eval_ui_config.py"
 kind = "test"
 note = "the values of --template and --reasoning"
+
+[[consumers]]
+ref = "docs/tutorials/full-workflow.qmd"
+kind = "doc"
+note = "a hidden cell reads the defaults of `local` from `build_parser`, which the text states"

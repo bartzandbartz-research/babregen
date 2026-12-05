@@ -353,3 +353,8 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_study.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/ui/status.py"
+kind = "code"
+note = "raises `ConfigurationError`"

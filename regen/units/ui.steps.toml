@@ -8,11 +8,13 @@ tables; the four writers show a preview first and write only on a second request
 same fields."""
 pace = "medium"
 public = [
+    "ABOUT",
     "STEPS",
     "Context",
     "Field",
     "Plan",
     "Step",
+    "about",
     "form_html",
     "hidden_fields",
     "preview",
@@ -219,3 +221,33 @@ evaluations = [
     "test_a_real_study_through_the_interface_is_what_the_report_reads",
 ]
 decisions = ["browser-interface", "study-report"]
+
+[[intent]]
+id = "UISTP-7"
+scope = "ABOUT, about, form_html, the step local in a study"
+invariant = """
+Every step has an entry in ABOUT, and its form starts with what the step does and, for a step
+that writes, where it writes for this project, with a study directory and without. A link of the
+overview fills a listed option, a number within the bounds of its field and a check box, and
+nothing else. In a study the step local refuses a run whose unit and seed have a completed run,
+unless the form asks for the repetition, whose directory ends in -again-try<k>. An aborted run
+is followed by the next try. The result of a run shows the options of the generator as the run
+recorded them, and the result of a canary shows the tools offered, the files after the session
+and the remotes."""
+reason = """
+A beginner cannot know what mutate or local does or where a result goes, and a form without this
+is a row of unlabeled choices. A repeated completed run is a deviation in babregen report unless
+the protocol names it, so the interface asks for an explicit tick. The canary passes on what the
+driver recorded, which the reader must be able to see without a terminal."""
+evaluations = [
+    "test_every_form_says_what_its_step_does_and_where_it_writes",
+    "test_a_link_fills_a_number_and_a_check_box_of_a_form",
+    "test_a_completed_run_of_a_study_is_repeated_only_if_the_form_says_so",
+    "test_the_page_of_a_canary_shows_what_the_driver_recorded",
+]
+decisions = ["browser-interface", "study-report"]
+
+[[consumers]]
+ref = "docs/tutorials/full-workflow.qmd"
+kind = "doc"
+note = "a hidden cell compares the labels of the step `local` that the text quotes with `STEPS`"

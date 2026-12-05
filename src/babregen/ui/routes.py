@@ -95,8 +95,86 @@ def start_page(request: Request) -> Response:
         '<p class="note">A pilot is a package directory whose modules become units. '
         "Tick the directories; nothing is chosen for you.</p>"
         f"{choice}"
+        f"{_study_form(request, spec, config.load_ui(root))}"
     )
     return render(request, "Start", body)
+
+
+def _study_form(request: Request, spec, ui: config.UiConfig) -> str:
+    """The form of the two keys of ``regen/ui.toml`` that belong to a study: the protocol
+    record and the study directory."""
+    known = sorted(spec.decisions)
+    options = [(name, name) for name in known]
+    if ui.protocol not in known:
+        options.insert(0, (ui.protocol, f"{ui.protocol} (no such decision record yet)"))
+    if ui.study and (request.app.project.root / ui.study_dir).is_dir():
+        state = f"{ui.study_dir} exists."
+    elif ui.study:
+        state = (
+            f"{ui.study_dir} does not exist yet. The first step of the study makes it."
+        )
+    else:
+        state = "No study directory is named."
+    fields = (
+        '<label class="text">Protocol record'
+        f"{html.select('protocol', options, ui.protocol)}"
+        '<span class="note">The decision record that fixes the generator, its options, '
+        "the seeds and the rule for aborted runs. The step local names it in every run. "
+        f"Write one with {html.link('/step/new-decision', 'new-decision')}.</span></label>"
+        '<label class="text">Study directory'
+        f'<input type="text" name="study" value="{html.esc(ui.study)}" placeholder="study">'
+        '<span class="note">A name below regen/runs/, such as study. With it the steps '
+        "score, mutate, local, rescore and the starts of the gate and of the coding write "
+        "into this directory, in the places that babregen report reads. Empty: no study, "
+        f"and each step chooses a dated name. {html.esc(state)}</span></label>"
+    )
+    return (
+        "<h2>The protocol and the study directory</h2>"
+        '<p class="note">A study is the controls, the mutation analysis, the canary, the '
+        "runs and their reproduction under one protocol record. Both values are kept in "
+        "regen/ui.toml, which is committed.</p>"
+        + html.form("/project", request.token, fields, "Save")
+    )
+
+
+def post_project(request: Request) -> Response:
+    """``POST /project``: a job that writes the protocol and the study directory to
+    ``regen/ui.toml``; the pilots are kept."""
+    app = request.app
+    root = app.project.root
+    loaded = load(root)
+    if loaded.spec is None:
+        return problem(request, 400, "Study", loaded.problem)
+    current = config.load_ui(root)
+    protocol, study = request.one("protocol").strip(), request.one("study").strip()
+    if protocol not in loaded.spec.decisions and protocol != current.protocol:
+        return problem(request, 400, "Study", "Protocol record: choose from the list.")
+    try:
+        wanted = replace(current, protocol=protocol, study=study)
+    except ValueError as exc:
+        return problem(request, 400, "Study", f"Study directory: {exc}")
+
+    def work() -> Outcome:
+        path = config.write_ui(root, wanted)
+        relative = path.relative_to(root).as_posix()
+        said = f"the study directory is {wanted.study_dir}" if study else "no study"
+        return Outcome(
+            "ok",
+            f"protocol {protocol}, {said}",
+            message=f"{relative} was written.",
+            files=(relative,),
+            next=({"text": "Open the overview", "href": "/overview"},),
+        )
+
+    inputs = {"protocol": protocol, **({"study": study} if study else {})}
+    return start(
+        request,
+        "project",
+        "Set the protocol and the study directory",
+        inputs,
+        work,
+        True,
+    )
 
 
 def _pilots_job(app: App, pilots: tuple[str, ...]) -> Callable[[], Outcome]:
@@ -167,7 +245,9 @@ def _cell(unit: str, cell: status.Cell) -> html.Html:
     )
 
 
-def _unit_rows(root: Path, row: status.UnitRow) -> list[list[object]]:
+def _unit_rows(
+    root: Path, row: status.UnitRow, study: bool = False
+) -> list[list[object]]:
     first = (
         html.editor_link(root / row.record, text=row.module)
         if row.record
@@ -175,7 +255,9 @@ def _unit_rows(root: Path, row: status.UnitRow) -> list[list[object]]:
     )
     cells: list[object] = [first, *(_cell(row.module, c) for c in row.cells)]
     out: list[list[object]] = [cells]
-    if row.next:
+    # with a study its table orders these steps: a line here would propose another order
+    ordered = study and set(row.go) & set(STUDY_STEPS)
+    if row.next and not ordered:
         why = html.esc(row.blocked)
         if row.where[0]:
             why = f"{why} {html.editor_link(root / row.where[0], row.where[1], 'open')}"
@@ -192,7 +274,7 @@ def _unit_rows(root: Path, row: status.UnitRow) -> list[list[object]]:
         if row.hint:
             said = f" <code>{html.esc(row.command)}</code>" if row.command else ""
             text += f"<br>{html.esc(row.hint)}{said}"
-        out.append([html.Html(""), html.Html(text)] + [""] * 6)
+        out.append([html.Html(""), html.Wide(text)])
     return out
 
 
@@ -212,24 +294,47 @@ STUDY_STEPS = ("score", "mutate", "local", "rescore", "gate-start", "coding-star
 """The steps that write into the study directory, in the order of a study."""
 
 
-def _study_section(study: str, found: status.Results) -> str:
-    """The study directory: the steps that write into it and what it holds."""
-    links = " ".join(
-        html.link(f"/step/{name}", name, new_tab=True) for name in STUDY_STEPS
-    )
+def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
+    """The study directory: its stages with the next one marked, and what it holds."""
+    try:
+        changed = len(status.study_changes(app.project.root, study, app.project.prefix))
+    except ConfigurationError:
+        changed = 0
+    stages = status.study_stages(found, study, reviews, changed)
+    lines = [
+        [
+            html.Html(
+                html.esc(stage.name)
+                + (" " + html.badge("next", "running") if stage.next else "")
+            ),
+            stage.holds,
+            html.link(stage.href, stage.action, new_tab=True) if stage.action else "",
+        ]
+        for stage in stages
+    ]
     rows = status.study_rows(found, study)
     held = (
-        html.table(["part", "name", "unit", "result"], rows)
+        "<details><summary>Every result of the study</summary>"
+        + html.table(["part", "name", "unit", "result"], rows)
+        + "</details>"
         if rows
-        else "<p>It holds no control, no mutation report and no run yet.</p>"
+        else ""
+    )
+    done = (
+        ""
+        if any(stage.next for stage in stages)
+        else "<p>Every stage is done. Write the report in a terminal: "
+        f"<code>babregen report {html.esc(study)}</code></p>"
     )
     return (
         f"<h2>Study {html.esc(study)}</h2>"
-        '<p class="note">These steps write into the study directory, in the places that '
-        "babregen report reads: score a control, mutate, local (the canary and the runs), "
-        "rescore, and the starts of the gate and of the coding. Commit after the last "
-        "run: a commit between two runs gives them different base commits.</p>"
-        f"<p>{links}</p>{held}"
+        '<p class="note">The stages of the study in their order. The steps write into the '
+        "study directory, in the places that babregen report reads. Commit the machine "
+        "part once, after the last run: a commit between two runs gives them different "
+        "base commits. The gate and the coding commit by themselves and come last.</p>"
+        + html.table(["stage", "the study holds", "go on"], lines)
+        + done
+        + held
     )
 
 
@@ -258,13 +363,25 @@ def overview_page(request: Request) -> Response:
         if pilot.problem:
             sections.append(f'{title}<p class="error">{html.esc(pilot.problem)}</p>')
             continue
-        rows = [r for row in pilot.rows for r in _unit_rows(app.project.root, row)]
+        rows = [
+            r
+            for row in pilot.rows
+            for r in _unit_rows(app.project.root, row, bool(chosen.study))
+        ]
         sections.append(
             f'{title}<p class="note">{html.esc(pilot.path)}</p>'
             + html.table(heads, rows)
         )
-    tools = " ".join(
-        html.link(f"/step/{name}", name, new_tab=True)
+    if chosen.study:
+        sections.append(_study_section(app, chosen.study_dir, found, reviews))
+    else:
+        sections.append(
+            "<h2>Study</h2><p>No study directory is named. Name one on the "
+            f"{html.link('/', 'start page')} to run a study from here: the steps then "
+            "write where babregen report reads.</p>"
+        )
+    tools = " &middot; ".join(
+        html.link(f"/step/{name}", steps.STEPS[name].title, new_tab=True)
         for name in (
             "check",
             "compact",
@@ -276,8 +393,6 @@ def overview_page(request: Request) -> Response:
         )
     )
     sections.append(f"<h2>Steps without a unit</h2><p>{tools}</p>")
-    if chosen.study:
-        sections.append(_study_section(chosen.study_dir, found))
     if found.unreadable:
         rows = [[name, reason] for name, reason in found.unreadable]
         sections.append(
@@ -294,6 +409,87 @@ def overview_page(request: Request) -> Response:
     refresh = OVERVIEW_REFRESH if status.waits_for_operator(reviews) else 0
     return render(
         request, "Overview", "".join(sections), counters=counters, refresh=refresh
+    )
+
+
+# --- the commit of the machine part of a study -------------------------------------
+
+STUDY_MESSAGE = (
+    "chore(regen): record the controls, the mutation analysis and the runs of the study"
+)
+"""The fixed message of the commit of the machine part of a study."""
+
+STUDY_NOTE = (
+    "This is the one commit of the machine part: the controls, the mutation reports, the "
+    "canary, the runs and the rescored runs. Press it after the last run and after "
+    "rescore. A run that starts after this commit names another base commit, which "
+    "babregen report lists as a deviation. The gate and the coding are not part of it: "
+    "they commit by themselves."
+)
+
+
+def _study_plan(app: App) -> tuple[str, list[str]]:
+    """The study directory and its files that the commit of the machine part would take."""
+    study = config.load_ui(app.project.root).study_dir
+    if not study:
+        return "", []
+    return study, status.study_changes(app.project.root, study, app.project.prefix)
+
+
+def study_commit_page(request: Request) -> Response:
+    """``GET /study/commit``: the files of the machine part of the study that are not
+    committed, with their hashes, and the button that commits them in one commit."""
+    app = request.app
+    root = app.project.root
+    try:
+        study, files = _study_plan(app)
+    except ConfigurationError as exc:
+        return problem(request, 400, "Commit the machine part of the study", str(exc))
+    if not study:
+        return problem(
+            request,
+            400,
+            "Commit the machine part of the study",
+            "No study directory is named on the start page.",
+        )
+    if not files:
+        body = (
+            f"<p>Every file of the machine part of {html.esc(study)} is committed as it "
+            f"is.</p><p>{html.link('/overview', 'Back to the overview')}</p>"
+        )
+        return render(request, "Commit the machine part of the study", body)
+    try:
+        plan = commit.plan_files(root, files, STUDY_MESSAGE)
+    except ConfigurationError as exc:
+        return problem(request, 400, "Commit the machine part of the study", str(exc))
+    body = (
+        f'<p class="note">{html.esc(STUDY_NOTE)}</p>'
+        f"<p>{len(files)} files of {html.esc(study)} are new or changed.</p>"
+        + sections.commit_block(request, plan, "/study/commit", root)
+    )
+    return render(request, "Commit the machine part of the study", body)
+
+
+def post_study_commit(request: Request) -> Response:
+    """``POST /study/commit``: commit the files that the page showed; a job of its own."""
+    app = request.app
+    root = app.project.root
+    try:
+        study, files = _study_plan(app)
+    except ConfigurationError as exc:
+        return problem(request, 400, "Commit the machine part of the study", str(exc))
+    if not files:
+        return problem(
+            request,
+            404,
+            "Commit the machine part of the study",
+            "There is nothing to commit.",
+        )
+    return sections.commit_job(
+        request,
+        "Commit the machine part of the study",
+        {"study": study, "files": str(len(files))},
+        lambda digest: commit.run_files(root, files, STUDY_MESSAGE, digest),
     )
 
 
@@ -426,6 +622,7 @@ def job_page(request: Request) -> Response:
     if job is None:
         return problem(request, 404, "Not found", "There is no such job.")
     facts = [
+        ("job", job.id),
         ("kind", job.kind),
         ("started", job.started),
         ("ended", job.ended or "still running"),
@@ -485,16 +682,16 @@ def job_page(request: Request) -> Response:
         parts.append("<h2>Files written</h2>" + html.table(["file", "git"], rows))
     if not job.running:
         parts.append(_commit_section(request, job, states))
-    if result and result.get("next"):
+    if not job.running:
+        after = [i for i in (result or {}).get("next", []) if isinstance(i, dict)]
+        if not any(i.get("href") == "/overview" for i in after):
+            after.append({"text": "Back to the overview", "href": "/overview"})
         links = "".join(
             f"<li>{html.link(str(i.get('href', '')), i.get('text', ''))}</li>"
-            for i in result["next"]
-            if isinstance(i, dict)
+            for i in after
         )
         parts.append(f"<h2>Next</h2><ul>{links}</ul>")
-    return render(
-        request, f"Job {job.id}", "".join(parts), refresh=3 if job.running else 0
-    )
+    return render(request, job.title, "".join(parts), refresh=3 if job.running else 0)
 
 
 # --- settings --------------------------------------------------------------------
@@ -520,19 +717,27 @@ _FIELDS = (
         "template",
         "Template",
         (
-            f"The prompt format of the model: {', '.join(config.TEMPLATES)}. "
-            "Empty means the default of local."
+            "The prompt format of the model. It must be the one that the protocol "
+            "record of the study names."
         ),
     ),
     (
         "reasoning",
         "Reasoning",
-        (
-            f"The reasoning mode: {', '.join(config.REASONING)}. "
-            "Empty means the default of local."
-        ),
+        "Whether the prompt opens a reasoning block; none for a model without one.",
     ),
 )
+
+_CHOICES = {"template": config.TEMPLATES, "reasoning": config.REASONING}
+"""The settings that are chosen from a list; the empty choice is the default of local."""
+
+_PLACEHOLDERS = {
+    "port": str(config.DEFAULT_PORT),
+    "model": "as the model server lists it",
+    "model_sha256": "the hash of the model file",
+    "context_length": "such as 32768",
+    "endpoint": "the default of local",
+}
 
 
 def _values(machine: config.MachineConfig) -> dict[str, str]:
@@ -549,20 +754,45 @@ def _values(machine: config.MachineConfig) -> dict[str, str]:
     return {key: "" if value is None else str(value) for key, value in raw.items()}
 
 
+def _setting(key: str, label: str, hint: str, value: str) -> str:
+    if key in _CHOICES:
+        options = [(name, name) for name in _CHOICES[key]]
+        control = html.select(
+            key, options, value, "the default of local", optional=True
+        )
+    else:
+        control = (
+            f'<input type="text" name="{key}" value="{html.esc(value)}" '
+            f'placeholder="{html.esc(_PLACEHOLDERS[key])}">'
+        )
+    return (
+        f'<label class="text">{html.esc(label)}{control}'
+        f'<span class="note">{html.esc(hint)}</span></label>'
+    )
+
+
 def settings_page(request: Request) -> Response:
     """``GET /settings``: the values of this machine."""
     machine = config.load_machine(request.app.project.state_dir)
     values = _values(machine)
     inner = "".join(
-        f'<label class="text">{html.esc(label)}'
-        f'<input type="text" name="{key}" value="{html.esc(values[key])}">'
-        f'<span class="note">{html.esc(hint)}</span></label>'
-        for key, label, hint in _FIELDS
+        _setting(key, label, hint, values[key]) for key, label, hint in _FIELDS
+    )
+    needed = [
+        label
+        for key, label, _hint in _FIELDS
+        if key in ("model", "model_sha256", "context_length") and not values[key]
+    ]
+    ready = (
+        f'<p class="error">The step local cannot start yet. Missing: '
+        f"{html.esc(', '.join(needed))}.</p>"
+        if needed
+        else "<p>The step local has the values that it needs from this page.</p>"
     )
     body = (
         "<p>These values belong to this clone on this machine. They are kept below the "
-        "git directory and are never committed. Empty means not set; the port is "
-        f"{config.DEFAULT_PORT} then.</p>"
+        "git directory and are never committed. Empty means not set.</p>"
+        + ready
         + html.form("/settings", request.token, inner, "Save")
     )
     return render(request, "Settings", body)
@@ -768,6 +998,9 @@ ROUTES: tuple[Route, ...] = (
     _route("GET", rf"/jobs/({JOB_ID.pattern})", job_page),
     _route("GET", r"/settings", settings_page),
     _route("POST", r"/settings", post_settings),
+    _route("POST", r"/project", post_project),
+    _route("GET", r"/study/commit", study_commit_page),
+    _route("POST", r"/study/commit", post_study_commit),
     _route("GET", r"/step/([a-z-]+)", step_page),
     _route("POST", r"/step/([a-z-]+)", post_step),
     _route("POST", rf"/jobs/({JOB_ID.pattern})/cancel", post_cancel),
