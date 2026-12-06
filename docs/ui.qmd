@@ -279,6 +279,7 @@ to the study" and the action that is next now, so a study is one loop in one tab
 | state of the study | the action |
 |:--|:--|
 | a value of the settings is missing, before the canary | open the settings |
+| a file of the setup that the plan names is not there, before the canary | write the files, in a terminal, with the commands of the block |
 | the candidate of a control is not there, and the plan names its source | make the files, with a button |
 | the candidate of a control is not there, and the plan names no source | write the files that the block names, in a terminal |
 | a control of the plan is not scored | score it; the form opens with unit, candidate and HEAD |
@@ -314,6 +315,7 @@ seeds = [1, 2, 3, 4, 5]
 mutate_timeout = 10
 attempts = 3
 tries = 3
+setup = ["model-sha256.txt", "pytest.log"]
 
 [[plan.controls]]
 name = "fibonacci-positive"
@@ -329,7 +331,12 @@ candidate is made from: `module` is the module of the unit as HEAD holds it, and
 and writes it to `<study>/controls/candidates/<name>.py` on a button
 (`/study/candidates`), byte for byte as `git show` and `ast.get_docstring` give it in
 a terminal. It never replaces a file. A control without a source is a file that the
-user writes or a tracked file of the project. `mutate_timeout`, `attempts` and `tries` may be
+user writes or a tracked file of the project. The key `setup` lists the files that
+the study wants below `<study>/setup/` before its first run. While one is missing and
+the study has no canary and no run, the page "Study" asks for them first, with the
+lines for a terminal: for `model-sha256.txt` the hash of the model file with its name,
+for `pytest.log` the log of the test suite, and a comment line for any other name.
+`mutate_timeout`, `attempts` and `tries` may be
 left out. The table is read strictly, like the rest of the file, and needs the key
 `study`. The interface keeps it when it writes the file.
 

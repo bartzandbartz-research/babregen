@@ -483,24 +483,34 @@ tool. A protocol that fixes other values for these options is run in a terminal.
 ## The files that no command writes {#sec-fw-ui-files}
 
 Two files of the setup are written by no command of babregen. They belong to the box
-"setup" of the figure, which asks for the hash of the weights and the test suite. Type
-them now, in the terminal of @sec-fw-start. The listing needs the variables `A`, `SHA`
-and `MODEL_FILE`:
+"setup" of the figure, which asks for the hash of the weights and the test suite. The
+plan of the setup names them in its key `setup`, so the page leads here first: open
+"Study" in the bar. Its block says "Next: write the 2 files of the setup", with the
+line "You act, in a terminal, in the project root." and these commands. Type them in
+the terminal of @sec-fw-start. They need the variable `MODEL_FILE` of the setup:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-mkdir -p $A/setup
-echo "$SHA  $(basename $MODEL_FILE)" > $A/setup/model-sha256.txt
-cat $A/setup/model-sha256.txt
-uv run pytest -q -p no:cacheprovider > $A/setup/pytest.log 2>&1
-tail -n 1 $A/setup/pytest.log
+mkdir -p regen/runs/study/setup
+[ -f "$MODEL_FILE" ] && echo "$(shasum -a 256 "$MODEL_FILE" | cut -d' ' -f1)  $(basename "$MODEL_FILE")" > regen/runs/study/setup/model-sha256.txt || echo "Set MODEL_FILE to the model file first"
+cat regen/runs/study/setup/model-sha256.txt
+uv run pytest -q -p no:cacheprovider > regen/runs/study/setup/pytest.log 2>&1
+tail -n 1 regen/runs/study/setup/pytest.log
 lms ps
 ```
 
-`cat` must print the 64 digits of the hash and the name of the model file. The log must
-end with `26 passed`. `lms ps` must show the model with context 32768 and one parallel
-prediction. New files below `regen/runs/` do not make the working tree dirty for
-`babregen local`.
+The second line computes the hash of the model file again, which takes about a minute
+for a file of this size, and writes it with the name of the file. If `MODEL_FILE` is
+not set, the line writes nothing and prints "Set MODEL_FILE to the model file first":
+set the variable as in @sec-fw-variables and type the line again. `cat` must print the
+64 digits of the hash and the name of the model file, and the digits must be the hash
+of the page "Settings". The log must end with `26 passed`. `lms ps` must show the model
+with context 32768 and one parallel prediction. New files below `regen/runs/` do not
+make the working tree dirty for `babregen local`.
+
+Load the page "Study" again. The block now names the candidates of the controls. The
+page asks for the two files only before the canary: a file that is written after the
+runs is no evidence of a setup before them.
 
 Four candidates of the controls are no files of the repository either: for each unit
 the module of the tag, and its docstring alone. The page "Study" makes them in

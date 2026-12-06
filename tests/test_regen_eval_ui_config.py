@@ -231,6 +231,28 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
     )
 
 
+def test_the_plan_may_name_the_files_of_the_setup(tmp_path):
+    """The key ``setup`` lists file names below ``<study>/setup/``, and a write keeps it."""
+    head = 'format = 1\npilots = ["samplepkg.core"]\nstudy = "study"\n'
+    text = head + PLAN.replace(
+        "mutate_timeout = 10",
+        'mutate_timeout = 10\nsetup = ["model-sha256.txt", "pytest.log"]',
+    )
+    _ui(tmp_path, text)
+    ui = config.load_ui(tmp_path)
+    assert ui.plan.setup == config.SETUP_FILES
+    config.write_ui(tmp_path, ui)
+    assert config.load_ui(tmp_path) == ui
+    for odd, said in (
+        ('["a/b.txt"]', "is not the name of a file"),
+        ('["x.log", "x.log"]', "setup lists a file twice"),
+        ('"pytest.log"', "plan.setup must be an array"),
+    ):
+        _ui(tmp_path, text.replace('["model-sha256.txt", "pytest.log"]', odd))
+        with pytest.raises(ConfigurationError, match=said):
+            config.load_ui(tmp_path)
+
+
 def test_a_control_may_name_what_its_candidate_is_made_from(tmp_path):
     """The key ``source`` of a control is optional, and a write keeps it."""
     head = 'format = 1\npilots = ["samplepkg.core"]\nstudy = "study"\n'

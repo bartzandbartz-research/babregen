@@ -5,7 +5,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import re
+from pathlib import Path
 
 from conftest import git
 from ui_client import Client, running
@@ -201,3 +203,24 @@ def test_the_page_of_the_candidates_needs_a_plan(sub):
     named(sub, None)
     reply = page(sub, guide.CANDIDATES_HREF)
     assert reply.status == 400 and "has no plan" in reply.body
+
+
+def test_the_setup_files_of_the_plan_are_asked_for_with_their_commands(sub):
+    named(sub, dataclasses.replace(PLAN, setup=config.SETUP_FILES))
+    body = page(sub).body
+    block = lead(body)
+    assert "Next: write the 2 files of the setup" in block
+    assert "You act, in a terminal, in the project root." in block
+    assert f"mkdir -p {STUDY}/setup" in block and "uv run pytest -q" in block
+    assert 'class="go"' not in body.split('<div class="lead', 1)[1].split("</div>")[0]
+
+
+def test_the_tutorial_types_the_setup_commands_that_the_page_shows():
+    """The listing of the browser tutorial is the command block of the state "setup",
+    and the plan of the setup page names the files that the block writes."""
+    docs = Path(__file__).resolve().parents[1] / "docs" / "tutorials"
+    shown = guide.setup_commands("regen/runs/study", config.SETUP_FILES)
+    assert shown in (docs / "full-workflow-browser.qmd").read_text(encoding="utf-8")
+    names = ", ".join(f'"{name}"' for name in config.SETUP_FILES)
+    setup = (docs / "full-workflow-setup.qmd").read_text(encoding="utf-8")
+    assert f"setup = [{names}]" in setup

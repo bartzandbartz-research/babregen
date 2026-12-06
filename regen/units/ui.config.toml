@@ -15,6 +15,7 @@ public = [
     "FORMAT",
     "REASONING",
     "RESERVED",
+    "SETUP_FILES",
     "TEMPLATES",
     "Control",
     "LocalOptions",
@@ -195,7 +196,9 @@ fixes (the time limit of mutate, the attempts of a run, the tries of one unit an
 read as strictly as the rest of the file: an unknown key, a wrong type, a control without one of
 its three keys, a name twice or a number below its bound is refused with the key. A control may
 also name the source of its candidate, the module of its unit or the docstring of that module
-alone, and another word is refused. A plan needs
+alone, and another word is refused. The key setup lists the
+names of the files that the study wants below its directory setup/, each a plain file name
+and none twice. A plan needs
 the study directory. A file without the table has no plan, and a limit may be left open. The
 interface keeps the table when it writes the file."""
 reason = """
@@ -206,6 +209,7 @@ the authority in words. The table repeats what the interface must count and comp
 tracked file that is frozen with the tag."""
 evaluations = [
     "test_a_control_may_name_what_its_candidate_is_made_from",
+    "test_the_plan_may_name_the_files_of_the_setup",
     "test_the_plan_of_a_study_is_a_table_of_the_tracked_file",
     "test_a_plan_with_an_odd_value_is_refused_with_its_key",
     "test_a_plan_without_a_study_directory_is_refused",

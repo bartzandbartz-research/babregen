@@ -585,7 +585,9 @@ page in the browser needs the line.
   values. The key `source` of four controls says what their candidate is: `module` is
   the module of the unit as the commit of the freeze holds it, and `docstring` is the
   docstring of that module alone. The page makes these four files. The three other
-  controls are files of the repository and have no source. Without the table the interface cannot count, and you would type every value
+  controls are files of the repository and have no source. The key `setup` names the two
+  files of clause (7), the hash of the model file and the log of the test suite. The
+  page asks for them first and shows their commands. Without the table the interface cannot count, and you would type every value
   yourself.
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -598,6 +600,7 @@ units = ["mathregen.fibonacci", "mathregen.primes"]
 seeds = [1, 2, 3, 4, 5]
 mutate_timeout = 10
 attempts = 3
+setup = ["model-sha256.txt", "pytest.log"]
 
 [[plan.controls]]
 name = "fibonacci-positive"

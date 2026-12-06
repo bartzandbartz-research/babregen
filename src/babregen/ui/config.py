@@ -87,6 +87,10 @@ def _oneline(label: str, value: object) -> str:
 VERDICTS = ("accepted", "rejected")
 """The verdicts that a control of the plan can be expected to give."""
 
+SETUP_FILES = ("model-sha256.txt", "pytest.log")
+"""The files of the setup that the interface knows a command for: the hash of the model
+file, and the log of the test suite."""
+
 SOURCES = ("module", "docstring")
 """What the interface can make the candidate of a control from: the module of the unit
 as HEAD holds it, or the docstring of that module alone."""
@@ -152,6 +156,8 @@ class StudyPlan:
         attempts (int | None): The attempts of one run; ``None`` if left open.
         tries (int | None): The most tries of one unit and seed, counting the aborted
             ones; ``None`` if left open.
+        setup (tuple[str, ...]): The names of the files that the study wants below
+            ``<study>/setup/`` before its first run, such as `SETUP_FILES`.
 
     """
 
@@ -161,8 +167,14 @@ class StudyPlan:
     mutate_timeout: int | None = None
     attempts: int | None = None
     tries: int | None = None
+    setup: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        for name in self.setup:
+            if not isinstance(name, str) or not _PROTOCOL.fullmatch(name):
+                raise ValueError(f"plan: setup: {name!r} is not the name of a file")
+        if len(set(self.setup)) != len(self.setup):
+            raise ValueError("plan: setup lists a file twice")
         names = [c.name for c in self.controls]
         if len(set(names)) != len(names):
             raise ValueError("plan: controls names a control twice")
@@ -396,6 +408,7 @@ _PLAN_KEYS: dict[str, type] = {
     "mutate_timeout": int,
     "attempts": int,
     "tries": int,
+    "setup": list,
 }
 _CONTROL_KEYS: dict[str, type] = {"name": str, "unit": str, "expected": str}
 _CONTROL_OPTIONAL: dict[str, type] = {"source": str}
@@ -431,6 +444,7 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
         table.get("mutate_timeout"),
         table.get("attempts"),
         table.get("tries"),
+        tuple(table.get("setup", [])),
     )
 
 
@@ -543,6 +557,8 @@ def _dump_plan(plan: StudyPlan) -> str:
     for key in ("mutate_timeout", "attempts", "tries"):
         if (value := getattr(plan, key)) is not None:
             lines.append(f"{key} = {value}")
+    if plan.setup:
+        lines.append(f"setup = [{', '.join(toml_string(n) for n in plan.setup)}]")
     for control in plan.controls:
         lines += [
             "",

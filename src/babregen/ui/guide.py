@@ -157,6 +157,68 @@ MADE_NOTE = (
 )
 """What the page "Study" says about candidates that the interface makes."""
 
+SETUP_NOTE = (
+    "The plan names these files of the setup, and no step of the interface writes "
+    "them: the hash is computed and the test suite runs on this machine, before the "
+    "first control. MODEL_FILE is the model file, as the setup of the study sets it. "
+    "Without it the line of the hash writes nothing and says so. The hash that "
+    "cat prints must be the hash of the settings, and the log must end with a line "
+    "that counts only passed tests. The files need no commit now: they go into the "
+    "commit of the machine part. Then load this page again."
+)
+"""What the page "Study" says below the commands of the setup files."""
+
+
+def setup_commands(study: str, names: Collection[str]) -> str:
+    """The lines for a terminal that write the files `names` below ``<study>/setup/``.
+
+    A name of `SETUP_FILES` has its command. Any other name has a comment line, because
+    only the protocol says what that file holds.
+    """
+    place = f"{study}/setup"
+    lines = [f"mkdir -p {place}"]
+    for name in names:
+        if name == "model-sha256.txt":
+            target = f"{place}/{name}"
+            hashed = (
+                '[ -f "$MODEL_FILE" ] && echo "$(shasum -a 256 "$MODEL_FILE"'
+                ' | cut -d\' \' -f1)  $(basename "$MODEL_FILE")"'
+                f" > {target}"
+                ' || echo "Set MODEL_FILE to the model file first"'
+            )
+            lines += [hashed, f"cat {target}"]
+        elif name == "pytest.log":
+            lines += [
+                f"uv run pytest -q -p no:cacheprovider > {place}/{name} 2>&1",
+                f"tail -n 1 {place}/{name}",
+            ]
+        else:
+            lines.append(f"# write {place}/{name} as the protocol says")
+    return "\n".join(lines)
+
+
+def _setup(root: Path, study: str, plan: StudyPlan | None, facts) -> Action | None:
+    """The files of the setup that the plan names and that are missing, while no run and
+    no canary exists; a study that has begun cannot get them any more."""
+    if plan is None or facts.canary or facts.tries:
+        return None
+    missing = [n for n in plan.setup if not (root / study / "setup" / n).is_file()]
+    if not missing:
+        return None
+    files = ", ".join(f"{study}/setup/{n}" for n in missing)
+    return Action(
+        "setup",
+        (
+            f"write the setup file {missing[0]}"
+            if len(missing) == 1
+            else f"write the {len(missing)} files of the setup"
+        ),
+        "terminal",
+        f"Not there: {files}. {SETUP_NOTE}",
+        command=setup_commands(study, missing),
+    )
+
+
 CANDIDATES_HREF = "/study/candidates"
 """The page that shows and writes the candidates of the controls with a source."""
 
@@ -536,6 +598,9 @@ def next_action(
             "before a result is removed.",
             lead="Stop",
         )
+    wanted = _setup(root, study, plan, facts)
+    if wanted is not None:
+        return wanted
     stages = {
         s.name: s
         for s in status.study_stages(found, study, reviews, changed, plan, root)

@@ -1223,5 +1223,13 @@ button and a second way of equal weight.
   terminal had no such variable, and the page did not say how to set it). The note
   says to change the line if the protocol names another proposer. The command itself
   keeps the variable, so the two lines are what the tutorial types.
+- The plan may list the files of the setup in its key `setup` (walk of the owner of
+  2026-12-06: the listing of the hash file and the test log was skipped twice, and the
+  machine part was committed without them). While one is missing and the study has no
+  canary and no run, the first action is to write them, in a terminal, with the
+  commands on the page. The interface does not write them itself: the hash is computed
+  from the model file, whose place the interface does not know, and the test suite
+  runs as the user runs it. A study that has begun is not asked, because a late file
+  is no evidence of a setup before the runs.
 
 The module has the record `ui.guide`. `babregen check` reads 30 units.
