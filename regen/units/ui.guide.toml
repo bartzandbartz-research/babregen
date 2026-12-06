@@ -9,6 +9,7 @@ pace = "medium"
 public = [
     "CANDIDATES_HREF",
     "CANDIDATE_NOTE",
+    "KEPT_NOTE",
     "LEADS",
     "MADE_NOTE",
     "SETUP_NOTE",

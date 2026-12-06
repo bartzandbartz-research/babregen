@@ -189,6 +189,10 @@ def test_the_candidates_with_a_source_are_shown_and_then_written(sub):
         text = text_of(shown.body)
         assert f"{STUDY}/controls/candidates/calc-negative.py" in text
         assert "Write the 2 files" in shown.body and "def add(a, b):" in text
+        assert "This page shows each file before it is written." in text
+        assert guide.KEPT_NOTE in text and "The next page" not in text
+        assert ", 5 lines. Expected: accepted." in text
+        assert ", 1 line. Expected: rejected." in text
         done = web.post(guide.CANDIDATES_HREF, {})
         assert done.status == 303 and done.headers["location"] == "/study"
         assert (place / "calc-positive.py").read_bytes() == module.read_bytes()

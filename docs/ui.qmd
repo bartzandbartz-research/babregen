@@ -276,6 +276,8 @@ Below the block, a table shows the stages with what the study holds against the 
 and a second table lists every result. The result page of a step links back with "Back
 to the study" and the action that is next now, so a study is one loop in one tab.
 
+![The page "Study" of the same sample project in the same state: the block of the one next action, the stages against the plan and the results.](img/ui-study-page.png){#fig-ui-study-page}
+
 | state of the study | the action |
 |:--|:--|
 | a value of the settings is missing, before the canary | open the settings |
@@ -348,7 +350,7 @@ name, a candidate that is no control of the plan, a run before every planned con
 scored, a try beyond `tries`. Without the table the interface cannot count. A stage is
 then left with its first result, and the forms accept what the command accepts.
 
-![The section of a study on the overview, after the runs were rescored: the commit of the machine part is the next stage.](img/ui-study.png){#fig-ui-study}
+![The section of a study on the overview, for a sample project with one unit and three seeds. The runs are rescored, so the commit of the machine part carries the mark "here".](img/ui-study.png){#fig-ui-study}
 
 The overview has a section for the study with one row for each stage
 (@fig-ui-study, @tbl-ui-stages). A row says what the study holds and links the step that takes the

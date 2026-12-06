@@ -725,13 +725,18 @@ def study_candidates_page(request: Request) -> Response:
             CANDIDATES,
             "<p>No candidate that the plan names a source for is missing.</p>" + back,
         )
-    note = f"{guide.MADE_NOTE} Nothing is written before the button is pressed."
+    note = (
+        "This page shows each file before it is written. Nothing is written before "
+        f"the button is pressed. {guide.KEPT_NOTE}"
+    )
     parts = [f'<p class="note">{html.esc(note)}</p>']
     for control, text in texts:
+        count = len(text.splitlines())
         parts.append(
             f"<h2>{html.esc(guide.candidate_file(study, control))}</h2>"
-            f"<p>{html.esc(guide.source_words(control))}, {len(text.splitlines())} "
-            f"lines. Expected: {html.esc(control.expected)}.</p>"
+            f"<p>{html.esc(guide.source_words(control))}, {count} "
+            f"{'line' if count == 1 else 'lines'}. "
+            f"Expected: {html.esc(control.expected)}.</p>"
             f'<pre class="log">{html.esc(text)}</pre>'
         )
     label = "Write the file" if len(texts) == 1 else f"Write the {len(texts)} files"

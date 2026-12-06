@@ -413,7 +413,7 @@ takes the stage on. One row carries the mark "here" (@fig-fw-ui-study). The lowe
 stage and its next step, also one that was started in a terminal. Each directory links
 to a page of its own. The gate and the coding are worked on these two pages.
 
-![The section of the study on the overview, in the test of @sec-fw-tested with three runs. The runs are rescored, so the commit of the machine part is the next stage.](../img/ui-study.png){#fig-fw-ui-study}
+![The section of the study on the overview, here for a sample project with one unit and three seeds. The runs are rescored, so the commit of the machine part is the next stage.](../img/ui-study.png){#fig-fw-ui-study}
 
 The steps that only read can be opened at any time. The step `check` of the overview,
 for example, shows the findings of `babregen check` as a table.
@@ -1368,8 +1368,7 @@ repetition of seed 1 of `fibonacci`. All three were accepted. The form refused a
 without a seed and a second run of a completed seed without the tick. `rescore`
 reproduced the three runs. One commit took the 95 files of the machine part. `babregen
 report` then listed one base commit with the tag `my-study-v1`, three reproduced runs
-and one deviation, the repetition that clause (8) names. @fig-fw-ui-study and
-@fig-fw-ui-local are from this test. The gate and the coding were not continued from
+and one deviation, the repetition that clause (8) names. @fig-fw-ui-local is from this test. The gate and the coding were not continued from
 there.
 
 After the release, on 2026-12-05, a clone at the tag `babregen-v0.8.0` was checked:

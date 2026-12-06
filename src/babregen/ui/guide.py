@@ -151,10 +151,10 @@ CANDIDATE_NOTE = (
 """What the page "Study" says when the candidate file of a control is not there and the
 plan names no source for it."""
 
-MADE_NOTE = (
-    "The next page shows each file before it is written. A file that is there is "
-    "never replaced. The files need no commit."
-)
+KEPT_NOTE = "A file that is there is never replaced. The files need no commit."
+"""What both pages say about a candidate that the interface makes."""
+
+MADE_NOTE = f"The next page shows each file before it is written. {KEPT_NOTE}"
 """What the page "Study" says about candidates that the interface makes."""
 
 SETUP_NOTE = (
