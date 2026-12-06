@@ -53,6 +53,15 @@ REPETITION = (
 )
 """The second link of the reproduction, as text and address, until the first copy exists."""
 
+REPEATS = (
+    "The plan names this run a second time: the protocol repeats one completed run, "
+    'which shows whether a seed fixes the reply. The form opens with the tick "Repeat a '
+    'completed run of this seed", and the directory of the run is named -again-try1. '
+    "babregen report lists two completed runs of one unit and seed under its "
+    "deviations: say in the write-up that the protocol plans this one."
+)
+"""What the page says of a repetition that the plan names."""
+
 NO_PLAN = (
     "regen/ui.toml has no table [plan], so the interface does not know how many results "
     "the protocol asks for and cannot say which one is next. Take what the protocol "
@@ -449,12 +458,17 @@ def _run(spec: RegenSpec, plan: StudyPlan | None, facts: status.StudyFacts) -> A
             _step("local"),
             also=rescore if facts.verdicts else (),
         )
-    total = len(plan.runs)
+    total = plan.planned
     for position, (unit, seed) in enumerate(plan.runs, 1):
         keys = [(name, str(seed)) for name in _names(spec, unit)]
         if any(key in facts.done for key in keys):
             continue
-        tries = [t for key in keys for t in facts.tries.get(key, [])]
+        tries = [
+            t
+            for key in keys
+            for t in facts.tries.get(key, [])
+            if status.AGAIN not in t[0]
+        ]
         if tries:
             _name, last = tries[-1]
             why = str(last.get("abort_class", "") or "no class is recorded")
@@ -477,6 +491,28 @@ def _run(spec: RegenSpec, plan: StudyPlan | None, facts: status.StudyFacts) -> A
             "run takes minutes. Wait for its result before the next one.",
             f"start {unit}, seed {seed}",
             _step("local", unit=unit, seed=seed),
+        )
+    for position, (unit, seed) in enumerate(plan.repetitions, len(plan.runs) + 1):
+        keys = [(name, str(seed)) for name in _names(spec, unit)]
+        if any(key in facts.repeated for key in keys):
+            continue
+        tries = sum(
+            status.AGAIN in name for key in keys for name, _ in facts.tries.get(key, [])
+        )
+        return Action(
+            "repetition",
+            f"start run {position} of {total}: the repetition of {unit}, seed {seed}"
+            + (f", as try {tries + 1}" if tries else ""),
+            "browser",
+            REPEATS
+            + (
+                " The last try of the repetition was aborted, so it counts as no "
+                "result and is taken again."
+                if tries
+                else ""
+            ),
+            f"repeat {unit}, seed {seed}",
+            _step("local", unit=unit, seed=seed, again="on"),
         )
     return Action(  # every planned run is completed: the stage is left by the caller
         "runs", "score the runs again", "browser", "", "rescore", _step("rescore")
@@ -660,7 +696,8 @@ def next_action(
             "run is a deviation. After this step the machine part takes no new result.",
             "rescore the runs",
             _step("rescore"),
-            also=() if facts.begun else (REPETITION,),
+            # a plan that names its repetitions has led to each of them already
+            also=() if facts.begun or (plan and plan.repetitions) else (REPETITION,),
         )
     if upcoming.name == "commit of the machine part":
         return Action(

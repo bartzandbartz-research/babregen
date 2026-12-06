@@ -37,6 +37,7 @@ from babregen.ui.config import StudyPlan
 from babregen.ui.project import below_project, packages, plain, read_toml, unit_stem
 
 __all__ = [
+    "AGAIN",
     "CODING_NEXT",
     "COLUMNS",
     "GATE_COMMANDS",
@@ -497,7 +498,10 @@ class StudyFacts:
         canary (bool): Whether a canary is completed.
         tries (dict[tuple[str, str], list[tuple[str, dict]]]): The run directories with a
             record, by unit and seed, each list in the order of its tries.
-        done (set[tuple[str, str]]): The unit and seed of every completed run.
+        done (set[tuple[str, str]]): The unit and seed of every completed run that is no
+            repetition.
+        repeated (set[tuple[str, str]]): The unit and seed of every completed
+            repetition: a run whose directory is named ``-again-try<k>``.
         verdicts (tuple[str, ...]): The runs that have a verdict to reproduce.
         kept (tuple[str, ...]): Those of them that have a rescored copy.
         differ (tuple[str, ...]): Those whose rescored copy gives another result.
@@ -516,6 +520,7 @@ class StudyFacts:
     canary: bool
     tries: dict[tuple[str, str], list[tuple[str, dict]]]
     done: set[tuple[str, str]]
+    repeated: set[tuple[str, str]]
     verdicts: tuple[str, ...]
     kept: tuple[str, ...]
     differ: tuple[str, ...]
@@ -524,6 +529,24 @@ class StudyFacts:
     rejected: tuple[str, ...]
     empty: tuple[str, ...]
     bases: tuple[str, ...]
+
+
+AGAIN = "-again-try"
+"""What the name of a run directory holds if the run repeats a completed run."""
+
+
+def _completed(
+    tries: dict[tuple[str, str], list[tuple[str, dict]]], again: bool
+) -> set[tuple[str, str]]:
+    """The unit and seed of the completed runs, or of the completed repetitions."""
+    return {
+        key
+        for key, found_ in tries.items()
+        if any(
+            d.get("status") == "completed" and (AGAIN in name) == again
+            for name, d in found_
+        )
+    }
 
 
 def _has_verdict(run: dict) -> bool:
@@ -617,11 +640,8 @@ def study_facts(
         ),
         canary=canary,
         tries=tries,
-        done={
-            key
-            for key, found_ in tries.items()
-            if any(d.get("status") == "completed" for _, d in found_)
-        },
+        done=_completed(tries, False),
+        repeated=_completed(tries, True),
         verdicts=verdicts,
         kept=kept,
         differ=tuple(name for name in kept if not same(name)),
@@ -752,9 +772,10 @@ def study_stages(
     else:
         mutation = "no report"
     more_units = units_done < len(plan.units) if plan and plan.units else not units_done
-    planned = len(plan.runs) if plan and plan.runs else 0
+    planned = plan.planned if plan and plan.runs else 0
+    completed = len(facts.done) + len(facts.repeated)
     if runs:
-        of = f"{len(facts.done)} of {planned} runs completed, " if planned else ""
+        of = f"{completed} of {planned} runs completed, " if planned else ""
         said = f"{of}{_some(runs, 'run')}: {_counted(part['run'], 'accepted', 'rejected', 'aborted')}"
     else:
         said = f"none of {planned}" if planned else "none"
@@ -770,7 +791,7 @@ def study_stages(
             f". The runs name {len(facts.protocols)} protocol records: "
             + ", ".join(facts.protocols)
         )
-    more_runs = len(facts.done) < planned if planned else True
+    more_runs = completed < planned if planned else True
     if not needed:
         reproduction = "not rescored"
     else:
@@ -876,10 +897,9 @@ def study_gaps(
             for unit in plan.units
             if unit not in facts.mutated
         ]
-        if len(facts.done) < len(plan.runs):
-            gaps.append(
-                f"{len(facts.done)} of {len(plan.runs)} runs of the plan are completed"
-            )
+        completed = len(facts.done) + len(facts.repeated)
+        if completed < plan.planned:
+            gaps.append(f"{completed} of {plan.planned} runs of the plan are completed")
     return gaps
 
 

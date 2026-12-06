@@ -130,7 +130,7 @@ scope = "build_parser"
 invariant = """
 The commands are listed by --help in a deliberate order: check, deletion-test, context,
 compact, measures, mutate, score, new-unit, local, then schema, explain, example,
-new-decision, add-intent, add-consumer, coding, gate, ui, rescore and report. A command sets its place with the number
+new-decision, add-intent, add-consumer, coding, gate, ui, rescore, report and plan. A command sets its place with the number
 register.position, commands.order sorts by it (then by module and name), and a command
 without a position comes last."""
 reason = """
@@ -252,6 +252,35 @@ note = "the workflow through the interface, step by step"
 ref = "tests/test_review_results.py"
 kind = "test"
 note = "calls `main` with `gate report` and `coding report`"
+
+[[intent]]
+id = "CLI-9"
+scope = "main, babregen plan"
+invariant = """
+babregen plan without an argument prints the protocol record, the study directory and the
+plan of regen/ui.toml in words and writes nothing. With a plan file (or - for standard
+input), --protocol or --study it writes these values through ui.config.write_ui and keeps
+what it is not given, also the pilots, so the file is the text that the interface writes
+for the same values. It then prints `wrote regen/ui.toml`, the three values with the plan
+in words, and a `next:` line that names the protocol record as the authority. A call that
+changes nothing says so and leaves the file. --dry-run prints the text of the file and
+writes nothing. A plan without a study directory, a protocol record that does not exist
+(with a similar id), a name that is no study directory, a file that cannot be read, an odd
+value of the plan and a unit without a unit record (with a similar name) are `babregen:
+<message>` on stderr with exit code 2, and nothing is written."""
+reason = """
+The reader of the tutorial edited regen/ui.toml by hand in three places and typed the plan,
+where ADR 0002 says that no person writes this file; the terminal path had no command for it
+(review of the setup page of 2026-12-06, ADR 0002 section 17). The protocol record is prose,
+so the command cannot check the plan against it: it prints the plan in words for the person
+who must."""
+evaluations = [
+    "test_plan_writes_the_three_values_of_a_study_and_says_the_plan_in_words",
+    "test_plan_keeps_what_it_is_not_given_and_writes_what_the_start_page_writes",
+    "test_plan_reads_the_plan_from_standard_input_and_previews_with_dry_run",
+    "test_a_refusal_of_plan_exits_2_and_writes_nothing",
+]
+decisions = ["browser-interface"]
 
 [[intent]]
 id = "CLI-8"

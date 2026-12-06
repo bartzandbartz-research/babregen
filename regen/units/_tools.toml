@@ -392,3 +392,8 @@ raises ConfigurationError for a candidate of a control that cannot be made from 
 ref = "tests/test_regen_eval_ui_guide.py"
 kind = "test"
 note = "pins the refusals of write_candidates"
+
+[[consumers]]
+ref = "src/babregen/commands/plan.py"
+kind = "code"
+note = "raises ConfigurationError for a value that regen/ui.toml does not take"

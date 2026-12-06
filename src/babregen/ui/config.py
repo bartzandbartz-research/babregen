@@ -3,9 +3,9 @@
 
 """The two configuration files of the browser interface, loaded strictly.
 
-``regen/ui.toml`` belongs to the project and is committed: the chosen pilots, which the
-interface writes, and two keys that a person sets in an editor and the interface keeps, the
-default protocol of ``local`` and the study directory. ``machine.toml`` belongs to one
+``regen/ui.toml`` belongs to the project and is committed: the chosen pilots, the default
+protocol of ``local``, the study directory and the plan of a study. The interface and the
+command ``babregen plan`` write it, through `write_ui`. ``machine.toml`` belongs to one
 clone on one machine, lives below the git directory and can never be committed: the port of
 the server and the options of ``local``. Neither is a record. Both are read against a fixed
 table of keys: an unknown key, a wrong type or a value out of range is a
@@ -38,10 +38,13 @@ __all__ = [
     "MachineConfig",
     "StudyPlan",
     "UiConfig",
+    "dump_ui",
     "load_machine",
+    "load_plan",
     "load_ui",
     "machine_from_fields",
     "machine_path",
+    "plan_words",
     "ui_path",
     "ui_unchanged",
     "write_machine",
@@ -158,6 +161,8 @@ class StudyPlan:
             ones; ``None`` if left open.
         setup (tuple[str, ...]): The names of the files that the study wants below
             ``<study>/setup/`` before its first run, such as `SETUP_FILES`.
+        repetitions (tuple[tuple[str, int], ...]): The completed runs that the protocol
+            repeats once, each as unit and seed. They come after the runs.
 
     """
 
@@ -168,6 +173,7 @@ class StudyPlan:
     attempts: int | None = None
     tries: int | None = None
     setup: tuple[str, ...] = ()
+    repetitions: tuple[tuple[str, int], ...] = ()
 
     def __post_init__(self) -> None:
         for name in self.setup:
@@ -190,11 +196,25 @@ class StudyPlan:
         _count("mutate_timeout", self.mutate_timeout)
         _count("attempts", self.attempts)
         _count("tries", self.tries)
+        for again in self.repetitions:
+            if again not in self.runs:
+                raise ValueError(
+                    f"plan: the repetition of {again[0]}, seed {again[1]} repeats no "
+                    "run of the plan (its unit must be one of units and its seed one "
+                    "of seeds)"
+                )
+        if len(set(self.repetitions)) != len(self.repetitions):
+            raise ValueError("plan: repetitions names a run twice")
 
     @property
     def runs(self) -> tuple[tuple[str, int], ...]:
-        """The planned runs as (unit, seed), unit by unit."""
+        """The planned runs as (unit, seed), unit by unit, without the repetitions."""
         return tuple((unit, seed) for unit in self.units for seed in self.seeds)
+
+    @property
+    def planned(self) -> int:
+        """How many completed runs the plan asks for: the runs and the repetitions."""
+        return len(self.runs) + len(self.repetitions)
 
     def control(self, name: str) -> Control | None:
         """The control with this name, or ``None``."""
@@ -401,6 +421,77 @@ def load_ui(root: Path) -> UiConfig:
         raise ConfigurationError(f"{path}: {exc}") from exc
 
 
+def load_plan(text: str, name: str) -> StudyPlan:
+    """Read the plan of a study from the text of a plan file.
+
+    A plan file is TOML with the one table ``[plan]``, written as it stands in
+    ``regen/ui.toml``. It is read as strictly as that file.
+
+    Args:
+        text: The text of the file.
+        name: How a message names the file.
+
+    Returns:
+        StudyPlan: The plan.
+
+    Raises:
+        ConfigurationError: If the text is not valid TOML, holds another key than
+            ``plan``, or the table holds an unknown key or an odd value.
+
+    """
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigurationError(f"{name}: invalid TOML ({exc})") from exc
+    _strict(Path(name), data, {"plan": dict}, "")
+    if "plan" not in data:
+        raise ConfigurationError(f"{name}: the file holds no table [plan]")
+    try:
+        return _plan(Path(name), data["plan"])
+    except ValueError as exc:
+        raise ConfigurationError(f"{name}: {exc}") from exc
+
+
+def plan_words(plan: StudyPlan) -> list[str]:
+    """The plan in words, one line for each thing that the protocol record states too.
+
+    The lines are for a person who compares the table with the clauses of the record:
+    the controls with their verdicts, the units, the seeds and the number of runs, the
+    repetitions, the limits and the files of the setup. A value that the plan leaves
+    open is said to be open.
+    """
+
+    def some(n: int, one: str, many: str) -> str:
+        return f"{n} {one if n == 1 else many}"
+
+    lines = [
+        f"controls: {len(plan.controls)}"
+        + "".join(
+            f"\n  {c.name} ({c.unit}): must be {c.expected}"
+            + (f", made from the {c.source} of the unit" if c.source else "")
+            for c in plan.controls
+        ),
+        f"units: {', '.join(plan.units) or 'none'}",
+        f"seeds: {', '.join(str(x) for x in plan.seeds) or 'none'}",
+        f"runs: {some(len(plan.runs), 'run', 'runs')}, one for each unit and seed"
+        + (
+            f", and {some(len(plan.repetitions), 'repetition', 'repetitions')}: "
+            + "; ".join(f"{unit}, seed {seed}" for unit, seed in plan.repetitions)
+            if plan.repetitions
+            else ", no repetition"
+        ),
+    ]
+    for key, label, unit in (
+        ("mutate_timeout", "time limit of the mutation analysis", " seconds"),
+        ("attempts", "attempts of a run", ""),
+        ("tries", "tries of one unit and seed after an aborted run", ""),
+    ):
+        value = getattr(plan, key)
+        lines.append(f"{label}: {'open' if value is None else f'{value}{unit}'}")
+    lines.append(f"files of the setup: {', '.join(plan.setup) or 'none'}")
+    return lines
+
+
 _PLAN_KEYS: dict[str, type] = {
     "controls": list,
     "units": list,
@@ -409,7 +500,9 @@ _PLAN_KEYS: dict[str, type] = {
     "attempts": int,
     "tries": int,
     "setup": list,
+    "repetitions": list,
 }
+_REPETITION_KEYS: dict[str, type] = {"unit": str, "seed": int}
 _CONTROL_KEYS: dict[str, type] = {"name": str, "unit": str, "expected": str}
 _CONTROL_OPTIONAL: dict[str, type] = {"source": str}
 
@@ -437,6 +530,19 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
                 entry.get("source", ""),
             )
         )
+    repetitions = []
+    for entry in table.get("repetitions", []):
+        if not isinstance(entry, dict):
+            raise ConfigurationError(
+                f"{path}: plan.repetitions must be an array of tables"
+            )
+        _strict(path, entry, _REPETITION_KEYS, "plan.repetitions.")
+        missing = [key for key in _REPETITION_KEYS if key not in entry]
+        if missing:
+            raise ConfigurationError(
+                f"{path}: a repetition of plan.repetitions lacks {', '.join(missing)}"
+            )
+        repetitions.append((entry["unit"], entry["seed"]))
     return StudyPlan(
         tuple(controls),
         tuple(table.get("units", [])),
@@ -445,6 +551,7 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
         table.get("attempts"),
         table.get("tries"),
         tuple(table.get("setup", [])),
+        tuple(repetitions),
     )
 
 
@@ -537,7 +644,7 @@ def dump_ui(config: UiConfig) -> str:
     pilots = ", ".join(toml_string(p) for p in config.pilots)
     study = f"study = {toml_string(config.study)}\n" if config.study else ""
     return (
-        "# Written by `babregen ui`; the choice is made on its start page.\n"
+        "# Written by `babregen ui` and `babregen plan`; no line is typed by hand.\n"
         f"format = {FORMAT}\n"
         f"pilots = [{pilots}]\n"
         f"protocol = {toml_string(config.protocol)}\n"
@@ -569,6 +676,13 @@ def _dump_plan(plan: StudyPlan) -> str:
         ]
         if control.source:
             lines.append(f"source = {toml_string(control.source)}")
+    for unit, seed in plan.repetitions:
+        lines += [
+            "",
+            "[[plan.repetitions]]",
+            f"unit = {toml_string(unit)}",
+            f"seed = {seed}",
+        ]
     return "\n".join(lines) + "\n"
 
 

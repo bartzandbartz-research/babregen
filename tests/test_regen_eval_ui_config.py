@@ -295,3 +295,108 @@ def test_a_plan_without_a_study_directory_is_refused(tmp_path):
     _ui(tmp_path, "format = 1\npilots = []\n" + PLAN)
     with pytest.raises(ConfigurationError, match="a plan needs the study directory"):
         config.load_ui(tmp_path)
+
+
+REPEAT = PLAN + """
+[[plan.repetitions]]
+unit = "samplepkg.core.calc"
+seed = 1
+"""
+HEAD = 'format = 1\npilots = []\nstudy = "study"\n'
+
+
+def test_the_plan_may_name_a_completed_run_that_is_repeated(tmp_path):
+    """A protocol can plan one seed a second time. Without the key no page could lead to
+    that run, and the plan counted one run too few."""
+    _ui(tmp_path, HEAD + REPEAT)
+    plan = config.load_ui(tmp_path).plan
+    assert plan.repetitions == (("samplepkg.core.calc", 1),)
+    assert len(plan.runs) == 3 and plan.planned == 4
+    # the interface keeps the key when it writes the file
+    config.write_ui(
+        tmp_path, config.UiConfig(("samplepkg.app",), study="study", plan=plan)
+    )
+    assert config.load_ui(tmp_path).plan == plan
+    assert "[[plan.repetitions]]" in (tmp_path / "regen/ui.toml").read_text()
+    # a plan without the key repeats nothing
+    _ui(tmp_path, HEAD + PLAN)
+    again = config.load_ui(tmp_path).plan
+    assert again.repetitions == () and again.planned == 3
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (REPEAT.replace("seed = 1\n", "seed = 9\n"), "repeats no run of the plan"),
+        (REPEAT.replace('unit = "samplepkg.core.calc"\nseed = 1', 'unit = "a.b"\nseed = 1'),
+         "repeats no run of the plan"),
+        (REPEAT + '\n[[plan.repetitions]]\nunit = "samplepkg.core.calc"\nseed = 1\n',
+         "repetitions names a run twice"),
+        (REPEAT.replace("seed = 1\n", 'seed = "1"\n'),
+         "plan.repetitions.seed must be an integer"),
+        (REPEAT.replace("seed = 1\n", ""), "a repetition of plan.repetitions lacks seed"),
+        (REPEAT.replace("seed = 1\n", "seed = 1\ntry = 2\n"),
+         "unknown key plan.repetitions.'try'"),
+        (PLAN.replace("tries = 2\n", "tries = 2\nrepetitions = [1]\n"),
+         "plan.repetitions must be an array of tables"),
+    ],
+)  # fmt: skip
+def test_a_repetition_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said):
+    _ui(tmp_path, HEAD + text)
+    with pytest.raises(ConfigurationError) as caught:
+        config.load_ui(tmp_path)
+    assert said in str(caught.value)
+
+
+def test_a_plan_file_holds_the_one_table_and_is_read_as_strictly(tmp_path):
+    plan = config.load_plan(REPEAT, "plan.toml")
+    _ui(tmp_path, HEAD + REPEAT)
+    assert plan == config.load_ui(tmp_path).plan
+    for text, said in (
+        ("[plan", "plan.toml: invalid TOML"),
+        ('study = "x"\n' + PLAN, "plan.toml: unknown key 'study'"),
+        ("", "plan.toml: the file holds no table [plan]"),
+        (PLAN.replace("tries = 2", "trys = 2"), "plan.toml: unknown key plan.'trys'"),
+        (PLAN.replace('expected = "rejected"', 'expected = "no"'),
+         "plan.toml: plan: control calc_minus: expected must be one of"),
+    ):  # fmt: skip
+        with pytest.raises(ConfigurationError) as caught:
+            config.load_plan(text, "plan.toml")
+        assert said in str(caught.value)
+
+
+def test_the_words_of_a_plan_say_what_the_protocol_record_states(tmp_path):
+    words = config.plan_words(config.load_plan(REPEAT, "plan.toml"))
+    assert words == [
+        (
+            "controls: 2\n"
+            "  calc-positive (samplepkg.core.calc): must be accepted\n"
+            "  calc_minus (samplepkg.core.calc): must be rejected"
+        ),
+        "units: samplepkg.core.calc",
+        "seeds: 1, 2, 3",
+        (
+            "runs: 3 runs, one for each unit and seed, and 1 repetition: "
+            "samplepkg.core.calc, seed 1"
+        ),
+        "time limit of the mutation analysis: 10 seconds",
+        "attempts of a run: 3",
+        "tries of one unit and seed after an aborted run: 2",
+        "files of the setup: none",
+    ]
+    open_ = config.plan_words(
+        config.load_plan(
+            '[plan]\nunits = ["a.b"]\nseeds = [4]\nsetup = ["pytest.log"]\n'
+            '[[plan.controls]]\nname = "c"\nunit = "a.b"\nexpected = "rejected"\n'
+            'source = "docstring"\n',
+            "p",
+        )
+    )
+    assert open_[0].endswith("must be rejected, made from the docstring of the unit")
+    assert open_[3] == "runs: 1 run, one for each unit and seed, no repetition"
+    assert open_[4:] == [
+        "time limit of the mutation analysis: open",
+        "attempts of a run: open",
+        "tries of one unit and seed after an aborted run: open",
+        "files of the setup: pytest.log",
+    ]

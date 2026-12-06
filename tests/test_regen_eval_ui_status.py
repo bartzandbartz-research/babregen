@@ -18,6 +18,7 @@ from ui_longhelp import (
     fixture_report,
     run_toml,
 )
+from ui_study_help import run
 
 from babregen import load_spec, run_checks
 from babregen.review import _engine, coding, gate, vocab
@@ -857,6 +858,38 @@ def test_the_stages_of_a_study_count_against_its_plan(sub):
         "which is no result: core.calc-seed9-try1"
     )
     assert now["reproduction"].action == "rescore after the last run"
+
+
+def test_a_repetition_of_the_plan_is_counted_as_a_run_of_its_own(sub):
+    plan = config.StudyPlan(
+        (config.Control("calc-positive", UNIT, "accepted"),),
+        (UNIT,), (1, 2), repetitions=((UNIT, 1),),
+    )  # fmt: skip
+
+    def stages():
+        found = status.find_results(sub, STUDY)
+        facts = status.study_facts(found, STUDY, sub, plan)
+        got = status.study_stages(found, STUDY, plan=plan, root=sub)
+        gaps = status.study_gaps(found, STUDY, facts, plan)
+        return {s.name: s for s in got}, [s.name for s in got if s.next], gaps, facts
+
+    assert stages()[0]["runs"].holds == "none of 3"
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True)
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=0)
+    run_toml(sub / STUDY / "canary", protocol="canary")
+    for seed in (1, 2):
+        run(sub, f"core.calc-seed{seed}-try1", seed, accepted=True)
+    now, upcoming, gaps, facts = stages()
+    # both planned runs are completed, and the repetition is still a run to make
+    assert upcoming == ["runs"] and now["runs"].action == "start a run"
+    assert now["runs"].holds.startswith("2 of 3 runs completed, 2 runs")
+    assert gaps == ["2 of 3 runs of the plan are completed"]
+    assert facts.done == {("core.calc", "1"), ("core.calc", "2")} and not facts.repeated
+    run(sub, "core.calc-seed1-again-try1", 1, accepted=True)
+    now, upcoming, gaps, facts = stages()
+    assert upcoming == ["reproduction"] and now["runs"].action == ""
+    assert now["runs"].holds.startswith("3 of 3 runs completed, 3 runs")
+    assert gaps == [] and facts.repeated == {("core.calc", "1")}
 
 
 def test_the_changes_of_a_study_are_its_machine_part(sub):

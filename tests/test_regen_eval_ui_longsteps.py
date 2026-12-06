@@ -11,6 +11,7 @@ in a subdirectory of its repository is used throughout.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import shlex
 import shutil
@@ -763,6 +764,32 @@ def test_a_completed_run_of_a_study_is_repeated_only_if_the_form_says_so(sub):
     assert other.out == f"{STUDY}/core.calc-seed4-try1"
     free = context(sub, machine=MACHINE, protocol="why-add")  # no study: no rule
     assert local.plan(free, values(local, unit=UNIT, seed="3", again=True)).out == ""
+
+
+def test_a_plan_that_names_its_repetitions_refuses_the_tick_for_another_run(sub):
+    plan = config.StudyPlan(units=(UNIT,), seeds=(1, 2), repetitions=((UNIT, 1),))
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY, plan=plan)
+    local = steps.STEPS["local"]
+    run_toml(sub / STUDY / "canary", protocol="canary")
+    for seed in (1, 2):
+        run_toml(
+            sub / STUDY / f"core.calc-seed{seed}-try1",
+            protocol="why-add",
+            accepted=True,
+        )
+    named = local.plan(ctx, values(local, unit=UNIT, seed="1", again=True))
+    assert named.out == f"{STUDY}/core.calc-seed1-again-try1"
+    with pytest.raises(ValueError) as caught:
+        local.plan(ctx, values(local, unit=UNIT, seed="2", again=True))
+    assert str(caught.value) == (
+        f"Repeat a completed run of this seed: {steps.PLAN} names the repetitions "
+        f"{UNIT}, seed 1, and no other completed run is repeated"
+    )
+    # a plan that names no repetition leaves the tick to the person, as before
+    open_ = dataclasses.replace(plan, repetitions=())
+    ctx = context(sub, machine=MACHINE, protocol="why-add", study=STUDY, plan=open_)
+    free = local.plan(ctx, values(local, unit=UNIT, seed="2", again=True))
+    assert free.out == f"{STUDY}/core.calc-seed2-again-try1"
 
 
 def test_every_form_says_what_its_step_does_and_where_it_writes(browser, sub):

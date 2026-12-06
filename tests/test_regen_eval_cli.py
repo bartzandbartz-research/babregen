@@ -557,6 +557,7 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "ui",
         "rescore",
         "report",
+        "plan",
     ]
 
 
@@ -678,3 +679,152 @@ def test_building_the_parser_and_a_plain_report_import_no_driver(tmp_path):
         [sys.executable, "-c", code], capture_output=True, text=True, check=False
     )
     assert done.returncode == 0, done.stderr
+
+
+# --- CLI-9: babregen plan ---------------------------------------------------------------------
+
+PLAN_FILE = """
+[plan]
+units = ["samplepkg.core.calc"]
+seeds = [1, 2]
+mutate_timeout = 10
+attempts = 3
+
+[[plan.controls]]
+name = "calc-positive"
+unit = "samplepkg.core.calc"
+expected = "accepted"
+source = "module"
+
+[[plan.repetitions]]
+unit = "samplepkg.core.calc"
+seed = 1
+"""
+
+
+def _plan_repo(tmp_path):
+    repo = make_sample_repo(tmp_path / "repo")
+    plan = tmp_path / "plan.toml"
+    plan.write_text(PLAN_FILE, encoding="utf-8")
+    return repo, plan
+
+
+def test_plan_writes_the_three_values_of_a_study_and_says_the_plan_in_words(
+    tmp_path, capsys
+):
+    from babregen.ui import config
+
+    repo, plan = _plan_repo(tmp_path)
+    code, out, err = run_writer(repo, capsys, "plan")
+    assert (code, err) == (0, "")
+    assert out.splitlines() == [
+        "protocol record: regen-protocol (no such decision record)",
+        "study directory: none",
+        "plan: none (regen/ui.toml has no table [plan])",
+    ]
+    assert not (repo / "regen/ui.toml").exists()  # the command without options reads
+    args = ("plan", str(plan), "--protocol", "why-add", "--study", "study")
+    code, out, err = run_writer(repo, capsys, *args)
+    assert (code, err) == (0, "")
+    lines = out.splitlines()
+    assert lines[:4] == [
+        "wrote regen/ui.toml",
+        "protocol record: why-add",
+        "study directory: regen/runs/study",
+        "plan:",
+    ]
+    wanted = config.load_plan(PLAN_FILE, "p")
+    words = "\n".join(config.plan_words(wanted)).splitlines()
+    assert lines[4:-1] == [f"  {line}" for line in words]
+    assert lines[-1] == (
+        "next: compare the plan with the clauses of regen/decisions/why-add.toml, "
+        "which stays the authority, and commit regen/ui.toml before the first result "
+        "of the study"
+    )
+    ui = config.load_ui(repo)
+    assert (ui.protocol, ui.study, ui.plan) == ("why-add", "study", wanted)
+    # the same call again changes nothing and says so
+    before = (repo / "regen/ui.toml").read_bytes()
+    code, out, _ = run_writer(repo, capsys, *args)
+    assert code == 0
+    assert out.splitlines()[0] == "regen/ui.toml says this already; it was not written"
+    assert (repo / "regen/ui.toml").read_bytes() == before
+    # and the command without options now reads the plan back
+    code, out, _ = run_writer(repo, capsys, "plan")
+    assert out.splitlines() == lines[1:-1]
+
+
+def test_plan_keeps_what_it_is_not_given_and_writes_what_the_start_page_writes(
+    tmp_path, capsys
+):
+    from babregen.ui import config
+
+    repo, plan = _plan_repo(tmp_path)
+    config.write_ui(repo, config.UiConfig(("samplepkg.core",), "why-add"))
+    code, out, _ = run_writer(repo, capsys, "plan", "--study", "study")
+    assert code == 0 and out.splitlines()[-1] == (
+        "next: commit regen/ui.toml before the first result of the study"
+    )
+    code, _, _ = run_writer(repo, capsys, "plan", str(plan))
+    assert code == 0
+    ui = config.load_ui(repo)
+    assert ui.pilots == ("samplepkg.core",) and ui.protocol == "why-add"
+    assert ui.study == "study" and ui.plan == config.load_plan(PLAN_FILE, "p")
+    # the file is the text that the interface writes for these values
+    assert (repo / "regen/ui.toml").read_text(encoding="utf-8") == config.dump_ui(ui)
+
+
+def test_plan_reads_the_plan_from_standard_input_and_previews_with_dry_run(
+    tmp_path, capsys, monkeypatch
+):
+    import io
+
+    from babregen.ui import config
+
+    repo, _ = _plan_repo(tmp_path)
+    monkeypatch.setattr("sys.stdin", io.StringIO(PLAN_FILE))
+    args = ("plan", "-", "--protocol", "why-add", "--study", "study", "--dry-run")
+    code, out, err = run_writer(repo, capsys, *args)
+    assert (code, err) == (0, "")
+    assert not (repo / "regen/ui.toml").exists()
+    wanted = config.UiConfig(
+        (), "why-add", "study", config.load_plan(PLAN_FILE, "standard input")
+    )
+    assert out == config.dump_ui(wanted)
+
+
+@pytest.mark.parametrize(
+    ("args", "said"),
+    [
+        (("plan", "PLAN"), "a plan needs the study directory: give --study NAME"),
+        (
+            ("plan", "PLAN", "--study", "study", "--protocol", "why-ad"),
+            (
+                "--protocol: regen/decisions/why-ad.toml does not exist; write the record "
+                "first (babregen new-decision); a similar name exists: 'why-add'"
+            ),
+        ),
+        (("plan", "--study", "gate"), "is not the name of a study directory"),
+        (("plan", "nope.toml", "--study", "study"), "cannot read nope.toml"),
+        (("plan", "ODD", "--study", "study"), "unknown key plan.'trys'"),
+        (
+            ("plan", "UNIT", "--study", "study"),
+            (
+                "the plan names the unit 'samplepkg.core.clac', which has no unit record; "
+                "a similar name exists: 'samplepkg.core.calc'"
+            ),
+        ),
+        (("plan", "--dry-run"), "--dry-run needs a plan file, --protocol or --study"),
+    ],
+)
+def test_a_refusal_of_plan_exits_2_and_writes_nothing(tmp_path, capsys, args, said):
+    repo, plan = _plan_repo(tmp_path)
+    odd = tmp_path / "odd.toml"
+    odd.write_text(PLAN_FILE.replace("attempts = 3", "trys = 3"), encoding="utf-8")
+    unit = tmp_path / "unit.toml"
+    unit.write_text(PLAN_FILE.replace("core.calc", "core.clac"), encoding="utf-8")
+    files = {"PLAN": str(plan), "ODD": str(odd), "UNIT": str(unit)}
+    code, out, err = run_writer(repo, capsys, *(files.get(a, a) for a in args))
+    assert code == 2 and out == ""
+    assert err.startswith("babregen: ") and said in err
+    assert not (repo / "regen/ui.toml").exists()

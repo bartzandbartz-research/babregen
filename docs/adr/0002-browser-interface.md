@@ -1233,3 +1233,59 @@ button and a second way of equal weight.
   is no evidence of a setup before the runs.
 
 The module has the record `ui.guide`. `babregen check` reads 30 units.
+
+## 17. The plan is written by a command, and it names its repetitions (2026-12-06)
+
+The owner followed the setup page with 0.9.0 and asked why a reader types the table
+`[plan]`, about 45 lines, into `regen/ui.toml` with an editor, and edits two more lines
+there by hand. Section 5 says of this file "Only the interface writes it". The tutorial
+contradicted that sentence from 0.8.0 on, when the key `study` came, because the
+terminal path had no command for the file.
+
+### Who writes regen/ui.toml (section 5)
+
+The sentence of section 5 changes to: `regen/ui.toml` is written by the interface and
+by the command `babregen plan`, through one function (`ui.config.write_ui`). No reader
+of the tutorial edits it.
+
+- `babregen plan` without an argument prints the protocol record, the study directory
+  and the plan in words. It writes nothing.
+- `babregen plan FILE --protocol ID --study NAME` writes the three values and keeps the
+  pilots. Each of the three may be left out and is then kept. `FILE` is a plan file:
+  TOML with the one table `[plan]`, as it stands in `regen/ui.toml`, or `-` for
+  standard input.
+- The plan is read as strictly as `regen/ui.toml`. Beyond that the command refuses a
+  unit that has no unit record and a protocol record that does not exist. The hand
+  edit had neither check.
+- The protocol record stays the authority in words. The command cannot derive the plan
+  from prose, so it prints the plan in words after the write, for the person to compare
+  with the clauses, and its last line says so.
+- A call that changes nothing does not write the file, as on the start page.
+
+`regen/agents.toml` is not written by a command. Section 5 stays: only a person writes
+it. The rule protects against a command that a repository brings with it, and the
+protection is the approval in a terminal, not the typing. The examples repository
+therefore offers the file as a template that the reader copies and approves.
+
+### The repetition of a completed run (section 15)
+
+Section 15 says that a completed run is not repeated, and that the form has a tick for
+the one repetition that a protocol names. The plan had no key for it. The page "Study"
+therefore counted ten runs where the protocol of the tutorial plans eleven, led on to
+the reproduction after the tenth, and left the eleventh to a link below the button and
+to the text of the tutorial.
+
+- The plan may hold `[[plan.repetitions]]`, each with `unit` and `seed`. A repetition
+  must repeat a run of the plan, and none is named twice.
+- The repetitions come after the runs and are counted with them ("run 11 of 11: the
+  repetition of ..."). The action opens the form of `local` with the unit, the seed
+  and the tick.
+- A completed run in a directory named `-again-try<k>` counts as a repetition and not
+  as the first run of its unit and seed.
+- With a plan that names repetitions, the tick is refused for any other run. A plan
+  without the key leaves the tick to the person, as before, and the reproduction
+  keeps its second link.
+- `babregen report` still lists two completed runs of one unit and seed under its
+  deviations. The report does not read `regen/ui.toml`. The page says so.
+
+`babregen check` reads 30 units.

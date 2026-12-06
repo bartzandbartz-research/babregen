@@ -19,6 +19,7 @@ public = [
     "study_facts",
     "GATE_COMMANDS",
     "GATE_NEXT",
+    "AGAIN",
     "OPERATOR_NOTE",
     "operator_lines",
     "START_NOTE",
@@ -245,6 +246,8 @@ analysis, the canary, the runs, the reproduction, the commit of the machine part
 the coding. Each stage says what the study directory holds and names the link that takes it on,
 and one stage is marked as the next. With the table [plan] a stage is counted against the plan
 and stays the next one until the plan is met; without it a stage is left with its first result.
+The runs of a plan are its runs and its repetitions, and a completed run in a directory named
+-again-try<k> counts as a repetition and not as the first run of its unit and seed.
 A control against its expectation stops the study on the controls: the stage keeps the mark,
 says which control, and neither it nor the runs offer a link. From the first rescored copy on
 the controls, the mutation analysis and the runs offer no link. The reproduction is open, and
@@ -281,6 +284,7 @@ back (deep check of 2026-12-05, findings F12 and the class 3 findings on the mar
 evaluations = [
     "test_the_stages_of_a_study_name_what_is_next",
     "test_the_stages_of_a_study_count_against_its_plan",
+    "test_a_repetition_of_the_plan_is_counted_as_a_run_of_its_own",
     "test_the_changes_of_a_study_are_its_machine_part",
     "test_the_machine_part_of_a_study_is_committed_with_one_button",
     "test_with_a_study_its_table_and_not_the_unit_row_orders_the_steps",

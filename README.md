@@ -88,6 +88,8 @@ babregen gate check DIR
 babregen gate report DIR             #   what the verdicts say and the change each asks for
 babregen ui [--port N] [--no-browser] # the steps as pages in a browser, served on this machine
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
+babregen plan [FILE] [--protocol ID] [--study NAME]
+                                     # the plan of a study in regen/ui.toml: show it, or write it
 babregen report DIR [--html] [--figures DIR] [--summary-model M]
                                      # what a study directory holds, with recommendations
 ```

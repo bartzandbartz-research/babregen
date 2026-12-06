@@ -3,8 +3,8 @@
 
 summary = """
 The two configuration files of the browser interface: regen/ui.toml (the chosen pilots, the
-default protocol of local and the study directory; committed; the interface writes the pilots
-and keeps the two keys that a person sets in an editor) and machine.toml (the port and the
+default protocol of local, the study directory and the plan of a study; committed; the
+interface and the command babregen plan write it) and machine.toml (the port and the
 options of local for one clone on one machine, with the template and the reasoning mode of
 the model; below the git directory; never committed). Both are loaded strictly, and a file is
 written in one step."""
@@ -23,10 +23,13 @@ public = [
     "StudyPlan",
     "UiConfig",
     "VERDICTS",
+    "dump_ui",
     "load_machine",
+    "load_plan",
     "load_ui",
     "machine_from_fields",
     "machine_path",
+    "plan_words",
     "ui_path",
     "ui_unchanged",
     "write_machine",
@@ -200,7 +203,10 @@ alone, and another word is refused. The key setup lists the
 names of the files that the study wants below its directory setup/, each a plain file name
 and none twice. A plan needs
 the study directory. A file without the table has no plan, and a limit may be left open. The
-interface keeps the table when it writes the file."""
+interface keeps the table when it writes the file. The tables [[plan.repetitions]] name the
+completed runs that the protocol repeats once, each with unit and seed: a repetition must
+repeat a run of the plan, none is named twice, and `planned` counts the runs and the
+repetitions."""
 reason = """
 The plan of a study was prose in the protocol record, so no page could count "2 of 7", fill a
 form or refuse a value that the protocol does not name: a time limit of 120 seconds where the
@@ -213,6 +219,31 @@ evaluations = [
     "test_the_plan_of_a_study_is_a_table_of_the_tracked_file",
     "test_a_plan_with_an_odd_value_is_refused_with_its_key",
     "test_a_plan_without_a_study_directory_is_refused",
+    "test_the_plan_may_name_a_completed_run_that_is_repeated",
+    "test_a_repetition_with_an_odd_value_is_refused_with_its_key",
+]
+decisions = ["browser-interface"]
+
+[[intent]]
+id = "UICFG-6"
+scope = "load_plan, plan_words"
+invariant = """
+load_plan reads a plan file: TOML with the one table [plan], as it stands in regen/ui.toml.
+It gives the plan that load_ui gives for the same table, and it refuses invalid TOML, another
+top-level key, a file without the table and every odd value of the table with the name of
+the file. plan_words says a plan in lines that a person compares with the protocol record:
+each control with its unit, its verdict and its source, the units, the seeds, the number of
+runs with the repetitions, the three limits (a limit that is left out is "open") and the
+files of the setup."""
+reason = """
+The reader of the tutorial typed the table into regen/ui.toml in an editor, about 45 lines,
+where ADR 0002 says that no person writes the file (review of the setup page of 2026-12-06).
+A plan file is read by the command babregen plan, which writes the file through write_ui.
+The protocol record is prose and stays the authority, so no tool can compare the two: the
+words are what the command can offer for the comparison."""
+evaluations = [
+    "test_a_plan_file_holds_the_one_table_and_is_read_as_strictly",
+    "test_the_words_of_a_plan_say_what_the_protocol_record_states",
 ]
 decisions = ["browser-interface"]
 
@@ -279,3 +310,13 @@ note = "writes the plan of the walked study"
 ref = "tests/test_ui_parity.py"
 kind = "test"
 note = "compares the plan and the files of a step with the command of the terminal"
+
+[[consumers]]
+ref = "src/babregen/commands/plan.py"
+kind = "code"
+note = "`babregen plan` reads a plan file and writes regen/ui.toml through write_ui"
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+note = "compares what `babregen plan` writes with dump_ui, load_plan and plan_words"

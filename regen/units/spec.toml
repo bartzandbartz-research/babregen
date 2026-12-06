@@ -717,3 +717,8 @@ note = "loads the sample project"
 ref = "tests/test_ui_parity.py"
 kind = "test"
 note = "compares the plan and the files of a step with the command of the terminal"
+
+[[consumers]]
+ref = "src/babregen/commands/plan.py"
+kind = "code"
+note = "checks the units and the protocol record of a plan against the loaded spec"

@@ -324,6 +324,10 @@ name = "fibonacci-positive"
 unit = "mathregen.fibonacci"
 expected = "accepted"
 source = "module"
+
+[[plan.repetitions]]
+unit = "mathregen.fibonacci"
+seed = 1
 ```
 
 Each control has a name, the unit that its candidate is scored for and the verdict that
@@ -339,8 +343,23 @@ the study has no canary and no run, the page "Study" asks for them first, with t
 lines for a terminal: for `model-sha256.txt` the hash of the model file with its name,
 for `pytest.log` the log of the test suite, and a comment line for any other name.
 `mutate_timeout`, `attempts` and `tries` may be
-left out. The table is read strictly, like the rest of the file, and needs the key
-`study`. The interface keeps it when it writes the file.
+left out. A table `[[plan.repetitions]]` names one completed run that the protocol
+repeats once, with its unit and its seed. The repetitions come after the runs and are
+counted with them, and the page leads to each one with the form of `local` and its tick
+"Repeat a completed run of this seed". With a plan that names repetitions the tick is
+refused for any other run. The table is read strictly, like the rest of the file, and
+needs the key `study`. The interface keeps it when it writes the file.
+
+The table is not typed into the file. The command
+[`babregen plan`](commands.qmd#plan) writes it from a plan file, together with the
+protocol record and the study directory, and prints the plan in words:
+
+```bash
+uv run babregen plan plan.toml --protocol my-study --study study
+```
+
+A plan file is TOML with the one table `[plan]`, as it stands above. `babregen plan`
+without an argument prints what `regen/ui.toml` holds.
 
 With the table the stages are counted against the plan ("2 of 7 scored"), and a stage
 stays the next one until the plan is met. The forms of `mutate` and `local` open with

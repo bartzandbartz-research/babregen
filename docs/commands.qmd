@@ -32,6 +32,7 @@ refused).
 | [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
 | [`local`](#local) | regenerate a unit with a local model | yes | a run directory |
 | [`ui`](#ui) | the browser interface on this machine | no | `regen/ui.toml`, and files below the git directory |
+| [`plan`](#plan) | the plan of a study in `regen/ui.toml`: show it, or write it from a plan file | yes | `regen/ui.toml` |
 
 : The commands. {#tbl-commands}
 
@@ -576,4 +577,55 @@ address and serves nothing.
 ```{python}
 babregen("ui", "--check")
 babregen("ui", "--check", "--port", "9000")
+```
+
+## plan {#plan}
+
+`babregen plan [FILE] [--protocol ID] [--study NAME] [--dry-run]` reads or writes the three
+values of a study in `regen/ui.toml`: the protocol record, the study directory and the
+plan. [The plan of a study as data](ui.qmd#sec-ui-plan) says what the table `[plan]` holds
+and what the browser interface does with it. The command is for the terminal, so that a
+study is prepared without an editor and without a server.
+
+Without an argument the command prints the three values, the plan in words, and writes
+nothing.
+
+`FILE` is a plan file: TOML with the one table `[plan]`, written as it stands in
+`regen/ui.toml`. `-` reads it from standard input. The plan of the file replaces the plan
+of `regen/ui.toml`. `--protocol` names the decision record of the protocol, which must
+exist, and `--study` names the study directory below `regen/runs/`. A value that is not
+given is kept, and so are the pilots. The file is written through the function that the
+start page of `babregen ui` uses, so both write the same text.
+
+The plan is read strictly: an unknown key, a wrong type, a control without its verdict or
+a repetition that repeats no run of the plan is refused with the key, and so is a unit
+that has no unit record. A refusal writes nothing and ends with exit code 2.
+
+After the write the command prints the plan in words. The protocol record states the same
+plan in prose and stays the authority, and no tool can compare prose with a table. Compare
+the lines with the clauses of the record before the commit. `--dry-run` prints the text of
+`regen/ui.toml` that would be written.
+
+```{python}
+(root / "plan.toml").write_text(
+    """[plan]
+units = ["samplepkg.core.calc"]
+seeds = [1, 2]
+attempts = 3
+
+[[plan.controls]]
+name = "calc-positive"
+unit = "samplepkg.core.calc"
+expected = "accepted"
+source = "module"
+
+[[plan.repetitions]]
+unit = "samplepkg.core.calc"
+seed = 1
+"""
+)
+babregen("plan")
+babregen("plan", "plan.toml", "--protocol", "why-add", "--study", "study")
+(root / "plan.toml").unlink()
+(root / "regen" / "ui.toml").unlink()
 ```

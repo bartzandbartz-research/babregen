@@ -784,7 +784,7 @@ def _study_run(c: Context, v: Values) -> str:
     if not v["seed"]:
         raise ValueError("Seed: a run of a study names its seed")
     _run_order(c, v, facts)
-    tail = "-again-try" if v.get("again") else "-try"
+    tail = status.AGAIN if v.get("again") else "-try"
     stem, k = f"{_stem(c, str(v['unit']))}-seed{v['seed']}{tail}", 1
     while (base / f"{stem}{k}").exists():
         record = base / f"{stem}{k}" / "run.toml"
@@ -854,6 +854,16 @@ def _run_order(c: Context, v: Values, facts: status.StudyFacts) -> None:
     if c.plan.seeds and int(v["seed"]) not in c.plan.seeds:
         seeds = ", ".join(str(x) for x in c.plan.seeds)
         raise ValueError(f"Seed: {PLAN} names the seeds {seeds}")
+    if (
+        v.get("again")
+        and c.plan.repetitions
+        and (unit, int(v["seed"])) not in c.plan.repetitions
+    ):
+        named = "; ".join(f"{u}, seed {s}" for u, s in c.plan.repetitions)
+        raise ValueError(
+            f"Repeat a completed run of this seed: {PLAN} names the repetitions "
+            f"{named}, and no other completed run is repeated"
+        )
 
 
 def _plan_local(c: Context, v: Values) -> Plan:

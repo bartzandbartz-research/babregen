@@ -240,7 +240,9 @@ reproduction has begun. The gate and the coding of a study are refused until the
 is reproduced and committed. With the table [plan] the forms take the time limit of mutate and
 the attempts of a run from it, and a value outside the plan (a unit, a seed, a control, a limit,
 a try beyond the planned tries, a run before every planned control is scored) is refused with
-the name of the plan."""
+the name of the plan. With a plan that names its repetitions, the tick that repeats a
+completed run is refused for every other unit and seed; a plan without them leaves the tick
+to the person."""
 reason = """
 The interface offered what the terminal path cannot do, and most of it was silent: a repeated
 control lost its expected verdict in the report and the survivors of a repeated mutation report
@@ -252,6 +254,7 @@ evaluations = [
     "test_a_step_of_a_study_is_taken_once",
     "test_a_run_of_a_study_is_refused_out_of_its_order",
     "test_the_plan_of_a_study_fixes_the_values_of_its_forms",
+    "test_a_plan_that_names_its_repetitions_refuses_the_tick_for_another_run",
 ]
 decisions = ["browser-interface", "study-report"]
 

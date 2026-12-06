@@ -355,6 +355,42 @@ def test_an_aborted_run_is_taken_again_with_the_same_unit_and_seed(sub):
     assert query(action) == ("/step/local", {"unit": UNIT, "seed": "1"})
 
 
+def test_a_repetition_of_the_plan_is_the_run_after_the_last_planned_run(sub):
+    """Clause (8) of the protocol of the tutorial repeats seed 1 of one unit. The plan
+    could not name it, so the page said "10 of 10" and led on to the reproduction."""
+    plan = dataclasses.replace(PLAN, repetitions=((UNIT, 1),))
+    canary(sub)
+    assert act(sub, plan).title == f"start run 1 of 3: {UNIT}, seed 1"
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run(sub, "core.calc-seed1-try1", 1, accepted=True, base=base)
+    run(sub, "core.calc-seed2-try1", 2, accepted=True, base=base)
+    action = act(sub, plan)
+    assert action.state == "repetition"
+    assert action.title == f"start run 3 of 3: the repetition of {UNIT}, seed 1"
+    assert query(action) == ("/step/local", {"unit": UNIT, "seed": "1", "again": "on"})
+    assert action.text == guide.REPEATS and action.also == ()
+    # an aborted try of the repetition is taken again, and counts as no result
+    run(sub, "core.calc-seed1-again-try1", 1, status="aborted", abort_class="network")
+    aborted = act(sub, plan)
+    assert aborted.title.endswith(f"the repetition of {UNIT}, seed 1, as try 2")
+    assert "aborted" in aborted.text
+    run(sub, "core.calc-seed1-again-try2", 1, accepted=True, base=base)
+    done = act(sub, plan)
+    assert done.state == "reproduction"
+    # the plan led to its repetition: the second link of the reproduction is not needed
+    assert done.also == ()
+    # without a repetition in the plan the page offers the link, as before
+    assert act(sub).also == (guide.REPETITION,)
+
+
+def test_a_repetition_alone_is_no_first_run_of_its_unit_and_seed(sub):
+    plan = dataclasses.replace(PLAN, repetitions=((UNIT, 1),))
+    canary(sub)
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run(sub, "core.calc-seed1-again-try1", 1, accepted=True, base=base)
+    assert act(sub, plan).title == f"start run 1 of 3: {UNIT}, seed 1"
+
+
 def test_a_running_step_is_the_action_and_nothing_else_is_offered(sub):
     canary(sub)
     job = Job("20261206-000000-aaaaaa", "local", "local: calc, seed 1", {}, "now")

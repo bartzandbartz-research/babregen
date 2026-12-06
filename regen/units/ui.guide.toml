@@ -74,7 +74,11 @@ a control. The canary comes before the first run. An aborted run is taken again 
 same unit and seed. After the last run the candidates are scored again, a partial
 reproduction goes on where it stopped, and the machine part is committed once, with the
 check of the records offered beside it. Without a plan the action says that the interface
-cannot count."""
+cannot count. A repetition that the plan names is the run after the last planned run: the
+action counts it with the runs, opens the form with the unit, the seed and the tick, and
+an aborted try of it is taken again. A completed repetition alone is no first run of its
+unit and seed. The reproduction offers its second link only if the plan names no
+repetition."""
 reason = """
 The forms accepted any unit, seed and limit, and the page could not say which of seven
 controls or eleven runs was next, because the plan was prose in the protocol record (root
@@ -94,6 +98,8 @@ evaluations = [
     "test_a_partial_reproduction_goes_on_where_it_stopped",
     "test_the_machine_part_is_committed_once_after_the_check",
     "test_without_a_plan_the_action_says_that_it_cannot_count",
+    "test_a_repetition_of_the_plan_is_the_run_after_the_last_planned_run",
+    "test_a_repetition_alone_is_no_first_run_of_its_unit_and_seed",
 ]
 decisions = ["browser-interface"]
 
