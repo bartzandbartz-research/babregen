@@ -876,8 +876,8 @@ helps = [top] + [tool(command, "--help") for command in sorted(used | {"local"})
 known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
 for name in ("propose_gate.py", "propose_coding.py"):
     ast.parse((SCRIPTS / name).read_text(encoding="utf-8"))
-# Options of git and lms in the listings.
-other = {"--branch", "--detach", "--force", "--global", "--parallel", "--install", "--short", "--oneline"}
+# Options of git, lms and uv in the listings.
+other = {"--branch", "--detach", "--editable", "--force", "--global", "--parallel", "--install", "--short", "--oneline"}
 options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
 assert options - other <= known, options - other - known
 assert subprocess.run(["bash", "-n", str(SCRIPTS / "operate_gate.sh")], check=False).returncode == 0
