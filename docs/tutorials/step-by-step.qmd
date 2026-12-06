@@ -1665,7 +1665,8 @@ generator stayed: only `pyproject.toml` and the lock file of `mathregen` moved, 
 new commit got its tag, `babregen-v0.8.0` and `babregen-v0.9.0`. For 0.10.0 the generator
 stayed as well: the commit of the tag `babregen-v0.10.0` moved the two files and added the
 folder `templates/study/`, which holds the templates of
-[the full workflow](full-workflow-setup.qmd). The runs of the active record are those of 0.7.0, as
+[the full workflow](full-workflow-setup.qmd). For 0.10.1 only the two files moved again,
+with the tag `babregen-v0.10.1`. The runs of the active record are those of 0.7.0, as
 their records say. An archived run is never changed and never removed: the runs of
 2026-12-02 stand beside the new ones, under the record that they name, and that record
 is marked as superseded.

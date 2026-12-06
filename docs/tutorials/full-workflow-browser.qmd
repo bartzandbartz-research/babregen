@@ -1281,7 +1281,9 @@ C=$A/coding
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.10.0 | the clone is not at the tag `babregen-v0.10.0` | clone again with `--branch babregen-v0.10.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.1 | the clone is not at the tag `babregen-v0.10.1` | clone again with `--branch babregen-v0.10.1`, then `uv sync` |
+| `operate_gate.sh`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | open "Study" and follow "commit the machine part" (@sec-fw-commit), then start the step again |
+| the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |

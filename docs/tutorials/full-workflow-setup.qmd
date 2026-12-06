@@ -103,6 +103,9 @@ freeze, and went on to the study in a terminal. The approver of the protocol rec
 stayed the text `<your name>` of the listing, which the report of the study lists as a
 deviation. The listing takes the approver from git since then. The changed line was run
 in the fresh clone and wrote the name into the record. A person has not yet typed it.
+After the release of babregen 0.10.1 the listings from the clone to the freeze were run
+once more, in a fresh clone at the tag `babregen-v0.10.1`: `uv sync` installed babregen
+0.10.1, and the outputs were those of this page.
 
 On 2026-12-05 the listings from the protocol record to the end of the page
 (@sec-fw-freeze to @sec-fw-next) were run in a scratch clone at the tag
@@ -369,17 +372,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.10.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.10.1 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.10.0` is the state of the examples that was checked against babregen
-0.10.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.10.1` is the state of the examples that was checked against babregen
+0.10.1. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.10.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.10.1 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -422,7 +425,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.10.0`, then `26 passed`, then
+The expected output is `babregen 0.10.1`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -431,10 +434,12 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.10.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 0.10.1, the clone is not at the tag: repeat @sec-fw-clone.
 The template of the generator exists from 0.7.0 on, the study directory of the browser
 interface from 0.8.0 on, the page "Study" with the table `[plan]` from 0.9.0 on, and the command `plan`, the
-option `--cite` and the folder `templates/study/` of the examples from 0.10.0 on.
+option `--cite` and the folder `templates/study/` of the examples from 0.10.0 on. From
+0.10.1 on, `gate start` and `coding start` refuse in a study before its machine part is
+committed.
 
 The package has two units, `fibonacci` and `primes`. Look at what a record says before
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
@@ -784,10 +789,10 @@ A=regen/runs/study
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.10.0 | the clone is not at the tag `babregen-v0.10.0` | clone again with `--branch babregen-v0.10.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.1 | the clone is not at the tag `babregen-v0.10.1` | clone again with `--branch babregen-v0.10.1`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `new-decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
-| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.10.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.10.0` |
+| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.10.1`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.10.0` |
 
 : Common problems. {#tbl-fw-trouble}
 

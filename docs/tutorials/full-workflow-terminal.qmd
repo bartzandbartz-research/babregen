@@ -88,6 +88,13 @@ archive as not committed. The check of the records and the commit are one comman
 then. The new listing was run on a copy of that study, once with a clean check and once
 with a warning. A person has not yet typed it.
 
+babregen 0.10.1 added the refusal of `gate start` and `coding start` in a study whose
+machine part is open. After the release it was tried twice with babregen 0.10.1 from
+PyPI: on the copy of that study with the archive not committed, where `gate start`
+named the 228 files and the commit, and in a fresh clone at the tag `babregen-v0.10.1`
+after the setup, where the operator script stopped at its first step, called no model
+and wrote nothing. No control and no run was made with this release.
+
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
 :::
@@ -645,6 +652,11 @@ here stays out of the history to the end of the study.
 If the first line reports a warning or an error, no line with `[study` follows and
 nothing is committed. Read @imp-fw-late-citation then, and type the second listing
 again.
+
+From babregen 0.10.1 on the tool keeps this order as well. `babregen gate start` and
+`babregen coding start` refuse a directory of the study until the runs are reproduced
+and the machine part is committed. The operator script of the gate then stops at its
+first step, with a message that gives the command to type, and writes nothing.
 
 ::: {#imp-fw-late-citation .callout-important collapse="true"}
 
@@ -1284,7 +1296,9 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.10.0 | the clone is not at the tag `babregen-v0.10.0` | clone again with `--branch babregen-v0.10.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.1 | the clone is not at the tag `babregen-v0.10.1` | clone again with `--branch babregen-v0.10.1`, then `uv sync` |
+| `operate_gate.sh`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
+| the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0, so the clone is not at the tag | the row above |
 | `babregen local` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
 | a run with another template ends with `no_module` in every attempt, and the replies in `sessions.jsonl` hold reasoning and answer without a tag between them | `--reasoning on` with a model whose server leaves the end tag of the reasoning out of the reply | the template `qwen4` with `--reasoning off` |
