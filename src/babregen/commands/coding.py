@@ -20,6 +20,7 @@ import argparse
 from pathlib import Path
 
 from babregen.commands import add_command, position
+from babregen.commands._study import after_machine_part
 from babregen.review import coding, results
 from babregen.spec import RegenSpec
 
@@ -33,6 +34,7 @@ def _report(problems: list[coding.Problem]) -> int:
 
 
 def _start(args: argparse.Namespace, spec: RegenSpec) -> int:
+    after_machine_part(spec, args.dir, "coding")
     for name in coding.start(spec.root, args.dir, args.runs):
         print(f"wrote {name}")
     return 0

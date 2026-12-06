@@ -928,6 +928,32 @@ def test_the_changes_of_a_study_are_its_machine_part(sub):
     assert status.study_changes(sub, STUDY) == [f"{STUDY}/mutation/core.calc.toml"]
 
 
+def test_the_gate_and_the_coding_of_a_study_wait_for_its_machine_part(sub):
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    assert status.reviews_wait(sub, STUDY) == ("runs", [])  # no run has a verdict
+    run(sub, "core.calc-seed1-try1", 1, accepted=True, base=base)
+    run(sub, "core.calc-seed2-try1", 2, accepted=False, base=base)
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
+    assert status.reviews_wait(sub, STUDY) == ("runs", [])  # one copy of two
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed2-try1", accepted=False)
+    waits, files = status.reviews_wait(sub, STUDY)
+    assert waits == "commit" and files == status.study_changes(sub, STUDY)
+    assert f"{STUDY}/rescore/core.calc-seed2-try1/run.toml" in files
+    # what the gate and the coding write themselves is no file of the machine part
+    (sub / STUDY / "gate").mkdir()
+    (sub / STUDY / "gate" / "gate.toml").write_text("x = 1\n")
+    git(sub, "add", "--", *files)
+    git(sub, "commit", "-q", "-m", "the machine part")
+    assert status.reviews_wait(sub, STUDY) == ("", [])
+    late = sub / STUDY / "mutation" / "core.calc.toml"
+    late.parent.mkdir()
+    late.write_text("x = 1\n")  # a result that came after the commit
+    assert status.reviews_wait(sub, STUDY) == (
+        "commit",
+        [f"{STUDY}/mutation/core.calc.toml"],
+    )
+
+
 def test_the_machine_part_of_a_study_is_committed_with_one_button(sub):
     run_toml(sub / STUDY / "controls" / "calc-negative")
     run_toml(sub / STUDY / "core.calc-seed1-try1", protocol="why-add", accepted=True)

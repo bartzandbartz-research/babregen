@@ -19,6 +19,7 @@ import argparse
 from pathlib import Path
 
 from babregen.commands import add_command, position
+from babregen.commands._study import after_machine_part
 from babregen.review import gate, results
 from babregen.spec import RegenSpec
 
@@ -26,6 +27,7 @@ __all__ = ["register"]
 
 
 def _start(args: argparse.Namespace, spec: RegenSpec) -> int:
+    after_machine_part(spec, args.dir, "gate")
     done = gate.start(spec, args.dir, args.reports)
     print(f"started: {done.survivors} survivors from {done.reports} mutation files")
     print(

@@ -1289,3 +1289,34 @@ to the text of the tutorial.
   deviations. The report does not read `regen/ui.toml`. The page says so.
 
 `babregen check` reads 30 units.
+
+## 18. The commands keep the order of a study as well (2026-12-06)
+
+The owner followed the terminal page with 0.10.0, from the clone to the report. One step
+was left out: the commit of the machine part. It stood in a listing of its own below a
+folded note. The gate and the coding commit only their own files, so the controls, the
+mutation analysis, the canary, the runs and the reproduction stayed untracked to the end
+of the study. Only the last check of the page showed it.
+
+Section 15 gives this order to the interface: its steps `gate start` and `coding start`
+are refused until the machine part is reproduced and committed. The commands of the same
+name had no such rule. The owner approved the same refusal for them on 2026-12-06.
+
+- `babregen gate start DIR ...` and `babregen coding start DIR ...` are refused with exit
+  code 2 if `regen/ui.toml` names a study, `DIR` lies inside the study directory, and the
+  machine part of the study is open. Nothing is written.
+- The interface and the commands ask one function, `ui.status.reviews_wait`. It answers
+  "runs" until a run has a verdict and every run with a verdict has its rescored copy,
+  then "commit" while a file of the machine part is new or changed against `HEAD`.
+- The message of the command names what to type: `babregen rescore` with the study
+  directory in the first case, `git add` with the study directory and `git commit` in
+  the second.
+- A practice coding below the study directory is asked as well. A directory outside the
+  study directory, and a project without a study, are not asked: the order is a rule of
+  a study, and the study is the one that `regen/ui.toml` names.
+- Only the start is asked. The later steps of a gate and of a coding belong to a
+  directory that exists, and their checks verify the order of their own commits.
+- No option turns the rule off. The way past it is the commit that it asks for.
+
+The tutorial also joins the check of the records and the commit of the machine part in
+one command, so that a reader who types the check has the commit.

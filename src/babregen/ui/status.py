@@ -61,6 +61,7 @@ __all__ = [
     "pilot_status",
     "review_dirs",
     "review_id",
+    "reviews_wait",
     "study_changes",
     "study_facts",
     "study_gaps",
@@ -956,6 +957,38 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
                 rel
             )  # a committed file that was removed: the commit removes it
     return sorted(names)
+
+
+def reviews_wait(
+    root: Path, study: str, plan: StudyPlan | None = None
+) -> tuple[str, list[str]]:
+    """What the gate and the coding of the study `study` wait for.
+
+    Both commit by themselves, and only their own files. A commit before the last run
+    gives the runs another base commit than the controls, and a machine part that is not
+    committed when they start stays out of the history of the study. The interface and
+    the commands ``babregen gate start`` and ``babregen coding start`` ask this one
+    function.
+
+    Args:
+        root: The project root.
+        study: The study directory below the project root.
+        plan: The plan of the study, if ``regen/ui.toml`` has one.
+
+    Returns:
+        tuple[str, list[str]]: ``("", [])`` if they can start; ``("runs", [])`` if no run
+            has a verdict or a run with a verdict has no rescored copy; ``("commit",
+            files)`` with the files of the machine part that are not committed as they
+            are (`study_changes`).
+
+    Raises:
+        ConfigurationError: If git fails.
+    """
+    facts = study_facts(find_results(root, study), study, root, plan)
+    if not facts.closed:
+        return "runs", []
+    changed = study_changes(root, study)
+    return ("commit", changed) if changed else ("", [])
 
 
 def _names_of(found: Results, root: Path, path: Path, table: str) -> tuple[str, ...]:

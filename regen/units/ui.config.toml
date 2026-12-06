@@ -327,3 +327,9 @@ kind = "doc"
 note = """
 prints the plan of the template of the examples with load_plan and plan_words, and checks it
 against the clauses"""
+
+[[consumers]]
+ref = "src/babregen/commands/_study.py"
+kind = "code"
+note = """
+gate start and coding start ask whether the machine part of the study is closed and committed"""

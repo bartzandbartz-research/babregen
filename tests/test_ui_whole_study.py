@@ -617,6 +617,10 @@ def test_an_agent_command_that_starts_with_the_python_of_an_environment_runs_in_
         "import sys\nfrom pathlib import Path\n"
         "Path(sys.argv[1]).write_text(sys.prefix + '\\n' + sys.base_prefix + '\\n')\n"
     )
+    # a helper script of a study is committed, as at the freeze of the tutorial: a file
+    # of the study directory that is not committed keeps `coding start` from starting
+    plain_git(root, "add", f"{A}/which_python.py")
+    plain_git(root, "commit", "-q", "-m", "the helper script of the study")
     mark = tmp_path / "prefix.txt"
     (root / "regen" / "agents.toml").write_text(
         'format = 1\n\n[[agent]]\nrole = "coding-propose"\n'

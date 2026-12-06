@@ -427,6 +427,15 @@ started the session: with another version `check` compares no page hash and prin
 names the version, and `page` and `intake` refuse. [The two human steps](review.qmd) explains
 the steps and their files.
 
+In a study, which is the directory that `regen/ui.toml` names ([`plan`](#plan)), `coding
+start` and `gate start` come after the machine part. A `DIR` inside the study directory is
+refused with exit 2 until every run with a verdict is reproduced (`babregen rescore`) and
+no file of the controls, the mutation analysis, the canary, the runs and the reproduction
+is new or changed against the last commit. The message names the command to type. The
+reason is that a gate and a coding commit only their own files: an archive that is not
+committed when they start stays out of the history of the study. A directory outside the
+study directory is not asked, and neither is a project without a study.
+
 `babregen coding report DIR` prints what the answers say, from the first taken answers on:
 the categories per unit, the answers of every run in their order, and for each category the
 change that is due and the runs it concerns. It reads `coding.toml` and the answers files
@@ -457,7 +466,8 @@ babregen("coding", "page", "regen/runs/study/coding")
 the second human step: a person rates every surviving mutant (gap,
 output or equivalent) on up to three pages, and a random plant checks whether a proposal
 sways the rating. `REPORT` is a file of `babregen mutate --out`. The steps and the exit
-codes are those of [`coding`](#coding). `check` can run at any stage and says how far the
+codes are those of [`coding`](#coding), and so is the rule that `start` comes after the
+machine part of a study. `check` can run at any stage and says how far the
 session has come. The three stages and what `check` proves are in [The two human steps](review.qmd).
 
 `babregen gate report DIR` prints what a finished gate says: the verdicts per unit, the

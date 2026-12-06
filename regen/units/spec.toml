@@ -722,3 +722,9 @@ note = "compares the plan and the files of a step with the command of the termin
 ref = "src/babregen/commands/plan.py"
 kind = "code"
 note = "checks the units and the protocol record of a plan against the loaded spec"
+
+[[consumers]]
+ref = "src/babregen/commands/_study.py"
+kind = "code"
+note = """
+gate start and coding start ask whether the machine part of the study is closed and committed"""

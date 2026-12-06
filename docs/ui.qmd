@@ -248,7 +248,9 @@ Eight rules hold in a study:
   control against its expectation and after a try that was aborted with the class
   `internal`, `egress` or `model_mismatch`. A control, a mutation report, a canary and a
   run are refused once the reproduction has begun. `gate start` and `coding start` are
-  refused until the machine part is reproduced and committed.
+  refused until the machine part is reproduced and committed. The commands
+  `babregen gate start` and `babregen coding start` refuse by the same rule
+  ([commands](commands.qmd#coding)).
 - The list of `gate start` holds the mutation reports of the study, and the list of
   `coding start` its rejected runs. A control is no run and is not coded there.
 - A result of the study has no commit button of its own. Its page links the commit of

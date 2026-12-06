@@ -37,6 +37,7 @@ public = [
     "pilot_status",
     "review_dirs",
     "study_changes",
+    "reviews_wait",
     "study_rows",
     "study_stages",
     "waits_for_operator",
@@ -239,7 +240,7 @@ decisions = ["browser-interface", "study-report"]
 
 [[intent]]
 id = "UISTA-8"
-scope = "study_stages, study_changes, Stage"
+scope = "study_stages, study_changes, reviews_wait, Stage"
 invariant = """
 study_stages lists the stages of a study in the order of a study: the controls, the mutation
 analysis, the canary, the runs, the reproduction, the commit of the machine part, the gate and
@@ -267,6 +268,10 @@ study_changes lists the files of the machine part that are new, changed or remov
 HEAD: everything below the study directory but its gate, its coding, a practice coding, the
 figures, the report REPORT.* and a run directory without a run.toml, and without a file that
 git ignores, a symbolic link or anything below sealed/ or proposals/.
+reviews_wait says what the gate and the coding of a study wait for: "runs" until a run has a
+verdict and every run with a verdict has its rescored copy, then "commit" with the files of
+study_changes while one is listed, and nothing after that. The step of the interface and the
+commands gate start and coding start ask this one function.
 A run record whose generator, base, final or judge is no table is listed with the files that
 cannot be read and takes no page down. For the row of a unit, a canary, a rescored copy, a
 control and a practice coding are no run of the unit; a rejected run without a coding asks for
@@ -286,6 +291,7 @@ evaluations = [
     "test_the_stages_of_a_study_count_against_its_plan",
     "test_a_repetition_of_the_plan_is_counted_as_a_run_of_its_own",
     "test_the_changes_of_a_study_are_its_machine_part",
+    "test_the_gate_and_the_coding_of_a_study_wait_for_its_machine_part",
     "test_the_machine_part_of_a_study_is_committed_with_one_button",
     "test_with_a_study_its_table_and_not_the_unit_row_orders_the_steps",
 ]
@@ -325,3 +331,9 @@ note = "the stages and the facts of the study, from which the action is decided"
 ref = "tests/test_regen_eval_ui_guide.py"
 kind = "test"
 note = "finds the results of the fixture study"
+
+[[consumers]]
+ref = "src/babregen/commands/_study.py"
+kind = "code"
+note = """
+gate start and coding start ask whether the machine part of the study is closed and committed"""

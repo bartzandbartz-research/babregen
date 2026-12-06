@@ -397,3 +397,9 @@ note = "pins the refusals of write_candidates"
 ref = "src/babregen/commands/plan.py"
 kind = "code"
 note = "raises ConfigurationError for a value that regen/ui.toml does not take"
+
+[[consumers]]
+ref = "src/babregen/commands/_study.py"
+kind = "code"
+note = """
+gate start and coding start ask whether the machine part of the study is closed and committed"""

@@ -828,3 +828,121 @@ def test_a_refusal_of_plan_exits_2_and_writes_nothing(tmp_path, capsys, args, sa
     assert code == 2 and out == ""
     assert err.startswith("babregen: ") and said in err
     assert not (repo / "regen/ui.toml").exists()
+
+
+# --- CLI-10: the gate and the coding of a study start after its machine part ------------
+
+
+def closed_machine_part(sub, commit: bool) -> tuple[str, str]:
+    """A study with two controls, a mutation report with survivors, a canary, an accepted
+    and a rejected run and their rescored copies; named in regen/ui.toml. Returns the
+    mutation report and the rejected run."""
+    from conftest import git
+    from ui_longhelp import fixture_report
+    from ui_study_help import STUDY, name_the_study, run, run_toml
+
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True, base=base)
+    run_toml(sub / STUDY / "controls" / "calc-negative", accepted=False, base=base)
+    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml")
+    (sub / STUDY / "canary").mkdir(parents=True)
+    (sub / STUDY / "canary" / "run.toml").write_text(
+        'unit = "calc"\nprotocol = "canary"\nstatus = "completed"\n'
+    )
+    run(sub, "core.calc-seed1-try1", 1, accepted=True, base=base)
+    run(sub, "core.calc-seed2-try1", 2, accepted=False, base=base)
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
+    run_toml(sub / STUDY / "rescore" / "core.calc-seed2-try1", accepted=False)
+    name_the_study(sub)
+    git(sub, "add", "regen/ui.toml")
+    git(sub, "commit", "-q", "-m", "the study is named")
+    if commit:
+        git(sub, "add", "-A")
+        git(sub, "commit", "-q", "-m", "the machine part")
+    return f"{STUDY}/mutation/core.calc.toml", f"{STUDY}/core.calc-seed2-try1"
+
+
+def test_gate_start_and_coding_start_refuse_while_the_machine_part_is_not_committed(
+    sub, capsys, monkeypatch
+):
+    monkeypatch.chdir(sub)  # the commands are typed in the project root
+    from conftest import git
+    from ui_study_help import STUDY
+
+    from babregen.commands._study import MACHINE_COMMIT
+
+    report, rejected = closed_machine_part(sub, commit=False)
+    changed = sorted(
+        path.relative_to(sub).as_posix()
+        for path in (sub / STUDY).rglob("*")
+        if path.is_file()
+    )
+    for what, argv in (
+        ("gate", ("gate", "start", f"{STUDY}/gate", report)),
+        ("coding", ("coding", "start", f"{STUDY}/coding", rejected)),
+        ("coding", ("coding", "start", f"{STUDY}/practice/coding", rejected)),
+    ):
+        code, out, err = run_main(sub, capsys, *argv)
+        assert (code, out) == (2, ""), (argv, out, err)
+        assert err.startswith(f"babregen: {argv[2]} lies in the study {STUDY}, whose ")
+        assert "machine part is not committed" in err
+        assert (
+            f"{len(changed)} files are new or changed, the first is {changed[0]}" in err
+        )
+        assert f"The {what} commits only its own files" in err
+        assert f'`git add {STUDY} && git commit -m "{MACHINE_COMMIT}"`' in err
+        assert err.endswith("Nothing was written.\n")
+        assert not (sub / argv[2]).exists()
+    # the command of the message is what opens the way
+    git(sub, "add", STUDY)
+    git(sub, "commit", "-q", "-m", MACHINE_COMMIT)
+    code, out, err = run_main(sub, capsys, "gate", "start", f"{STUDY}/gate", report)
+    assert (code, err) == (0, "") and out.startswith("started: 2 survivors"), (out, err)
+    code, out, err = run_main(
+        sub, capsys, "coding", "start", f"{STUDY}/coding", rejected
+    )
+    assert (code, err) == (0, "") and f"wrote {STUDY}/coding/coding.toml" in out
+
+
+def test_gate_start_and_coding_start_refuse_before_the_runs_are_reproduced(
+    sub, capsys, monkeypatch
+):
+    monkeypatch.chdir(sub)
+    import shutil
+
+    from ui_study_help import STUDY
+
+    report, rejected = closed_machine_part(sub, commit=True)
+    shutil.rmtree(sub / STUDY / "rescore" / "core.calc-seed2-try1")
+    for what, argv in (
+        ("gate", ("gate", "start", f"{STUDY}/gate", report)),
+        ("coding", ("coding", "start", f"{STUDY}/coding", rejected)),
+    ):
+        code, out, err = run_main(sub, capsys, *argv)
+        assert (code, out) == (2, ""), (argv, out, err)
+        assert f"the {what} of a study starts after its machine part" in err
+        assert "The runs of the study are not all reproduced" in err
+        assert f"`babregen rescore {STUDY} --out {STUDY}/rescore`" in err
+        assert not (sub / argv[2]).exists()
+
+
+def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
+    sub, capsys, monkeypatch
+):
+    monkeypatch.chdir(sub)
+    from ui_study_help import PILOTS, STUDY
+
+    from babregen.ui import config
+
+    report, rejected = closed_machine_part(sub, commit=False)
+    # a review directory beside the study: no rule of the study holds for it
+    code, out, err = run_main(sub, capsys, "gate", "start", "regen/runs/gate-x", report)
+    assert (code, err) == (0, "") and out.startswith("started: "), (out, err)
+    code, out, err = run_main(
+        sub, capsys, "coding", "start", "regen/runs/coding-x", rejected
+    )
+    assert (code, err) == (0, ""), (out, err)
+    # a project without a study: the same directory is opened
+    config.write_ui(sub, config.UiConfig(PILOTS))
+    code, out, err = run_main(sub, capsys, "gate", "start", f"{STUDY}/gate", report)
+    assert (code, err) == (0, "") and out.startswith("started: "), (out, err)

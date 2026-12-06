@@ -956,15 +956,15 @@ def _after_machine_part(c: Context, v: Values) -> str:
     base commit of a later result of the machine part."""
     if not c.study:
         return ""
-    facts = _facts(c)
-    if not facts.closed:
+    waits, _ = status.reviews_wait(c.root, c.study, c.plan)
+    if waits == "runs":
         return (
             "The gate and the coding of a study come after its machine part. They "
             "commit by themselves, and a commit before the last run gives the runs "
             "another base commit than the controls, which babregen report lists as a "
             "deviation. First end the runs and rescore them."
         )
-    if status.study_changes(c.root, c.study):
+    if waits == "commit":
         return (
             "The machine part of the study is not committed yet. Commit it first "
             '(the row "commit of the machine part" of the overview): the gate and the '
