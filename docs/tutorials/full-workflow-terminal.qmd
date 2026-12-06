@@ -614,8 +614,8 @@ regen check: 2 units, 0 errors, 1 warnings
 ```
 
 It says that the protocol record `my-study` exists but that nothing cites it. The cause
-is a skipped edit at the freeze: `regen/architecture.toml` does not name
-`my-study`. The runs are not affected. `babregen local` read the record by its
+is that `new-decision` was typed without the option `--cite` at the freeze, so
+`regen/architecture.toml` does not name `my-study`. The runs are not affected. `babregen local` read the record by its
 name, and every `run.toml` names it (`protocol_record = "my-study"`) and the commit of
 the freeze. The record itself is unchanged, so the freeze still holds. What is missing
 is the citation, and it is added now, in a commit of its own that says so:
@@ -623,7 +623,7 @@ is the citation, and it is added now, in a commit of its own that says so:
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 sed -i '' 's|^decisions = \["regen-protocol", "regen-protocol-qwen4"\]|decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]|' regen/architecture.toml
-sed -i '' 's|^protocol = "regen-protocol-qwen4"|protocol = "my-study"|' regen/ui.toml
+uv run babregen plan --protocol my-study
 grep -n "my-study" regen/architecture.toml regen/ui.toml
 uv run babregen check --strict
 ```
@@ -1252,10 +1252,10 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `babregen local` ends with exit code 2 and writes no run directory; the log names a changed file | a tracked file differs from the last commit | `git status --short`; undo the change with `git restore <file>`, or, before the freeze, commit it |
 | the log says that the model is not offered by the server | the identifier of `--model` is not loaded | `lms ps`; load the model (@sec-fw-start) |
-| the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the two edits and the check of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
+| the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.9.0 | the clone is not at the tag `babregen-v0.9.0` | clone again with `--branch babregen-v0.9.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.0 | the clone is not at the tag `babregen-v0.10.0` | clone again with `--branch babregen-v0.10.0`, then `uv sync` |
 | `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0, so the clone is not at the tag | the row above |
 | `babregen local` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
 | a run with another template ends with `no_module` in every attempt, and the replies in `sessions.jsonl` hold reasoning and answer without a tag between them | `--reasoning on` with a model whose server leaves the end tag of the reasoning out of the reply | the template `qwen4` with `--reasoning off` |
@@ -1317,7 +1317,10 @@ material. It says nothing about the quality of the proposals.
 After the release, on 2026-12-05, a clone at the tag `babregen-v0.8.0` was checked:
 `uv sync` installed babregen 0.8.0, and the first check of the setup printed the
 expected output. No control and no run was made with the release. The same check was
-repeated on 2026-12-06 at the tag `babregen-v0.9.0`, with babregen 0.9.0.
+repeated on 2026-12-06 at the tag `babregen-v0.9.0`, with babregen 0.9.0, and at the tag
+`babregen-v0.10.0`, with babregen 0.10.0, there after the setup in its new form
+([its note](full-workflow-setup.qmd)): the listing of @sec-fw-start printed what this
+page says.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for

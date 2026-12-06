@@ -684,10 +684,10 @@ written into `src/`.
 
 ![The form of the step `local` in a study. The box at the top names the generator of the settings, the protocol and the place of a run.](../img/ui-local.png){#fig-fw-ui-local}
 
-The protocol asks for ten runs: each of the two units with the seeds 1 to 5. The page
-names them in turn, from "Next: start run 1 of 10: mathregen.fibonacci, seed 1" on. Each
-action opens the same form without the tick (@fig-fw-ui-local), with the unit, the seed
-and the attempts of the plan. Press "Preview" and "Start". A run goes to
+The protocol asks for eleven runs: each of the two units with the seeds 1 to 5, and one
+repetition. The page names them in turn, from "Next: start run 1 of 11:
+mathregen.fibonacci, seed 1" on. Each action opens the same form (@fig-fw-ui-local),
+with the unit, the seed and the attempts of the plan. Press "Preview" and "Start". A run goes to
 `regen/runs/study/<unit>-seed<seed>-try1`. Its summary is "accepted", "rejected" or
 "aborted" with the class of the abort (@tbl-fw-run-ends). The table "Generator, as the
 run recorded it" of the result page shows the options of clause (6), also those that
@@ -696,18 +696,18 @@ the interface left to the defaults.
 The rule for the decision "run aborted?" of the figure is built into the form:
 
 - After an aborted run, the same unit and seed are started again. The page "Study" says
-  so ("Next: start run 3 of 10 again: ..., as try 2") and names the class of the abort.
+  so ("Next: start run 3 of 11 again: ..., as try 2") and names the class of the abort.
   The form gives the directory `-try2` and keeps the aborted one.
 - A run that is cancelled on its page ends as after Ctrl-C in a terminal: it is
   recorded as aborted with the class `interrupted`.
 - A completed run is not repeated, whatever its verdict. The form refuses a unit and a
   seed that have a completed run.
 - Clause (8) names one repetition, seed 1 of `fibonacci`, which shows whether a seed
-  fixes the reply on this server. The plan does not count it. After the tenth run the
-  page says "Next: score every final candidate again" and links, below its button, the
-  form of a run for a repetition. Follow that link first: choose `mathregen.fibonacci`,
-  type the seed 1 and tick the box "Repeat a completed run of this seed". Its directory
-  is `fibonacci-seed1-again-try1`. Tick the box for no other run.
+  fixes the reply on this server. The plan names it, so it is the last run: after the
+  tenth run the page says "Next: start run 11 of 11: the repetition of
+  mathregen.fibonacci, seed 1". Its form opens with the unit, the seed and the tick
+  "Repeat a completed run of this seed". The directory of the run is
+  `fibonacci-seed1-again-try1`. The form refuses the tick for any other run.
 
 After the eleventh run the row "runs" of the table of the stages counts eleven runs
 with their verdicts.
@@ -777,8 +777,8 @@ regen check: 2 units, 0 errors, 1 warnings
 ```
 
 It says that the protocol record `my-study` exists but that nothing cites it. The cause
-is a skipped edit at the freeze: `regen/architecture.toml` does not name
-`my-study`. The runs are not affected. `babregen local` read the record by its
+is that `new-decision` was typed without the option `--cite` at the freeze, so
+`regen/architecture.toml` does not name `my-study`. The runs are not affected. `babregen local` read the record by its
 name, and every `run.toml` names it (`protocol_record = "my-study"`) and the commit of
 the freeze. The record itself is unchanged, so the freeze still holds. What is missing
 is the citation, and it is added now, in a commit of its own that says so:
@@ -786,7 +786,7 @@ is the citation, and it is added now, in a commit of its own that says so:
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 sed -i '' 's|^decisions = \["regen-protocol", "regen-protocol-qwen4"\]|decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]|' regen/architecture.toml
-sed -i '' 's|^protocol = "regen-protocol-qwen4"|protocol = "my-study"|' regen/ui.toml
+uv run babregen plan --protocol my-study
 grep -n "my-study" regen/architecture.toml regen/ui.toml
 uv run babregen check --strict
 ```
@@ -1278,19 +1278,19 @@ C=$A/coding
 | the page "Study" says "Next: write the 4 candidates of controls that are missing" and has no button | the controls of the table `[plan]` have no key `source` | write the files as [the terminal page](full-workflow-terminal.qmd) does, then load the page again |
 | `operate_gate.sh` prints its usage, or `echo $PROPOSER` prints an empty line | the terminal is new and has no variable `PROPOSER` | type the line `PROPOSER=...` that the page "Study" shows above the command, or set every variable again (@sec-fw-variables) |
 | the log says that the model is not offered by the server | the identifier of `--model` is not loaded | `lms ps`; load the model (@sec-fw-start) |
-| the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the two edits and the check of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
+| the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.9.0 | the clone is not at the tag `babregen-v0.9.0` | clone again with `--branch babregen-v0.9.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.0 | the clone is not at the tag `babregen-v0.10.0` | clone again with `--branch babregen-v0.10.0`, then `uv sync` |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
 | the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/`, and `regen/ui.toml` names no study directory or babregen is older than 0.8.0 | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
 | `babregen ui` refuses `regen/ui.toml` and names the key `study` | babregen is older than 0.8.0, so the clone is not at the tag | the row for a version below 0.8.0 |
-| the overview has no section "Study", and the line `study` is missing in `regen/ui.toml` after the freeze | the edit at the freeze was skipped | before the first control: set the value with the form of the start page, commit the file with the button of the result page, then `git tag -d my-study-v1` and `git tag my-study-v1` |
+| the overview has no section "Study", and the line `study` is missing in `regen/ui.toml` after the freeze | the listing with `babregen plan` of the freeze was skipped | before the first control: run that listing of [the setup](full-workflow-setup.qmd#sec-fw-freeze), then `git add regen/ui.toml`, `git commit -m "study: the plan of the study"`, `git tag -d my-study-v1` and `git tag my-study-v1` |
 | the form of the step `local` says that it cannot start yet | a value of the page "Settings" or the protocol record is missing | follow the link of the message (@sec-fw-ui-settings) |
-| the form of `local` refuses a run because a completed run of this unit and seed exists | a completed run is not repeated | choose the next seed, and tick the repetition only for the run that clause (8) names |
+| the form of `local` refuses a run because a completed run of this unit and seed exists | a completed run is not repeated | follow the page "Study": it names the next run, and it opens the form with the tick only for the repetition of clause (8) |
 | `babregen ui` stops with `port 8765 on 127.0.0.1 is not available` | another program listens on the port, most often a `babregen ui` of another project | stop that program: Ctrl-C in its terminal, or `lsof` and `kill` (@tip-fw-port) |
 | a step is refused with a link to a job that runs | one long step runs at a time | wait for the result page of that job |
 | the page of the coding shows a sentence in the place of an agent button | the command of `regen/agents.toml` is not approved, or it changed since the approval | stop the interface, run `uv run babregen ui --approve` in the same terminal, start it again |
@@ -1387,6 +1387,13 @@ followed in a headless browser with a scripted model and a sample project, the t
 only by the tests of babregen. After the release, a clone at the tag `babregen-v0.9.0`
 was checked: `uv sync` installed babregen 0.9.0, and the page "Study" of the released
 interface asked for the two files of the setup.
+
+With babregen 0.10.0 the plan names the repetition of clause (8), so the page counts
+eleven runs and leads to the repetition as the last of them. This state was followed
+only by the tests of babregen. After the release, in a fresh clone at the tag
+`babregen-v0.10.0` and after the setup in its new form, the page "Study" of the released
+interface showed "none of 11" for the runs and asked for the two files of the setup. No
+control and no run was made with this release.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for

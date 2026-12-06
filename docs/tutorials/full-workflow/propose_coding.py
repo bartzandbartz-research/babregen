@@ -319,9 +319,8 @@ def check(args: argparse.Namespace, directory: Path, run: Run, brief: str) -> bo
     if not source.is_file():
         print(f"{run.name}: no proposal to check")
         return False
-    digest, found = hashlib.sha256(source.read_bytes()).hexdigest(), tomllib.loads(
-        source.read_text(encoding="utf-8")
-    )
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    found = tomllib.loads(source.read_text(encoding="utf-8"))
     messages = [
         {"role": "system", "content": brief + CHECK_REPLY},
         {"role": "user", "content": run.text()},

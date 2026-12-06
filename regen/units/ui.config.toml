@@ -320,3 +320,10 @@ note = "`babregen plan` reads a plan file and writes regen/ui.toml through write
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = "compares what `babregen plan` writes with dump_ui, load_plan and plan_words"
+
+[[consumers]]
+ref = "docs/tutorials/full-workflow-setup.qmd"
+kind = "doc"
+note = """
+prints the plan of the template of the examples with load_plan and plan_words, and checks it
+against the clauses"""
