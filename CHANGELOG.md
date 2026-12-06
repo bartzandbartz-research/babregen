@@ -1,4 +1,20 @@
 
+## [0.10.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.9.0...v0.10.0) (2026-12-06)
+
+
+### Documentation
+
+* **tutorials:** move the examples pin to babregen-v0.9.0 ([64d826a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/64d826a012dd68b0e7e8691ce73efa7e4c6c92a6))
+* **BREAKING:** **schema:** the stability contract names one exception to the rule that a command that writes records never rewrites existing text: `new-decision --cite` changes one line of `regen/architecture.toml`, the one-line list `decisions`. Without the option nothing changes (decision record `cite-edits-one-line`) ([a8193f6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a8193f641774608df31cc102c368c916dc1cc140))
+
+
+### Features
+
+* **write:** add `new-decision --cite`, which adds the id of the new record to the list `decisions` of `regen/architecture.toml`; the form of the browser has the same option ([46d64d5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/46d64d572db3925515b9b43f1b4ddd2d115d7aa7))
+* **cli:** add `babregen plan`: it prints the protocol record, the study directory and the plan of `regen/ui.toml` in words, or writes them from a plan file, so no reader edits this file by hand ([77cc97e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/77cc97ea1d2b73ac3f48819a6ab330c9b2b33029))
+* **ui:** the plan of a study may name its repetitions (`[[plan.repetitions]]`, each with `unit` and `seed`). The page "Study" counts a repetition with the runs and leads to it with the form of `local` and its tick. With a plan that names repetitions the tick is refused for any other run ([77cc97e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/77cc97ea1d2b73ac3f48819a6ab330c9b2b33029))
+
+
 ## [0.9.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.8.0...v0.9.0) (2026-12-06)
 
 
