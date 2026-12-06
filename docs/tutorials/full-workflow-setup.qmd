@@ -358,6 +358,31 @@ later command starts with `uv run`, which uses this environment.
 `pwd` prints the directory you are in. It must print a path that ends in
 `/regen-study/babregen-examples/mathregen`.
 
+::: {#wrn-fw-development .callout-warning}
+## Before the next release: install the development version
+
+This page and the browser page describe the interface of the development version of
+babregen. The released babregen 0.8.0, which `uv sync` has just installed, has no page
+"Study" and does not know the table `[plan]`. Until the next release, the environment
+therefore takes babregen from a clone of its repository. With the clone in
+`~/workspace/babregen`, type directly after `uv sync`:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv add --editable ~/workspace/babregen
+git commit -am "chore: use the development version of babregen"
+uv run python -c "import babregen; print(babregen.__file__)"
+```
+
+`uv add` writes the path of the clone into `pyproject.toml` and `uv.lock`, so every
+later `uv run` uses the clone. The commit keeps the working tree clean for the steps
+that follow. The last line must print a path below `~/workspace/babregen/src`. The
+version does not show the difference: `uv run babregen --version` prints 0.8.0 for
+both.
+
+This note is removed with the release that moves the tag of the examples.
+:::
+
 ::: {#imp-fw-directory .callout-important}
 ## Every later command is typed in the folder `mathregen`
 
