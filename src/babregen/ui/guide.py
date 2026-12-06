@@ -16,14 +16,17 @@ detail that a table row cannot carry, such as which control, which unit and whic
 
 from __future__ import annotations
 
+import ast
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlencode
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen.spec import RegenSpec
+from babregen._tools import ConfigurationError
+from babregen.spec import RegenSpec, module_path
 from babregen.ui import status
-from babregen.ui.config import MachineConfig, StudyPlan, UiConfig
+from babregen.ui.config import Control, MachineConfig, StudyPlan, UiConfig
 from babregen.ui.jobs import Job
 from babregen.ui.project import unit_stem
 
@@ -138,6 +141,118 @@ def _settings(machine: MachineConfig, ui: UiConfig, spec: RegenSpec) -> Action |
     return None
 
 
+CANDIDATE_NOTE = (
+    "The plan names no source for them, so no step of the interface writes them. The "
+    "protocol record "
+    "says what each file holds, and the listing of your study that makes these files "
+    "is typed in a terminal, in the project root. The files need no commit. Then load "
+    "this page again: it goes on with the control that is next."
+)
+"""What the page "Study" says when the candidate file of a control is not there and the
+plan names no source for it."""
+
+MADE_NOTE = (
+    "The next page shows each file before it is written. A file that is there is "
+    "never replaced. The files need no commit."
+)
+"""What the page "Study" says about candidates that the interface makes."""
+
+CANDIDATES_HREF = "/study/candidates"
+"""The page that shows and writes the candidates of the controls with a source."""
+
+
+def candidate_file(study: str, control: Control) -> str:
+    """The file of the study directory that holds the candidate of `control`."""
+    return f"{study}/controls/candidates/{control.name}.py"
+
+
+def source_words(control: Control) -> str:
+    """The source of the candidate of `control` in words."""
+    if control.source == "docstring":
+        return f"the docstring of {control.unit} alone, as HEAD holds the module"
+    return f"the module of {control.unit} as HEAD holds it"
+
+
+def missing_candidates(
+    root: Path, study: str, plan: StudyPlan, scored: Collection[str] = ()
+) -> list[Control]:
+    """The controls of `plan` that have no result and no candidate file, in its order.
+
+    Args:
+        root: The project root.
+        study: The study directory, relative to `root`.
+        plan: The plan of the study.
+        scored: The names of the controls that have a result.
+
+    """
+    return [
+        c
+        for c in plan.controls
+        if c.name not in scored and not _candidate(root, study, c.name)
+    ]
+
+
+def candidate_text(root: Path, spec: RegenSpec, control: Control) -> str:
+    """The text of the candidate that the source of `control` names.
+
+    ``module`` is the module of the unit as ``git show HEAD:<file>`` prints it.
+    ``docstring`` is the docstring of that module between two lines of three quotes,
+    which is a file that defines nothing.
+
+    Raises:
+        ConfigurationError: If the control has no source, HEAD does not hold the module,
+            or the module cannot be parsed or has no docstring.
+    """
+    if not control.source:
+        raise ConfigurationError(f"the plan names no source for {control.name}")
+    arch = spec.architecture
+    rel = module_path(root, arch.source_dir, arch.package, control.unit)
+    done = _git.run(root, "show", f"HEAD:./{rel}")
+    if done.returncode != 0:
+        raise ConfigurationError(
+            f"control {control.name}: HEAD holds no file {rel}, the module of "
+            f"{control.unit}"
+        )
+    if control.source == "module":
+        return done.stdout
+    try:
+        doc = ast.get_docstring(ast.parse(done.stdout))
+    except SyntaxError as exc:
+        raise ConfigurationError(
+            f"control {control.name}: {rel} at HEAD cannot be parsed: {exc.msg}"
+        ) from exc
+    if not doc:
+        raise ConfigurationError(
+            f"control {control.name}: {rel} at HEAD has no docstring"
+        )
+    return f'"""{doc}"""\n'
+
+
+def write_candidates(
+    root: Path, spec: RegenSpec, study: str, controls: list[Control]
+) -> list[str]:
+    """Write the candidate files of `controls` and return their paths.
+
+    Every text is made before the first file is written, so a control that cannot be
+    made leaves no file. A file that exists is never replaced.
+
+    Raises:
+        ConfigurationError: As `candidate_text`, or if a file exists.
+    """
+    texts = [
+        (candidate_file(study, c), candidate_text(root, spec, c)) for c in controls
+    ]
+    for name, _ in texts:
+        if (root / name).exists():
+            raise ConfigurationError(f"{name} exists and is not replaced")
+    for name, text in texts:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+    return [name for name, _ in texts]
+
+
 def _candidate(root: Path, study: str, name: str) -> str:
     """The candidate file of the control `name`: the file of the study directory, or the
     one tracked Python file of the project with this name; ``""`` if neither is there.
@@ -168,14 +283,36 @@ def _control(
     count = f"{position} of {len(plan.controls)}"
     candidate = _candidate(root, study, control.name)
     if not candidate:
+        missing = missing_candidates(root, study, plan, facts.controls)
+        made = [c for c in missing if c.source]
+        if made:
+            return Action(
+                "candidate",
+                (
+                    f"make the candidate of the control {made[0].name}"
+                    if len(made) == 1
+                    else f"make the {len(made)} candidates of controls that are missing"
+                ),
+                "browser",
+                "The plan says what these files are made from: "
+                + ", ".join(
+                    f"{candidate_file(study, c)} ({source_words(c)})" for c in made
+                )
+                + f". {MADE_NOTE}",
+                "make the files",
+                CANDIDATES_HREF,
+            )
+        files = ", ".join(candidate_file(study, c) for c in missing)
+        if len(missing) == 1:
+            title = f"write the candidate of the control {control.name} ({count})"
+            what = f"The candidate of the control {control.name} is not there: "
+        else:
+            title = f"write the {len(missing)} candidates of controls that are missing"
+            what = (
+                f"The candidates of {len(missing)} controls of the plan are not there: "
+            )
         return Action(
-            "candidate",
-            f"write the candidate of the control {control.name} ({count})",
-            "terminal",
-            f"The plan names the control {control.name}, and its candidate "
-            f"{study}/controls/candidates/{control.name}.py is not there. Write the "
-            "file as the protocol says, in an editor or a terminal. It needs no commit. "
-            "Then load this page again.",
+            "candidate", title, "terminal", f"{what}{files}. {CANDIDATE_NOTE}"
         )
     return Action(
         "controls",

@@ -279,7 +279,8 @@ to the study" and the action that is next now, so a study is one loop in one tab
 | state of the study | the action |
 |:--|:--|
 | a value of the settings is missing, before the canary | open the settings |
-| the candidate of the next control is not there | write it, in a terminal |
+| the candidate of a control is not there, and the plan names its source | make the files, with a button |
+| the candidate of a control is not there, and the plan names no source | write the files that the block names, in a terminal |
 | a control of the plan is not scored | score it; the form opens with unit, candidate and HEAD |
 | a control gave another verdict than the plan expects | stop, no button |
 | a unit of the plan has no mutation report | mutate it, with the time limit of the plan |
@@ -318,10 +319,17 @@ tries = 3
 name = "fibonacci-positive"
 unit = "mathregen.fibonacci"
 expected = "accepted"
+source = "module"
 ```
 
 Each control has a name, the unit that its candidate is scored for and the verdict that
-it must give, `accepted` or `rejected`. `mutate_timeout`, `attempts` and `tries` may be
+it must give, `accepted` or `rejected`. The key `source` is optional and says what the
+candidate is made from: `module` is the module of the unit as HEAD holds it, and
+`docstring` is the docstring of that module alone. The page "Study" shows such a file
+and writes it to `<study>/controls/candidates/<name>.py` on a button
+(`/study/candidates`), byte for byte as `git show` and `ast.get_docstring` give it in
+a terminal. It never replaces a file. A control without a source is a file that the
+user writes or a tracked file of the project. `mutate_timeout`, `attempts` and `tries` may be
 left out. The table is read strictly, like the rest of the file, and needs the key
 `study`. The interface keeps it when it writes the file.
 

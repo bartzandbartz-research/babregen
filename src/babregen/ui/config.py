@@ -87,6 +87,10 @@ def _oneline(label: str, value: object) -> str:
 VERDICTS = ("accepted", "rejected")
 """The verdicts that a control of the plan can be expected to give."""
 
+SOURCES = ("module", "docstring")
+"""What the interface can make the candidate of a control from: the module of the unit
+as HEAD holds it, or the docstring of that module alone."""
+
 
 @dataclass(frozen=True)
 class Control:
@@ -97,12 +101,15 @@ class Control:
             the directory of the control below ``controls/``.
         unit (str): The unit that the candidate is scored for.
         expected (str): The verdict that the control must give, one of `VERDICTS`.
+        source (str): What the candidate file is made from, one of `SOURCES`; ``""`` if
+            the file is written by hand or is a tracked file of the project.
 
     """
 
     name: str
     unit: str
     expected: str
+    source: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not _PROTOCOL.fullmatch(self.name):
@@ -113,6 +120,11 @@ class Control:
             raise ValueError(
                 f"plan: control {self.name}: expected must be one of: "
                 + ", ".join(VERDICTS)
+            )
+        if self.source and self.source not in SOURCES:
+            raise ValueError(
+                f"plan: control {self.name}: source must be one of: "
+                + ", ".join(SOURCES)
             )
 
 
@@ -386,6 +398,7 @@ _PLAN_KEYS: dict[str, type] = {
     "tries": int,
 }
 _CONTROL_KEYS: dict[str, type] = {"name": str, "unit": str, "expected": str}
+_CONTROL_OPTIONAL: dict[str, type] = {"source": str}
 
 
 def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
@@ -397,13 +410,20 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
             raise ConfigurationError(
                 f"{path}: plan.controls must be an array of tables"
             )
-        _strict(path, entry, _CONTROL_KEYS, "plan.controls.")
+        _strict(path, entry, _CONTROL_KEYS | _CONTROL_OPTIONAL, "plan.controls.")
         missing = [key for key in _CONTROL_KEYS if key not in entry]
         if missing:
             raise ConfigurationError(
                 f"{path}: a control of plan.controls lacks {', '.join(missing)}"
             )
-        controls.append(Control(entry["name"], entry["unit"], entry["expected"]))
+        controls.append(
+            Control(
+                entry["name"],
+                entry["unit"],
+                entry["expected"],
+                entry.get("source", ""),
+            )
+        )
     return StudyPlan(
         tuple(controls),
         tuple(table.get("units", [])),
@@ -531,6 +551,8 @@ def _dump_plan(plan: StudyPlan) -> str:
             f"unit = {toml_string(control.unit)}",
             f"expected = {toml_string(control.expected)}",
         ]
+        if control.source:
+            lines.append(f"source = {toml_string(control.source)}")
     return "\n".join(lines) + "\n"
 
 

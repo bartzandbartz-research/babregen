@@ -582,7 +582,10 @@ page in the browser needs the line.
   verdict that each must give, the two units, the five seeds, the time limit of the
   mutation analysis and the attempts of a run. The page "Study" of the interface counts
   against it, names the control or the run that is next, and opens each form with these
-  values. Without the table the interface cannot count, and you would type every value
+  values. The key `source` of four controls says what their candidate is: `module` is
+  the module of the unit as the commit of the freeze holds it, and `docstring` is the
+  docstring of that module alone. The page makes these four files. The three other
+  controls are files of the repository and have no source. Without the table the interface cannot count, and you would type every value
   yourself.
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -600,21 +603,25 @@ attempts = 3
 name = "fibonacci-positive"
 unit = "mathregen.fibonacci"
 expected = "accepted"
+source = "module"
 
 [[plan.controls]]
 name = "fibonacci-negative"
 unit = "mathregen.fibonacci"
 expected = "rejected"
+source = "docstring"
 
 [[plan.controls]]
 name = "primes-positive"
 unit = "mathregen.primes"
 expected = "accepted"
+source = "module"
 
 [[plan.controls]]
 name = "primes-negative"
 unit = "mathregen.primes"
 expected = "rejected"
+source = "docstring"
 
 [[plan.controls]]
 name = "fibonacci_doubling"

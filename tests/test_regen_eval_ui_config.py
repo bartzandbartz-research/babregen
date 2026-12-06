@@ -231,6 +231,20 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
     )
 
 
+def test_a_control_may_name_what_its_candidate_is_made_from(tmp_path):
+    """The key ``source`` of a control is optional, and a write keeps it."""
+    head = 'format = 1\npilots = ["samplepkg.core"]\nstudy = "study"\n'
+    text = head + PLAN.replace(
+        'expected = "rejected"', 'expected = "rejected"\nsource = "docstring"'
+    )
+    _ui(tmp_path, text)
+    ui = config.load_ui(tmp_path)
+    assert [c.source for c in ui.plan.controls] == ["", "docstring"]
+    config.write_ui(tmp_path, ui)
+    assert config.load_ui(tmp_path) == ui
+    assert (tmp_path / "regen" / "ui.toml").read_text().count("source =") == 1
+
+
 @pytest.mark.parametrize(
     ("text", "said"),
     [
@@ -243,6 +257,8 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
         (PLAN.replace('expected = "rejected"\n', ""), "lacks expected"),
         (PLAN.replace('expected = "rejected"', 'expected = "rejected"\nnote = "x"'),
          "unknown key plan.controls.'note'"),
+        (PLAN.replace('expected = "rejected"', 'expected = "rejected"\nsource = "tag"'),
+         "source must be one of: module, docstring"),
         (PLAN.replace('units = ["samplepkg.core.calc"]', 'units = ["not a name"]'),
          "is not a dotted name"),
     ],

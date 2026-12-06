@@ -159,3 +159,45 @@ def test_a_step_outside_a_study_has_no_way_back_to_one(sub):
         finish(web, job)
         body = web.get(f"/jobs/{job}").body
     assert "Back to the study" not in body
+
+
+def test_the_candidates_with_a_source_are_shown_and_then_written(sub):
+    plan = config.StudyPlan(
+        controls=(
+            config.Control("calc-positive", UNIT, "accepted", "module"),
+            config.Control("calc-negative", UNIT, "rejected", "docstring"),
+        ),
+        units=(UNIT,),
+        seeds=(1, 2),
+    )
+    module = sub / "src" / "samplepkg" / "core" / "calc.py"
+    module.write_text('"""Sums."""\n\n\ndef add(a, b):\n    return a + b\n')
+    named(sub, plan)
+    git(sub, "add", "-A")
+    git(sub, "commit", "-q", "-m", "docs: say what the module is")
+    place = sub / STUDY / "controls" / "candidates"
+    with running(sub) as server:
+        web = Client(server)
+        web.login()
+        block = lead(web.get("/study").body)
+        assert "Next: make the 2 candidates of controls that are missing" in block
+        assert "You act, in the browser." in block
+        shown = web.get(guide.CANDIDATES_HREF)
+        assert shown.status == 200 and not place.exists()
+        text = text_of(shown.body)
+        assert f"{STUDY}/controls/candidates/calc-negative.py" in text
+        assert "Write the 2 files" in shown.body and "def add(a, b):" in text
+        done = web.post(guide.CANDIDATES_HREF, {})
+        assert done.status == 303 and done.headers["location"] == "/study"
+        assert (place / "calc-positive.py").read_bytes() == module.read_bytes()
+        assert (place / "calc-negative.py").read_text() == '"""Sums."""\n'
+        after = lead(web.get("/study").body)
+        assert "Next: score the control calc-positive (1 of 2)" in after
+        assert "No candidate" in web.get(guide.CANDIDATES_HREF).body
+        assert web.post(guide.CANDIDATES_HREF, {}).status == 404
+
+
+def test_the_page_of_the_candidates_needs_a_plan(sub):
+    named(sub, None)
+    reply = page(sub, guide.CANDIDATES_HREF)
+    assert reply.status == 400 and "has no plan" in reply.body

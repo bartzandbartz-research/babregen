@@ -6,9 +6,24 @@ The one next action of a study: from what the study directory holds, the plan of
 regen/ui.toml, the settings of this machine and the job that runs, what to do now, who does
 it, where, the words for the page, and a link or a command line."""
 pace = "medium"
-public = ["LEADS", "NO_PLAN", "WHO", "Action", "next_action"]
+public = [
+    "CANDIDATES_HREF",
+    "CANDIDATE_NOTE",
+    "LEADS",
+    "MADE_NOTE",
+    "NO_PLAN",
+    "WHO",
+    "Action",
+    "candidate_file",
+    "candidate_text",
+    "missing_candidates",
+    "next_action",
+    "source_words",
+    "write_candidates",
+]
 depends_on = [
     "babregen._git",
+    "babregen._tools",
     "babregen.spec",
     "babregen.ui",
     "babregen.ui.config",
@@ -49,8 +64,9 @@ invariant = """
 With a plan the action names the control with its count and its expected verdict, the unit
 of the mutation analysis with the time limit, and the run with its unit and seed, and its
 link opens the form with these values and with HEAD as the base of a control. A control
-whose candidate is missing is an action for a terminal, and a candidate may be a tracked file
-of the project. The settings of this machine are asked for before the canary and not before
+whose candidate is missing is an action for a terminal, which names every candidate file
+that is missing and says that no step of the interface writes them. A candidate may be a
+tracked file of the project. The settings of this machine are asked for before the canary and not before
 a control. The canary comes before the first run. An aborted run is taken again with the
 same unit and seed. After the last run the candidates are scored again, a partial
 reproduction goes on where it stopped, and the machine part is committed once, with the
@@ -63,6 +79,7 @@ cause A of the deep check of 2026-12-05, decision D1). A form that opens with th
 values is the difference between being led and being allowed."""
 evaluations = [
     "test_no_candidate_of_a_control_is_written_in_a_terminal",
+    "test_one_missing_candidate_is_named_with_its_control",
     "test_a_control_may_be_a_tracked_file_of_the_project",
     "test_the_next_control_is_named_with_its_count_and_its_expectation",
     "test_the_mutation_analysis_names_the_unit_and_the_limit_of_the_plan",
@@ -123,3 +140,29 @@ note = "quotes the lines of WHO and the leads of an action"
 ref = "docs/ui.qmd"
 kind = "doc"
 note = "names next_action and the states of a study"
+
+[[intent]]
+id = "UIGDE-4"
+scope = """
+candidate_text, write_candidates, missing_candidates: the candidate of a control with a source"""
+invariant = """
+A control of the plan may name the source of its candidate: the module of its unit, or the
+docstring of that module alone, each as HEAD holds the module and never as the working tree
+does. The file that is made is byte for byte the file that the listing of a terminal writes with
+git show and ast.get_docstring. With a source the action for a missing candidate is taken in the
+browser, and without one it stays an action for a terminal. Every text is made before the first
+file is written, a file that exists is never replaced, and a control without a source is
+refused."""
+reason = """
+The owner got stuck on the page of the study on 2026-12-06: it asked to write a file that is a
+copy of a module, and named no command. The plan said the name and the verdict of a control and
+not where its candidate comes from. The candidate is evidence of the study, so the interface
+must write exactly what the terminal path writes, from the commit that the controls are judged
+against."""
+evaluations = [
+    "test_a_candidate_with_a_source_is_made_in_the_browser",
+    "test_a_candidate_without_a_source_stays_an_action_for_a_terminal",
+    "test_a_made_candidate_is_the_file_that_the_listing_of_a_terminal_writes",
+    "test_no_candidate_is_replaced_and_none_is_written_if_one_cannot_be_made",
+]
+decisions = ["browser-interface"]

@@ -683,6 +683,71 @@ def post_study_commit(request: Request) -> Response:
     )
 
 
+CANDIDATES = "The candidates of the controls"
+"""The title of the page that makes the candidates of the controls with a source."""
+
+
+def _made_candidates(app: App):
+    """The spec, the study directory and the controls whose candidate the interface makes."""
+    root = app.project.root
+    loaded = load(root)
+    if loaded.spec is None:
+        raise ConfigurationError("The records of the project cannot be read.")
+    ui = config.load_ui(root)
+    study = ui.study_dir
+    if not study or ui.plan is None:
+        raise ConfigurationError(
+            "The start page names no study directory, or regen/ui.toml has no plan."
+        )
+    facts = status.study_facts(status.find_results(root, study), study, root, ui.plan)
+    missing = guide.missing_candidates(root, study, ui.plan, facts.controls)
+    return loaded.spec, study, [c for c in missing if c.source]
+
+
+def study_candidates_page(request: Request) -> Response:
+    """``GET /study/candidates``: each candidate that the plan names a source for and
+    that is not there, with its text, and the button that writes the files."""
+    app = request.app
+    root = app.project.root
+    try:
+        spec, study, made = _made_candidates(app)
+        texts = [(c, guide.candidate_text(root, spec, c)) for c in made]
+    except ConfigurationError as exc:
+        return problem(request, 400, CANDIDATES, str(exc))
+    back = f"<p>{html.link('/study', 'Back to the study')}</p>"
+    if not texts:
+        return render(
+            request,
+            CANDIDATES,
+            "<p>No candidate that the plan names a source for is missing.</p>" + back,
+        )
+    note = f"{guide.MADE_NOTE} Nothing is written before the button is pressed."
+    parts = [f'<p class="note">{html.esc(note)}</p>']
+    for control, text in texts:
+        parts.append(
+            f"<h2>{html.esc(guide.candidate_file(study, control))}</h2>"
+            f"<p>{html.esc(guide.source_words(control))}, {len(text.splitlines())} "
+            f"lines. Expected: {html.esc(control.expected)}.</p>"
+            f'<pre class="log">{html.esc(text)}</pre>'
+        )
+    label = "Write the file" if len(texts) == 1 else f"Write the {len(texts)} files"
+    parts.append(str(html.form(guide.CANDIDATES_HREF, request.token, "", label)))
+    return render(request, CANDIDATES, "".join(parts) + back)
+
+
+def post_study_candidates(request: Request) -> Response:
+    """``POST /study/candidates``: write the files that the page showed, then the study."""
+    app = request.app
+    try:
+        spec, study, made = _made_candidates(app)
+        if not made:
+            return problem(request, 404, CANDIDATES, "No candidate is missing.")
+        guide.write_candidates(app.project.root, spec, study, made)
+    except ConfigurationError as exc:
+        return problem(request, 400, CANDIDATES, str(exc))
+    return redirect("/study")
+
+
 # --- jobs ------------------------------------------------------------------------
 
 
@@ -1299,6 +1364,8 @@ ROUTES: tuple[Route, ...] = (
     _route("GET", r"/study", study_page),
     _route("GET", r"/study/commit", study_commit_page),
     _route("POST", r"/study/commit", post_study_commit),
+    _route("GET", r"/study/candidates", study_candidates_page),
+    _route("POST", r"/study/candidates", post_study_candidates),
     _route("GET", r"/step/([a-z-]+)", step_page),
     _route("POST", r"/step/([a-z-]+)", post_step),
     _route("POST", rf"/jobs/({JOB_ID.pattern})/cancel", post_cancel),

@@ -1208,5 +1208,15 @@ button and a second way of equal weight.
   operator command speak of the page and not of a row.
 - A refused answers file is followed by the action: open the page of the directory
   again, export the answers from it and upload that file (finding R4-14).
+- A control of the plan may name the source of its candidate, `module` or `docstring`
+  (walk of the owner of 2026-12-06). The page had asked to "write the candidate" of a
+  positive control, which is a copy of the module, and named no command. With a source
+  the action is a button: a page shows each file, and its button writes them. The file
+  is what `git show HEAD:<module>` and `ast.get_docstring` give in a terminal, taken
+  from HEAD, which is the commit that a control is judged against, and never from the
+  working tree. A file that exists is not replaced. This is the one place where the
+  interface writes a file of the evidence that no command of babregen writes. A
+  control without a source stays an action for a terminal, and that action names
+  every missing file.
 
 The module has the record `ui.guide`. `babregen check` reads 30 units.

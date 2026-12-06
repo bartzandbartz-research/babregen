@@ -28,7 +28,7 @@ itself. Links to other pages give background and are never needed to go on.
 | the check of the setup, the shell variables, the loading of the model | @sec-fw-start |
 | the start of the interface, in a second terminal, and the look for the process of a port that is taken | @sec-fw-ui |
 | the values for the page "Settings" | @sec-fw-ui-settings |
-| the files that no command writes | @sec-fw-ui-files |
+| the two files of the setup that no command writes | @sec-fw-ui-files |
 | the home directory in the archive and the check of the records | @sec-fw-commit |
 | the operator script of the gate | @sec-fw-gate |
 | the start of the coding | @sec-fw-coding |
@@ -482,20 +482,14 @@ tool. A protocol that fixes other values for these options is run in a terminal.
 
 ## The files that no command writes {#sec-fw-ui-files}
 
-Four candidates of the controls and two files of the setup are written by no command of
-babregen. The two files of the setup belong to the box "setup" of the figure, which asks
-for the hash of the weights and the test suite. Type them now, in the terminal of
-@sec-fw-start. The listing needs the variables `A`, `SHA` and `MODEL_FILE`:
+Two files of the setup are written by no command of babregen. They belong to the box
+"setup" of the figure, which asks for the hash of the weights and the test suite. Type
+them now, in the terminal of @sec-fw-start. The listing needs the variables `A`, `SHA`
+and `MODEL_FILE`:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-mkdir -p $A/controls/candidates $A/setup
-for unit in fibonacci primes; do
-    git show my-study-v1:./src/mathregen/$unit.py > $A/controls/candidates/$unit-positive.py
-    uv run python -c "import ast, sys; d = ast.get_docstring(ast.parse(open(sys.argv[1]).read())); open(sys.argv[2], 'w').write(chr(34) * 3 + d + chr(34) * 3 + chr(10))" \
-        $A/controls/candidates/$unit-positive.py $A/controls/candidates/$unit-negative.py
-done
-ls $A/controls/candidates
+mkdir -p $A/setup
 echo "$SHA  $(basename $MODEL_FILE)" > $A/setup/model-sha256.txt
 cat $A/setup/model-sha256.txt
 uv run pytest -q -p no:cacheprovider > $A/setup/pytest.log 2>&1
@@ -503,11 +497,14 @@ tail -n 1 $A/setup/pytest.log
 lms ps
 ```
 
-`ls` must print four files: for each unit the module of the tag (`-positive`) and its
-docstring alone (`-negative`). `cat` must print the 64 digits of the hash and the name
-of the model file. The log must end with `26 passed`. `lms ps` must show the model with
-context 32768 and one parallel prediction. New files below `regen/runs/` do not make
-the working tree dirty for `babregen local`.
+`cat` must print the 64 digits of the hash and the name of the model file. The log must
+end with `26 passed`. `lms ps` must show the model with context 32768 and one parallel
+prediction. New files below `regen/runs/` do not make the working tree dirty for
+`babregen local`.
+
+Four candidates of the controls are no files of the repository either: for each unit
+the module of the tag, and its docstring alone. The page "Study" makes them in
+@sec-fw-controls, because the plan of the setup names the source of each.
 
 ## How a step is taken {#sec-fw-ui-step}
 
@@ -559,11 +556,22 @@ numbers, which must be rejected.
 The step `score` of the interface runs `babregen score UNIT FILE`, which judges one file
 by the acceptance rule and writes a run directory with the record `run.toml`.
 
-The page "Study" names the seven controls one after the other, from "Next: score the
+The first block of the page "Study" is "Next: make the 4 candidates of controls that
+are missing". The plan names a source for four controls: `module` is the module of the
+unit as the current commit holds it, and `docstring` is the docstring of that module
+alone, a file that defines nothing. The current commit is the commit of the freeze, so
+these are the files of the tag `my-study-v1`. Follow the button "make the files". The
+next page shows each file with its text, and its button "Write the 4 files" writes them
+to `regen/runs/study/controls/candidates/` and leads back to the study. A file that is
+there is never replaced. The three other controls are files of the repository in
+`candidates/` and need no source.
+
+The page then names the seven controls one after the other, from "Next: score the
 control fibonacci-positive (1 of 7)" on, each with its expected verdict. The form opens
 with the unit and the candidate of @tbl-fw-ui-controls and with the base revision "HEAD
 (the current commit)", which is the commit of the freeze. Press "Preview" and "Start"
 each time.
+
 
 | unit | candidate | name of the control | summary |
 |:--|:--|:--|:--|
@@ -1254,6 +1262,7 @@ C=$A/coding
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `babregen local` ends with exit code 2 and writes no run directory; the log names a changed file | a tracked file differs from the last commit | `git status --short`; undo the change with `git restore <file>`, or, before the freeze, commit it |
+| the page "Study" says "Next: write the 4 candidates of controls that are missing" and has no button | the controls of the table `[plan]` have no key `source` | write the files as [the terminal page](full-workflow-terminal.qmd) does, then load the page again |
 | the log says that the model is not offered by the server | the identifier of `--model` is not loaded | `lms ps`; load the model (@sec-fw-start) |
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the two edits and the check of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |

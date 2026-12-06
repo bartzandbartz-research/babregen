@@ -9,6 +9,9 @@ action is, who takes it, and where its link or its command leads.
 
 from __future__ import annotations
 
+import dataclasses
+import subprocess
+import sys
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -17,6 +20,7 @@ from ui_longhelp import fixture_report
 from ui_study_help import PILOTS, STUDY, UNIT, run, run_toml
 
 from babregen import load_spec
+from babregen._tools import ConfigurationError
 from babregen.ui import config, guide, status
 from babregen.ui.jobs import Job
 
@@ -110,9 +114,101 @@ def test_there_is_exactly_one_action_and_its_words_are_known(sub):
 def test_no_candidate_of_a_control_is_written_in_a_terminal(sub):
     action = act(sub)
     assert action.state == "candidate" and action.who == "terminal"
-    assert action.title == "write the candidate of the control calc-positive (1 of 2)"
-    assert f"{STUDY}/controls/candidates/calc-positive.py" in action.text
+    assert action.title == "write the 2 candidates of controls that are missing"
+    for name in ("calc-positive", "calc-negative"):
+        assert f"{STUDY}/controls/candidates/{name}.py" in action.text
+    assert guide.CANDIDATE_NOTE in action.text
     assert not action.href
+
+
+def test_one_missing_candidate_is_named_with_its_control(sub):
+    place = sub / STUDY / "controls" / "candidates"
+    place.mkdir(parents=True)
+    (place / "calc-positive.py").write_text("def add(a, b):\n    return a + b\n")
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True, base=base)
+    action = act(sub)
+    assert action.state == "candidate"
+    assert action.title == "write the candidate of the control calc-negative (2 of 2)"
+    assert f"{STUDY}/controls/candidates/calc-negative.py" in action.text
+    assert "calc-positive.py" not in action.text
+
+
+SOURCED = dataclasses.replace(
+    PLAN,
+    controls=(
+        config.Control("calc-positive", UNIT, "accepted", "module"),
+        config.Control("calc-negative", UNIT, "rejected", "docstring"),
+    ),
+)
+MODULE = "src/samplepkg/core/calc.py"
+DOCSTRING = (
+    "import ast, sys; d = ast.get_docstring(ast.parse(open(sys.argv[1]).read())); "
+    "open(sys.argv[2], 'w').write(chr(34) * 3 + d + chr(34) * 3 + chr(10))"
+)
+
+
+def documented(sub) -> None:
+    """The module of the unit with a docstring, committed."""
+    (sub / MODULE).write_text(
+        '"""Sums.\n\n    The sum of two numbers.\n"""\n\n\ndef add(a, b):\n    return a + b\n'
+    )
+    git(sub, "commit", "-q", "-am", "docs: say what the module is")
+
+
+def test_a_candidate_with_a_source_is_made_in_the_browser(sub):
+    action = act(sub, plan=SOURCED)
+    assert action.state == "candidate" and action.who == "browser"
+    assert action.title == "make the 2 candidates of controls that are missing"
+    assert action.href == guide.CANDIDATES_HREF == "/study/candidates"
+    assert f"the module of {UNIT} as HEAD holds it" in action.text
+    assert f"the docstring of {UNIT} alone" in action.text
+    assert guide.MADE_NOTE in action.text
+
+
+def test_a_candidate_without_a_source_stays_an_action_for_a_terminal(sub):
+    mixed = dataclasses.replace(PLAN, controls=(SOURCED.controls[0], PLAN.controls[1]))
+    first = act(sub, plan=mixed)
+    assert first.who == "browser"
+    assert first.title == "make the candidate of the control calc-positive"
+    guide.write_candidates(sub, load_spec(sub), STUDY, [mixed.controls[0]])
+    base = {"commit": git(sub, "rev-parse", "HEAD")}
+    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True, base=base)
+    second = act(sub, plan=mixed)
+    assert second.who == "terminal" and not second.href
+    assert second.title == "write the candidate of the control calc-negative (2 of 2)"
+
+
+def test_a_made_candidate_is_the_file_that_the_listing_of_a_terminal_writes(sub):
+    """The module as ``git show`` prints it at HEAD, and its docstring as the listing of
+    the tutorial cuts it out; a change of the working tree is not part of either."""
+    documented(sub)
+    committed = (sub / MODULE).read_bytes()
+    (sub / MODULE).write_text("def add(a, b):\n    return 0\n")
+    made = guide.write_candidates(sub, load_spec(sub), STUDY, list(SOURCED.controls))
+    place = f"{STUDY}/controls/candidates"
+    assert made == [f"{place}/calc-positive.py", f"{place}/calc-negative.py"]
+    assert (sub / made[0]).read_bytes() == committed
+    by_hand = sub / "by-hand.py"
+    subprocess.run(
+        [sys.executable, "-c", DOCSTRING, str(sub / made[0]), str(by_hand)], check=True
+    )
+    assert (sub / made[1]).read_bytes() == by_hand.read_bytes()
+    assert (sub / made[1]).read_text().startswith('"""Sums.')
+
+
+def test_no_candidate_is_replaced_and_none_is_written_if_one_cannot_be_made(sub):
+    spec = load_spec(sub)
+    (sub / MODULE).write_text("def add(a, b):\n    return a + b\n")
+    git(sub, "commit", "-q", "-am", "refactor: no docstring")
+    with pytest.raises(ConfigurationError, match="has no docstring"):
+        guide.write_candidates(sub, spec, STUDY, list(SOURCED.controls))
+    assert not (sub / STUDY / "controls" / "candidates").exists()
+    guide.write_candidates(sub, spec, STUDY, [SOURCED.controls[0]])
+    with pytest.raises(ConfigurationError, match="exists and is not replaced"):
+        guide.write_candidates(sub, spec, STUDY, [SOURCED.controls[0]])
+    with pytest.raises(ConfigurationError, match="names no source"):
+        guide.candidate_text(sub, spec, PLAN.controls[0])
 
 
 def test_a_control_may_be_a_tracked_file_of_the_project(sub):
