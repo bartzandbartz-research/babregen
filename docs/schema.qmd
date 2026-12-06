@@ -617,7 +617,8 @@ CHANGELOG entry and a new minor version:
 * the acceptance rule `accept/1`;
 * the Markdown of `deletion-test` and `measures`;
 * the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`.
-  Release 0.7.0 added the key `fence_lengths` of an attempt;
+  Release 0.7.0 added the key `fence_lengths` of an attempt, release 0.9.0 the key
+  `attempts` of the table `generator`;
 * the file of `babregen mutate --out` as `format = 1` ([score.toml](#sec-score-toml)): the keys
   and their order, and the form of `diff`;
 * the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the

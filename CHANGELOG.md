@@ -1,4 +1,47 @@
 
+## [0.9.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.8.0...v0.9.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ui:** label the reason of a review step by what the step needs (waiting for, to do, blocked), put a repeated report after the one that it repeats, and say on the overview that a step is taken on the page of its directory ([53b5fa6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/53b5fa6d5d153913e2f895be1d757ea9670eea0d))
+* **docs:** open the report after the summary on the browser page as well ([c718603](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c718603c38c0c3c0b9d9ae973f3f36dce89f4b00))
+* **ui:** let the browser in from the launch file, after a restart and without a cookie ([70640cc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/70640cc6c4da7ac153e5a7d63f1f15d49ff344a0))
+* **ui:** end a long job as its command ended ([0c3dc0c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0c3dc0cf5810a3f7eaab84cd6e3dd96646018b3b))
+* **ui:** never offer a changed evidence file for a commit, and close the dead ends of the review pages ([3d2d853](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3d2d853a9fd220a66c01fdd2d45e99e14c018354))
+* **ui:** keep the pages up over odd files and count what git counts ([c28955c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c28955ce085d6aaa75e367cec80d6ff8a0d72f25))
+* **ui:** mark the stage with one word, say what follows a refused answers file ([d679ba9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d679ba97a728685a9f66a8d22cad6f53458128cb))
+* **docs:** let the check of the setup page accept the uv option, drop a stray render file ([ad0613b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ad0613bef36d4fde5ee7fe61768cafbce40ee139))
+* **ui:** say on the page of the candidates that this page shows the files, new screenshots of the study ([b8e5008](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b8e5008333bdd5469fe1866f211d1d8e89fb343c))
+
+
+### Documentation
+
+* **tutorials:** show the page "Settings" on the browser page of the full workflow ([e3331b7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e3331b75842be7f02657ac767e5b520177da4d96))
+* **tutorials:** correct listings and their output on the pages of the full workflow ([17a3a57](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/17a3a57b5c7a16866430b60942dc7d2bbb98744d), [208f99b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/208f99bb3a26b533903c6cfd6733da37d6f83b4a), [7849787](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7849787ba90f572e1a125f68f8f82b7e90d63a91))
+* **tutorials:** move the examples pin to babregen-v0.8.0 ([62ffeb1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/62ffeb111a64db10b780a4e11a0a8f761232664d))
+* refresh freeze cache after the release render ([353f767](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/353f7674a433170251b1a32ee3e32a5a1a27ad27))
+* **tutorials:** move the walkthrough script and the freeze caches to babregen-v0.8.0 ([3eb8389](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3eb838933e271e3202e31823cdffa983a5022be7))
+* **tutorials:** split the full workflow into a setup, a terminal and a browser page ([ea30023](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ea30023d0e63d6d55a4975d64531165edf89f6bc))
+* **tutorials:** replace the study section of step by step by a pointer to the full workflow ([bc87f85](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bc87f85b88f7ebdf34710a377f3fb396c3f0ef6e))
+* **tutorials:** say how to go on when the gate was started in the browser ([5d581fc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5d581fc67956dfda70d9344b290b5973da59623f))
+* refresh the frozen output of the pages on the interface ([e5f1914](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e5f19149b6034a9c9c404fc5150c58f9aea27e40))
+* **tutorial:** install the development version before the walk of the setup page ([439b5f4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/439b5f4448b72d1014bc376bf147a86902b50266))
+
+
+### Features
+
+* **BREAKING:** **local:** record the limit of the attempts of a run - `run.toml` has the new key `attempts` in the table `generator`, the most attempts the run may take (the first one and its repairs). The key joins the keys of `run.toml` in the stability contract with the condition `always`; a reader that accepts only the keys of 0.8.0 breaks. `babregen report` names runs of one study with different limits as a deviation. ([b9df187](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b9df1872327157d864bb4fa7b3ebad0fb4396c48))
+* **rescore:** go on where a rescoring stopped - a run that has its directory with a `run.toml` below `--out` is not scored again: the kept copy is compared and its line ends with "(rescored before)". Up to 0.8.0 the command refused a directory that is not empty. A directory without a `run.toml` is what a stopped rescoring left, and it is replaced. ([b9df187](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b9df1872327157d864bb4fa7b3ebad0fb4396c48))
+* **report:** name as deviations a repeated result (`-r2`, `-r3`), a reproduction that does not cover every completed run, and a coding that holds a control. ([b9df187](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b9df1872327157d864bb4fa7b3ebad0fb4396c48))
+* **gate, coding:** `gate check` and `coding check` report an evidence file that more than one commit changed. ([3d2d853](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3d2d853a9fd220a66c01fdd2d45e99e14c018354))
+* **ui:** give a study its plan as data and guard its steps ([b9df187](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b9df1872327157d864bb4fa7b3ebad0fb4396c48))
+* **ui:** lead through a study with one next action on a page of its own ([5f5ae35](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5f5ae359936abdcc3a5a65cb9b96cefa344af32c))
+* **ui:** make the candidate of a control from the source that the plan names ([fc6382e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fc6382ec98d28990f29aec521b7fcf5c2a96cc99))
+* **ui:** show the line that sets PROPOSER above the command of the operator script ([2c6d2cf](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2c6d2cf38c901601b51dd3af650851d2553275bb))
+* **ui:** ask for the setup files of the plan before the first control ([515d4f1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/515d4f1fae4c8dbdcd7f53480870d95aaf76e3cc))
+
+
 ## [0.8.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.7.0...v0.8.0) (2026-12-05)
 
 
