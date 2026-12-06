@@ -767,6 +767,16 @@ def test_the_stages_of_a_study_name_what_is_next(sub):
     assert scripted.command == (
         f"bash {STUDY}/operate_gate.sh {STUDY}/gate $PROPOSER {STUDY}/mutation/core.calc.toml"
     )
+    # the line that sets PROPOSER comes first, with the model of the settings
+    assert status.operator_lines(scripted.command, "qwen4-35b-a3b") == (
+        f"PROPOSER=qwen4-35b-a3b\n{scripted.command}"
+    )
+    assert status.operator_lines(scripted.command, "a model") == (
+        f"PROPOSER='a model'\n{scripted.command}"
+    )
+    assert status.operator_lines(scripted.command) == f"PROPOSER=\n{scripted.command}"
+    plain_start = f"babregen gate start {STUDY}/gate x.toml"
+    assert status.operator_lines(plain_start, "m") == plain_start
     (sub / STUDY / status.OPERATOR_SCRIPT).unlink()
     assert stages()["coding"].action == ""
     spec = load_spec(sub)

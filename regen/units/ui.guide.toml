@@ -99,7 +99,9 @@ id = "UIGDE-3"
 scope = "the gate and the coding"
 invariant = """
 Survivors go to the operator: the action is a command line for a terminal and has no link,
-with the words of status.OPERATOR_NOTE or status.START_NOTE. Rejected runs without a coding
+with the words of status.OPERATOR_NOTE or status.START_NOTE. The command of the operator
+script starts with the line that sets PROPOSER to the model of the settings, because a new
+terminal does not have the variable. Rejected runs without a coding
 start the coding of the runs, and the text says that a control is no run."""
 reason = """
 The interface has no button for the steps of the operator, because whoever draws and seals
@@ -108,6 +110,7 @@ no next action in the browser, and "start the coding" listed rejected controls a
 (findings F11 and F3)."""
 evaluations = [
     "test_survivors_go_to_the_operator_with_a_command_and_no_link",
+    "test_the_command_of_the_operator_script_starts_with_the_line_of_the_proposer",
     "test_rejected_runs_without_a_coding_start_the_coding_of_the_runs",
 ]
 decisions = ["browser-interface", "review-pages"]

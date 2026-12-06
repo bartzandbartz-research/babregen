@@ -340,6 +340,20 @@ def test_survivors_go_to_the_operator_with_a_command_and_no_link(sub):
     assert action.text in (status.OPERATOR_NOTE, status.START_NOTE)
 
 
+def test_the_command_of_the_operator_script_starts_with_the_line_of_the_proposer(sub):
+    """A new terminal has no variable PROPOSER: the page sets it to the model of the
+    settings, in the line before the command of the script."""
+    (sub / STUDY).mkdir(parents=True, exist_ok=True)
+    (sub / STUDY / status.OPERATOR_SCRIPT).write_text("#!/bin/sh\n")
+    committed(sub)
+    action = act(sub)
+    assert action.state == "gate-start" and action.text == status.OPERATOR_NOTE
+    first, second = action.command.splitlines()
+    assert first == "PROPOSER=m"
+    assert second.startswith(f"bash {STUDY}/operate_gate.sh {STUDY}/gate $PROPOSER ")
+    assert "The first line sets PROPOSER" in action.text
+
+
 def test_rejected_runs_without_a_coding_start_the_coding_of_the_runs(sub):
     committed(sub, second=False)
     fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=0)

@@ -898,7 +898,10 @@ The interface therefore has no button for the two proposals, for `gate assign` o
 `gate seal`. After the commit of the machine part, the row "gate" of the study on the
 overview shows the command of the script below and no link, because the script starts
 the gate itself. The page "Study" shows the same command under "Next: start and seal the
-gate", with the line "An operator acts, in a terminal, in the project root." The step
+gate", with the line "An operator acts, in a terminal, in the project root." Above the
+command the page shows the line `PROPOSER=qwen4-35b-a3b`, with the model of the
+settings. A terminal that has lost the variable gets it back with this line, and the
+two lines can be typed as they stand. The step
 "Start a gate" still exists for a gate outside a study.
 
 The script `operate_gate.sh` takes the steps without a button as the operator, in the
@@ -1263,6 +1266,7 @@ C=$A/coding
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `babregen local` ends with exit code 2 and writes no run directory; the log names a changed file | a tracked file differs from the last commit | `git status --short`; undo the change with `git restore <file>`, or, before the freeze, commit it |
 | the page "Study" says "Next: write the 4 candidates of controls that are missing" and has no button | the controls of the table `[plan]` have no key `source` | write the files as [the terminal page](full-workflow-terminal.qmd) does, then load the page again |
+| `operate_gate.sh` prints its usage, or `echo $PROPOSER` prints an empty line | the terminal is new and has no variable `PROPOSER` | type the line `PROPOSER=...` that the page "Study" shows above the command, or set every variable again (@sec-fw-variables) |
 | the log says that the model is not offered by the server | the identifier of `--model` is not loaded | `lms ps`; load the model (@sec-fw-start) |
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the two edits and the check of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |

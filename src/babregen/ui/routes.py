@@ -437,14 +437,14 @@ STUDY_STEPS = ("score", "mutate", "local", "rescore", "gate-start", "coding-star
 """The steps that write into the study directory, in the order of a study."""
 
 
-def _stage_way(stage: status.Stage) -> object:
+def _stage_way(stage: status.Stage, model: str = "") -> object:
     """The way on of a stage: its link, or the command of the operator with what it does."""
     if stage.command:
         scripted = stage.command.startswith("bash ")
         note = status.OPERATOR_NOTE if scripted else status.START_NOTE
         return html.Html(
-            f'<pre class="log">{html.esc(stage.command)}</pre>'
-            f'<p class="note">{html.esc(note)}</p>'
+            f'<pre class="log">{html.esc(status.operator_lines(stage.command, model))}'
+            f'</pre><p class="note">{html.esc(note)}</p>'
         )
     return html.link(stage.href, stage.action, new_tab=True) if stage.action else ""
 
@@ -457,6 +457,10 @@ def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
         changed = 0
     plan = config.load_ui(app.project.root).plan
     stages = status.study_stages(found, study, reviews, changed, plan, app.project.root)
+    try:
+        model = config.load_machine(app.project.state_dir).local.model or ""
+    except ConfigurationError:
+        model = ""
     lines = [
         [
             html.Html(
@@ -464,7 +468,7 @@ def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
                 + (" " + html.badge("here", "running") if stage.next else "")
             ),
             stage.holds,
-            _stage_way(stage),
+            _stage_way(stage, model),
         ]
         for stage in stages
     ]

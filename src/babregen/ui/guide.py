@@ -422,7 +422,11 @@ def _run(spec: RegenSpec, plan: StudyPlan | None, facts: status.StudyFacts) -> A
 
 
 def _review(
-    kind: str, stage: status.Stage, reviews: tuple[status.ReviewDir, ...], study: str
+    kind: str,
+    stage: status.Stage,
+    reviews: tuple[status.ReviewDir, ...],
+    study: str,
+    model: str = "",
 ) -> Action:
     """The gate or the coding: its start, or the page of its directory."""
     if stage.command:
@@ -432,7 +436,7 @@ def _review(
             "start and seal the gate" if scripted else "start the gate",
             "operator",
             status.OPERATOR_NOTE if scripted else status.START_NOTE,
-            command=stage.command,
+            command=status.operator_lines(stage.command, model),
         )
     mine = next((r for r in reviews if r.path == f"{study}/{kind}"), None)
     if mine is None:
@@ -605,4 +609,4 @@ def next_action(
             "/study/commit",
             also=(("check the records first", _step("check")),),
         )
-    return _review(upcoming.name, upcoming, reviews, study)
+    return _review(upcoming.name, upcoming, reviews, study, machine.local.model or "")

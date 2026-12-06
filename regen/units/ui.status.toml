@@ -20,6 +20,7 @@ public = [
     "GATE_COMMANDS",
     "GATE_NEXT",
     "OPERATOR_NOTE",
+    "operator_lines",
     "START_NOTE",
     "study_gaps",
     "OPERATOR_SCRIPT",

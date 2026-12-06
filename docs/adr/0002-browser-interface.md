@@ -1218,5 +1218,10 @@ button and a second way of equal weight.
   interface writes a file of the evidence that no command of babregen writes. A
   control without a source stays an action for a terminal, and that action names
   every missing file.
+- The command of the operator script is shown with a first line that sets `PROPOSER`
+  to the model of the settings of this machine (walk of the owner of 2026-12-06: a new
+  terminal had no such variable, and the page did not say how to set it). The note
+  says to change the line if the protocol names another proposer. The command itself
+  keeps the variable, so the two lines are what the tutorial types.
 
 The module has the record `ui.guide`. `babregen check` reads 30 units.

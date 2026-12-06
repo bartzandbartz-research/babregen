@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shlex
 import tomllib
 from collections import Counter
 from dataclasses import dataclass, field
@@ -55,6 +56,7 @@ __all__ = [
     "UnitRow",
     "expected_verdict",
     "find_results",
+    "operator_lines",
     "pilot_status",
     "review_dirs",
     "review_id",
@@ -388,13 +390,32 @@ START_NOTE = (
 script of the operator."""
 
 OPERATOR_NOTE = (
-    "An operator runs this in a terminal, in the project root. PROPOSER is the proposer "
-    "that the protocol names. The script starts the gate, lets the proposer write the "
+    "An operator runs this in a terminal, in the project root. The first line sets "
+    "PROPOSER, the proposer that the protocol names, to the model of the settings of "
+    "this machine. Change the line if the protocol names another model, and complete "
+    "it if the settings name none. The script starts the gate, lets the proposer write the "
     "proposals and seals them. It prints no verdict and no reason, so you may start it "
     "and still rate. Do not open anything below gate/sealed/ before the last rating is "
     "taken in. When the script has ended, load this page again: it then leads to the gate."
 )
 """What the overview says below the command of `OPERATOR_SCRIPT`."""
+
+
+def operator_lines(command: str, model: str = "") -> str:
+    """The lines that an operator types for `command`, the command of the stage "gate".
+
+    The command of `OPERATOR_SCRIPT` names the shell variable ``PROPOSER``, which a new
+    terminal does not have. The line that sets it comes first, with the model of the
+    settings of this machine. Any other command is returned as it is.
+
+    Args:
+        command: The command of the stage.
+        model: The model of the settings; ``""`` if they name none.
+
+    """
+    if not command.startswith("bash "):
+        return command
+    return f"PROPOSER={shlex.quote(model) if model else ''}\n{command}"
 
 
 @dataclass(frozen=True)
