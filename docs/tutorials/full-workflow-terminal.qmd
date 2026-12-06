@@ -77,6 +77,17 @@ The check and the variables of @sec-fw-start were run on 2026-12-05 in a scratch
 at the tag `babregen-v0.8.0`, after the listings of the setup from the protocol record
 on. The lines that load the model were not run.
 
+On 2026-12-06 the maintainer followed the setup and this page from the clone to the
+report, with babregen 0.10.0, the tag `babregen-v0.10.0` and the model of this page. The
+archive of that study holds the seven controls, the mutation analysis of both units, the
+canary, eleven accepted runs and their reproduction, a gate with three survivors and its
+three ratings, a practice coding of the control `fibonacci_binet` and the report. One
+step was left out: the commit of the machine part (@sec-fw-commit). It stood in a
+listing of its own, below a folded note, and the last check of the page showed the
+archive as not committed. The check of the records and the commit are one command since
+then. The new listing was run on a copy of that study, once with a clean check and once
+with a warning. A person has not yet typed it.
+
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
 :::
@@ -584,23 +595,56 @@ remove `$A/rescore` first.
 
 ## The commit of the machine part {#sec-fw-commit}
 
-The part of the study that needs no person is finished. Look for the home directory of
-the machine in the archive, which a traceback of pytest can hold. If the first command
-lists a file, the second writes the directory as `/Users/USER` in it. Leave out the
-second line, the one with `sed`, if the first prints nothing. `bundle.md`, the
-candidates, `run.toml` and `sessions.jsonl` are bound by hashes and must not be among
-the listed files.
+The part of the study that needs no person is finished. It ends with one commit, and
+this section has two listings. Both are typed before the gate.
+
+The first listing looks for the home directory of the machine in the archive, which a
+traceback of pytest can hold. If the first command lists a file, the second writes the
+directory as `/Users/USER` in it. Leave out the second line, the one with `sed`, if the
+first prints nothing. `bundle.md`, the candidates, `run.toml` and `sessions.jsonl` are
+bound by hashes and must not be among the listed files.
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 grep -rlI "$HOME" $A
 grep -rlI "$HOME" $A | xargs sed -i '' "s|$HOME|/Users/USER|g"
-uv run babregen check --strict
 ```
 
 The list of file names is the output of the first `grep` and is expected: these are logs
-and outputs of pytest. Only the last line counts. If it reports 0 errors and 0 warnings,
-commit the archive. If it reports anything else, read @imp-fw-late-citation first.
+and outputs of pytest.
+
+The second listing checks the records and commits the archive. The check, `git add` and
+`git commit` are one command: `&&` starts the next part only if the part before it
+succeeded, so the archive is committed if and only if the check reports no finding.
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen check --strict && git add $A \
+    && git commit -m "study: controls, mutation analysis, canary, runs and reproduction"
+git status --short
+git log --oneline -1
+```
+
+The output starts and ends as follows. The hash and the number of files differ:
+
+```text
+regen check: 2 units, 0 errors, 0 warnings
+[study 1a2b3c4] study: controls, mutation analysis, canary, runs and reproduction
+ 228 files changed, 11137 insertions(+)
+ create mode 100644 mathregen/regen/runs/study/canary.log
+ ...
+1a2b3c4 study: controls, mutation analysis, canary, runs and reproduction
+```
+
+The line that starts with `[study` is the commit. `git status --short` must print
+nothing after it, and the last line must show the commit of the machine part. A line of
+the status that starts with `??` names a file that is not committed. The listings of the
+gate and of the coding commit only their own files, so an archive that is not committed
+here stays out of the history to the end of the study.
+
+If the first line reports a warning or an error, no line with `[study` follows and
+nothing is committed. Read @imp-fw-late-citation then, and type the second listing
+again.
 
 ::: {#imp-fw-late-citation .callout-important collapse="true"}
 
@@ -637,29 +681,14 @@ git commit -m "study: cite the protocol record my-study, missed at the freeze"
 ```
 
 Do not move the tag `my-study-v1` and do not repeat a run: the runs are bound to the
-commit of the tag, and the late commit is part of the history of the study. Then go on
-with the commit of the archive below.
+commit of the tag, and the late commit is part of the history of the study. Then commit
+the archive, as the text around this note says.
 
 Any other finding has an identifier of its own. `uv run babregen explain <ID>` prints
 what it means and how it is repaired. Do not commit the archive with `--strict` failing:
 the gate and the coding start from this state.
 
 :::
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-git add $A
-git commit -m "study: controls, mutation analysis, canary, runs and reproduction"
-git status --short
-git log --oneline -1
-```
-
-All four lines are typed. `git add` prints nothing, which is no reason to leave out the
-commit. `git status --short` must print nothing after the commit, and the last line
-must show the commit of the machine part. A line of the status that starts with `??`
-names a file that is not committed. The listings of the gate and of the coding commit
-only their own files, so an archive that is not committed here stays out of the
-history to the end of the study.
 
 The runs are finished. The same model now writes the proposals, so it stays loaded:
 

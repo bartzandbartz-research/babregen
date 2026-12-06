@@ -800,8 +800,8 @@ git commit -m "study: cite the protocol record my-study, missed at the freeze"
 ```
 
 Do not move the tag `my-study-v1` and do not repeat a run: the runs are bound to the
-commit of the tag, and the late commit is part of the history of the study. Then go on
-with the commit of the archive below.
+commit of the tag, and the late commit is part of the history of the study. Then commit
+the archive, as the text around this note says.
 
 Any other finding has an identifier of its own. `uv run babregen explain <ID>` prints
 what it means and how it is repaired. Do not commit the archive with `--strict` failing:

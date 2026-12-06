@@ -96,8 +96,13 @@ zeros. `uv sync` installed babregen 0.10.0, the listing of @sec-fw-first-check p
 the expected output, the check after `babregen plan` reported 0 errors and 0 warnings,
 and the status showed the seven lines. The page "Study" of the released interface then
 counted eleven runs and asked for the two files of the setup. The line with `perl` was
-tried on a copy of `regen/agents.toml`. A person has not yet followed the page in this
-form.
+tried on a copy of `regen/agents.toml`.
+
+On the same day the maintainer followed the page in this form, from the clone to the
+freeze, and went on to the study in a terminal. The approver of the protocol record
+stayed the text `<your name>` of the listing, which the report of the study lists as a
+deviation. The listing takes the approver from git since then. The changed line was run
+in the fresh clone and wrote the name into the record. A person has not yet typed it.
 
 On 2026-12-05 the listings from the protocol record to the end of the page
 (@sec-fw-freeze to @sec-fw-next) were run in a scratch clone at the tag
@@ -514,13 +519,14 @@ base.
 This is the box "approve the protocol" of the figure. `babregen local` refuses to start
 without an active decision record. The active record of the tag,
 `regen-protocol-qwen4`, describes one run for each unit. The study gets a record of its
-own, `my-study`. The command writes it. Replace `<your name>`. The variable `$SHA` is
-the hash of @sec-fw-hash, and `$MODEL` is the identifier of @sec-fw-models. Both must
-print a value.
+own, `my-study`. The command writes it. The approver is the name that git has for you
+(@sec-fw-tools), so no part of the listing is replaced by hand. The variable `$SHA` is
+the hash of @sec-fw-hash, and `$MODEL` is the identifier of @sec-fw-models. All three
+must print a value.
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-echo $MODEL $SHA
+echo "$MODEL $SHA $(git config user.name)"
 uv run babregen new-decision my-study \
     --title "A study on mathregen: one local model, five seeds for each unit, one rater" \
     --driver "A reader repeats the study on mathregen without a hosted assistant. \
@@ -554,7 +560,7 @@ study has no coding. \
 (11) Limit: the proposing agent is the model that made the runs, a local model of the \
 35B class. Its proposals are proposals and never verdicts. \
 (12) Analysis: counts only." \
-    --approved-by "<your name>" \
+    --approved-by "$(git config user.name)" \
     --assumes "model SHA-256 $SHA" \
     --evidence file:regen/decisions/regen-protocol-qwen4.toml \
     --cite
