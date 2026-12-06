@@ -712,3 +712,8 @@ note = "the records of the project, to name a unit by its module and its stem"
 ref = "tests/test_regen_eval_ui_guide.py"
 kind = "test"
 note = "loads the sample project"
+
+[[consumers]]
+ref = "tests/test_ui_parity.py"
+kind = "test"
+note = "compares the plan and the files of a step with the command of the terminal"

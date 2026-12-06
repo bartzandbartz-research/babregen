@@ -337,7 +337,7 @@ then left with its first result, and the forms accept what the command accepts.
 
 The overview has a section for the study with one row for each stage
 (@fig-ui-study, @tbl-ui-stages). A row says what the study holds and links the step that takes the
-stage on. One row carries the mark "next".
+stage on. One row carries the mark "here".
 
 | stage | step behind the link | the link is offered |
 |:--|:--|:--|
@@ -375,7 +375,7 @@ is done. A file of the machine part that was committed and then removed counts a
 and the commit of the machine part takes the removal.
 
 A stage says what the files show against the plan. A control against its expectation
-stops the study on the controls: the row keeps the mark "next", names the control, and
+stops the study on the controls: the row keeps the mark "here", names the control, and
 neither it nor the runs offer a link. A rescored copy that differs is named in the row
 of the reproduction, and a run directory without a record in the row of the runs.
 

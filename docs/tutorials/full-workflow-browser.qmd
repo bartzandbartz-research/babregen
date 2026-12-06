@@ -408,7 +408,7 @@ each step the last result that is found anywhere below `regen/runs/`, which in t
 clone includes the archived runs of the examples. The middle part exists if
 `regen/ui.toml` names a study directory. This section, "Study regen/runs/study", has one
 row for each stage of the study. A row says what the study holds and links the step that
-takes the stage on. One row carries the mark "next" (@fig-fw-ui-study). The lower part,
+takes the stage on. One row carries the mark "here" (@fig-fw-ui-study). The lower part,
 "Review directories", lists every gate and coding directory below `regen/runs/` with its
 stage and its next step, also one that was started in a terminal. Each directory links
 to a page of its own. The gate and the coding are worked on these two pages.

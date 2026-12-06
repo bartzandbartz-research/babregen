@@ -284,3 +284,8 @@ decisions = ["browser-interface", "study-report"]
 ref = "docs/tutorials/full-workflow-browser.qmd"
 kind = "doc"
 note = "a hidden cell compares the labels of the step `local` that the text quotes with `STEPS`"
+
+[[consumers]]
+ref = "tests/test_ui_parity.py"
+kind = "test"
+note = "compares the plan and the files of a step with the command of the terminal"

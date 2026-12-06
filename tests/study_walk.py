@@ -766,13 +766,13 @@ def study_table(page: str) -> dict[str, dict[str, object]]:
         if len(cells) < 3:
             continue
         link = re.search(r'<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>', cells[2], re.DOTALL)
-        name = text_of(cells[0]).replace(" next", "").strip()
+        name = text_of(cells[0]).replace(" here", "").strip()
         stages[name] = {
             "holds": text_of(cells[1]).strip(),
             "action": text_of(link.group(2)).strip() if link else "",
             "href": _html.unescape(link.group(1)) if link else "",
             "way": text_of(cells[2]).strip(),
-            "next": "next" in text_of(cells[0]).split(),
+            "next": "here" in text_of(cells[0]).split(),
         }
     return stages
 

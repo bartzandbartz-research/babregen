@@ -267,3 +267,8 @@ note = "writes a plan into regen/ui.toml"
 ref = "tests/test_ui_whole_study.py"
 kind = "test"
 note = "writes the plan of the walked study"
+
+[[consumers]]
+ref = "tests/test_ui_parity.py"
+kind = "test"
+note = "compares the plan and the files of a step with the command of the terminal"

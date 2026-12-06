@@ -936,4 +936,4 @@ def test_with_a_study_its_table_and_not_the_unit_row_orders_the_steps(sub):
     assert "next: run the mutation analysis of core.calc" in bare
     assert "next: run the mutation analysis" not in named
     assert 'colspan="7"' in bare  # the line of a unit spans the row
-    assert '<span class="badge running">next</span>' in named
+    assert '<span class="badge running">here</span>' in named

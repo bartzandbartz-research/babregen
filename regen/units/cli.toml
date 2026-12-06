@@ -298,3 +298,8 @@ kind = "test"
 ref = "tests/ui_review_walk.py"
 kind = "test"
 note = "helper or test of the gate and coding pages of the interface"
+
+[[consumers]]
+ref = "tests/test_ui_parity.py"
+kind = "test"
+note = "compares the plan and the files of a step with the command of the terminal"

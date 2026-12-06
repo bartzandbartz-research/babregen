@@ -461,7 +461,7 @@ def _study_section(app: App, study: str, found: status.Results, reviews) -> str:
         [
             html.Html(
                 html.esc(stage.name)
-                + (" " + html.badge("next", "running") if stage.next else "")
+                + (" " + html.badge("here", "running") if stage.next else "")
             ),
             stage.holds,
             _stage_way(stage),

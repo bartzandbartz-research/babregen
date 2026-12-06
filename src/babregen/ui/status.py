@@ -382,7 +382,7 @@ START_NOTE = (
     "An operator runs this in a terminal, in the project root, and then lets the two "
     "agents write their proposals as the page of the gate says. The interface has no "
     "button for these steps: whoever draws and seals the proposals does not rate. When "
-    "the gate is started, load this page: the row then links the gate."
+    "the gate is started, load this page again: it then leads to the gate."
 )
 """What the overview says below the command that starts a gate of a study without the
 script of the operator."""
@@ -392,7 +392,7 @@ OPERATOR_NOTE = (
     "that the protocol names. The script starts the gate, lets the proposer write the "
     "proposals and seals them. It prints no verdict and no reason, so you may start it "
     "and still rate. Do not open anything below gate/sealed/ before the last rating is "
-    "taken in. When the script has ended, load this page: the row then links the gate."
+    "taken in. When the script has ended, load this page again: it then leads to the gate."
 )
 """What the overview says below the command of `OPERATOR_SCRIPT`."""
 

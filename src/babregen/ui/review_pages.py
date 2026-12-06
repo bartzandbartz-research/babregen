@@ -592,6 +592,13 @@ def post_intake(request: Request) -> Response:
     )
 
 
+INTAKE_WAY = (
+    "Nothing was taken in. Open the page of this directory again, answer there, export "
+    "the answers from that page, and upload the file it gives."
+)
+"""What a refused answers file is followed by: the action, after the faults of the engine."""
+
+
 def _intake(
     spec: RegenSpec, root: Path, info: status.ReviewDir, source: Path
 ) -> Outcome:
@@ -605,7 +612,10 @@ def _intake(
 
     def refused(lines: Sequence[object]) -> Outcome:
         return Outcome.problems(
-            f"refused: {len(lines)} problems", [words(x) for x in lines], next=back
+            f"refused: {len(lines)} problems",
+            [words(x) for x in lines],
+            message=INTAKE_WAY,
+            next=back,
         )
 
     where = root / info.path

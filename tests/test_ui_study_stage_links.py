@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Tests from the deep check of 2026-12-05: the mark "next" and the links of the study table.
+"""Tests from the deep check of 2026-12-05: the mark "here" and the links of the study table.
 
 The tutorial (docs/tutorials/full-workflow-browser.qmd) tells the reader not to follow
 "start the gate" and "start the coding". These tests say what each link does in each
@@ -68,7 +68,7 @@ def overview(web) -> str:
 def test_the_next_stage_after_the_commit_is_not_a_link_that_ends_in_a_terminal(
     sub,
 ):
-    """R3-10 (known finding 1). After the commit of the machine part the mark "next" is on
+    """R3-10 (known finding 1). After the commit of the machine part the mark "here" is on
     the gate, and its one link is "start the gate" (step gate-start). The step after it
     (the first proposal, assign, seal) has no button, and the tutorial says: do not follow
     the link. The table does not say that the gate is started and carried on by an
@@ -102,7 +102,7 @@ def test_what_start_the_gate_does_and_what_the_overview_says_then(sub):
         done = finish(web, job)
         result = web.get(f"/jobs/{job}").body
         page = overview(web)
-        gate_page = web.get(study_table(page)["gate next"][1]).body
+        gate_page = web.get(study_table(page)["gate here"][1]).body
     assert done.exit_class == "ok"
     assert sorted(p.name for p in (sub / STUDY / "gate").iterdir()) == [
         ".gitignore",
@@ -112,7 +112,7 @@ def test_what_start_the_gate_does_and_what_the_overview_says_then(sub):
         "sealed",
     ]
     assert "<h2>Commit</h2>" in result  # the start can be committed apart from the seal
-    assert study_table(page)["gate next"][0] == (
+    assert study_table(page)["gate here"][0] == (
         "started, next: waiting for the operator: the first agent writes its proposal"
     )
     assert 'data-refresh="10"' in page
@@ -126,7 +126,7 @@ def test_the_gate_can_be_started_while_the_runs_are_made(sub):
     """R3-11. "start the gate" is offered from the first report with a survivor on, before
     the canary and the runs. A gate that is started there keeps the overview reloading
     every ten seconds for the rest of the machine part (hours), because it waits for the
-    operator, and the mark "next" stays on the runs."""
+    operator, and the mark "here" stays on the runs."""
     fixture_report(sub, f"{STUDY}/mutation/core.calc.toml", survivors=2)
     name_the_study(sub)
     with running(sub) as server:
@@ -169,7 +169,7 @@ def test_after_the_practice_the_overview_leads_into_it_as_a_stage_of_the_study(
     sub,
 ):
     """R3-12, what follows: with ``<study>/coding`` on disk the stage "coding" carries the
-    mark "next", and the report calls the coding of the study "open"."""
+    mark "here", and the report calls the coding of the study "open"."""
     from babregen.review import coding as engine
 
     machine_part(sub, survivors=0)

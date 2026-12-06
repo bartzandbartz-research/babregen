@@ -1203,5 +1203,10 @@ button and a second way of equal weight.
 - A repetition that the protocol names and the plan does not count is linked below the
   button of the reproduction, before the first copy exists.
 - The overview keeps its section of the study and links the page above its tables.
+- The word "next" belongs to the one action. The stage at which the study stands
+  carries the mark "here", on the page and on the overview, and the notes below an
+  operator command speak of the page and not of a row.
+- A refused answers file is followed by the action: open the page of the directory
+  again, export the answers from it and upload that file (finding R4-14).
 
 The module has the record `ui.guide`. `babregen check` reads 30 units.

@@ -357,6 +357,7 @@ def test_an_answers_file_that_was_changed_is_refused_in_the_words_of_intake(web,
     for line in expected.value.problems:  # the engine names the file it was given
         words = line.replace(str(answers), "the uploaded file")
         assert words.replace("&", "&amp;") in page or words in page
+    assert "export the answers from that page" in page  # and what to do now
     assert (
         str(web.server.app.project.state_dir) not in page and "upload.toml" not in page
     )
