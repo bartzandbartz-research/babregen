@@ -1124,8 +1124,9 @@ def _writer(step: str, button: str):
 
     def build(make):
         def run(c: Context, v: Values, phase: str) -> Outcome:
-            path, text, then, found = make(c.records, v, phase != "write")
+            path, text, then, found, *more = make(c.records, v, phase != "write")
             rel = path.resolve().relative_to(c.root.resolve()).as_posix()
+            also = tuple(more[0]) if more else ()
             if phase != "write":
                 form = {
                     "action": f"/step/{step}",
@@ -1134,6 +1135,7 @@ def _writer(step: str, button: str):
                 }
                 message = (
                     f"This is what would be written to {rel}. Nothing is written yet."
+                    + "".join(f" The write also changes {name}." for name in also)
                 )
                 return Outcome(
                     "ok",
@@ -1148,7 +1150,7 @@ def _writer(step: str, button: str):
                 f"wrote {rel}",
                 message=f"next: {then}",
                 tables=tables,
-                files=(rel,),
+                files=(rel, *also),
             )
 
         return run
@@ -1196,9 +1198,11 @@ def _new_decision(spec: RegenSpec, v: Values, dry: bool):
         decision=str(v["decision"]), approved_by=str(v["approved_by"]),
         decided_on=_day(v["date"]), status=str(v["status"]), review_after=_day(v["review_after"]),
         evidence=_lines(v["evidence"]), assumes=_lines(v["assumes"]),
-        alternatives=list(zip(options, reasons, strict=True)), dry_run=dry,
+        alternatives=list(zip(options, reasons, strict=True)), cite=bool(v["cite"]),
+        dry_run=dry,
     )  # fmt: skip
-    return done.path, done.text, done.next, done.findings
+    cited = ("regen/architecture.toml",) if v["cite"] else ()
+    return done.path, done.text, done.next, done.findings, cited
 
 
 # --- the table -----------------------------------------------------------------------------
@@ -1239,7 +1243,7 @@ STEPS: dict[str, Step] = {
         Step("new-unit", "New unit", _fields("module|Module|select|unrecorded", "pace|Pace|select|paces"), _new_unit, writes=True),
         Step("add-intent", "Add an intent item", _fields(_UNIT, "scope|Scope", "invariant|Invariant|area", "reason|Reason|area", "id|Id|text||*", "evaluations|Evaluations (one test name per line)|area||*", "decisions|Decisions|pick|decisions|*"), _add_intent, writes=True),
         Step("add-consumer", "Add a consumer", _fields(_UNIT, "ref|Reference (a repository path, or text for external)", "kind|Kind|select|kinds|*", "note|Note|text||*"), _add_consumer, writes=True),
-        Step("new-decision", "New decision", _fields("id|Id (the file name without .toml)", "title|Title", "driver|Driver|area", "decision|Decision|area", "approved_by|Approved by", "date|Date (YYYY-MM-DD, empty: today)|text||*", "status|Status|select|statuses", "review_after|Review after (YYYY-MM-DD)|text||*", "evidence|Evidence (one reference per line)|area||*", "assumes|Assumes (one per line)|area||*", "alt_option|Rejected options (one per line)|area||*", "alt_reason|Reasons (one per line, same order)|area||*"), _new_decision, writes=True),
+        Step("new-decision", "New decision", _fields("id|Id (the file name without .toml)", "title|Title", "driver|Driver|area", "decision|Decision|area", "approved_by|Approved by", "date|Date (YYYY-MM-DD, empty: today)|text||*", "status|Status|select|statuses", "review_after|Review after (YYYY-MM-DD)|text||*", "evidence|Evidence (one reference per line)|area||*", "assumes|Assumes (one per line)|area||*", "alt_option|Rejected options (one per line)|area||*", "alt_reason|Reasons (one per line, same order)|area||*", "cite|Cite the record in the list decisions of regen/architecture.toml|check||*| For a record of the whole package, such as the protocol of a study. A record of one unit is cited from an intent item."), _new_decision, writes=True),
     )
 }
 """The steps of the interface by name."""

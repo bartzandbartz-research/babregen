@@ -590,6 +590,113 @@ def test_alternatives_are_written_in_pairs(repo):
 # --- WRT-7: add_intent -----------------------------------------------------------------------
 
 
+# --- WRT-10: new_decision with cite -----------------------------------------------------------
+
+
+def _decisions_line(repo: Path, line: str) -> bytes:
+    """Give the architecture of the sample this line for ``decisions``; return the bytes."""
+    arch = repo / "regen/architecture.toml"
+    text = arch.read_text(encoding="utf-8")
+    assert "decisions = []\n" in text
+    arch.write_text(text.replace("decisions = []\n", line, 1), encoding="utf-8")
+    return arch.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("line", "wanted"),
+    [
+        ("decisions = []\n", 'decisions = ["why-sub"]\n'),
+        ('decisions = ["why-add"]\n', 'decisions = ["why-add", "why-sub"]\n'),
+        (
+            'decisions = ["why-add",]  # the protocol\n',
+            'decisions = ["why-add", "why-sub"]  # the protocol\n',
+        ),
+        ('decisions=[ "why-add" ]\r\n', 'decisions=[ "why-add", "why-sub"]\r\n'),
+    ],
+)
+def test_cite_adds_the_id_to_the_one_line_list_and_changes_no_other_byte(
+    repo, line, wanted
+):
+    before = _decisions_line(repo, line)
+    done = new_decision(load_spec(repo), "why-sub", **DECISION_ARGS, cite=True)
+    after = (repo / "regen/architecture.toml").read_bytes()
+    assert after == before.replace(line.encode(), wanted.encode(), 1)
+    assert after.count(b"why-sub") == 1
+    assert done.path == repo / "regen/decisions/why-sub.toml" and done.written
+    assert done.next == (
+        "it is cited in `decisions` of regen/architecture.toml; run babregen check"
+    )
+    # The record is cited, so the check has nothing to say about it.
+    assert done.findings == ()
+    assert load_spec(repo).architecture.decisions[-1] == "why-sub"
+
+
+def test_without_cite_the_architecture_stays_and_the_check_names_the_record(repo):
+    before = (repo / "regen/architecture.toml").read_bytes()
+    done = new_decision(load_spec(repo), "why-sub", **DECISION_ARGS)
+    assert (repo / "regen/architecture.toml").read_bytes() == before
+    assert [f.id for f in done.findings] == ["COMPACT06"]
+    assert "cite it from an intent item" in done.next
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'decisions = [\n    "why-add",\n]\n',  # the list is not on one line
+        "",  # no list, and the file has tables
+    ],
+)
+def test_cite_refuses_a_list_it_cannot_edit_before_the_record_is_created(repo, line):
+    _decisions_line(repo, line)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="--cite cannot add 'why-sub'") as caught:
+        new_decision(load_spec(repo), "why-sub", **DECISION_ARGS, cite=True)
+    assert "Nothing was written" in str(caught.value)
+    assert snapshot(repo) == before
+
+
+def test_cite_changes_only_the_list_and_not_a_line_that_looks_like_it(repo):
+    arch = repo / "regen/architecture.toml"
+    text = arch.read_text(encoding="utf-8")
+    arch.write_text(
+        text.replace(
+            "decisions = []\n",
+            'note = """\ndecisions = ["x"]\n"""\ndecisions = []\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    before = snapshot(repo)
+    # Two lines match the form of the list: the writer does not guess which one it is.
+    with pytest.raises(SpecError):
+        new_decision(load_spec(repo), "why-sub", **DECISION_ARGS, cite=True)
+    assert snapshot(repo) == before
+
+
+def test_cite_in_a_dry_run_writes_nothing_and_still_refuses(repo):
+    before = snapshot(repo)
+    done = new_decision(
+        load_spec(repo), "why-sub", **DECISION_ARGS, cite=True, dry_run=True
+    )
+    assert not done.written and snapshot(repo) == before
+    assert (
+        done.text
+        == new_decision(load_spec(repo), "why-sub", **DECISION_ARGS, dry_run=True).text
+    )
+    _decisions_line(repo, "decisions = [\n]\n")
+    with pytest.raises(SpecError, match="--cite cannot add"):
+        new_decision(
+            load_spec(repo), "why-sub", **DECISION_ARGS, cite=True, dry_run=True
+        )
+
+
+def test_cite_of_an_id_that_the_list_names_already_leaves_the_architecture(repo):
+    before = _decisions_line(repo, 'decisions = ["why-sub"]\n')
+    done = new_decision(load_spec(repo), "why-sub", **DECISION_ARGS, cite=True)
+    assert done.written and done.findings == ()
+    assert (repo / "regen/architecture.toml").read_bytes() == before
+
+
 def test_the_default_intent_id_is_the_dominant_prefix_plus_the_highest_number(repo):
     add_items(repo, "CLI-1", "CLI-4", "CLI-2", "X-9")
     # C-1 (sample), CLI-1, CLI-4, CLI-2, X-9: CLI is the dominant prefix.

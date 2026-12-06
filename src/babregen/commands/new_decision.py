@@ -44,6 +44,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
         evidence=args.evidence,
         assumes=args.assumes,
         alternatives=list(zip(args.alternative, args.rejected_because, strict=True)),
+        cite=args.cite,
         dry_run=args.dry_run,
     )
     if args.dry_run:
@@ -120,6 +121,12 @@ def register(sub: argparse._SubParsersAction) -> None:
         default=[],
         metavar="TEXT",
         help="why the option before it lost (repeatable)",
+    )
+    command.add_argument(
+        "--cite",
+        action="store_true",
+        help="also add the id to `decisions` of regen/architecture.toml, which cites the "
+        "record for the whole package (the list must be written on one line)",
     )
     command.add_argument(
         "--dry-run",

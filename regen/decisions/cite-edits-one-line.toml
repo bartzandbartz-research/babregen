@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "new-decision --cite may add one id to the one-line list decisions of the architecture"
+date = 2026-12-06
+status = "active"
+driver = """
+The tutorial of the full workflow had the reader open regen/architecture.toml in an editor after
+new-decision and type the id of the new record into the list decisions. A reader who forgot the
+edit met the warning COMPACT06 only at the check. The record writers-only-append forbids a
+writer to rewrite existing text, and a top-level key cannot be appended after the tables of the
+file."""
+decision = """
+With the option --cite, new-decision puts the id of the record it creates at the end of the list
+decisions of regen/architecture.toml. This is the only exception to writers-only-append. The
+list must stand on one line above the first table; only this line changes and every other byte
+stays, with its comment and its line ending. The new text must parse to the old value with
+exactly this id added, and it is loaded with the strict loader. A list in another form is
+refused before the record is created, with the advice to edit by hand. Without the option
+nothing changes: the option is not the default, because a record that belongs to one unit is
+cited from an intent item, and a default would put it into the list of the whole package and
+silence COMPACT06 for it."""
+approved_by = "maintainer (2026-12-06, in the review of the setup page for 0.9.0)"
+evidence = ["file:regen/decisions/writers-only-append.toml", "file:src/babregen/write.py"]
+assumes = [
+    """
+    the change has one correct result: the id of the record that the same command creates, at
+    the end of one list""",
+    "architecture records keep decisions on one line, as new-unit and the examples write it",
+]
+review_after = 2027-06-06
+
+[[alternatives]]
+option = "the reader edits the list in an editor"
+rejected_because = """
+it is a step that a beginner forgets, and the tool knows the one correct edit"""
+
+[[alternatives]]
+option = "cite by default"
+rejected_because = """
+a record of one unit would land in the list of the package, and COMPACT06 would no longer ask
+who relies on it"""
+
+[[alternatives]]
+option = "a TOML writer that rewrites the file"
+rejected_because = "the reasons of writers-only-append stand: it loses comments and layout"

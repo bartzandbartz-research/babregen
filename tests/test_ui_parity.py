@@ -163,6 +163,33 @@ def test_new_decision_writes_what_the_command_writes(sub, tmp_path, capsys):
     assert (sub / done.files[0]).read_text(encoding="utf-8") == written
 
 
+def test_new_decision_with_cite_changes_what_the_command_changes(sub, capsys):
+    step = steps.STEPS["new-decision"]
+    arch = sub / "regen/architecture.toml"
+    before = arch.read_bytes()
+    given = values(
+        step, id="my-study", title="A study", driver="d", decision="x",
+        approved_by="R2", date="2026-12-05", status="active", cite="on",
+    )  # fmt: skip
+    preview = step.run(context(sub), given, "preview")
+    assert "also changes regen/architecture.toml" in preview.message
+    assert arch.read_bytes() == before
+    done = step.run(context(sub), given, "write")
+    assert done.files == ("regen/decisions/my-study.toml", "regen/architecture.toml")
+    assert "it is cited" in done.message
+    by_form = arch.read_bytes()
+    assert by_form != before
+    (sub / done.files[0]).unlink()
+    arch.write_bytes(before)
+    code = main(
+        ["--root", str(sub), "new-decision", "my-study", "--title", "A study"]
+        + ["--driver", "d", "--decision", "x", "--approved-by", "R2"]
+        + ["--date", "2026-12-05", "--status", "active", "--cite"]
+    )
+    capsys.readouterr()
+    assert code == 0 and arch.read_bytes() == by_form
+
+
 def test_add_intent_and_add_consumer_write_what_the_commands_write(sub, capsys):
     unit_file = sub / "regen" / "units" / "core.calc.toml"
     before = unit_file.read_text(encoding="utf-8")

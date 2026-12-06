@@ -342,6 +342,13 @@ characters. `--status` (`active`, `superseded` or `expired`), `--review-after` a
 `--rejected-because` are given in pairs. `--date` defaults to today (UTC). The command checks
 everything before it writes, and `--dry-run` prints the text that would be created.
 
+A record must be cited, or the check reports it with the warning `COMPACT06`. A record of
+one unit is cited from an intent item (`add-intent --decision ID`). A record that holds for
+the whole package is cited from the list `decisions` of `regen/architecture.toml`:
+`--cite` adds the id to this list, so no editor is needed. Only the line of the list
+changes. The list must be written on one line; if it is not, the command says so and
+writes nothing.
+
 ```{python}
 babregen(
     "new-decision", "why-sub",

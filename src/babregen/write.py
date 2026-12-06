@@ -59,6 +59,7 @@ from babregen.spec import (
     Unit,
     fold,
     hint,
+    load_architecture,
     load_decision,
     load_spec,
     load_unit,
@@ -792,6 +793,7 @@ def new_decision(
     evidence: Sequence[str] = (),
     assumes: Sequence[str] = (),
     alternatives: Sequence[tuple[str, str]] = (),
+    cite: bool = False,
     dry_run: bool = False,
 ) -> Written:
     """Create ``regen/decisions/<id>.toml``: the writer behind ``babregen new-decision``.
@@ -800,6 +802,12 @@ def new_decision(
     architecture, the keys that were given in the order of the schema, and one
     ``[[alternatives]]`` block per rejected option. Nothing is made up: a key that has no
     value is left out, and the loader rejects a required value that is empty.
+
+    With `cite` the id is also added to ``decisions`` of ``regen/architecture.toml``, which
+    cites the record for the whole package. This is the one place where a writer changes a
+    line that exists: the id is put at the end of the list, which must be written on one
+    line, and every other byte of the file stays. A list in another form is refused before
+    the record is created.
 
     Args:
         spec: The loaded spec.
@@ -816,6 +824,7 @@ def new_decision(
             ``KB:<entry>`` or ``url:<url>``.
         assumes: Conditions the decision rests on (prose).
         alternatives: Pairs of a rejected option and why it lost (prose).
+        cite: Also add the id to ``decisions`` of ``regen/architecture.toml``.
         dry_run: Check everything and return the text, but write nothing.
 
     Returns:
@@ -824,7 +833,8 @@ def new_decision(
     Raises:
         SpecError: If the id is not valid, the file exists, the status or an evidence
             prefix is unknown, a ``file:`` evidence does not exist, a prose value holds a
-            blank line, a name holds a line break or the result would not load.
+            blank line, a name holds a line break or the result would not load; with
+            `cite`, if ``decisions`` of the architecture is not written on one line.
 
     Examples:
         ```{python}
@@ -909,7 +919,10 @@ def new_decision(
     block = "\n".join([*header, *_render(fields, values)]) + "\n"
     path = spec.root / "regen" / "decisions" / f"{decision_id}.toml"
     _holds(fields, _parse(block, path, "the new record"), values)
+    cited = _cited(spec, decision_id) if cite else None
     done = _create(path, block, path.name, load_decision, dry_run)
+    if cited is not None and done[1]:
+        _commit(*cited)
     return _result(
         spec,
         path,
@@ -918,9 +931,87 @@ def new_decision(
         lambda fresh: [
             f for f in check_decisions(fresh) if f.path == _relative(spec, path)
         ],
-        "cite it from an intent item (babregen add-intent UNIT --decision "
-        f"{decision_id}) or from `decisions` of architecture.toml, then run babregen check",
+        (
+            f"it is cited in `decisions` of {_relative(spec, spec.architecture.source)}; "
+            "run babregen check"
+            if cite
+            else "cite it from an intent item (babregen add-intent UNIT --decision "
+            f"{decision_id}) or from `decisions` of architecture.toml, then run babregen check"
+        ),
     )
+
+
+_DECISIONS_LINE = re.compile(r"(decisions[ \t]*=[ \t]*\[)([^\]\r\n]*)(\].*)")
+
+
+def _cited(spec: RegenSpec, decision_id: str) -> tuple[Path, bytes, bytes] | None:
+    """The architecture record with `decision_id` at the end of its ``decisions``.
+
+    Returns the file to write, its new content and the content that was read, as `_commit`
+    takes them, or None if the list names the id already. Nothing is written here. The
+    list must stand on one line before the first table; a record without the key gets the
+    line at its end if it has no table. The new text must parse to the old value with
+    exactly this id added, so a line that only looks like the list is never changed.
+    """
+    path = spec.architecture.source
+    rel = _relative(spec, path)
+    real = Path(os.path.realpath(path))  # a symbolic link stays a link
+    try:
+        old = real.read_bytes()
+        old_text = old.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SpecError(f"{rel} is not UTF-8 text ({exc})") from exc
+    except OSError as exc:
+        raise SpecError(f"cannot read {rel}: {exc.strerror}") from exc
+    old_data = _parse(old_text, path, "the architecture record")
+    listed = old_data.get("decisions", [])
+    if decision_id in listed:
+        return None
+    if not os.access(real, os.W_OK):
+        raise SpecError(f"{rel} is read-only")
+    by_hand = SpecError(
+        f"--cite cannot add '{decision_id}' to `decisions` of {rel}: the file has no "
+        "list `decisions = [...]` on one line above its first table. Nothing was "
+        "written; add the id in an editor, or run the command without --cite",
+        path=path,
+    )
+    lines = old_text.splitlines(keepends=True)
+    tables = [i for i, line in enumerate(lines) if line.lstrip().startswith("[")]
+    top = lines[: tables[0]] if tables else lines
+    found = [
+        (i, match)
+        for i, line in enumerate(top)
+        if (match := _DECISIONS_LINE.fullmatch(line.rstrip("\r\n")))
+    ]
+    quoted = f'"{decision_id}"'
+    if len(found) == 1:
+        i, match = found[0]
+        inner = match[2].rstrip()
+        joined = (
+            quoted
+            if not inner
+            else f"{inner} {quoted}" if inner.endswith(",") else f"{inner}, {quoted}"
+        )
+        eol = lines[i][len(lines[i].rstrip("\r\n")) :]
+        lines[i] = f"{match[1]}{joined}{match[3]}{eol}"
+    elif not found and "decisions" not in old_data and not tables:
+        breaks = re.findall(r"\r?\n", old_text)
+        eol = breaks[-1] if breaks else "\n"
+        lines.append(
+            ("" if not old_text or old_text.endswith("\n") else eol)
+            + f"decisions = [{quoted}]{eol}"
+        )
+    else:
+        raise by_hand
+    new_text = "".join(lines)
+    try:
+        new_data = tomllib.loads(new_text)
+    except tomllib.TOMLDecodeError:
+        raise by_hand from None
+    if new_data != {**old_data, "decisions": [*listed, decision_id]}:
+        raise by_hand
+    _load_copy(path, new_text, path.name, load_architecture)
+    return real, new_text.encode("utf-8"), old
 
 
 # --- add-intent and add-consumer ------------------------------------------------------------

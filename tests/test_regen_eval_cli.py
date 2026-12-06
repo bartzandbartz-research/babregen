@@ -326,6 +326,25 @@ def run_writer(repo, capsys, *args):
     return code, captured.out, captured.err
 
 
+def test_new_decision_with_cite_prints_two_lines_and_leaves_nothing_open(
+    tmp_path, capsys
+):
+    repo = make_sample_repo(tmp_path / "repo")
+    args = (
+        "new-decision", "why-sub", "--title", "Subtraction", "--driver", "asked",
+        "--decision", "provide sub", "--approved-by", "maintainer", "--cite",
+    )  # fmt: skip
+    code, out, err = run_writer(repo, capsys, *args)
+    assert (code, err) == (0, "")
+    assert out.splitlines() == [
+        "wrote regen/decisions/why-sub.toml",
+        "next: it is cited in `decisions` of regen/architecture.toml; run babregen check",
+    ]
+    assert 'decisions = ["why-sub"]' in (repo / "regen/architecture.toml").read_text()
+    code, out, err = run_writer(repo, capsys, "check", "--strict")
+    assert code == 0 and "0 errors, 0 warnings" in out
+
+
 def test_the_three_writers_print_wrote_next_and_the_findings(tmp_path, capsys):
     repo = make_sample_repo(tmp_path / "repo")
     (repo / "scripts").mkdir()

@@ -5,7 +5,8 @@ summary = """
 Every command that writes a record: new-unit drafts a unit record from the tree, and
 new-decision, add-intent and add-consumer create a decision record or append one block to a
 unit record. All of them share one write protocol that only creates a file or appends one
-complete block and never rewrites existing text."""
+complete block and never rewrites existing text. The one exception is new-decision with
+cite, which adds the new id to the one-line list decisions of the architecture."""
 pace = "slow"
 public = ["Written", "add_consumer", "add_intent", "new_decision", "scaffold_unit", "write_unit"]
 depends_on = [
@@ -171,6 +172,36 @@ evaluations = [
     "test_a_file_that_leads_out_of_the_repository_is_not_evidence_or_a_consumer",
 ]
 decisions = ["writers-only-append"]
+
+[[intent]]
+id = "WRT-10"
+scope = "new_decision, cite"
+invariant = """
+With cite, new_decision also puts the id of the new record at the end of the list decisions
+of regen/architecture.toml. The list must stand on one line above the first table: only
+this line changes, and its comment, its line ending and every other byte of the file stay.
+An empty list, a list with a trailing comma and a list without a blank after the comma are
+taken. The new text must parse to the old value with exactly this id added and load with
+the strict loader. A list over several lines, no list in a file that has tables, and two
+lines of the form of the list are refused before the record is created, and nothing is
+written. An id that the list names already leaves the file as it is. In a dry run nothing
+is written and the same refusals apply. `next` then says that the record is cited, and the
+findings no longer hold COMPACT06. Without cite the architecture is not touched."""
+reason = """
+The reader of the tutorial had to open the architecture in an editor and type the id a
+second time, and a forgotten edit showed only at the check. The tool knows the one correct
+edit. It stays an option, because a record of one unit is cited from an intent item, and a
+default would put it into the list of the whole package. A refusal after the record exists
+would leave the reader with half a step, so the list is checked first."""
+evaluations = [
+    "test_cite_adds_the_id_to_the_one_line_list_and_changes_no_other_byte",
+    "test_without_cite_the_architecture_stays_and_the_check_names_the_record",
+    "test_cite_refuses_a_list_it_cannot_edit_before_the_record_is_created",
+    "test_cite_changes_only_the_list_and_not_a_line_that_looks_like_it",
+    "test_cite_in_a_dry_run_writes_nothing_and_still_refuses",
+    "test_cite_of_an_id_that_the_list_names_already_leaves_the_architecture",
+]
+decisions = ["cite-edits-one-line", "writers-only-append"]
 
 [[intent]]
 id = "WRT-7"

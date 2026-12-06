@@ -15,6 +15,7 @@ write.new_decision(
     evidence=(),
     assumes=(),
     alternatives=(),
+    cite=False,
     dry_run=False,
 )
 ```
@@ -25,6 +26,12 @@ The file is created and never overwritten. The text is the SPDX header of the
 architecture, the keys that were given in the order of the schema, and one
 ``[[alternatives]]`` block per rejected option. Nothing is made up: a key that has no
 value is left out, and the loader rejects a required value that is empty.
+
+With `cite` the id is also added to ``decisions`` of ``regen/architecture.toml``, which
+cites the record for the whole package. This is the one place where a writer changes a
+line that exists: the id is put at the end of the list, which must be written on one
+line, and every other byte of the file stays. A list in another form is refused before
+the record is created.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -42,6 +49,7 @@ value is left out, and the loader rejects a required value that is empty.
 | evidence     | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                                   | References: ``file:<path>`` (which must exist), ``commit:<sha>``, ``KB:<entry>`` or ``url:<url>``.             | `()`       |
 | assumes      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                                   | Conditions the decision rests on (prose).                                                                      | `()`       |
 | alternatives | [Sequence](`collections.abc.Sequence`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\]\] | Pairs of a rejected option and why it lost (prose).                                                            | `()`       |
+| cite         | [bool](`bool`)                                                                           | Also add the id to ``decisions`` of ``regen/architecture.toml``.                                               | `False`    |
 | dry_run      | [bool](`bool`)                                                                           | Check everything and return the text, but write nothing.                                                       | `False`    |
 
 ## Returns {.doc-section .doc-section-returns}
@@ -52,9 +60,9 @@ value is left out, and the loader rejects a required value that is empty.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                   | Description                                                                                                                                                                                                          |
-|--------|----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [SpecError](`babregen.spec.SpecError`) | If the id is not valid, the file exists, the status or an evidence prefix is unknown, a ``file:`` evidence does not exist, a prose value holds a blank line, a name holds a line break or the result would not load. |
+| Name   | Type                                   | Description                                                                                                                                                                                                                                                                                        |
+|--------|----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the id is not valid, the file exists, the status or an evidence prefix is unknown, a ``file:`` evidence does not exist, a prose value holds a blank line, a name holds a line break or the result would not load; with `cite`, if ``decisions`` of the architecture is not written on one line. |
 
 ## Examples {.doc-section .doc-section-examples}
 
