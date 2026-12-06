@@ -1660,9 +1660,9 @@ uv run quarto render docs/tutorials/step-by-step.qmd
 
 A release does not need new runs as long as the generator stays. The runs of 2026-12-02
 were made with babregen 0.5.0, and for 0.6.0 only the lock files moved. For 0.7.0 the
-generator changed, so a new record and new runs were added. For 0.8.0 the generator
-stayed: only `pyproject.toml` and the lock file of `mathregen` moved, and the new commit
-got the tag `babregen-v0.8.0`. The runs of the active record are those of 0.7.0, as
+generator changed, so a new record and new runs were added. For 0.8.0 and 0.9.0 the
+generator stayed: only `pyproject.toml` and the lock file of `mathregen` moved, and each
+new commit got its tag, `babregen-v0.8.0` and `babregen-v0.9.0`. The runs of the active record are those of 0.7.0, as
 their records say. An archived run is never changed and never removed: the runs of
 2026-12-02 stand beside the new ones, under the record that they name, and that record
 is marked as superseded.

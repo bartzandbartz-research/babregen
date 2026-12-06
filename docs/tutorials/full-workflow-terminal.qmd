@@ -1255,7 +1255,7 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the two edits and the check of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.8.0 | the clone is not at the tag `babregen-v0.8.0` | clone again with `--branch babregen-v0.8.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.9.0 | the clone is not at the tag `babregen-v0.9.0` | clone again with `--branch babregen-v0.9.0`, then `uv sync` |
 | `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0, so the clone is not at the tag | the row above |
 | `babregen local` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
 | a run with another template ends with `no_module` in every attempt, and the replies in `sessions.jsonl` hold reasoning and answer without a tag between them | `--reasoning on` with a model whose server leaves the end tag of the reasoning out of the reply | the template `qwen4` with `--reasoning off` |
@@ -1316,7 +1316,8 @@ material. It says nothing about the quality of the proposals.
 
 After the release, on 2026-12-05, a clone at the tag `babregen-v0.8.0` was checked:
 `uv sync` installed babregen 0.8.0, and the first check of the setup printed the
-expected output. No control and no run was made with the release.
+expected output. No control and no run was made with the release. The same check was
+repeated on 2026-12-06 at the tag `babregen-v0.9.0`, with babregen 0.9.0.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for

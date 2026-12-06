@@ -72,8 +72,8 @@ to set them again in a new terminal. The interface runs in a second terminal
 The page was written for babregen `{python} babregen.__version__` and the tag
 `{python} EXAMPLES_REF` of the examples. The tested setup is macOS with Apple silicon,
 LM Studio, and the GGUF build of the model on the llama.cpp engine of LM Studio. Two
-tests of the interface stand behind the page (@sec-fw-tested gives the results). No
-test followed the page from its start to its end.
+tests of the interface and one walk stand behind the page (@sec-fw-tested gives the
+results). The walk followed the page from its start to the report, without a coding.
 
 The machine part in the browser (@sec-fw-ui-files to @sec-fw-commit) was tested on
 2026-12-05 in a scratch clone, with the development version that became babregen 0.8.0,
@@ -1281,7 +1281,7 @@ C=$A/coding
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the two edits and the check of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.8.0 | the clone is not at the tag `babregen-v0.8.0` | clone again with `--branch babregen-v0.8.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.9.0 | the clone is not at the tag `babregen-v0.9.0` | clone again with `--branch babregen-v0.9.0`, then `uv sync` |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
@@ -1375,6 +1375,18 @@ After the release, on 2026-12-05, a clone at the tag `babregen-v0.8.0` was check
 `uv sync` installed babregen 0.8.0, the first check of the setup printed the
 expected output, and `babregen ui --check` accepted a file `regen/ui.toml` with the
 line `study = "study"`. No control and no run was made with the release.
+
+On 2026-12-06 the page was followed in a browser window from its start to the report,
+with the development version that became babregen 0.9.0 and the model of this page: the
+controls, the mutation analysis, the canary, the runs, the reproduction, the commit of
+the machine part, the gate with its three ratings and the report. Every run was
+accepted, so no coding was made. Three states of the page "Study" were added after the
+walk had passed their place: the files of the setup, the button that makes the
+candidates of the controls, and the line that sets `PROPOSER`. The first two were
+followed in a headless browser with a scripted model and a sample project, the third
+only by the tests of babregen. After the release, a clone at the tag `babregen-v0.9.0`
+was checked: `uv sync` installed babregen 0.9.0, and the page "Study" of the released
+interface asked for the two files of the setup.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for

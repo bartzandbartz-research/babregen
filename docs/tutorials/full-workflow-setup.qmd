@@ -77,6 +77,12 @@ output, and `babregen ui --check` accepted a file `regen/ui.toml` with the line
 `study = "study"`. The commands of the page in a terminal were not run with this line
 in the file.
 
+On 2026-12-06 the page was followed from the clone to the freeze, with the development
+version that became babregen 0.9.0 and the model of this page. After the release, a
+clone at the tag `babregen-v0.9.0` was checked: `uv sync` installed babregen 0.9.0, the
+listing of @sec-fw-first-check printed the expected output, and `babregen ui --check`
+accepted a file `regen/ui.toml` with the table `[plan]` of this page.
+
 On 2026-12-05 the listings from the protocol record to the end of the page
 (@sec-fw-freeze to @sec-fw-next) were run in a scratch clone at the tag
 `babregen-v0.8.0`, with the helper scripts as files of this repository and without a
@@ -342,46 +348,21 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.8.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.9.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.8.0` is the state of the examples that was checked against babregen
-0.8.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.9.0` is the state of the examples that was checked against babregen
+0.9.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.8.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.9.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
 `/regen-study/babregen-examples/mathregen`.
-
-::: {#wrn-fw-development .callout-warning}
-## Before the next release: install the development version
-
-This page and the browser page describe the interface of the development version of
-babregen. The released babregen 0.8.0, which `uv sync` has just installed, has no page
-"Study" and does not know the table `[plan]`. Until the next release, the environment
-therefore takes babregen from a clone of its repository. With the clone in
-`~/workspace/babregen`, type directly after `uv sync`:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv add --editable ~/workspace/babregen
-git commit -am "chore: use the development version of babregen"
-uv run python -c "import babregen; print(babregen.__file__)"
-```
-
-`uv add` writes the path of the clone into `pyproject.toml` and `uv.lock`, so every
-later `uv run` uses the clone. The commit keeps the working tree clean for the steps
-that follow. The last line must print a path below `~/workspace/babregen/src`. The
-version does not show the difference: `uv run babregen --version` prints 0.8.0 for
-both.
-
-This note is removed with the release that moves the tag of the examples.
-:::
 
 ::: {#imp-fw-directory .callout-important}
 ## Every later command is typed in the folder `mathregen`
@@ -420,7 +401,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.8.0`, then `26 passed`, then
+The expected output is `babregen 0.9.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -429,9 +410,9 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.8.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 0.9.0, the clone is not at the tag: repeat @sec-fw-clone.
 The template of the generator exists from 0.7.0 on, the study directory of the browser
-interface from 0.8.0 on.
+interface from 0.8.0 on, and the page "Study" with the table `[plan]` from 0.9.0 on.
 
 The package has two units, `fibonacci` and `primes`. Look at what a record says before
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
@@ -813,7 +794,7 @@ A=regen/runs/study
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.8.0 | the clone is not at the tag `babregen-v0.8.0` | clone again with `--branch babregen-v0.8.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.9.0 | the clone is not at the tag `babregen-v0.9.0` | clone again with `--branch babregen-v0.9.0`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze is missing | make the edit and repeat the listing of @sec-fw-freeze, before the commit |
 
 : Common problems. {#tbl-fw-trouble}
@@ -887,7 +868,7 @@ known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
 for name in ("propose_gate.py", "propose_coding.py"):
     ast.parse((SCRIPTS / name).read_text(encoding="utf-8"))
 # Options of git, lms and uv in the listings.
-other = {"--branch", "--detach", "--editable", "--force", "--global", "--parallel", "--install", "--short", "--oneline"}
+other = {"--branch", "--detach", "--force", "--global", "--parallel", "--install", "--short", "--oneline"}
 options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
 assert options - other <= known, options - other - known
 assert subprocess.run(["bash", "-n", str(SCRIPTS / "operate_gate.sh")], check=False).returncode == 0
