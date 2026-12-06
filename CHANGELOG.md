@@ -1,4 +1,18 @@
 
+## [0.10.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.10.0...v0.10.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **cli:** in a project whose `regen/ui.toml` names a study, `babregen gate start` and `babregen coding start` refuse a directory inside the study directory until every run is reproduced and the machine part is committed. The message names the command to type, and nothing is written. The interface refused in this state already; a call that 0.10.0 accepted there now ends with exit code 2. A directory outside the study and a project without a study are not asked ([8039e5d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8039e5d7b8d66bb61e7957ede6a45799e0f01378))
+
+
+### Documentation
+
+* **tutorials:** set up the study from the templates of the examples, without an editor ([8dafeba](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8dafeba2f842211d1c4525db967c8e6e0c2de93d))
+* **tutorials:** commit the machine part in the command that checks the records, take the approver from git ([4cef197](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4cef197be553c3a41f1975259f11a0b52362c31d))
+
+
 ## [0.10.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.9.0...v0.10.0) (2026-12-06)
 
 
