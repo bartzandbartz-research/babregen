@@ -631,7 +631,9 @@ CHANGELOG entry and a new minor version:
 * the block of failing evaluations of `evaluations-<n>.txt`
   ([its form](#sec-failing-evaluations));
 * the rule that a command that writes records only creates a file or appends one complete
-  `[[...]]` block, and never rewrites existing text;
+  `[[...]]` block, and never rewrites existing text. Release 0.10.0 added one exception:
+  `new-decision --cite` puts the id of the new record at the end of the one-line list
+  `decisions` of `regen/architecture.toml` and changes no other byte of that file;
 * that `babregen explain` has an explanation for every check ID and `babregen example` an
   example record for each of the three record kinds.
 
