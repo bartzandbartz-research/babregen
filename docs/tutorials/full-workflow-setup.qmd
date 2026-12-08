@@ -743,13 +743,17 @@ Then add the address as a second remote and push the branch and the tag:
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 echo "$PUBLISH"
-git remote add publish "$PUBLISH"
+git remote add publish "$PUBLISH" 2>/dev/null || git remote set-url publish "$PUBLISH"
+git remote get-url publish
 git push -u publish study:archive/study-v2
 git push publish refs/tags/my-study-v1:refs/tags/mathregen-study-v2
 git status -sb | head -n 1
 ```
 
-The last line must read `## study...publish/archive/study-v2`. The branch `study` is
+The last line must read `## study...publish/archive/study-v2`. If it reads `## study`
+and the pushes end with "Could not read from remote repository", the address is wrong,
+for example the one of the placeholder. Set `PUBLISH` to your address and type the
+listing again: its third line then replaces the address of the remote. The branch `study` is
 published as `archive/study-v2` and the tag `my-study-v1` as `mathregen-study-v2`. The
 names leave the branch `archive/study-v1` and the tag `mathregen-study-v1` untouched,
 under which babregen-examples holds an earlier study. Inside the clone the names stay
@@ -882,6 +886,7 @@ A=regen/runs/study
 | `uv run babregen --version` prints a version below 0.10.2 | the clone is not at the tag `babregen-v0.10.2` | clone again with `--branch babregen-v0.10.2`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `new-decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
+| a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
 | `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.10.2`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.10.0` |
 
 : Common problems. {#tbl-fw-trouble}
