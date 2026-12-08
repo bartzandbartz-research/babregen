@@ -111,7 +111,7 @@ There are two things to run, in two places. Only the first is described on this 
 | what | where to read it | where to run it | environment |
 |:--|:--|:--|:--|
 | the archive that this page needs: a canary and one run for each unit | @sec-archive | `~/workspace/babregen-examples`, from step 3 on in its folder `mathregen/` | `mathregen/.venv`, through `uv run` |
-| a full study: controls, mutation analysis, five seeds, gate and coding | the tutorial [The full workflow](full-workflow-setup.qmd) | a fresh clone, `~/regen-study/babregen-examples/mathregen` | `mathregen/.venv` of that clone, through `uv run` |
+| a full study: controls, mutation analysis, twenty seeds, gate and coding | the tutorial [The full workflow](full-workflow-setup.qmd) | a fresh clone, `~/regen-study/babregen-examples/mathregen` | `mathregen/.venv` of that clone, through `uv run` |
 
 : What is run where. {#tbl-where}
 
@@ -1666,7 +1666,8 @@ new commit got its tag, `babregen-v0.8.0` and `babregen-v0.9.0`. For 0.10.0 the 
 stayed as well: the commit of the tag `babregen-v0.10.0` moved the two files and added the
 folder `templates/study/`, which holds the templates of
 [the full workflow](full-workflow-setup.qmd). For 0.10.1 only the two files moved again,
-with the tag `babregen-v0.10.1`. The runs of the active record are those of 0.7.0, as
+with the tag `babregen-v0.10.1`. For 0.10.2 the two files moved, and the plan template of
+the study got twenty seeds in the place of five, with the tag `babregen-v0.10.2`. The runs of the active record are those of 0.7.0, as
 their records say. An archived run is never changed and never removed: the runs of
 2026-12-02 stand beside the new ones, under the record that they name, and that record
 is marked as superseded.

@@ -107,6 +107,17 @@ After the release of babregen 0.10.1 the listings from the clone to the freeze w
 once more, in a fresh clone at the tag `babregen-v0.10.1`: `uv sync` installed babregen
 0.10.1, and the outputs were those of this page.
 
+For babregen 0.10.2 the protocol record got twenty seeds for each unit in the place of
+five, a clause on the deviations and the archive, and a second limit in clause (11),
+and the page got the section on the publication (@sec-fw-publish). On 2026-12-08 the
+listings from the helper scripts to the end of the page were run in a scratch clone of
+the examples with the plan template of twenty seeds, with babregen 0.10.1 and without a
+model: `SHA` was a placeholder of 64 zeros, and the address of the publication was an
+empty repository on the same machine. The record was written with its thirteen clauses,
+`babregen plan` printed 40 runs and 1 repetition, the check reported 0 errors and 0
+warnings, the status showed the seven lines, and the two pushes set the upstream that
+the page names. A person has not yet typed the listings in this form.
+
 On 2026-12-05 the listings from the protocol record to the end of the page
 (@sec-fw-freeze to @sec-fw-next) were run in a scratch clone at the tag
 `babregen-v0.8.0`, with the helper scripts as files of this repository and without a
@@ -372,17 +383,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.10.1 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.10.2 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.10.1` is the state of the examples that was checked against babregen
-0.10.1. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.10.2` is the state of the examples that was checked against babregen
+0.10.2. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.10.1 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.10.2 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -425,7 +436,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.10.1`, then `26 passed`, then
+The expected output is `babregen 0.10.2`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -434,12 +445,13 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.10.1, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 0.10.2, the clone is not at the tag: repeat @sec-fw-clone.
 The template of the generator exists from 0.7.0 on, the study directory of the browser
 interface from 0.8.0 on, the page "Study" with the table `[plan]` from 0.9.0 on, and the command `plan`, the
 option `--cite` and the folder `templates/study/` of the examples from 0.10.0 on. From
 0.10.1 on, `gate start` and `coding start` refuse in a study before its machine part is
-committed.
+committed. The plan template of the examples has twenty seeds from the tag
+`babregen-v0.10.2` on.
 
 The package has two units, `fibonacci` and `primes`. Look at what a record says before
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
@@ -533,11 +545,12 @@ must print a value.
 cd ~/regen-study/babregen-examples/mathregen
 echo "$MODEL $SHA $(git config user.name)"
 uv run babregen new-decision my-study \
-    --title "A study on mathregen: one local model, five seeds for each unit, one rater" \
+    --title "A study on mathregen: one local model, twenty seeds for each unit, one rater" \
     --driver "A reader repeats the study on mathregen without a hosted assistant. \
 The protocol is fixed before the first run." \
-    --decision "(1) Freeze: the tag my-study-v1, on the commit that holds this record. \
-Until the last run has ended no commit touches the package outside regen/runs/. \
+    --decision "(1) Freeze: the tag my-study-v1, on the commit that holds this record and the file \
+uv.lock, which pins the version of the tool. Until the last run has ended no commit \
+touches the package outside regen/runs/. \
 (2) Units: mathregen.fibonacci and mathregen.primes; no file is passed with --allow. \
 (3) Controls: for each unit the module of the tag must be accepted and its docstring \
 alone rejected; candidates/fibonacci_doubling.py and candidates/primes_sieve.py must be \
@@ -553,18 +566,28 @@ localhost as $MODEL, context length 32768, one prediction at a time, --template 
 --score-timeout 120. \
 (7) Setup: the model hash is computed on the run machine, the test suite passes, and \
 one canary run precedes the first run. \
-(8) Runs: seeds 1 to 5 for each unit, and seed 1 of fibonacci a second time. An aborted \
-run is repeated with the same seed, at most three tries. A completed run is never \
-repeated. \
+(8) Runs: seeds 1 to 20 for each unit, and seed 1 of fibonacci a second time, 41 runs. \
+In the tests of the tutorial, with five seeds for each unit, this generator was accepted \
+in every run. Twenty seeds make a rejected run more likely. The number is fixed here, and \
+no run is added after a verdict is known. An aborted run is repeated with the same seed, \
+at most three tries. A completed run is never repeated. \
 (9) Reproduction: every final candidate is scored again at the tag. \
 (10) Coding: every rejected run is coded with babregen coding; one coder. The proposals \
 and their checks are written by the model of clause (6) through \
 regen/runs/study/propose_coding.py, at most four replies for each run. A run without a \
 proposal that passes the check is coded without a proposal. If no run is rejected, the \
 study has no coding. \
-(11) Limit: the proposing agent is the model that made the runs, a local model of the \
-35B class. Its proposals are proposals and never verdicts. \
-(12) Analysis: counts only." \
+(11) Limits: the proposing agent is the model that made the runs, a local model of the \
+35B class. Its proposals are proposals and never verdicts. The tutorial of the tool and \
+earlier studies describe the surviving mutants of these units. A rater who has read or \
+rated them before does not rate blind in the first stage of the gate, and the report of \
+the study says so. \
+(12) Analysis: counts only. \
+(13) Deviations and archive: a deviation from this record is entered in \
+regen/runs/study/deviations.toml when it occurs. A defect of the tool that is found \
+after the freeze is entered there and is not fixed before the last run. If the study is \
+published, the branch of the study and the tag are pushed after the freeze, and the \
+branch again after every later commit." \
     --approved-by "$(git config user.name)" \
     --assumes "model SHA-256 $SHA" \
     --evidence file:regen/decisions/regen-protocol-qwen4.toml \
@@ -576,6 +599,26 @@ cited. A record that nothing cites is reported by the check (a warning `COMPACT0
 option `--cite` therefore adds the id `my-study` to the list `decisions` of
 `regen/architecture.toml`, which is the list of the records that hold for the whole
 package. No other line of that file changes.
+
+Four clauses say more than the plan of the study needs:
+
+* Clause (8) plans twenty seeds for each unit and gives the reason. A small unit and a
+  capable model give few rejected runs or none, and a study without a rejected run has
+  no coding. With a rate of rejection of 5 %, 41 runs hold at least one rejected run
+  with a probability of 88 %, and 11 runs with 43 %. No number of runs promises one.
+  The clause therefore fixes the number before the first run and forbids a further run
+  after a verdict is known.
+* Clause (11) names two limits. The second one concerns the rater: the pages of the
+  study name the lines of the surviving mutants of `primes` and the verdicts that an
+  earlier study gave them. A reader who has read on, or who has rated these mutants
+  before, does not rate blind in the first stage of the gate. The report of the study
+  says whether this holds for its rater.
+* Clause (13) names the file of the deviations. A deviation is anything that the
+  record does not say and that happened: a run that was started twice, a step in
+  another order, a defect of the tool. It is written down when it occurs, with the
+  listing of the page of the study, and never repaired in silence.
+* Clause (13) also says when a published study is pushed (@sec-fw-publish). A study
+  that stays on one machine pushes nothing, and the clause asks for nothing then.
 
 The browser interface needs three values of the study: the protocol record, the study
 directory and the plan. They are kept in the file `regen/ui.toml`. One command writes all
@@ -594,7 +637,7 @@ uv run babregen plan templates/study/plan.toml --protocol my-study --study study
   protocol record say in words: the seven controls with the verdict that each must
   give (clause 3), the two units, the time limit of the mutation analysis (clause 4),
   the attempts of a run (clause 6), the two files of the setup (clause 7), and the
-  five seeds, the three tries and the one repetition of clause (8). The page "Study"
+  twenty seeds, the three tries and the one repetition of clause (8). The page "Study"
   of the interface counts against it, names the control or the run that is next, and
   opens each form with these values.
 
@@ -676,6 +719,52 @@ Set the variable that every later listing uses:
 cd ~/regen-study/babregen-examples/mathregen
 A=regen/runs/study
 ```
+
+## Publish the freeze {#sec-fw-publish}
+
+This section is no step of the path and may be left out. A study that stays on one
+machine is complete without it. A study that others shall be able to check is pushed
+to a git server, and the first push comes now, after the freeze and before the first
+control. The time that the server records for the tag then shows that the protocol was
+fixed before the runs, and the gate needs a pushed commit for its seal
+(@sec-fw-freeze, clause 13).
+
+The address must be one that you may push to: a repository of your own, or a copy
+(fork) of babregen-examples. Set it once. The line below is an example with a
+placeholder, and it is the only line of this page that needs your value:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+PUBLISH=git@example.org:you/babregen-examples.git
+```
+
+Then add the address as a second remote and push the branch and the tag:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+echo "$PUBLISH"
+git remote add publish "$PUBLISH"
+git push -u publish study:archive/study-v2
+git push publish refs/tags/my-study-v1:refs/tags/mathregen-study-v2
+git status -sb | head -n 1
+```
+
+The last line must read `## study...publish/archive/study-v2`. The branch `study` is
+published as `archive/study-v2` and the tag `my-study-v1` as `mathregen-study-v2`. The
+names leave the branch `archive/study-v1` and the tag `mathregen-study-v1` untouched,
+under which babregen-examples holds an earlier study. Inside the clone the names stay
+`study` and `my-study-v1`, so every later listing is typed as it stands.
+
+After every later commit of the study the branch is pushed again, with one line that
+the page of the study repeats where it is due:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git push publish study:archive/study-v2
+```
+
+A reader who did not publish leaves these lines out. `gate page` then records
+`pushed = false`, which is no error.
 
 ## Drafts of the records {#sec-fw-drafts}
 
@@ -780,6 +869,7 @@ A=regen/runs/study
 | `MODEL_FILE` | the file of the model | @sec-fw-hash |
 | `SHA` | the hash of the model | @sec-fw-hash |
 | `A` | the archive of the study, `regen/runs/study` | @sec-fw-freeze |
+| `PUBLISH` | the address of a repository that you may push to; only for a published study | @sec-fw-publish |
 
 : The shell variables of the listings. {#tbl-fw-variables}
 
@@ -789,10 +879,10 @@ A=regen/runs/study
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.10.1 | the clone is not at the tag `babregen-v0.10.1` | clone again with `--branch babregen-v0.10.1`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.2 | the clone is not at the tag `babregen-v0.10.2` | clone again with `--branch babregen-v0.10.2`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `new-decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
-| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.10.1`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.10.0` |
+| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.10.2`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.10.0` |
 
 : Common problems. {#tbl-fw-trouble}
 
@@ -887,12 +977,15 @@ for name in ("operate_gate.sh", "propose_gate.py", "propose_coding.py"):
 # The plan of the template is the plan that the clauses of the protocol record state.
 assert len(PLAN.controls) == 7 and [c.source for c in PLAN.controls][:4] == ["module", "docstring"] * 2
 assert sorted(c.name for c in PLAN.controls if not c.source) == ["fibonacci_binet", "fibonacci_doubling", "primes_sieve"]
-assert PLAN.units == ("mathregen.fibonacci", "mathregen.primes") and PLAN.seeds == (1, 2, 3, 4, 5)
+assert PLAN.units == ("mathregen.fibonacci", "mathregen.primes") and PLAN.seeds == tuple(range(1, 21))
 assert (PLAN.mutate_timeout, PLAN.attempts, PLAN.tries) == (10, 3, 3)
-assert PLAN.repetitions == (("mathregen.fibonacci", 1),) and PLAN.planned == 11
+assert PLAN.repetitions == (("mathregen.fibonacci", 1),) and PLAN.planned == 41
 assert PLAN.setup == ("model-sha256.txt", "pytest.log")
 assert "--timeout 10 for each unit" in clause and "at most three tries" in clause
-assert "seeds 1 to 5 for each unit, and seed 1 of fibonacci a second time" in clause
+assert "seeds 1 to 20 for each unit, and seed 1 of fibonacci a second time, 41 runs" in clause
+# The record has thirteen clauses, and clause (13) names the file of the deviations.
+assert all(f"({n}) " in clause for n in range(1, 14)) and f"({13 + 1}) " not in clause
+assert "is entered in regen/runs/study/deviations.toml when it occurs" in clause
 # The freeze stages what the listings before it wrote, and the record is cited by an option.
 assert "--cite" in listings and "babregen plan templates/study/plan.toml --protocol my-study --study study" in listings
 ```

@@ -161,8 +161,8 @@ names it as the proposer (@sec-fw-commit).
 | 4 | controls | @sec-fw-controls | score, seven controls | O, J | 1 min |
 | 5 | mutation analysis | @sec-fw-mutation | mutate | O, J | 2 min |
 | 6 | setup and canary | @sec-fw-ui-files, @sec-fw-canary | setup; local --canary | O, G | 2 min |
-| 7 | runs | @sec-fw-runs | local; acceptance rule | O, G, J | 10 min |
-| 8 | reproduction | @sec-fw-rescore | score, reproduce verdicts | O, J | 1 min |
+| 7 | runs | @sec-fw-runs | local; acceptance rule | O, G, J | 40 min |
+| 8 | reproduction | @sec-fw-rescore | score, reproduce verdicts | O, J | 3 min |
 | 9 | gate | @sec-fw-gate | gate start to gate check | O, P, M | 30 min |
 | 10 | coding | @sec-fw-coding | coding start to coding check | O, P, M | 30 min |
 | 11 | results | @sec-fw-results | (after the figure) | M | 5 min |
@@ -684,8 +684,8 @@ written into `src/`.
 
 ![The form of the step `local` in a study. The box at the top names the generator of the settings, the protocol and the place of a run.](../img/ui-local.png){#fig-fw-ui-local}
 
-The protocol asks for eleven runs: each of the two units with the seeds 1 to 5, and one
-repetition. The page names them in turn, from "Next: start run 1 of 11:
+The protocol asks for 41 runs: each of the two units with the seeds 1 to 20, and one
+repetition. The page names them in turn, from "Next: start run 1 of 41:
 mathregen.fibonacci, seed 1" on. Each action opens the same form (@fig-fw-ui-local),
 with the unit, the seed and the attempts of the plan. Press "Preview" and "Start". A run goes to
 `regen/runs/study/<unit>-seed<seed>-try1`. Its summary is "accepted", "rejected" or
@@ -696,7 +696,7 @@ the interface left to the defaults.
 The rule for the decision "run aborted?" of the figure is built into the form:
 
 - After an aborted run, the same unit and seed are started again. The page "Study" says
-  so ("Next: start run 3 of 11 again: ..., as try 2") and names the class of the abort.
+  so ("Next: start run 3 of 41 again: ..., as try 2") and names the class of the abort.
   The form gives the directory `-try2` and keeps the aborted one.
 - A run that is cancelled on its page ends as after Ctrl-C in a terminal: it is
   recorded as aborted with the class `interrupted`.
@@ -704,18 +704,27 @@ The rule for the decision "run aborted?" of the figure is built into the form:
   seed that have a completed run.
 - Clause (8) names one repetition, seed 1 of `fibonacci`, which shows whether a seed
   fixes the reply on this server. The plan names it, so it is the last run: after the
-  tenth run the page says "Next: start run 11 of 11: the repetition of
+  fortieth run the page says "Next: start run 41 of 41: the repetition of
   mathregen.fibonacci, seed 1". Its form opens with the unit, the seed and the tick
   "Repeat a completed run of this seed". The directory of the run is
   `fibonacci-seed1-again-try1`. The form refuses the tick for any other run.
 
-After the eleventh run the row "runs" of the table of the stages counts eleven runs
-with their verdicts.
+After the last run the row "runs" of the table of the stages counts 41 runs with their
+verdicts.
+
+Forty-one runs are 41 forms, each with "Preview" and "Start". A reader who prefers one
+command for this stage types the loop of the runs of the page
+[in a terminal](full-workflow-terminal.qmd#sec-fw-runs), after the variables and the
+array `GEN` of that page are set. The loop writes the same directories with the same
+names, and the page "Study" counts them when it is loaded again. The stages before and
+after the runs can stay in the browser.
 
 In the test of the generator the model needed about half a minute for a run (a median of
-27 s over ten runs), and the scoring comes on top. @tbl-fw-run-ends says how a run can
-end. In that test every run was accepted at its first attempt (@sec-fw-tested). Your
-runs can end otherwise, and a rejected run is a result like an accepted one.
+27 s over ten runs), and the scoring comes on top. For 41 runs this is about twenty
+minutes of the model. @tbl-fw-run-ends says how a run can end. In that test every run
+was accepted at its first attempt (@sec-fw-tested). The protocol plans twenty seeds for
+that reason. Your runs can end otherwise, and a rejected run is a result like an
+accepted one.
 
 | summary of the result page | `run.toml` | meaning | what to do |
 |:--|:--|:--|:--|
@@ -947,8 +956,12 @@ Everything else of the gate is done in the browser:
    shows the stage `sealed` and the line "Next:
    commit seal.toml". It lists the five files of the commit with their hashes
    (`seal.toml`, `gate.toml`, the two briefs and `.gitignore`), the branch and the
-   message `gate(primes): seal`. Press "Commit". The branch `study` has no upstream, so
-   there is no push step. The blind page then records `pushed = false`.
+   message `gate(primes): seal`. Press "Commit". In a study that was not published the
+   branch `study` has no upstream, so there is no push step, and the blind page then
+   records `pushed = false`. In a published study (section
+   [Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup) the
+   branch has an upstream. Push the seal before the first page is built, with the line
+   of that section in a terminal or with the push step that the page then offers.
 2. The page of the gate now says "Next: build the next page". Press "Build the blind
    page" and follow the link "Open the blind page". The review page opens in a tab of
    its own.
@@ -1128,7 +1141,7 @@ The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-arc
 | the reproduced verdicts | the output of `babregen rescore` |
 | the category of each rejected run, own and final answer | `coding report` |
 | the runs without a proposal that passed the check | the output of `propose_coding.py` |
-| every deviation from the protocol record | a file of your own, written when the deviation occurs |
+| every deviation from the protocol record | `deviations.toml` in the archive, written when the deviation occurs, with the listing of the page [in a terminal](full-workflow-terminal.qmd#sec-fw-deviations) |
 
 : What the study reports and where it is read. {#tbl-fw-archive}
 
@@ -1197,6 +1210,9 @@ git add $A/REPORT.md $A/REPORT.html $A/figures
 git commit -m "study: the report and its figures"
 ```
 
+In a published study, push the branch now, with the line of the section
+[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup.
+
 ### From the recommendations to a change {#sec-fw-recommendations}
 
 Every recommendation has the same parts: a number and a priority, the finding with its
@@ -1229,15 +1245,18 @@ that every candidate passed, and the mutants that the evaluations killed.
 
 ### What the study can claim
 
-A study of this size supports counts: so many of five runs were accepted, so many
-survivors are gaps. It has one rater, one coder and five runs for each unit, so it
-gives no rate and no significance. It says nothing about another model or another
+A study of this size supports counts: so many of twenty runs were accepted, so many
+survivors are gaps. It has one rater, one coder, one model and twenty runs for each
+unit, so it gives no rate and no significance. It says nothing about another model or another
 package. It says nothing about the quality of the proposals either: they come from the
 model that made the runs, and no second model and no second person has checked them.
 
 The clone has the remote `origin` of the author of the example, to which you cannot
-push. To keep the study on a server, add a remote of your own and push the branch and
-the tag there (`git remote add mine <url>`, `git push -u mine study my-study-v1`).
+push. A study is kept on a server through a remote of your own. The section
+[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup adds it after the
+freeze, and the branch is pushed after each commit. A reader who left that section out
+can take it now: its listing pushes the whole branch and the tag. The server then shows
+the time of this push and not that of the freeze.
 
 ## Reference {.unnumbered}
 
@@ -1281,7 +1300,7 @@ C=$A/coding
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.10.1 | the clone is not at the tag `babregen-v0.10.1` | clone again with `--branch babregen-v0.10.1`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.2 | the clone is not at the tag `babregen-v0.10.2` | clone again with `--branch babregen-v0.10.2`, then `uv sync` |
 | `operate_gate.sh`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | open "Study" and follow "commit the machine part" (@sec-fw-commit), then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
@@ -1396,6 +1415,12 @@ only by the tests of babregen. After the release, in a fresh clone at the tag
 `babregen-v0.10.0` and after the setup in its new form, the page "Study" of the released
 interface showed "none of 11" for the runs and asked for the two files of the setup. No
 control and no run was made with this release.
+
+For babregen 0.10.2 the plan has twenty seeds for each unit, so the page counts 41 runs.
+The texts of the page "Study" that @sec-fw-runs quotes are built from the plan. With
+41 runs they were not read in a browser window, and the 41 runs were not made through
+the forms. The way to type the loop of the runs in a terminal and to go on in the
+browser was not followed either.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for

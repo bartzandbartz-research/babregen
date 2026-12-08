@@ -95,6 +95,18 @@ named the 228 files and the commit, and in a fresh clone at the tag `babregen-v0
 after the setup, where the operator script stopped at its first step, called no model
 and wrote nothing. No control and no run was made with this release.
 
+For babregen 0.10.2 the protocol plans twenty seeds for each unit in the place of five,
+and the page got the section on the deviations (@sec-fw-deviations) and the lines that
+push a published study. On 2026-12-08 the loop that prints the calls and the loop of
+the runs were run in a scratch clone with a stand-in for `babregen local`, which wrote
+a run directory and called no model. The first loop printed 42 lines. The second made
+41 directories and, typed again after one directory was removed, skipped 40 runs and
+made the missing one. The listing of the deviations, its commit and the push after a
+commit were run there as well. The times of the runs and of the reproduction in
+@tbl-fw-stages are computed from the ten runs of 2026-12-04 and are not measured. The
+41 runs of the protocol were not yet made as a whole, and the last line of `rescore`
+in @sec-fw-rescore is the one that follows from them.
+
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
 :::
@@ -160,8 +172,8 @@ names it as the proposer (@sec-fw-commit).
 | 4 | controls | @sec-fw-controls | score, seven controls | O, J | 1 min |
 | 5 | mutation analysis | @sec-fw-mutation | mutate | O, J | 2 min |
 | 6 | setup and canary | @sec-fw-canary | setup; local --canary | O, G | 2 min |
-| 7 | runs | @sec-fw-runs | local; acceptance rule | O, G, J | 10 min |
-| 8 | reproduction | @sec-fw-rescore | score, reproduce verdicts | O, J | 1 min |
+| 7 | runs | @sec-fw-runs | local; acceptance rule | O, G, J | 30 min |
+| 8 | reproduction | @sec-fw-rescore | score, reproduce verdicts | O, J | 3 min |
 | 9 | gate | @sec-fw-gate | gate start to gate check | O, P, M | 30 min |
 | 10 | coding | @sec-fw-coding | coding start to coding check | O, P, M | 30 min |
 | 11 | results | @sec-fw-results | (after the figure) | M | 5 min |
@@ -463,11 +475,15 @@ and starts nothing. Read them against the record before the first real call:
 cd ~/regen-study/babregen-examples/mathregen
 echo uv run babregen local fibonacci "${GEN[@]}" --canary --out $A/canary
 for unit in fibonacci primes; do
-    for seed in 1 2 3 4 5; do
+    for seed in $(seq 1 20); do
         echo uv run babregen local $unit "${GEN[@]}" --seed $seed --out $A/$unit-seed$seed-try1
     done
 done
+echo uv run babregen local fibonacci "${GEN[@]}" --seed 1 --out $A/fibonacci-seed1-again-try1
 ```
+
+The listing prints 42 lines: the canary, 40 runs and the repeated run. They are the
+runs of clause (8).
 
 ::: {#def-fw-canary}
 
@@ -504,28 +520,41 @@ the candidate is rejected, the model gets the failures and repairs it, up to the
 of `--attempts`. The original module is never shown to the model. No candidate is
 written into `src/`.
 
-Every unit is regenerated with the seeds 1 to 5. Seed 1 of `fibonacci` runs a second
-time, which shows whether a seed fixes the reply on this server.
+Every unit is regenerated with the seeds 1 to 20. Seed 1 of `fibonacci` runs a second
+time, which shows whether a seed fixes the reply on this server. These are the 41 runs
+of clause (8). The loop takes them one after the other and prints one line for each.
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 for unit in fibonacci primes; do
-    for seed in 1 2 3 4 5; do
+    for seed in $(seq 1 20); do
         name=$unit-seed$seed-try1
+        if [ -e $A/$name ]; then echo "$name: exists, skipped"; continue; fi
         uv run babregen local $unit "${GEN[@]}" --seed $seed --out $A/$name > $A/$name.log 2>&1
         echo "$name: exit $?"
     done
 done
 name=fibonacci-seed1-again-try1
-uv run babregen local fibonacci "${GEN[@]}" --seed 1 --out $A/$name > $A/$name.log 2>&1
-echo "$name: exit $?"
+if [ -e $A/$name ]; then
+    echo "$name: exists, skipped"
+else
+    uv run babregen local fibonacci "${GEN[@]}" --seed 1 --out $A/$name > $A/$name.log 2>&1
+    echo "$name: exit $?"
+fi
 grep -H "^status\|^accepted" $A/*-try*/run.toml
 ```
 
 In the test of this page the model needed about half a minute for a run (a median of
-27 s over ten runs), and the scoring comes on top. @tbl-fw-run-ends says how a run can
-end. In that test every run was accepted at its first attempt (@sec-fw-tested). Your
-runs can end otherwise, and a rejected run is a result like an accepted one.
+27 s over ten runs), and the scoring comes on top. For 41 runs this is about twenty
+minutes of the model. @tbl-fw-run-ends says how a run can end. In that test every run
+was accepted at its first attempt (@sec-fw-tested). The protocol plans twenty seeds for
+that reason. Your runs can end otherwise, and a rejected run is a result like an
+accepted one.
+
+A run whose directory exists is skipped, so the listing can be typed again after it
+was stopped: it goes on with the first run that has no directory. A run that was
+stopped while it worked is aborted and has a directory. It is repeated with the name
+`-try2`, as the example below shows.
 
 | exit code | `run.toml` | meaning | what to do |
 |:--|:--|:--|:--|
@@ -590,7 +619,7 @@ skipped canary: a canary
 reproduced fibonacci-seed1-again-try1
 reproduced fibonacci-seed1-try1
 ...
-rescore: 12 runs, 11 reproduced, 0 differ, 1 skipped
+rescore: 42 runs, 41 reproduced, 0 differ, 1 skipped
 ```
 
 A line starts with `reproduced`, with `DIFFERS` and what differs, or with `skipped` and
@@ -599,6 +628,42 @@ the reason: the canary, an aborted run, or a run that wrote no module. The exit 
 is not scored again: its copy is compared, and the line ends with "(rescored before)".
 The command can therefore be run again after it was stopped. To score every run anew,
 remove `$A/rescore` first.
+
+## A deviation is written down {#sec-fw-deviations}
+
+Clause (13) of the protocol record names one file for everything that happened and
+that the record does not say: `regen/runs/study/deviations.toml`. A deviation is
+entered when it occurs, as one block of this file. Examples are a run that was started
+twice, a step that was taken in another order, and a defect of the tool. A defect is
+entered and not repaired before the last run.
+
+The next listing is an example and no step of the study. It is typed only after a
+deviation, with your values in the place of the three of the block:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+cat >> $A/deviations.toml <<'EOF'
+[[deviation]]
+id = "D1"
+clause = 8
+text = "What the clause says, what happened, and when."
+EOF
+```
+
+`id` counts the deviations of the study (`D1`, `D2`, and so on), `clause` is the number
+of the clause that the deviation concerns, and `text` says in a sentence or two what
+the clause says, what happened and when. `cat >>` appends, so an earlier block stays as
+it is. A study without a deviation has no such file. The tool does not read the file:
+the section "Deviations" of `babregen report` lists what the run records show
+(@sec-fw-report), and the file holds what only you know.
+
+A block that is written before the commit of the machine part is committed with the
+archive. A later block gets a commit of its own:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git add $A/deviations.toml && git commit -m "study: a deviation"
+```
 
 ## The commit of the machine part {#sec-fw-commit}
 
@@ -652,6 +717,19 @@ here stays out of the history to the end of the study.
 If the first line reports a warning or an error, no line with `[study` follows and
 nothing is committed. Read @imp-fw-late-citation then, and type the second listing
 again.
+
+A reader who published the freeze (section [Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the
+setup) pushes the branch after this commit and after every later commit of this page. Leave the listing out
+otherwise:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git push publish study:archive/study-v2
+git status -sb | head -n 1
+```
+
+The last line must read `## study...publish/archive/study-v2`, without the word
+`ahead`.
 
 From babregen 0.10.1 on the tool keeps this order as well. `babregen gate start` and
 `babregen coding start` refuse a directory of the study until the runs are reproduced
@@ -840,7 +918,16 @@ git add $G/seal.toml
 git commit -m "gate: seal"
 ```
 
-The seal is committed. Now build the first page and open it:
+The seal is committed. In a published study it is pushed before the first page is
+built, so that the server holds the seal before a rating exists. Leave the listing out
+otherwise:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git push publish study:archive/study-v2
+```
+
+Now build the first page and open it:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -848,9 +935,10 @@ uv run babregen gate page $G
 open $G/gate-blind.html
 ```
 
-`gate page` writes `gate-blind.html`, one file that works offline, and prints
-`pushed = false`, because the branch `study` has no upstream. The page records this. It
-only means that no other person can verify the time of the seal on a server.
+`gate page` writes `gate-blind.html`, one file that works offline. In a study that was
+not published it prints `pushed = false`, because the branch `study` has no upstream.
+The page records this. It only means that no other person can verify the time of the
+seal on a server. After the push of the seal it prints `pushed = true`.
 
 Now you are the rater. On the page, read each survivor with its diff, choose a verdict,
 save it, enter your name, and press the download button. The browser saves a file
@@ -870,6 +958,8 @@ cd ~/regen-study/babregen-examples/mathregen
 git add $G/rating-blind.toml $G/gate-blind.html
 git commit -m "gate: blind rating"
 ```
+
+In a published study, push the branch now with the line of @sec-fw-commit.
 
 `intake` takes exactly one file. `~/Downloads` can hold several files of an earlier
 gate, so the listing takes the newest: `ls -t` sorts by time, and `head -n 1` keeps the
@@ -914,6 +1004,8 @@ git add $G/rating-second.toml $G/gate-second.html
 git commit -m "gate: second rating"
 ```
 
+In a published study, push the branch now with the line of @sec-fw-commit.
+
 The third page holds the drawn survivors only, here one:
 
 ```bash
@@ -939,6 +1031,8 @@ cd ~/regen-study/babregen-examples/mathregen
 git add $G
 git commit -m "gate: third rating and verdicts"
 ```
+
+In a published study, push the branch now with the line of @sec-fw-commit.
 
 The last intake writes `verdicts.toml` and removes `$G/.gitignore`, so the sealed files
 are part of the last commit and can be opened now. The verdict of a survivor is the
@@ -1018,6 +1112,8 @@ git add $C/coding.toml $C/BRIEF.md $C/BRIEF-CHECK.md $C/coding-own.html $C/answe
 git commit -m "coding: own answers"
 ```
 
+In a published study, push the branch now with the line of @sec-fw-commit.
+
 Now the two agents of the box "two agents: propose and check a category" act. Both are
 the script `propose_coding.py`. The brief decides the role:
 
@@ -1078,6 +1174,8 @@ cd ~/regen-study/babregen-examples/mathregen
 git add $C
 git commit -m "coding: final answers"
 ```
+
+In a published study, push the branch now with the line of @sec-fw-commit.
 
 ## The results {.unnumbered}
 
@@ -1141,7 +1239,7 @@ The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-arc
 | the reproduced verdicts | the output of `babregen rescore` |
 | the category of each rejected run, own and final answer | `coding report` |
 | the runs without a proposal that passed the check | the output of `propose_coding.py` |
-| every deviation from the protocol record | a file of your own, written when the deviation occurs |
+| every deviation from the protocol record | `deviations.toml` in the archive, written when the deviation occurs, with the listing of the page [in a terminal](full-workflow-terminal.qmd#sec-fw-deviations) |
 
 : What the study reports and where it is read. {#tbl-fw-archive}
 
@@ -1210,6 +1308,9 @@ git add $A/REPORT.md $A/REPORT.html $A/figures
 git commit -m "study: the report and its figures"
 ```
 
+In a published study, push the branch now, with the line of the section
+[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup.
+
 ### From the recommendations to a change {#sec-fw-recommendations}
 
 Every recommendation has the same parts: a number and a priority, the finding with its
@@ -1242,15 +1343,18 @@ that every candidate passed, and the mutants that the evaluations killed.
 
 ### What the study can claim
 
-A study of this size supports counts: so many of five runs were accepted, so many
-survivors are gaps. It has one rater, one coder and five runs for each unit, so it
-gives no rate and no significance. It says nothing about another model or another
+A study of this size supports counts: so many of twenty runs were accepted, so many
+survivors are gaps. It has one rater, one coder, one model and twenty runs for each
+unit, so it gives no rate and no significance. It says nothing about another model or another
 package. It says nothing about the quality of the proposals either: they come from the
 model that made the runs, and no second model and no second person has checked them.
 
 The clone has the remote `origin` of the author of the example, to which you cannot
-push. To keep the study on a server, add a remote of your own and push the branch and
-the tag there (`git remote add mine <url>`, `git push -u mine study my-study-v1`).
+push. A study is kept on a server through a remote of your own. The section
+[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup adds it after the
+freeze, and the branch is pushed after each commit. A reader who left that section out
+can take it now: its listing pushes the whole branch and the tag. The server then shows
+the time of this push and not that of the freeze.
 
 ## Reference {.unnumbered}
 
@@ -1296,7 +1400,7 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.10.1 | the clone is not at the tag `babregen-v0.10.1` | clone again with `--branch babregen-v0.10.1`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.10.2 | the clone is not at the tag `babregen-v0.10.2` | clone again with `--branch babregen-v0.10.2`, then `uv sync` |
 | `operate_gate.sh`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0, so the clone is not at the tag | the row above |
