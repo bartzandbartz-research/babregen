@@ -1,4 +1,13 @@
 
+## [0.10.2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.10.1...v0.10.2) (2026-12-08)
+
+
+### Documentation
+
+* **tutorials:** move the examples pin to babregen-v0.10.1 and name the refusal of gate start and coding start ([4fc3993](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4fc3993a41e9911391e95caea022ad99c39baa19))
+* **tutorials:** the study of the full workflow plans twenty seeds, names its deviations and can be published ([ec8e53a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ec8e53a9f351d893e5c8e3a21ae2b4662c58efd8))
+
+
 ## [0.10.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.10.0...v0.10.1) (2026-12-06)
 
 
