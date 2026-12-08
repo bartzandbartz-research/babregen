@@ -835,6 +835,8 @@ are results, and the page goes on in both.
 | what the study has | a coding of the rejected runs | no coding. `babregen report` says "not done" for it, which is then the correct state |
 | what you do | code the rejected runs | practise the step on a control |
 | the directory `$C` | `regen/runs/study/coding` | `regen/runs/study/practice/coding` |
+| the steps of the coding | all of them, in their order | all of them, in their order, on the control. None is left out |
+| the messages of the two commits | `coding: own answers`, `coding: final answers` | the same two. The directory `practice/coding` says what the commits hold |
 | part of the results | yes | no. It is a demonstration and is reported apart |
 
 : The two cases of the coding. {#tbl-fw-coding-cases}
@@ -1006,7 +1008,10 @@ git commit -m "gate: second rating"
 
 In a published study, push the branch now with the line of @sec-fw-commit.
 
-The third page holds the drawn survivors only, here one:
+The gate is not finished here if a survivor was drawn. The script said how many were:
+`sealed: 3 survivors, 1 drawn`. With a drawn survivor the third page follows now, and
+the coding starts only after the commit of the third rating. The third page holds the
+drawn survivors only, here one:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1024,7 +1029,8 @@ uv run babregen gate intake $G "$(ls -t ~/Downloads/gate-third-*.toml | head -n 
 uv run babregen gate check $G
 ```
 
-If `gate check` prints `ok`, commit the rest of the gate:
+`gate check` must print `ok (stage reached: complete)`. Then commit the rest of the
+gate:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1045,9 +1051,38 @@ With one survivor nothing is drawn, there is no third page, and the second intak
 the last. Do not upgrade babregen while a gate or a coding is open: a review directory
 is bound to the version that started it.
 
+### Where the gate stands {#sec-fw-gate-stage}
+
+`gate check` names the stage that the gate has reached. It reads only, so it can be
+typed at any time:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen gate check $G
+```
+
+Its last line is `ok (stage reached: <stage>)`. The stage says which listing comes next
+(@tbl-fw-gate-stages).
+
+| stage | what is done | what comes next |
+|:--|:--|:--|
+| `started` | the script has not sealed the proposals yet | start `operate_gate.sh` again; a step whose file exists is not repeated |
+| `sealed` | the proposals are sealed | commit the seal, then build the blind page |
+| `blind rated` | the first rating is taken in | commit it, then build the second page |
+| `second rated` | the second rating is taken in, and a survivor was drawn | commit it, then build the third page and rate it |
+| `complete` | the last rating is taken in, and `verdicts.toml` is written | commit the rest of the gate with `git add $G`. The gate is finished |
+
+: The stages of the gate, as `gate check` names them. {#tbl-fw-gate-stages}
+
+A listing of the gate that is typed a second time changes nothing. `gate intake` then
+ends with "exists; a stage is taken in once", and `git commit` says that there is
+nothing to commit.
+
 ## The coding of the rejected runs {#sec-fw-coding}
 
-This is the middle band of the figure. The decision "a rejected run?" comes first:
+This is the middle band of the figure. The gate is finished first: the listing of
+@sec-fw-gate-stage must print `ok (stage reached: complete)`. Then the decision "a
+rejected run?" is due:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1056,6 +1091,27 @@ grep -l "^accepted = false" $A/*-try*/run.toml
 
 The command lists the `run.toml` of every rejected run and prints nothing if there is
 none. @tbl-fw-coding-cases says what follows in each case.
+
+::: {.callout-important}
+## If the command prints nothing, no run was rejected
+
+The study then has no coding, and that is its result. The step is practised on a
+control, so this section is typed in full all the same:
+
+1. Type every listing of this section once, in its order and as it stands. None is left
+   out, and none is changed by hand.
+2. The next listing sees that no run was rejected. It prints "No run was rejected", sets
+   `C` to `regen/runs/study/practice/coding`, and starts the coding on the control
+   `fibonacci_binet`.
+3. The messages of the two commits stay `coding: own answers` and
+   `coding: final answers`. The directory `practice/coding` says what they hold.
+4. The answers are no result of the study. In @sec-fw-results, `coding report` prints
+   them for the control, and `babregen report` says "not done" for the coding. Both
+   are correct then.
+
+The section ends with the commit `coding: final answers`. Go on with @sec-fw-results
+then, and do not start the section again (@sec-fw-coding-stage).
+:::
 
 `coding start` takes the directories of the runs, in the order in which the page shall
 show them. It refuses an accepted run, an aborted run and a canary, and without a run
@@ -1077,12 +1133,10 @@ fi
 echo "C=$C"
 ```
 
-The listing must print three lines that start with `wrote` and the value of `C`. If it
-is run a second time, `coding start` refuses with the message that the directory is not
-empty and that the coding that is started there is unchanged. That refusal is harmless:
-go on with the coding that exists. Everything below is the same in both cases. In the
-practice case, say so in the messages of the commits, for example
-`coding (practice): own answers`.
+The listing must print three lines that start with `wrote` and the value of `C`. With
+a rejected run its first line starts with `rejected run:`, and without one it is "No
+run was rejected. A practice coding of the control fibonacci_binet starts." Every
+listing below is the same in both cases, the messages of the commits included.
 
 `coding start` writes `coding.toml` with the runs and two briefs, `BRIEF.md` for an
 agent that proposes a category and `BRIEF-CHECK.md` for one that checks the proposal.
@@ -1177,6 +1231,44 @@ git commit -m "coding: final answers"
 
 In a published study, push the branch now with the line of @sec-fw-commit.
 
+The coding is finished with this commit, in both cases. Go on with @sec-fw-results.
+
+### Where the coding stands {#sec-fw-coding-stage}
+
+The files of `$C` say which steps are done:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+echo "C=$C"
+ls $C
+```
+
+Read @tbl-fw-coding-stages from the bottom: the lowest row whose file exists names the
+step that is done.
+
+| file in `$C` | the step that is done | what comes next |
+|:--|:--|:--|
+| `coding.toml` | `coding start` | build the first page |
+| `coding-own.html` | the first page is built | answer in the browser, download, then `coding intake` |
+| `answers-own.toml` | your own answers are taken in | commit them, then the two calls of `propose_coding.py` |
+| `proposals/` | the proposals are written | `coding check`, then build the second page |
+| `coding-final.html` | the second page is built | answer in the browser, download, then `coding intake` |
+| `answers-final.toml` | the final answers are taken in | `coding check` and the commit `coding: final answers`. The coding is finished |
+
+: The steps of the coding and the files that show them. {#tbl-fw-coding-stages}
+
+A listing whose step is done changes nothing when it is typed again
+(@tbl-fw-coding-again). Leave it out and go on with the step that comes next.
+
+| listing, typed again | what it prints | what it means |
+|:--|:--|:--|
+| the start of the coding | "is not empty; a coding starts in an empty directory. A coding is already started here and is unchanged" | the coding is started; `C` is set again, which a new terminal needs |
+| `coding page`, after the final answers | "both stages are taken in" | the coding is finished |
+| `coding intake` | "exists; a stage is taken in once" | this stage is taken in |
+| `git commit` | "nothing added to commit" or "nothing to commit" | the files of this step are committed |
+
+: What a listing of the coding prints when its step is done. {#tbl-fw-coding-again}
+
 ## The results {.unnumbered}
 
 The results are read in the terminal. The listings need the variables `A`, `G`, `C` and
@@ -1202,9 +1294,15 @@ complete (@tbl-fw-last-lines).
 | `coding report` | the own and the final answer of every coded run, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "no answer is taken in": the first page of the coding is not done. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
 | `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
 | `git status --short` | nothing | a file is not committed; commit it with the step it belongs to. Lines that start with `??` and name the controls, the runs and their logs: the machine part was not committed. Commit it now as in @sec-fw-commit and note the late commit as a deviation |
-| `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the seal, the three ratings, the two answers of the coding | a commit that is missing belongs to a listing that was skipped |
+| `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the seal, the three ratings, the two answers of the coding. With one survivor the gate has two ratings. Without a rejected run the two answers are those of the practice coding | a commit that is missing belongs to a step that was skipped. The page in a terminal says which: [where the gate stands](full-workflow-terminal.qmd#sec-fw-gate-stage), [where the coding stands](full-workflow-terminal.qmd#sec-fw-coding-stage) |
 
 : The last listing, line by line. {#tbl-fw-last-lines}
+
+In a study without a rejected run three things read differently, and all three are
+correct. `coding report` prints the answers of the practice coding, which are no result.
+The report of the whole study says "not done" for the coding (@sec-fw-report). And
+`git log` shows the two commits of the practice coding in the place of a coding of
+runs.
 
 The block "what follows" of a report is the part to act on. It names for every verdict
 and every category where a change is due (@tbl-fw-follows). The tool acts on none of
@@ -1371,7 +1469,7 @@ SHA=$(cut -d' ' -f1 regen/runs/study/setup/model-sha256.txt)
 PROPOSER=$MODEL
 A=regen/runs/study
 G=$A/gate
-C=$A/coding
+C=$A/coding; [ -d $A/practice/coding ] && C=$A/practice/coding
 GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
      --protocol my-study --template qwen4 --reasoning off
      --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
@@ -1412,6 +1510,8 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | `propose_coding.py` reports "no proposal passed" | the model did not write a proposal that passes the check | the run is coded without a proposal; count it |
 | `intake` ends with `unrecognized arguments` and the name of a downloaded file | the command got two files, for example from a pattern `gate-blind-*.toml` that fits an older download too | `ls -lt ~/Downloads/*.toml`, and name the newest file in full |
 | `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
+| `gate report` says "the gate is not finished", or `git status --short` lists `gate/gate.toml`, `gate/.gitignore` and the briefs with `??` | the last rating of the gate is not taken in, usually the third one | @sec-fw-gate-stage: `gate check` names the stage, and the table names the listing that is next |
+| a listing of the coding refuses with "is not empty", "both stages are taken in" or "a stage is taken in once" | the listing was typed a second time | nothing is changed; @sec-fw-coding-stage says which step is next |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
 | `intake` says that a stage is "out of order" | the file belongs to another stage than the one that is next, for example an old download or a skipped listing | `uv run babregen gate check $G` prints the stage that is reached; continue with the listing of the next stage |
 | `intake` cannot find the file | the browser saved the download elsewhere, or under another name | `ls -lt ~/Downloads/*.toml`, and name the file in full |
