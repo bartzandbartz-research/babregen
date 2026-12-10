@@ -115,7 +115,7 @@ print(done.stdout[start : done.stdout.index("## Durable evaluations")])
 print("implementation leaked:", "return value <= limit" in done.stdout)
 ```
 
-The line `- this unit may import:` of the architecture section names the same entries, a
+The line `` - `depends_on`, what this unit may import: `` of the architecture section names the same entries, a
 module as its dotted name and the definitions of one module together, as in
 `from samplepkg.core.limits: LIMIT, within` for the entries `samplepkg.core.limits.LIMIT` and
 `samplepkg.core.limits.within`; the subsection of such an entry is headed

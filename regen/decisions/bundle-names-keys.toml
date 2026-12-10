@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The bundle and the prompts call every object by one name, and a line that renders a key of a
+record starts with that key"""
+date = 2026-12-09
+status = "active"
+driver = """
+A review of the report on babregen 0.10.2 compared the bundle, the prompts of the local driver
+and the records name by name. It found three objects with two names each. The prompts called the
+regeneration bundle a specification bundle. The task sentence of the bundle told the generator
+to import nothing outside `depends_on`, and the line that renders this key read `this unit may
+import`, so the sentence pointed to a word that the bundle did not hold. An intent item was
+rendered under the names of its keys except for `evaluations`, which read `checked by`, and its
+key `decisions` was not rendered at all, so the section Provenance listed the decision records
+without saying which item cites which. The generate prompt also repeated the task sentence in
+its own words and named conventions of its own (an SPDX header, black at line length 88), which
+a repository states in `conventions` of its architecture file."""
+decision = """
+One object has one name, and the name is the key of the record that holds it. The bundle is the
+regeneration bundle in every text of the tool. In the section Architecture the two lines of the
+imports start with their keys: `allowed` for the rule of the architecture file and `depends_on`
+for the rule of the unit. An intent item is rendered as scope, invariant, reason, evaluations
+and decisions, the last line only when the item cites a decision, with the ids in the order of
+the record. The prompts of the local driver state no rule of their own: they refer to the task
+sentence and to the conventions of the bundle. This changes the bytes of the bundle of every
+unit, so it is a breaking change of the stability contract, and archived runs of every unit are
+reported by PROV08 until a new run is archived. The decision protects this: a generator and a
+reader find every word of the task in the bundle, an item and the decision records behind it are
+linked in the text that the generator receives, and a convention has one place where it is
+edited."""
+approved_by = "bartzbeielstein"
+evidence = ["file:src/babregen/context.py", "file:src/babregen/drivers/local.py"]
+assumes = [
+    """
+    a generator reads the task sentence and the section Architecture of the bundle without a
+    second statement of them in the prompt""",
+]
+
+[[alternatives]]
+option = "keep the wording of the lines and drop the key from the task sentence"
+rejected_because = """
+the records, the check IDs and the section Contracts of dependencies already use the key, so the
+plain wording would stay a second name"""
+
+[[alternatives]]
+option = "a line `cited by` under each decision record in Provenance"
+rejected_because = """
+the record stores the link at the intent item, and a second line would state the same link twice
+in one bundle"""
+
+[[alternatives]]
+option = "change the three places in three releases"
+rejected_because = "each change ages every archived run, and one release ages them once"

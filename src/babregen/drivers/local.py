@@ -156,16 +156,15 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 SYSTEM = """\
 You are the generator in a "regenerative software" experiment. You write Python code
-from a specification bundle, without seeing any existing implementation of it. You have
+from a regeneration bundle, without seeing any existing implementation of it. You have
 no tools and no files: everything you may use is in this message."""
 
 GENERATE = """\
-Write the module {target} from the specification bundle below.
+Write the module {target} from the regeneration bundle below.
 
-Keep the exact public signatures of the contract, satisfy every intent item, import
-nothing outside depends_on, and follow the bundle's conventions (SPDX header, module
-docstring, Google-style docstrings with the contract's Examples block, black formatting
-at line length 88). The durable evaluations will be run on your module afterwards.
+Follow the task that the bundle states before its first section, and follow every
+convention of its section Architecture. The durable evaluations will be run on your
+module afterwards.
 
 Answer with the complete module in one code block and nothing else. Open with
 ````python and close with four backticks on their own line.
@@ -176,7 +175,7 @@ Answer with the complete module in one code block and nothing else. Open with
 {allowed}"""
 
 REPAIR = """\
-The module {target} below was written from the specification bundle below, but it did
+The module {target} below was written from the regeneration bundle below, but it did
 not pass. The failures list each failing durable evaluation with its test id and the
 line of its assertion or exception, or the error that kept the module from being
 compiled or evaluated. Write the corrected module. If a test contradicts the
@@ -201,7 +200,7 @@ Answer with the complete corrected module in one code block and nothing else. Op
 {allowed}"""
 
 REPORT = """\
-The module {target} below was written from the specification bundle below, without
+The module {target} below was written from the regeneration bundle below, without
 access to any earlier implementation. List every place where the bundle was ambiguous,
 silent or contradictory, be specific, and state the choice the module makes there. This
 list is the most valuable part of the experiment.

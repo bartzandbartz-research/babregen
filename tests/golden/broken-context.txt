@@ -10,8 +10,8 @@ Pace: fast (evals).
 
 ## Architecture (compilation target)
 
-- `core` may import from: nothing inside the package
-- this unit may import: nothing inside the package
+- `allowed`, what `core` may import: nothing inside the package
+- `depends_on`, what this unit may import: nothing inside the package
 - convention: be nice
 - open choice: helper names
 
@@ -22,7 +22,8 @@ Pace: fast (evals).
 - scope: add
 - invariant: add(a, b) == a + b
 - reason: arithmetic
-- checked by: test_add
+- evaluations: test_add
+- decisions: why-add
 
 ## Provenance
 

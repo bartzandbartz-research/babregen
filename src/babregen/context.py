@@ -394,8 +394,8 @@ def build_context(spec: RegenSpec, name: str) -> str:
         "",
         "## Architecture (compilation target)",
         "",
-        f"- `{sub}` may import from: {', '.join(arch.allowed.get(sub, ())) or 'nothing inside the package'}",
-        f"- this unit may import: {_import_phrase(spec, unit.depends_on)}",
+        f"- `allowed`, what `{sub}` may import: {', '.join(arch.allowed.get(sub, ())) or 'nothing inside the package'}",
+        f"- `depends_on`, what this unit may import: {_import_phrase(spec, unit.depends_on)}",
     ]
     lines += [f"- convention: {c}" for c in arch.conventions]
     lines += [f"- open choice: {c}" for c in arch.open_choices]
@@ -407,9 +407,11 @@ def build_context(spec: RegenSpec, name: str) -> str:
             f"- scope: {item.scope}",
             f"- invariant: {item.invariant}",
             f"- reason: {item.reason}",
-            f"- checked by: {', '.join(item.evaluations)}",
-            "",
+            f"- evaluations: {', '.join(item.evaluations)}",
         ]
+        if item.decisions:
+            lines.append(f"- decisions: {', '.join(item.decisions)}")
+        lines.append("")
     decisions = sorted({d for item in unit.intent for d in item.decisions})
     if decisions:
         lines += ["## Provenance", ""]

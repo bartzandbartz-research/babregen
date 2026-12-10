@@ -42,7 +42,7 @@ deprecated alias.
    below): the seven primitives and the 39 check IDs with their levels; the finding line
    `{path}:{line}: {level} {id} {message}`; the commands `check`, `deletion-test`,
    `context`, `compact`, `measures`, `mutate`, `score`, `new-unit` and `local`; the rule
-   `accept/1`; the bytes of the context bundle; the repair loop of spotregen's ADR 0004;
+   `accept/1`; the bytes of the regeneration bundle; the repair loop of spotregen's ADR 0004;
    the make-only release; records of the tool about itself in `regen/`. The records
    directory stays `regen/` and the marker stays `pytest.mark.regen`. `run.toml` records
    `babregen_version`.

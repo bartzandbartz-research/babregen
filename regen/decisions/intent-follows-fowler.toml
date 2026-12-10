@@ -15,7 +15,7 @@ starts from records that already follow it."""
 decision = """
 An intent item has the fields `scope`, `invariant` and `reason`; there is no `statement` and
 no `kind`. Both are rejected with exit code 2 as unknown keys, and no key gets a migration
-hint (spotregen renamed `statement` to `invariant` and removed `kind` in 0.2.0). The context bundle prints `- invariant:` for intent items; a decision record
+hint (spotregen renamed `statement` to `invariant` and removed `kind` in 0.2.0). The regeneration bundle prints `- invariant:` for intent items; a decision record
 has no invariant key and prints `- decision:`. The deletion report heads its table `consumer`. The decision protects this: the record
 schema uses Fowler's term for each part of an intent item and has no field without a check
 or a reader."""

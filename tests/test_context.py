@@ -44,7 +44,7 @@ def test_bundle_sections_follow_the_unit(repo):
     bundle = build_context(load_spec(repo), "samplepkg.core.calc")
     assert bundle.startswith("# Regeneration bundle: samplepkg.core.calc\n")
     assert "## Provenance" not in bundle
-    assert "- `core` may import from: nothing inside the package" in bundle
+    assert "- `allowed`, what `core` may import: nothing inside the package" in bundle
     assert "- convention: be nice" in bundle and "- open choice: helper names" in bundle
     assert "\nPace: fast (evals).\n" in bundle and "Risk" not in bundle
     assert "- `src/samplepkg/app/main.py` (code): sums values with add" in bundle

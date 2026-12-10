@@ -51,8 +51,8 @@ SAMPLE_BUNDLE = "\n".join(
         "",
         "## Architecture (compilation target)",
         "",
-        "- `core` may import from: nothing inside the package",
-        "- this unit may import: nothing inside the package",
+        "- `allowed`, what `core` may import: nothing inside the package",
+        "- `depends_on`, what this unit may import: nothing inside the package",
         "- convention: be nice",
         "- open choice: helper names",
         "",
@@ -63,7 +63,8 @@ SAMPLE_BUNDLE = "\n".join(
         "- scope: add",
         "- invariant: add(a, b) == a + b",
         "- reason: arithmetic",
-        "- checked by: test_add",
+        "- evaluations: test_add",
+        "- decisions: why-add",
         "",
         "## Provenance",
         "",
@@ -109,7 +110,7 @@ SAMPLE_BUNDLE = "\n".join(
     ]
 )
 SAMPLE_BUNDLE += "\n"
-SAMPLE_SHA256 = "321ed6accb41cec1a1d5a5212d76e4238d591498dea4d22d9e00760344747478"
+SAMPLE_SHA256 = "c68b8e7ce02639f27c0ff28787d778a14bf2cec0eb92cf167f9b9ebefaacec0c"
 
 # A module with a body in every place a body can hide. Every string that must stay
 # out of the bundle contains SECRET.
@@ -899,7 +900,7 @@ def test_the_line_of_imports_names_modules_and_names_apart(root: Path):
     are one item `from <module>: <names>` at the place of the first; the items are
     separated by `;`, so that no dotted name reads as a module that holds a definition.
     """
-    prefix = "- this unit may import: "
+    prefix = "- `depends_on`, what this unit may import: "
 
     def line(entries: list[str]) -> str:
         depend(root, entries)
@@ -1087,8 +1088,8 @@ def test_a_unit_without_cited_decisions_has_no_provenance_section(root: Path):
     swap(root, RECORD, 'decisions = ["why-add"]', "decisions = []")
     bundle = build_context(load_spec(root), UNIT)
     assert "## Provenance" not in bundle
-    assert "why-add" not in bundle
-    assert bundle == SAMPLE_BUNDLE.replace(
+    assert "why-add" not in bundle and "- decisions:" not in bundle
+    assert bundle == SAMPLE_BUNDLE.replace("- decisions: why-add\n", "").replace(
         SAMPLE_BUNDLE[
             SAMPLE_BUNDLE.index("## Provenance") : SAMPLE_BUNDLE.index(
                 "## Public contract"
@@ -1096,6 +1097,53 @@ def test_a_unit_without_cited_decisions_has_no_provenance_section(root: Path):
         ],
         "",
     )
+
+
+def test_a_line_that_renders_a_key_of_a_record_starts_with_the_key(root: Path):
+    """CTX-3: an intent item is rendered under the names of its keys and names its
+    decision records in the order of the record; the two lines of the imports start
+    with the keys `allowed` and `depends_on`."""
+    with (root / RECORD).open("a", encoding="utf-8") as f:
+        f.write(
+            '\n[[intent]]\nid = "C-0"\nscope = "add"\ninvariant = "add(a, 0) == a"\n'
+            'reason = "identity"\nevaluations = ["test_add"]\n'
+            'decisions = ["why-add", "a-rule", "no-record"]\n'
+            '\n[[intent]]\nid = "C-2"\nscope = "add"\ninvariant = "add(0, 0) == 0"\n'
+            'reason = "zero"\nevaluations = ["test_add"]\ndecisions = []\n'
+        )
+    put(
+        root,
+        "regen/decisions/a-rule.toml",
+        'title = "A rule"\ndate = 2026-02-01\nstatus = "active"\ndriver = "d"\n'
+        'decision = "x"\napproved_by = "tester"\n',
+    )
+    bundle = build_context(load_spec(root), UNIT)
+    intent = bundle[bundle.index("## Intent") : bundle.index("## Provenance")]
+    keys = {
+        block.splitlines()[0]: [
+            line.split(":")[0] for line in block.splitlines()[1:] if line
+        ]
+        for block in intent.split("### ")[1:]
+    }
+    cited = ["- scope", "- invariant", "- reason", "- evaluations", "- decisions"]
+    assert keys == {"C-1": cited, "C-0": cited, "C-2": cited[:-1]}
+    # The ids as the record lists them, also one that no decision record has (PROV01).
+    assert "- decisions: why-add, a-rule, no-record\n" in intent
+    provenance = bundle[
+        bundle.index("## Provenance") : bundle.index("## Public contract")
+    ]
+    assert [x for x in provenance.splitlines() if x.startswith("### ")] == [
+        "### a-rule: A rule",
+        "### why-add: Addition is needed",
+    ]
+    architecture = bundle[bundle.index("## Architecture") : bundle.index("## Intent")]
+    assert [x.split(",")[0] for x in architecture.splitlines() if x[:3] == "- `"] == [
+        "- `allowed`",
+        "- `depends_on`",
+    ]
+    # The task sentence names the key that the line of the unit's imports starts with.
+    assert "import nothing outside `depends_on`." in bundle.split("## Purpose")[0]
+    assert "checked by" not in bundle
 
 
 def test_the_pace_line_names_the_policy_or_says_none_declared(root: Path):

@@ -317,6 +317,18 @@ def test_code_block_splits_lines_on_the_newline_only():
     assert local.code_block("```python\r\nA = 1\r\n```\r\n") == "A = 1\n"
 
 
+def test_the_prompts_name_the_bundle_by_its_one_name_and_state_no_rule_of_their_own():
+    """The bundle is the regeneration bundle, and the task and the conventions are read
+    from it: the prompts repeat neither (decision bundle-names-keys)."""
+    prompts = (local.SYSTEM, local.GENERATE, local.REPAIR, local.REPORT)
+    assert all("regeneration bundle" in text for text in prompts)
+    assert not any("specification bundle" in text for text in prompts)
+    for word in ("depends_on", "SPDX", "black", "docstring"):
+        assert word not in local.GENERATE, word
+    assert "the task that the bundle states before its first section" in local.GENERATE
+    assert "every\nconvention of its section Architecture" in local.GENERATE
+
+
 def test_canary_prompt_names_no_absolute_path(repo):
     unit = load_spec(repo).units[UNIT_NAME]
     prompt = local.canary_prompt(unit)

@@ -82,8 +82,9 @@ before it) to complete the contract for the gaps of pilot-gaps-0.13: the stub of
 `...` (CTX-1), a public name that an assignment binds is in the contract (CTX-7), and a
 unit with `depends_on` entries carries the contracts of what it may import (CTX-8). The
 unmodified sample repository has no class, no such name and no dependency, so its text
-and hash stay as they were, and the rich modules and the section of the dependencies pin
-the stubs."""
+and hash stayed as they were, and the rich modules and the section of the dependencies pin
+the stubs. babregen changed the text on purpose once more, for every unit, when the lines
+that render a key of a record took the name of the key (CTX-3, bundle-names-keys)."""
 evaluations = [
     "test_the_sample_bundle_is_pinned_byte_for_byte",
     "test_the_bundle_does_not_depend_on_place_or_unrelated_files",
@@ -91,7 +92,7 @@ evaluations = [
     "test_the_contract_of_public_assigned_names_is_pinned",
     "test_the_section_of_the_dependencies_is_pinned",
 ]
-decisions = ["regen-tool-babregen", "runs-bind-to-hashes", "pilot-gaps-0.13"]
+decisions = ["regen-tool-babregen", "runs-bind-to-hashes", "pilot-gaps-0.13", "bundle-names-keys"]
 
 [[intent]]
 id = "CTX-3"
@@ -102,18 +103,29 @@ Public contract, Contracts of dependencies, Durable evaluations, Consumers. Inte
 and consumers keep the order of the record; Provenance lists every decision cited by an
 intent item once, sorted by id, with status, driver, decision, rejected alternatives,
 evidence and assumptions in that order, and is left out when no item cites a decision;
-Contracts of dependencies is left out when the unit has no `depends_on` entry (CTX-8)."""
+Contracts of dependencies is left out when the unit has no `depends_on` entry (CTX-8).
+A line that renders a key of a record starts with the name of the key. An intent item is
+the lines `- scope:`, `- invariant:`, `- reason:`, `- evaluations:` and `- decisions:` in
+that order; the line of the decisions names the ids as the record lists them, also an id
+that no decision record has (`check` reports it as PROV01), and is left out when the item
+cites no decision. In the Architecture section the line of the architecture file starts
+with `` `allowed` `` and the line of the unit with `` `depends_on` `` (CTX-8), the key that
+the task sentence before the first section names."""
 reason = """
 The order is part of the bytes (CTX-2), and people and models read the bundle top
 down: the rules come before the contract, the contract before the evaluations that
-judge it, and what the unit may import is stated before the evaluations that use it."""
+judge it, and what the unit may import is stated before the evaluations that use it.
+A second name for a key sends a reader to a word that the bundle does not hold: the task
+sentence said `depends_on` and no line did, and an item did not say which of the decision
+records of Provenance stand behind it (bundle-names-keys)."""
 evaluations = [
     "test_sections_and_provenance_come_in_a_fixed_order",
     "test_a_unit_without_cited_decisions_has_no_provenance_section",
+    "test_a_line_that_renders_a_key_of_a_record_starts_with_the_key",
     "test_the_section_of_the_dependencies_is_pinned",
     "test_the_sample_bundle_is_pinned_byte_for_byte",
 ]
-decisions = ["regen-tool-babregen", "intent-follows-fowler"]
+decisions = ["regen-tool-babregen", "intent-follows-fowler", "bundle-names-keys"]
 
 [[intent]]
 id = "CTX-4"
@@ -212,7 +224,7 @@ When the unit has a `depends_on` entry, the bundle has the section `## Contracts
 dependencies` after the public contract, with one subsection for every entry, in the
 order of the record, and a fenced block of stubs in it: `### <module>` for an entry that
 names a module, `### <name> (from <module>)` for an entry `module.name` that names a
-definition of a module. The line `- this unit may import:` of the Architecture section
+definition of a module. The line `` - `depends_on`, what this unit may import: `` of the Architecture section
 names the same entries: a module as its dotted name, the definitions of one module
 together as `from <module>: <name>, <name>` at the place of the first of them, the names of
 a group in the order of the record, the items separated by `; `, a repeated entry once, and
