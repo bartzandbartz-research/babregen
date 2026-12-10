@@ -186,7 +186,7 @@ for title, body in sections.items():
 #| echo: false
 # Every section of the tutorial that runs a command has a section of the script with the
 # same title, in the same order, and the script uses every command but `local`, `example`,
-# `rescore` and `report` (steps of the study) and the three commands that need a person: `gate`,
+# `plan`, `rescore` and `report` (steps of the study) and the three commands that need a person: `gate`,
 # `coding` and `ui`.
 # The study of the tutorial is a procedure for a person with a model server, two agent
 # sessions and a browser. The tutorial does not run it, and the script does not either.
@@ -197,13 +197,13 @@ called = set(re.findall(r"^\$ babregen ([a-z][a-z-]*)", log, flags=re.MULTILINE)
 usage = subprocess.run([sys.executable, "-m", "babregen", "--help"], capture_output=True, text=True, check=True).stdout
 known = set(re.search(r"\{([a-z,-]+)\}", usage).group(1).split(","))
 assert len(known) > 10
-assert known - called == {"local", "example", "gate", "coding", "ui", "rescore", "report"}, known - called
+assert known - called == {"local", "example", "gate", "coding", "ui", "plan", "rescore", "report"}, known - called
 ```
 
 The section "The idea" of the tutorial runs no command and has no counterpart. The
 section [A study from the freeze to the archive](step-by-step.qmd#sec-study) has none
 either: it is a procedure for a person with a model server, two agent sessions and a
-browser, and the tutorial does not run it. Seven commands are not run: `rescore` and `report`, which belong to that study, `local`, which
+browser, and the tutorial does not run it. Eight commands are not run: `plan`, `rescore` and `report`, which belong to that study, `local`, which
 needs a model server, `gate`, `coding` and `ui`, which need a person in a browser
 ([The two human steps](../review.qmd) and [The browser interface](../ui.qmd) describe
 them), and `example`, which the tutorial does not use ([Commands](../commands.qmd)
@@ -242,7 +242,8 @@ print(body[start : body.index("# The check reads the archive too")].rstrip())
 again = body[start:]
 assert "| tail -n 1\nrun directory: <tmp>/again\n[exit 0]\n$ grep '^accepted =' ../../again/run.toml\naccepted = true\n" in again
 counts = re.findall(r"^\s+(\d+) (bundle_sha256|module_sha256|sha256) = ", again, flags=re.MULTILINE)
-assert sorted(counts) == [("2", "bundle_sha256"), ("2", "module_sha256"), ("2", "sha256")]
+# Three records: the bundle of the archived run of 0.7.0 stands alone, all else agrees.
+assert sorted(counts) == [("1", "bundle_sha256"), ("2", "bundle_sha256"), ("3", "module_sha256"), ("3", "sha256")]
 assert again.count("warning PROV08") == 1 and "regen check: 2 units, 0 errors, 1 warnings" in again
 ```
 

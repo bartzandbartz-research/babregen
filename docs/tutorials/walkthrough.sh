@@ -36,7 +36,7 @@ set -u
 
 examples_url=https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 # The pinned state of the example: the tag names the babregen release it was checked against.
-examples_ref=babregen-v0.10.2
+examples_ref=babregen-v0.11.0
 
 pause=1
 keep=0
@@ -288,7 +288,9 @@ note "" "A candidate written by a model. The model run is not repeated here. It 
     "The active protocol record, which the runs name:"
 run "sed -n '1,22p' regen/decisions/regen-protocol-qwen4.toml"
 note "The archive of the runs, in mathregen/regen/runs of the examples. It holds two sets:" \
-    "the runs of the active record and the runs of the superseded record regen-protocol."
+    "the runs of the active record and the runs of the superseded record regen-protocol." \
+    "The folder 2026-12-10-rescore holds no model run: it keeps the two accepted candidates" \
+    "as babregen 0.11.0 judged them again."
 run "ls '$runs'"
 fib=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4"' "$runs"/*-fibonacci-*/run.toml)")
 pri=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4"' "$runs"/*-primes-*/run.toml)")
@@ -313,8 +315,11 @@ export PYTHONPATH=$PWD/src
 expect 0 "babregen score fibonacci regen/runs/$(basename "$fib")/fibonacci-$final.py --base $base --out ../../again" "tail -n 1"
 run "grep '^accepted =' ../../again/run.toml"
 note "The hashes of the bundle, of the replaced module and of the judged candidate, from" \
-    "the new record and from the archived one. Every line occurs twice: the records agree."
-run "for f in ../../again/run.toml '$fib/run.toml'; do sed -n '/^\[inputs\]/,/^\[final\]/p; /^\[final\]/,/^\$/p' \"\$f\" | grep -E '^(bundle_sha256|module_sha256|sha256) ='; done | sort | uniq -c"
+    "three records: the new one, the archived run, and the record that babregen 0.11.0 wrote" \
+    "when it judged the candidate again. The module and the candidate agree in all three." \
+    "The bundle of the archived run stands alone: babregen 0.11.0 builds the bundle with" \
+    "other lines than the release that made the run."
+run "for f in ../../again/run.toml '$fib/run.toml' '$runs/2026-12-10-rescore/$(basename "$fib")/run.toml'; do sed -n '/^\[inputs\]/,/^\[final\]/p; /^\[final\]/,/^\$/p' \"\$f\" | grep -E '^(bundle_sha256|module_sha256|sha256) ='; done | sort | uniq -c"
 note "The check reads the archive too. One changed word in the reason of an intent item," \
     "and the newest run judged another bundle than the one a generator would receive now:"
 edit regen/units/fibonacci.toml 'hides a mistake' 'conceals a mistake'

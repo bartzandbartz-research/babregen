@@ -107,6 +107,10 @@ commit were run there as well. The times of the runs and of the reproduction in
 41 runs of the protocol were not yet made as a whole, and the last line of `rescore`
 in @sec-fw-rescore is the one that follows from them.
 
+For babregen 0.11.0 the tag of the examples and the version in the listings moved, and
+nothing else on this page. The hidden cells of the page were run with that release,
+against the examples at the tag `babregen-v0.11.0`. No listing was typed with it.
+
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
 :::
@@ -1504,7 +1508,7 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.10.2 | the clone is not at the tag `babregen-v0.10.2` | clone again with `--branch babregen-v0.10.2`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.11.0 | the clone is not at the tag `babregen-v0.11.0` | clone again with `--branch babregen-v0.11.0`, then `uv sync` |
 | `operate_gate.sh`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen local` says `invalid choice: 'qwen4'` | babregen is older than 0.7.0, so the clone is not at the tag | the row above |

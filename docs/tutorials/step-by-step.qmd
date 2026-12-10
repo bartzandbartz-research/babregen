@@ -47,6 +47,9 @@ ARCHIVE_VERSION = "0.7.0"
 # The archive keeps the runs of the superseded record `regen-protocol`, made with another
 # generator. @sec-local compares with them.
 EARLIER = "regen-protocol"
+# The folder of the archive with the candidates as babregen 0.11.0 judged them again. That
+# release builds the bundle with other lines, and no model was run for it (@sec-archive).
+RESCORED = "2026-12-10-rescore"
 
 
 def earlier_dir(unit: str):
@@ -238,8 +241,9 @@ The [exercise sheet](step-by-step-exercises.qmd) skips the skeleton and starts f
 clone of the finished example, with `uv sync` in place of `uv add`.
 :::
 
-The result is this `pyproject.toml`. The marker `regen` at the end is the only line that
-has to do with babregen; @sec-evaluations uses it.
+The result is this `pyproject.toml`. Besides the development dependency, two entries
+have to do with babregen: the marker `regen`, which @sec-evaluations uses, and the line
+that keeps the linter out of the archive of the runs.
 
 ```{python}
 sb.add("pyproject.toml", "Makefile", "README.md", ".gitignore")
@@ -756,8 +760,8 @@ sb.babregen("deletion-test", "fibonacci")
 
 :::
 
-The blast radius lists every file that breaks if the unit breaks: the three declared
-consumers and the unit's own tests. The second table is the knowledge outside the
+The blast radius lists the files that use the unit, as far as the scan sees them: the
+three declared consumers and the unit's own tests. The second table is the knowledge outside the
 implementation. The verdict is the exit code: 0 for regenerable.
 
 This verdict is a precondition for an attempt, not its result. Components 3 and 4 are
@@ -828,7 +832,7 @@ assert 3.5 <= float(rows["total"][-2]) <= 4.5
 ```
 
 `coverage` is the *intent coverage*: the share of the intent items that name an
-evaluation which exists, 3 of 3 for each unit. It is not code coverage. It counts the
+evaluation and whose named evaluations all exist, 3 of 3 for each unit. It is not code coverage. It counts the
 recorded promises that have a judge, not the lines that ran. The columns from `code` on
 are line counts. Unit record, cited decisions and evaluation files add up to the
 *specification size*, and the last column is its ratio to the code: for two functions of
@@ -1154,8 +1158,10 @@ the superseded record `regen-protocol`, with the generator
 `{python} earlier_record("fibonacci")["generator"]["model"]` and babregen
 `{python} earlier_record("fibonacci")["babregen_version"]`. They are never changed. The
 second half of this section reads them, because they show what the new runs do not: a
-repair and a rejected run. The list of files is that of the run of `fibonacci` under
-the active record.
+repair and a rejected run. The folder `{python} RESCORED` holds no model run. It keeps
+the two accepted candidates of the active record as babregen 0.11.0 judged them again
+(@exm-rescore). The folder `mutate` holds reports of the mutation analysis. The list of
+files is that of the run of `fibonacci` under the active record.
 
 ::: {#exm-local-run}
 
@@ -1419,9 +1425,11 @@ name = run_dir("fibonacci").name
 module = f"regen/runs/{name}/fibonacci-{run['final']['attempt']}.py"
 clone.babregen("score", "fibonacci", module, "--base", run["base"]["commit"][:12], "--out", "../again", tail=1)
 again = tomllib.loads((clone.root.parent / "again" / "run.toml").read_text())
+kept = tomllib.loads((RUNS / RESCORED / name / "run.toml").read_text())
 print("accepted =", str(again["accepted"]).lower())
-print("same module:", again["final"]["sha256"] == run["final"]["sha256"])
-print("same bundle:", again["inputs"]["bundle_sha256"] == run["inputs"]["bundle_sha256"])
+print("same candidate:", again["final"]["sha256"] == run["final"]["sha256"])
+print("same bundle as the run, babregen", run["babregen_version"] + ":", again["inputs"]["bundle_sha256"] == run["inputs"]["bundle_sha256"])
+print("same bundle as the kept record, babregen", kept["babregen_version"] + ":", again["inputs"]["bundle_sha256"] == kept["inputs"]["bundle_sha256"])
 ```
 
 :::
@@ -1429,11 +1437,28 @@ print("same bundle:", again["inputs"]["bundle_sha256"] == run["inputs"]["bundle_
 ```{python}
 #| echo: false
 assert clone.last[0] == 0 and again["accepted"] is True
-assert again["final"]["sha256"] == run["final"]["sha256"]
-for key in ("bundle_sha256", "module_sha256"):
-    assert again["inputs"][key] == run["inputs"][key], key
-assert again["base"]["commit"] == run["base"]["commit"]
+assert again["final"]["sha256"] == run["final"]["sha256"] == kept["final"]["sha256"]
+assert again["inputs"]["module_sha256"] == run["inputs"]["module_sha256"] == kept["inputs"]["module_sha256"]
+assert again["base"]["commit"] == run["base"]["commit"] == kept["base"]["commit"]
+# The run was made before 0.11.0, which builds the bundle with other lines. The record that
+# the archive keeps was written by `babregen rescore` with that release or a later one.
+assert run["babregen_version"] == ARCHIVE_VERSION and kept["accepted"] is True
+assert tuple(int(part) for part in kept["babregen_version"].split(".")) >= (0, 11, 0)
+assert again["inputs"]["bundle_sha256"] != run["inputs"]["bundle_sha256"]
+assert again["inputs"]["bundle_sha256"] == kept["inputs"]["bundle_sha256"]
+assert sorted(path.name for path in (RUNS / RESCORED).iterdir()) == [run_dir(unit).name for unit in ("fibonacci", "primes")]
 ```
+
+The verdict and the candidate are those of the run. The bundle is not, although no record
+changed since the run. The run was made with babregen `{python} run["babregen_version"]`,
+and babregen 0.11.0 builds the bundle with other lines: a line that renders a key of a
+record starts with the name of the key ([Schema and check IDs](../schema.qmd)). The
+verdict does not depend on these lines, because the acceptance rule runs the evaluations
+and the dependents and reads no bundle. The hash still says that the run judged another
+input than an author would receive today. The archive therefore keeps the two accepted
+candidates as babregen `{python} kept["babregen_version"]` judged them again with
+`babregen rescore`, in the folder `{python} RESCORED`. The record there names the bundle
+of today.
 
 The accepted candidate of `fibonacci` was not put into `src/`. The protocol says so in clause (4): an
 accepted candidate is a result to review, not a merge.
@@ -1453,7 +1478,11 @@ clone.babregen("check")
 #| echo: false
 assert clone.last[0] == 0 and clone.last[1].count("warning PROV08") == 1
 assert "0 errors, 1 warnings" in clone.last[1]
+assert f"regen/runs/{RESCORED}/{name}/run.toml" in clone.last[1]
 ```
+
+The warning names the newest completed run of the unit, which is the record of
+`{python} RESCORED`. The unit `primes` is not reported: none of its records changed.
 
 The sandbox of this page holds no archive, which is why its checks never showed this
 warning.
@@ -1667,7 +1696,14 @@ stayed as well: the commit of the tag `babregen-v0.10.0` moved the two files and
 folder `templates/study/`, which holds the templates of
 [the full workflow](full-workflow-setup.qmd). For 0.10.1 only the two files moved again,
 with the tag `babregen-v0.10.1`. For 0.10.2 the two files moved, and the plan template of
-the study got twenty seeds in the place of five, with the tag `babregen-v0.10.2`. The runs of the active record are those of 0.7.0, as
+the study got twenty seeds in the place of five, with the tag `babregen-v0.10.2`. For
+0.11.0 the generator stayed too, but the release builds the bundle with other lines. The
+check then reported `PROV08` for every unit, because the newest run of each unit had
+judged the bundle of an earlier release. No model was run again. `babregen rescore`
+judged the final candidates of the runs of the active record once more, and all verdicts
+were reproduced. The commit of the tag `babregen-v0.11.0` holds the new records in the
+folder `2026-12-10-rescore/`, next to the two files that moved. The second example,
+`spanregen`, got such a folder for its four runs. The runs of the active record are those of 0.7.0, as
 their records say. An archived run is never changed and never removed: the runs of
 2026-12-02 stand beside the new ones, under the record that they name, and that record
 is marked as superseded.
