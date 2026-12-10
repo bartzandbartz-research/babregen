@@ -57,7 +57,8 @@ def show_script(name: str) -> None:
 
 The listings of this page are commands to type. A render of the page runs none of them,
 because they need downloads, a model server and commits. Keep one terminal session for
-the page: the listings share the shell variables `MODEL`, `MODEL_FILE`, `SHA` and `A`.
+the page: the listings share the shell variables `MODEL`, `MODEL_FILE`, `SHA` and `A`,
+and in a published study `ARCHIVE`.
 @tbl-fw-variables says how to set them again in a new terminal.
 :::
 
@@ -121,6 +122,16 @@ the page names. A person has not yet typed the listings in this form.
 For babregen 0.11.0 the tag of the examples, the version in the listings and the name
 of the active protocol record of the tag moved, and nothing else on this page. The hidden cells of the page were run with that release,
 against the examples at the tag `babregen-v0.11.0`. No listing was typed with it.
+
+On 2026-12-10 the maintainer typed the listings of the page with babregen 0.11.0 and the
+model of this page, from the clone at the tag `babregen-v0.11.0` to the publication,
+and the outputs were those of the page. The hash of the model file was the value of
+@sec-fw-hash. The listing of the publication named the branch
+`archive/study-v2` and the tag `mathregen-study-v2`, which babregen-examples held
+already for the study of the article. The freeze was therefore published as `archive/study-v3` and
+`mathregen-study-v3`, with the names typed in the listing. The variables `ARCHIVE` and
+`PUBLISHED_TAG` and the check with `git ls-remote` were added after that run and have not
+yet been typed in this form.
 
 On 2026-12-05 the listings from the protocol record to the end of the page
 (@sec-fw-freeze to @sec-fw-next) were run in a scratch clone at the tag
@@ -742,40 +753,54 @@ fixed before the runs, and the gate needs a pushed commit for its seal
 
 The address must be one that you may push to: a repository of your own, or a copy
 (fork) of babregen-examples. Set it once. The line below is an example with a
-placeholder, and it is the only line of this page that needs your value:
+placeholder and needs your value:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 PUBLISH=git@example.org:you/babregen-examples.git
+git ls-remote "$PUBLISH" 'refs/heads/archive/*' 'refs/tags/mathregen-study-*'
+```
+
+`git ls-remote` lists the archives that the repository holds already. babregen-examples
+holds earlier studies under the branches `archive/study-v1`, `archive/study-v2`, … and
+the tags `mathregen-study-v1`, `mathregen-study-v2`, …. A study is published under a
+number that no line of the list has. A push to a name that exists is refused, and a
+forced push would replace the archive of an earlier study. Set the two names with the
+next free number, here `3`:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+ARCHIVE=archive/study-v3
+PUBLISHED_TAG=mathregen-study-v3
 ```
 
 Then add the address as a second remote and push the branch and the tag:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-echo "$PUBLISH"
+echo "$PUBLISH $ARCHIVE $PUBLISHED_TAG"
 git remote add publish "$PUBLISH" 2>/dev/null || git remote set-url publish "$PUBLISH"
 git remote get-url publish
-git push -u publish study:archive/study-v2
-git push publish refs/tags/my-study-v1:refs/tags/mathregen-study-v2
+git push -u publish study:$ARCHIVE
+git push publish refs/tags/my-study-v1:refs/tags/$PUBLISHED_TAG
 git status -sb | head -n 1
 ```
 
-The last line must read `## study...publish/archive/study-v2`. If it reads `## study`
-and the pushes end with "Could not read from remote repository", the address is wrong,
-for example the one of the placeholder. Set `PUBLISH` to your address and type the
-listing again: its third line then replaces the address of the remote. The branch `study` is
-published as `archive/study-v2` and the tag `my-study-v1` as `mathregen-study-v2`. The
-names leave the branch `archive/study-v1` and the tag `mathregen-study-v1` untouched,
-under which babregen-examples holds an earlier study. Inside the clone the names stay
-`study` and `my-study-v1`, so every later listing is typed as it stands.
+The last line must read `## study...publish/archive/study-v3`, with your number. If it
+reads `## study` and the pushes end with "Could not read from remote repository", the
+address is wrong, for example the one of the placeholder. Set `PUBLISH` to your address
+and type the listing again: its third line then replaces the address of the remote. If
+a push ends with "rejected" and "already exists" or "fetch first", the name is taken:
+set `ARCHIVE` and `PUBLISHED_TAG` to a free number and type the listing again. Inside
+the clone the names stay `study` and `my-study-v1`, so every later listing is typed as
+it stands.
 
 After every later commit of the study the branch is pushed again, with one line that
 the page of the study repeats where it is due:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-git push publish study:archive/study-v2
+git push publish study:$ARCHIVE
 ```
 
 A reader who did not publish leaves these lines out. `gate page` then records
@@ -876,7 +901,11 @@ MODEL=qwen4-35b-a3b
 MODEL_FILE=~/.lmstudio/models/lmstudio-community/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K_M.gguf
 SHA=$(shasum -a 256 $MODEL_FILE | cut -d' ' -f1)
 A=regen/runs/study
+ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publish/||')
 ```
+
+The last line gives `ARCHIVE` its value again in a published study, from the upstream
+that the first push set, and leaves it empty otherwise.
 
 | variable | value | set in |
 |:--|:--|:--|
@@ -885,6 +914,7 @@ A=regen/runs/study
 | `SHA` | the hash of the model | @sec-fw-hash |
 | `A` | the archive of the study, `regen/runs/study` | @sec-fw-freeze |
 | `PUBLISH` | the address of a repository that you may push to; only for a published study | @sec-fw-publish |
+| `ARCHIVE`, `PUBLISHED_TAG` | the names of the branch and the tag on the server, with a number that is not taken; only for a published study | @sec-fw-publish |
 
 : The shell variables of the listings. {#tbl-fw-variables}
 
@@ -898,6 +928,7 @@ A=regen/runs/study
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `new-decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
 | a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
+| a push to `publish` is rejected with "already exists" or "fetch first" | `ARCHIVE` or `PUBLISHED_TAG` names an archive that the server holds already, for example an earlier study of babregen-examples | list the taken names with the `git ls-remote` of @sec-fw-publish, set both variables to a free number, and push again; never force the push |
 | `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.11.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.10.0` |
 
 : Common problems. {#tbl-fw-trouble}
@@ -971,7 +1002,7 @@ known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
 for name in ("propose_gate.py", "propose_coding.py"):
     ast.parse((SCRIPTS / name).read_text(encoding="utf-8"))
 # Options of git, lms and uv in the listings.
-other = {"--branch", "--detach", "--force", "--global", "--parallel", "--install", "--short", "--oneline"}
+other = {"--branch", "--detach", "--force", "--global", "--parallel", "--install", "--short", "--oneline", "--abbrev-ref"}
 options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
 assert options - other <= known, options - other - known
 assert subprocess.run(["bash", "-n", str(SCRIPTS / "operate_gate.sh")], check=False).returncode == 0

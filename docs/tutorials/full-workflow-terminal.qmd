@@ -288,7 +288,9 @@ this page both are one model, which runs in LM Studio on this machine.
 
 The listings share shell variables. `MODEL` is the identifier by which the server of
 LM Studio offers the model, `MODEL_FILE` is the file of its weights, `SHA` is the
-SHA-256 of that file, and `A` is the archive of the study. Set them now:
+SHA-256 of that file, and `A` is the archive of the study. In a published study
+`ARCHIVE` is the name of the branch on the server, which the last line reads from the
+upstream of the branch `study`. Set them now:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -297,11 +299,13 @@ MODEL_FILE=~/.lmstudio/models/lmstudio-community/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3
 ls -l $MODEL_FILE
 SHA=$(shasum -a 256 $MODEL_FILE | cut -d' ' -f1)
 A=regen/runs/study
-echo $MODEL $SHA
+ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publish/||')
+echo $MODEL $SHA $ARCHIVE
 ```
 
 `ls` must show the file. `shasum` reads 36 GB and takes about a minute. `echo` must
-print the identifier and the 64 digits of the hash. It is the hash of the setup, which
+print the identifier, the 64 digits of the hash and, in a published study, the name of
+the branch on the server, such as `archive/study-v3`. The hash is that of the setup, which
 the protocol record states. If `lms ls` shows another identifier for the file, set
 `MODEL` to yours. @tbl-fw-variables says how to set the variables again in a new
 terminal.
@@ -735,12 +739,12 @@ otherwise:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-git push publish study:archive/study-v2
+git push publish study:$ARCHIVE
 git status -sb | head -n 1
 ```
 
-The last line must read `## study...publish/archive/study-v2`, without the word
-`ahead`.
+The last line must read `## study...publish/` and the name in `ARCHIVE`, without the
+word `ahead`.
 
 From babregen 0.10.1 on the tool keeps this order as well. `babregen gate start` and
 `babregen coding start` refuse a directory of the study until the runs are reproduced
@@ -937,7 +941,7 @@ otherwise:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-git push publish study:archive/study-v2
+git push publish study:$ARCHIVE
 ```
 
 Now build the first page and open it:
@@ -1484,6 +1488,7 @@ C=$A/coding; [ -d $A/practice/coding ] && C=$A/practice/coding
 GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
      --protocol my-study --template qwen4 --reasoning off
      --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
+ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publish/||')
 ```
 
 | variable | value | set in |
@@ -1496,6 +1501,7 @@ GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
 | `PROPOSER` | the identifier of the proposer, here the same model | @sec-fw-commit |
 | `G` | the directory of the gate | @sec-fw-gate |
 | `C` | the directory of the coding, `$A/practice/coding` after a practice coding | @sec-fw-coding |
+| `ARCHIVE` | the name of the branch on the server, from the upstream of the branch `study`; empty in a study that was not published | [the setup](full-workflow-setup.qmd#sec-fw-publish) |
 
 : The shell variables of the listings. The file `setup/model-sha256.txt` exists from @sec-fw-canary on. Before that, compute `SHA` again as in @sec-fw-start. {#tbl-fw-variables}
 
@@ -1620,7 +1626,7 @@ known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
 for name in ("propose_gate.py", "propose_coding.py"):
     known |= set(re.findall(r'add_argument\("(--[a-z-]+)"', (SCRIPTS / name).read_text(encoding="utf-8")))
 # Options of git and lms in the listings.
-other = {"--parallel", "--short", "--oneline"}
+other = {"--parallel", "--short", "--oneline", "--abbrev-ref"}
 options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
 assert options - other <= known, options - other - known
 # The options of clause (6), as the array `GEN` passes them.
