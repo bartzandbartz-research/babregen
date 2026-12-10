@@ -131,20 +131,26 @@ acceptance rule, and lets a local language model write candidates. A study asks 
 often a model succeeds at this, under a procedure that is fixed before the first run.
 @fig-fw-workflow shows the procedure. This page follows it box by box, from the controls on.
 
-![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The letters name who acts. The figure is from the article on the study on mathregen, whose tag was `mathregen-study-v1`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
+![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The label at a box names who takes the step. Its letter is the role (@tbl-fw-roles). Its number counts the steps of that role from the top. The figure is from the article on the study on mathregen, whose tag is `mathregen-study-v2`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
 
 Five roles appear in the figure. On this page a person takes one of them. No cloud
 service and no hosted assistant takes any (@tbl-fw-roles).
 
 | letter | role | what it does | who it is on this page |
 |:--|:--|:--|:--|
-| M | maintainer | approves the records and the protocol, rates the surviving mutants, codes the rejected runs | you |
-| O | operating agent | starts commands and decides nothing | you at the terminal, and the script `operate_gate.sh` for the steps of the gate that you must not see |
-| P | proposing agents | write proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
+| M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
+| O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the script `operate_gate.sh`, which takes the steps of the gate that you must not see |
+| P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
 | G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen local` |
-| J | judge | applies the acceptance rule, without a model | babregen |
+| J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
 
 : The roles of @fig-fw-workflow. {#tbl-fw-roles}
+
+A label of the figure, such as M3, is the letter of a role and the number of one of its
+steps. You type every command of the machine part. A box still has the letter J where
+the judgement of the tool is the step, as for `check`, `mutate` and `rescore`. Boxes
+with the same label belong to one step: the four boxes M6 are the coding, and the three
+boxes M7 are your part of the gate.
 
 One model takes the roles P and G on this page, so the proposing agent is the model
 that made the runs. A proposal about a rejected run then comes from the model whose
@@ -155,16 +161,16 @@ runs: every proposal is a new request that holds the brief and the files that th
 allows. A reader who wants the separation of the article loads a second model and
 names it as the proposer (@sec-fw-commit).
 
-| # | stage | section | box of the figure | who | time |
+| # | stage | section | box of the figure | label | time |
 |:--|:--|:--|:--|:--|:--|
-| 1 to 3 | tools, model, clone, helper scripts and freeze | the page [The full workflow: setup](full-workflow-setup.qmd) | check; approve the protocol | M, J | see there |
-| 4 | controls | @sec-fw-controls | score, seven controls | O, J | 1 min |
-| 5 | mutation analysis | @sec-fw-mutation | mutate | O, J | 2 min |
-| 6 | setup and canary | @sec-fw-ui-files, @sec-fw-canary | setup; local --canary | O, G | 2 min |
-| 7 | runs | @sec-fw-runs | local; acceptance rule | O, G, J | 40 min |
-| 8 | reproduction | @sec-fw-rescore | score, reproduce verdicts | O, J | 3 min |
-| 9 | gate | @sec-fw-gate | gate start to gate check | O, P, M | 30 min |
-| 10 | coding | @sec-fw-coding | coding start to coding check | O, P, M | 30 min |
+| 1 to 3 | tools, model, clone, helper scripts and freeze | the page [The full workflow: setup](full-workflow-setup.qmd) | check; approve the protocol | J1, M2 | see there |
+| 4 | controls | @sec-fw-controls | score, seven controls | M3 | 1 min |
+| 5 | mutation analysis | @sec-fw-mutation | mutate | J2 | 2 min |
+| 6 | setup and canary | @sec-fw-ui-files, @sec-fw-canary | setup; local --canary | M4, G1 | 2 min |
+| 7 | runs | @sec-fw-runs | local; acceptance rule | M5, G2, J3 | 40 min |
+| 8 | reproduction | @sec-fw-rescore | rescore, reproduce verdicts | J4 | 3 min |
+| 9 | gate | @sec-fw-gate | gate start to gate check | O1, P2, M7 | 30 min |
+| 10 | coding | @sec-fw-coding | coding start to coding check | M6, P1 | 30 min |
 | 11 | results | @sec-fw-results | (after the figure) | M | 5 min |
 
 : The stages of the study. The stages 1 to 3 are the setup, the stages 4 to 8 the machine part, the stages 9 and 10 the steps of the person, and stage 11 the results. The times are those of a machine with Apple silicon and are meant as an order of magnitude. {#tbl-fw-stages}
@@ -745,7 +751,7 @@ records did not tell it) and the record `run.toml`.
 
 ## Reproduction {#sec-fw-rescore}
 
-This is the box "score UNIT FILE, reproduce verdicts". Every final candidate is scored
+This is the box "rescore, reproduce verdicts". Every final candidate is scored
 again at the tag, without a model. The verdict must be the recorded one. A difference
 is a defect of the judge or of the machine and no result about the model.
 
@@ -904,13 +910,13 @@ figure (@tbl-fw-gate-roles).
 
 | box of the figure | how it is taken | who |
 |:--|:--|:--|
-| gate start | `babregen gate start` | `operate_gate.sh` |
-| two agents: a verdict for every survivor | `propose_gate.py first`, `propose_gate.py second` | the proposer, through `operate_gate.sh` |
-| gate assign | `babregen gate assign` | `operate_gate.sh` |
-| gate seal | `babregen gate seal` | `operate_gate.sh` |
-| gate page, gate intake | the buttons "Build the ... page" and "Take the answers in" | you, as operator |
-| rate on the pages | (a review page) | you, as rater |
-| gate check | the link "Run the check" | you, as operator |
+| gate start | `babregen gate start` | `operate_gate.sh` (O1) |
+| two requests: a verdict for every survivor | `propose_gate.py first`, `propose_gate.py second` | the proposer (P2), through `operate_gate.sh` |
+| gate assign | `babregen gate assign` | `operate_gate.sh` (O1) |
+| gate seal | `babregen gate seal` | `operate_gate.sh` (O1) |
+| gate page, gate intake | the buttons "Build the ... page" and "Take the answers in" | you (M7) |
+| rate on the pages | (a review page) | you, as rater (M7) |
+| gate check | the link "Run the check" | you (M7) |
 
 : Who does what in the gate. {#tbl-fw-gate-roles}
 

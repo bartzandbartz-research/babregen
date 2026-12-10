@@ -159,20 +159,26 @@ acceptance rule, and lets a local language model write candidates. A study asks 
 often a model succeeds at this, under a procedure that is fixed before the first run.
 @fig-fw-workflow shows the procedure. This tutorial follows it box by box.
 
-![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The letters name who acts. The figure is from the article on the study on mathregen, whose tag was `mathregen-study-v1`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
+![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The label at a box names who takes the step. Its letter is the role (@tbl-fw-roles). Its number counts the steps of that role from the top. The figure is from the article on the study on mathregen, whose tag is `mathregen-study-v2`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
 
 Five roles appear in the figure. In this tutorial a person takes one of them. No cloud
 service and no hosted assistant takes any (@tbl-fw-roles).
 
 | letter | role | what it does | who it is on this page |
 |:--|:--|:--|:--|
-| M | maintainer | approves the records and the protocol, rates the surviving mutants, codes the rejected runs | you |
-| O | operating agent | starts commands and decides nothing | you at the terminal, and the script `operate_gate.sh` for the steps of the gate that you must not see |
-| P | proposing agents | write proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
+| M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
+| O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the script `operate_gate.sh`, which takes the steps of the gate that you must not see |
+| P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
 | G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen local` |
-| J | judge | applies the acceptance rule, without a model | babregen |
+| J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
 
 : The roles of @fig-fw-workflow. {#tbl-fw-roles}
+
+A label of the figure, such as M3, is the letter of a role and the number of one of its
+steps. You type every command of the machine part. A box still has the letter J where
+the judgement of the tool is the step, as for `check`, `mutate` and `rescore`. Boxes
+with the same label belong to one step: the four boxes M6 are the coding, and the three
+boxes M7 are your part of the gate.
 
 One model takes the roles P and G in this tutorial, so the proposing agent is the model
 that made the runs. A proposal about a rejected run then comes from the model whose
@@ -183,12 +189,12 @@ runs: every proposal is a new request that holds the brief and the files that th
 allows. A reader who wants the separation of the article loads a second model and
 names it as the proposer (@sec-fw-models).
 
-| # | stage | section | box of the figure | who | time |
+| # | stage | section | box of the figure | label | time |
 |:--|:--|:--|:--|:--|:--|
 | 1 | tools, model, clone | @sec-fw-tools to @sec-fw-first-check | (before the figure) | M | 1 h, mostly downloads |
-| 2 | helper scripts and freeze | @sec-fw-scripts, @sec-fw-freeze | check; approve the protocol | M, J | 15 min |
-| 3 | drafts of the records | @sec-fw-drafts | new-unit --dry-run | O | 1 min |
-| 4 to 11 | the study, from the controls to the results | the page [in a terminal](full-workflow-terminal.qmd) or [in the browser](full-workflow-browser.qmd) | score to coding check | O, G, J, P, M | see there |
+| 2 | helper scripts and freeze | @sec-fw-scripts, @sec-fw-freeze | check; approve the protocol | J1, M2 | 15 min |
+| 3 | drafts of the records | @sec-fw-drafts | new-unit --dry-run | M, a box without a label | 1 min |
+| 4 to 11 | the study, from the controls to the results | the page [in a terminal](full-workflow-terminal.qmd) or [in the browser](full-workflow-browser.qmd) | score to coding check | M3 to M7, J2 to J4, G1, G2, O1, P1, P2 | see there |
 
 : The stages of the tutorial. The stages 1 to 3 are this page. The times are those of a machine with Apple silicon and are meant as an order of magnitude. {#tbl-fw-stages}
 
