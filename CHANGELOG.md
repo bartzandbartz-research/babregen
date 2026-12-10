@@ -1,4 +1,15 @@
 
+## [0.11.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.11.0...v0.11.1) (2026-12-10)
+
+
+### Documentation
+
+* **tutorials:** the roles and the figure of the full workflow follow the report ([4530b46](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4530b46f5def79b0891de96a9ae5b51d4e4b73f0))
+* **tutorials:** the full workflow follows the study of 2026-12-10 ([24df1f1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/24df1f1f738fe78bf42c6a2da22883313ea7d5fa))
+* **tutorials:** the tutorial pages clone the examples at the tag `babregen-v0.11.0`, and the step-by-step page records the runs of 0.11.0 (64f5c7b, 5a20477)
+* **tutorials:** the publication of a study takes a free archive number from `ARCHIVE` and `PUBLISHED_TAG` and checks the taken names with `git ls-remote` (19da6b1)
+
+
 ## [0.11.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.10.2...v0.11.0) (2026-12-10)
 
 
