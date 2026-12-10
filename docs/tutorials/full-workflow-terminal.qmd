@@ -107,8 +107,9 @@ commit were run there as well. The times of the runs and of the reproduction in
 41 runs of the protocol were not yet made as a whole, and the last line of `rescore`
 in @sec-fw-rescore is the one that follows from them.
 
-For babregen 0.11.0 the tag of the examples and the version in the listings moved, and
-nothing else on this page. The hidden cells of the page were run with that release,
+For babregen 0.11.0 the tag of the examples and the version in the listings moved. The
+command that adds a missed citation no longer names the other records of the list.
+Nothing else on this page changed. The hidden cells of the page were run with that release,
 against the examples at the tag `babregen-v0.11.0`. No listing was typed with it.
 
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
@@ -766,7 +767,7 @@ is the citation, and it is added now, in a commit of its own that says so:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-sed -i '' 's|^decisions = \["regen-protocol", "regen-protocol-qwen4"\]|decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]|' regen/architecture.toml
+sed -i '' 's|^\(decisions = \[.*\)\]$|\1, "my-study"]|' regen/architecture.toml
 uv run babregen plan --protocol my-study
 grep -n "my-study" regen/architecture.toml regen/ui.toml
 uv run babregen check --strict

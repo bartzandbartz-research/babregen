@@ -800,7 +800,7 @@ is the citation, and it is added now, in a commit of its own that says so:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-sed -i '' 's|^decisions = \["regen-protocol", "regen-protocol-qwen4"\]|decisions = ["regen-protocol", "regen-protocol-qwen4", "my-study"]|' regen/architecture.toml
+sed -i '' 's|^\(decisions = \[.*\)\]$|\1, "my-study"]|' regen/architecture.toml
 uv run babregen plan --protocol my-study
 grep -n "my-study" regen/architecture.toml regen/ui.toml
 uv run babregen check --strict
@@ -1436,8 +1436,9 @@ The texts of the page "Study" that @sec-fw-runs quotes are built from the plan. 
 the forms. The way to type the loop of the runs in a terminal and to go on in the
 browser was not followed either.
 
-For babregen 0.11.0 the tag of the examples and the version in the listings moved, and
-nothing else on this page. The hidden cells of the page were run with that release,
+For babregen 0.11.0 the tag of the examples and the version in the listings moved. The
+command that adds a missed citation no longer names the other records of the list.
+Nothing else on this page changed. The hidden cells of the page were run with that release,
 against the examples at the tag `babregen-v0.11.0`. No listing was typed with it.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the

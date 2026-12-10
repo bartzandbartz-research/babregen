@@ -118,8 +118,8 @@ empty repository on the same machine. The record was written with its thirteen c
 warnings, the status showed the seven lines, and the two pushes set the upstream that
 the page names. A person has not yet typed the listings in this form.
 
-For babregen 0.11.0 the tag of the examples and the version in the listings moved, and
-nothing else on this page. The hidden cells of the page were run with that release,
+For babregen 0.11.0 the tag of the examples, the version in the listings and the name
+of the active protocol record of the tag moved, and nothing else on this page. The hidden cells of the page were run with that release,
 against the examples at the tag `babregen-v0.11.0`. No listing was typed with it.
 
 On 2026-12-05 the listings from the protocol record to the end of the page
@@ -546,7 +546,7 @@ base.
 
 This is the box "approve the protocol" of the figure. `babregen local` refuses to start
 without an active decision record. The active record of the tag,
-`regen-protocol-qwen4`, describes one run for each unit. The study gets a record of its
+`regen-protocol-qwen4-0-11`, describes one run for each unit. The study gets a record of its
 own, `my-study`. The command writes it. The approver is the name that git has for you
 (@sec-fw-tools), so no part of the listing is replaced by hand. The variable `$SHA` is
 the hash of @sec-fw-hash, and `$MODEL` is the identifier of @sec-fw-models. All three
@@ -601,7 +601,7 @@ published, the branch of the study and the tag are pushed after the freeze, and 
 branch again after every later commit." \
     --approved-by "$(git config user.name)" \
     --assumes "model SHA-256 $SHA" \
-    --evidence file:regen/decisions/regen-protocol-qwen4.toml \
+    --evidence file:regen/decisions/regen-protocol-qwen4-0-11.toml \
     --cite
 ```
 

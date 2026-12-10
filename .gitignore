@@ -44,3 +44,8 @@ CLAUDE.local.md
 
 # The clone of babregen-examples that docs/tutorials/_mathregen_demo.py makes on demand
 /.examples/
+
+# Local values for Quarto (for example BABREGEN_EXAMPLES), never tracked.
+/_environment.local
+
+/_*.local

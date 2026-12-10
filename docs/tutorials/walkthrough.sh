@@ -189,7 +189,7 @@ expect 0 "pytest -q"
 section "The architecture"
 add regen/architecture.toml
 note "The decision records that the file names are written in section 'Decisions'."
-edit regen/architecture.toml 'decisions = ["regen-protocol", "regen-protocol-qwen4"]' 'decisions = []'
+edit regen/architecture.toml 'decisions = ["regen-protocol", "regen-protocol-qwen4", "regen-protocol-qwen4-0-11"]' 'decisions = []'
 run "cat regen/architecture.toml"
 expect 0 "babregen check"
 
@@ -286,14 +286,13 @@ note "" "A candidate written by a model. The model run is not repeated here. It 
     "with commands of the form" \
     "    babregen local UNIT --model M --model-sha256 H --context-length N --protocol ID ..." \
     "The active protocol record, which the runs name:"
-run "sed -n '1,22p' regen/decisions/regen-protocol-qwen4.toml"
-note "The archive of the runs, in mathregen/regen/runs of the examples. It holds two sets:" \
-    "the runs of the active record and the runs of the superseded record regen-protocol." \
-    "The folder 2026-12-10-rescore holds no model run: it keeps the two accepted candidates" \
-    "as babregen 0.11.0 judged them again."
+run "sed -n '1,25p' regen/decisions/regen-protocol-qwen4-0-11.toml"
+note "The archive of the runs, in mathregen/regen/runs of the examples. It holds three sets:" \
+    "the runs of the active record and the runs of the two superseded records," \
+    "regen-protocol-qwen4 and regen-protocol."
 run "ls '$runs'"
-fib=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4"' "$runs"/*-fibonacci-*/run.toml)")
-pri=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4"' "$runs"/*-primes-*/run.toml)")
+fib=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4-0-11"' "$runs"/*-fibonacci-*/run.toml)")
+pri=$(dirname "$(grep -l '^protocol_record = "regen-protocol-qwen4-0-11"' "$runs"/*-primes-*/run.toml)")
 old=$(dirname "$(grep -l '^protocol_record = "regen-protocol"' "$runs"/*-primes-*/run.toml)")
 note "What produced the run of fibonacci, and its verdict:"
 run "sed -n '/^\[generator\]/,/^\$/p' '$fib/run.toml'"
@@ -303,7 +302,7 @@ run "tail -n 2 '$fib/evaluations-1.txt'"
 note "The run of primes went the same way:"
 run "grep -E '^(accepted|unit_tests_errors) =' '$pri/run.toml'"
 note "The gap report of the model, its first item:"
-run "sed -n '1,6p' '$pri/report.md'"
+run "sed -n '1,8p' '$pri/report.md'"
 note "The run of primes under the superseded record, with another generator, was rejected:"
 run "grep -E '^(accepted|babregen_version) =' '$old/run.toml' && grep '^model =' '$old/run.toml'"
 note "The commit in [base] of run.toml is a commit of babregen-examples, so an archived" \
@@ -315,11 +314,8 @@ export PYTHONPATH=$PWD/src
 expect 0 "babregen score fibonacci regen/runs/$(basename "$fib")/fibonacci-$final.py --base $base --out ../../again" "tail -n 1"
 run "grep '^accepted =' ../../again/run.toml"
 note "The hashes of the bundle, of the replaced module and of the judged candidate, from" \
-    "three records: the new one, the archived run, and the record that babregen 0.11.0 wrote" \
-    "when it judged the candidate again. The module and the candidate agree in all three." \
-    "The bundle of the archived run stands alone: babregen 0.11.0 builds the bundle with" \
-    "other lines than the release that made the run."
-run "for f in ../../again/run.toml '$fib/run.toml' '$runs/2026-12-10-rescore/$(basename "$fib")/run.toml'; do sed -n '/^\[inputs\]/,/^\[final\]/p; /^\[final\]/,/^\$/p' \"\$f\" | grep -E '^(bundle_sha256|module_sha256|sha256) ='; done | sort | uniq -c"
+    "the new record and from the archived one. Every line occurs twice: the records agree."
+run "for f in ../../again/run.toml '$fib/run.toml'; do sed -n '/^\[inputs\]/,/^\[final\]/p; /^\[final\]/,/^\$/p' \"\$f\" | grep -E '^(bundle_sha256|module_sha256|sha256) ='; done | sort | uniq -c"
 note "The check reads the archive too. One changed word in the reason of an intent item," \
     "and the newest run judged another bundle than the one a generator would receive now:"
 edit regen/units/fibonacci.toml 'hides a mistake' 'conceals a mistake'

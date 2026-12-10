@@ -242,8 +242,7 @@ print(body[start : body.index("# The check reads the archive too")].rstrip())
 again = body[start:]
 assert "| tail -n 1\nrun directory: <tmp>/again\n[exit 0]\n$ grep '^accepted =' ../../again/run.toml\naccepted = true\n" in again
 counts = re.findall(r"^\s+(\d+) (bundle_sha256|module_sha256|sha256) = ", again, flags=re.MULTILINE)
-# Three records: the bundle of the archived run of 0.7.0 stands alone, all else agrees.
-assert sorted(counts) == [("1", "bundle_sha256"), ("2", "bundle_sha256"), ("3", "module_sha256"), ("3", "sha256")]
+assert sorted(counts) == [("2", "bundle_sha256"), ("2", "module_sha256"), ("2", "sha256")]
 assert again.count("warning PROV08") == 1 and "regen check: 2 units, 0 errors, 1 warnings" in again
 ```
 

@@ -73,7 +73,14 @@ def examples() -> Path:
         )
     except RuntimeError:
         _git_out(root, "fetch", "--quiet", "--tags", "origin")
-        pinned = _git_out(root, "rev-parse", "--verify", EXAMPLES_REF + "^{commit}")
+        try:
+            pinned = _git_out(root, "rev-parse", "--verify", EXAMPLES_REF + "^{commit}")
+        except RuntimeError as error:
+            raise RuntimeError(
+                f"the tag {EXAMPLES_REF} does not exist in {EXAMPLES_URL}. Until it is "
+                f"pushed, set {EXAMPLES_ENV} to a checkout of babregen-examples that holds "
+                "the commit of the tag."
+            ) from error
     if _git_out(root, "rev-parse", "HEAD") != pinned:
         _git_out(root, "checkout", "--quiet", "--detach", pinned)
     return root
