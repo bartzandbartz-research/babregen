@@ -2,7 +2,7 @@
 title: "The full workflow: in the browser"
 subtitle: "A complete study on mathregen with one local model, in the browser interface after the setup"
 author: "Thomas Bartz-Beielstein"
-date: 2026-12-05
+date: 2026-12-10
 # The page refers to its sections by number, so the headings carry them.
 number-sections: true
 ---
@@ -69,32 +69,17 @@ to set them again in a new terminal. The interface runs in a second terminal
 ::: {.callout-note}
 ## What was tested for this page
 
-The page was written for babregen `{python} babregen.__version__` and the tag
-`{python} EXAMPLES_REF` of the examples. The tested setup is macOS with Apple silicon,
-LM Studio, and the GGUF build of the model on the llama.cpp engine of LM Studio. Two
-tests of the interface and one walk stand behind the page (@sec-fw-tested gives the
-results). The walk followed the page from its start to the report, without a coding.
+The page belongs to the documentation of babregen `{python} babregen.__version__`. Its
+listings clone the examples at the tag `{python} EXAMPLES_REF`, which installs babregen
+`{python} PINNED`. The tested setup is macOS with Apple silicon, LM Studio, and the GGUF
+build of the model on the llama.cpp engine of LM Studio.
 
-The machine part in the browser (@sec-fw-ui-files to @sec-fw-commit) was tested on
-2026-12-05 in a scratch clone, with the development version that became babregen 0.8.0,
-the model of this page and three runs in the place of eleven. The gate and the coding
-were not continued from there. With the release 0.8.0 and the tag `babregen-v0.8.0`,
-only the clone, the first check and the start of the interface with a study directory
-were repeated.
-
-The gate and the coding in the browser (@sec-fw-gate, @sec-fw-coding) were tested on
-2026-12-04 in a scratch clone with babregen 0.7.0, up to the first review page of the
-gate and of the coding. No rating was given in that test. The file chooser, the commits
-of the ratings and the agent buttons were therefore not pressed. They are described
-after the source of babregen 0.7.0 and the page [The browser interface](../ui.qmd).
-
-Of the commands that are typed, `coding start` was run in a scratch clone with babregen
-0.5.0, and `babregen report` on a copy of a finished study. With the model of this
-page, the three helper scripts were run on 2026-12-04.
-
-The check and the variables of @sec-fw-start were run on 2026-12-05 in a scratch clone
-at the tag `babregen-v0.8.0`, after the listings of the setup from the protocol record
-on. The lines that load the model were not run.
+The study of 2026-12-10 with babregen 0.11.0 was made along
+[the page in a terminal](full-workflow-terminal.qmd), not along this page. The commands
+that the two pages share were typed there, and the hidden cells of this page were run
+with this release. The interface itself, its forms and its buttons, was not used in
+that study. It was last followed in a browser window, from the start to the report and
+without a coding, with an earlier release and eleven runs (@sec-fw-tested).
 
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
@@ -131,7 +116,7 @@ acceptance rule, and lets a local language model write candidates. A study asks 
 often a model succeeds at this, under a procedure that is fixed before the first run.
 @fig-fw-workflow shows the procedure. This page follows it box by box, from the controls on.
 
-![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The label at a box names who takes the step. Its letter is the role (@tbl-fw-roles). Its number counts the steps of that role from the top. The figure is from the article on the study on mathregen, whose tag is `mathregen-study-v2`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
+![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The label at a box names who takes the step. Its letter is the role (@tbl-fw-roles). Its number counts the steps of that role from the top. The figure is from the article on the study on mathregen, whose tag is `mathregen-study-v3`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
 
 Five roles appear in the figure. On this page a person takes one of them. No cloud
 service and no hosted assistant takes any (@tbl-fw-roles).
@@ -896,8 +881,8 @@ are results, and the page goes on in both.
 
 : The two cases of the coding. {#tbl-fw-coding-cases}
 
-With the generator of this page the second case is the likely one: in the test of
-2026-12-04 no run was rejected (@sec-fw-tested). The step is then practised on the
+With the generator of this page the second case is the likely one: in the study of
+2026-12-10 no run of 41 was rejected (@sec-fw-tested). The step is then practised on the
 control `fibonacci_binet`, a candidate that is wrong by construction. The practice gets
 a directory of its own, because `babregen report` reads the coding of a study from the
 folder `coding/` and from nowhere else. A control in that folder would stand among the
@@ -1233,19 +1218,18 @@ Every recommendation has the same parts: a number and a priority, the finding wi
 counts, the evidence, what to do, how to check, and the files. The table at the top of
 the section lists them by priority. Read the entries of the priority high first.
 
-The study that followed the earlier version of this tutorial, with the generator
-`qwen/qwen3-coder-30b` and babregen 0.6.0, had twelve runs and gave eight entries. Three
-of them show how the results are used (@tbl-fw-recommendations). A study with the
-generator of this page can give fewer entries: where no run is rejected and every first
-candidate passes, the rules about the attempts find nothing.
+The study of 2026-12-10, with babregen 0.11.0, had 41 runs and gave four entries. Three
+of them show how the results are used (@tbl-fw-recommendations). In that study no run
+was rejected and every first candidate passed, so the rules about the attempts and the
+coding found nothing. A study with rejected runs gives more entries.
 
 | entry of the report | what it showed | what the maintainer can do |
 |:--|:--|:--|
-| an evaluation fails in the first scored candidate of 6 of 6 runs of a unit | `test_a_bool_index_raises_type_error`; the repair that passes turns `if not isinstance(n, int):` into `if not isinstance(n, int) or isinstance(n, bool):` | The records state the case (the coding says generator error), so nothing is wrong. Plan one repair for every run, or add a sentence to the docstring that `True` and `False` are refused although Python counts them as integers, and count again in a new study |
-| 7 of 29 attempts gave no candidate | five replies open the fence with four backticks and close it with three; two repairs returned the module unchanged | Nothing in the package. From babregen 0.7.0 on the driver reads a reply that ends with a fence of another length and records `fence_lengths` for the attempt, so a new study does not lose these five attempts. For the unchanged repairs, give the next protocol more attempts, or try another generator |
-| three survivors have the verdict `equivalent` | lines 9 and 13 of `src/mathregen/primes.py`, with your reasons | Nothing is required. A line that no public call reaches can be removed; `babregen mutate primes` then shows fewer survivors |
+| R4, medium: the files show 1 deviation | `fibonacci` with seed 1 has two completed runs | Clause (8) plans the second run, so the protocol allows it. Name it where the results are written up, with its reason. Do not delete a run and do not move the tag |
+| R1, low: the gap reports of the 21 runs of `fibonacci` name FIB-3 (21 reports), FIB-2 (17) and FIB-1 (15) | what the generator wrote about its bundle after each run: the statement of a model, no finding of the judge | Read what the reports say about FIB-3 and decide for each entry whether the bundle is silent, ambiguous or clear. Change the record only where your own reading agrees, and test the change in a new study |
+| R3, low: three survivors have the verdict `equivalent` | lines 9 and 13 of `src/mathregen/primes.py`, with your reasons | Nothing is required. A line that no public call reaches can be removed; `babregen mutate primes` then shows fewer survivors |
 
-: Three recommendations of the study of `mathregen` with the generator `qwen/qwen3-coder-30b` and babregen 0.6.0, and their use. The counts are those of that study and differ in yours. {#tbl-fw-recommendations}
+: Three recommendations of the study of 2026-12-10 (`archive/study-v3` of babregen-examples), and their use. The counts are those of that study and differ in yours. {#tbl-fw-recommendations}
 
 Three rules keep a change honest. A change of a record or of the generator is a
 hypothesis, and only new runs test it. New runs belong to a new protocol record with a
@@ -1321,8 +1305,8 @@ C=$A/coding; [ -d $A/practice/coding ] && C=$A/practice/coding
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
-| the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/`, and `regen/ui.toml` names no study directory or babregen is older than 0.8.0 | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
-| `babregen ui` refuses `regen/ui.toml` and names the key `study` | babregen is older than 0.8.0, so the clone is not at the tag | the row for a version below 0.8.0 |
+| the overview of the interface proposes `mutate` for a unit, or the coding of a rejected control | the rows of the units read all of `regen/runs/`, and `regen/ui.toml` names no study directory | nothing; use the table "Review directories" of the overview (@sec-fw-ui) |
+| `babregen ui` refuses `regen/ui.toml` and names the key `study` | babregen is older than the release of the tag, so the clone is not at the tag | the row for a version below 0.11.0 |
 | the overview has no section "Study", and the line `study` is missing in `regen/ui.toml` after the freeze | the listing with `babregen plan` of the freeze was skipped | before the first control: run that listing of [the setup](full-workflow-setup.qmd#sec-fw-freeze), then `git add regen/ui.toml`, `git commit -m "study: the plan of the study"`, `git tag -d my-study-v1` and `git tag my-study-v1` |
 | the form of the step `local` says that it cannot start yet | a value of the page "Settings" or the protocol record is missing | follow the link of the message (@sec-fw-ui-settings) |
 | the form of `local` refuses a run because a completed run of this unit and seed exists | a completed run is not repeated | follow the page "Study": it names the next run, and it opens the form with the tick only for the repetition of clause (8) |
@@ -1341,105 +1325,35 @@ for example `COMPACT06`.
 
 ## What was tested with the model, the helper scripts and the interface {#sec-fw-tested}
 
-The tests with the model of this page were made on 2026-12-04, with the file and the
-options of this page: LM Studio with its llama.cpp engine 2.86.0, a context length of
-32768 and one prediction at a time. The numbers are small. They are counts of one
-machine on one day and no rates.
+The study of 2026-12-10 was made with babregen 0.11.0, the examples at the tag
+`babregen-v0.11.0`, and the file and the options of this page, along the page in a
+terminal. Its archive is the branch `archive/study-v3` of babregen-examples. The
+numbers are counts of one machine on one day and no rates.
 
-As generator the model made a canary and ten runs in a scratch clone: the units
-`fibonacci` and `primes` with the seeds 1 to 5, under the options of clause (6). Ten of
-ten runs were accepted, each at its first attempt, and the median of the model time of
-a run was 27 s. These runs were made with babregen 0.6.0 and a launcher that rendered
-the prompt of the template `qwen4`. The template of babregen 0.7.0 was then compared
-with the chat template in the model file, byte for byte, and one run of `fibonacci`
-with `--template qwen4` sent the same prompt and was accepted.
+As generator the model made the canary and the 41 runs of clause (8). All 41 runs were
+accepted, each at its first attempt. A run took 25 s from its start to its record (the
+median), and the 41 runs took 18 minutes. `rescore` reproduced all 41 verdicts.
 
-As proposer the model ran the scripts on a copy of the study that followed the earlier
-version of this tutorial (@tbl-fw-tested). That study has three survivors of `primes` and
-two rejected runs. The table says that the scripts work with this model on this
+As proposer the model ran the three helper scripts on the material of that study
+(@tbl-fw-tested). The table says that the scripts work with this model on this
 material. It says nothing about the quality of the proposals.
 
-| step | material | result | time |
-|:--|:--|:--|:--|
-| `propose_gate.py first` | the 3 survivors of `primes` | 3 proposals, first request | 53 s |
-| `propose_gate.py second` | the same survivors with their assigned verdicts | 3 proposals, first request | 16 s |
-| `propose_coding.py`, proposals | the 2 rejected runs | 2 of 2 pass `coding check`, one in round 1 and one in round 2 | 54 s |
-| `propose_coding.py`, checks | the same two runs | 2 of 2 written and accepted, round 1 | 45 s |
-| `babregen report --summary-model` | the report of that study | a summary of which every number stands in the report | 38 s |
+| step | material | result |
+|:--|:--|:--|
+| `operate_gate.sh` with `propose_gate.py first` and `second` | the 3 survivors of `primes` | the two proposals were accepted by `gate assign` and `gate seal`; one survivor was drawn |
+| the three review pages of the gate, opened as files | the same survivors | 3 ratings on each page and in the third 1; the verdict *equivalent* for all three |
+| `propose_coding.py` | the control `fibonacci_binet`, as a practice coding | a proposal and a check that passed `coding check`, and the two pages of the coding |
+| `babregen report --summary-model` | the report of that study | a summary of which every number stands in the report |
 
-: The tests of the helper scripts and of the summary with the model of this page. {#tbl-fw-tested}
+: The steps of the person and of the proposer in the study of 2026-12-10. {#tbl-fw-tested}
 
-`operate_gate.sh` as a whole and the control `fibonacci_binet` as material of
-`propose_coding.py` were tested on 2026-12-02 with babregen 0.5.0 and the proposer
-`qwen3.8-27b` of the earlier version of this tutorial: both proposals were accepted by
-`gate assign` and `gate seal`, and the proposal and the check for the control passed
-`coding check` in the first round.
-
-The gate and the coding in the interface were tested on 2026-12-04 with babregen 0.7.0,
-in a scratch clone at the tag `babregen-v0.7.0` with a protocol record of its own, the
-seven controls and the mutation analysis below `regen/runs/study/`. No canary and no run
-were made there. `operate_gate.sh` ran as a whole with the proposer `qwen3.8-27b`: both
-proposals were accepted at the first request. The gate was sealed with three survivors,
-one of them drawn. The interface listed this gate among its review directories with the
-stage `sealed`, committed the five files of the seal with the message `gate(primes):
-seal`, built the blind page and offered the file chooser. Its check of the gate reported
-0 problems. A practice coding of the control `fibonacci_binet` was started in the
-terminal. The interface listed it with the stage `started` and built the own page. The
-buttons were pressed by the requests of a script and not in a browser window. No rating
-and no answer was given, so the test ends there: the intake through the file chooser,
-the commits of the ratings, the two agent buttons and the final page of the coding were
-not run. The row of @tbl-fw-trouble on an overview that proposes `mutate` is from this
-test.
-
-The machine part in the browser (@sec-fw-ui-files to @sec-fw-commit) was tested on
-2026-12-05 with the development version that became babregen 0.8.0, in a scratch clone
-at the tag `babregen-v0.7.0`, with the model and the settings of this page. The pages
-were requested by a script and not in a browser window. The form of the start page wrote
-the protocol and the study directory before the freeze. The seven controls gave the
-verdicts of @tbl-fw-ui-controls. The mutation analysis killed 11 of 11 mutants of
-`fibonacci` and 28 of 31 of `primes`. The canary recorded what @tbl-fw-ui-canary shows.
-Three runs were made and not the eleven of the protocol: seed 1 of each unit and the
-repetition of seed 1 of `fibonacci`. All three were accepted. The form refused a run
-without a seed and a second run of a completed seed without the tick. `rescore`
-reproduced the three runs. One commit took the 95 files of the machine part. `babregen
-report` then listed one base commit with the tag `my-study-v1`, three reproduced runs
-and one deviation, the repetition that clause (8) names. @fig-fw-ui-local is from this test. The gate and the coding were not continued from
-there.
-
-After the release, on 2026-12-05, a clone at the tag `babregen-v0.8.0` was checked:
-`uv sync` installed babregen 0.8.0, the first check of the setup printed the
-expected output, and `babregen ui --check` accepted a file `regen/ui.toml` with the
-line `study = "study"`. No control and no run was made with the release.
-
-On 2026-12-06 the page was followed in a browser window from its start to the report,
-with the development version that became babregen 0.9.0 and the model of this page: the
-controls, the mutation analysis, the canary, the runs, the reproduction, the commit of
-the machine part, the gate with its three ratings and the report. Every run was
-accepted, so no coding was made. Three states of the page "Study" were added after the
-walk had passed their place: the files of the setup, the button that makes the
-candidates of the controls, and the line that sets `PROPOSER`. The first two were
-followed in a headless browser with a scripted model and a sample project, the third
-only by the tests of babregen. After the release, a clone at the tag `babregen-v0.9.0`
-was checked: `uv sync` installed babregen 0.9.0, and the page "Study" of the released
-interface asked for the two files of the setup.
-
-With babregen 0.10.0 the plan names the repetition of clause (8), so the page counts
-eleven runs and leads to the repetition as the last of them. This state was followed
-only by the tests of babregen. After the release, in a fresh clone at the tag
-`babregen-v0.10.0` and after the setup in its new form, the page "Study" of the released
-interface showed "none of 11" for the runs and asked for the two files of the setup. No
-control and no run was made with this release.
-
-For babregen 0.10.2 the plan has twenty seeds for each unit, so the page counts 41 runs.
-The texts of the page "Study" that @sec-fw-runs quotes are built from the plan. With
-41 runs they were not read in a browser window, and the 41 runs were not made through
-the forms. The way to type the loop of the runs in a terminal and to go on in the
-browser was not followed either.
-
-For babregen 0.11.0 the tag of the examples and the version in the listings moved. The
-command that adds a missed citation no longer names the other records of the list.
-Nothing else on this page changed. The hidden cells of the page were run with that release,
-against the examples at the tag `babregen-v0.11.0`. No listing was typed with it.
+The interface was last followed in a browser window with an earlier release: from the
+start of the page to the report, with the controls, the mutation analysis, the canary,
+eleven runs, the reproduction, the commit of the machine part and the gate with its
+three ratings. Every run was accepted, so no coding was made. The screenshots and the
+tables of this page that show the interface are from that walk and from a scripted test
+before it. Not followed in a browser window are the forms with 41 runs, the file chooser
+and the commits of the coding, and the two agent buttons of the coding.
 
 One property of reasoning models shaped the scripts. If a request fixes the form of the
 reply by a JSON schema, LM Studio returned the answer of `qwen3.8-27b` in the field for

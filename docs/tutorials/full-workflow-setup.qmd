@@ -2,7 +2,7 @@
 title: "The full workflow: setup"
 subtitle: "The tools, the model and the frozen protocol of a study on mathregen"
 author: "Thomas Bartz-Beielstein"
-date: 2026-12-05
+date: 2026-12-10
 # The page refers to its sections by number, so the headings carry them.
 number-sections: true
 ---
@@ -65,79 +65,27 @@ and in a published study `ARCHIVE`.
 ::: {.callout-note}
 ## What was tested for this page
 
-The page was written for babregen `{python} babregen.__version__` and the tag
-`{python} EXAMPLES_REF` of the examples. The tested setup is macOS with Apple silicon,
+The page belongs to the documentation of babregen `{python} babregen.__version__`. Its
+listings clone the examples at the tag `{python} EXAMPLES_REF`, which installs babregen
+`{python} PINNED`. The tested setup is macOS with Apple silicon,
 LM Studio, and the GGUF build of the model on the llama.cpp engine of LM Studio.
 
-The freeze was run in a scratch clone at the tag `babregen-v0.5.0`, with babregen 0.5.0.
-For the tests of 2026-12-04 the model was loaded with the file and the options of this
-page: LM Studio with its llama.cpp engine 2.86.0, a context length of 32768 and one
-prediction at a time.
+On 2026-12-10 the maintainer typed the listings of this page with babregen 0.11.0, the
+examples at the tag `babregen-v0.11.0` and the model of this page, loaded with LM Studio
+and its llama.cpp engine, a context length of 32768 and one prediction at a time. The
+listings ran from the tools to the publication, and the study went on in
+[the terminal](full-workflow-terminal.qmd). The hash of the model file was the value of
+@sec-fw-hash, and the outputs were those of the page.
 
-On 2026-12-05 the form of the start page of the interface wrote the protocol and the
-study directory before the freeze, with the development version that became babregen
-0.8.0. After the release, a clone at the tag `babregen-v0.8.0` was checked: `uv sync`
-installed babregen 0.8.0, the listing of @sec-fw-first-check printed the expected
-output, and `babregen ui --check` accepted a file `regen/ui.toml` with the line
-`study = "study"`. The commands of the page in a terminal were not run with this line
-in the file.
-
-On 2026-12-06 the page was followed from the clone to the freeze, with the development
-version that became babregen 0.9.0 and the model of this page. After the release, a
-clone at the tag `babregen-v0.9.0` was checked: `uv sync` installed babregen 0.9.0, the
-listing of @sec-fw-first-check printed the expected output, and `babregen ui --check`
-accepted a file `regen/ui.toml` with the table `[plan]` of this page.
-
-From babregen 0.10.0 on, no listing of this page opens an editor: the templates of the
-examples are copied, `new-decision --cite` cites the protocol record, and
-`babregen plan` writes `regen/ui.toml`. On 2026-12-06, after the release, the listings
-from the clone to the freeze were run in a fresh clone at the tag `babregen-v0.10.0`,
-without a model: `MODEL` was the identifier of this page and `SHA` a placeholder of 64
-zeros. `uv sync` installed babregen 0.10.0, the listing of @sec-fw-first-check printed
-the expected output, the check after `babregen plan` reported 0 errors and 0 warnings,
-and the status showed the seven lines. The page "Study" of the released interface then
-counted eleven runs and asked for the two files of the setup. The line with `perl` was
-tried on a copy of `regen/agents.toml`.
-
-On the same day the maintainer followed the page in this form, from the clone to the
-freeze, and went on to the study in a terminal. The approver of the protocol record
-stayed the text `<your name>` of the listing, which the report of the study lists as a
-deviation. The listing takes the approver from git since then. The changed line was run
-in the fresh clone and wrote the name into the record. A person has not yet typed it.
-After the release of babregen 0.10.1 the listings from the clone to the freeze were run
-once more, in a fresh clone at the tag `babregen-v0.10.1`: `uv sync` installed babregen
-0.10.1, and the outputs were those of this page.
-
-For babregen 0.10.2 the protocol record got twenty seeds for each unit in the place of
-five, a clause on the deviations and the archive, and a second limit in clause (11),
-and the page got the section on the publication (@sec-fw-publish). On 2026-12-08 the
-listings from the helper scripts to the end of the page were run in a scratch clone of
-the examples with the plan template of twenty seeds, with babregen 0.10.1 and without a
-model: `SHA` was a placeholder of 64 zeros, and the address of the publication was an
-empty repository on the same machine. The record was written with its thirteen clauses,
-`babregen plan` printed 40 runs and 1 repetition, the check reported 0 errors and 0
-warnings, the status showed the seven lines, and the two pushes set the upstream that
-the page names. A person has not yet typed the listings in this form.
-
-For babregen 0.11.0 the tag of the examples, the version in the listings and the name
-of the active protocol record of the tag moved, and nothing else on this page. The hidden cells of the page were run with that release,
-against the examples at the tag `babregen-v0.11.0`. No listing was typed with it.
-
-On 2026-12-10 the maintainer typed the listings of the page with babregen 0.11.0 and the
-model of this page, from the clone at the tag `babregen-v0.11.0` to the publication,
-and the outputs were those of the page. The hash of the model file was the value of
-@sec-fw-hash. The listing of the publication named the branch
-`archive/study-v2` and the tag `mathregen-study-v2`, which babregen-examples held
-already for the study of the article. The freeze was therefore published as `archive/study-v3` and
-`mathregen-study-v3`, with the names typed in the listing. The variables `ARCHIVE` and
-`PUBLISHED_TAG` and the check with `git ls-remote` were added after that run and have not
-yet been typed in this form.
-
-On 2026-12-05 the listings from the protocol record to the end of the page
-(@sec-fw-freeze to @sec-fw-next) were run in a scratch clone at the tag
-`babregen-v0.8.0`, with the helper scripts as files of this repository and without a
-model. The status showed the seven lines, and the listing of @sec-fw-next printed what
-the page says.
+Two listings of that run had defects, which are repaired since then. The listing of the
+publication named the branch `archive/study-v2` and the tag `mathregen-study-v2`, which
+babregen-examples held already for an earlier study, so the freeze was published as
+`archive/study-v3` and `mathregen-study-v3` with the names typed by hand. The listing of
+the freeze wrote the protocol record although `MODEL` and `SHA` were empty, so the
+record names neither the identifier of the model nor its hash, and the archive of the
+study states this as a deviation. The variables `ARCHIVE` and `PUBLISHED_TAG`, the
+check with `git ls-remote`, and the check that refuses the freeze with an empty variable
+were added after that run and have not yet been typed by a person.
 
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
@@ -174,7 +122,7 @@ acceptance rule, and lets a local language model write candidates. A study asks 
 often a model succeeds at this, under a procedure that is fixed before the first run.
 @fig-fw-workflow shows the procedure. This tutorial follows it box by box.
 
-![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The label at a box names who takes the step. Its letter is the role (@tbl-fw-roles). Its number counts the steps of that role from the top. The figure is from the article on the study on mathregen, whose tag is `mathregen-study-v2`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
+![The workflow of a study. The columns are the maintainer, the deterministic commands of babregen and the language models. The label at a box names who takes the step. Its letter is the role (@tbl-fw-roles). Its number counts the steps of that role from the top. The figure is from the article on the study on mathregen, whose tag is `mathregen-study-v3`. On this page the tag is `my-study-v1`.](../img/full-workflow.svg){#fig-fw-workflow}
 
 Five roles appear in the figure. In this tutorial a person takes one of them. No cloud
 service and no hosted assistant takes any (@tbl-fw-roles).
@@ -303,11 +251,10 @@ The machine of the tests has 128 GB.
 
 Another generator works too, if every place of this tutorial that names the model, its
 template, its context length or its hash gets the values of that model.
-`uv run babregen local --help` says which `--template` and `--reasoning` exist. The
-template `qwen4` needs babregen 0.7.0 or later. A machine with less memory can take the
-models of the earlier version of this tutorial: `qwen/qwen3-coder-30b` (17 GB, an MLX build)
-as generator with `--template chatml --reasoning none`, and `qwen3.8-27b` (16 GB) as
-proposer. Another proposer needs no change of the page: the scripts take its identifier
+`uv run babregen local --help` says which `--template` and `--reasoning` exist. A
+machine with less memory can take smaller models, for example `qwen/qwen3-coder-30b`
+(17 GB, an MLX build) as generator with `--template chatml --reasoning none`, and
+`qwen3.8-27b` (16 GB) as proposer. They were not tested with this release. Another proposer needs no change of the page: the scripts take its identifier
 as an option, and the only requirement is that it answers a request with one JSON
 object. Set `PROPOSER` to its identifier where the page of the study sets the variable, after the commit of the machine part.
 :::
@@ -467,13 +414,8 @@ regen check: 2 units, 0 errors, 0 warnings
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
 If the version is older than 0.11.0, the clone is not at the tag: repeat @sec-fw-clone.
-The template of the generator exists from 0.7.0 on, the study directory of the browser
-interface from 0.8.0 on, the page "Study" with the table `[plan]` from 0.9.0 on, and the command `plan`, the
-option `--cite` and the folder `templates/study/` of the examples from 0.10.0 on. From
-0.10.1 on, `gate start` and `coding start` refuse in a study before its machine part is
-committed. The plan template of the examples has twenty seeds from the tag
-`babregen-v0.10.2` on. From 0.11.0 on, a line of the bundle that renders a key of a record
-starts with the name of the key.
+An older release lacks commands and files that the listings of this page and of the
+study use.
 
 The package has two units, `fibonacci` and `primes`. Look at what a record says before
 you go on: `cat regen/units/primes.toml` shows the summary, three intent items with
@@ -561,11 +503,16 @@ without an active decision record. The active record of the tag,
 own, `my-study`. The command writes it. The approver is the name that git has for you
 (@sec-fw-tools), so no part of the listing is replaced by hand. The variable `$SHA` is
 the hash of @sec-fw-hash, and `$MODEL` is the identifier of @sec-fw-models. All three
-must print a value.
+must print a value. The record is written only if `MODEL` holds a value and `SHA` has
+64 digits: a record that is written with an empty variable keeps the gap after the
+freeze, where it can no longer be repaired.
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 echo "$MODEL $SHA $(git config user.name)"
+if [ -z "$MODEL" ] || [ ${#SHA} -ne 64 ]; then
+    echo "MODEL or SHA is not set: set both as in the section Shell variables, then type this listing again"
+else
 uv run babregen new-decision my-study \
     --title "A study on mathregen: one local model, twenty seeds for each unit, one rater" \
     --driver "A reader repeats the study on mathregen without a hosted assistant. \
@@ -614,6 +561,7 @@ branch again after every later commit." \
     --assumes "model SHA-256 $SHA" \
     --evidence file:regen/decisions/regen-protocol-qwen4-0-11.toml \
     --cite
+fi
 ```
 
 The command prints `wrote regen/decisions/my-study.toml` and says that the record is
@@ -792,8 +740,9 @@ address is wrong, for example the one of the placeholder. Set `PUBLISH` to your 
 and type the listing again: its third line then replaces the address of the remote. If
 a push ends with "rejected" and "already exists" or "fetch first", the name is taken:
 set `ARCHIVE` and `PUBLISHED_TAG` to a free number and type the listing again. Inside
-the clone the names stay `study` and `my-study-v1`, so every later listing is typed as
-it stands.
+the clone the names stay `study` and `my-study-v1`, whatever number the publication
+gets: the tag `my-study-v1` and the published tag name the same commit, and every later
+listing is typed as it stands.
 
 After every later commit of the study the branch is pushed again, with one line that
 the page of the study repeats where it is due:
@@ -872,7 +821,7 @@ their reproduction, the gate, the coding and the results.
 | the agents of the coding | the script `propose_coding.py`, typed | two buttons that start the same script |
 | the files that are written | `regen/runs/study/gate`, and `regen/runs/study/coding` or `regen/runs/study/practice/coding` | the same |
 | the reports of the results | listings | the same listings, in the terminal |
-| tested | the gate and the coding as a whole, with the models of an earlier version of the tutorial | the machine part with three runs, and the gate and the coding up to the first review page of each |
+| tested | the whole study with babregen 0.11.0, on 2026-12-10 | the machine part with three runs, and the gate and the coding up to the first review page of each, with an earlier release |
 
 : The two pages of the study. {#tbl-fw-two-ways}
 
@@ -929,7 +878,7 @@ that the first push set, and leaves it empty otherwise.
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
 | a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
 | a push to `publish` is rejected with "already exists" or "fetch first" | `ARCHIVE` or `PUBLISHED_TAG` names an archive that the server holds already, for example an earlier study of babregen-examples | list the taken names with the `git ls-remote` of @sec-fw-publish, set both variables to a free number, and push again; never force the push |
-| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.11.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.10.0` |
+| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.11.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.11.0` |
 
 : Common problems. {#tbl-fw-trouble}
 
