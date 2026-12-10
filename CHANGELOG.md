@@ -1,4 +1,20 @@
 
+## [0.11.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.10.2...v0.11.0) (2026-12-10)
+
+
+### Documentation
+
+* refresh freeze cache after the release render ([dc977a2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/dc977a2f830c0dd75ca207b8f45dc518b89b097f))
+* **tutorials:** the listing that publishes the freeze can be typed again after a wrong address ([be4780d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/be4780daac50a12fb218e78fcac92d30b477d79e))
+* refresh freeze cache after the release render ([dc5a780](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/dc5a7805b137881dcab7147ae054223d8a20314c))
+* **tutorials:** the study without a rejected run is marked step by step ([67473d1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/67473d188959c208ee88fc7f079708f77fdddb4f))
+
+
+### Features
+
+* **BREAKING:** **context:** the bundle and the prompts call every object by one name - the bytes of every bundle change. Archived runs of every unit report PROV08 until a new run is archived, and the prompt_sha256 of   a new session differs. ([f6baa28](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f6baa28ff3c40604e38a66881f7daa13bf3a56d7))
+
+
 ## [0.10.2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.10.1...v0.10.2) (2026-12-08)
 
 
