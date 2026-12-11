@@ -432,12 +432,19 @@ publish:  ## Upload dist/ to PyPI (called by `ship`; token from ~/.pypirc)
 		echo "ERROR: no [$(TWINE_REPOSITORY)] section in ~/.pypirc, and TWINE_PASSWORD is unset."; \
 		echo "  Without one, twine stops here and prompts for a token by hand."; \
 		echo ""; \
-		echo "  Fix: mint a PROJECT-SCOPED token at"; \
-		echo "       https://pypi.org/manage/project/babregen/settings/"; \
+		if [ "$(TWINE_REPOSITORY)" = "testpypi" ]; then \
+			echo "  Fix: TestPyPI is a separate site with its own account. Mint a token at"; \
+			echo "       https://test.pypi.org/manage/account/token/"; \
+			url=https://test.pypi.org/legacy/; \
+		else \
+			echo "  Fix: mint a PROJECT-SCOPED token at"; \
+			echo "       https://pypi.org/manage/project/babregen/settings/"; \
+			url=https://upload.pypi.org/legacy/; \
+		fi; \
 		echo "  then add to ~/.pypirc (chmod 600):"; \
 		echo ""; \
 		echo "      [$(TWINE_REPOSITORY)]"; \
-		echo "      repository = https://upload.pypi.org/legacy/"; \
+		echo "      repository = $$url"; \
 		echo "      username = __token__"; \
 		echo "      password = pypi-<the token>"; \
 		echo ""; \

@@ -63,3 +63,8 @@ kind = "code"
 [[consumers]]
 ref = "CONTRIBUTING.md"
 kind = "doc"
+
+[[consumers]]
+ref = "CHANGELOG.md"
+kind = "doc"
+note = "names the module in the entry of 0.12.0"

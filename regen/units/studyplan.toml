@@ -169,3 +169,8 @@ kind = "doc"
 ref = "tests/test_docs.py"
 kind = "test"
 note = "compares the setup files of the plan with the setup page of the tutorial"
+
+[[consumers]]
+ref = "CHANGELOG.md"
+kind = "doc"
+note = "names the module in the entry of 0.12.0"

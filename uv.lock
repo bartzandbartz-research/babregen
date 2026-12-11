@@ -144,7 +144,7 @@ wheels = [
 
 [[package]]
 name = "babregen"
-version = "0.11.1"
+version = "0.12.0"
 source = { editable = "." }
 
 [package.dev-dependencies]

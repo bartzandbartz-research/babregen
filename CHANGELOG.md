@@ -1,4 +1,12 @@
 
+## [0.12.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.11.1...v0.12.0) (2026-12-11)
+
+
+### Features
+
+* **BREAKING:** the browser interface moves to babregen-slm (currently private, not publicly released yet) - `babregen ui` and `babregen.ui` are removed. Install babregen-slm for the interface. `babregen.ui.config` and `babregen.ui.status` are `babregen.studyplan` and `babregen.studyfacts`. ([653da05](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/653da05b406f14fd3a62322f828a0d51ef5fd364))
+
+
 ## [0.11.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.11.0...v0.11.1) (2026-12-10)
 
 
