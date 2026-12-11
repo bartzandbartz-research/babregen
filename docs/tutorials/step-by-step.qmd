@@ -1805,8 +1805,10 @@ and the plan template of the study got twenty seeds in the place of five, with t
 `babregen-v0.10.2`. For 0.11.0 the generator stayed, and the release changed the lines
 of the bundle. The record `regen-protocol-qwen4` does not allow a completed run to be
 repeated, so a new record and new runs were added, as the steps above say, with the tag
-`babregen-v0.11.0`. The runs of the active record are those of 0.11.0, as their records
-say. An archived run is never changed and never removed: the runs of 2026-12-02 and of
+`babregen-v0.11.0`. For 0.12.0 the generator stayed and the bundle kept its bytes: the two
+files moved, and the comments of the template `agents.toml` name the command that now
+approves the agents, with the tag `babregen-v0.12.0`. The runs of the active record are
+those of 0.11.0, as their records say. An archived run is never changed and never removed: the runs of 2026-12-02 and of
 2026-12-04 stand beside the new ones, under the records that they name, and those
 records are marked as superseded.
 

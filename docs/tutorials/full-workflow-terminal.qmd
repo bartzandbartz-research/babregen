@@ -65,7 +65,9 @@ from the clone to the report. The archive of that study is the branch
 It holds the seven controls, all with the expected verdict, the mutation analysis of
 both units, the canary, 41 accepted runs and their reproduction, a gate with three
 survivors and its three ratings, a practice coding of the control `fibonacci_binet`,
-the report and one deviation. @sec-fw-tested gives the numbers.
+the report and one deviation. @sec-fw-tested gives the numbers. The listings now name the tag
+`babregen-v0.12.0`. It differs from that state in the pin of babregen, the lock files and
+the comments of one template, and the listings were not typed again with it.
 
 The study found two defects of the page, which are repaired since then. The listing of
 the publication named the branch `archive/study-v2` and the tag `mathregen-study-v2`,
@@ -1483,7 +1485,7 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.11.0 | the clone is not at the tag `babregen-v0.11.0` | clone again with `--branch babregen-v0.11.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.12.0 | the clone is not at the tag `babregen-v0.12.0` | clone again with `--branch babregen-v0.12.0`, then `uv sync` |
 | `operate_gate.sh`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen local` says `invalid choice: 'qwen4'` | babregen is older than the release of the tag, so the clone is not at the tag | the row above |
