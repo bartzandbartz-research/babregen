@@ -1,4 +1,12 @@
 
+## [0.12.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.12.0...v0.12.1) (2026-12-11)
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at the tag babregen-v0.12.0 ([361b738](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/361b7384981a3ccd7797660fa5ce231f75503658))
+
+
 ## [0.12.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.11.1...v0.12.0) (2026-12-11)
 
 
