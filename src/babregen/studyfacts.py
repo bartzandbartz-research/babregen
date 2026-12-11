@@ -1,0 +1,412 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The facts of a study: what its directory below ``regen/runs/`` holds, counted against the plan.
+
+`find_results` finds the results by name, and `study_facts` counts them against the plan of
+``regen/ui.toml``: the controls, the mutation analyses, the canary, the runs and their
+reproduction. `reviews_wait` is the rule that ``babregen gate start`` and ``babregen coding
+start`` ask before they open a directory of the study, and `study_changes` lists the files of
+the machine part that are not committed. Nothing below ``sealed/`` or ``proposals/`` is
+opened. The graphical interface of the package babregen-slm builds its pages on the same
+functions, so that it counts as the commands do.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen._tools import ConfigurationError
+from babregen.studyplan import StudyPlan
+
+__all__ = [
+    "AGAIN",
+    "NOT_MACHINE",
+    "Results",
+    "StudyFacts",
+    "expected_verdict",
+    "find_results",
+    "in_order",
+    "read_found",
+    "reviews_wait",
+    "study_changes",
+    "study_facts",
+    "verdict_of",
+]
+
+
+@dataclass
+class Results:
+    """What lies below ``regen/runs/``: found by name, nothing read below the two bans."""
+
+    mutations: list[tuple[str, dict]] = field(default_factory=list)
+    runs: list[tuple[str, dict]] = field(default_factory=list)
+    gates: list[str] = field(default_factory=list)
+    codings: list[str] = field(default_factory=list)
+    unreadable: list[tuple[str, str]] = field(default_factory=list)
+
+
+def read_found(found: Results, root: Path, path: Path) -> dict | None:
+    """A table of a file of the project, or ``None`` after noting that it cannot be read:
+    one corrupt file shows as unreadable and does not stop the page."""
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        found.unreadable.append((path.relative_to(root).as_posix(), str(exc)))
+        return None
+
+
+_REPEATED = re.compile(r"^(?P<stem>.+)-r(?P<k>[0-9]+)(?P<suffix>\.[^.]+)?$")
+
+
+def in_order(name: str) -> tuple[str, int]:
+    """The key that sorts ``primes.toml`` before ``primes-r2.toml`` and that before
+    ``primes-r10.toml``: a repeated result has the name of the first one with ``-r2``,
+    ``-r3`` and so on, which the order of the characters puts first. A directory such as
+    ``canary-r2`` is ordered in the same way."""
+    found = _REPEATED.match(name)
+    if found is None:
+        return name, 1
+    return found["stem"] + (found["suffix"] or ""), int(found["k"])
+
+
+_RUN_TABLES = ("generator", "base", "final", "judge")
+"""The keys of a run record that hold a table. A record that was edited by hand and holds
+a text or a list there is listed with the files that cannot be read."""
+
+
+def find_results(root: Path, study: str = "") -> Results:
+    """Walk ``regen/runs/`` once: mutation reports, run records and review directories.
+
+    A mutation report is a file of ``regen/runs/mutate/`` or, for the study directory
+    `study` (a path below the project root), of its directory ``mutation/``. What lies in
+    the study comes last in each list, and a repeated report (``-r2``, ``-r3``) comes after
+    the one that it repeats, so that the newest result of the study is the one that a row
+    of the overview shows. A directory named ``sealed`` or ``proposals`` is never entered.
+    """
+    found = Results()
+    base = root / "regen" / "runs"
+    places = [base / "mutate"] + ([root / study / "mutation"] if study else [])
+    for here, dirs, files in os.walk(base):
+        dirs[:] = sorted(d for d in dirs if d not in ("sealed", "proposals"))
+        rel = Path(here).relative_to(root).as_posix()
+        if "gate.toml" in files:
+            found.gates.append(rel)
+        if "coding.toml" in files:
+            found.codings.append(rel)
+        if "run.toml" in files and (
+            run := read_found(found, root, Path(here) / "run.toml")
+        ):
+            odd = [k for k in _RUN_TABLES if k in run and not isinstance(run[k], dict)]
+            if odd:
+                found.unreadable.append(
+                    (f"{rel}/run.toml", f"{', '.join(odd)}: no table, as a run has it")
+                )
+            else:
+                found.runs.append((rel, run))
+        if Path(here) in places:
+            for name in sorted(files, key=in_order):
+                path = Path(here) / name
+                if name.endswith(".toml") and (report := read_found(found, root, path)):
+                    found.mutations.append((f"{rel}/{name}", report))
+    if study:
+        prefix = study + "/"
+        found.gates.sort(key=lambda rel: rel.startswith(prefix))
+        found.codings.sort(key=lambda rel: rel.startswith(prefix))
+        found.mutations.sort(key=lambda entry: entry[0].startswith(prefix))
+    return found
+
+
+def verdict_of(run: dict) -> str:
+    if run.get("status", "completed") != "completed":
+        return str(run["status"])  # an aborted run has no verdict
+    accepted = run.get("accepted")
+    if accepted is True:
+        return "accepted"
+    return "rejected" if accepted is False else str(run.get("status", "found"))
+
+
+NOT_MACHINE = ("gate", "coding", "practice", "figures")
+"""The directories of a study that are no part of its machine part: the gate and the
+coding commit by themselves, a practice coding is no result, and the figures belong to
+the report."""
+
+_RUN_NAME = re.compile(r"-try[0-9]+$|^canary(-r[0-9]+)?$")
+
+
+def expected_verdict(name: str, plan: StudyPlan | None = None) -> str:
+    """The verdict that the control `name` must give: what the plan says, else what the
+    name states by ``-positive`` or ``-negative``, else ``""``. A repeated control
+    (``-r2``) has the expectation of the one it repeats."""
+    stem = in_order(name)[0]
+    planned = plan.control(stem) if plan is not None else None
+    if planned is not None:
+        return planned.expected
+    if stem.endswith("-positive"):
+        return "accepted"
+    return "rejected" if stem.endswith("-negative") else ""
+
+
+@dataclass(frozen=True)
+class StudyFacts:
+    """What the study directory holds, counted for the stages and for the guards of the
+    steps. Every name is the name of a directory or file of the study.
+
+    Attributes:
+        controls (dict[str, str]): The verdict of each scored control.
+        wrong (tuple[str, ...]): One sentence for each control against its expectation.
+        mutated (dict[str, int]): The survivors of each unit, from its newest report.
+        reports (dict[str, str]): That report of each unit, as a path below the root.
+        protocols (tuple[str, ...]): The protocol records that the runs name, sorted.
+        canary (bool): Whether a canary is completed.
+        tries (dict[tuple[str, str], list[tuple[str, dict]]]): The run directories with a
+            record, by unit and seed, each list in the order of its tries.
+        done (set[tuple[str, str]]): The unit and seed of every completed run that is no
+            repetition.
+        repeated (set[tuple[str, str]]): The unit and seed of every completed
+            repetition: a run whose directory is named ``-again-try<k>``.
+        verdicts (tuple[str, ...]): The runs that have a verdict to reproduce.
+        kept (tuple[str, ...]): Those of them that have a rescored copy.
+        differ (tuple[str, ...]): Those whose rescored copy gives another result.
+        begun (bool): Whether the reproduction has begun: a rescored copy exists.
+        closed (bool): Whether every run with a verdict has its rescored copy.
+        rejected (tuple[str, ...]): The completed runs that were rejected.
+        empty (tuple[str, ...]): Directories of the study that hold a run of no record.
+        bases (tuple[str, ...]): The base commits that the results name.
+    """
+
+    controls: dict[str, str]
+    wrong: tuple[str, ...]
+    mutated: dict[str, int]
+    reports: dict[str, str]
+    protocols: tuple[str, ...]
+    canary: bool
+    tries: dict[tuple[str, str], list[tuple[str, dict]]]
+    done: set[tuple[str, str]]
+    repeated: set[tuple[str, str]]
+    verdicts: tuple[str, ...]
+    kept: tuple[str, ...]
+    differ: tuple[str, ...]
+    begun: bool
+    closed: bool
+    rejected: tuple[str, ...]
+    empty: tuple[str, ...]
+    bases: tuple[str, ...]
+
+
+AGAIN = "-again-try"
+"""What the name of a run directory holds if the run repeats a completed run."""
+
+
+def _completed(
+    tries: dict[tuple[str, str], list[tuple[str, dict]]], again: bool
+) -> set[tuple[str, str]]:
+    """The unit and seed of the completed runs, or of the completed repetitions."""
+    return {
+        key
+        for key, found_ in tries.items()
+        if any(
+            d.get("status") == "completed" and (AGAIN in name) == again
+            for name, d in found_
+        )
+    }
+
+
+def _has_verdict(run: dict) -> bool:
+    return (
+        run.get("status") == "completed"
+        and "accepted" in run
+        and isinstance(run.get("final"), dict)
+    )
+
+
+def study_facts(
+    found: Results, study: str, root: Path | None = None, plan: StudyPlan | None = None
+) -> StudyFacts:
+    """Count what the study directory `study` holds, from `found`. With `root` the
+    directories of the study that hold files but no record are named as well."""
+    here: dict[str, dict[str, dict]] = {"run": {}, "control": {}, "rescore": {}}
+    parts = {
+        study: "run",
+        f"{study}/controls": "control",
+        f"{study}/rescore": "rescore",
+    }
+    for rel, data in found.runs:
+        part = parts.get(Path(rel).parent.as_posix())
+        if part is not None:
+            here[part][Path(rel).name] = data
+    controls = {name: verdict_of(data) for name, data in here["control"].items()}
+    wrong = tuple(
+        f"{name} is {got}, expected was {want}"
+        for name, got in sorted(controls.items())
+        if (want := expected_verdict(name, plan)) and got != want
+    )
+    mutated: dict[str, int] = {}
+    reports: dict[str, str] = {}
+    bases: list[str] = []
+    for rel, data in found.mutations:
+        if not rel.startswith(f"{study}/mutation/"):
+            continue
+        planted, killed = data.get("planted"), data.get("killed")
+        if type(planted) is int and type(killed) is int:
+            mutated[str(data.get("unit", ""))] = planted - killed
+            reports[str(data.get("unit", ""))] = rel
+        bases.append(str(data.get("base", "")))
+    tries: dict[tuple[str, str], list[tuple[str, dict]]] = {}
+    canary = False
+    for name, data in sorted(here["run"].items()):
+        if data.get("protocol") == "canary":
+            canary = canary or data.get("status") == "completed"
+        elif data.get("protocol") != "score":
+            generator = data.get("generator")
+            seed = generator.get("seed", "") if isinstance(generator, dict) else ""
+            tries.setdefault((str(data.get("unit", "")), str(seed)), []).append(
+                (name, data)
+            )
+    runs = {name: data for found_ in tries.values() for name, data in found_}
+    for data in (*here["control"].values(), *runs.values()):
+        base = data.get("base")
+        bases.append(str(base.get("commit", "")) if isinstance(base, dict) else "")
+    verdicts = tuple(name for name, data in runs.items() if _has_verdict(data))
+    kept = tuple(name for name in verdicts if name in here["rescore"])
+
+    def same(name: str) -> bool:
+        one, two = runs[name], here["rescore"][name]
+        final = two.get("final")
+        return one.get("accepted") == two.get("accepted") and (
+            isinstance(final, dict)
+            and final.get("sha256") == one["final"].get("sha256")
+        )
+
+    empty: list[str] = []
+    if root is not None and (root / study).is_dir():
+        for path in sorted((root / study).iterdir()):
+            if (
+                path.is_dir()
+                and not (path / "run.toml").exists()
+                and _RUN_NAME.search(path.name)
+            ):
+                empty.append(path.name)
+    return StudyFacts(
+        controls=controls,
+        wrong=wrong,
+        mutated=mutated,
+        reports=reports,
+        protocols=tuple(
+            sorted(
+                {
+                    str(data["protocol_record"])
+                    for data in runs.values()
+                    if data.get("protocol_record")
+                }
+            )
+        ),
+        canary=canary,
+        tries=tries,
+        done=_completed(tries, False),
+        repeated=_completed(tries, True),
+        verdicts=verdicts,
+        kept=kept,
+        differ=tuple(name for name in kept if not same(name)),
+        begun=bool(here["rescore"]),
+        closed=bool(verdicts) and len(kept) == len(verdicts),
+        rejected=tuple(
+            name
+            for name, data in runs.items()
+            if data.get("status") == "completed" and data.get("accepted") is False
+        ),
+        empty=tuple(empty),
+        bases=tuple(sorted({b for b in bases if b})),
+    )
+
+
+def study_changes(root: Path, study: str, inside: str | None = None) -> list[str]:
+    """The files of the machine part of the study that are not committed as they are.
+
+    The machine part is everything below the study directory but what `NOT_MACHINE`
+    names (the gate and the coding, which commit by themselves in the order that their
+    checks ask for, a practice coding and the figures), the report ``REPORT.*`` and a run
+    directory that a stopped command left without a ``run.toml``, which is no result. A
+    file counts if it is on disk and new or changed against ``HEAD``; a file that git
+    ignores does not.
+
+    Args:
+        root: The project root.
+        study: The study directory below the project root.
+        inside: The path of the project inside its repository, with a trailing slash, if
+            the caller knows it; asked of git otherwise.
+
+    Returns:
+        list[str]: Paths below the project root, sorted.
+
+    Raises:
+        ConfigurationError: If git fails.
+    """
+    where = _git.prefix(root) if inside is None else inside
+    done = _git.run(
+        root, "--literal-pathspecs", "status", "--porcelain=v1", "-z",
+        "--untracked-files=all", "--no-renames", "--", study,
+    )  # fmt: skip
+    if done.returncode != 0:
+        raise ConfigurationError(
+            f"{root}: {done.stderr.strip() or 'git status failed'}"
+        )
+    names = []
+    for entry in done.stdout.split("\0"):
+        if len(entry) <= 3 or entry[2] != " " or not entry[3:].startswith(where):
+            continue
+        rel = entry[3:][len(where) :]
+        parts = Path(rel).relative_to(study).parts
+        if {"sealed", "proposals"} & set(parts) or parts[0] in NOT_MACHINE:
+            continue
+        if len(parts) == 1 and parts[0].startswith("REPORT."):
+            continue  # the report is written after the study and commits by itself
+        if (
+            _RUN_NAME.search(parts[0])
+            and not (root / study / parts[0] / "run.toml").is_file()
+        ):
+            continue  # a stopped command left it without a record: no result
+        if (root / rel).is_file() and not (root / rel).is_symlink():
+            names.append(rel)
+        elif "D" in entry[:2] and not (root / rel).exists():
+            names.append(
+                rel
+            )  # a committed file that was removed: the commit removes it
+    return sorted(names)
+
+
+def reviews_wait(
+    root: Path, study: str, plan: StudyPlan | None = None
+) -> tuple[str, list[str]]:
+    """What the gate and the coding of the study `study` wait for.
+
+    Both commit by themselves, and only their own files. A commit before the last run
+    gives the runs another base commit than the controls, and a machine part that is not
+    committed when they start stays out of the history of the study. The interface and
+    the commands ``babregen gate start`` and ``babregen coding start`` ask this one
+    function.
+
+    Args:
+        root: The project root.
+        study: The study directory below the project root.
+        plan: The plan of the study, if ``regen/ui.toml`` has one.
+
+    Returns:
+        tuple[str, list[str]]: ``("", [])`` if they can start; ``("runs", [])`` if no run
+            has a verdict or a run with a verdict has no rescored copy; ``("commit",
+            files)`` with the files of the machine part that are not committed as they
+            are (`study_changes`).
+
+    Raises:
+        ConfigurationError: If git fails.
+    """
+    facts = study_facts(find_results(root, study), study, root, plan)
+    if not facts.closed:
+        return "runs", []
+    changed = study_changes(root, study)
+    return ("commit", changed) if changed else ("", [])

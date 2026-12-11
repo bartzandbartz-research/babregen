@@ -5,8 +5,9 @@
 
 Without an argument the command prints the protocol record, the study directory and the
 plan of ``regen/ui.toml`` in words. With a plan file, ``--protocol`` or ``--study`` it
-writes these values through the function that the start page of ``babregen ui`` uses, so a
-study is prepared in a terminal without an editor.
+writes these values through `babregen.studyplan.write_ui`, so a study is prepared in a
+terminal without an editor. The graphical interface of the package babregen-slm reads and
+writes the same file through the same function.
 """
 
 from __future__ import annotations
@@ -16,11 +17,11 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+import babregen.studyplan as config
 from babregen._tools import ConfigurationError
 from babregen.commands import add_command, position
 from babregen.commands._output import print_exact
 from babregen.spec import RegenSpec, SpecError, similar
-from babregen.ui import config
 
 __all__ = ["register"]
 
@@ -114,8 +115,8 @@ def register(sub: argparse._SubParsersAction) -> None:
         help="show the plan of a study in regen/ui.toml, or write it from a plan file",
         description="Without an argument: print the protocol record, the study directory "
         "and the plan of regen/ui.toml in words. With FILE, --protocol or --study: write "
-        "these values to regen/ui.toml and keep the others. The file is the one that "
-        "`babregen ui` reads and writes.",
+        "these values to regen/ui.toml and keep the others. The graphical interface of babregen-slm "
+        "reads and writes the same file.",
     )
     command.add_argument(
         "file",

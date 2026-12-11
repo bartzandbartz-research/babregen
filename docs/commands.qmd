@@ -31,7 +31,6 @@ refused).
 | [`coding`](#coding) | code the failures of rejected runs: briefs, a checked proposal, an offline page, the answers | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
 | [`local`](#local) | regenerate a unit with a local model | yes | a run directory |
-| [`ui`](#ui) | the browser interface on this machine | no | `regen/ui.toml`, and files below the git directory |
 | [`plan`](#plan) | the plan of a study in `regen/ui.toml`: show it, or write it from a plan file | yes | `regen/ui.toml` |
 
 : The commands. {#tbl-commands}
@@ -494,108 +493,66 @@ this page shows only its options; see [Scoring and regeneration](drivers.qmd).
 babregen("local", "--help", head=8)
 ```
 
-## ui {#ui}
-
-`babregen ui [--port N] [--no-browser] [--approve] [--check]` starts a small server on this machine and
-opens a start page in the browser. [The browser interface](ui.qmd) is the guide, with
-pictures and a walk through one unit; this section is the reference. In the interface, a **pilot** is a package directory whose
-modules become units: the start page lists the package of `regen/architecture.toml` and its
-subpackages as check boxes, nothing ticked in advance, and posting the choice writes
-`regen/ui.toml`.
-
-The overview shows, for every module of the pilots, the state of the record, the check, the
-deletion test, the mutation report, the gate, the run and the coding. The first step that is
-not done decides the line of the unit and says what comes next; the steps after it show
-"waits". The overview proposes mutation and gate before the regeneration and blocks a step
-only on a real precondition: then it shows the reason, with an editor link to the file and
-line, instead of a link. The gate and coding directories below `regen/runs/` are listed with
-their stage, next step and reason, which come from the `status` functions of the review
-engine and from nothing below `sealed/` or `proposals/`.
-
-Each cell opens its step in a new tab, at `/step/<name>`: `check`, `deletion-test`,
-`context`, `compact`, `measures`, `schema`, `explain` and `example` show their result as
-tables or text; `new-unit`, `add-intent`, `add-consumer` and `new-decision` show a preview
-of the text first and write only on a second request with the same fields. Every value of a
-form is chosen from a list that the server made or checked against a limit.
-
-`mutate`, `score` and `local` are long steps. The first request shows the exact command line,
-which the server builds from listed values and bounded numbers; the second starts it as a
-subprocess with an argument list (never a shell), no standard input and its own process
-group, its output in log files of the job directory. One long job runs per project. A second
-one is refused with a link to the running job, and a step that writes a file waits until it
-ends; a step that only reads goes on. The page of a running job refreshes itself and shows the
-elapsed time, the end of the log and a cancel button, which terminates the process group and
-kills it after a short grace. Stopping the server stops the job the same way, and a server
-that starts and finds a job recorded as running stops its group only if the pid still runs
-that command. Exit code 1 of a command is a result, 2 a failure, and a signal an interruption.
-The commands write where they always write, below `regen/runs/`, and a repeated run gets the
-suffix `-r2`, `-r3` and never overwrites. `local` takes the model, its hash, the context
-length and the endpoint from the settings of this machine and says what is missing instead of
-offering the button. The result page reads its tables from the files the command wrote, so
-the overview finds the results again after a restart. A report or run is marked stale, with
-the reason, when the module or the evaluations it was made from changed, and the overview
-then proposes the rerun.
-
-The two human steps are in the interface too. The overview links the page of every gate and
-coding directory. That page says who acts next (a person in the browser, an operator in a
-terminal, an agent, or git by a button), in plain words and with the command an operator
-runs, and offers only the buttons of the stage; its state comes from `gate status` and
-`coding status` and shows nothing below `sealed/` or `proposals/`. A gate has no button for
-its two agents, for `assign` or for `seal`: whoever drew and sealed the proposals does not
-rate, so an operator, another person or an agent session, runs them in a terminal and the page
-waits. `gate start` and `coding start` are steps with forms made of lists; `gate check` and
-`coding check` show their problems as tables. A review page is built by a button and opens in
-its own tab. It is served only if its bytes equal what the engine rebuilds, byte for byte and
-with a policy of its own that allows exactly its own inline style and script by their hashes.
-The answers you give are kept by the browser for the address of the server, which includes the
-port, so the port of a project is fixed and nothing is sent while you answer. When you are done
-you press the download button of the page and give the downloaded file, unchanged, to the page
-of the directory: a file chooser, and the interface passes exactly those bytes to `intake`,
-which decides. The commits of the evidence chain are buttons with a fixed list of files and a
-fixed message; after the seal comes the push, because the blind page records whether the seal
-is on the upstream. A directory that was started with another version offers `check` only.
-
-The button for a coding agent runs a command from `regen/agents.toml`, which only a person
-writes (`babregen example agents` prints a template). The command is an argument list in which
-only `{brief}` and `{target}` are replaced, and it runs only after you approved it once in a
-terminal with `babregen ui --approve`, which shows every argument, the working directory, the
-resolved program and the time limit. The approval is kept in a file of your user outside every
-repository and is bound to the project, the role and the whole text of the command; the
-browser cannot give one. The button appears only after `answers-own.toml` is committed and
-until the final page exists. The page shows the state and the exit of the agent and never its
-output, which can hold the proposal; the log is shown when the coding is complete.
-
-Every action is a job with an address, `/jobs/<id>`, kept below the git directory
-(`<git-dir>/babregen-ui/<project>/jobs/`), so that it is never tracked and never makes the
-tree dirty; one changing action runs at a time. A job page lists the files that the job wrote
-with their git state. A button commits exactly those files with the message that the page
-shows, under your git identity; other staged changes stay staged, the commit is verified
-afterwards, and a push is a second button that lists every commit the upstream lacks and
-never forces. The settings page writes `machine.toml` in the same place: the port (default
-8765) and the options of `local` for this machine.
-
-One server runs per project: it holds a lock on `server.lock` in the same directory for its life, and a second `babregen ui` for the project ends with exit code 2 and names the first (its address, never the token) instead of stopping the job that the first runs.
-
-The command needs a git repository and ends with exit code 2 otherwise. The server listens on
-`127.0.0.1` only and answers a request only with the exact host `127.0.0.1:<port>`, a session
-cookie, and for a change the own origin and a token of the form. The browser is started with the
-path of a file that only you can read and that holds the launch token, which is valid once;
-with `--no-browser` the address with the token is printed instead. A port that is taken is an
-error: no other port is chosen. `--check` loads `regen/ui.toml` and `machine.toml`, prints the
-address and serves nothing.
-
-```{python}
-babregen("ui", "--check")
-babregen("ui", "--check", "--port", "9000")
-```
-
 ## plan {#plan}
 
 `babregen plan [FILE] [--protocol ID] [--study NAME] [--dry-run]` reads or writes the three
 values of a study in `regen/ui.toml`: the protocol record, the study directory and the
-plan. [The plan of a study as data](ui.qmd#sec-ui-plan) says what the table `[plan]` holds
-and what the browser interface does with it. The command is for the terminal, so that a
-study is prepared without an editor and without a server.
+plan. The command is for the terminal, so that a study is prepared without an editor and
+without a server.
+
+The protocol record states the plan of a study in words. The table `[plan]` of
+`regen/ui.toml` repeats what a program must count and compare. It is read by
+[`gate start`](#gate) and [`coding start`](#coding), which ask whether the machine
+part of the study is complete before they open a directory of the study, and by the graphical
+interface of the package babregen-slm (`babregen-slm web`), which counts the stages of a
+study against it. The file with the three values looks like this:
+
+```toml
+format = 1
+pilots = ["mathregen"]
+protocol = "my-study"     # the decision record that fixes the protocol
+study = "study"           # the directory regen/runs/study
+
+[plan]
+units = ["mathregen.fibonacci", "mathregen.primes"]
+seeds = [1, 2, 3, 4, 5]
+mutate_timeout = 10
+attempts = 3
+tries = 3
+setup = ["model-sha256.txt", "pytest.log"]
+
+[[plan.controls]]
+name = "fibonacci-positive"
+unit = "mathregen.fibonacci"
+expected = "accepted"
+source = "module"
+
+[[plan.repetitions]]
+unit = "mathregen.fibonacci"
+seed = 1
+```
+
+The key `study` is the name of one directory directly below `regen/runs/`. A path is
+refused, and so are the names `mutate`, `gate`, `coding`, `context` and `schemas`. The
+table `[plan]` needs the key `study`. Each of its keys may be left out:
+
+| key | holds |
+|:--|:--|
+| `units` | the units of the mutation analysis and of the runs |
+| `seeds` | the seeds; each unit runs once with each seed |
+| `mutate_timeout` | the time limit of one evaluation run of `mutate`, in seconds |
+| `attempts` | the attempts of one run |
+| `tries` | the most tries of one unit and seed, counting the aborted ones |
+| `setup` | the files that the study wants below `<study>/setup/` before its first run |
+| `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
+| `[[plan.repetitions]]` | one completed run that the protocol repeats once, with its `unit` and its `seed` |
+
+: The keys of the table `[plan]`. {#tbl-plan-keys}
+
+The key `source` of a control is optional and says what the candidate is made from:
+`module` is the module of the unit as HEAD holds it, and `docstring` is the docstring of
+that module alone. A control without a source is a file that the user writes or a tracked
+file of the project. The repetitions come after the runs and are counted with them.
 
 Without an argument the command prints the three values, the plan in words, and writes
 nothing.
@@ -604,8 +561,9 @@ nothing.
 `regen/ui.toml`. `-` reads it from standard input. The plan of the file replaces the plan
 of `regen/ui.toml`. `--protocol` names the decision record of the protocol, which must
 exist, and `--study` names the study directory below `regen/runs/`. A value that is not
-given is kept, and so are the pilots. The file is written through the function that the
-start page of `babregen ui` uses, so both write the same text.
+given is kept, and so are the pilots. The file is written through the function
+`babregen.studyplan.write_ui`, which the graphical interface of babregen-slm uses too, so
+both write the same text.
 
 The plan is read strictly: an unknown key, a wrong type, a control without its verdict or
 a repetition that repeats no run of the plan is refused with the key, and so is a unit

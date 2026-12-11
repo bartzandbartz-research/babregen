@@ -77,8 +77,6 @@ website:
         file: docs/spotregen.qmd
       - text: "Commands"
         file: docs/commands.qmd
-      - text: "The browser interface"
-        file: docs/ui.qmd
       - text: "Schema and check IDs"
         file: docs/schema.qmd
       - text: "The two human steps"
@@ -509,12 +507,6 @@ website:
                 file: docs/reference/drivers.summary.summarise.qmd
               - text: "INSTRUCTION"
                 file: docs/reference/drivers.summary.INSTRUCTION.qmd
-          - section: "Browser interface"
-            contents:
-              - text: "serve"
-                file: docs/reference/ui.serve.qmd
-              - text: "check"
-                file: docs/reference/ui.check.qmd
 
 quartodoc:
   package: babregen
@@ -759,10 +751,3 @@ quartodoc:
         - drivers.local
         - drivers.summary.summarise
         - drivers.summary.INSTRUCTION
-    - title: "Browser interface"
-      desc: |
-        `babregen ui`: a server on this machine for the choice of the pilots, the overview and
-        the jobs. Standard library only; reachable from this machine only.
-      contents:
-        - ui.serve
-        - ui.check

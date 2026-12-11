@@ -126,8 +126,8 @@ def git_repo(repo):
 
 @pytest.fixture
 def sub(tmp_path):
-    """A sample project in the subdirectory ``demo`` of its repository (the interface)."""
-    from babregen.ui import config
+    """A sample project in the subdirectory ``demo`` of its repository ."""
+    from babregen import studyplan as config
 
     outer = tmp_path / "outer"
     outer.mkdir()
@@ -141,15 +141,3 @@ def sub(tmp_path):
     git(outer, "add", ".")
     git(outer, "commit", "-q", "-m", "pilots")
     return root
-
-
-@pytest.fixture
-def browser(sub):
-    """A logged-in browser on a server for the project `sub`."""
-    from ui_client import Client, running
-
-    with running(sub) as srv:
-        srv.app.store.runner.grace = 0.5
-        who = Client(srv)
-        who.login()
-        yield who

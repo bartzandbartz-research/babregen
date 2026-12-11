@@ -39,12 +39,14 @@ make test-fast       # tests without the slow end-to-end tests
   modules with durable evaluations (`formats`, `page`, `runs`, `coding`, `gate`) each have a
   unit record; the file formats are the table `babregen.review.formats.FIELDS`, and a change
   of a file kind or of a vocabulary is a change of the stability contract.
-* `babregen.ui` is the browser interface (ADR 0002, `babregen ui`). It builds on `_tools`, `review` and
-  `spec` only, never imports `mutation` or `drivers`, and only the command `ui` imports it. Its server
-  rules (host, session, origin and token, a fixed route table, escaping, a content security policy, limits)
-  are pinned by `tests/test_ui_server.py`; a new page is one entry of `ui.routes.ROUTES` with its test. Its
-  modules with durable evaluations (`config`, `jobs`, `status`) each have a unit record, and `ui` stays
-  below 15 % of the lines of `src/`.
+* babregen is a command line tool and has no browser interface. The graphical interface is the
+  package babregen-slm (`babregen_slm.ui`, `babregen-slm web`; decision record
+  `interface-moves-to-babregen-slm`), and the rules of ADR 0002 for the server hold there.
+* `babregen.studyplan` reads and writes `regen/ui.toml`, the tracked file of a study with its
+  plan. `babregen.studyfacts` counts what a study directory holds against that plan and holds
+  the rule that `gate start` and `coding start` ask. Neither imports a driver, a judge or a
+  mutation module. Each has a unit record, and babregen-slm builds on both, so a change of
+  their public names is a change for that package too.
 * The `local` driver is non-deterministic and never belongs in `make guard`. No core
   module imports `babregen.drivers`; `judge` holds what `local`, `score` and `mutate`
   share.

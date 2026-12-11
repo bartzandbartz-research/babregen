@@ -22,7 +22,6 @@ Subcommands, in the order of ``--help``::
     babregen new-decision ID --title T --driver T --decision T --approved-by NAME
     babregen add-intent UNIT --scope T --invariant T --reason T
     babregen add-consumer UNIT REF [--kind K] [--note T]
-    babregen ui [--port N] [--no-browser] [--check]   # the browser interface, this machine only
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
     babregen report DIR [--html] [--figures DIR] [--summary-model M]
                                           # what a study directory holds, with recommendations

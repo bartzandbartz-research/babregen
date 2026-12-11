@@ -322,8 +322,3 @@ the same arguments"""
 ref = "docs/spotregen.qmd"
 kind = "doc"
 note = "names `scaffold_unit`, `write_unit` and the module that replaced `scaffold`"
-
-[[consumers]]
-ref = "src/babregen/ui/steps.py"
-kind = "code"
-note = ""

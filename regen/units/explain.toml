@@ -98,8 +98,3 @@ note = "takes the choices of its kind argument from the keys of EXAMPLES and pri
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = "compares the output of the explain and example commands with explain_text and example_text, and relies on the suggestion of the SpecError for an unknown ID"
-
-[[consumers]]
-ref = "src/babregen/ui/steps.py"
-kind = "code"
-note = ""

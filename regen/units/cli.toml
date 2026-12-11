@@ -229,26 +229,6 @@ kind = "test"
 note = "calls or imports `main`"
 
 [[consumers]]
-ref = "tests/test_ui_command.py"
-kind = "test"
-note = "runs the command through `main`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_runner.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_review.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "tests/test_ui_workflow.py"
-kind = "test"
-note = "the workflow through the interface, step by step"
-
-[[consumers]]
 ref = "tests/test_review_results.py"
 kind = "test"
 note = "calls `main` with `gate report` and `coding report`"
@@ -259,9 +239,9 @@ scope = "main, babregen plan"
 invariant = """
 babregen plan without an argument prints the protocol record, the study directory and the
 plan of regen/ui.toml in words and writes nothing. With a plan file (or - for standard
-input), --protocol or --study it writes these values through ui.config.write_ui and keeps
-what it is not given, also the pilots, so the file is the text that the interface writes
-for the same values. It then prints `wrote regen/ui.toml`, the three values with the plan
+input), --protocol or --study it writes these values through studyplan.write_ui and keeps
+what it is not given, also the pilots, so the file is the text that the graphical interface
+of the package babregen-slm writes for the same values. It then prints `wrote regen/ui.toml`, the three values with the plan
 in words, and a `next:` line that names the protocol record as the authority. A call that
 changes nothing says so and leaves the file. --dry-run prints the text of the file and
 writes nothing. A plan without a study directory, a protocol record that does not exist
@@ -287,8 +267,8 @@ id = "CLI-10"
 scope = "main, babregen gate start, babregen coding start"
 invariant = """
 In a project whose regen/ui.toml names a study, gate start and coding start refuse a directory
-inside the study directory while the machine part of the study is open, by the rule that the
-interface asks (ui.status.reviews_wait). While a run with a verdict has no rescored copy, or no
+inside the study directory while the machine part of the study is open, by the rule
+studyfacts.reviews_wait, which the graphical interface of the package babregen-slm asks too. While a run with a verdict has no rescored copy, or no
 run has a verdict, the message names the command babregen rescore with the study directory.
 While a file of the machine part is not committed, the message says how many files are new or
 changed, names the first, and gives the command that commits them: git add with the study
@@ -332,27 +312,3 @@ decisions = ["study-report"]
 [[consumers]]
 ref = "tests/test_report_command.py"
 kind = "test"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_config.py"
-kind = "test"
-note = "the values of --template and --reasoning"
-
-[[consumers]]
-ref = "tests/study_walk.py"
-kind = "test"
-note = "the commands of the terminal walk, through cli.main"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_server.py"
-kind = "test"
-
-[[consumers]]
-ref = "tests/ui_review_walk.py"
-kind = "test"
-note = "helper or test of the gate and coding pages of the interface"
-
-[[consumers]]
-ref = "tests/test_ui_parity.py"
-kind = "test"
-note = "compares the plan and the files of a step with the command of the terminal"

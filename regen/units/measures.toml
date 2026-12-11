@@ -123,8 +123,3 @@ note = ""
 ref = "tests/test_reports.py"
 kind = "test"
 note = "golden tables of the clean and the broken repository"
-
-[[consumers]]
-ref = "src/babregen/ui/steps.py"
-kind = "code"
-note = ""

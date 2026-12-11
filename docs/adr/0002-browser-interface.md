@@ -9,6 +9,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   section 13 records where the build differs from sections 1 to 11.
 - Amends: ADR 0001, section 4, "A GUI or a form editor" (see section 9).
 - Scope: babregen 0.3.0, new command `babregen ui`.
+- Moved: since babregen 0.12.0 the interface is the package babregen-slm (`babregen_slm.ui`,
+  command `babregen-slm web`), by the decision record `interface-moves-to-babregen-slm`.
+  babregen has no command `ui` any more. The rules of this document for the server still
+  hold there.
 
 ## 1. Summary
 

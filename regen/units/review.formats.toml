@@ -175,48 +175,6 @@ ref = "CONTRIBUTING.md"
 kind = "doc"
 note = "names `FIELDS` as the table of the file formats"
 
-
 [[consumers]]
-ref = "tests/ui_longhelp.py"
+ref = "tests/study_help.py"
 kind = "test"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/reviews.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_review.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "tests/ui_review_helpers.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "tests/study_walk.py"
-kind = "test"
-note = "the walk of a whole study on both paths"
-
-[[consumers]]
-ref = "tests/test_ui_review_blindness.py"
-kind = "test"
-note = "helper or test of the gate and coding pages of the interface"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_reviews_coding.py"
-kind = "test"
-note = "helper or test of the gate and coding pages of the interface"
-
-[[consumers]]
-ref = "tests/ui_review_walk.py"
-kind = "test"
-note = "helper or test of the gate and coding pages of the interface"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_study_pages.py"
-kind = "test"
-note = "test or helper of the interface, from the deep check of 2026-12-05"

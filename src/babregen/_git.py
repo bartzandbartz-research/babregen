@@ -37,9 +37,8 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
     Every call of this module only reads, so ``GIT_OPTIONAL_LOCKS=0`` is set: a ``git status``
     or ``git diff`` of a page view then takes no ``index.lock`` and cannot make a commit that
-    runs at the same time fail. The commit and the push of the interface use their own runner
-    (``babregen.ui.commit``), which needs a time limit, no terminal, no date variables and
-    the lock.
+    runs at the same time fail. A caller that commits or pushes needs its own runner, with a time limit, no
+    terminal, no date variables and the lock.
 
     Raises:
         ConfigurationError: If git is missing or prints text that is not UTF-8.

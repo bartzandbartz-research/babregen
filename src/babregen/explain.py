@@ -638,9 +638,10 @@ the entry. Each loads with the strict loader.
 
 TEMPLATES: dict[str, str] = {
     "agents": """\
-# regen/agents.toml: the commands that the buttons of `babregen ui` run for the coding. Only a
-# person writes this file, in an editor; the browser has no form for a command line. A command
-# runs only after you approved it once in a terminal: `babregen ui --approve` shows every
+# regen/agents.toml: the commands that the buttons of the graphical interface run for the
+# coding (`babregen-slm web`, package babregen-slm). Only a person writes this file, in an
+# editor; the browser has no form for a command line. A command runs only after you approved
+# it once in a terminal: `babregen-slm web --approve` shows every
 # argument in full, the working directory, the resolved program and the time limit, and a
 # changed command, role or project needs a new approval.
 #

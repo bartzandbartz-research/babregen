@@ -1,0 +1,171 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The tracked file of a study, regen/ui.toml: the chosen pilots, the default protocol of local,
+the study directory and the plan of a study as data. The command babregen plan writes it, and
+so does the graphical interface of the package babregen-slm. The file is loaded strictly and
+written in one step. The strict reader and the writer are public, because the settings of one
+machine, which babregen-slm keeps below the git directory, are read by the same rules."""
+pace = "slow"
+public = [
+    "DEFAULT_PROTOCOL",
+    "FORMAT",
+    "RESERVED",
+    "SETUP_FILES",
+    "SOURCES",
+    "VERDICTS",
+    "Control",
+    "StudyPlan",
+    "UiConfig",
+    "dump_ui",
+    "load_plan",
+    "load_ui",
+    "plan_words",
+    "read_strict",
+    "strict_keys",
+    "ui_path",
+    "ui_unchanged",
+    "write_file",
+    "write_ui",
+]
+depends_on = [
+    "babregen._tools.ConfigurationError",
+    "babregen.spec.toml_string",
+]
+evaluations = ["tests/test_regen_eval_studyplan.py"]
+unit_tests = []
+
+[[intent]]
+id = "PLAN-1"
+scope = "load_ui, read_strict, strict_keys"
+invariant = """
+A file that does not exist gives the defaults. A file that exists is accepted only with
+`format = 1`, the keys of its table, values of the right type and in range; anything else
+raises `ConfigurationError` with the path of the file in the message, and an unknown key is
+named."""
+reason = """
+The file steers what a study counts and where its steps write. A typo that is silently
+ignored would run with the default, and a message without the file sends the person
+searching."""
+evaluations = [
+    "test_a_missing_file_gives_the_defaults",
+    "test_ui_toml_is_strict_and_names_the_file",
+]
+decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+
+[[intent]]
+id = "PLAN-2"
+scope = "write_ui, write_file, UiConfig.study"
+invariant = """
+What is written loads again to an equal value, and no temporary file stays behind. The study is
+the name of one directory directly below regen/runs/: letters, digits, dot, dash and
+underscore, no path, and none of the reserved directories. A study that is not set is left out
+of regen/ui.toml."""
+reason = """
+The command and the interface read back what they wrote. The study becomes a directory that
+steps write into, so it must not point outside regen/runs/."""
+evaluations = [
+    "test_ui_toml_round_trips",
+    "test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set",
+]
+decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+
+[[intent]]
+id = "PLAN-3"
+scope = "StudyPlan, Control, UiConfig.plan"
+invariant = """
+The table [plan] of regen/ui.toml holds the plan of a study as data: the controls with the unit
+and the verdict that each must give, the units, the seeds, and the limits that the protocol
+fixes (the time limit of mutate, the attempts of a run, the tries of one unit and seed). It is
+read as strictly as the rest of the file: an unknown key, a wrong type, a control without one of
+its three keys, a name twice or a number below its bound is refused with the key. A control may
+also name the source of its candidate, the module of its unit or the docstring of that module
+alone, and another word is refused. The key setup lists the
+names of the files that the study wants below its directory setup/, each a plain file name
+and none twice. A plan needs
+the study directory. A file without the table has no plan, and a limit may be left open. The
+interface keeps the table when it writes the file. The tables [[plan.repetitions]] name the
+completed runs that the protocol repeats once, each with unit and seed: a repetition must
+repeat a run of the plan, none is named twice, and `planned` counts the runs and the
+repetitions."""
+reason = """
+The plan of a study was prose in the protocol record, so no page could count "2 of 7", fill a
+form or refuse a value that the protocol does not name: a time limit of 120 seconds where the
+protocol says 10 went into a study without a word (deep check of 2026-12-05, decision D1). The protocol record stays
+the authority in words. The table repeats what the interface must count and compare, in the
+tracked file that is frozen with the tag."""
+evaluations = [
+    "test_a_control_may_name_what_its_candidate_is_made_from",
+    "test_the_plan_may_name_the_files_of_the_setup",
+    "test_the_plan_of_a_study_is_a_table_of_the_tracked_file",
+    "test_a_plan_with_an_odd_value_is_refused_with_its_key",
+    "test_a_plan_without_a_study_directory_is_refused",
+    "test_the_plan_may_name_a_completed_run_that_is_repeated",
+    "test_a_repetition_with_an_odd_value_is_refused_with_its_key",
+]
+decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+
+[[intent]]
+id = "PLAN-4"
+scope = "load_plan, plan_words"
+invariant = """
+load_plan reads a plan file: TOML with the one table [plan], as it stands in regen/ui.toml.
+It gives the plan that load_ui gives for the same table, and it refuses invalid TOML, another
+top-level key, a file without the table and every odd value of the table with the name of
+the file. plan_words says a plan in lines that a person compares with the protocol record:
+each control with its unit, its verdict and its source, the units, the seeds, the number of
+runs with the repetitions, the three limits (a limit that is left out is "open") and the
+files of the setup."""
+reason = """
+The reader of the tutorial typed the table into regen/ui.toml in an editor, about 45 lines,
+where ADR 0002 says that no person writes the file (review of the setup page of 2026-12-06).
+A plan file is read by the command babregen plan, which writes the file through write_ui.
+The protocol record is prose and stays the authority, so no tool can compare the two: the
+words are what the command can offer for the comparison."""
+evaluations = [
+    "test_a_plan_file_holds_the_one_table_and_is_read_as_strictly",
+    "test_the_words_of_a_plan_say_what_the_protocol_record_states",
+]
+decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+
+[[consumers]]
+ref = "src/babregen/commands/_study.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/plan.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/studyfacts.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/conftest.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/study_help.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+
+[[consumers]]
+ref = "CONTRIBUTING.md"
+kind = "doc"
+
+[[consumers]]
+ref = "docs/commands.qmd"
+kind = "doc"
+
+[[consumers]]
+ref = "docs/tutorials/full-workflow-setup.qmd"
+kind = "doc"
+
+[[consumers]]
+ref = "tests/test_docs.py"
+kind = "test"
+note = "compares the setup files of the plan with the setup page of the tutorial"

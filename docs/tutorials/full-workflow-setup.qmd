@@ -33,7 +33,7 @@ from pathlib import Path
 import babregen
 
 from _mathregen_demo import EXAMPLES_REF, MATHREGEN
-from babregen.ui.config import load_plan, plan_words
+from babregen.studyplan import load_plan, plan_words
 
 PAGE = Path("full-workflow-setup.qmd").read_text(encoding="utf-8")
 SCRIPTS = Path("full-workflow")
@@ -439,13 +439,13 @@ library of Python only and talk to `http://127.0.0.1:1234`, the server of LM Stu
 
 The scripts go into the folder `regen/runs/study/`, where the whole archive of the study
 will be. The examples hold them as templates in the folder `templates/study/`, together
-with two files for the browser interface. No file is typed and no editor is needed: the
+with two files of the study. No file is typed and no editor is needed: the
 templates are copied.
 
 | template | goes to | what it is |
 |:--|:--|:--|
 | `operate_gate.sh`, `propose_gate.py`, `propose_coding.py` | `regen/runs/study/` | the helper scripts of @tbl-fw-scripts |
-| `agents.toml` | `regen/agents.toml` | the commands that the buttons of the browser interface run for the coding |
+| `agents.toml` | `regen/agents.toml` | the commands that the graphical interface of the package babregen-slm runs for the coding |
 | `plan.toml` | stays where it is | the plan of the study as data, which @sec-fw-freeze writes into `regen/ui.toml` with a command |
 
 : The templates of the study in `templates/study/`. {#tbl-fw-templates}
@@ -462,10 +462,10 @@ ls regen/runs/study regen/agents.toml
 The last command must list `regen/agents.toml` and the three scripts. Read the scripts
 before you use them. They run with your rights. @sec-fw-listings shows them in full.
 
-The browser interface starts the script of the coding by a button and reads the command
-from `regen/agents.toml`. The file is copied now, so that it is part of the freeze. The
-study of this tutorial types the script in a terminal and does not need the file.
-[The browser interface](../ui.qmd) describes the buttons. This is its content:
+The graphical interface of the package babregen-slm (`babregen-slm web`) starts the script
+of the coding by a button and reads the command from `regen/agents.toml`. The file is copied
+now, so that it is part of the freeze. The study of this tutorial types the script in a
+terminal and does not need the file. This is its content:
 
 ```{python}
 #| echo: false
@@ -473,9 +473,9 @@ study of this tutorial types the script in a terminal and does not need the file
 print(f"```toml\n{(TEMPLATES / 'agents.toml').read_text(encoding='utf-8').rstrip()}\n```")
 ```
 
-`{brief}` is replaced by the path of the brief of the role. A command of this file runs
-only after you have approved it once in a terminal, with `babregen ui --approve`, which
-shows every argument before it asks.
+`{brief}` is replaced by the path of the brief of the role. The interface runs a command of
+this file only after you have approved it once in a terminal, with `babregen-slm web
+--approve`, which shows every argument before it asks.
 
 The file holds the identifier of the proposer as text. If `echo $MODEL` prints another
 identifier than `qwen4-35b-a3b` (@sec-fw-models), put yours into the file with this
@@ -593,26 +593,27 @@ Four clauses say more than the plan of the study needs:
 * Clause (13) also says when a published study is pushed (@sec-fw-publish). A study
   that stays on one machine pushes nothing, and the clause asks for nothing then.
 
-The browser interface needs three values of the study: the protocol record, the study
-directory and the plan. They are kept in the file `regen/ui.toml`. One command writes all
-three:
+The file `regen/ui.toml` keeps three values of the study: the protocol record, the study
+directory and the plan. `babregen gate start` and `babregen coding start` read it, and so
+does the graphical interface of the package babregen-slm (`babregen-slm web`). One command
+writes all three:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen plan templates/study/plan.toml --protocol my-study --study study
 ```
 
-* `--protocol my-study` names the record that the step `local` of the interface passes
-  to every run.
-* `--study study` names `regen/runs/study` as the study directory, so the steps of the
-  interface write where `babregen report` reads.
+* `--protocol my-study` names the record of the protocol, which every run of the study
+  cites.
+* `--study study` names `regen/runs/study` as the study directory. `gate start` and
+  `coding start` refuse a directory below it until the machine part of the study is
+  reproduced and committed.
 * `templates/study/plan.toml` is the plan as data. It repeats what clauses of the
   protocol record say in words: the seven controls with the verdict that each must
   give (clause 3), the two units, the time limit of the mutation analysis (clause 4),
   the attempts of a run (clause 6), the two files of the setup (clause 7), and the
-  twenty seeds, the three tries and the one repetition of clause (8). The page "Study"
-  of the interface counts against it, names the control or the run that is next, and
-  opens each form with these values.
+  twenty seeds, the three tries and the one repetition of clause (8). The graphical
+  interface of babregen-slm counts the stages of the study against it.
 
 The command prints `wrote regen/ui.toml`, then the three values with the plan in words,
 and a line that starts with `next:`. This is the plan as it prints it:
@@ -636,12 +637,12 @@ argument prints the plan of `regen/ui.toml` again at any time.
 
 For four controls the plan names a source: `module` is the module of the unit as the
 commit of the freeze holds it, and `docstring` is the docstring of that module alone. The
-page "Study" makes these four candidate files. The three other controls are files of the
-repository. The two files of the setup are the hash of the model file and the log of the
-test suite. The page asks for them first and shows their commands.
+page of the study makes these four candidate files with commands. The three other
+controls are files of the repository. The two files of the setup are the hash of the
+model file and the log of the test suite, which the page of the study writes with
+commands as well.
 
-Only the interface reads `regen/ui.toml`, so the commands of the study in a terminal do
-not see it. The file is written now because it must be part of the commit of the freeze:
+The file is written now because it must be part of the commit of the freeze:
 `babregen local` refuses a changed tracked file, and a later commit would move the base
 of the runs.
 
@@ -795,8 +796,8 @@ ls regen/runs/study
 ```
 
 The `grep` must print the lines `protocol = "my-study"` and `study = "study"`. The
-table `[plan]` is checked by `uv run babregen ui --check`, which names a key that it
-cannot read. The
+table `[plan]` is checked by `uv run babregen plan`, which prints the plan in words and
+names a key that it cannot read. The
 status must print nothing. The third command must show the commit of the freeze. `ls`
 must list the three helper scripts.
 
@@ -928,7 +929,7 @@ assert subprocess.run(["bash", "-n", str(SCRIPTS / "operate_gate.sh")], check=Fa
 # The options of clause (6), as the pages of the study pass them.
 clause = " ".join(PAGE.replace("\\\n", " ").split())
 assert "--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120" in clause
-# The agent commands of the template are the ones that the interface accepts.
+# The agent commands of the template are the ones that the interface of babregen-slm accepts.
 agents = (TEMPLATES / "agents.toml").read_text(encoding="utf-8")
 roles = {a["role"]: a["argv"] for a in tomllib.loads(agents)["agent"]}
 assert set(roles) == {"coding-propose", "coding-check"}

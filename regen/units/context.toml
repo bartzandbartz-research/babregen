@@ -304,11 +304,6 @@ kind = "test"
 note = "asserts that the bundle of the sample repository is the same before and after the conversion of its records"
 
 [[consumers]]
-ref = "spotforecast2-safe:regen/runs/"
-kind = "external"
-note = "archived run.toml files record bundle_sha256; PROV08 compares them with the bundle built here"
-
-[[consumers]]
 ref = "tests/test_regen_eval_explain.py"
 kind = "test"
 note = "hashes build_context of the sample unit to fill the bundle_sha256 of the run record that the PROV08 explanation shows"
@@ -324,8 +319,3 @@ unknown unit, and that a wrapped record gives the same bundle as a folded one"""
 ref = "tests/test_records_of_the_units.py"
 kind = "test"
 note = "builds the bundles of reports, measures and jsonout from the records of this repository and asserts that they show the types the modules read"
-
-[[consumers]]
-ref = "src/babregen/ui/steps.py"
-kind = "code"
-note = ""

@@ -1592,14 +1592,16 @@ assert read.stdout.split("\0")[:-1] == call
 print(new_decision)
 ```
 
-The record before it no longer holds for new runs, and the settings of the browser
-interface name the active record. Two commands say so, and the check reads the result:
+The record before it no longer holds for new runs, and the file `regen/ui.toml` names
+the active record. Two commands say so. The check reads the records, and `babregen plan`
+reads the file as strictly as every command that uses it and prints the protocol record,
+the study directory and the plan in words:
 
 ```bash
 perl -pi -e 's/^status = "active"/status = "superseded"/' regen/decisions/regen-protocol-qwen4.toml
 perl -pi -e 's/^protocol = "regen-protocol-qwen4"/protocol = "regen-protocol-qwen4-0-11"/' regen/ui.toml
 uv run babregen check
-uv run babregen ui --check
+uv run babregen plan
 ```
 
 The check reports no error and one warning `PROV08` for each unit: the newest run of the
@@ -2040,8 +2042,8 @@ carries the stage out.
 
 : The stages of a study, the sections of this page that introduce their commands, and the sections of the full workflow that carry them out. {#tbl-study-stages}
 
-Five commands belong to a study and are run nowhere on this page: `rescore`, `gate`,
-`coding`, `report` and `ui`. The page [Commands](../commands.qmd) shows each of them with
+Four commands belong to a study and are run nowhere on this page: `rescore`, `gate`,
+`coding` and `report`. The page [Commands](../commands.qmd) shows each of them with
 an example.
 
 The full workflow fixes two things that a study of your own may choose differently. The

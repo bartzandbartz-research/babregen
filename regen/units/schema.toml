@@ -110,8 +110,3 @@ note = "calls or imports `schema_text`"
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = "asserts on `schema_text`"
-
-[[consumers]]
-ref = "src/babregen/ui/steps.py"
-kind = "code"
-note = ""

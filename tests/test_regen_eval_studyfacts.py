@@ -1,0 +1,101 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the unit babregen.studyfacts (regen/units/studyfacts.toml).
+
+What a study directory holds, which files of its machine part are not committed, and what
+the gate and the coding wait for. Every study is built from fixture files in a project in a
+subdirectory of its repository.
+"""
+
+from __future__ import annotations
+
+import shutil
+
+import pytest
+from conftest import git
+from study_help import STUDY, closed_machine_part, name_the_study, run
+
+from babregen import studyfacts
+
+pytestmark = pytest.mark.regen
+
+
+def test_the_gate_and_the_coding_wait_for_the_runs_then_for_the_commit(sub):
+    name_the_study(sub)
+    assert studyfacts.reviews_wait(sub, STUDY) == ("runs", [])  # no run has a verdict
+    closed_machine_part(sub, commit=False)
+    on_disk = sorted(
+        path.relative_to(sub).as_posix()
+        for path in (sub / STUDY).rglob("*")
+        if path.is_file()
+    )
+    assert studyfacts.reviews_wait(sub, STUDY) == ("commit", on_disk)
+    git(sub, "add", STUDY)
+    git(sub, "commit", "-q", "-m", "the machine part")
+    assert studyfacts.reviews_wait(sub, STUDY) == ("", [])
+    # a run with a verdict and without its rescored copy opens the machine part again
+    shutil.rmtree(sub / STUDY / "rescore" / "core.calc-seed2-try1")
+    assert studyfacts.reviews_wait(sub, STUDY) == ("runs", [])
+
+
+def test_the_machine_part_leaves_out_what_commits_by_itself_and_what_is_no_result(sub):
+    closed_machine_part(sub, commit=True)
+    assert studyfacts.study_changes(sub, STUDY) == []
+    study = sub / STUDY
+    for rel in (
+        "gate/gate.toml",
+        "gate/sealed/proposal-a.toml",
+        "coding/coding.toml",
+        "coding/proposals/first.toml",
+        "practice/coding/coding.toml",
+        "figures/runs.svg",
+        "REPORT.md",
+        "core.calc-seed3-try1/candidate.py",  # a stopped command: no run.toml
+    ):
+        (study / rel).parent.mkdir(parents=True, exist_ok=True)
+        (study / rel).write_text("x\n")
+    assert studyfacts.study_changes(sub, STUDY) == []
+    (study / "setup").mkdir()
+    (study / "setup" / "pytest.log").write_text("1 passed\n")
+    (study / "canary" / "run.toml").write_text("changed = true\n")
+    (study / "rescore" / "core.calc-seed1-try1" / "candidate.py").unlink()
+    assert studyfacts.study_changes(sub, STUDY) == [
+        f"{STUDY}/canary/run.toml",
+        f"{STUDY}/rescore/core.calc-seed1-try1/candidate.py",
+        f"{STUDY}/setup/pytest.log",
+    ]
+
+
+def test_the_facts_count_the_controls_the_runs_and_their_copies(sub):
+    report, rejected = closed_machine_part(sub, commit=False)
+    found = studyfacts.find_results(sub, STUDY)
+    facts = studyfacts.study_facts(found, STUDY, sub)
+    assert facts.controls == {"calc-positive": "accepted", "calc-negative": "rejected"}
+    assert facts.reports == {"samplepkg.core.calc": report}
+    assert facts.mutated == {"samplepkg.core.calc": 2}
+    assert facts.canary and facts.begun and facts.closed
+    assert facts.rejected == (rejected.rsplit("/", 1)[1],)
+    assert set(facts.verdicts) == set(facts.kept) and len(facts.verdicts) == 2
+    assert not facts.wrong and not facts.differ and not facts.empty
+    # a repetition is counted as one, not as the first run of its unit and seed
+    run(sub, f"core.calc-seed1{studyfacts.AGAIN}2", 1, accepted=True)
+    again = studyfacts.study_facts(studyfacts.find_results(sub, STUDY), STUDY, sub)
+    assert again.repeated == {("core.calc", "1")} and not again.closed
+
+
+def test_nothing_below_sealed_or_proposals_is_opened_and_a_corrupt_file_is_named(sub):
+    closed_machine_part(sub, commit=False)
+    study = sub / STUDY
+    for folder in ("gate/sealed/x", "coding/proposals/x"):
+        (study / folder).mkdir(parents=True)
+        (study / folder / "run.toml").write_text("this is [not toml\n")
+    (study / "gate" / "gate.toml").write_text("")
+    (study / "core.calc-seed9-try1").mkdir()
+    (study / "core.calc-seed9-try1" / "run.toml").write_text("this is [not toml\n")
+    found = studyfacts.find_results(sub, STUDY)
+    assert found.gates == [f"{STUDY}/gate"]
+    assert [name for name, _ in found.unreadable] == [
+        f"{STUDY}/core.calc-seed9-try1/run.toml"
+    ]
+    assert not any("sealed" in rel or "proposals" in rel for rel, _ in found.runs)

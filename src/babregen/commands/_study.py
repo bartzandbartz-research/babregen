@@ -6,16 +6,17 @@
 A gate and a coding commit by themselves, and only their own files. In the study that
 ``regen/ui.toml`` names they therefore start after its machine part: after the runs are
 reproduced and after the archive is committed. The interface refuses the two steps before
-that, and these commands refuse with the same rule (`babregen.ui.status.reviews_wait`).
+that, and these commands refuse with the same rule (`babregen.studyfacts.reviews_wait`).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import babregen.studyfacts as status
+import babregen.studyplan as config
 from babregen._tools import ConfigurationError
 from babregen.spec import RegenSpec
-from babregen.ui import config, status
 
 __all__ = ["MACHINE_COMMIT", "after_machine_part"]
 

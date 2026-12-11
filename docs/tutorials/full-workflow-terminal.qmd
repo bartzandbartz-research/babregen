@@ -184,8 +184,10 @@ The `grep` must print the lines `protocol = "my-study"` and `study = "study"`. T
 status must print nothing. The third command must show the commit of the freeze, "study:
 the protocol record and the helper scripts". `ls` must list the three helper scripts
 `operate_gate.sh`, `propose_gate.py` and `propose_coding.py`. If one of them is missing,
-the setup is not finished. The line `study` is read by the browser interface only. This
-page goes on without it.
+the setup is not finished. The line `study` is read by `gate start` and `coding start`,
+which refuse a directory of the study before its machine part is committed, and by the
+graphical interface of the package babregen-slm (`babregen-slm web`). The listings of this
+page name the directory themselves.
 
 ::: {#imp-fw-directory .callout-important}
 ## Every later command is typed in the folder `mathregen`

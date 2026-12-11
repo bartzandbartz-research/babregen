@@ -223,56 +223,6 @@ kind = "test"
 note = "calls or imports `ConfigurationError`"
 
 [[consumers]]
-ref = "src/babregen/ui/config.py"
-kind = "code"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/ui/jobs.py"
-kind = "code"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/ui/project.py"
-kind = "code"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/ui/routes.py"
-kind = "code"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/ui/server.py"
-kind = "code"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_ui_command.py"
-kind = "test"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_config.py"
-kind = "test"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_jobs.py"
-kind = "test"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_ui_project.py"
-kind = "test"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_ui_server.py"
-kind = "test"
-note = "raises or catches `ConfigurationError`"
-
-[[consumers]]
 ref = "tests/test_regen_eval_review_gate_status.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
@@ -281,52 +231,6 @@ note = "calls or imports `ConfigurationError`"
 ref = "tests/test_regen_eval_review_coding_status.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/ui/commit.py"
-kind = "code"
-note = ""
-
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_commit.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_runner.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/__init__.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/agents.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/review_pages.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_review.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/reviews.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/sections.py"
-kind = "code"
-note = ""
 
 [[consumers]]
 ref = "src/babregen/review/results.py"
@@ -355,45 +259,6 @@ ref = "tests/test_regen_eval_study.py"
 kind = "test"
 
 [[consumers]]
-ref = "src/babregen/ui/status.py"
-kind = "code"
-note = "raises `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_server.py"
-kind = "test"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_shutdown.py"
-kind = "test"
-
-[[consumers]]
-ref = "src/babregen/ui/web.py"
-kind = "code"
-note = "code of the interface"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_settings.py"
-kind = "test"
-note = "test or helper of the interface, from the deep check of 2026-12-05"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_study_pages.py"
-kind = "test"
-note = "test or helper of the interface, from the deep check of 2026-12-05"
-
-[[consumers]]
-ref = "src/babregen/ui/guide.py"
-kind = "code"
-note = """
-raises ConfigurationError for a candidate of a control that cannot be made from its source"""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_guide.py"
-kind = "test"
-note = "pins the refusals of write_candidates"
-
-[[consumers]]
 ref = "src/babregen/commands/plan.py"
 kind = "code"
 note = "raises ConfigurationError for a value that regen/ui.toml does not take"
@@ -403,3 +268,15 @@ ref = "src/babregen/commands/_study.py"
 kind = "code"
 note = """
 gate start and coding start ask whether the machine part of the study is closed and committed"""
+
+[[consumers]]
+ref = "src/babregen/studyfacts.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/studyplan.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_studyplan.py"
+kind = "test"

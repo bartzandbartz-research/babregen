@@ -48,8 +48,8 @@ __all__ = [
 ]
 
 STYLE = CSS
-"""The style sheet of a review page. The pages of `babregen ui` use it too, so that the
-control pages look like the pages to answer on."""
+"""The style sheet of a review page. The graphical interface of the package babregen-slm uses it
+too, so that its control pages look like the pages to answer on."""
 
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*")
 _SOURCES = ("const", "meta", "item", "state")

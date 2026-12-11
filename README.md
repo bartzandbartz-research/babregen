@@ -86,7 +86,6 @@ babregen gate page DIR
 babregen gate intake DIR FILE
 babregen gate check DIR
 babregen gate report DIR             #   what the verdicts say and the change each asks for
-babregen ui [--port N] [--no-browser] # the steps as pages in a browser, served on this machine
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen plan [FILE] [--protocol ID] [--study NAME]
                                      # the plan of a study in regen/ui.toml: show it, or write it
@@ -106,10 +105,9 @@ babregen report DIR [--html] [--figures DIR] [--summary-model M]
 `coding` and `gate` are the two human steps of a study; see [The two human
 steps](docs/review.qmd).
 
-`babregen ui` starts a small server on `127.0.0.1` and opens an overview of the units in the
-browser. Every step is a button, a result is a table, and the files a step wrote are
-committed by a button that shows them first. It uses the standard library only and changes
-no command; see [The browser interface](docs/ui.qmd).
+babregen is a command line tool. The graphical interface is the separate package
+babregen-slm (`babregen-slm web`), which shows the same steps as pages in a browser and
+calls these commands.
 
 `score`, `local` and `mutate` need a git repository with a commit; the project (the folder
 with `regen/`) may be the repository itself or a subfolder of it.

@@ -24,6 +24,7 @@ import pytest
 
 from babregen.checks import CHECKS
 from babregen.cli import build_parser
+from babregen.studyplan import SETUP_FILES
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = [
@@ -137,7 +138,7 @@ def test_every_check_id_a_page_names_exists():
 
 
 def test_a_removed_command_is_named_by_no_page():
-    removed = re.compile(r"babregen(?:-gui|\s+(?:status|claude|gui)\b)")
+    removed = re.compile(r"babregen(?:-gui|\s+(?:status|claude|gui|ui)\b)")
     for page in PAGES:
         assert not removed.search(text(page)), page
 
@@ -333,3 +334,14 @@ def test_the_schema_page_has_a_row_for_every_file_kind_of_the_review():
     page = text("docs/schema.qmd")
     for kind in KINDS:
         assert f'"{kind}": (' in page, kind
+
+
+def test_the_setup_files_of_the_plan_are_those_that_the_setup_page_checks():
+    """The plan is a template of the examples, which the setup page reads at the pinned tag:
+    its check cell compares the files of that plan with the files that the block writes.
+    """
+    docs = ROOT / "docs" / "tutorials"
+    names = ", ".join(f'"{name}"' for name in SETUP_FILES)
+    setup = (docs / "full-workflow-setup.qmd").read_text(encoding="utf-8")
+    assert f"assert PLAN.setup == ({names})" in setup
+    assert 'PLAN = load_plan((TEMPLATES / "plan.toml").read_text(' in setup

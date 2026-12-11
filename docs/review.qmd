@@ -124,17 +124,15 @@ Gate, with the files that each step writes:
 
 `gate seal` rewrites `sealed/first.toml` and `sealed/second.toml`: it adds a salt to each, so
 the files in `sealed/` differ from what the agents wrote. The commands of babregen never
-commit; the person who operates the gate does. In `babregen ui` a commit happens only when the
-person presses the commit button of a step: the files that the page names, with the message
-that the page shows, under the git identity of that person. The push is a second button. `gate
-page` still refuses to build the next page until the step before is committed.
+commit; the person who operates the gate does. `gate
+page` refuses to build the next page until the step before is committed.
 
-Both flows can be run from the [browser interface](ui.qmd). It serves the same pages, takes
-the downloaded answers file in through a file chooser and passes its bytes unchanged to
-`intake`. It has no button for the two agents of the gate, for `gate assign` or for `gate
-seal`: an operator runs them in a terminal, as in the table above. Answers are kept by the
-browser for one address, which includes the port, so a page is begun and finished either as a
-file or in the interface, and the port of a project stays the same.
+Both flows can be run from the graphical interface of the package babregen-slm
+(`babregen-slm web`). It serves the same pages, takes the downloaded answers file in through a
+file chooser and passes its bytes unchanged to `intake`. It has no button for the two agents of
+the gate, for `gate assign` or for `gate seal`: an operator runs them in a terminal, as in the
+table above. Answers are kept by the browser for one address, which includes the port, so a
+page is begun and finished either as a file or in that interface.
 
 ## Where a directory stands
 

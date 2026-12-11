@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import study_help
 
 from babregen import make_sample_repo
 from babregen.cli import build_parser, main
@@ -554,7 +555,6 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "add-consumer",
         "coding",
         "gate",
-        "ui",
         "rescore",
         "report",
         "plan",
@@ -712,7 +712,7 @@ def _plan_repo(tmp_path):
 def test_plan_writes_the_three_values_of_a_study_and_says_the_plan_in_words(
     tmp_path, capsys
 ):
-    from babregen.ui import config
+    from babregen import studyplan as config
 
     repo, plan = _plan_repo(tmp_path)
     code, out, err = run_writer(repo, capsys, "plan")
@@ -757,7 +757,7 @@ def test_plan_writes_the_three_values_of_a_study_and_says_the_plan_in_words(
 def test_plan_keeps_what_it_is_not_given_and_writes_what_the_start_page_writes(
     tmp_path, capsys
 ):
-    from babregen.ui import config
+    from babregen import studyplan as config
 
     repo, plan = _plan_repo(tmp_path)
     config.write_ui(repo, config.UiConfig(("samplepkg.core",), "why-add"))
@@ -779,7 +779,7 @@ def test_plan_reads_the_plan_from_standard_input_and_previews_with_dry_run(
 ):
     import io
 
-    from babregen.ui import config
+    from babregen import studyplan as config
 
     repo, _ = _plan_repo(tmp_path)
     monkeypatch.setattr("sys.stdin", io.StringIO(PLAN_FILE))
@@ -833,45 +833,16 @@ def test_a_refusal_of_plan_exits_2_and_writes_nothing(tmp_path, capsys, args, sa
 # --- CLI-10: the gate and the coding of a study start after its machine part ------------
 
 
-def closed_machine_part(sub, commit: bool) -> tuple[str, str]:
-    """A study with two controls, a mutation report with survivors, a canary, an accepted
-    and a rejected run and their rescored copies; named in regen/ui.toml. Returns the
-    mutation report and the rejected run."""
-    from conftest import git
-    from ui_longhelp import fixture_report
-    from ui_study_help import STUDY, name_the_study, run, run_toml
-
-    base = {"commit": git(sub, "rev-parse", "HEAD")}
-    run_toml(sub / STUDY / "controls" / "calc-positive", accepted=True, base=base)
-    run_toml(sub / STUDY / "controls" / "calc-negative", accepted=False, base=base)
-    fixture_report(sub, f"{STUDY}/mutation/core.calc.toml")
-    (sub / STUDY / "canary").mkdir(parents=True)
-    (sub / STUDY / "canary" / "run.toml").write_text(
-        'unit = "calc"\nprotocol = "canary"\nstatus = "completed"\n'
-    )
-    run(sub, "core.calc-seed1-try1", 1, accepted=True, base=base)
-    run(sub, "core.calc-seed2-try1", 2, accepted=False, base=base)
-    run_toml(sub / STUDY / "rescore" / "core.calc-seed1-try1", accepted=True)
-    run_toml(sub / STUDY / "rescore" / "core.calc-seed2-try1", accepted=False)
-    name_the_study(sub)
-    git(sub, "add", "regen/ui.toml")
-    git(sub, "commit", "-q", "-m", "the study is named")
-    if commit:
-        git(sub, "add", "-A")
-        git(sub, "commit", "-q", "-m", "the machine part")
-    return f"{STUDY}/mutation/core.calc.toml", f"{STUDY}/core.calc-seed2-try1"
-
-
 def test_gate_start_and_coding_start_refuse_while_the_machine_part_is_not_committed(
     sub, capsys, monkeypatch
 ):
     monkeypatch.chdir(sub)  # the commands are typed in the project root
     from conftest import git
-    from ui_study_help import STUDY
+    from study_help import STUDY
 
     from babregen.commands._study import MACHINE_COMMIT
 
-    report, rejected = closed_machine_part(sub, commit=False)
+    report, rejected = study_help.closed_machine_part(sub, commit=False)
     changed = sorted(
         path.relative_to(sub).as_posix()
         for path in (sub / STUDY).rglob("*")
@@ -910,9 +881,9 @@ def test_gate_start_and_coding_start_refuse_before_the_runs_are_reproduced(
     monkeypatch.chdir(sub)
     import shutil
 
-    from ui_study_help import STUDY
+    from study_help import STUDY
 
-    report, rejected = closed_machine_part(sub, commit=True)
+    report, rejected = study_help.closed_machine_part(sub, commit=True)
     shutil.rmtree(sub / STUDY / "rescore" / "core.calc-seed2-try1")
     for what, argv in (
         ("gate", ("gate", "start", f"{STUDY}/gate", report)),
@@ -930,11 +901,11 @@ def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
     sub, capsys, monkeypatch
 ):
     monkeypatch.chdir(sub)
-    from ui_study_help import PILOTS, STUDY
+    from study_help import PILOTS, STUDY
 
-    from babregen.ui import config
+    from babregen import studyplan as config
 
-    report, rejected = closed_machine_part(sub, commit=False)
+    report, rejected = study_help.closed_machine_part(sub, commit=False)
     # a review directory beside the study: no rule of the study holds for it
     code, out, err = run_main(sub, capsys, "gate", "start", "regen/runs/gate-x", report)
     assert (code, err) == (0, "") and out.startswith("started: "), (out, err)

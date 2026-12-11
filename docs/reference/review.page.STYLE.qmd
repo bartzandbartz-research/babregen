@@ -2,5 +2,5 @@
 
 `review.page.STYLE`
 
-The style sheet of a review page. The pages of `babregen ui` use it too, so that the
-control pages look like the pages to answer on.
+The style sheet of a review page. The graphical interface of the package babregen-slm uses it
+too, so that its control pages look like the pages to answer on.

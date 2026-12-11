@@ -571,41 +571,6 @@ kind = "test"
 note = "calls or imports `load_spec`"
 
 [[consumers]]
-ref = "src/babregen/commands/ui.py"
-kind = "code"
-note = "reads or writes records through the spec"
-
-[[consumers]]
-ref = "src/babregen/ui/config.py"
-kind = "code"
-note = "reads or writes records through the spec"
-
-[[consumers]]
-ref = "src/babregen/ui/jobs.py"
-kind = "code"
-note = "reads or writes records through the spec"
-
-[[consumers]]
-ref = "src/babregen/ui/project.py"
-kind = "code"
-note = "reads or writes records through the spec"
-
-[[consumers]]
-ref = "src/babregen/ui/status.py"
-kind = "code"
-note = "reads or writes records through the spec"
-
-[[consumers]]
-ref = "tests/test_ui_project.py"
-kind = "test"
-note = "reads or writes records through the spec"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_status.py"
-kind = "test"
-note = "reads records through the spec"
-
-[[consumers]]
 ref = "tests/test_regen_eval_review_coding_status.py"
 kind = "test"
 note = "calls or imports `load_spec`"
@@ -614,52 +579,6 @@ note = "calls or imports `load_spec`"
 ref = "src/babregen/review/coding.py"
 kind = "code"
 note = "calls or imports `RegenSpec`"
-
-[[consumers]]
-ref = "src/babregen/ui/steps.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_steps.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/routes.py"
-kind = "code"
-note = ""
-
-
-[[consumers]]
-ref = "tests/ui_longhelp.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_runner.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/agents.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/review_pages.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_review.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/ui/reviews.py"
-kind = "code"
-note = ""
 
 [[consumers]]
 ref = "src/babregen/commands/rescore.py"
@@ -675,50 +594,6 @@ ref = "tests/test_regen_eval_study.py"
 kind = "test"
 
 [[consumers]]
-ref = "tests/test_regen_eval_ui_longsteps.py"
-kind = "test"
-
-[[consumers]]
-ref = "tests/test_ui_job_ends.py"
-kind = "test"
-note = "tests how a long job of the interface ends without a result"
-
-[[consumers]]
-ref = "tests/test_ui_review_agents.py"
-kind = "test"
-note = "helper or test of the gate and coding pages of the interface"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_study_pages.py"
-kind = "test"
-note = "test or helper of the interface, from the deep check of 2026-12-05"
-
-[[consumers]]
-ref = "tests/test_ui_study_stage_links.py"
-kind = "test"
-note = "test or helper of the interface, from the deep check of 2026-12-05"
-
-[[consumers]]
-ref = "tests/ui_study_help.py"
-kind = "test"
-note = "test or helper of the interface, from the deep check of 2026-12-05"
-
-[[consumers]]
-ref = "src/babregen/ui/guide.py"
-kind = "code"
-note = "the records of the project, to name a unit by its module and its stem"
-
-[[consumers]]
-ref = "tests/test_regen_eval_ui_guide.py"
-kind = "test"
-note = "loads the sample project"
-
-[[consumers]]
-ref = "tests/test_ui_parity.py"
-kind = "test"
-note = "compares the plan and the files of a step with the command of the terminal"
-
-[[consumers]]
 ref = "src/babregen/commands/plan.py"
 kind = "code"
 note = "checks the units and the protocol record of a plan against the loaded spec"
@@ -728,3 +603,7 @@ ref = "src/babregen/commands/_study.py"
 kind = "code"
 note = """
 gate start and coding start ask whether the machine part of the study is closed and committed"""
+
+[[consumers]]
+ref = "src/babregen/studyplan.py"
+kind = "code"
