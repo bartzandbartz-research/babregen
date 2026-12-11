@@ -312,3 +312,8 @@ decisions = ["study-report"]
 [[consumers]]
 ref = "tests/test_report_command.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_cli_add_deviation.py"
+kind = "test"
+note = "runs add-deviation through main"

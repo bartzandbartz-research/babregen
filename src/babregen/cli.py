@@ -25,6 +25,8 @@ Subcommands, in the order of ``--help``::
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
     babregen report DIR [--html] [--figures DIR] [--summary-model M]
                                           # what a study directory holds, with recommendations
+    babregen add-deviation DIR --clause N --text T [--id ID]
+                                          # one block of deviations.toml of a study
 
 Every command is one module of `babregen.commands` with a ``register`` function, except
 three that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation`

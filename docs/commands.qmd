@@ -32,6 +32,7 @@ refused).
 | [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
 | [`local`](#local) | regenerate a unit with a local model | yes | a run directory |
 | [`plan`](#plan) | the plan of a study in `regen/ui.toml`: show it, or write it from a plan file | yes | `regen/ui.toml` |
+| [`add-deviation`](#add-deviation) | append one deviation from the protocol to `deviations.toml` of a study | yes | `deviations.toml` |
 
 : The commands. {#tbl-commands}
 
@@ -546,6 +547,7 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 | `setup` | the files that the study wants below `<study>/setup/` before its first run |
 | `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
 | `[[plan.repetitions]]` | one completed run that the protocol repeats once, with its `unit` and its `seed` |
+| `[plan.generator]` | the generator of the runs: `model`, `model_sha256`, `context_length`, `template` and `reasoning` |
 
 : The keys of the table `[plan]`. {#tbl-plan-keys}
 
@@ -553,6 +555,24 @@ The key `source` of a control is optional and says what the candidate is made fr
 `module` is the module of the unit as HEAD holds it, and `docstring` is the docstring of
 that module alone. A control without a source is a file that the user writes or a tracked
 file of the project. The repetitions come after the runs and are counted with them.
+
+The table `[plan.generator]` names the generator that the protocol record fixes in words:
+
+```toml
+[plan.generator]
+model = "qwen4-35b-a3b"
+model_sha256 = "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b"
+context_length = 32768
+template = "qwen4"
+reasoning = "off"
+```
+
+Each of its keys may be left out, and a value that is left out is open. `template` is one
+of the templates of [`local`](#local), `reasoning` is `off`, `on` or `none`, and
+`model_sha256` is the SHA-256 of the model file as 64 hexadecimal digits. The command
+`local` does not read the table: its options decide what a run uses. The table is data
+for a tool that fills the options in and compares them, such as the interface of
+babregen-slm. Since version 0.13.0.
 
 Without an argument the command prints the three values, the plan in words, and writes
 nothing.
@@ -597,3 +617,35 @@ babregen("plan", "plan.toml", "--protocol", "why-add", "--study", "study")
 (root / "plan.toml").unlink()
 (root / "regen" / "ui.toml").unlink()
 ```
+
+## add-deviation {#add-deviation}
+
+`babregen add-deviation DIR --clause N --text T [--id ID] [--dry-run]` appends one
+deviation from the protocol record to `DIR/deviations.toml`, where `DIR` is the study
+directory. A deviation is entered when it occurs: a run that was started twice, a step in
+another order, a defect of the tool.
+
+```{python}
+(root / "regen" / "runs" / "study").mkdir(parents=True, exist_ok=True)
+babregen(
+    "add-deviation", "regen/runs/study", "--clause", "8",
+    "--text", "Clause 8 allows three tries. The model server was down at the second try.",
+)
+print((root / "regen/runs/study/deviations.toml").read_text(), end="")
+(root / "regen/runs/study/deviations.toml").unlink()
+```
+
+The second output is the file: the block that the command appended.
+
+`--clause` is the number of the clause that the deviation concerns. `--text` says what the
+clause says, what happened and when, and runs of white space become one space, so the
+text is one line. The id counts the blocks of the file, `D1`, `D2` and so on, unless
+`--id` names one, and an id that the file holds is refused. An earlier block stays byte
+for byte as it is. A file that holds anything but such blocks is refused and left as it
+is. `--dry-run` prints the block and writes nothing.
+
+[`report`](#report) does not read the file. The report lists what the run records show,
+and the file holds what only the person knows. A block that is written before the commit
+of the machine part is committed with the archive, and a later block gets a commit of its
+own. Since version 0.13.0.
+

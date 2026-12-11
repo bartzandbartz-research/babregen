@@ -29,11 +29,14 @@ from babregen.spec import toml_string
 __all__ = [
     "DEFAULT_PROTOCOL",
     "FORMAT",
+    "REASONING",
     "RESERVED",
     "SETUP_FILES",
     "SOURCES",
+    "TEMPLATES",
     "VERDICTS",
     "Control",
+    "Generator",
     "StudyPlan",
     "UiConfig",
     "dump_ui",
@@ -110,6 +113,56 @@ class Control:
             )
 
 
+TEMPLATES = ("chatml", "mistral", "qwen4")
+"""The prompt formats of ``babregen local``; a test keeps them equal to those of the driver."""
+
+REASONING = ("off", "on", "none")
+"""The reasoning modes of ``babregen local``."""
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class Generator:
+    """The generator of the runs of a study: the table ``[plan.generator]``.
+
+    The protocol record states these values in words. The table repeats them, so that a
+    tool can fill them in and compare them with the settings of a machine and with what
+    a run recorded. A value that is left out is open.
+
+    Attributes:
+        model (str): The identifier of the model, as the model server names it.
+        model_sha256 (str): The SHA-256 of the model file, 64 hexadecimal digits.
+        context_length (int | None): The context length the model is loaded with.
+        template (str): The prompt format, one of `TEMPLATES`.
+        reasoning (str): The reasoning mode, one of `REASONING`.
+
+    """
+
+    model: str = ""
+    model_sha256: str = ""
+    context_length: int | None = None
+    template: str = ""
+    reasoning: str = ""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.model, str) or "\n" in self.model:
+            raise ValueError("plan: generator: model must be one line of text")
+        if self.model_sha256 and not _SHA256.fullmatch(self.model_sha256):
+            raise ValueError(
+                "plan: generator: model_sha256 must be 64 hexadecimal digits in lower case"
+            )
+        _count("generator: context_length", self.context_length)
+        if self.template and self.template not in TEMPLATES:
+            raise ValueError(
+                "plan: generator: template must be one of: " + ", ".join(TEMPLATES)
+            )
+        if self.reasoning and self.reasoning not in REASONING:
+            raise ValueError(
+                "plan: generator: reasoning must be one of: " + ", ".join(REASONING)
+            )
+
+
 def _count(label: str, value: object, low: int = 1) -> None:
     if value is not None and (
         isinstance(value, bool) or not isinstance(value, int) or value < low
@@ -138,6 +191,8 @@ class StudyPlan:
             ``<study>/setup/`` before its first run, such as `SETUP_FILES`.
         repetitions (tuple[tuple[str, int], ...]): The completed runs that the protocol
             repeats once, each as unit and seed. They come after the runs.
+        generator (Generator | None): The generator of the runs; ``None`` if the plan
+            leaves it open.
 
     """
 
@@ -149,6 +204,7 @@ class StudyPlan:
     tries: int | None = None
     setup: tuple[str, ...] = ()
     repetitions: tuple[tuple[str, int], ...] = ()
+    generator: Generator | None = None
 
     def __post_init__(self) -> None:
         for name in self.setup:
@@ -384,6 +440,16 @@ def plan_words(plan: StudyPlan) -> list[str]:
         value = getattr(plan, key)
         lines.append(f"{label}: {'open' if value is None else f'{value}{unit}'}")
     lines.append(f"files of the setup: {', '.join(plan.setup) or 'none'}")
+    made = plan.generator
+    if made is None:
+        lines.append("generator: open")
+    else:
+        lines.append(
+            f"generator: model {made.model or 'open'}, SHA-256 of the model file "
+            f"{made.model_sha256 or 'open'}, context length "
+            f"{made.context_length or 'open'}, template {made.template or 'open'}, "
+            f"reasoning {made.reasoning or 'open'}"
+        )
     return lines
 
 
@@ -396,6 +462,14 @@ _PLAN_KEYS: dict[str, type] = {
     "tries": int,
     "setup": list,
     "repetitions": list,
+    "generator": dict,
+}
+_GENERATOR_KEYS: dict[str, type] = {
+    "model": str,
+    "model_sha256": str,
+    "context_length": int,
+    "template": str,
+    "reasoning": str,
 }
 _REPETITION_KEYS: dict[str, type] = {"unit": str, "seed": int}
 _CONTROL_KEYS: dict[str, type] = {"name": str, "unit": str, "expected": str}
@@ -447,6 +521,24 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
         table.get("tries"),
         tuple(table.get("setup", [])),
         tuple(repetitions),
+        _generator(path, table["generator"]) if "generator" in table else None,
+    )
+
+
+def _generator(path: Path, table: Mapping[str, Any]) -> Generator:
+    """The table ``[plan.generator]``; a key that is there holds a value."""
+    strict_keys(path, table, _GENERATOR_KEYS, "plan.generator.")
+    for key in ("model", "model_sha256", "template", "reasoning"):
+        if key in table and not table[key]:
+            raise ConfigurationError(
+                f"{path}: plan: generator: {key} must not be empty"
+            )
+    return Generator(
+        table.get("model", ""),
+        table.get("model_sha256", ""),
+        table.get("context_length"),
+        table.get("template", ""),
+        table.get("reasoning", ""),
     )
 
 
@@ -488,6 +580,18 @@ def _dump_plan(plan: StudyPlan) -> str:
         ]
         if control.source:
             lines.append(f"source = {toml_string(control.source)}")
+    if (made := plan.generator) is not None:
+        # before the arrays of tables: a table after them would belong to the last one
+        at = lines.index("[plan]") + 1
+        while at < len(lines) and lines[at]:
+            at += 1
+        table = ["", "[plan.generator]"]
+        for key in ("model", "model_sha256", "context_length", "template", "reasoning"):
+            value = getattr(made, key)
+            if value not in ("", None):
+                shown = value if isinstance(value, int) else toml_string(value)
+                table.append(f"{key} = {shown}")
+        lines[at:at] = table
     for unit, seed in plan.repetitions:
         lines += [
             "",

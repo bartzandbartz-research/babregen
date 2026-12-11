@@ -281,6 +281,7 @@ def test_the_words_of_a_plan_say_what_the_protocol_record_states(tmp_path):
         "attempts of a run: 3",
         "tries of one unit and seed after an aborted run: 2",
         "files of the setup: none",
+        "generator: open",
     ]
     open_ = config.plan_words(
         config.load_plan(
@@ -297,4 +298,75 @@ def test_the_words_of_a_plan_say_what_the_protocol_record_states(tmp_path):
         "attempts of a run: open",
         "tries of one unit and seed after an aborted run: open",
         "files of the setup: pytest.log",
+        "generator: open",
     ]
+
+
+GENERATOR = """
+[plan.generator]
+model = "qwen4-35b-a3b"
+model_sha256 = "%s"
+context_length = 32768
+template = "qwen4"
+reasoning = "off"
+""" % ("ab" * 32)
+
+
+def test_the_plan_may_name_the_generator_of_the_runs(tmp_path):
+    """The template and the reasoning mode of the runs stood only in the prose of the
+    protocol record, so no page could fill them in or compare them, and a run with the
+    default template was recorded as a run of the study (study of 2026-12-11)."""
+    _ui(tmp_path, HEAD + PLAN + GENERATOR)
+    ui = config.load_ui(tmp_path)
+    assert ui.plan.generator == config.Generator(
+        "qwen4-35b-a3b", "ab" * 32, 32768, "qwen4", "off"
+    )
+    config.write_ui(tmp_path, ui)
+    assert config.load_ui(tmp_path) == ui
+    assert config.load_plan(PLAN + GENERATOR, "p").generator == ui.plan.generator
+    assert config.plan_words(ui.plan)[-1] == (
+        "generator: model qwen4-35b-a3b, SHA-256 of the model file "
+        + "ab" * 32
+        + ", context length 32768, template qwen4, reasoning off"
+    )
+    # a plan without the table leaves the generator open, and so does a table with one key
+    assert config.load_plan(PLAN, "p").generator is None
+    part = config.load_plan(PLAN + '[plan.generator]\ntemplate = "qwen4"\n', "p")
+    assert part.generator == config.Generator(template="qwen4")
+    assert config.plan_words(part)[-1] == (
+        "generator: model open, SHA-256 of the model file open, context length open, "
+        "template qwen4, reasoning open"
+    )
+    _ui(tmp_path, HEAD + PLAN + '[plan.generator]\ntemplate = "qwen4"\n')
+    config.write_ui(tmp_path, config.load_ui(tmp_path))
+    assert config.load_ui(tmp_path).plan == part
+
+
+@pytest.mark.parametrize(
+    ("line", "said"),
+    [
+        (
+            'template = "llama"',
+            "generator: template must be one of: chatml, mistral, qwen4",
+        ),
+        ('reasoning = "yes"', "generator: reasoning must be one of: off, on, none"),
+        (
+            'model_sha256 = "abc"',
+            "generator: model_sha256 must be 64 hexadecimal digits",
+        ),
+        ("context_length = 0", "generator: context_length must be a whole number"),
+        ('model = ""', "generator: model must not be empty"),
+        ("model = 3", "plan.generator.model must be a string"),
+        ("temperature = 0.7", "unknown key plan.generator.'temperature'"),
+    ],
+)
+def test_a_generator_with_an_odd_value_is_refused_with_its_key(line, said):
+    with pytest.raises(ConfigurationError) as caught:
+        config.load_plan(PLAN + f"[plan.generator]\n{line}\n", "p")
+    assert said in str(caught.value)
+
+
+def test_the_choices_of_the_generator_are_those_of_the_driver():
+    from babregen.drivers.local import TEMPLATES
+
+    assert sorted(config.TEMPLATES) == sorted(TEMPLATES)

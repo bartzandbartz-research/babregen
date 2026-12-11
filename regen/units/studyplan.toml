@@ -11,6 +11,9 @@ pace = "slow"
 public = [
     "DEFAULT_PROTOCOL",
     "FORMAT",
+    "REASONING",
+    "TEMPLATES",
+    "Generator",
     "RESERVED",
     "SETUP_FILES",
     "SOURCES",
@@ -174,3 +177,30 @@ note = "compares the setup files of the plan with the setup page of the tutorial
 ref = "CHANGELOG.md"
 kind = "doc"
 note = "names the module in the entry of 0.12.0"
+
+[[consumers]]
+ref = "src/babregen/commands/add_deviation.py"
+kind = "code"
+
+[[intent]]
+id = "PLAN-5"
+scope = "Generator, StudyPlan.generator, TEMPLATES, REASONING"
+invariant = """
+The table [plan.generator] names the generator of the runs of a study: the model, the SHA-256 of
+the model file, the context length, the template and the reasoning mode. Every key is optional,
+and a table that is left out leaves the generator open. A key that is there holds a value: an
+empty string, a template or a reasoning mode that babregen local does not know, a hash that is
+not 64 hexadecimal digits, a context length below 1 and an unknown key are refused with the name
+of the key. The table survives a write, a plan file gives the same generator, and plan_words
+says it in one line, with open for a value that is left out. TEMPLATES holds the templates of
+the driver."""
+reason = """
+The template and the reasoning mode of the runs stood only in the prose of the protocol record.
+No tool could fill them in or compare them, and a run with the default template of local would
+have been recorded as a run of the study (walk of the study of 2026-12-11)."""
+evaluations = [
+    "test_the_plan_may_name_the_generator_of_the_runs",
+    "test_a_generator_with_an_odd_value_is_refused_with_its_key",
+    "test_the_choices_of_the_generator_are_those_of_the_driver",
+]
+decisions = ["browser-interface", "interface-moves-to-babregen-slm"]

@@ -91,6 +91,8 @@ babregen plan [FILE] [--protocol ID] [--study NAME]
                                      # the plan of a study in regen/ui.toml: show it, or write it
 babregen report DIR [--html] [--figures DIR] [--summary-model M]
                                      # what a study directory holds, with recommendations
+babregen add-deviation DIR --clause N --text T [--id ID]
+                                     # one block of deviations.toml of a study
 ```
 
 `--root DIR` selects the repository (default: search upwards for

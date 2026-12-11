@@ -280,3 +280,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_studyplan.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/commands/add_deviation.py"
+kind = "code"
