@@ -1,4 +1,17 @@
 
+## [0.13.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.12.1...v0.13.0) (2026-12-11)
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at the tag babregen-v0.12.1 ([60f172f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/60f172f0667c60fff7dd17c14a5b1fbeaf6c8ed7))
+
+
+### Features
+
+* the plan of a study names its generator, and add-deviation writes a block of deviations.toml ([c794ee4](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c794ee4a47c006f4cf8fb29277e3ff213bc56b85))
+
+
 ## [0.12.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.12.0...v0.12.1) (2026-12-11)
 
 
