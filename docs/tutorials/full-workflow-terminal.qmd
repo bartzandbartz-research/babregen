@@ -73,7 +73,11 @@ which babregen-examples held already. The listing of the freeze wrote the protoc
 record with the shell variables `MODEL` and `SHA` empty, so the record names neither the
 identifier of the model nor its hash, and the archive states this as a deviation. The
 variables `ARCHIVE` and `PUBLISHED_TAG` and the check that refuses the freeze with an
-empty variable were added after that study and have not yet been typed by a person.
+empty variable were added after that study. On 2026-12-11 a script ran the two
+listings of the setup as that page has them, in a new clone and against a local copy of
+babregen-examples. The freeze wrote no record with `MODEL`, `SHA` or both empty and the
+record with both values otherwise. The publication was refused for the number 3, which
+was taken, and went through for the number 4. No person has typed them yet.
 
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.

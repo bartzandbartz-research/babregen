@@ -2019,11 +2019,9 @@ article of the note in @sec-idea reports such a study on `mathregen` in its sect
 
 This page does not carry out a study. The tutorial
 [The full workflow](full-workflow-setup.qmd) does, from the installation of the tools to
-the committed archive, on three pages. The [setup](full-workflow-setup.qmd) installs the
+the committed archive, on two pages. The [setup](full-workflow-setup.qmd) installs the
 tools and the model and freezes the protocol at a tag. The study itself is then taken
-[in a terminal](full-workflow-terminal.qmd) or
-[in the browser](full-workflow-browser.qmd), where the same stages are steps of
-`babregen ui`. @tbl-study-stages lists the stages. For each stage it names the section
+[in a terminal](full-workflow-terminal.qmd). @tbl-study-stages lists the stages. For each stage it names the section
 of this page that introduces the command and the section of the full workflow that
 carries the stage out.
 
@@ -2040,7 +2038,7 @@ carries the stage out.
 | coding of the rejected runs | `babregen coding` | not shown | [The coding of the rejected runs](full-workflow-terminal.qmd#sec-fw-coding) |
 | results | `babregen gate report`, `babregen coding report`, `babregen report`, `babregen check` | the check in @sec-faults | [Results and the last check](full-workflow-terminal.qmd#sec-fw-results) |
 
-: The stages of a study, the sections of this page that introduce their commands, and the sections of the full workflow that carry them out. The links lead to the terminal page. The browser page has a section for each of these stages as well. {#tbl-study-stages}
+: The stages of a study, the sections of this page that introduce their commands, and the sections of the full workflow that carry them out. {#tbl-study-stages}
 
 Five commands belong to a study and are run nowhere on this page: `rescore`, `gate`,
 `coding`, `report` and `ui`. The page [Commands](../commands.qmd) shows each of them with

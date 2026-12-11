@@ -142,27 +142,20 @@ def test_a_removed_command_is_named_by_no_page():
         assert not removed.search(text(page)), page
 
 
-# The tutorial on the full workflow is three pages that are read independently, so a
+# The tutorial on the full workflow is two pages that are read independently, so a
 # passage that more than one of them needs is a copy. The copies are compared here,
 # because a page does not read another page.
 WORKFLOW_PAGES = [
-    f"docs/tutorials/full-workflow-{name}.qmd"
-    for name in ("setup", "terminal", "browser")
+    f"docs/tutorials/full-workflow-{name}.qmd" for name in ("setup", "terminal")
 ]
 SHARED_BLOCKS = [
     "def-fw-regenerative",
     "def-fw-unit",
     "def-fw-generator",
     "def-fw-freeze",
-    "def-fw-control",
-    "def-fw-mutant",
-    "def-fw-canary",
-    "def-fw-gate",
-    "def-fw-coding",
     "imp-fw-directory",
-    "imp-fw-late-citation",
 ]
-SHARED_TABLES = ["tbl-fw-roles", "tbl-fw-coding-cases"]
+SHARED_TABLES = ["tbl-fw-roles"]
 
 
 def fenced_block(page: str, label: str) -> str | None:
@@ -194,16 +187,6 @@ def test_a_passage_that_pages_of_the_full_workflow_share_is_the_same_text(label:
     found = {page: copy for page, copy in copies.items() if copy is not None}
     assert len(found) >= 2, (label, sorted(found))
     assert len(set(found.values())) == 1, (label, sorted(found))
-
-
-def test_the_results_of_the_full_workflow_are_the_same_text_on_both_pages_of_the_study():
-    parts = []
-    for page in WORKFLOW_PAGES[1:]:
-        body = text(page)
-        start = body.index("## Results and the last check {#sec-fw-results}")
-        parts.append(body[start : body.index("## Reference {.unnumbered}")])
-    assert parts[0] == parts[1]
-    assert "### What the study can claim" in parts[0]
 
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:

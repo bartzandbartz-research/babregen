@@ -97,8 +97,6 @@ website:
             file: docs/tutorials/full-workflow-setup.qmd
           - text: "The full workflow: in a terminal"
             file: docs/tutorials/full-workflow-terminal.qmd
-          - text: "The full workflow: in the browser"
-            file: docs/tutorials/full-workflow-browser.qmd
           - text: "Write the records"
             file: docs/tutorials/write-records.qmd
           - text: "Check a repository"

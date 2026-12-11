@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 """One small study, walked twice, once as ``docs/tutorials/full-workflow-terminal.qmd`` types it and once as
-``docs/tutorials/full-workflow-browser.qmd`` clicks it.
+a reader of the interface `babregen ui` clicks it.
 
 Everything here is a FIXTURE. The project is the sample repository in the subdirectory
 ``demo`` of its repository (as ``mathregen`` lies in ``babregen-examples``), with two tracked

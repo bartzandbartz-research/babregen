@@ -219,14 +219,11 @@ def test_the_setup_files_of_the_plan_are_asked_for_with_their_commands(sub):
     assert 'class="go"' not in body.split('<div class="lead', 1)[1].split("</div>")[0]
 
 
-def test_the_tutorial_types_the_setup_commands_that_the_page_shows():
-    """The listing of the browser tutorial is the command block of the state "setup".
-    The plan is a template of the examples, which the setup page reads at the pinned tag:
+def test_the_setup_files_of_the_plan_are_those_that_the_setup_page_checks():
+    """The plan is a template of the examples, which the setup page reads at the pinned tag:
     its check cell compares the files of that plan with the files that the block writes.
     """
     docs = Path(__file__).resolve().parents[1] / "docs" / "tutorials"
-    shown = guide.setup_commands("regen/runs/study", config.SETUP_FILES)
-    assert shown in (docs / "full-workflow-browser.qmd").read_text(encoding="utf-8")
     names = ", ".join(f'"{name}"' for name in config.SETUP_FILES)
     setup = (docs / "full-workflow-setup.qmd").read_text(encoding="utf-8")
     assert f"assert PLAN.setup == ({names})" in setup

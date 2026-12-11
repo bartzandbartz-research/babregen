@@ -86,7 +86,7 @@ CONVENTIONAL_RE := ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|rever
 
 .DEFAULT_GOAL := help
 .PHONY: help sync test test-fast format lint lint-report guard no-runtime-deps \
-        check-quarto doc doc-publish build verify preflight check-commits \
+        check-quarto doc doc-publish build verify verify-log preflight check-commits \
         docs-stubs changelog-preview release release-commit ship publish publish-test gitlab-release \
         freeze-commit clean regen-check regen-eval
 
@@ -249,6 +249,16 @@ verify: guard lint test doc  ## Full pre-release verification: guard, lint, test
 	@echo "==> verify: all checks passed"
 	@test -n "$(IN_PIPELINE)" || \
 		echo "==> Next: safe to push - or start a release with: make preflight"
+
+# For a run whose output is not watched, such as a background job. A wrapper of the form
+# `make verify > log; echo done` ends with the exit code of its last command and so reports
+# success after a failed verify. This target keeps the output in verify.log, writes the exit
+# code of verify as the last line of the log, and exits with that code.
+verify-log:  ## verify with its output in verify.log; exits with the exit code of verify
+	@$(MAKE) --no-print-directory verify > verify.log 2>&1; rc=$$?; \
+	echo "VERIFY_EXIT=$$rc" >> verify.log; \
+	grep -E '^(FAILED|ERROR)|AssertionError|Error [0-9]+$$' verify.log | tail -n 20; \
+	tail -n 1 verify.log; exit $$rc
 
 # ---------------------------------------------------------------------------
 # Release - three commands, end to end:

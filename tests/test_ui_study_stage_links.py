@@ -3,7 +3,7 @@
 
 """Tests from the deep check of 2026-12-05: the mark "here" and the links of the study table.
 
-The tutorial (docs/tutorials/full-workflow-browser.qmd) tells the reader not to follow
+The reader of the page "Study" is not meant to follow
 "start the gate" and "start the coding". These tests say what each link does in each
 state. A test asserts what would be right; a test that FAILS is a finding.
 """

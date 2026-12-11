@@ -144,11 +144,6 @@ note = ""
 # `babregen add-consumer` appends a consumer; say in its note what it relies on.
 
 [[consumers]]
-ref = "docs/tutorials/full-workflow-browser.qmd"
-kind = "doc"
-note = "quotes the lines of WHO and the leads of an action"
-
-[[consumers]]
 ref = "docs/ui.qmd"
 kind = "doc"
 note = "names next_action and the states of a study"

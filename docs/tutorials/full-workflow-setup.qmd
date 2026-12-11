@@ -13,14 +13,12 @@ to a finished and committed archive of a study. Nothing is assumed about babrege
 regenerative software, mutation analysis or local language models. A terminal, git and
 Python are assumed at a basic level.
 
-The tutorial has three pages. This page is the setup, which both ways through the study
-need. It has two parts. Part 1 is done once on a new machine: the tools, the model and
+The tutorial has two pages. This page is the setup. It has two parts. Part 1 is done once on a new machine: the tools, the model and
 its hash (@sec-fw-tools to @sec-fw-hash). Part 2 is done once for each study: the clone,
 the helper scripts and the protocol record with its freeze (@sec-fw-clone to
-@sec-fw-drafts). The study itself follows on one of two pages,
-[in a terminal](full-workflow-terminal.qmd) or
-[in the browser](full-workflow-browser.qmd). @sec-fw-next says what the setup leaves behind and how the
-two pages differ. Links to other pages give background and are never needed to go on.
+@sec-fw-drafts). The study itself follows on the page
+[in a terminal](full-workflow-terminal.qmd). @sec-fw-next says what the setup leaves
+behind. Links to other pages give background and are never needed to go on.
 
 ```{python}
 #| label: setup
@@ -85,7 +83,11 @@ the freeze wrote the protocol record although `MODEL` and `SHA` were empty, so t
 record names neither the identifier of the model nor its hash, and the archive of the
 study states this as a deviation. The variables `ARCHIVE` and `PUBLISHED_TAG`, the
 check with `git ls-remote`, and the check that refuses the freeze with an empty variable
-were added after that run and have not yet been typed by a person.
+were added after that run. On 2026-12-11 a script ran these
+listings as the page has them, in a new clone and against a local copy of
+babregen-examples. The freeze wrote no record with `MODEL`, `SHA` or both empty and the
+record with both values otherwise. The publication was refused for the number 3, which
+was taken, and went through for the number 4. No person has typed them yet.
 
 A hidden cell at the end of the page compares every `babregen` subcommand and option of
 the listings with the help of the tool.
@@ -157,7 +159,7 @@ names it as the proposer (@sec-fw-models).
 | 1 | tools, model, clone | @sec-fw-tools to @sec-fw-first-check | (before the figure) | M | 1 h, mostly downloads |
 | 2 | helper scripts and freeze | @sec-fw-scripts, @sec-fw-freeze | check; approve the protocol | J1, M2 | 15 min |
 | 3 | drafts of the records | @sec-fw-drafts | new-unit --dry-run | M, a box without a label | 1 min |
-| 4 to 11 | the study, from the controls to the results | the page [in a terminal](full-workflow-terminal.qmd) or [in the browser](full-workflow-browser.qmd) | score to coding check | M3 to M7, J2 to J4, G1, G2, O1, P1, P2 | see there |
+| 4 to 11 | the study, from the controls to the results | the page [in a terminal](full-workflow-terminal.qmd) | score to coding check | M3 to M7, J2 to J4, G1, G2, O1, P1, P2 | see there |
 
 : The stages of the tutorial. The stages 1 to 3 are this page. The times are those of a machine with Apple silicon and are meant as an order of magnitude. {#tbl-fw-stages}
 
@@ -461,8 +463,9 @@ The last command must list `regen/agents.toml` and the three scripts. Read the s
 before you use them. They run with your rights. @sec-fw-listings shows them in full.
 
 The browser interface starts the script of the coding by a button and reads the command
-from `regen/agents.toml`. The file is copied now, so that it is part of the freeze and
-the choice between the two pages of the study stays open. This is its content:
+from `regen/agents.toml`. The file is copied now, so that it is part of the freeze. The
+study of this tutorial types the script in a terminal and does not need the file.
+[The browser interface](../ui.qmd) describes the buttons. This is its content:
 
 ```{python}
 #| echo: false
@@ -471,8 +474,8 @@ print(f"```toml\n{(TEMPLATES / 'agents.toml').read_text(encoding='utf-8').rstrip
 ```
 
 `{brief}` is replaced by the path of the brief of the role. A command of this file runs
-only after you have approved it once in a terminal. The page of the study in the browser
-does that with `babregen ui --approve`, which shows every argument before it asks.
+only after you have approved it once in a terminal, with `babregen ui --approve`, which
+shows every argument before it asks.
 
 The file holds the identifier of the proposer as text. If `echo $MODEL` prints another
 identifier than `qwen4-35b-a3b` (@sec-fw-models), put yours into the file with this
@@ -778,10 +781,10 @@ git worktree remove --force ../../mathregen-draft
 their reasons, and the decisions. This is the knowledge that no tool can read from the
 code.
 
-## The state that the setup leaves, and two ways to go on {#sec-fw-next}
+## The state that the setup leaves {#sec-fw-next}
 
-The setup is finished. One listing shows the state that both pages of the study
-expect:
+The setup is finished. One listing shows the state that the page of the study
+expects:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -797,44 +800,11 @@ cannot read. The
 status must print nothing. The third command must show the commit of the freeze. `ls`
 must list the three helper scripts.
 
-The study itself is taken on one of two pages (@tbl-fw-two-ways). Both take the same
-stages in the same order: the controls, the mutation analysis, the canary, the runs,
-their reproduction, the gate, the coding and the results.
-
-| | [in a terminal](full-workflow-terminal.qmd) | [in the browser](full-workflow-browser.qmd) |
-|:--|:--|:--|
-| candidates of the controls, files of the setup | a listing | the same commands, in the terminal |
-| options of the generator | the shell array `GEN` | the page "Settings", and the defaults of `local` |
-| controls | `babregen score`, seven times, with `--base my-study-v1` | the page "Study" names each control, with the base `HEAD` |
-| mutation analysis | `babregen mutate --timeout 10` | the page "Study" names each unit, with 10 seconds |
-| canary | `babregen local --canary`, then `grep` in `run.toml` | "run the canary", then the table of the result page |
-| runs | `babregen local --seed`, in a loop | the page "Study" names each run |
-| an aborted run | the same command with the name `-try2` | the same form, which gives `-try2` |
-| reproduction | `babregen rescore` | the page "Study" names it after the last run |
-| home directory, check of the records | a listing | the same listing, in the terminal |
-| commit of the machine part | `git add`, `git commit` | "commit the machine part" |
-| the log of a command | a file `.log` in the archive | the page of the job, outside the archive |
-| the operator script of the gate, the start of the coding | a listing | the same listing, in a terminal beside the browser |
-| a review page | built by `gate page` or `coding page` and opened as a file | built by a button and served by the interface |
-| the answers of a page | `intake` with the path of the download | a file chooser on the page of the directory |
-| a commit of the gate or of the coding | `git add` and `git commit` | a button with a fixed list of files and a fixed message |
-| the agents of the coding | the script `propose_coding.py`, typed | two buttons that start the same script |
-| the files that are written | `regen/runs/study/gate`, and `regen/runs/study/coding` or `regen/runs/study/practice/coding` | the same |
-| the reports of the results | listings | the same listings, in the terminal |
-| tested | the whole study with babregen 0.11.0, on 2026-12-10 | the machine part with three runs, and the gate and the coding up to the first review page of each, with an earlier release |
-
-: The two pages of the study. {#tbl-fw-two-ways}
-
-Both ways call the same functions of babregen and write the same files to the same
-places. Finish a step in the way in which it was begun. The browser keeps the answers
-of a review page for the address of that page. A page that was opened as a file has
-another address than the same page in the interface. The gate and the coding are two
-steps, so one may be taken in the terminal and the other in the browser. A reader may
-also type the machine part in a terminal and take the gate and the coding in the
-browser.
-
-Each of the two pages begins with the check of this section and sets the shell
-variables again, so it can be started in a new terminal on another day.
+The study itself is taken on the page [in a terminal](full-workflow-terminal.qmd). It
+takes these stages in this order: the controls, the mutation analysis, the canary, the
+runs, their reproduction, the gate, the coding and the results. The page begins with the
+check of this section and sets the shell variables again, so it can be started in a new
+terminal on another day.
 
 ## Reference {.unnumbered}
 

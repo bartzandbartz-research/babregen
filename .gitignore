@@ -49,3 +49,6 @@ CLAUDE.local.md
 /_environment.local
 
 /_*.local
+
+# The log of `make verify-log`
+/verify.log
