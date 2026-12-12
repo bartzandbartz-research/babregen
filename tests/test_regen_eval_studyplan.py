@@ -363,7 +363,7 @@ def test_the_plan_may_name_the_generator_of_the_runs(tmp_path):
         ("context_length = 0", "generator: context_length must be a whole number"),
         ('model = ""', "generator: model must not be empty"),
         ("model = 3", "plan.generator.model must be a string"),
-        ("temperature = 0.7", "unknown key plan.generator.'temperature'"),
+        ("seed = 1", "unknown key plan.generator.'seed'"),
     ],
 )
 def test_a_generator_with_an_odd_value_is_refused_with_its_key(line, said):
@@ -376,3 +376,154 @@ def test_the_choices_of_the_generator_are_those_of_the_driver():
     from babregen.drivers.local import TEMPLATES
 
     assert sorted(config.TEMPLATES) == sorted(TEMPLATES)
+
+
+SAMPLING = """
+[plan.generator]
+model = "qwen4-35b-a3b"
+template = "qwen4"
+reasoning = "off"
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+score_timeout = 120
+"""
+
+
+def test_the_generator_may_name_the_sampling_and_the_scoring_time_limit(tmp_path):
+    """The sampling of clause (6) stood only in the prose of the protocol record, so a tool
+    that starts runs from the plan relied on the defaults of local matching it."""
+    _ui(tmp_path, HEAD + PLAN + SAMPLING)
+    path = tmp_path / "regen" / "ui.toml"
+    ui = config.load_ui(tmp_path)
+    made = ui.plan.generator
+    assert (made.temperature, made.top_p, made.top_k, made.score_timeout) == (
+        0.7,
+        0.8,
+        20,
+        120,
+    )
+    # what is written reads back to the same value and to the same text
+    config.write_ui(tmp_path, ui)
+    assert config.load_ui(tmp_path) == ui
+    again = config.dump_ui(ui)
+    path.write_text(again)
+    assert config.dump_ui(config.load_ui(tmp_path)) == again
+    assert again.count("temperature = 0.7") == 1
+    assert "score_timeout = 120\n" in again
+
+
+def test_a_generator_without_the_sampling_is_read_as_before_and_written_back_alike(
+    tmp_path,
+):
+    text = config.dump_ui(
+        config.UiConfig(
+            study="study",
+            plan=config.load_plan(PLAN + GENERATOR, "p"),
+        )
+    )
+    for key in ("temperature", "top_p", "top_k", "score_timeout"):
+        assert key not in text
+    _ui(tmp_path, text)
+    ui = config.load_ui(tmp_path)
+    generator = ui.plan.generator
+    assert (generator.temperature, generator.top_p) == (None, None)
+    assert (generator.top_k, generator.score_timeout) == (None, None)
+    assert config.dump_ui(ui) == text
+    assert "temperature" not in " ".join(config.plan_words(ui.plan))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "temperature = -0.1",
+        "temperature = nan",
+        "temperature = inf",
+        'temperature = "hot"',
+        "temperature = true",
+        "top_p = 0",
+        "top_p = 1.5",
+        "top_p = nan",
+        "top_p = false",
+        'top_p = "0.8"',
+        "top_k = -1",
+        "top_k = 2.5",
+        "top_k = true",
+        'top_k = "20"',
+        "score_timeout = 0",
+        "score_timeout = -5",
+        "score_timeout = inf",
+        "score_timeout = nan",
+        "score_timeout = true",
+        'score_timeout = "120"',
+    ],
+)
+def test_a_sampling_value_out_of_range_or_of_a_wrong_type_is_refused_with_its_key(
+    tmp_path, line
+):
+    key = line.split(" = ")[0]
+    _ui(tmp_path, HEAD + PLAN + f"[plan.generator]\n{line}\n")
+    with pytest.raises(ConfigurationError) as caught:
+        config.load_ui(tmp_path)
+    message = str(caught.value)
+    assert str(tmp_path / "regen" / "ui.toml") in message
+    assert key in message
+    with pytest.raises(ConfigurationError) as caught:
+        config.load_plan(PLAN + f"[plan.generator]\n{line}\n", "p")
+    assert key in str(caught.value)
+
+
+def test_the_boundaries_of_the_sampling_are_accepted():
+    made = config.Generator(temperature=0, top_p=1, top_k=0, score_timeout=0.5)
+    assert (made.temperature, made.top_p, made.top_k) == (0, 1, 0)
+
+
+def test_the_words_of_a_plan_say_the_sampling_that_is_set():
+    plan = config.load_plan(PLAN + SAMPLING, "p")
+    assert config.plan_words(plan)[-1] == (
+        "generator: model qwen4-35b-a3b, SHA-256 of the model file open, context length "
+        "open, template qwen4, reasoning off, temperature 0.7, top-p 0.8, top-k 20, "
+        "time limit of a scoring call 120 seconds"
+    )
+    part = config.load_plan(PLAN + "[plan.generator]\ntop_k = 0\n", "p")
+    assert config.plan_words(part)[-1].endswith("reasoning open, top-k 0")
+
+
+def _local_parser():
+    import argparse
+
+    from babregen.cli import build_parser
+
+    parser = build_parser()
+    (sub,) = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
+    return sub.choices["local"]
+
+
+@pytest.mark.parametrize("sampling", [True, False])
+def test_the_options_of_a_generator_are_accepted_by_local(sampling):
+    extra = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "score_timeout": 120}
+    made = config.Generator(
+        "qwen4-35b-a3b", "ab" * 32, 32768, "qwen4", "off", **(extra if sampling else {})
+    )
+    options = made.options()
+    assert options[:10] == [
+        "--model",
+        "qwen4-35b-a3b",
+        "--model-sha256",
+        "ab" * 32,
+        "--context-length",
+        "32768",
+        "--template",
+        "qwen4",
+        "--reasoning",
+        "off",
+    ]
+    assert (len(options) == 18) is sampling
+    args = _local_parser().parse_args(["unit", "--protocol", "p", *options])
+    assert args.model == "qwen4-35b-a3b"
+    assert (args.model_sha256, args.context_length) == ("ab" * 32, 32768)
+    assert (args.template, args.reasoning) == ("qwen4", "off")
+    if sampling:
+        assert (args.temperature, args.top_p, args.top_k) == (0.7, 0.8, 20)
+        assert args.score_timeout == 120
+    assert config.Generator().options() == []

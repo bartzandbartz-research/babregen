@@ -20,6 +20,7 @@ __all__ = [
     "ExternalToolError",
     "require_executable",
     "require_timeout",
+    "sampling_problem",
 ]
 
 DEFAULT_TIMEOUT = 120.0
@@ -109,3 +110,37 @@ def require_timeout(value: float, option: str) -> float:
     if not (math.isfinite(value) and value > 0):
         raise ConfigurationError(f"{option} must be positive and finite, got {value}")
     return value
+
+
+def sampling_problem(key: str, value: float) -> str | None:
+    """What is wrong with `value` as the sampling value `key`, or ``None``.
+
+    The one statement of the ranges: the options of ``babregen local`` and the keys of
+    the table ``[plan.generator]`` of the plan of a study are refused by it, so the two
+    cannot drift.
+
+    Args:
+        key: One of ``temperature``, ``top_p``, ``top_k`` and ``score_timeout``.
+        value: The number to check.
+
+    Returns:
+        str | None: The range that `value` misses, as ``must be ...``, or ``None``.
+
+    Examples:
+        ```{python}
+        from babregen._tools import sampling_problem
+
+        print(sampling_problem("top_p", 1.5), sampling_problem("top_p", 0.8))
+        ```
+    """
+    if key == "temperature":
+        ok = math.isfinite(value) and value >= 0
+        return None if ok else "must be finite and not negative"
+    if key == "top_p":
+        return None if 0 < value <= 1 else "must be in (0, 1]"
+    if key == "top_k":
+        return None if value >= 0 else "must not be negative"
+    if key == "score_timeout":
+        ok = math.isfinite(value) and value > 0
+        return None if ok else "must be positive and finite"
+    raise KeyError(key)

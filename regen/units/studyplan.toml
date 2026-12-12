@@ -33,6 +33,7 @@ public = [
 ]
 depends_on = [
     "babregen._tools.ConfigurationError",
+    "babregen._tools.sampling_problem",
     "babregen.spec.toml_string",
 ]
 evaluations = ["tests/test_regen_eval_studyplan.py"]
@@ -119,7 +120,7 @@ top-level key, a file without the table and every odd value of the table with th
 the file. plan_words says a plan in lines that a person compares with the protocol record:
 each control with its unit, its verdict and its source, the units, the seeds, the number of
 runs with the repetitions, the three limits (a limit that is left out is "open") and the
-files of the setup."""
+files of the setup. When the plan sets the sampling of the generator, plan_words adds it to the line."""
 reason = """
 The reader of the tutorial typed the table into regen/ui.toml in an editor, about 45 lines,
 where ADR 0002 says that no person writes the file (review of the setup page of 2026-12-06).
@@ -129,6 +130,7 @@ words are what the command can offer for the comparison."""
 evaluations = [
     "test_a_plan_file_holds_the_one_table_and_is_read_as_strictly",
     "test_the_words_of_a_plan_say_what_the_protocol_record_states",
+    "test_the_words_of_a_plan_say_the_sampling_that_is_set",
 ]
 decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
 
@@ -193,14 +195,24 @@ empty string, a template or a reasoning mode that babregen local does not know, 
 not 64 hexadecimal digits, a context length below 1 and an unknown key are refused with the name
 of the key. The table survives a write, a plan file gives the same generator, and plan_words
 says it in one line, with open for a value that is left out. TEMPLATES holds the templates of
-the driver."""
+the driver. It may also name the sampling: temperature, top_p, top_k and score_timeout, each
+optional and refused outside the range that babregen local accepts for its option
+(sampling_problem states the ranges for both), and a bool is no number. A table without them is
+read as before and written back unchanged. Generator.options gives the generator as the
+arguments of babregen local."""
 reason = """
-The template and the reasoning mode of the runs stood only in the prose of the protocol record.
+The sampling of clause (6) of a protocol record could not be named, so a tool that starts runs
+from the plan relied on the defaults of local matching the protocol by luck. The template and the reasoning mode of the runs stood only in the prose of the protocol record.
 No tool could fill them in or compare them, and a run with the default template of local would
 have been recorded as a run of the study (walk of the study of 2026-12-11)."""
 evaluations = [
     "test_the_plan_may_name_the_generator_of_the_runs",
     "test_a_generator_with_an_odd_value_is_refused_with_its_key",
     "test_the_choices_of_the_generator_are_those_of_the_driver",
+    "test_the_generator_may_name_the_sampling_and_the_scoring_time_limit",
+    "test_a_generator_without_the_sampling_is_read_as_before_and_written_back_alike",
+    "test_a_sampling_value_out_of_range_or_of_a_wrong_type_is_refused_with_its_key",
+    "test_the_boundaries_of_the_sampling_are_accepted",
+    "test_the_options_of_a_generator_are_accepted_by_local",
 ]
 decisions = ["browser-interface", "interface-moves-to-babregen-slm"]

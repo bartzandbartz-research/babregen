@@ -755,6 +755,43 @@ def test_plan_writes_the_three_values_of_a_study_and_says_the_plan_in_words(
     assert out.splitlines() == lines[1:-1]
 
 
+def test_plan_shows_the_sampling_of_the_generator_when_the_plan_names_it(
+    tmp_path, capsys
+):
+    repo, plan = _plan_repo(tmp_path)
+    plan.write_text(
+        PLAN_FILE
+        + '\n[plan.generator]\ntemplate = "qwen4"\ntemperature = 0.7\ntop_p = 0.8\n'
+        "top_k = 20\nscore_timeout = 120\n",
+        encoding="utf-8",
+    )
+    args = ("plan", str(plan), "--study", "study")
+    code, out, err = run_writer(repo, capsys, *args)
+    assert (code, err) == (0, "")
+    assert (
+        "  generator: model open, SHA-256 of the model file open, context length open, "
+        "template qwen4, reasoning open, temperature 0.7, top-p 0.8, top-k 20, "
+        "time limit of a scoring call 120 seconds"
+    ) in out.splitlines()
+    text = (repo / "regen/ui.toml").read_text(encoding="utf-8")
+    assert "top_p = 0.8\n" in text and "score_timeout = 120\n" in text
+    code, out, _ = run_writer(repo, capsys, "plan")
+    assert "top-k 20" in out
+    # a plan without the values does not mention them
+    plan.write_text(PLAN_FILE + '\n[plan.generator]\ntemplate = "qwen4"\n')
+    code, out, _ = run_writer(repo, capsys, "plan", str(plan))
+    assert code == 0
+    assert "template qwen4, reasoning open\n" in out + "\n"
+    for word in ("temperature", "top-p", "top-k", "scoring call"):
+        assert word not in out
+    # a value out of range is refused with its key and nothing is written
+    plan.write_text(PLAN_FILE + "\n[plan.generator]\ntop_p = 1.5\n")
+    before = (repo / "regen/ui.toml").read_bytes()
+    code, _, err = run_writer(repo, capsys, "plan", str(plan))
+    assert code == 2 and "top_p" in err
+    assert (repo / "regen/ui.toml").read_bytes() == before
+
+
 def test_plan_keeps_what_it_is_not_given_and_writes_what_the_start_page_writes(
     tmp_path, capsys
 ):

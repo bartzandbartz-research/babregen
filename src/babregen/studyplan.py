@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from babregen._tools import ConfigurationError
+from babregen._tools import ConfigurationError, sampling_problem
 from babregen.spec import toml_string
 
 __all__ = [
@@ -136,6 +136,12 @@ class Generator:
         context_length (int | None): The context length the model is loaded with.
         template (str): The prompt format, one of `TEMPLATES`.
         reasoning (str): The reasoning mode, one of `REASONING`.
+        temperature (float | None): The sampling temperature, finite and not negative;
+            ``None`` if the plan leaves it open.
+        top_p (float | None): The nucleus sampling threshold, above 0 and at most 1.
+        top_k (int | None): The number of most likely tokens sampled from, not negative.
+        score_timeout (float | None): The seconds that one scoring call may take, the
+            ``--score-timeout`` of ``local``: positive and finite.
 
     """
 
@@ -144,6 +150,10 @@ class Generator:
     context_length: int | None = None
     template: str = ""
     reasoning: str = ""
+    temperature: float | None = None
+    top_p: float | None = None
+    top_k: int | None = None
+    score_timeout: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.model, str) or "\n" in self.model:
@@ -161,6 +171,52 @@ class Generator:
             raise ValueError(
                 "plan: generator: reasoning must be one of: " + ", ".join(REASONING)
             )
+        for key in _SAMPLING:
+            value = getattr(self, key)
+            if value is None:
+                continue
+            wanted = int if key == "top_k" else (int, float)
+            if isinstance(value, bool) or not isinstance(value, wanted):
+                raise ValueError(  # noqa: TRY004
+                    f"plan: generator: {key} must be "
+                    + ("a whole number" if key == "top_k" else "a number")
+                )
+            if (problem := sampling_problem(key, value)) is not None:
+                raise ValueError(f"plan: generator: {key} {problem}, got {value}")
+
+    def options(self) -> list[str]:
+        """The generator as the arguments of ``babregen local``.
+
+        The options come in the order of the help of ``local``: the model, its hash, the
+        context length, the template, the reasoning mode, the time limit of a scoring
+        call and the sampling. A value that is open is left out.
+
+        Returns:
+            list[str]: The option names, each followed by its value.
+
+        Examples:
+            ```{python}
+            from babregen.studyplan import Generator
+
+            print(Generator(model="m", template="qwen4", top_k=20).options())
+            ```
+        """
+        options: list[str] = []
+        for key in _OPTION_ORDER:
+            if (value := getattr(self, key)) not in ("", None):
+                options += ["--" + key.replace("_", "-"), str(value)]
+        return options
+
+
+_SAMPLING = ("score_timeout", "temperature", "top_p", "top_k")
+_OPTION_ORDER = (
+    "model",
+    "model_sha256",
+    "context_length",
+    "template",
+    "reasoning",
+    *_SAMPLING,
+)
 
 
 def _count(label: str, value: object, low: int = 1) -> None:
@@ -297,6 +353,7 @@ def ui_path(root: Path) -> Path:
 
 _TYPES: dict[type, str] = {
     int: "an integer",
+    float: "a number",
     str: "a string",
     list: "an array",
     dict: "a table",
@@ -326,7 +383,12 @@ def strict_keys(
                 f"{path}: unknown key {where}{key!r}; the keys are: {allowed}"
             )
         wanted = keys[key]
-        if not isinstance(value, wanted) or (wanted is int and isinstance(value, bool)):
+        kinds = (int, float) if wanted is float else (wanted,)
+        if (
+            not isinstance(value, kinds)
+            or isinstance(value, bool)
+            and wanted is not bool
+        ):
             raise ConfigurationError(f"{path}: {where}{key} must be {_TYPES[wanted]}")
 
 
@@ -440,9 +502,21 @@ def plan_words(plan: StudyPlan) -> list[str]:
             f"{made.model_sha256 or 'open'}, context length "
             f"{made.context_length or 'open'}, template {made.template or 'open'}, "
             f"reasoning {made.reasoning or 'open'}"
+            + "".join(
+                f", {label} {getattr(made, key)}{unit}"
+                for key, label, unit in _SAMPLING_WORDS
+                if getattr(made, key) is not None
+            )
         )
     return lines
 
+
+_SAMPLING_WORDS = (
+    ("temperature", "temperature", ""),
+    ("top_p", "top-p", ""),
+    ("top_k", "top-k", ""),
+    ("score_timeout", "time limit of a scoring call", " seconds"),
+)
 
 _PLAN_KEYS: dict[str, type] = {
     "controls": list,
@@ -461,6 +535,10 @@ _GENERATOR_KEYS: dict[str, type] = {
     "context_length": int,
     "template": str,
     "reasoning": str,
+    "temperature": float,
+    "top_p": float,
+    "top_k": int,
+    "score_timeout": float,
 }
 _REPETITION_KEYS: dict[str, type] = {"unit": str, "seed": int}
 _CONTROL_KEYS: dict[str, type] = {"name": str, "unit": str, "expected": str}
@@ -530,6 +608,10 @@ def _generator(path: Path, table: Mapping[str, Any]) -> Generator:
         table.get("context_length"),
         table.get("template", ""),
         table.get("reasoning", ""),
+        table.get("temperature"),
+        table.get("top_p"),
+        table.get("top_k"),
+        table.get("score_timeout"),
     )
 
 
@@ -575,10 +657,10 @@ def _dump_plan(plan: StudyPlan) -> str:
         while at < len(lines) and lines[at]:
             at += 1
         table = ["", "[plan.generator]"]
-        for key in ("model", "model_sha256", "context_length", "template", "reasoning"):
+        for key in _OPTION_ORDER:
             value = getattr(made, key)
             if value not in ("", None):
-                shown = value if isinstance(value, int) else toml_string(value)
+                shown = toml_string(value) if isinstance(value, str) else repr(value)
                 table.append(f"{key} = {shown}")
         lines[at:at] = table
     for unit, seed in plan.repetitions:

@@ -547,7 +547,7 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 | `setup` | the files that the study wants below `<study>/setup/` before its first run |
 | `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
 | `[[plan.repetitions]]` | one completed run that the protocol repeats once, with its `unit` and its `seed` |
-| `[plan.generator]` | the generator of the runs: `model`, `model_sha256`, `context_length`, `template` and `reasoning` |
+| `[plan.generator]` | the generator of the runs: `model`, `model_sha256`, `context_length`, `template`, `reasoning`, `temperature`, `top_p`, `top_k` and `score_timeout` |
 
 : The keys of the table `[plan]`. {#tbl-plan-keys}
 
@@ -565,11 +565,23 @@ model_sha256 = "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b
 context_length = 32768
 template = "qwen4"
 reasoning = "off"
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+score_timeout = 120
 ```
 
 Each of its keys may be left out, and a value that is left out is open. `template` is one
 of the templates of [`local`](#local), `reasoning` is `off`, `on` or `none`, and
-`model_sha256` is the SHA-256 of the model file as 64 hexadecimal digits. The command
+`model_sha256` is the SHA-256 of the model file as 64 hexadecimal digits. The four keys
+`temperature`, `top_p`, `top_k` and `score_timeout` are the options `--temperature`,
+`--top-p`, `--top-k` and `--score-timeout` of `local`, in the ranges that `local` accepts
+for them: a temperature that is finite and not negative, a top-p above 0 and at most 1, a
+top-k that is a whole number and not negative, and a time limit in seconds that is
+positive and finite. A bool is no number. A plan written by babregen 0.14 has none of them
+and is read as before. The function `babregen.studyplan.Generator.options` gives the
+generator as the arguments of `local`, so a tool that starts runs from the plan does not
+build the list by hand. The command
 `local` does not read the table: its options decide what a run uses. The table is data
 for a tool that fills the options in and compares them, such as the interface of
 babregen-slm. Since version 0.13.0.

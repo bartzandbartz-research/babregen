@@ -99,7 +99,6 @@ import hashlib
 import http.client
 import ipaddress
 import json
-import math
 import os
 import re
 import socket
@@ -119,6 +118,7 @@ from babregen._tools import (
     ExternalToolError,
     require_executable,
     require_timeout,
+    sampling_problem,
 )
 from babregen.judge import (
     RULE,
@@ -1365,12 +1365,9 @@ def _require_options(args: argparse.Namespace) -> None:
     ):
         if value < 1:
             raise ConfigurationError(f"{option} must be a positive integer")
-    if not (math.isfinite(args.temperature) and args.temperature >= 0):
-        raise ConfigurationError("--temperature must be finite and not negative")
-    if not 0 < args.top_p <= 1:
-        raise ConfigurationError("--top-p must be in (0, 1]")
-    if args.top_k < 0:
-        raise ConfigurationError("--top-k must not be negative")
+    for key in ("temperature", "top_p", "top_k"):
+        if (problem := sampling_problem(key, getattr(args, key))) is not None:
+            raise ConfigurationError(f"--{key.replace('_', '-')} {problem}")
     # The template knows which reasoning modes it has: render nothing to ask it.
     TEMPLATES[args.template][0](SYSTEM, "", args.reasoning)
 

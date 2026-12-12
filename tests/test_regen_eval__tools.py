@@ -43,6 +43,7 @@ def test_the_public_names_are_pinned():
         "ExternalToolError",
         "require_executable",
         "require_timeout",
+        "sampling_problem",
     ]
 
 
@@ -152,3 +153,29 @@ def test_a_value_that_is_not_a_number_is_a_type_error_not_a_refusal():
         require_timeout("5", "--timeout")  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         require_timeout(None, "--timeout")  # type: ignore[arg-type]
+
+
+def test_the_ranges_of_the_sampling_values():
+    from babregen._tools import sampling_problem
+
+    nan = float("nan")
+    inf = float("inf")
+    good = {
+        "temperature": (0, 0.7),
+        "top_p": (0.1, 1),
+        "top_k": (0, 20),
+        "score_timeout": (0.5, 120),
+    }
+    for key, values in good.items():
+        assert [sampling_problem(key, v) for v in values] == [None, None]
+    assert sampling_problem("temperature", -0.1) == "must be finite and not negative"
+    assert sampling_problem("temperature", inf) == "must be finite and not negative"
+    assert sampling_problem("top_p", 0) == "must be in (0, 1]"
+    assert sampling_problem("top_p", 1.5) == "must be in (0, 1]"
+    assert sampling_problem("top_k", -1) == "must not be negative"
+    assert sampling_problem("score_timeout", 0) == "must be positive and finite"
+    assert sampling_problem("score_timeout", inf) == "must be positive and finite"
+    for key in good:
+        assert sampling_problem(key, nan) is not None
+    with pytest.raises(KeyError):
+        sampling_problem("seed", 1)

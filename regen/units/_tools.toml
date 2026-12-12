@@ -15,6 +15,7 @@ public = [
     "ExternalToolError",
     "require_executable",
     "require_timeout",
+    "sampling_problem",
 ]
 depends_on = []
 evaluations = ["tests/test_regen_eval__tools.py"]
@@ -92,6 +93,20 @@ It is the default of every `--timeout` of the command line and of `local --score
 and so part of the documented behaviour of score and mutate: a change would silently
 alter which runs end as timeouts."""
 evaluations = ["test_the_default_timeout_is_120_seconds"]
+decisions = ["tools-provenance"]
+
+[[intent]]
+id = "TLS-5"
+scope = "sampling_problem"
+invariant = """
+`sampling_problem(key, value)` returns None when `value` is in the range of the sampling value
+`key` and else the words that finish the message, `must be ...`. The ranges are: temperature
+finite and not negative, top_p above 0 and at most 1, top_k not negative, score_timeout positive
+and finite. nan is outside every range. Another key raises KeyError."""
+reason = """
+The options of local and the keys of the table [plan.generator] name the same four values. One
+statement of the ranges keeps the two from drifting."""
+evaluations = ["test_the_ranges_of_the_sampling_values"]
 decisions = ["tools-provenance"]
 
 [[consumers]]
