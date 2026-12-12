@@ -50,6 +50,8 @@ td,th{border-top:1px solid #e2e2dc;padding:.35rem .5rem;text-align:left;vertical
 .bar{position:sticky;top:0;background:#1f3a5f;color:#fff;padding:.5rem 1.5rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap;z-index:5}
 .bar label{display:inline-flex;gap:.4rem;align-items:center}
 .bar button{margin-left:auto}
+.bar form:not([hidden]){display:contents}
+.bar form button{margin-left:0}
 .bar .next{flex-basis:100%;background:#fff3cd;color:#664d03;padding:.3rem .6rem;border-radius:4px}
 button{font:inherit;padding:.4rem .9rem;border-radius:6px;border:1px solid #1f3a5f;background:#1f3a5f;color:#fff;cursor:pointer}
 button[disabled]{opacity:.45;cursor:not-allowed}
@@ -182,7 +184,9 @@ function progress() {
   const done = data.items.filter(item => state.items[item.id] && state.items[item.id][steps.save_key]).length;
   const filled = data.meta.every(field => (state.meta[field.key] || "").trim() !== "");
   find(document, "[data-progress]").textContent = done + " of " + data.items.length + " done";
-  find(document, "[data-export]").disabled = !(done === data.items.length && filled);
+  const ready = done === data.items.length && filled;
+  find(document, "[data-export]").disabled = !ready;
+  find(document, "[data-submit-button]").disabled = !ready;
   notice();
 }
 function render(item, section) {
@@ -241,18 +245,25 @@ for (const field of data.meta) {
     progress();
   });
 }
+function canSubmit(protocol) { return /^https?:$/.test(protocol); }
+function answersText() {
+  const meta = Object.assign({}, state.meta, { page_sha256: pageSha, exported_at: now() });
+  return exportToml(data.export, meta, data.items, state.items);
+}
 const button = find(document, "[data-export]");
 button.textContent = "Download " + data.export.file_prefix + "-" + pageSha.slice(0, 8) + ".toml";
 button.addEventListener("click", () => {
-  const meta = Object.assign({}, state.meta, { page_sha256: pageSha, exported_at: now() });
-  const text = exportToml(data.export, meta, data.items, state.items);
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  link.href = URL.createObjectURL(new Blob([answersText()], { type: "text/plain" }));
   link.download = data.export.file_prefix + "-" + pageSha.slice(0, 8) + ".toml";
   document.body.appendChild(link);
   link.click();
   link.remove();
   find(document, "[data-next]").hidden = false;
+});
+find(document, "[data-submit]").hidden = !canSubmit(location.protocol);
+find(document, "[data-submit]").addEventListener("submit", () => {
+  find(document, '[name="answers"]').value = answersText();
 });
 progress();
 })();

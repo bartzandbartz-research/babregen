@@ -124,7 +124,9 @@ the page data, and that table is the table of `babregen.review.formats` for the 
 The export equals `dump` byte for byte for coding and for the gate. A table that is not the one
 of the formats is refused. The script is valid JavaScript and holds no field names of its own.
 The rule that a reason is required where two values differ is a pure function of the script,
-run alone in a test. After the download the page says where the file goes."""
+run alone in a test. After the download the page says where the file goes. Served over http or
+https, the page also offers a form that posts the same text as the download, to its own address
+and with no script that opens a connection."""
 reason = """
 If the page and the loader described the files each in their own way, a downloaded file could
 pass one and fail the other, or be accepted with a field that no reader expects. One table makes
@@ -140,5 +142,10 @@ evaluations = [
     "test_a_blocked_or_throwing_storage_keeps_the_answers_in_memory",
     "test_the_script_touches_the_storage_only_through_the_guarded_store",
     "test_a_reason_is_required_exactly_when_the_final_category_differs_from_the_own_one",
+    "test_the_page_carries_one_post_form_with_the_answers_and_the_page_hash",
+    "test_the_form_holds_no_absolute_address",
+    "test_the_form_is_shown_only_over_http_or_https",
+    "test_the_download_and_the_form_put_out_the_same_text",
+    "test_the_script_opens_no_connection",
 ]
 decisions = ["review-pages"]

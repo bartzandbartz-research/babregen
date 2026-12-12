@@ -631,3 +631,82 @@ def test_the_page_says_where_the_file_goes_after_the_download():
     assert "open its page Study" in page
     click = script.split('button.addEventListener("click"', 1)[1]
     assert 'find(document, "[data-next]").hidden = false;' in click
+
+
+# --- the form that a local server can receive -----------------------------------------
+
+
+def script_of(page: str) -> str:
+    return re.search(r"<script>(.*?)</script>", page, re.DOTALL).group(1)
+
+
+@pytest.mark.parametrize("make", [coding_spec, gate_spec])
+def test_the_page_carries_one_post_form_with_the_answers_and_the_page_hash(make):
+    page = build_page(make())
+    markup = without_data(page)
+    forms = re.findall(r"<form method=\"post\"[^>]*>.*?</form>", markup, re.DOTALL)
+    assert len(forms) == 1
+    form = forms[0]
+    assert form.startswith('<form method="post" action="" data-submit hidden>')
+    assert re.search(r'<(textarea|input)\b[^>]*name="answers"', form)
+    digest = re.search(r'name="page-sha256" content="([0-9a-f]{64})"', page)[1]
+    assert digest == page_sha256(make())
+    assert re.search(
+        rf'<input type="hidden" name="page_sha256" value="{digest}">', form
+    )
+    assert re.search(r'<button type="submit"[^>]*>Submit the answers</button>', form)
+
+
+@pytest.mark.parametrize("make", [coding_spec, gate_spec])
+def test_the_form_holds_no_absolute_address(make):
+    page = build_page(make())
+    form = re.search(r"<form method=\"post\".*?</form>", page, re.DOTALL).group(0)
+    for word in ("http://", "https://", "127.0.0.1", "localhost"):
+        assert word not in form
+        assert word not in page
+
+
+@needs_node
+def test_the_form_is_shown_only_over_http_or_https(tmp_path: Path):
+    script = script_of(build_page(coding_spec()))
+    line = re.search(r"^function canSubmit\(protocol\).*$", script, re.MULTILINE)
+    assert line, "the script has the pure function canSubmit(protocol)"
+    path = tmp_path / "can.js"
+    path.write_text(line.group(0), encoding="utf-8")
+    driver = tmp_path / "driver.js"
+    driver.write_text(
+        'const fs = require("fs");'
+        'const f = new Function(fs.readFileSync(process.argv[2], "utf8")'
+        '  + "; return canSubmit;")();'
+        'process.stdout.write(JSON.stringify(["http:", "https:", "file:", "", "ftp:"]'
+        ".map(f)));",
+        encoding="utf-8",
+    )
+    out = subprocess.run(
+        [NODE, str(driver), str(path)], check=True, capture_output=True, text=True
+    ).stdout
+    assert json.loads(out) == [True, True, False, False, False]
+    assert "canSubmit(location.protocol)" in script
+    assert (
+        'find(document, "[data-submit]").hidden = !canSubmit(location.protocol)'
+        in script
+    )
+
+
+def test_the_download_and_the_form_put_out_the_same_text():
+    script = script_of(build_page(coding_spec()))
+    assert script.count("exportToml(data.export") == 1
+    assert script.count("answersText()") == 3  # the definition and the two handlers
+    assert "function answersText()" in script
+    download = script.split('button.addEventListener("click"', 1)[1]
+    assert "new Blob([answersText()]" in download
+    assert ".value = answersText()" in script.split('addEventListener("submit"', 1)[1]
+    ready = script.split("function progress()", 1)[1].split("notice();", 1)[0]
+    assert '"[data-export]").disabled = !ready' in ready
+    assert '"[data-submit-button]").disabled = !ready' in ready
+
+
+def test_the_script_opens_no_connection():
+    script = script_of(build_page(coding_spec()))
+    for word in ("fetch", "XMLHttpRequest", "sendBeacon", "WebSocket"):
+        assert word not in script

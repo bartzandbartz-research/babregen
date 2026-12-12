@@ -576,6 +576,11 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
         f"<title>{esc(spec.title)}</title>\n<style>\n{CSS}</style></head><body>\n"
         f'<div class="bar"><strong data-progress></strong>{bar}'
         '<button type="button" data-export disabled>Download</button>'
+        '<form method="post" action="" data-submit hidden>'
+        '<textarea name="answers" hidden></textarea>'
+        f'<input type="hidden" name="page_sha256" value="{digest}">'
+        '<button type="submit" data-submit-button disabled>Submit the answers</button>'
+        "</form>"
         f'<span class="next" data-next hidden>{esc(_AFTER_DOWNLOAD)}</span></div>\n'
         '<p class="storage" data-storage hidden>Your answers are not kept across reloads: '
         "this browser does not let the page store them. Keep this page open until you "

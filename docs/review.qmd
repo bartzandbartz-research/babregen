@@ -184,6 +184,10 @@ inputs give the same bytes, so a reader can rebuild a page and compare. The answ
 in the browser under a key that contains the hash of the page, so two pages never share
 their state. When the person has answered everything, the page offers a file to download.
 
+When a local program serves the page over http, the page also offers a button that submits the
+answers as a form to its own address. Opened as a file, the page offers the download only. The
+submitted text is the text of the downloaded file, and the page opens no connection by script.
+
 The first coding page has one section for each run. The section opens with a button. After the
 person has pressed it, the section shows the facts of the run so that no other file needs to
 be opened: the unit, the protocol, the history of the attempts, the failing evaluations of the

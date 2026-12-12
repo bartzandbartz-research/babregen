@@ -549,7 +549,11 @@ def test_the_first_page_is_deterministic_offline_and_selects_nothing(started):
     assert not re.search(
         r"<(?:input|option)\b[^>]*\b(?:checked|selected)\b", visible(text)
     )
-    assert not re.search(r"(?:src|href|action)=|url\(|@import", text)
+    # the one form posts to the page's own address: its empty action is no resource
+    assert not re.search(
+        r"(?:src|href|action)=|url\(|@import", text.replace(' action=""', "")
+    )
+    assert text.count('action=""') == 1
     assert text.count("<script") == 2
     assert str(started.root.resolve()) not in text and "/Users/" not in text
     assert not re.search(r"20\d\d-\d\d-\d\dT", text)
