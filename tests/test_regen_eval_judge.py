@@ -217,8 +217,17 @@ LOCKS = (
 )
 
 
-def test_a_candidate_that_locks_its_worktree_does_not_break_the_cleanup(repo, tmp_path):
+def test_a_candidate_that_locks_its_worktree_does_not_break_the_cleanup(
+    repo, tmp_path, monkeypatch
+):
+    # A temporary directory of its own: a second test run on the machine makes and
+    # removes worktrees in the shared one at the same time.
+    own = tmp_path / "tmp"
+    own.mkdir()
+    monkeypatch.setenv("TMPDIR", str(own))
+    monkeypatch.setattr(tempfile, "tempdir", str(own))
     before = set(Path(tempfile.gettempdir()).glob("babregen-worktree-*"))
+    assert before == set()
     code, run = judge(repo, tmp_path, GOOD + LOCKS, "locks")
     assert code == 0 and run["accepted"] is True
     assert git(repo, "worktree", "list").count("\n") == 0
