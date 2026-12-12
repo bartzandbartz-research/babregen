@@ -124,13 +124,14 @@ the page data, and that table is the table of `babregen.review.formats` for the 
 The export equals `dump` byte for byte for coding and for the gate. A table that is not the one
 of the formats is refused. The script is valid JavaScript and holds no field names of its own.
 The rule that a reason is required where two values differ is a pure function of the script,
-run alone in a test."""
+run alone in a test. After the download the page says where the file goes."""
 reason = """
 If the page and the loader described the files each in their own way, a downloaded file could
 pass one and fail the other, or be accepted with a field that no reader expects. One table makes
 the two ends agree."""
 evaluations = [
     "test_the_export_table_is_the_table_of_the_formats",
+    "test_the_page_says_where_the_file_goes_after_the_download",
     "test_an_export_table_that_is_not_the_formats_table_is_refused",
     "test_the_export_equals_dump_byte_for_byte_for_coding",
     "test_the_export_equals_dump_byte_for_byte_for_the_gate",
