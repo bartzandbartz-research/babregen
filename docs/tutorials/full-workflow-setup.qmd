@@ -721,6 +721,20 @@ PUBLISH=git@example.org:you/babregen-examples.git
 git ls-remote "$PUBLISH" 'refs/heads/archive/*' 'refs/tags/mathregen-study-*'
 ```
 
+The address `git@example.org:you/babregen-examples.git` does not exist, and
+`git ls-remote` waits on it without an answer. Stop it with Ctrl-C and set your address.
+The studies of this tutorial are published in babregen-examples itself, where only its
+owner may push:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+PUBLISH=git@gitlab.git.nrw:thomas.bartz-beielstein/babregen-examples.git
+git ls-remote "$PUBLISH" 'refs/heads/archive/*' 'refs/tags/mathregen-study-*'
+```
+
+A reader without that right takes the address of a copy (fork) of the repository, in the
+same form: `git@<server>:<account>/babregen-examples.git`.
+
 `git ls-remote` lists the archives that the repository holds already. babregen-examples
 holds earlier studies under the branches `archive/study-v1`, `archive/study-v2`, … and
 the tags `mathregen-study-v1`, `mathregen-study-v2`, …. A study is published under a
