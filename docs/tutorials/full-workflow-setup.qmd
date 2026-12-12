@@ -74,9 +74,12 @@ and its llama.cpp engine, a context length of 32768 and one prediction at a time
 listings ran from the tools to the publication, and the study went on in
 [the terminal](full-workflow-terminal.qmd). The hash of the model file was the value of
 @sec-fw-hash, and the outputs were those of the page. The listings
-now name the tag `babregen-v0.14.0`. It differs from that state in the pin of babregen,
-the lock files, the comments of one template and the table `[plan.generator]` of the
-plan template, and the listings were not typed again with it.
+now name the tag `babregen-v0.15.0`. It differs from that state in the pin of babregen,
+the lock files, the comments of one template, the table `[plan.generator]` of the plan
+template, which now also holds the sampling and the time limit of a scoring call, the new
+template `protocol.toml`, which is the protocol record as data, and the file `agents.toml`,
+which has an entry for the proposer of the gate and names the model by the placeholder
+`{model}`. The listings were not typed again with it.
 
 Two listings of that run had defects, which are repaired since then. The listing of the
 publication named the branch `archive/study-v2` and the tag `mathregen-study-v2`, which
@@ -356,17 +359,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.14.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.15.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.14.0` is the state of the examples that was checked against babregen
-0.14.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.15.0` is the state of the examples that was checked against babregen
+0.15.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.14.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.15.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -409,7 +412,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.14.0`, then `26 passed`, then
+The expected output is `babregen 0.15.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -418,7 +421,7 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.14.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 0.15.0, the clone is not at the tag: repeat @sec-fw-clone.
 An older release lacks commands and files that the listings of this page and of the
 study use.
 
@@ -441,14 +444,15 @@ library of Python only and talk to `http://127.0.0.1:1234`, the server of LM Stu
 
 The scripts go into the folder `regen/runs/study/`, where the whole archive of the study
 will be. The examples hold them as templates in the folder `templates/study/`, together
-with two files of the study. No file is typed and no editor is needed: the
+with three files of the study. No file is typed and no editor is needed: the
 templates are copied.
 
 | template | goes to | what it is |
 |:--|:--|:--|
 | `propose_gate.py`, `propose_coding.py` | `regen/runs/study/` | the helper scripts of @tbl-fw-scripts |
-| `agents.toml` | `regen/agents.toml` | the commands that the graphical interface of the package babregen-slm runs for the coding |
+| `agents.toml` | `regen/agents.toml` | the commands that the graphical interface of the package babregen-slm runs for the gate and for the coding |
 | `plan.toml` | stays where it is | the plan of the study as data, which @sec-fw-freeze writes into `regen/ui.toml` with a command |
+| `protocol.toml` | is not copied | the protocol record of @sec-fw-freeze as a template for a tool. The tutorial does not copy it and writes the record with the listing of that section |
 
 : The templates of the study in `templates/study/`. {#tbl-fw-templates}
 
@@ -464,10 +468,11 @@ ls regen/runs/study regen/agents.toml
 The last command must list `regen/agents.toml` and the two scripts. Read the scripts
 before you use them. They run with your rights. @sec-fw-listings shows them in full.
 
-The graphical interface of the package babregen-slm (`babregen-slm web`) starts the script
-of the coding by a button and reads the command from `regen/agents.toml`. The file is copied
-now, so that it is part of the freeze. The study of this tutorial types the script in a
-terminal and does not need the file. This is its content:
+The graphical interface of the package babregen-slm (`babregen-slm web`) starts the
+proposer of the gate and the script of the coding by a button and reads the commands from
+`regen/agents.toml`. The file is copied now, so that it is part of the freeze. The study of
+this tutorial types the scripts in a terminal and does not need the file. This is its
+content:
 
 ```{python}
 #| echo: false
@@ -479,14 +484,8 @@ print(f"```toml\n{(TEMPLATES / 'agents.toml').read_text(encoding='utf-8').rstrip
 this file only after you have approved it once in a terminal, with `babregen-slm web
 --approve`, which shows every argument before it asks.
 
-The file holds the identifier of the proposer as text. If `echo $MODEL` prints another
-identifier than `qwen4-35b-a3b` (@sec-fw-models), put yours into the file with this
-line. Readers with the model of this page skip it.
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-perl -pi -e "s/qwen4-35b-a3b/$MODEL/g" regen/agents.toml
-```
+The file names no model. `{model}` is the model of the plan, and `{stage}` and `{dir}` are
+filled in by `babregen gate prepare`.
 
 ## The protocol and the freeze {#sec-fw-freeze}
 
@@ -616,10 +615,11 @@ uv run babregen plan templates/study/plan.toml --protocol my-study --study study
   the attempts of a run (clause 6), the two files of the setup (clause 7), and the
   twenty seeds, the three tries and the one repetition of clause (8). Its table
   `[plan.generator]` repeats the generator of clause (6): the model, the hash of the
-  model file, the context length, the template and the reasoning mode. `babregen local`
-  does not read that table. The graphical interface of babregen-slm counts the stages
-  of the study against the plan, fills the settings of the machine from the table and
-  compares them with it. If your model file has another hash than @sec-fw-hash names,
+  model file, the context length, the template, the reasoning mode, the sampling and the
+  time limit of a scoring call. `babregen local` does not read that table. The graphical
+  interface of babregen-slm counts the stages of the study against the plan, starts every
+  run with the values of the table and compares them with the model server. If your model
+  file has another hash than @sec-fw-hash names,
   change the copy of the plan as the next paragraph says.
 
 The command prints `wrote regen/ui.toml`, then the three values with the plan in words,
@@ -865,12 +865,12 @@ that the first push set, and leaves it empty otherwise.
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.14.0 | the clone is not at the tag `babregen-v0.14.0` | clone again with `--branch babregen-v0.14.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.15.0 | the clone is not at the tag `babregen-v0.15.0` | clone again with `--branch babregen-v0.15.0`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `new-decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
 | a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
 | a push to `publish` is rejected with "already exists" or "fetch first" | `ARCHIVE` or `PUBLISHED_TAG` names an archive that the server holds already, for example an earlier study of babregen-examples | list the taken names with the `git ls-remote` of @sec-fw-publish, set both variables to a free number, and push again; never force the push |
-| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.14.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.14.0` |
+| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.15.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.15.0` |
 
 : Common problems. {#tbl-fw-trouble}
 
@@ -945,11 +945,12 @@ assert "--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 12
 # The agent commands of the template are the ones that the interface of babregen-slm accepts.
 agents = (TEMPLATES / "agents.toml").read_text(encoding="utf-8")
 roles = {a["role"]: a["argv"] for a in tomllib.loads(agents)["agent"]}
-assert set(roles) == {"coding-propose", "coding-check"}
-assert all("{brief}" in argv and argv[3] == "regen/runs/study/propose_coding.py" for argv in roles.values())
-# The page tells the reader with another model to replace this identifier.
-assert all(argv[-2:] == ["--model", "qwen4-35b-a3b"] for argv in roles.values())
-assert 's/qwen4-35b-a3b/$MODEL/g' in listings
+assert list(roles) == ["gate-propose", "coding-propose", "coding-check"]
+assert roles["gate-propose"][3] == "regen/runs/study/propose_gate.py" and {"{stage}", "{dir}"} <= set(roles["gate-propose"])
+assert all("{brief}" in argv and argv[3] == "regen/runs/study/propose_coding.py" for role, argv in roles.items() if role != "gate-propose")
+# The file names no model, and the interface fills the placeholder with the model of the plan.
+assert all(argv[-2:] == ["--model", "{model}"] for argv in roles.values())
+assert "qwen4" not in agents and "perl -pi" not in listings
 # The scripts that the reader copies from the examples are the ones that this page shows.
 for name in ("propose_gate.py", "propose_coding.py"):
     assert (TEMPLATES / name).read_bytes() == (SCRIPTS / name).read_bytes(), name
@@ -966,6 +967,18 @@ assert "seeds 1 to 20 for each unit, and seed 1 of fibonacci a second time, 41 r
 # The record has thirteen clauses, and clause (13) names the file of the deviations.
 assert all(f"({n}) " in clause for n in range(1, 14)) and f"({13 + 1}) " not in clause
 assert "is entered in regen/runs/study/deviations.toml when it occurs" in clause
+# The template of the protocol record says what the listing of @sec-fw-freeze says, so the two cannot drift.
+protocol = tomllib.loads((TEMPLATES / "protocol.toml").read_text(encoding="utf-8"))
+listing = next(block for block in blocks if "babregen new-decision my-study" in block).replace("\\\n", "")
+
+
+def option(name: str) -> str:
+    return " ".join(re.search(rf'--{name} "(.*?)"(?=\s+--|\n)', listing, flags=re.S).group(1).split())
+
+
+assert " ".join(protocol["decision"].split()).replace("{model}", "$MODEL") == option("decision")
+assert protocol["title"] == option("title") and protocol["driver"] == option("driver")
+assert protocol["assumes"] == ["model SHA-256 {model_sha256}"] and '--assumes "model SHA-256 $SHA"' in listing
 # The freeze stages what the listings before it wrote, and the record is cited by an option.
 assert "--cite" in listings and "babregen plan templates/study/plan.toml --protocol my-study --study study" in listings
 ```
