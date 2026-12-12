@@ -66,8 +66,9 @@ It holds the seven controls, all with the expected verdict, the mutation analysi
 both units, the canary, 41 accepted runs and their reproduction, a gate with three
 survivors and its three ratings, a practice coding of the control `fibonacci_binet`,
 the report and one deviation. @sec-fw-tested gives the numbers. The listings now name the tag
-`babregen-v0.13.0`. It differs from that state in the pin of babregen, the lock files,
-the comments of one template and the table `[plan.generator]` of the plan template, and
+`babregen-v0.14.0`. It differs from that state in the pin of babregen, the lock files,
+the comments of one template, the table `[plan.generator]` of the plan template and the
+gate, which `babregen gate prepare` takes through one command instead of a script, and
 the listings were not typed again with it.
 
 The study found two defects of the page, which are repaired since then. The listing of
@@ -125,7 +126,7 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 | letter | role | what it does | who it is on this page |
 |:--|:--|:--|:--|
 | M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
-| O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the script `operate_gate.sh`, which takes the steps of the gate that you must not see |
+| O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
 | P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
 | G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen local` |
 | J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
@@ -185,8 +186,8 @@ ls regen/runs/study
 
 The `grep` must print the lines `protocol = "my-study"` and `study = "study"`. The
 status must print nothing. The third command must show the commit of the freeze, "study:
-the protocol record and the helper scripts". `ls` must list the three helper scripts
-`operate_gate.sh`, `propose_gate.py` and `propose_coding.py`. If one of them is missing,
+the protocol record and the helper scripts". `ls` must list the two helper scripts
+`propose_gate.py` and `propose_coding.py`. If one of them is missing,
 the setup is not finished. The line `study` is read by `gate start` and `coding start`,
 which refuse a directory of the study before its machine part is committed, and by the
 graphical interface of the package babregen-slm (`babregen-slm web`). The listings of this
@@ -725,7 +726,7 @@ word `ahead`.
 
 The tool keeps this order as well. `babregen gate start` and
 `babregen coding start` refuse a directory of the study until the runs are reproduced
-and the machine part is committed. The operator script of the gate then stops at its
+and the machine part is committed. The command `babregen gate prepare` then stops at its
 first step, with a message that gives the command to type, and writes nothing.
 
 ::: {#imp-fw-late-citation .callout-important collapse="true"}
@@ -847,35 +848,35 @@ figure (@tbl-fw-gate-roles).
 
 | box of the figure | command | who |
 |:--|:--|:--|
-| gate start | `babregen gate start` | `operate_gate.sh` (O1) |
-| two requests: a verdict for every survivor | `propose_gate.py first`, `propose_gate.py second` | the proposer (P2), through `operate_gate.sh` |
-| gate assign | `babregen gate assign` | `operate_gate.sh` (O1) |
-| gate seal | `babregen gate seal` | `operate_gate.sh` (O1) |
+| gate start | `babregen gate start` | `babregen gate prepare` (O1) |
+| two requests: a verdict for every survivor | `propose_gate.py first`, `propose_gate.py second` | the proposer (P2), started by `babregen gate prepare` |
+| gate assign | `babregen gate assign` | `babregen gate prepare` (O1) |
+| gate seal | `babregen gate seal` | `babregen gate prepare` (O1) |
 | gate page, gate intake | `babregen gate page`, `babregen gate intake` | you (M7) |
 | rate on the pages | (a browser) | you, as rater (M7) |
 | gate check | `babregen gate check` | you (M7) |
 
 : Who does what in the gate. {#tbl-fw-gate-roles}
 
-Start the operator script with the gate directory, the proposer and the mutation
-reports that have survivors:
+Start the command with the gate directory, the mutation reports that have survivors and,
+after `--`, the program of the proposer. The words `{stage}` and `{dir}` are placeholders
+that babregen fills in, with `first` or `second` and with the gate directory. The shell
+leaves them as they are.
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 G=$A/gate
-bash $A/operate_gate.sh $G $PROPOSER $A/mutation/primes.toml
+uv run babregen gate prepare $G $A/mutation/primes.toml -- uv run python $A/propose_gate.py {stage} {dir} --model $PROPOSER
 ```
 
-The script needs several minutes, most of it for the two requests to the model. Its
+The command needs several minutes, most of it for the two requests to the model. Its
 output is
 
 ```text
 started: 3 survivors from 1 mutation files
-next: the first agent reads BRIEF-first.md and writes regen/runs/study/gate/sealed/first.toml
-wrote regen/runs/study/gate/sealed/first.toml (3 proposals, try 1)
+proposer first: log in regen/runs/study/gate/sealed/propose-first.log
 assigned: 3
-next: the second agent reads BRIEF-second.md and writes regen/runs/study/gate/sealed/second.toml
-wrote regen/runs/study/gate/sealed/second.toml (3 proposals, try 1)
+proposer second: log in regen/runs/study/gate/sealed/propose-second.log
 sealed: 3 survivors, 1 drawn
 next: commit regen/runs/study/gate/seal.toml (and push it if the branch has an upstream), then run `babregen gate page`
 ```
@@ -884,24 +885,29 @@ What happened, step by step:
 
 1. `gate start` wrote `gate.toml` with the survivors and two briefs, `BRIEF-first.md`
    and `BRIEF-second.md`. A brief is the instruction for one agent.
-2. `propose_gate.py first` sent the first brief and the files that it allows to the
-   proposer, and wrote `sealed/first.toml`: a verdict with a reason for every survivor.
+2. `babregen gate prepare` started `propose_gate.py first`. It sent the first brief and the files that it allows to the
+   proposer and wrote `sealed/first.toml`: a verdict with a reason for every survivor.
 3. `gate assign` drew for every survivor one of the two other verdicts.
-4. `propose_gate.py second` sent the second brief in a new request, without the text of
+4. `babregen gate prepare` started `propose_gate.py second` as a new process. It sent the second brief in a new request, without the text of
    the first one. The model wrote a reason for each assigned verdict, as a reviewer who
    holds that verdict would. The script wrote `sealed/second.toml`.
 5. `gate seal` drew which survivors get the planted proposal and committed to all of
    this by salted hashes in `seal.toml`.
 
-::: {.callout-warning}
-## What the script protects, and what it does not
+A step whose file exists is not repeated, so after a failure you start the same command
+again and it goes on at the step that failed. The output of the proposer is not on the
+terminal. It is in `sealed/propose-first.log` and `sealed/propose-second.log`. Do not open
+these two files before the last rating is taken in, because they can hold the verdicts.
 
-The script prints no verdict and no reason, so you can start it and still rate blind.
+::: {.callout-warning}
+## What the command protects, and what it does not
+
+The command prints no verdict and no reason, so you can start it and still rate blind.
 It cannot keep you from opening the files. Until the last rating is taken in, do not open anything below `$G/sealed/` and
 do not ask the proposer about the survivors. The
 file `$G/.gitignore` keeps `sealed/` out of every commit until then. If a request
-fails three times, the script stops with a message and writes no file. Start it again
-then: a step whose file exists is not repeated.
+fails three times, the command stops with a message that names the log and writes no
+proposal file. Start it again then: a step whose file exists is not repeated.
 :::
 
 The seal is committed before the first page exists:
@@ -1000,7 +1006,7 @@ git commit -m "gate: second rating"
 
 In a published study, push the branch now with the line of @sec-fw-commit.
 
-The gate is not finished here if a survivor was drawn. The script said how many were:
+The gate is not finished here if a survivor was drawn. The command said how many were:
 `sealed: 3 survivors, 1 drawn`. With a drawn survivor the third page follows now, and
 the coding starts only after the commit of the third rating. The third page holds the
 drawn survivors only, here one:
@@ -1058,7 +1064,7 @@ Its last line is `ok (stage reached: <stage>)`. The stage says which listing com
 
 | stage | what is done | what comes next |
 |:--|:--|:--|
-| `started` | the script has not sealed the proposals yet | start `operate_gate.sh` again; a step whose file exists is not repeated |
+| `started` | the command has not sealed the proposals yet | start `babregen gate prepare` again with the same arguments; a step whose file exists is not repeated, and the output of the proposer is in `sealed/propose-first.log` and `sealed/propose-second.log`, which you do not open before the last rating |
 | `sealed` | the proposals are sealed | commit the seal, then build the blind page |
 | `blind rated` | the first rating is taken in | commit it, then build the second page |
 | `second rated` | the second rating is taken in, and a survivor was drawn | commit it, then build the third page and rate it |
@@ -1491,14 +1497,14 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.13.0 | the clone is not at the tag `babregen-v0.13.0` | clone again with `--branch babregen-v0.13.0`, then `uv sync` |
-| `operate_gate.sh`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
+| `uv run babregen --version` prints a version below 0.14.0 | the clone is not at the tag `babregen-v0.14.0` | clone again with `--branch babregen-v0.14.0`, then `uv sync` |
+| `babregen gate prepare`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen local` says `invalid choice: 'qwen4'` | babregen is older than the release of the tag, so the clone is not at the tag | the row above |
 | `babregen local` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
 | a run with another template ends with `no_module` in every attempt, and the replies in `sessions.jsonl` hold reasoning and answer without a tag between them | `--reasoning on` with a model whose server leaves the end tag of the reasoning out of the reply | the template `qwen4` with `--reasoning off` |
 | `gate page` prints `pushed = false` | the branch has no upstream | nothing; the page records it |
-| `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `operate_gate.sh` again; if it happens again, take another proposer |
+| `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `babregen gate prepare` again with the same arguments; the reply is in the log `sealed/propose-<stage>.log`, which you open only after the last rating; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | an earlier call wrote the proposal | nothing is overwritten; the next step of the gate is due |
 | `propose_coding.py` reports "no proposal passed" | the model did not write a proposal that passes the check | the run is coded without a proposal; count it |
 | `intake` ends with `unrecognized arguments` and the name of a downloaded file | the command got two files, for example from a pattern `gate-blind-*.toml` that fits an older download too | `ls -lt ~/Downloads/*.toml`, and name the newest file in full |
@@ -1532,13 +1538,13 @@ median), of which the model needed about 4 s for the module and 20 s for the gap
 report. The 41 runs took 18 minutes, and `rescore` reproduced all 41 verdicts. The two
 runs of `fibonacci` with seed 1 sent the same first prompt and got the same first reply.
 
-As proposer the model ran the three helper scripts on the material of that study
+As proposer the model ran the two helper scripts on the material of that study
 (@tbl-fw-tested). The table says that the scripts work with this model on this
 material. It says nothing about the quality of the proposals.
 
 | step | material | result |
 |:--|:--|:--|
-| `operate_gate.sh` with `propose_gate.py first` and `second` | the 3 survivors of `primes` | the two proposals were accepted by `gate assign` and `gate seal`; one survivor was drawn |
+| `propose_gate.py first` and `second`, started by a shell script that `babregen gate prepare` replaced in release 0.14.0 | the 3 survivors of `primes` | the two proposals were accepted by `gate assign` and `gate seal`; one survivor was drawn |
 | the three review pages of the gate | the same survivors | 3 ratings on each page and in the third 1; the verdict *equivalent* for all three. The model had proposed *output* for the two survivors that were not drawn |
 | `propose_coding.py` | the control `fibonacci_binet`, as a practice coding | a proposal and a check that passed `coding check`, and the two pages of the coding |
 | `babregen report --summary-model` | the report of that study | a summary of which every number stands in the report |
@@ -1574,10 +1580,12 @@ assert used <= commands, used - commands
 # Every box of the figure that this page takes has a listing.
 assert {"check", "score", "mutate", "local", "rescore", "gate", "coding", "report"} <= used
 steps = {group: set(re.findall(rf"babregen {group} ([a-z]+)", listings)) for group in ("gate", "coding")}
-assert steps["gate"] == {"page", "intake", "check", "report"}, steps["gate"]
+assert steps["gate"] == {"prepare", "page", "intake", "check", "report"}, steps["gate"]
 assert steps["coding"] == {"start", "page", "intake", "check", "report"}, steps["coding"]
-operator = (SCRIPTS / "operate_gate.sh").read_text(encoding="utf-8")
-assert set(re.findall(r"babregen gate ([a-z]+)", operator)) >= {"start", "assign", "seal"}
+# The listing of the gate is one command, and the gate has this subcommand with the placeholders.
+assert "prepare" in steps["gate"] and "prepare" in tool("gate", "--help")
+assert "uv run babregen gate prepare $G $A/mutation/primes.toml -- uv run python $A/propose_gate.py {stage} {dir} --model $PROPOSER" in listings
+assert "{stage}" in tool("gate", "prepare", "--help") and "{dir}" in tool("gate", "prepare", "--help")
 helps = [top] + [tool(command, "--help") for command in sorted(used)]
 for group in ("gate", "coding"):
     helps += [tool(group, name, "--help") for name in sorted(steps[group])]

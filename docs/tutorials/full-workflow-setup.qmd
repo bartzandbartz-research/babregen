@@ -74,7 +74,7 @@ and its llama.cpp engine, a context length of 32768 and one prediction at a time
 listings ran from the tools to the publication, and the study went on in
 [the terminal](full-workflow-terminal.qmd). The hash of the model file was the value of
 @sec-fw-hash, and the outputs were those of the page. The listings
-now name the tag `babregen-v0.13.0`. It differs from that state in the pin of babregen,
+now name the tag `babregen-v0.14.0`. It differs from that state in the pin of babregen,
 the lock files, the comments of one template and the table `[plan.generator]` of the
 plan template, and the listings were not typed again with it.
 
@@ -135,7 +135,7 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 | letter | role | what it does | who it is on this page |
 |:--|:--|:--|:--|
 | M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
-| O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the script `operate_gate.sh`, which takes the steps of the gate that you must not see |
+| O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
 | P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
 | G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen local` |
 | J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
@@ -356,17 +356,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.13.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v0.14.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.13.0` is the state of the examples that was checked against babregen
-0.13.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v0.14.0` is the state of the examples that was checked against babregen
+0.14.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.13.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 0.14.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -409,7 +409,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.13.0`, then `26 passed`, then
+The expected output is `babregen 0.14.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -418,7 +418,7 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.13.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 0.14.0, the clone is not at the tag: repeat @sec-fw-clone.
 An older release lacks commands and files that the listings of this page and of the
 study use.
 
@@ -429,12 +429,11 @@ their reasons, and the names of the durable evaluations.
 ## The helper scripts {#sec-fw-scripts}
 
 Two steps of the workflow need agents: the gate and the coding. In this tutorial the agents
-are three scripts that call the proposer (@tbl-fw-scripts). They use the standard
+are two scripts that call the proposer (@tbl-fw-scripts). They use the standard
 library of Python only and talk to `http://127.0.0.1:1234`, the server of LM Studio.
 
 | script | role | what it does |
 |:--|:--|:--|
-| `operate_gate.sh` | O | runs `gate start`, the first proposal, `gate assign`, the second proposal and `gate seal`, and prints no verdict |
 | `propose_gate.py` | P | sends a brief of the gate and the files that the brief allows to the proposer and writes one proposal file |
 | `propose_coding.py` | P | does the same for the coding, runs `babregen coding check` on its file and sends the messages of the check back to the model |
 
@@ -447,7 +446,7 @@ templates are copied.
 
 | template | goes to | what it is |
 |:--|:--|:--|
-| `operate_gate.sh`, `propose_gate.py`, `propose_coding.py` | `regen/runs/study/` | the helper scripts of @tbl-fw-scripts |
+| `propose_gate.py`, `propose_coding.py` | `regen/runs/study/` | the helper scripts of @tbl-fw-scripts |
 | `agents.toml` | `regen/agents.toml` | the commands that the graphical interface of the package babregen-slm runs for the coding |
 | `plan.toml` | stays where it is | the plan of the study as data, which @sec-fw-freeze writes into `regen/ui.toml` with a command |
 
@@ -456,13 +455,13 @@ templates are copied.
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 mkdir -p regen/runs/study
-cp templates/study/operate_gate.sh templates/study/propose_gate.py \
-    templates/study/propose_coding.py regen/runs/study/
+cp templates/study/propose_gate.py templates/study/propose_coding.py \
+    regen/runs/study/
 cp templates/study/agents.toml regen/agents.toml
 ls regen/runs/study regen/agents.toml
 ```
 
-The last command must list `regen/agents.toml` and the three scripts. Read the scripts
+The last command must list `regen/agents.toml` and the two scripts. Read the scripts
 before you use them. They run with your rights. @sec-fw-listings shows them in full.
 
 The graphical interface of the package babregen-slm (`babregen-slm web`) starts the script
@@ -532,7 +531,7 @@ alone rejected; candidates/fibonacci_doubling.py and candidates/primes_sieve.py 
 accepted, candidates/fibonacci_binet.py rejected. If a control fails, no run starts. \
 (4) Mutation analysis: babregen mutate UNIT --timeout 10 for each unit. \
 (5) Gate: every surviving mutant gets one verdict with babregen gate; one rater. The \
-operator is the script regen/runs/study/operate_gate.sh. The two proposals are written \
+operator is the command babregen gate prepare. The two proposals are written \
 by the model of clause (6) through regen/runs/study/propose_gate.py, in two requests \
 without shared context, at most three requests each. \
 (6) Generator: Qwen4-35B-A3B, the file Qwen4-35B-A3B-Q4_K_M.gguf, in LM Studio on \
@@ -821,7 +820,7 @@ The `grep` must print the lines `protocol = "my-study"` and `study = "study"`. T
 table `[plan]` is checked by `uv run babregen plan`, which prints the plan in words and
 names a key that it cannot read. The
 status must print nothing. The third command must show the commit of the freeze. `ls`
-must list the three helper scripts.
+must list the two helper scripts.
 
 The study itself is taken on the page [in a terminal](full-workflow-terminal.qmd). It
 takes these stages in this order: the controls, the mutation analysis, the canary, the
@@ -866,12 +865,12 @@ that the first push set, and leaves it empty otherwise.
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.13.0 | the clone is not at the tag `babregen-v0.13.0` | clone again with `--branch babregen-v0.13.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.14.0 | the clone is not at the tag `babregen-v0.14.0` | clone again with `--branch babregen-v0.14.0`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `new-decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
 | a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
 | a push to `publish` is rejected with "already exists" or "fetch first" | `ARCHIVE` or `PUBLISHED_TAG` names an archive that the server holds already, for example an earlier study of babregen-examples | list the taken names with the `git ls-remote` of @sec-fw-publish, set both variables to a free number, and push again; never force the push |
-| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.13.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.13.0` |
+| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.14.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.14.0` |
 
 : Common problems. {#tbl-fw-trouble}
 
@@ -880,15 +879,7 @@ for example `COMPACT06`.
 
 ## The helper scripts in full {#sec-fw-listings}
 
-The three scripts as the templates of the examples hold them. @sec-fw-scripts copies them to `regen/runs/study/`.
-
-### `operate_gate.sh`
-
-```{python}
-#| echo: false
-#| output: asis
-show_script("operate_gate.sh")
-```
+The two scripts as the templates of the examples hold them. @sec-fw-scripts copies them to `regen/runs/study/`.
 
 ### `propose_gate.py`
 
@@ -934,10 +925,11 @@ used = set(re.findall(r"babregen (?:--root \S+ )?([a-z][a-z-]*)", listings))
 assert used <= commands, used - commands
 # The boxes of the figure that this page takes have a listing.
 assert {"check", "new-unit", "new-decision"} <= used
-# No step of the gate or of the coding is typed on this page.
-assert not re.findall(r"babregen (?:gate|coding) [a-z]+", listings)
-operator = (SCRIPTS / "operate_gate.sh").read_text(encoding="utf-8")
-assert set(re.findall(r"babregen gate ([a-z]+)", operator)) >= {"start", "assign", "seal"}
+# No step of the gate or of the coding is typed on this page. Clause (5) names the one command
+# that operates the gate, and the gate has this subcommand.
+assert re.findall(r"babregen (?:gate|coding) [a-z]+", listings) == ["babregen gate prepare"]
+assert "operator is the command babregen gate prepare." in " ".join(PAGE.replace("\\\n", " ").split())
+assert "prepare" in tool("gate", "--help")
 # Clause (6) of the protocol record names options of `local`, which no listing of this page calls.
 helps = [top] + [tool(command, "--help") for command in sorted(used | {"local"})]
 known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
@@ -947,7 +939,6 @@ for name in ("propose_gate.py", "propose_coding.py"):
 other = {"--branch", "--detach", "--force", "--global", "--parallel", "--install", "--short", "--oneline", "--abbrev-ref"}
 options = set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]+", listings))
 assert options - other <= known, options - other - known
-assert subprocess.run(["bash", "-n", str(SCRIPTS / "operate_gate.sh")], check=False).returncode == 0
 # The options of clause (6), as the pages of the study pass them.
 clause = " ".join(PAGE.replace("\\\n", " ").split())
 assert "--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120" in clause
@@ -960,7 +951,7 @@ assert all("{brief}" in argv and argv[3] == "regen/runs/study/propose_coding.py"
 assert all(argv[-2:] == ["--model", "qwen4-35b-a3b"] for argv in roles.values())
 assert 's/qwen4-35b-a3b/$MODEL/g' in listings
 # The scripts that the reader copies from the examples are the ones that this page shows.
-for name in ("operate_gate.sh", "propose_gate.py", "propose_coding.py"):
+for name in ("propose_gate.py", "propose_coding.py"):
     assert (TEMPLATES / name).read_bytes() == (SCRIPTS / name).read_bytes(), name
     assert f"templates/study/{name}" in listings, name
 # The plan of the template is the plan that the clauses of the protocol record state.
