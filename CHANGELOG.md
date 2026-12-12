@@ -1,4 +1,28 @@
 
+## [0.14.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.13.0...v0.14.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **records:** the hint after the download is linked to an intent of the page ([474490a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/474490a561c6a502aed7fa47091b784f38e78416))
+* **add-deviation:** a block that repeats the clause and the text is refused ([1262004](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1262004822309f258e9c78d86a737418eb6a18e7))
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at the tag babregen-v0.13.0, and a deviation is one command ([6085a9e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6085a9e221a9e82be17d168e3e3321716a550917))
+* **tutorials:** the setup page names the address that the freeze of the study is published to ([d251d4d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d251d4d397d24d4fe7ea153ec0206a74d5b609aa))
+* **api:** regenerate quartodoc reference stubs ([55f89ee](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/55f89ee5263c27c37cf49c8047e8fef602d894e7))
+
+
+### Features
+
+* **review:** the page says where the file goes after the download ([eb5b9e6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/eb5b9e6159bede4a04dce98ff7e64f9b365833c6))
+* **gate:** gate prepare runs the steps before the blind rating ([97a4e97](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/97a4e9730b6418036e9eea6f6fb6d401ec097db1))
+* **BREAKING:** **plan:** pilots are removed from the plan of a study - a regen/ui.toml with a line `pilots = [...]` is refused. The message names the file and says to delete the line. ([32dea4e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/32dea4e8daa0340728217615e9cbbdfa6dfd08e2))
+* **review:** a served page submits its answers by a form ([8ea7104](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8ea7104f75f3f0e2d59952b4b27e18f9d6eaea85))
+
+
 ## [0.13.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.12.1...v0.13.0) (2026-12-11)
 
 
