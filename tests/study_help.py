@@ -16,7 +16,6 @@ from babregen.review import dump
 
 STUDY = "regen/runs/study"
 UNIT = "samplepkg.core.calc"
-PILOTS = ("samplepkg.core",)
 
 
 def fixture_report(
@@ -106,7 +105,7 @@ def run(sub: Path, name: str, seed: int = 1, **top) -> Path:
 
 
 def name_the_study(sub: Path) -> None:
-    studyplan.write_ui(sub, studyplan.UiConfig(PILOTS, study="study"))
+    studyplan.write_ui(sub, studyplan.UiConfig(study="study"))
 
 
 def closed_machine_part(sub, commit: bool) -> tuple[str, str]:

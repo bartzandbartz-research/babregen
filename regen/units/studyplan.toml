@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The tracked file of a study, regen/ui.toml: the chosen pilots, the default protocol of local,
-the study directory and the plan of a study as data. The command babregen plan writes it, and
+The tracked file of a study, regen/ui.toml: the default protocol of local, the study directory and the plan of a study as data. The command babregen plan writes it, and
 so does the graphical interface of the package babregen-slm. The file is loaded strictly and
 written in one step. The strict reader and the writer are public, because the settings of one
 machine, which babregen-slm keeps below the git directory, are read by the same rules."""
@@ -54,6 +53,7 @@ searching."""
 evaluations = [
     "test_a_missing_file_gives_the_defaults",
     "test_ui_toml_is_strict_and_names_the_file",
+    "test_a_ui_toml_of_babregen_0_13_with_pilots_is_refused_with_the_way_out",
 ]
 decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
 

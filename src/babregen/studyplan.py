@@ -3,7 +3,7 @@
 
 """The plan of a study: the tracked file ``regen/ui.toml``, loaded strictly.
 
-``regen/ui.toml`` belongs to the project and is committed: the chosen pilots, the default
+``regen/ui.toml`` belongs to the project and is committed: the default
 protocol of ``local``, the study directory and the plan of a study. The command
 ``babregen plan`` writes it, through `write_ui`, and so does the graphical interface of the
 package babregen-slm. It is not a record. It is read against a fixed table of keys: an
@@ -252,13 +252,11 @@ class StudyPlan:
         return next((c for c in self.controls if c.name == name), None)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class UiConfig:
     """The content of ``regen/ui.toml``.
 
     Attributes:
-        pilots (tuple[str, ...]): Dotted names of the package directories where babregen
-            is applied; each starts with the package of the architecture record.
         protocol (str): The default ``--protocol`` of ``local``.
         study (str): The name of the study directory below ``regen/runs/``; ``""`` if the
             project has none. With a study, the steps of the interface write into the
@@ -268,17 +266,11 @@ class UiConfig:
 
     """
 
-    pilots: tuple[str, ...] = ()
     protocol: str = DEFAULT_PROTOCOL
     study: str = ""
     plan: StudyPlan | None = None
 
     def __post_init__(self) -> None:
-        for pilot in self.pilots:
-            if not _NAME.fullmatch(pilot):
-                raise ValueError(f"pilot {pilot!r} is not a dotted package name")
-        if len(set(self.pilots)) != len(self.pilots):
-            raise ValueError("pilots lists a package twice")
         if not _PROTOCOL.fullmatch(self.protocol):
             raise ValueError(f"protocol {self.protocol!r} is not a decision id")
         if self.study and (
@@ -345,7 +337,7 @@ def load_ui(root: Path) -> UiConfig:
         root: The project root.
 
     Returns:
-        UiConfig: The pilots, the protocol and the study directory.
+        UiConfig: The protocol, the study directory and the plan.
 
     Raises:
         ConfigurationError: If the file is not valid TOML, has no ``format = 1``, holds
@@ -355,18 +347,17 @@ def load_ui(root: Path) -> UiConfig:
     path = ui_path(root)
     if not path.is_file():
         return UiConfig()
-    data = read_strict(
-        path, {"pilots": list, "protocol": str, "study": str, "plan": dict}
-    )
-    pilots = data.get("pilots", [])
-    if not all(isinstance(p, str) for p in pilots):
-        raise ConfigurationError(f"{path}: pilots must be an array of strings")
+    if re.search(r"^pilots\s*=", path.read_text(encoding="utf-8"), re.MULTILINE):
+        raise ConfigurationError(
+            f"{path}: pilots is no longer a key of this file since babregen 0.14; "
+            f"delete the line"
+        )
+    data = read_strict(path, {"protocol": str, "study": str, "plan": dict})
     try:
         return UiConfig(
-            tuple(pilots),
-            data.get("protocol", DEFAULT_PROTOCOL),
-            data.get("study", ""),
-            _plan(path, data["plan"]) if "plan" in data else None,
+            protocol=data.get("protocol", DEFAULT_PROTOCOL),
+            study=data.get("study", ""),
+            plan=_plan(path, data["plan"]) if "plan" in data else None,
         )
     except ValueError as exc:
         raise ConfigurationError(f"{path}: {exc}") from exc
@@ -545,12 +536,10 @@ def _generator(path: Path, table: Mapping[str, Any]) -> Generator:
 def dump_ui(config: UiConfig) -> str:
     """The text of ``regen/ui.toml`` for `config`; ``study`` and the table ``[plan]`` are
     left out if not set."""
-    pilots = ", ".join(toml_string(p) for p in config.pilots)
     study = f"study = {toml_string(config.study)}\n" if config.study else ""
     return (
         "# Written by `babregen plan` and by `babregen-slm web`; no line is typed by hand.\n"
         f"format = {FORMAT}\n"
-        f"pilots = [{pilots}]\n"
         f"protocol = {toml_string(config.protocol)}\n"
         f"{study}"
         f"{_dump_plan(config.plan) if config.plan is not None else ''}"

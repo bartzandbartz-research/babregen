@@ -24,7 +24,7 @@ def test_a_missing_file_gives_the_defaults(tmp_path):
 
 
 def test_ui_toml_round_trips(tmp_path):
-    chosen = config.UiConfig(("samplepkg", "samplepkg.core"), "my-protocol")
+    chosen = config.UiConfig(protocol="my-protocol")
     path = config.write_ui(tmp_path, chosen)
     assert path == tmp_path / "regen" / "ui.toml"
     assert path.read_text().splitlines()[1] == "format = 1"
@@ -35,10 +35,6 @@ def test_ui_toml_round_trips(tmp_path):
     ("text", "message"),
     [
         ("format = 1\nprojects = []\n", "unknown key 'projects'"),
-        ("format = 1\npilots = 'a'\n", "pilots must be an array"),
-        ("format = 1\npilots = [1]\n", "array of strings"),
-        ("format = 1\npilots = ['a/b']\n", "not a dotted package name"),
-        ("format = 1\npilots = ['a', 'a']\n", "twice"),
         ("format = 1\nprotocol = '../x'\n", "not a decision id"),
     ],
 )
@@ -51,21 +47,33 @@ def test_ui_toml_is_strict_and_names_the_file(tmp_path, text, message):
     assert message in str(caught.value)
 
 
+def test_a_ui_toml_of_babregen_0_13_with_pilots_is_refused_with_the_way_out(tmp_path):
+    path = tmp_path / "regen" / "ui.toml"
+    path.parent.mkdir()
+    path.write_text('format = 1\npilots = ["samplepkg.core"]\nprotocol = "x"\n')
+    with pytest.raises(ConfigurationError) as caught:
+        config.load_ui(tmp_path)
+    message = str(caught.value)
+    assert str(path) in message
+    assert "pilots is no longer a key of this file since babregen 0.14" in message
+    assert "delete the line" in message
+
+
 def test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set(tmp_path):
     assert config.UiConfig().study_dir == ""
-    plain = config.write_ui(tmp_path, config.UiConfig(("samplepkg",))).read_text()
+    plain = config.write_ui(tmp_path, config.UiConfig()).read_text()
     assert "study" not in plain
-    chosen = config.UiConfig(("samplepkg",), "my-protocol", "study-2")
+    chosen = config.UiConfig(protocol="my-protocol", study="study-2")
     path = config.write_ui(tmp_path, chosen)
     assert 'study = "study-2"' in path.read_text()
     assert config.load_ui(tmp_path) == chosen
     assert chosen.study_dir == "regen/runs/study-2"
     for name in ("a/b", "../x", ".hidden", "-x", "with space", *config.RESERVED):
-        path.write_text(f'format = 1\npilots = []\nstudy = "{name}"\n')
+        path.write_text(f'format = 1\nstudy = "{name}"\n')
         with pytest.raises(ConfigurationError) as caught:
             config.load_ui(tmp_path)
         assert str(path) in str(caught.value) and "study directory" in str(caught.value)
-    path.write_text("format = 1\npilots = []\nstudy = 1\n")
+    path.write_text("format = 1\nstudy = 1\n")
     with pytest.raises(ConfigurationError, match="study must be a string"):
         config.load_ui(tmp_path)
 
@@ -98,7 +106,7 @@ def _ui(root, text: str) -> None:
 def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
     """Decision D1: the plan of a study as data. It is read strictly, it survives a write
     of the interface byte for byte in its values, and it needs the study directory."""
-    head = 'format = 1\npilots = ["samplepkg.core"]\nstudy = "study"\n'
+    head = 'format = 1\nstudy = "study"\n'
     _ui(tmp_path, head + PLAN)
     ui = config.load_ui(tmp_path)
     plan = ui.plan
@@ -110,12 +118,12 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
     assert plan.control("nope") is None
     assert plan.runs == tuple(("samplepkg.core.calc", seed) for seed in (1, 2, 3))
     assert (plan.mutate_timeout, plan.attempts, plan.tries) == (10, 3, 2)
-    # the interface writes the file when the pilots change: the plan is kept
+    # the interface writes the file when the protocol changes: the plan is kept
     config.write_ui(
-        tmp_path, config.UiConfig(("samplepkg.app",), ui.protocol, ui.study, plan)
+        tmp_path, config.UiConfig(protocol="other", study=ui.study, plan=plan)
     )
     again = config.load_ui(tmp_path)
-    assert again.plan == plan and again.pilots == ("samplepkg.app",)
+    assert again.plan == plan and again.protocol == "other"
     # a file without the table has no plan, and a plan may leave its limits open
     _ui(tmp_path, head)
     assert config.load_ui(tmp_path).plan is None
@@ -131,7 +139,7 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
 
 def test_the_plan_may_name_the_files_of_the_setup(tmp_path):
     """The key ``setup`` lists file names below ``<study>/setup/``, and a write keeps it."""
-    head = 'format = 1\npilots = ["samplepkg.core"]\nstudy = "study"\n'
+    head = 'format = 1\nstudy = "study"\n'
     text = head + PLAN.replace(
         "mutate_timeout = 10",
         'mutate_timeout = 10\nsetup = ["model-sha256.txt", "pytest.log"]',
@@ -153,7 +161,7 @@ def test_the_plan_may_name_the_files_of_the_setup(tmp_path):
 
 def test_a_control_may_name_what_its_candidate_is_made_from(tmp_path):
     """The key ``source`` of a control is optional, and a write keeps it."""
-    head = 'format = 1\npilots = ["samplepkg.core"]\nstudy = "study"\n'
+    head = 'format = 1\nstudy = "study"\n'
     text = head + PLAN.replace(
         'expected = "rejected"', 'expected = "rejected"\nsource = "docstring"'
     )
@@ -184,13 +192,13 @@ def test_a_control_may_name_what_its_candidate_is_made_from(tmp_path):
     ],
 )  # fmt: skip
 def test_a_plan_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said):
-    _ui(tmp_path, 'format = 1\npilots = []\nstudy = "study"\n' + text)
+    _ui(tmp_path, 'format = 1\nstudy = "study"\n' + text)
     with pytest.raises(ConfigurationError, match=re.escape(said)):
         config.load_ui(tmp_path)
 
 
 def test_a_plan_without_a_study_directory_is_refused(tmp_path):
-    _ui(tmp_path, "format = 1\npilots = []\n" + PLAN)
+    _ui(tmp_path, "format = 1\n" + PLAN)
     with pytest.raises(ConfigurationError, match="a plan needs the study directory"):
         config.load_ui(tmp_path)
 
@@ -200,7 +208,7 @@ REPEAT = PLAN + """
 unit = "samplepkg.core.calc"
 seed = 1
 """
-HEAD = 'format = 1\npilots = []\nstudy = "study"\n'
+HEAD = 'format = 1\nstudy = "study"\n'
 
 
 def test_the_plan_may_name_a_completed_run_that_is_repeated(tmp_path):
@@ -211,9 +219,7 @@ def test_the_plan_may_name_a_completed_run_that_is_repeated(tmp_path):
     assert plan.repetitions == (("samplepkg.core.calc", 1),)
     assert len(plan.runs) == 3 and plan.planned == 4
     # the interface keeps the key when it writes the file
-    config.write_ui(
-        tmp_path, config.UiConfig(("samplepkg.app",), study="study", plan=plan)
-    )
+    config.write_ui(tmp_path, config.UiConfig(study="study", plan=plan))
     assert config.load_ui(tmp_path).plan == plan
     assert "[[plan.repetitions]]" in (tmp_path / "regen/ui.toml").read_text()
     # a plan without the key repeats nothing

@@ -761,7 +761,7 @@ def test_plan_keeps_what_it_is_not_given_and_writes_what_the_start_page_writes(
     from babregen import studyplan as config
 
     repo, plan = _plan_repo(tmp_path)
-    config.write_ui(repo, config.UiConfig(("samplepkg.core",), "why-add"))
+    config.write_ui(repo, config.UiConfig(protocol="why-add"))
     code, out, _ = run_writer(repo, capsys, "plan", "--study", "study")
     assert code == 0 and out.splitlines()[-1] == (
         "next: commit regen/ui.toml before the first result of the study"
@@ -769,10 +769,22 @@ def test_plan_keeps_what_it_is_not_given_and_writes_what_the_start_page_writes(
     code, _, _ = run_writer(repo, capsys, "plan", str(plan))
     assert code == 0
     ui = config.load_ui(repo)
-    assert ui.pilots == ("samplepkg.core",) and ui.protocol == "why-add"
+    assert ui.protocol == "why-add"
     assert ui.study == "study" and ui.plan == config.load_plan(PLAN_FILE, "p")
     # the file is the text that the interface writes for these values
     assert (repo / "regen/ui.toml").read_text(encoding="utf-8") == config.dump_ui(ui)
+
+
+def test_plan_refuses_a_ui_toml_of_babregen_0_13_that_still_has_pilots(
+    tmp_path, capsys
+):
+    repo, _ = _plan_repo(tmp_path)
+    (repo / "regen").mkdir(exist_ok=True)
+    (repo / "regen/ui.toml").write_text('format = 1\npilots = ["samplepkg.core"]\n')
+    code, out, err = run_writer(repo, capsys, "plan")
+    assert code != 0 and out == ""
+    assert "pilots is no longer a key of this file since babregen 0.14" in err
+    assert "delete the line" in err
 
 
 def test_plan_reads_the_plan_from_standard_input_and_previews_with_dry_run(
@@ -789,7 +801,9 @@ def test_plan_reads_the_plan_from_standard_input_and_previews_with_dry_run(
     assert (code, err) == (0, "")
     assert not (repo / "regen/ui.toml").exists()
     wanted = config.UiConfig(
-        (), "why-add", "study", config.load_plan(PLAN_FILE, "standard input")
+        protocol="why-add",
+        study="study",
+        plan=config.load_plan(PLAN_FILE, "standard input"),
     )
     assert out == config.dump_ui(wanted)
 
@@ -902,7 +916,7 @@ def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
     sub, capsys, monkeypatch
 ):
     monkeypatch.chdir(sub)
-    from study_help import PILOTS, STUDY
+    from study_help import STUDY
 
     from babregen import studyplan as config
 
@@ -915,6 +929,6 @@ def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
     )
     assert (code, err) == (0, ""), (out, err)
     # a project without a study: the same directory is opened
-    config.write_ui(sub, config.UiConfig(PILOTS))
+    config.write_ui(sub, config.UiConfig())
     code, out, err = run_main(sub, capsys, "gate", "start", f"{STUDY}/gate", report)
     assert (code, err) == (0, "") and out.startswith("started: "), (out, err)

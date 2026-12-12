@@ -511,7 +511,6 @@ study against it. The file with the three values looks like this:
 
 ```toml
 format = 1
-pilots = ["mathregen"]
 protocol = "my-study"     # the decision record that fixes the protocol
 study = "study"           # the directory regen/runs/study
 
@@ -582,7 +581,7 @@ nothing.
 `regen/ui.toml`. `-` reads it from standard input. The plan of the file replaces the plan
 of `regen/ui.toml`. `--protocol` names the decision record of the protocol, which must
 exist, and `--study` names the study directory below `regen/runs/`. A value that is not
-given is kept, and so are the pilots. The file is written through the function
+given is kept. The file is written through the function
 `babregen.studyplan.write_ui`, which the graphical interface of babregen-slm uses too, so
 both write the same text.
 
