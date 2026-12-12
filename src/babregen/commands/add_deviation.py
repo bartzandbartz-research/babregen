@@ -7,7 +7,7 @@ A deviation from the protocol record is entered when it occurs, as one ``[[devia
 block of ``<study>/deviations.toml`` with an id, the number of the clause and what
 happened. The command writes the block from its options, so no line of the file is typed
 in an editor or pasted into a here-document. It appends: an earlier block stays byte for
-byte as it is. ``babregen report`` does not read the file. The file holds what only the
+byte as it is. A block that repeats the clause and the text of an earlier block is refused. ``babregen report`` does not read the file. The file holds what only the
 person knows, and the report lists what the run records show.
 """
 
@@ -76,7 +76,8 @@ def append(
         tuple[Path, str, str]: The file, the id of the block and the text of the block.
 
     Raises:
-        SpecError: If a value is odd or the id is taken.
+        SpecError: If a value is odd, the id is taken, or a block of the file has the
+            same clause and the same text.
         ConfigurationError: If the directory does not exist or the file is not one that
             this command writes. Nothing is written then.
 
@@ -114,6 +115,12 @@ def append(
         )
     if new_id in taken:
         raise SpecError(f"--id: {path} already holds the id {new_id}")
+    for block in held:
+        if (block["clause"], " ".join(block["text"].split())) == (clause, said):
+            raise SpecError(
+                f"--text: {path} already holds this deviation as {block['id']}, with "
+                "the same clause and the same text; a deviation is entered once"
+            )
     block = (
         "[[deviation]]\n"
         f"id = {toml_string(new_id)}\n"
@@ -155,7 +162,8 @@ def register(sub: argparse._SubParsersAction) -> None:
         _run,
         help="append one deviation from the protocol to deviations.toml of a study",
         description="Append one [[deviation]] block to DIR/deviations.toml: an id, the "
-        "number of the clause and what happened. An earlier block stays as it is. "
+        "number of the clause and what happened. An earlier block stays as it is, and a "
+        "block that repeats the clause and the text of an earlier one is refused. "
         "babregen report does not read the file.",
     )
     command.add_argument("dir", type=Path, metavar="DIR", help="the study directory")

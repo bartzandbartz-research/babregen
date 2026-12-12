@@ -54,7 +54,7 @@ def test_a_deviation_is_appended_as_one_block_and_counted(repo, capsys):
     # an id of one's own is kept, and the count goes on
     assert run(repo, "add-deviation", str(study), "--clause", "1", "--text", "z",
                "--id", "late-1") == 0  # fmt: skip
-    assert run(repo, "add-deviation", str(study), "--clause", "1", "--text", "z") == 0
+    assert run(repo, "add-deviation", str(study), "--clause", "1", "--text", "w") == 0
     ids = [
         b["id"]
         for b in tomllib.loads((study / "deviations.toml").read_text())["deviation"]
@@ -103,3 +103,48 @@ def test_an_odd_value_or_an_odd_file_is_refused_and_nothing_is_written(repo, cap
         )
         assert said in capsys.readouterr().err
         assert path.read_text(encoding="utf-8") == odd
+
+
+def test_a_block_that_repeats_the_clause_and_the_text_is_refused(repo, capsys):
+    """The command was called twice with the same words (study of 2026-12-12)."""
+    study = study_of(repo)
+    said = "The commit of the second rating was not pushed on its own."
+    assert run(repo, "add-deviation", str(study), "--clause", "13", "--text", said) == 0
+    before = (study / "deviations.toml").read_bytes()
+    capsys.readouterr()
+    # The same words again, also with other white space and another id: refused.
+    again = "The commit of the  second rating\nwas not pushed on its own."
+    for extra in ([], ["--id", "late"], ["--dry-run"]):
+        assert (
+            run(
+                repo,
+                "add-deviation",
+                str(study),
+                "--clause",
+                "13",
+                "--text",
+                again,
+                *extra,
+            )
+            != 0
+        )
+        assert "D1" in capsys.readouterr().err
+        assert (study / "deviations.toml").read_bytes() == before
+    # The same text on another clause, or another text on the same clause, is a new block.
+    assert run(repo, "add-deviation", str(study), "--clause", "8", "--text", said) == 0
+    assert (
+        run(
+            repo,
+            "add-deviation",
+            str(study),
+            "--clause",
+            "13",
+            "--text",
+            said + " More.",
+        )
+        == 0
+    )
+    held = tomllib.loads((study / "deviations.toml").read_text(encoding="utf-8"))[
+        "deviation"
+    ]
+    assert [b["id"] for b in held] == ["D1", "D2", "D3"]

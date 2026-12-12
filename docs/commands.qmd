@@ -641,7 +641,9 @@ The second output is the file: the block that the command appended.
 `--clause` is the number of the clause that the deviation concerns. `--text` says what the
 clause says, what happened and when, and runs of white space become one space, so the
 text is one line. The id counts the blocks of the file, `D1`, `D2` and so on, unless
-`--id` names one, and an id that the file holds is refused. An earlier block stays byte
+`--id` names one, and an id that the file holds is refused. A block with the clause and the
+text of an earlier block is refused as well, so a command that is called twice enters the
+deviation once. An earlier block stays byte
 for byte as it is. A file that holds anything but such blocks is refused and left as it
 is. `--dry-run` prints the block and writes nothing.
 
