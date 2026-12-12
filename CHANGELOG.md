@@ -1,4 +1,17 @@
 
+## [0.15.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.14.0...v0.15.0) (2026-12-12)
+
+
+### Documentation
+
+* **tutorials:** the gate is prepared by one command, and the listings clone the examples at babregen-v0.14.0 ([747547b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/747547b8b4dd831cea1e50a65db8cb1837666c02))
+
+
+### Features
+
+* **plan:** the generator of a plan may name the sampling and the time limit of a scoring call ([c75eee9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c75eee9e51400b30ee68dcd6efaadede8270a5cc))
+
+
 ## [0.14.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.13.0...v0.14.0) (2026-12-12)
 
 
