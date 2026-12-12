@@ -618,3 +618,16 @@ def test_the_script_touches_the_storage_only_through_the_guarded_store():
     assert script.count(".setItem(") == 1 and script.count(".getItem(") == 1
     assert "data-storage hidden>Your answers are not kept across reloads" in page
     assert 'find(document, "[data-storage]").hidden = kept.saved' in script
+
+
+def test_the_page_says_where_the_file_goes_after_the_download():
+    """The page ended with the download: nothing said that the file goes to the intake
+    next. The bar now holds a hint that is hidden until the download button is pressed.
+    """
+    page = build_page(coding_spec())
+    script = re.search(r"<script>(.*?)</script>", page, re.DOTALL).group(1)
+    assert '<span class="next" data-next hidden>The file is downloaded.' in page
+    assert "give the file, unchanged, to the intake of this review" in page
+    assert "open its page Study" in page
+    click = script.split('button.addEventListener("click"', 1)[1]
+    assert 'find(document, "[data-next]").hidden = false;' in click

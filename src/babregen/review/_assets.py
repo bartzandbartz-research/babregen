@@ -50,6 +50,7 @@ td,th{border-top:1px solid #e2e2dc;padding:.35rem .5rem;text-align:left;vertical
 .bar{position:sticky;top:0;background:#1f3a5f;color:#fff;padding:.5rem 1.5rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap;z-index:5}
 .bar label{display:inline-flex;gap:.4rem;align-items:center}
 .bar button{margin-left:auto}
+.bar .next{flex-basis:100%;background:#fff3cd;color:#664d03;padding:.3rem .6rem;border-radius:4px}
 button{font:inherit;padding:.4rem .9rem;border-radius:6px;border:1px solid #1f3a5f;background:#1f3a5f;color:#fff;cursor:pointer}
 button[disabled]{opacity:.45;cursor:not-allowed}
 button.plain{background:#fff;color:#1f3a5f}
@@ -251,6 +252,7 @@ button.addEventListener("click", () => {
   document.body.appendChild(link);
   link.click();
   link.remove();
+  find(document, "[data-next]").hidden = false;
 });
 progress();
 })();

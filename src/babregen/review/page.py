@@ -60,6 +60,13 @@ _PRESELECTED = re.compile(
     r"<(?:input|option)\b[^>]*\b(?:checked|selected)\b", re.IGNORECASE
 )
 _DEFAULTS = {"text": "", "int": 0, "bool": False}
+_AFTER_DOWNLOAD = (
+    "The file is downloaded. This page is finished: change nothing here. Next, give "
+    "the file, unchanged, to the intake of this review. With the interface of "
+    "babregen-slm, open its page Study and follow the block to the page of the "
+    "directory. In a terminal, run the intake command of the review."
+)
+"""What the bar says once the download button was pressed: where the file goes next."""
 
 
 @dataclass(frozen=True)
@@ -568,7 +575,8 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
         f'<meta name="page-sha256" content="{digest}">\n'
         f"<title>{esc(spec.title)}</title>\n<style>\n{CSS}</style></head><body>\n"
         f'<div class="bar"><strong data-progress></strong>{bar}'
-        '<button type="button" data-export disabled>Download</button></div>\n'
+        '<button type="button" data-export disabled>Download</button>'
+        f'<span class="next" data-next hidden>{esc(_AFTER_DOWNLOAD)}</span></div>\n'
         '<p class="storage" data-storage hidden>Your answers are not kept across reloads: '
         "this browser does not let the page store them. Keep this page open until you "
         "have downloaded the file.</p>\n"
