@@ -1,0 +1,23 @@
+# review.gate.Prepared { #babregen.review.gate.Prepared }
+
+```python
+review.gate.Prepared(ran, survivors, drawn)
+```
+
+What `prepare` did.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name      | Type                                  | Description                                                                                                                         |
+|-----------|---------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| ran       | [tuple](`tuple`)\[[str](`str`), ...\] | The steps that ran, in order, from ``start``, ``first``, ``assign``, ``second`` and ``seal``; empty if the gate was sealed already. |
+| survivors | [int](`int`)                          | The number of surviving mutants.                                                                                                    |
+| drawn     | [int](`int`)                          | The number of drawn mutants.                                                                                                        |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import Prepared
+
+print(Prepared(("seal",), 3, 1).ran)
+```
