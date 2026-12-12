@@ -13,6 +13,7 @@ public = [
     "Failed",
     "Intaken",
     "Paged",
+    "Prepared",
     "ReviewStatus",
     "Started",
     "assign",
@@ -20,6 +21,7 @@ public = [
     "excerpt",
     "intake",
     "page",
+    "prepare",
     "rebuild_pages",
     "seal",
     "start",
@@ -36,7 +38,7 @@ depends_on = [
     "babregen.review.runs",
     "babregen.spec",
 ]
-evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_git.py", "tests/test_regen_eval_review_gate_status.py"]
+evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_git.py", "tests/test_regen_eval_review_gate_status.py", "tests/test_regen_eval_review_gate_prepare.py"]
 unit_tests = ["tests/test_cli_gate.py"]
 
 [[intent]]
@@ -55,6 +57,31 @@ evidence file is a problem by itself."""
 evaluations = ["test_a_rating_that_a_second_commit_changed_is_named_whatever_it_holds_now"]
 decisions = ["review-pages"]
 
+[[intent]]
+id = "GAT-9"
+scope = "prepare: the steps before the blind rating, with a proposer that runs blind"
+invariant = """
+prepare runs start, the first proposer, assign, the second proposer and seal, each only if its
+file is missing, so a call after a failure resumes at the step that failed and a sealed gate is
+left as it is. The proposer is an argument list that runs without a shell, in the project
+root, once per stage; its output goes to sealed/propose-<stage>.log and never to the terminal.
+A proposer that exits non-zero, or exits 0 without sealed/<stage>.toml, is a failure that
+names the stage and the log. An empty proposer is refused."""
+reason = """
+A person who starts the preparation may be the rater, and the output of a proposer holds a
+verdict or a reason. A shell script that let the output reach the terminal, or put a word of
+the proposer through a shell, broke the blindness or the argument list."""
+evaluations = [
+    "test_prepare_runs_every_step_and_seals_without_a_verdict_on_the_terminal",
+    "test_prepare_on_a_sealed_gate_runs_nothing_and_exits_0",
+    "test_prepare_after_a_failed_proposer_names_the_stage_and_resumes_there",
+    "test_prepare_fails_when_the_proposer_exits_0_without_its_file",
+    "test_prepare_substitutes_stage_and_dir_and_runs_in_the_project_root",
+    "test_prepare_passes_a_word_with_a_semicolon_or_a_variable_literally",
+    "test_prepare_without_a_proposer_is_an_error_of_the_input",
+]
+decisions = ["review-pages"]
+
 [[consumers]]
 ref = "src/babregen/review/coding.py"
 kind = "code"
@@ -67,6 +94,11 @@ note = ""
 
 [[consumers]]
 ref = "tests/gate_project.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_prepare.py"
 kind = "test"
 note = ""
 

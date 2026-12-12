@@ -431,6 +431,8 @@ website:
                     file: docs/reference/review.gate.assign.qmd
                   - text: "seal"
                     file: docs/reference/review.gate.seal.qmd
+                  - text: "prepare"
+                    file: docs/reference/review.gate.prepare.qmd
                   - text: "page"
                     file: docs/reference/review.gate.page.qmd
                   - text: "intake"
@@ -441,6 +443,8 @@ website:
                     file: docs/reference/review.gate.excerpt.qmd
                   - text: "Started"
                     file: docs/reference/review.gate.Started.qmd
+                  - text: "Prepared"
+                    file: docs/reference/review.gate.Prepared.qmd
                   - text: "Paged"
                     file: docs/reference/review.gate.Paged.qmd
                   - text: "Intaken"
@@ -706,11 +710,13 @@ quartodoc:
         - review.gate.start
         - review.gate.assign
         - review.gate.seal
+        - review.gate.prepare
         - review.gate.page
         - review.gate.intake
         - review.gate.check
         - review.gate.excerpt
         - review.gate.Started
+        - review.gate.Prepared
         - review.gate.Paged
         - review.gate.Intaken
         - review.gate.Checked

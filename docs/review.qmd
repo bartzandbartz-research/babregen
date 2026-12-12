@@ -122,6 +122,17 @@ Gate, with the files that each step writes:
 
 : The flow of `babregen gate`. {#tbl-gate-flow}
 
+`gate prepare DIR REPORT... -- ARGV...` runs the first five rows up to the seal in one call, each
+only if its file is missing, so it can be started again after a failure. The words after `--` are
+the proposer, a program with its arguments. It runs without a shell, in the project root, once for
+the stage `first` and once, as a new process, for the stage `second`. In each word `{stage}` and
+`{dir}` are replaced. The output of the proposer may hold a verdict or a reason, so it goes to
+`sealed/propose-first.log` and `sealed/propose-second.log` and never to the terminal. The command
+prints counts and one line per call that names the log. The logs stay in `sealed/`, out of git
+until the last stage, like the files they belong to, and `gate check` does not read them. A
+proposer that exits with an error, or that exits without writing `sealed/<stage>.toml`, stops the
+command with the stage and the log named. A gate that is sealed already is left as it is.
+
 `gate seal` rewrites `sealed/first.toml` and `sealed/second.toml`: it adds a salt to each, so
 the files in `sealed/` differ from what the agents wrote. The commands of babregen never
 commit; the person who operates the gate does. `gate

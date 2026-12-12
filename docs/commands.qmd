@@ -460,7 +460,8 @@ babregen("coding", "page", "regen/runs/study/coding")
 
 ## gate {#gate}
 
-`babregen gate start DIR REPORT...`, `babregen gate assign DIR`, `babregen gate seal DIR`,
+`babregen gate start DIR REPORT...`, `babregen gate prepare DIR REPORT... -- ARGV...`,
+`babregen gate assign DIR`, `babregen gate seal DIR`,
 `babregen gate page DIR`, `babregen gate intake DIR FILE`, `babregen gate check DIR` and
 `babregen gate report DIR` are
 the second human step: a person rates every surviving mutant (gap,

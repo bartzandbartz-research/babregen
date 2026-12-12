@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen gate start | assign | seal | page | intake | check | report``: the gate on surviving mutants.
+"""``babregen gate start | prepare | assign | seal | page | intake | check | report``: the gate on surviving mutants.
 
-One command with seven subcommands. ``start DIR REPORT...`` opens a review directory below
+One command with eight subcommands. ``start DIR REPORT...`` opens a review directory below
 ``regen/runs/`` for the survivors of ``babregen mutate --out`` files, ``assign DIR`` and
 ``seal DIR`` draw and commit to the planted proposals (they print counts, never a verdict),
 ``page DIR`` writes the offline page of the next stage, ``intake DIR FILE`` takes the
@@ -16,6 +16,7 @@ an error of the input (a stage out of turn, a missing file, a target that exists
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 from babregen.commands import add_command, position
@@ -32,6 +33,31 @@ def _start(args: argparse.Namespace, spec: RegenSpec) -> int:
     print(f"started: {done.survivors} survivors from {done.reports} mutation files")
     print(
         f"next: the first agent reads BRIEF-first.md and writes {args.dir}/sealed/first.toml"
+    )
+    return 0
+
+
+def _prepare(args: argparse.Namespace, spec: RegenSpec) -> int:
+    if not (args.dir / "gate.toml").is_file():
+        after_machine_part(spec, args.dir, "gate")
+    done = gate.prepare(spec, args.dir, args.reports, args.proposer)
+    if not done.ran:
+        print(f"{args.dir} is sealed already; nothing to do")
+        return 0
+    for name in done.ran:
+        if name == "start":
+            print(
+                f"started: {done.survivors} survivors from {len(args.reports)} mutation files"
+            )
+        elif name in ("first", "second"):
+            print(f"proposer {name}: log in {args.dir}/sealed/propose-{name}.log")
+        elif name == "assign":
+            print(f"assigned: {done.survivors}")
+        else:
+            print(f"sealed: {done.survivors} survivors, {done.drawn} drawn")
+    print(
+        f"next: commit {args.dir}/seal.toml (and push it if the branch has an upstream), "
+        "then run `babregen gate page`"
     )
     return 0
 
@@ -100,6 +126,26 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
+class _Parser(argparse.ArgumentParser):
+    """A parser for a step whose last words are a command: they follow the first ``--``.
+
+    A parser with a ``proposer`` default takes everything after ``--`` as it is into
+    ``proposer``; argparse would otherwise add the words to the positional list before.
+    """
+
+    def parse_known_args(self, args=None, namespace=None):  # type: ignore[no-untyped-def]
+        words = list(args if args is not None else sys.argv[1:])
+        tail: list[str] = []
+        splits = self.get_default("proposer") is not None
+        if splits and "--" in words:
+            at = words.index("--")
+            words, tail = words[:at], words[at + 1 :]
+        found, rest = super().parse_known_args(words, namespace)
+        if splits:
+            found.proposer = tail
+        return found, rest
+
+
 def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     try:
         return args.action(args, spec)
@@ -111,7 +157,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 @position(17)
 def register(sub: argparse._SubParsersAction) -> None:
-    """Add the ``gate`` command with its seven subcommands."""
+    """Add the ``gate`` command with its eight subcommands."""
     command = add_command(
         sub,
         "gate",
@@ -119,10 +165,14 @@ def register(sub: argparse._SubParsersAction) -> None:
         help="rate surviving mutants blind, in three stages with offline pages",
     )
     parts = command.add_subparsers(
-        dest="gate_command", required=True, metavar="STEP", help="the step of the gate"
+        dest="gate_command",
+        required=True,
+        metavar="STEP",
+        help="the step of the gate",
+        parser_class=_Parser,
     )
 
-    def step(name: str, action, help: str, *arguments: tuple[str, dict]) -> None:  # type: ignore[no-untyped-def]
+    def step(name: str, action, help: str, *arguments: tuple[str, dict]):  # type: ignore[no-untyped-def]
         parser = parts.add_parser(name, help=help)
         parser.set_defaults(action=action)
         parser.add_argument(
@@ -130,6 +180,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         )
         for flag, options in arguments:
             parser.add_argument(flag, **options)
+        return parser
 
     step(
         "start",
@@ -139,6 +190,25 @@ def register(sub: argparse._SubParsersAction) -> None:
             "reports",
             {"nargs": "+", "type": Path, "help": "files of `babregen mutate --out`"},
         ),
+    )
+    prepare = step(
+        "prepare",
+        _prepare,
+        "run start, the proposer, assign, the proposer again and seal; the proposer is "
+        "the program after `--`",
+        (
+            "reports",
+            {"nargs": "+", "type": Path, "help": "files of `babregen mutate --out`"},
+        ),
+    )
+    prepare.set_defaults(proposer=[])
+    prepare.usage = "%(prog)s [-h] dir reports [reports ...] -- ARGV [ARGV ...]"
+    prepare.description = (
+        "Run the steps of a gate before the blind rating, each only if its file is "
+        "missing. ARGV is the proposer, run without a shell in the project root, once "
+        "for the stage first and once for the stage second. In each word {stage} and "
+        "{dir} are replaced. Its log goes to sealed/propose-<stage>.log and never to "
+        "the terminal. A sealed gate is left as it is."
     )
     step(
         "assign",

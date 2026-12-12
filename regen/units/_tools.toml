@@ -228,6 +228,11 @@ kind = "test"
 note = "calls or imports `ConfigurationError`"
 
 [[consumers]]
+ref = "tests/test_regen_eval_review_gate_prepare.py"
+kind = "test"
+note = "calls or imports `ConfigurationError`"
+
+[[consumers]]
 ref = "tests/test_regen_eval_review_coding_status.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"

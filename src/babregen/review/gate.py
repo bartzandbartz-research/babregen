@@ -36,6 +36,7 @@ from __future__ import annotations
 import ast
 import secrets
 import shutil
+import subprocess
 import time
 import tomllib
 from collections.abc import Sequence
@@ -68,6 +69,7 @@ __all__ = [
     "Failed",
     "Intaken",
     "Paged",
+    "Prepared",
     "ReviewStatus",
     "Started",
     "assign",
@@ -76,6 +78,7 @@ __all__ = [
     "intake",
     "next_stage",
     "page",
+    "prepare",
     "rebuild_pages",
     "seal",
     "start",
@@ -126,6 +129,29 @@ class Started:
 
     reports: int
     survivors: int
+
+
+@dataclass(frozen=True)
+class Prepared:
+    """What `prepare` did.
+
+    Attributes:
+        ran (tuple[str, ...]): The steps that ran, in order, from ``start``, ``first``,
+            ``assign``, ``second`` and ``seal``; empty if the gate was sealed already.
+        survivors (int): The number of surviving mutants.
+        drawn (int): The number of drawn mutants.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import Prepared
+
+        print(Prepared(("seal",), 3, 1).ran)
+        ```
+    """
+
+    ran: tuple[str, ...]
+    survivors: int
+    drawn: int
 
 
 @dataclass(frozen=True)
@@ -672,6 +698,116 @@ def seal(spec: RegenSpec, directory: Path | str) -> tuple[int, int]:
         },
     )
     return n, k
+
+
+# ---------------------------------------------------------------------------- prepare
+
+
+def _propose(
+    s: _Session, stage: str, proposer: Sequence[str], directory: Path | str
+) -> None:
+    """Run the proposer for one stage without a shell and keep its output in a log.
+
+    The output of the proposer may hold a verdict or a reason, so it goes to
+    ``sealed/propose-<stage>.log`` and never to the terminal.
+    """
+    words = [
+        word.replace("{stage}", stage).replace("{dir}", str(directory))
+        for word in proposer
+    ]
+    log = s.path(_SEALED, f"propose-{stage}.log")
+    target = s.path(_SEALED, f"{stage}.toml")
+    where = s.rel(_SEALED, log.name)
+    try:
+        with log.open("wb") as out:
+            done = subprocess.run(
+                words,
+                cwd=s.root,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+    except OSError as exc:
+        raise Failed(
+            [f"{stage}: the proposer did not start ({exc.strerror}); log {where}"]
+        ) from exc
+    if done.returncode != 0:
+        target.unlink(missing_ok=True)  # a partial proposal is none
+        raise Failed(
+            [f"{stage}: the proposer exited with {done.returncode}; log {where}"]
+        )
+    if not target.is_file():
+        missing = s.rel(_SEALED, target.name)
+        raise Failed(
+            [f"{stage}: the proposer exited 0 but wrote no {missing}; log {where}"]
+        )
+
+
+def prepare(
+    spec: RegenSpec,
+    directory: Path | str,
+    reports: Sequence[Path | str],
+    proposer: Sequence[str],
+) -> Prepared:
+    """Take a gate to its seal: start, first proposals, assignment, second proposals, seal.
+
+    Every step whose file exists is not repeated, so a call after a failure resumes at
+    the step that failed. A sealed gate is left as it is. The proposer is an argument list
+    that runs without a shell, in the project root, once for ``first`` and once, as a new
+    process, for ``second``. In each word ``{stage}`` and ``{dir}`` (the directory as
+    given) are replaced. Its output is written to ``sealed/propose-<stage>.log``; the
+    logs stay below ``sealed/``, out of git until the last stage, and `check` does not
+    read them.
+
+    Args:
+        spec: The loaded records of the project.
+        directory: The review directory, below ``regen/runs/``.
+        reports: The mutation files for `start`; read only if ``gate.toml`` is missing.
+        proposer: The program and its arguments; it writes ``sealed/<stage>.toml``.
+
+    Returns:
+        Prepared: The steps that ran and the counts. No verdict is returned or printed.
+
+    Raises:
+        ConfigurationError: If the proposer is empty or a step refuses (see `start`,
+            `assign`, `seal`).
+        Failed: If the proposer does not start, exits non-zero or writes no proposal
+            file, naming the stage and the log; or a proposal file is wrong.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import prepare
+
+        print(prepare.__name__)
+        ```
+    """
+    if not any(word.strip() for word in proposer):
+        raise ConfigurationError(
+            "no proposer: give the program and its arguments after `--`, for example "
+            "`-- python propose.py {stage} {dir}`"
+        )
+    path, _ = _engine.review_dir(spec.root.resolve(), directory)
+    if (path / "seal.toml").exists():
+        sealed = _load(path / "seal.toml", "gate-seal")
+        return Prepared((), int(sealed["survivors"]), int(sealed["drawn"]))  # type: ignore[call-overload]
+    ran: list[str] = []
+    if not (path / "gate.toml").is_file():
+        start(spec, directory, reports)
+        ran.append("start")
+    s = _session(spec, directory)
+    if not s.path(_SEALED, "first.toml").is_file():
+        _propose(s, "first", proposer, directory)
+        ran.append("first")
+    if not s.path(_SEALED, "assignment.toml").is_file():
+        assign(spec, directory)
+        ran.append("assign")
+    if not s.path(_SEALED, "second.toml").is_file():
+        _propose(s, "second", proposer, directory)
+        ran.append("second")
+    survivors, drawn = seal(spec, directory)
+    ran.append("seal")
+    return Prepared(tuple(ran), survivors, drawn)
 
 
 # -------------------------------------------------------------------------- the pages

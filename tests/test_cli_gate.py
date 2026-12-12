@@ -45,7 +45,7 @@ def flow(tmp_path):
     return Flow(tmp_path)
 
 
-def test_the_group_has_six_steps_and_a_place_after_coding():
+def test_the_group_has_eight_steps_and_a_place_after_coding():
     assert command.register.position == 17
     help_text = build().parse_args(["gate", "check", "d"])
     assert (help_text.command, help_text.gate_command, str(help_text.dir)) == (
@@ -61,7 +61,16 @@ def test_the_group_has_six_steps_and_a_place_after_coding():
         ._subparsers._group_actions[0]
         .choices
     ]
-    assert steps == ["start", "assign", "seal", "page", "intake", "check", "report"]
+    assert steps == [
+        "start",
+        "prepare",
+        "assign",
+        "seal",
+        "page",
+        "intake",
+        "check",
+        "report",
+    ]
 
 
 def test_a_missing_directory_or_file_is_a_usage_error_of_the_parser():

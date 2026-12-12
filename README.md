@@ -86,6 +86,7 @@ babregen gate page DIR
 babregen gate intake DIR FILE
 babregen gate check DIR
 babregen gate report DIR             #   what the verdicts say and the change each asks for
+babregen gate prepare DIR REPORT... -- ARGV...   # start to seal in one call; ARGV is the proposer
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen plan [FILE] [--protocol ID] [--study NAME]
                                      # the plan of a study in regen/ui.toml: show it, or write it
