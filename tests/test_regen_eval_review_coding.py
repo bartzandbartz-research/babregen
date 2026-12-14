@@ -674,6 +674,9 @@ def test_the_first_page_shows_the_facts_so_that_no_other_file_needs_opening(star
         and "`" not in shown.split("<h2>")[1].split("</div>")[0]
     )
     assert "stage 1 of 2" in shown and "shows no proposal" in shown
+    # the hand-in is told for both ways a page is opened, served or as a file
+    assert "hand in the answers with the bar at the top" in shown
+    assert "then download the file" not in shown
 
 
 def test_the_first_page_asks_the_gap_report_only_where_there_is_a_report(project):

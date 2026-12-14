@@ -897,9 +897,11 @@ _INTRO = {
         "<p>Press <em>Start this run</em> on a run, read the facts, and answer on your own: "
         "category, confidence, the gap report where the run has one, and one line of "
         "reason. <em>Save my answer</em> locks these for good. Nothing is selected for you. "
-        "This page shows no proposal of an agent. Fill in your name above, answer every "
-        "run, then download the file and hand it to whoever operates the commands. For a "
-        "run that has a proposal, a second page follows after your file is taken in: it "
+        "This page shows no proposal of an agent. Check your name above, answer every "
+        "run, then hand in the answers with the bar at the top: it submits them where an "
+        "interface serves this page, and it downloads a file for whoever operates the "
+        "commands where the page is opened as a file. For a run that has a proposal, a "
+        "second page follows after your answers are taken in: it "
         "shows your answer next to the proposal and asks for a final answer.</p>"
     ),
     FINAL: (
@@ -910,8 +912,8 @@ _INTRO = {
         "Answer again: the final category and confidence, and a reason, which is required "
         "if the final category differs from your own. <em>Save final answer</em> locks "
         "these for good. Nothing is selected for you. A run without a proposal was "
-        "finished after the first stage and is not on this page. Fill in your name above, "
-        "answer every run, then download the file.</p>"
+        "finished after the first stage and is not on this page. Check your name above, "
+        "answer every run, then hand in the answers with the bar at the top.</p>"
     ),
 }
 _FROM_ITEM = ("name", "run_sha256", "proposal_sha256")
