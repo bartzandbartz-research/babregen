@@ -1,7 +1,7 @@
 # review.coding.page { #babregen.review.coding.page }
 
 ```python
-review.coding.page(root, directory)
+review.coding.page(root, directory, rater=None)
 ```
 
 Write the page of the next stage: ``coding-own.html`` or ``coding-final.html``.
@@ -14,10 +14,11 @@ a proposal. A page that exists must be the page that the files give.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name      | Type                                   | Description           | Default    |
-|-----------|----------------------------------------|-----------------------|------------|
-| root      | [Path](`pathlib.Path`)                 | The project root.     | _required_ |
-| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory. | _required_ |
+| Name      | Type                                   | Description                                                                                                                                                                                     | Default    |
+|-----------|----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                 | The project root.                                                                                                                                                                               | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory.                                                                                                                                                                           | _required_ |
+| rater     | [str](`str`) \| None                   | The name that the field "Your name" of the page starts with; ``None``: the field starts empty. An existing page file is left as it is, so the name matters only for a page that is written now. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 

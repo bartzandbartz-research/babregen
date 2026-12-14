@@ -408,7 +408,7 @@ babregen("check", "--strict")
 ## coding {#coding}
 
 `babregen coding start DIR RUN...`, `babregen coding check DIR [RUN]`, `babregen coding page
-DIR`, `babregen coding intake DIR FILE` and `babregen coding report DIR` are the first of the two human steps: a person codes why rejected runs were rejected. `DIR` is a
+DIR [--rater NAME]`, `babregen coding intake DIR FILE` and `babregen coding report DIR` are the first of the two human steps: a person codes why rejected runs were rejected. `DIR` is a
 new directory below `regen/runs/` that holds no `run.toml`, and each `RUN` is the directory
 of a rejected run (`babregen score --out`). `start` writes `coding.toml`, two briefs for
 agents and an empty `proposals/`. `check` verifies what exists: the proposals (every quote
@@ -462,7 +462,7 @@ babregen("coding", "page", "regen/runs/study/coding")
 
 `babregen gate start DIR REPORT...`, `babregen gate prepare DIR REPORT... -- ARGV...`,
 `babregen gate assign DIR`, `babregen gate seal DIR`,
-`babregen gate page DIR`, `babregen gate intake DIR FILE`, `babregen gate check DIR` and
+`babregen gate page DIR [--rater NAME]`, `babregen gate intake DIR FILE`, `babregen gate check DIR` and
 `babregen gate report DIR` are
 the second human step: a person rates every surviving mutant (gap,
 output or equivalent) on up to three pages, and a random plant checks whether a proposal
@@ -470,6 +470,10 @@ sways the rating. `REPORT` is a file of `babregen mutate --out`. The steps and t
 codes are those of [`coding`](#coding), and so is the rule that `start` comes after the
 machine part of a study. `check` can run at any stage and says how far the
 session has come. The three stages and what `check` proves are in [The two human steps](review.qmd).
+
+`--rater NAME` of `coding page` and `gate page` writes the name as the initial value of the field
+"Your name" of the page, which the person can still change. An existing page file is left as it
+is.
 
 `babregen gate report DIR` prints what a finished gate says: the verdicts per unit, the
 ratings of every survivor in their order with the case of the second rating, and for each

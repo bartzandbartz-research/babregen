@@ -226,6 +226,8 @@ evaluations = [
     "test_check_prints_ok_or_the_problems_with_exit_0_or_1",
     "test_check_exits_2_when_nothing_was_started",
     "test_page_writes_the_first_page_and_needs_no_proposal",
+    "test_page_takes_the_name_of_the_coder_and_the_check_accepts_the_page",
+    "test_page_without_the_option_leaves_the_field_empty",
     "test_the_two_stages_from_page_to_intake_and_the_commits_between",
     "test_page_exits_1_for_a_failing_proposal_and_2_without_a_proposal",
     "test_check_prints_the_note_of_another_version_and_the_commands_refuse_it",

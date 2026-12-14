@@ -373,6 +373,17 @@ def test_the_pages_are_deterministic_and_a_changed_page_file_is_refused(flow):
         gate.page(flow.spec, flow.dir)
 
 
+def test_page_takes_the_name_of_the_rater_and_the_check_accepts_the_page(flow):
+    flow.sealed_session()
+    gate.page(flow.spec, flow.dir, "<b>&'")
+    text = page_text(flow, "blind")
+    assert 'data-meta="rater" value="' in text and "<b>&'" not in text
+    assert gate.check(flow.spec, flow.dir).problems == []
+    first = text
+    gate.page(flow.spec, flow.dir, "Ada")  # the page that exists is left as it is
+    assert page_text(flow, "blind") == first
+
+
 def test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal(flow):
     flow.sealed_session()
     flow.page("blind")

@@ -148,6 +148,25 @@ def test_page_writes_the_first_page_and_needs_no_proposal(project, capsys):
     assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
 
 
+def test_page_takes_the_name_of_the_coder_and_the_check_accepts_the_page(
+    project, capsys
+):
+    started(project, capsys)
+    code, _, _ = run(project, capsys, "page", str(project.coding), "--rater", "Ada <b>")
+    assert code == 0
+    text = (project.coding / "coding-own.html").read_text()
+    assert 'data-meta="coder" value="Ada &lt;b&gt;">' in text
+    assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
+    assert run(project, capsys, "page", str(project.coding))[0] == 0
+
+
+def test_page_without_the_option_leaves_the_field_empty(project, capsys):
+    started(project, capsys)
+    assert run(project, capsys, "page", str(project.coding))[0] == 0
+    text = (project.coding / "coding-own.html").read_text()
+    assert 'data-meta="coder">' in text
+
+
 def test_the_two_stages_from_page_to_intake_and_the_commits_between(
     project, capsys, tmp_path
 ):

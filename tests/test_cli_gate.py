@@ -139,6 +139,24 @@ def test_the_whole_session_by_commands_with_the_exit_codes_and_counts_only(
     assert (code, out.strip()) == (0, "ok (stage reached: complete)")
 
 
+def test_page_takes_the_name_of_the_rater_from_the_option(flow, capsys):
+    flow.sealed_session()
+    d = str(flow.dir)
+    code, out = run(flow, capsys, "page", d, "--rater", "<b>&'")
+    assert code == 0 and "wrote" in out
+    text = (flow.dir / "gate-blind.html").read_text()
+    assert 'data-meta="rater" value="' in text and "<b>&'" not in text
+    code, out = run(flow, capsys, "check", d)
+    assert code == 0 and "problems" not in out
+
+
+def test_page_without_the_option_leaves_the_field_empty(flow, capsys):
+    flow.sealed_session()
+    assert run(flow, capsys, "page", str(flow.dir))[0] == 0
+    text = (flow.dir / "gate-blind.html").read_text()
+    assert 'data-meta="rater">' in text
+
+
 def test_check_exits_1_and_names_every_problem(flow, capsys):
     flow.sealed_session()
     first = flow.sealed("first")

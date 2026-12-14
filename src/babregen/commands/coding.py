@@ -51,7 +51,7 @@ def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 
 def _page(args: argparse.Namespace, spec: RegenSpec) -> int:
-    done, problems = coding.page(spec.root, args.dir)
+    done, problems = coding.page(spec.root, args.dir, args.rater)
     if done is not None:
         where = done.path.relative_to(spec.root.resolve()).as_posix()
         print(f"wrote {where} (stage {done.stage}, {done.size} bytes)")
@@ -130,6 +130,12 @@ def register(sub: argparse._SubParsersAction) -> None:
     )
     page.set_defaults(action=_page)
     page.add_argument("dir", type=Path, help="the review directory")
+    page.add_argument(
+        "--rater",
+        metavar="NAME",
+        default=None,
+        help='the name that the field "Your name" of the page starts with (still editable)',
+    )
 
     intake = parts.add_parser(
         "intake",

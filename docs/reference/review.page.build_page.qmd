@@ -1,17 +1,18 @@
 # review.page.build_page { #babregen.review.page.build_page }
 
 ```python
-review.page.build_page(spec, root=None)
+review.page.build_page(spec, root=None, rater=None)
 ```
 
 Build the page as one HTML text.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                        | Description                                                                 | Default    |
-|--------|---------------------------------------------|-----------------------------------------------------------------------------|------------|
-| spec   | [PageSpec](`babregen.review.page.PageSpec`) | The page.                                                                   | _required_ |
-| root   | [Path](`pathlib.Path`) \| None              | The project root; the build refuses a page that contains its absolute path. | `None`     |
+| Name   | Type                                        | Description                                                                                                                                                                                                                  | Default    |
+|--------|---------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec   | [PageSpec](`babregen.review.page.PageSpec`) | The page.                                                                                                                                                                                                                    | _required_ |
+| root   | [Path](`pathlib.Path`) \| None              | The project root; the build refuses a page that contains its absolute path.                                                                                                                                                  | `None`     |
+| rater  | [str](`str`) \| None                        | The name that is the initial value of each text field of the bar (the rater or the coder), escaped. The person can still change it, and a name that the browser stored for this page wins. ``None``: the fields start empty. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 

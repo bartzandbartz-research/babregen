@@ -59,6 +59,7 @@ from babregen.review.page import (
     build_page,
     details,
     page_sha256,
+    strip_rater,
     terms_table,
 )
 from babregen.review.runs import file_at
@@ -1164,10 +1165,12 @@ def _gate_stage(s: _Session, stage: str) -> bool | None:
     return bool(pushed) if stage == "blind" else None
 
 
-def _page_texts(s: _Session, seal_path: Path, stage: str) -> dict[bool, str]:
+def _page_texts(
+    s: _Session, seal_path: Path, stage: str, rater: str | None = None
+) -> dict[bool, str]:
     """The text of the page of `stage` for each value of ``pushed``."""
     return {
-        pushed: build_page(built, s.root)
+        pushed: build_page(built, s.root, rater)
         for pushed, built in _rebuilds(s, seal_path, stage)
     }
 
@@ -1223,7 +1226,7 @@ def rebuild_pages(
     }
 
 
-def page(spec: RegenSpec, directory: Path | str) -> Paged:
+def page(spec: RegenSpec, directory: Path | str, rater: str | None = None) -> Paged:
     """Build the page of the next stage.
 
     The blind page needs ``seal.toml`` committed and unchanged, and pushed if the branch
@@ -1231,6 +1234,13 @@ def page(spec: RegenSpec, directory: Path | str) -> Paged:
     needs ``rating-blind.toml`` taken in and committed, the third ``rating-second.toml``.
     Each page is built from what its stage may show: the second never reads
     ``key.toml``, the blind none of ``sealed/`` but the hashes.
+
+    Args:
+        spec: The loaded records of the project.
+        directory: The review directory.
+        rater: The name that the field "Your name" of the page starts with; ``None``: the
+            field starts empty. An existing page file is left as it is, so the name matters
+            only for a page that is written now.
 
     Returns:
         Paged: The stage, the file and its size.
@@ -1263,11 +1273,11 @@ def page(spec: RegenSpec, directory: Path | str) -> Paged:
         raise ConfigurationError(f"{s.dir}: every stage is taken in{extra}")
     pushed = _gate_stage(s, stage)
     variants = _page_texts(s, seal_path, stage)
-    text = variants[bool(pushed)]
+    text = _page_texts(s, seal_path, stage, rater)[bool(pushed)]
     target = s.path(f"gate-{stage}.html")
     if target.exists():
         have = target.read_text(encoding="utf-8")
-        if have not in set(variants.values()):
+        if strip_rater(have) not in set(variants.values()):
             raise ConfigurationError(
                 f"{target}: exists and is not the page that the files give"
             )
@@ -1818,7 +1828,7 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
                 built = {build_page(v, s.root) for _, v in variants}
                 if (
                     html_path.exists()
-                    and html_path.read_text(encoding="utf-8") not in built
+                    and strip_rater(html_path.read_text(encoding="utf-8")) not in built
                 ):
                     problems.append(
                         f"{html_path.name}: is not the page that the files give"

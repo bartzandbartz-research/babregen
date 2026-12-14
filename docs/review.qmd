@@ -185,8 +185,17 @@ in the browser under a key that contains the hash of the page, so two pages neve
 their state. When the person has answered everything, the page offers a file to download.
 
 When a local program serves the page over http, the page also offers a button that submits the
-answers as a form to its own address. Opened as a file, the page offers the download only. The
-submitted text is the text of the downloaded file, and the page opens no connection by script.
+answers as a form to its own address. On such a page the submit button is the one filled control
+of the top bar. The download stays as a quiet link, labelled as a file without the interface.
+The note after a download says that the file is a copy that is not yet taken in. Opened as
+a file, the page offers the download only, as the main control, and its note names the intake.
+The submitted text is the text of the downloaded file, and the page opens no connection by script.
+
+The field "Your name" is empty unless the page was built with a name: `babregen gate page DIR
+--rater NAME` and `babregen coding page DIR --rater NAME` write it as the initial value, and the
+person can still change it. A name that the browser stored for the page wins over the built one.
+The name is part of the page file only. `page_sha256` does not cover it. `babregen check`
+takes it out before it compares a page file with the rebuild.
 
 The first coding page has one section for each run. The section opens with a button. After the
 person has pressed it, the section shows the facts of the run so that no other file needs to

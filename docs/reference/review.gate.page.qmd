@@ -1,7 +1,7 @@
 # review.gate.page { #babregen.review.gate.page }
 
 ```python
-review.gate.page(spec, directory)
+review.gate.page(spec, directory, rater=None)
 ```
 
 Build the page of the next stage.
@@ -11,6 +11,14 @@ has an upstream (otherwise the page records ``pushed = false``). The second page
 needs ``rating-blind.toml`` taken in and committed, the third ``rating-second.toml``.
 Each page is built from what its stage may show: the second never reads
 ``key.toml``, the blind none of ``sealed/`` but the hashes.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                                                                                                                                                                                     | Default    |
+|-----------|----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded records of the project.                                                                                                                                                              | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory.                                                                                                                                                                           | _required_ |
+| rater     | [str](`str`) \| None                   | The name that the field "Your name" of the page starts with; ``None``: the field starts empty. An existing page file is left as it is, so the name matters only for a page that is written now. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 

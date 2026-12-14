@@ -630,7 +630,8 @@ def test_the_page_says_where_the_file_goes_after_the_download():
     assert "give the file, unchanged, to the intake of this review" in page
     assert "open its page Study" in page
     click = script.split('button.addEventListener("click"', 1)[1]
-    assert 'find(document, "[data-next]").hidden = false;' in click
+    assert '"[data-next-served]" : "[data-next]"' in click
+    assert ".hidden = false;" in click
 
 
 # --- the form that a local server can receive -----------------------------------------
@@ -686,11 +687,8 @@ def test_the_form_is_shown_only_over_http_or_https(tmp_path: Path):
         [NODE, str(driver), str(path)], check=True, capture_output=True, text=True
     ).stdout
     assert json.loads(out) == [True, True, False, False, False]
-    assert "canSubmit(location.protocol)" in script
-    assert (
-        'find(document, "[data-submit]").hidden = !canSubmit(location.protocol)'
-        in script
-    )
+    assert "const served = canSubmit(location.protocol);" in script
+    assert 'find(document, "[data-submit]").hidden = !served;' in script
 
 
 def test_the_download_and_the_form_put_out_the_same_text():
@@ -710,3 +708,90 @@ def test_the_script_opens_no_connection():
     script = script_of(build_page(coding_spec()))
     for word in ("fetch", "XMLHttpRequest", "sendBeacon", "WebSocket"):
         assert word not in script
+
+
+# --- the four faults of the served page -------------------------------------------------
+
+
+def css_of(page: str) -> str:
+    return re.search(r"<style>(.*?)</style>", page, re.DOTALL).group(1)
+
+
+@pytest.mark.parametrize("make", [coding_spec, gate_spec])
+def test_an_element_with_the_attribute_hidden_is_not_displayed(make):
+    page = build_page(make())
+    assert "[hidden]{display:none !important}" in css_of(page)
+    assert '<textarea name="answers" hidden></textarea>' in page
+
+
+def test_the_submit_button_is_the_main_control_of_a_served_page():
+    page = build_page(coding_spec())
+    script = script_of(page)
+    sheet = css_of(page)
+    assert "const served = canSubmit(location.protocol);" in script
+    assert 'find(document, ".bar").classList.toggle("served", served);' in script
+    assert ".bar.served [data-submit-button]" in sheet
+    assert ".bar.served [data-export]" in sheet
+    assert "Download the answers as a file (without the interface)" in script
+    # offline: the label of the download is the file name, as before
+    assert '"Download " + data.export.file_prefix' in script
+    # nothing of this needs the network
+    assert "fetch" not in script
+
+
+def test_the_note_after_a_download_depends_on_where_the_page_is_served():
+    page = build_page(coding_spec())
+    script = script_of(page)
+    served = re.search(r'<span class="next" data-next-served hidden>(.*?)</span>', page)
+    assert served
+    text = served[1]
+    assert (
+        "copy" in text and "not yet taken in" in text and "Submit the answers" in text
+    )
+    assert "babregen-slm" not in text and "the interface that serves this page" in text
+    assert "data-next hidden>The file is downloaded." in page  # the offline note stays
+    click = script.split('button.addEventListener("click"', 1)[1]
+    assert "served" in click
+    assert "disabled" not in click  # the submit stays enabled
+
+
+_NAME = "<b>&'\""
+
+
+@pytest.mark.parametrize("make", [coding_spec, gate_spec])
+def test_the_page_is_built_with_the_name_of_the_person_escaped(make):
+    spec = make()
+    page = build_page(spec, rater=_NAME)
+    key = spec.meta[0].key
+    field = re.search(rf'<input type="text" data-meta="{key}"([^>]*)>', page)
+    assert field
+    assert field[1] == f' value="{page_module.esc(_NAME)}"'
+    assert "<b>&'" not in page
+    assert (
+        page_sha256(spec) == re.search(r'name="page-sha256" content="(\w+)"', page)[1]
+    )
+    assert page_module.strip_rater(page) == build_page(spec)
+
+
+@pytest.mark.parametrize("make", [coding_spec, gate_spec])
+def test_without_a_name_the_field_has_no_value(make):
+    page = build_page(make())
+    field = re.search(r'<input type="text" data-meta="[^"]*"([^>]*)>', page)
+    assert field and field[1] == ""
+    assert build_page(make(), rater=None) == page
+
+
+def test_a_name_with_words_that_the_checks_look_for_is_no_refusal():
+    page = build_page(gate_spec(), rater="checked selected http://x")
+    assert 'value="checked selected http://x"' in page
+
+
+def test_a_name_stored_by_the_browser_wins_over_the_prefilled_one():
+    script = script_of(build_page(gate_spec(), rater="Ada"))
+    line = re.search(r"input\.value = (.*);", script)[1]
+    assert line == "state.meta[field.key] || input.defaultValue"
+    assert (
+        "state.meta[field.key] = input.value.trim();"
+        in script.split("input.defaultValue", 1)[1].split("addEventListener", 1)[0]
+    )
+    assert "state.meta[field.key] = input.value.trim();" in script

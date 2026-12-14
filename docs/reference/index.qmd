@@ -191,6 +191,7 @@ and the steps of the coding and of the gate.
 | [review.page.Column](review.page.Column.qmd#babregen.review.page.Column) | One column of the export table: where the value of a key of the file comes from. |
 | [review.page.build_page](review.page.build_page.qmd#babregen.review.page.build_page) | Build the page as one HTML text. |
 | [review.page.page_sha256](review.page.page_sha256.qmd#babregen.review.page.page_sha256) | The hash of a page: SHA-256 of the canonical JSON of its data. |
+| [review.page.strip_rater](review.page.strip_rater.qmd#babregen.review.page.strip_rater) | The page without the name that `build_page` put into its fields. |
 | [review.page.details](review.page.details.qmd#babregen.review.page.details) | A ``<details>`` element for long material. |
 | [review.page.terms_table](review.page.terms_table.qmd#babregen.review.page.terms_table) | A table of the words of a vocabulary, for the intro of a page. |
 | [review.page.STYLE](review.page.STYLE.qmd#babregen.review.page.STYLE) | The style sheet of a review page. The graphical interface of the package babregen-slm uses it |

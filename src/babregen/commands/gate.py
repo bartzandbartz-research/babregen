@@ -81,7 +81,7 @@ def _seal(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 
 def _page(args: argparse.Namespace, spec: RegenSpec) -> int:
-    done = gate.page(spec, args.dir)
+    done = gate.page(spec, args.dir, args.rater)
     where = done.path.relative_to(spec.root.resolve()).as_posix()
     print(f"wrote {where} (stage {done.stage}, {done.size} bytes)")
     if done.pushed is not None:
@@ -220,7 +220,13 @@ def register(sub: argparse._SubParsersAction) -> None:
         _seal,
         "draw the planted proposals and commit to everything by salted hashes",
     )
-    step("page", _page, "write the offline page of the next stage")
+    page = step("page", _page, "write the offline page of the next stage")
+    page.add_argument(
+        "--rater",
+        metavar="NAME",
+        default=None,
+        help='the name that the field "Your name" of the page starts with (still editable)',
+    )
     step(
         "intake",
         _intake,

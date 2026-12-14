@@ -197,7 +197,9 @@ committed (and, with an upstream, pushed; otherwise the blind page says pushed =
 blind page holds the survivors with excerpts, diffs and intent items and no proposal; the second
 page holds the shown proposals only; the third page holds, for the drawn survivors, the shown
 and the honest text and both earlier ratings. A seal that changed after its commit is refused.
-The pages are deterministic and a changed page file is refused."""
+The pages are deterministic and a changed page file is refused. The page may be built with the
+name of the rater as the initial value of its field (`--rater`); `check` takes the name out
+before it compares a page file with the rebuild."""
 reason = """
 A static page cannot keep a secret, so each page holds only what its stage may show. The command
 that builds the next page is the only protection, and it has to wait for the commit of the step
@@ -206,6 +208,7 @@ evaluations = [
     "test_the_blind_page_needs_a_committed_seal",
     "test_the_push_rule_with_an_upstream",
     "test_the_pages_are_deterministic_and_a_changed_page_file_is_refused",
+    "test_page_takes_the_name_of_the_rater_and_the_check_accepts_the_page",
     "test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal",
     "test_the_second_page_needs_the_committed_blind_rating_and_holds_the_shown_proposals_only",
     "test_the_third_page_holds_only_the_drawn_with_both_texts_and_both_ratings",

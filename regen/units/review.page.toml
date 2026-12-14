@@ -17,6 +17,7 @@ public = [
     "build_page",
     "details",
     "page_sha256",
+    "strip_rater",
     "terms_table",
 ]
 depends_on = [
@@ -126,7 +127,10 @@ of the formats is refused. The script is valid JavaScript and holds no field nam
 The rule that a reason is required where two values differ is a pure function of the script,
 run alone in a test. After the download the page says where the file goes. Served over http or
 https, the page also offers a form that posts the same text as the download, to its own address
-and with no script that opens a connection."""
+and with no script that opens a connection. On a served page the submit is the one filled control
+of the bar, the download is a quiet link that says it is a file without the interface, and the
+note after a download says that the file is a copy and that the submit takes the answers in. On a
+page that is opened as a file the download stays the main control and the note names the intake."""
 reason = """
 If the page and the loader described the files each in their own way, a downloaded file could
 pass one and fail the other, or be accepted with a field that no reader expects. One table makes
@@ -134,6 +138,7 @@ the two ends agree."""
 evaluations = [
     "test_the_export_table_is_the_table_of_the_formats",
     "test_the_page_says_where_the_file_goes_after_the_download",
+    "test_the_note_after_a_download_depends_on_where_the_page_is_served",
     "test_an_export_table_that_is_not_the_formats_table_is_refused",
     "test_the_export_equals_dump_byte_for_byte_for_coding",
     "test_the_export_equals_dump_byte_for_byte_for_the_gate",
@@ -147,5 +152,40 @@ evaluations = [
     "test_the_form_is_shown_only_over_http_or_https",
     "test_the_download_and_the_form_put_out_the_same_text",
     "test_the_script_opens_no_connection",
+    "test_the_submit_button_is_the_main_control_of_a_served_page",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "PGE-5"
+scope = "STYLE, build_page"
+invariant = """
+Every element with the attribute hidden is not displayed, whatever other rule of the style sheet
+sets its display. The field that carries the answers to the server is hidden and so does not
+show as a box in the bar."""
+reason = """
+A rule that sets display on a field overrides the attribute hidden of the browser, and an
+unlabelled box in the bar looks like a field that the person must fill."""
+evaluations = [
+    "test_an_element_with_the_attribute_hidden_is_not_displayed",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "PGE-6"
+scope = "build_page, strip_rater"
+invariant = """
+A page may be built with a name that is the initial value of its text field, escaped. Without a
+name the field is empty. A name that the browser stored for the page wins over the built one. A
+page built with a name is the page that the files give plus that name, and strip_rater takes the
+name out again so that a page file can be compared with the rebuild."""
+reason = """
+The person who opens the page need not type the name of every page again, and a page file with a
+name must not look like a page that was changed."""
+evaluations = [
+    "test_the_page_is_built_with_the_name_of_the_person_escaped",
+    "test_without_a_name_the_field_has_no_value",
+    "test_a_name_with_words_that_the_checks_look_for_is_no_refusal",
+    "test_a_name_stored_by_the_browser_wins_over_the_prefilled_one",
 ]
 decisions = ["review-pages"]

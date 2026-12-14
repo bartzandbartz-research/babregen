@@ -65,6 +65,7 @@ from babregen.review.page import (
     build_page,
     details,
     page_sha256,
+    strip_rater,
     terms_table,
 )
 from babregen.review.runs import (
@@ -1336,9 +1337,9 @@ def _no_proposal(ctx: _Coding) -> str:
 def _page_problems(ctx: _Coding, stage: str, spec: PageSpec) -> list[Problem]:
     """The page file of a stage, if it is there, must be the rebuild."""
     target = ctx.path / _page_file(stage)
-    if target.is_file() and target.read_text(encoding="utf-8") != build_page(
-        spec, ctx.root
-    ):
+    if target.is_file() and strip_rater(
+        target.read_text(encoding="utf-8")
+    ) != build_page(spec, ctx.root):
         return [
             Problem(
                 ctx.rel_of(_page_file(stage)), 1, "is not the page that the files give"
@@ -1601,7 +1602,9 @@ class Paged:
     size: int
 
 
-def page(root: Path, directory: Path | str) -> tuple[Paged | None, list[Problem]]:
+def page(
+    root: Path, directory: Path | str, rater: str | None = None
+) -> tuple[Paged | None, list[Problem]]:
     """Write the page of the next stage: ``coding-own.html`` or ``coding-final.html``.
 
     The first page is built from the run directories only: facts and evidence, the form,
@@ -1613,6 +1616,9 @@ def page(root: Path, directory: Path | str) -> tuple[Paged | None, list[Problem]
     Args:
         root: The project root.
         directory: The review directory.
+        rater: The name that the field "Your name" of the page starts with; ``None``: the
+            field starts empty. An existing page file is left as it is, so the name matters
+            only for a page that is written now.
 
     Returns:
         tuple[Paged | None, list[Problem]]: The page and no problems, or ``None`` and
@@ -1670,8 +1676,9 @@ def page(root: Path, directory: Path | str) -> tuple[Paged | None, list[Problem]
     text = build_page(spec, ctx.root)
     target = ctx.path / _page_file(stage)
     if not target.exists():
+        text = build_page(spec, ctx.root, rater)
         target.write_text(text, encoding="utf-8")
-    elif target.read_text(encoding="utf-8") != text:
+    elif strip_rater(target.read_text(encoding="utf-8")) != text:
         raise ConfigurationError(
             f"{ctx.rel_of(_page_file(stage))}: exists and is not the page that the files give"
         )

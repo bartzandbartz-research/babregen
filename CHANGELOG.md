@@ -1,3 +1,17 @@
+## Unreleased
+
+
+### Bug Fixes
+
+* **review:** an element with the attribute hidden is not displayed, so the field of the answers no longer shows as an unlabelled box in the top bar
+* **review:** on a served page the submit button is the one filled control of the bar, the download is a quiet link. The note after a download says that the file is a copy that is not yet taken in
+
+
+### Features
+
+* **review:** `babregen gate page` and `babregen coding page` take `--rater NAME`, and `build_page`, `gate.page` and `coding.page` take `rater`, which is the initial value of the field "Your name" (a name that the browser stored wins). `strip_rater` takes the name out of a page. `check` compares page files with it
+
+
 
 ## [0.15.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.14.0...v0.15.0) (2026-12-12)
 

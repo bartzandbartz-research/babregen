@@ -52,7 +52,11 @@ td,th{border-top:1px solid #e2e2dc;padding:.35rem .5rem;text-align:left;vertical
 .bar button{margin-left:auto}
 .bar form:not([hidden]){display:contents}
 .bar form button{margin-left:0}
+.bar.served [data-submit-button]{order:1;margin-left:auto;background:#fff;color:#1f3a5f;border-color:#fff;font-weight:700}
+.bar.served [data-export]{order:2;margin-left:0;background:transparent;border-color:transparent;color:#fff;text-decoration:underline;font-size:.85rem;padding:.2rem .4rem}
+.bar.served .next{order:3}
 .bar .next{flex-basis:100%;background:#fff3cd;color:#664d03;padding:.3rem .6rem;border-radius:4px}
+[hidden]{display:none !important}
 button{font:inherit;padding:.4rem .9rem;border-radius:6px;border:1px solid #1f3a5f;background:#1f3a5f;color:#fff;cursor:pointer}
 button[disabled]{opacity:.45;cursor:not-allowed}
 button.plain{background:#fff;color:#1f3a5f}
@@ -238,7 +242,8 @@ for (const item of data.items) {
 
 for (const field of data.meta) {
   const input = find(document, 'input[data-meta="' + field.key + '"]');
-  input.value = state.meta[field.key] || "";
+  input.value = state.meta[field.key] || input.defaultValue;
+  state.meta[field.key] = input.value.trim();
   input.addEventListener("input", () => {
     state.meta[field.key] = input.value.trim();
     store();
@@ -250,8 +255,12 @@ function answersText() {
   const meta = Object.assign({}, state.meta, { page_sha256: pageSha, exported_at: now() });
   return exportToml(data.export, meta, data.items, state.items);
 }
+const served = canSubmit(location.protocol);
+find(document, ".bar").classList.toggle("served", served);
 const button = find(document, "[data-export]");
-button.textContent = "Download " + data.export.file_prefix + "-" + pageSha.slice(0, 8) + ".toml";
+button.textContent = served
+  ? "Download the answers as a file (without the interface)"
+  : "Download " + data.export.file_prefix + "-" + pageSha.slice(0, 8) + ".toml";
 button.addEventListener("click", () => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([answersText()], { type: "text/plain" }));
@@ -259,9 +268,9 @@ button.addEventListener("click", () => {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  find(document, "[data-next]").hidden = false;
+  find(document, served ? "[data-next-served]" : "[data-next]").hidden = false;
 });
-find(document, "[data-submit]").hidden = !canSubmit(location.protocol);
+find(document, "[data-submit]").hidden = !served;
 find(document, "[data-submit]").addEventListener("submit", () => {
   find(document, '[name="answers"]').value = answersText();
 });

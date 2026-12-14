@@ -44,6 +44,7 @@ __all__ = [
     "build_page",
     "details",
     "page_sha256",
+    "strip_rater",
     "terms_table",
 ]
 
@@ -66,7 +67,13 @@ _AFTER_DOWNLOAD = (
     "babregen-slm, open its page Study and follow the block to the page of the "
     "directory. In a terminal, run the intake command of the review."
 )
-"""What the bar says once the download button was pressed: where the file goes next."""
+_AFTER_DOWNLOAD_SERVED = (
+    "The file is a copy. The answers are not yet taken in. Press Submit the answers: "
+    "the interface that serves this page takes them in."
+)
+_NAME_FIELD = re.compile(r'(<input type="text" data-meta="[^"]*") value="[^"]*">')
+"""What the bar says once the download button was pressed: where the file goes next. A page
+that is served says instead that the file is a copy and that the submit takes the answers in."""
 
 
 @dataclass(frozen=True)
@@ -517,13 +524,40 @@ def page_sha256(spec: PageSpec) -> str:
     return _render(spec)[2]
 
 
-def build_page(spec: PageSpec, root: Path | None = None) -> str:
+def strip_rater(text: str) -> str:
+    """The page without the name that `build_page` put into its fields.
+
+    A page built with a name is the page that the files give plus that name, so a page file is
+    compared with the rebuild after this function took the name out.
+
+    Args:
+        text: A page built by `build_page`.
+
+    Returns:
+        str: The same page, as `build_page` builds it without a name.
+
+    Examples:
+        ```{python}
+        from babregen.review.page import strip_rater
+
+        print(strip_rater('<input type="text" data-meta="rater" value="Ada">'))
+        ```
+    """
+    return _NAME_FIELD.sub(r"\1>", text)
+
+
+def build_page(
+    spec: PageSpec, root: Path | None = None, rater: str | None = None
+) -> str:
     """Build the page as one HTML text.
 
     Args:
         spec: The page.
         root: The project root; the build refuses a page that contains its absolute
             path.
+        rater: The name that is the initial value of each text field of the bar (the
+            rater or the coder), escaped. The person can still change it, and a name that
+            the browser stored for this page wins. ``None``: the fields start empty.
 
     Returns:
         str: A self-contained HTML file: same spec, same bytes.
@@ -581,7 +615,9 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
         f'<input type="hidden" name="page_sha256" value="{digest}">'
         '<button type="submit" data-submit-button disabled>Submit the answers</button>'
         "</form>"
-        f'<span class="next" data-next hidden>{esc(_AFTER_DOWNLOAD)}</span></div>\n'
+        f'<span class="next" data-next hidden>{esc(_AFTER_DOWNLOAD)}</span>'
+        f'<span class="next" data-next-served hidden>{esc(_AFTER_DOWNLOAD_SERVED)}</span>'
+        "</div>\n"
         '<p class="storage" data-storage hidden>Your answers are not kept across reloads: '
         "this browser does not let the page store them. Keep this page open until you "
         "have downloaded the file.</p>\n"
@@ -597,4 +633,10 @@ def build_page(spec: PageSpec, root: Path | None = None) -> str:
         raise ConfigurationError(
             f"the page contains the absolute path {root.resolve()}"
         )
+    if rater:
+        # after the checks: the name is data, and a word in it is no pre-selection
+        value = f' value="{esc(rater)}">'
+        for m in spec.meta:
+            field = f'<input type="text" data-meta="{esc(m.key)}">'
+            text = text.replace(field, field[:-1] + value)
     return text
