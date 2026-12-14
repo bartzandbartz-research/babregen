@@ -669,7 +669,8 @@ def _numbered(text: str) -> str:
 
 def _file_details(label: str, text: str) -> str:
     count = len(_engine.split_lines(text))
-    return details(f"{label} ({count} lines)", _numbered(text))
+    lines = "1 line" if count == 1 else f"{count} lines"
+    return details(f"{label} ({lines})", _numbered(text))
 
 
 def _history(run: Run) -> str:
@@ -1253,8 +1254,8 @@ def summary_table(
         "revised",
         "followed",
         "matched",
-        "s own",
-        "s final",
+        "seconds own",
+        "seconds final",
     )
     later = {row["name"]: row for row in final["run"]}  # type: ignore[attr-defined]
     rows = [header]

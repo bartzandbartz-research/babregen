@@ -1515,7 +1515,9 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
         found.append(
             Recommendation(
                 "report",
-                f"the files show {len(study.deviations)} deviations from the protocol",
+                f"the files show {len(study.deviations)} "
+                + ("deviation" if len(study.deviations) == 1 else "deviations")
+                + " from the protocol",
                 "name each of them where the results are written up, with its reason; "
                 "do not delete a run and do not move a tag",
                 "the section Deviations of this report",
@@ -2114,7 +2116,10 @@ def _sections(study: Study) -> list[tuple[str, list[_Block]]]:
     models = protocol["models"]
     limits: list[_Block] = [
         [
-            f"The study has {len(completed)} completed runs of {len(units)} units"
+            f"The study has {len(completed)} completed "
+            + ("run" if len(completed) == 1 else "runs")
+            + f" of {len(units)} "
+            + ("unit" if len(units) == 1 else "units")
             + (
                 f" with {len(models)} generator"  # type: ignore[arg-type]
                 + ("" if len(models) == 1 else "s")  # type: ignore[arg-type]

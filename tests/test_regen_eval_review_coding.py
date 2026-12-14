@@ -689,7 +689,7 @@ def test_the_first_page_asks_the_gap_report_only_where_there_is_a_report(project
     )
     assert len(sections) == 2
     assert "gap_report" not in sections[0][1] and "gap_report" in sections[1][1]
-    assert "report.md (the gap report) (1 lines)" in sections[1][1]
+    assert "report.md (the gap report) (1 line)" in sections[1][1]
     assert data_of(text)["items"][0]["consts"]["name"] == RUN_NAME
 
 
@@ -965,8 +965,8 @@ def test_intake_of_the_final_answers_copies_the_bytes_and_prints_the_derived_val
         "revised",
         "followed",
         "matched",
-        "s own",
-        "s final",
+        "seconds own",
+        "seconds final",
     ]
     # own: ambiguous knowledge, final = proposal = generator error; seconds 60 and 60
     assert columns(line) == [

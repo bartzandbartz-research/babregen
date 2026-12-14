@@ -596,6 +596,8 @@ def test_the_protocol_record_must_exist_be_approved_and_be_cited_at_the_base(git
     assert read(repo).deviations == (
         "the protocol record `late` is not in regen/decisions/ of the project",
     )
+    # one deviation is said in the singular
+    assert "1 deviation from the protocol" in read(repo).recommendations[-1].finding
 
 
 def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
@@ -625,7 +627,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         f"| {UNIT} | 1 | 0 | 1 |",
         "| calc-seed3-try1 | samplepkg.core.calc | missing knowledge | high |",
         "The rules of this report found no deviation in the files.",
-        "The study has 3 completed runs of 1 units with 1 generator.",
+        "The study has 3 completed runs of 1 unit with 1 generator.",
     ):
         assert wanted in text
     assert "![" not in text
