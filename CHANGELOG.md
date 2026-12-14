@@ -1,17 +1,21 @@
-## Unreleased
+
+## [0.16.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.15.0...v0.16.0) (2026-12-14)
 
 
 ### Bug Fixes
 
-* **review:** an element with the attribute hidden is not displayed, so the field of the answers no longer shows as an unlabelled box in the top bar
-* **review:** on a served page the submit button is the one filled control of the bar, the download is a quiet link. The note after a download says that the file is a copy that is not yet taken in
+* **review:** the coding pages tell the hand-in for a served page and for a file ([048097f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/048097f25bb8be6210864cb8b1e28a0e6f11a42a))
+* **review:** one line, one unit and one deviation are said in the singular, and the table of both answers names its seconds ([3c34ef5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3c34ef5cb58ffcfaf641cdc9cb670be407d26a29))
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at babregen-v0.15.0, and the templates of the study are described as they are ([55c1a74](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/55c1a74f28842af2b094cf6601acf90a2fb6f157))
 
 
 ### Features
 
-* **review:** `babregen gate page` and `babregen coding page` take `--rater NAME`, and `build_page`, `gate.page` and `coding.page` take `rater`, which is the initial value of the field "Your name" (a name that the browser stored wins). `strip_rater` takes the name out of a page. `check` compares page files with it
-
-
+* **review:** a served page has the submit as its main control, and a page can be built with the name of the rater ([1536816](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1536816883e15fe0d204be76dae1014ffecab4af))
 
 ## [0.15.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.14.0...v0.15.0) (2026-12-12)
 
