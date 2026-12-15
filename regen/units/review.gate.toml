@@ -40,6 +40,7 @@ depends_on = [
 ]
 evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_git.py", "tests/test_regen_eval_review_gate_status.py", "tests/test_regen_eval_review_gate_prepare.py"]
 unit_tests = ["tests/test_cli_gate.py"]
+requires = ["node"]
 
 [[intent]]
 id = "GAT-8"

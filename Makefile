@@ -88,7 +88,7 @@ CONVENTIONAL_RE := ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|rever
 .PHONY: help sync test test-fast format lint lint-report guard no-runtime-deps \
         check-quarto doc doc-publish build verify verify-log preflight check-commits \
         docs-stubs changelog-preview release release-commit ship publish publish-test gitlab-release \
-        freeze-commit clean regen-check regen-eval
+        freeze-commit clean regen-check regen-eval regen-score
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -211,8 +211,23 @@ regen-check:  ## Check regen/ against the source tree (architecture, intent, con
 		echo "       the architecture change in regen/decisions/ (see docs/schema.qmd)."; \
 		exit 1; }
 
-regen-eval: sync  ## Run the durable evaluations (pytest -m regen)
+# The quick look: the durable evaluations in the environment of the developer, with every
+# plugin and the whole PATH. It is not what the judge sees; regen-score is.
+regen-eval: sync  ## Run the durable evaluations (pytest -m regen), in the developer's environment
 	uv run pytest tests/ -m regen -p no:cacheprovider
+
+# Dogfooding of the judge: every unit is scored against its own module, in the scoring
+# environment (fixed PATH plus the declared tools, no plugin autoload) and by the rule that
+# does not accept a skipped evaluation. The tree must be committed. It needs the tools the
+# units declare in `requires` (node) and takes several minutes.
+regen-score: sync  ## Score every unit against its own module, as the judge does (needs a committed tree)
+	@echo "==> babregen score, every unit against its own module"
+	@uv run python scripts/score_units.py || { \
+		echo ""; \
+		echo "  FAILED: the judge does not accept a unit of babregen itself."; \
+		echo "  Fix: read the line of the unit above. A skipped evaluation needs a tool"; \
+		echo "       that the unit must declare in requires, or it is no evaluation."; \
+		exit 1; }
 
 check-quarto:
 	@set -eo pipefail; \
@@ -374,6 +389,7 @@ release:  ## Stage a release: make release VERSION=X.Y.Z (bumps + changelog, no 
 		echo "ERROR: tag v$(VERSION) already exists"; exit 1; } || true
 	$(MAKE) --no-print-directory check-commits
 	$(MAKE) verify IN_PIPELINE=1
+	$(MAKE) --no-print-directory regen-score  # no release whose own judge rejects one of its units
 	uv run python scripts/update_version.py --set $(VERSION)
 	uv lock  # the lock records the project's own version; keep it in the release commit
 	@python3 -c "import pathlib, re; p = pathlib.Path('CHANGELOG.md'); p.write_text(re.sub(r'(?ms)^## Unreleased\n.*?(?=^## |\Z)', '', p.read_text()))"  # the preview goes; the release section replaces it

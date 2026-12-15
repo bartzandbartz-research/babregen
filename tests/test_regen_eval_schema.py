@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 import tomllib
 from pathlib import Path
 
@@ -378,15 +377,3 @@ def test_every_snippet_loads_with_the_strict_loader_once_filled(root: Path):
             ] == "ABC-1"
         if "decision record" in name:
             assert spec.decisions["new-one"].status == "active"
-
-
-@pytest.mark.skipif(shutil.which("taplo") is None, reason="taplo is not installed")
-def test_taplo_lint_accepts_the_records_when_taplo_is_installed():
-    done = subprocess.run(
-        ["taplo", "lint", "regen/architecture.toml", "regen/units/*.toml"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert done.returncode == 0, done.stderr

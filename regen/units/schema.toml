@@ -9,7 +9,7 @@ pace = "slow"
 public = ["json_schema", "schema_text"]
 depends_on = ["babregen.spec.FIELDS", "babregen.spec.Field"]
 evaluations = ["tests/test_regen_eval_schema.py"]
-unit_tests = []
+unit_tests = ["tests/test_schema_taplo.py"]
 
 [[intent]]
 id = "SCH-1"
@@ -97,7 +97,6 @@ evaluations = [
     "test_the_taplo_configuration_maps_the_three_globs",
     "test_the_problem_matcher_matches_the_finding_line_with_and_without_a_line",
     "test_every_snippet_loads_with_the_strict_loader_once_filled",
-    "test_taplo_lint_accepts_the_records_when_taplo_is_installed",
 ]
 decisions = ["regen-tool-babregen"]
 

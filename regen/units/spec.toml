@@ -611,3 +611,10 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/commands/add_deviation.py"
 kind = "code"
+
+[[consumers]]
+ref = "scripts/score_units.py"
+kind = "code"
+note = """
+make regen-score reads the units and their module paths to score each unit against its own
+module"""
