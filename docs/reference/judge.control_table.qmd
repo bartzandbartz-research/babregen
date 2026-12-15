@@ -1,0 +1,28 @@
+# judge.control_table { #babregen.judge.control_table }
+
+```python
+judge.control_table(evaluations, dependents)
+```
+
+The ``[control]`` table of a ``run.toml``: the original module at the base.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                            | Description                                           | Default    |
+|-------------|---------------------------------|-------------------------------------------------------|------------|
+| evaluations | [Tally](`babregen.judge.Tally`) | The counts of the evaluations on the original module. | _required_ |
+| dependents  | [Tally](`babregen.judge.Tally`) | The counts of its dependents.                         | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                     |
+|--------|----------------------------------------------------|---------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: Exactly the keys of ``run_keys("regeneration")["control"]``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import Tally, control_table
+
+print(control_table(Tally(5, 0, 0), Tally(2, 0, 0)))
+```

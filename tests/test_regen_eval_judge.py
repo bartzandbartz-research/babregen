@@ -1062,6 +1062,32 @@ def test_final_table_has_the_keys_of_the_final_table():
     }
 
 
+def test_the_table_builders_have_the_keys_of_their_tables():
+    from babregen import judge as judge_module
+
+    keys = judge_module.run_keys("regeneration", "completed", "final", "wrote")
+    counts = judge_module.attempt_counts(Tally(3, 1, 2))
+    assert counts == {
+        "evaluations_passed": 3,
+        "evaluations_failed": 1,
+        "evaluations_errors": 2,
+    }
+    names = tuple(counts)
+    at = keys["attempt"].index(names[0])
+    assert keys["attempt"][at : at + len(names)] == names
+    control = judge_module.control_table(Tally(3, 1, 2), Tally(4, 5, 0))
+    assert tuple(control) == keys["control"]
+    assert control == counts | {"dependents_passed": 4, "dependents_failed": 5}
+    tool = judge_module.tool_table("3.13.1", "8.3.4", "ab" * 32, 60.0)
+    assert tuple(tool) == keys["tool"]
+    assert tool == {
+        "python": "3.13.1",
+        "pytest": "8.3.4",
+        "packages_sha256": "ab" * 32,
+        "scoring_timeout_s": 60.0,
+    }
+
+
 def test_the_run_toml_of_score_has_exactly_the_keys_of_its_protocol(repo, tmp_path):
     from babregen import judge as judge_module
 

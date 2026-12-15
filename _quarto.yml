@@ -245,6 +245,12 @@ website:
                 file: docs/reference/judge.run_keys.qmd
               - text: "final_table"
                 file: docs/reference/judge.final_table.qmd
+              - text: "attempt_counts"
+                file: docs/reference/judge.attempt_counts.qmd
+              - text: "control_table"
+                file: docs/reference/judge.control_table.qmd
+              - text: "tool_table"
+                file: docs/reference/judge.tool_table.qmd
               - text: "rescore"
                 file: docs/reference/judge.rescore.qmd
               - text: "resolve_python"
@@ -616,6 +622,9 @@ quartodoc:
         - judge.tool_versions
         - judge.run_keys
         - judge.final_table
+        - judge.attempt_counts
+        - judge.control_table
+        - judge.tool_table
         - judge.rescore
         - judge.resolve_python
         - judge.sha256

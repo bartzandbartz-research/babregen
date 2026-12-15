@@ -1,0 +1,30 @@
+# judge.tool_table { #babregen.judge.tool_table }
+
+```python
+judge.tool_table(python, pytest, packages_sha256, timeout)
+```
+
+The ``[tool]`` table of a ``run.toml``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name            | Type             | Description                                                    | Default    |
+|-----------------|------------------|----------------------------------------------------------------|------------|
+| python          | [str](`str`)     | Version of the scoring interpreter.                            | _required_ |
+| pytest          | [str](`str`)     | Version of pytest in it.                                       | _required_ |
+| packages_sha256 | [str](`str`)     | The hash of its installed distributions, from `tool_versions`. | _required_ |
+| timeout         | [float](`float`) | Seconds each scoring call may take.                            | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                       |
+|--------|----------------------------------------------------|-------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: Exactly the keys of ``run_keys(...)["tool"]``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import tool_table
+
+print(tool_table("3.13.1", "8.3.4", "0" * 64, 60.0))
+```

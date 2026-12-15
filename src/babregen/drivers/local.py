@@ -125,14 +125,17 @@ from babregen.judge import (
     BaseInputs,
     Tally,
     accept,
+    attempt_counts,
     base_commit,
     base_inputs,
+    control_table,
     evaluate,
     final_table,
     resolve_python,
     run_dependents,
     scratch_worktree,
     sha256,
+    tool_table,
     tool_versions,
     utc_now,
     write_run_toml,
@@ -1287,12 +1290,7 @@ def _regenerate(
                 final_tally, e_out = evaluate(
                     worktree, unit.evaluations, python, source_dir, args.score_timeout
                 )
-            attempt |= {
-                "sha256": sha256(candidate),
-                "evaluations_passed": final_tally.passed,
-                "evaluations_failed": final_tally.failed,
-                "evaluations_errors": final_tally.errors,
-            }
+            attempt |= {"sha256": sha256(candidate), **attempt_counts(final_tally)}
             (out / f"evaluations-{n}.txt").write_text(e_out, encoding="utf-8")
             failures = _failures(e_out, final_tally, args.failure_chars)
             shown, shown_n = code, n
@@ -1473,12 +1471,9 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
         "started": started,
         "status": "completed",
         "base": {"commit": base},
-        "tool": {
-            "python": python_version,
-            "pytest": pytest_version,
-            "packages_sha256": packages,
-            "scoring_timeout_s": args.score_timeout,
-        },
+        "tool": tool_table(
+            python_version, pytest_version, packages, args.score_timeout
+        ),
         "generator": {
             "model": args.model,
             "model_sha256": args.model_sha256.lower(),
@@ -1503,14 +1498,7 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
         },
     }
     if control is not None:
-        e_tally, d_tally = control
-        record["control"] = {
-            "evaluations_passed": e_tally.passed,
-            "evaluations_failed": e_tally.failed,
-            "evaluations_errors": e_tally.errors,
-            "dependents_passed": d_tally.passed,
-            "dependents_failed": d_tally.failed,
-        }
+        record["control"] = control_table(*control)
     attempts: list[dict[str, object]] = []
     status = 2
     interrupted: BaseException | None = None

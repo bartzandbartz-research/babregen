@@ -1,0 +1,27 @@
+# judge.attempt_counts { #babregen.judge.attempt_counts }
+
+```python
+judge.attempt_counts(evaluations)
+```
+
+The counts of the evaluations in an ``[[attempt]]`` table of a ``run.toml``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                            | Description                                   | Default    |
+|-------------|---------------------------------|-----------------------------------------------|------------|
+| evaluations | [Tally](`babregen.judge.Tally`) | The counts of the evaluations of the attempt. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                  |
+|--------|----------------------------------------------------|----------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: The keys ``evaluations_*`` of ``run_keys(..., "wrote")``, in their order. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import Tally, attempt_counts
+
+print(attempt_counts(Tally(5, 1, 0)))
+```

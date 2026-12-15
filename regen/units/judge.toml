@@ -14,8 +14,10 @@ public = [
     "BaseInputs",
     "Tally",
     "accept",
+    "attempt_counts",
     "base_commit",
     "base_inputs",
+    "control_table",
     "evaluate",
     "final_table",
     "head_state",
@@ -27,6 +29,7 @@ public = [
     "score",
     "scratch_worktree",
     "sha256",
+    "tool_table",
     "tool_versions",
     "utc_now",
     "write_run_toml",
@@ -262,7 +265,7 @@ decisions = ["runs-bind-to-hashes"]
 
 [[intent]]
 id = "JDG-10"
-scope = "RUN_KEYS, run_keys, score"
+scope = "RUN_KEYS, run_keys, score, final_table, attempt_counts, control_table, tool_table"
 invariant = """
 RUN_KEYS is the one description of the keys of a run.toml: rows (table, key, protocols,
 when, meaning), where the table `run` is the top level, the protocols are regeneration,
@@ -275,7 +278,10 @@ in every table; base.commit is the full SHA of the base, tool holds the versions
 hash of the installed distributions and the timeout, babregen_version is
 babregen.__version__, and status is completed. final_table(attempt, sha256, unit_tests,
 dependents) returns the [final] table with exactly the keys of run_keys for `final`, so
-that score and local write it the same way. `local` has the further keys host,
+that score and local write it the same way. In the same way attempt_counts(evaluations)
+returns the keys evaluations_* of an attempt that wrote a module, control_table(evaluations,
+dependents) the table control and tool_table(python, pytest, packages_sha256, timeout) the
+table tool, each with exactly the keys of run_keys and in their order. `local` has the further keys host,
 abort_class, report_error and the table control, and no key `served`. The table control
 holds evaluations_passed, evaluations_failed, evaluations_errors, dependents_passed and
 dependents_failed: the counts of the evaluations and of the dependents on the original module
@@ -290,6 +296,7 @@ evaluations = [
     "test_run_keys_select_the_keys_of_a_protocol_and_an_outcome",
     "test_the_run_toml_of_score_has_exactly_the_keys_of_its_protocol",
     "test_final_table_has_the_keys_of_the_final_table",
+    "test_the_table_builders_have_the_keys_of_their_tables",
 ]
 decisions = ["runs-bind-to-hashes"]
 

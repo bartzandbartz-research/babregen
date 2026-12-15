@@ -112,6 +112,9 @@ Judge a candidate module by the acceptance rule `accept/1` and record the run
 | [judge.tool_versions](judge.tool_versions.qmd#babregen.judge.tool_versions) | The Python and pytest versions and the installed distributions of the scorer. |
 | [judge.run_keys](judge.run_keys.qmd#babregen.judge.run_keys) | The keys that a ``run.toml`` of `protocol` has when the `conditions` hold. |
 | [judge.final_table](judge.final_table.qmd#babregen.judge.final_table) | The ``[final]`` table of a ``run.toml``. |
+| [judge.attempt_counts](judge.attempt_counts.qmd#babregen.judge.attempt_counts) | The counts of the evaluations in an ``[[attempt]]`` table of a ``run.toml``. |
+| [judge.control_table](judge.control_table.qmd#babregen.judge.control_table) | The ``[control]`` table of a ``run.toml``: the original module at the base. |
+| [judge.tool_table](judge.tool_table.qmd#babregen.judge.tool_table) | The ``[tool]`` table of a ``run.toml``. |
 | [judge.rescore](judge.rescore.qmd#babregen.judge.rescore) | Score the final candidate of every archived run again (``babregen rescore``). |
 | [judge.resolve_python](judge.resolve_python.qmd#babregen.judge.resolve_python) | The interpreter that scores candidates. |
 | [judge.sha256](judge.sha256.qmd#babregen.judge.sha256) | Hex SHA-256 of a file. |

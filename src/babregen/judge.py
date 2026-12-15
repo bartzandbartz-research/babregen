@@ -50,8 +50,10 @@ __all__ = [
     "BaseInputs",
     "Tally",
     "accept",
+    "attempt_counts",
     "base_commit",
     "base_inputs",
+    "control_table",
     "evaluate",
     "final_table",
     "head_state",
@@ -63,6 +65,7 @@ __all__ = [
     "score",
     "scratch_worktree",
     "sha256",
+    "tool_table",
     "tool_versions",
     "utc_now",
     "write_run_toml",
@@ -970,6 +973,83 @@ def final_table(
     }
 
 
+def attempt_counts(evaluations: Tally) -> dict[str, object]:
+    """The counts of the evaluations in an ``[[attempt]]`` table of a ``run.toml``.
+
+    Args:
+        evaluations: The counts of the evaluations of the attempt.
+
+    Returns:
+        dict[str, object]: The keys ``evaluations_*`` of ``run_keys(..., "wrote")``, in
+            their order.
+
+    Examples:
+        ```{python}
+        from babregen.judge import Tally, attempt_counts
+
+        print(attempt_counts(Tally(5, 1, 0)))
+        ```
+    """
+    return {
+        "evaluations_passed": evaluations.passed,
+        "evaluations_failed": evaluations.failed,
+        "evaluations_errors": evaluations.errors,
+    }
+
+
+def control_table(evaluations: Tally, dependents: Tally) -> dict[str, object]:
+    """The ``[control]`` table of a ``run.toml``: the original module at the base.
+
+    Args:
+        evaluations: The counts of the evaluations on the original module.
+        dependents: The counts of its dependents.
+
+    Returns:
+        dict[str, object]: Exactly the keys of ``run_keys("regeneration")["control"]``.
+
+    Examples:
+        ```{python}
+        from babregen.judge import Tally, control_table
+
+        print(control_table(Tally(5, 0, 0), Tally(2, 0, 0)))
+        ```
+    """
+    return {
+        **attempt_counts(evaluations),
+        "dependents_passed": dependents.passed,
+        "dependents_failed": dependents.failed,
+    }
+
+
+def tool_table(
+    python: str, pytest: str, packages_sha256: str, timeout: float
+) -> dict[str, object]:
+    """The ``[tool]`` table of a ``run.toml``.
+
+    Args:
+        python: Version of the scoring interpreter.
+        pytest: Version of pytest in it.
+        packages_sha256: The hash of its installed distributions, from `tool_versions`.
+        timeout: Seconds each scoring call may take.
+
+    Returns:
+        dict[str, object]: Exactly the keys of ``run_keys(...)["tool"]``.
+
+    Examples:
+        ```{python}
+        from babregen.judge import tool_table
+
+        print(tool_table("3.13.1", "8.3.4", "0" * 64, 60.0))
+        ```
+    """
+    return {
+        "python": python,
+        "pytest": pytest,
+        "packages_sha256": packages_sha256,
+        "scoring_timeout_s": timeout,
+    }
+
+
 def _unlock(path: Path) -> None:
     """Make every directory below `path` readable and writable again.
 
@@ -1624,12 +1704,7 @@ def score(
         "accepted": accepted,
         "rule": RULE,
         "base": {"commit": commit},
-        "tool": {
-            "python": py_version,
-            "pytest": pytest_version,
-            "packages_sha256": packages,
-            "scoring_timeout_s": timeout,
-        },
+        "tool": tool_table(py_version, pytest_version, packages, timeout),
         "inputs": {
             "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
             "module_sha256": at_base.module_sha256,
@@ -1642,9 +1717,7 @@ def score(
                 "n": 1,
                 "wrote_module": True,
                 "sha256": candidate_sha256,
-                "evaluations_passed": e_tally.passed,
-                "evaluations_failed": e_tally.failed,
-                "evaluations_errors": e_tally.errors,
+                **attempt_counts(e_tally),
             }
         ],
         "final": final_table(1, candidate_sha256, u_tally, d_tally),
