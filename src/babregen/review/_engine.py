@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
 from babregen import __version__, _git
@@ -116,6 +117,12 @@ def rewritten(root: Path, rel: str) -> str | None:
         "written again"
     )
 
+
+SKEW = timedelta(seconds=120)
+"""How far the clock of the browser that exported a file may differ from the clock of the
+machine that takes it in. Both steps compare the times of a download with the time of this
+machine and with the time of a commit; without a tolerance a rating from a browser whose
+clock runs a second ahead is refused, and it is given once."""
 
 NO_ADDING_COMMIT = (
     "no commit that added it was found, so its place in the order of the commits "

@@ -132,7 +132,7 @@ scope = "start, excerpt"
 invariant = """
 start takes mutate files of format 1 and refuses a file without format, a module whose hash
 differs from module_sha256, a module path that leaves the project, zero survivors, a directory
-that is not empty and a bad place (outside regen/runs/, or in or around a run directory). It
+that is not empty (a path that is a file is refused in the same words) and a bad place (outside regen/runs/, or in or around a run directory). It
 reads the module at the base commit when the working tree moved on, and writes gate.toml with
 the survivors and their excerpts (the enclosing method and not the class, or a window around a
 module-level statement), the briefs and sealed/. The briefs name no study, no version and no
@@ -142,6 +142,7 @@ The rater judges a survivor on the real source and the real change. The module t
 were made from has to be the one shown."""
 evaluations = [
     "test_start_writes_the_survivors_with_the_enclosing_definition_and_marked_lines",
+    "test_start_refuses_a_path_that_is_a_file",
     "test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_statement",
     "test_the_briefs_name_no_study_version_or_path",
     "test_start_refuses_a_file_without_format",
@@ -225,7 +226,9 @@ scope = "intake"
 invariant = """
 intake takes the downloaded rating file in byte for byte, after a check against a rebuild of the
 page: the page hash, the seal, the chain to the previous rating, the times, the set of mutants,
-one rater for all stages, and a shown proposal only after the step that it needed. A file that
+one rater for all stages, and a shown proposal only after the step that it needed. The clock of
+the browser may differ from this machine by two minutes (the tolerance of the coding, one value
+for both steps): exported_at may lie that far ahead, and shown_at that far before the step. A file that
 is not a rating is a failure and a missing file a usage error. The verdicts are the third rating
 for the drawn survivors and the second for the others. The last intake removes .gitignore so
 that sealed/ can be committed. The export of the page script is taken in. The bytes that are
@@ -242,6 +245,7 @@ evaluations = [
     "test_intake_refuses_a_file_for_another_page",
     "test_intake_refuses_another_rater_in_a_later_stage",
     "test_intake_refuses_a_shown_before_the_step_that_the_page_needed",
+    "test_intake_tolerates_the_clock_skew_of_a_browser_and_no_more",
     "test_a_file_that_is_not_a_rating_is_a_failure_and_a_missing_file_a_usage_error",
     "test_the_verdicts_are_the_third_rating_for_the_drawn_and_the_second_for_the_others",
     "test_the_last_intake_makes_sealed_committable",

@@ -485,7 +485,7 @@ def start(
     """
     root = spec.root.resolve()
     path, _ = _engine.review_dir(root, directory)
-    if path.exists() and any(path.iterdir()):
+    if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise ConfigurationError(f"{directory}: the directory is not empty")
     if not reports:
         raise ConfigurationError("give at least one mutation file")
@@ -1453,7 +1453,8 @@ def _rating_problems(path: Path, data: dict[str, object], want: _Expect) -> list
     if want.count is not None and len(keys) != want.count:
         out.append(f"{at}: {len(keys)} ratings, {want.count} expected")
     exported = _epoch(str(data["exported_at"]))
-    if want.now is not None and exported > want.now:
+    skew = int(_engine.SKEW.total_seconds())
+    if want.now is not None and exported > want.now + skew:
         out.append(f"{at}: exported_at is in the future")
     for row, key in zip(rows, keys, strict=True):  # type: ignore[arg-type]
         shown, rated = _epoch(row["shown_at"]), _epoch(row["rated_at"])
@@ -1461,7 +1462,7 @@ def _rating_problems(path: Path, data: dict[str, object], want: _Expect) -> list
             out.append(
                 f"{at}: {key}: shown_at, rated_at and exported_at are not in order"
             )
-        if want.floor is not None and shown < want.floor:
+        if want.floor is not None and shown < want.floor - skew:
             out.append(f"{at}: {key}: shown_at is before the step that the page needed")
         for column, expected in (
             ("proposal_shown", want.shown),

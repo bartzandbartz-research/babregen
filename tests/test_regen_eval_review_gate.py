@@ -637,6 +637,50 @@ def test_intake_refuses_a_shown_before_the_step_that_the_page_needed(flow):
         gate.intake(flow.spec, flow.dir, early)
 
 
+def _shifted(seconds: int) -> str:
+    from datetime import UTC, datetime, timedelta
+
+    moment = datetime.now(UTC) + timedelta(seconds=seconds)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_intake_tolerates_the_clock_skew_of_a_browser_and_no_more(flow):
+    """The clock of the browser may differ by two minutes, as in the coding."""
+    flow.sealed_session()
+    flow.page("blind")
+    # ten minutes ahead, or ten minutes before the commit of the seal: refused
+    with pytest.raises(gate.Failed, match="exported_at is in the future"):
+        gate.intake(
+            flow.spec,
+            flow.dir,
+            flow.export(
+                "blind", times=(_shifted(0), _shifted(0)), exported_at=_shifted(600)
+            ),
+        )
+    with pytest.raises(gate.Failed, match="shown_at is before the step"):
+        gate.intake(
+            flow.spec,
+            flow.dir,
+            flow.export("blind", times=(_shifted(-600), _shifted(0))),
+        )
+    # one minute ahead and shown one minute before the commit of the seal: taken in
+    ahead = _shifted(60)
+    done = gate.intake(
+        flow.spec,
+        flow.dir,
+        flow.export("blind", times=(_shifted(-60), ahead), exported_at=ahead),
+    )
+    assert done.stage == "blind"
+
+
+def test_start_refuses_a_path_that_is_a_file(flow):
+    taken = flow.root / "regen" / "runs" / "taken"
+    taken.parent.mkdir(parents=True, exist_ok=True)
+    taken.write_text("not a directory\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="the directory is not empty"):
+        gate.start(flow.spec, taken, [flow.root / "none.toml"])
+
+
 def test_a_file_that_is_not_a_rating_is_a_failure_and_a_missing_file_a_usage_error(
     flow,
 ):

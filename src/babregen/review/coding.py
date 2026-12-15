@@ -41,7 +41,7 @@ from __future__ import annotations
 import re
 import tomllib
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
@@ -96,8 +96,8 @@ __all__ = [
 MANIFEST = "coding.toml"
 PROPOSALS = "proposals"
 OWN, FINAL = vocab.CODING_STAGES
-SKEW = timedelta(seconds=120)
-"""How far the clock of the browser may run ahead of this machine."""
+SKEW = _engine.SKEW
+"""How far the clock of the browser may differ from this machine: `_engine.SKEW`."""
 
 
 def _answers_file(stage: str) -> str:
