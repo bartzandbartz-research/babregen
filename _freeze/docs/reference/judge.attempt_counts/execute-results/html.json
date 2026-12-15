@@ -1,0 +1,12 @@
+{
+  "hash": "ec65d7f610151498f8b390d98812f3db",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: judge.attempt_counts\n---\n\n\n\n```python\njudge.attempt_counts(evaluations)\n```\n\nThe counts of the evaluations in an ``[[attempt]]`` table of a ``run.toml``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name        | Type                            | Description                                   | Default    |\n|-------------|---------------------------------|-----------------------------------------------|------------|\n| evaluations | [Tally](`babregen.judge.Tally`) | The counts of the evaluations of the attempt. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                                                                                  |\n|--------|----------------------------------------------------|----------------------------------------------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [object](`object`)\\] | dict[str, object]: The keys ``evaluations_*`` of ``run_keys(..., \"wrote\")``, in their order. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#3edb840e .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.judge import Tally, attempt_counts\n\nprint(attempt_counts(Tally(5, 1, 0)))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{'evaluations_passed': 5, 'evaluations_failed': 1, 'evaluations_errors': 0, 'evaluations_skipped': 0}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "judge.attempt_counts_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
