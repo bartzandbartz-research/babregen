@@ -328,7 +328,10 @@ with the scoring time limit of its run.toml, for one run directory or for every 
 directory directly below a directory. It prints one line for each run: `reproduced`,
 `DIFFERS` with what differs, or `skipped` with the reason (a canary, an aborted run, a run
 that wrote no module), and a last line with the counts. It exits 0 if no run differs and
-1 if one does. Without `out` it keeps nothing and writes nothing into the repository. With
+1 if one does. A run.toml that cannot be read, or that lacks what a judged run records
+(unit, base.commit, tool.scoring_timeout_s, the attempt that final.attempt names), is a
+ConfigurationError that names the file; so is a git call that fails while the state of the
+repository is read or a worktree is made, with what git said. Without `out` it keeps nothing and writes nothing into the repository. With
 `out` it keeps one run directory for each rescored run. A run whose directory there holds a
 run.toml is not scored again: the kept copy is compared and its line says "rescored before",
 so a rescored run is never overwritten and a rescoring that was stopped goes on where it
@@ -342,6 +345,8 @@ evaluations = [
     "test_rescore_reproduces_accepted_and_rejected_runs_and_exits_0",
     "test_rescore_names_what_differs_and_exits_1",
     "test_rescore_skips_a_run_without_a_verdict_and_says_why",
+    "test_rescore_refuses_a_run_record_it_cannot_use",
+    "test_a_git_that_refuses_is_an_error_of_the_input",
     "test_rescore_keeps_the_new_runs_below_out_and_never_overwrites",
     "test_rescore_refuses_a_directory_without_a_run",
     "test_the_command_rescore_prints_the_lines_and_maps_errors_to_exit_2",

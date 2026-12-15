@@ -6,7 +6,7 @@ The command line. Every command registers itself through one function that adds 
 parser and its handler; a command that needs no regen/ tree runs before the records are
 loaded. The commands of the babregen.commands package are found without a list."""
 pace = "slow"
-public = ["USER_ERRORS", "build_parser", "main"]
+public = ["CRASH_CODE", "USER_ERRORS", "build_parser", "main", "run"]
 depends_on = [
     "babregen._tools",
     "babregen.commands",
@@ -324,3 +324,24 @@ kind = "test"
 ref = "tests/test_cli_add_deviation.py"
 kind = "test"
 note = "runs add-deviation through main"
+
+[[intent]]
+id = "CLI-11"
+scope = "run, CRASH_CODE, main"
+invariant = """
+run() is the entry of the installed command babregen ([project.scripts]) and of python -m
+babregen. It returns what main returns, and after an exception that no command expected it
+prints the traceback and returns CRASH_CODE, which is 70. Exit code 1 is never the answer to a
+crash. A path given with -o that cannot be written is an error of the input: exit code 2 and one
+line babregen: ..., no traceback."""
+reason = """
+Exit code 1 is the answer of a command: findings, a surviving mutant, a rejected candidate, a
+run that differs. Until 0.16 only python -m babregen gave a crash the code 70; the installed
+command, which the Makefile and scripts start, exited with 1, so a failure of the tool read as a
+verdict."""
+evaluations = [
+    "test_a_crash_exits_70_from_the_installed_command_and_from_python_dash_m",
+    "test_run_gives_the_exit_code_of_a_command",
+    "test_a_file_that_cannot_be_written_is_an_error_of_the_input",
+]
+decisions = ["regen-tool-babregen"]

@@ -1,0 +1,33 @@
+# cli.run { #babregen.cli.run }
+
+```python
+cli.run()
+```
+
+Run the command line as a program does: the entry of ``babregen`` and ``python -m``.
+
+An exception that no command expected is a crash: its traceback is printed and the
+exit code is `CRASH_CODE`. Exit code 1 stays the answer of a command (findings,
+survivors, a rejected candidate), so whoever starts the command, a script or the
+graphical interface of the package babregen-slm, never reads a crash as a result.
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                             |
+|--------|--------------|---------------------------------------------------------|
+| int    | [int](`int`) | The exit code of `main`, or `CRASH_CODE` after a crash. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from unittest import mock
+
+from babregen.cli import CRASH_CODE, run
+
+with mock.patch.object(sys, "argv", ["babregen", "--version"]):
+    try:
+        run()
+    except SystemExit as done:
+        print("exit", done.code, "crash code", CRASH_CODE)
+```

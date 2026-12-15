@@ -27,7 +27,7 @@ Repository = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
 Issues = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/issues"
 
 [project.scripts]
-babregen = "babregen.cli:main"
+babregen = "babregen.cli:run"
 
 [build-system]
 requires = ["uv_build>=0.13.0"]

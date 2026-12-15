@@ -1567,6 +1567,49 @@ def test_rescore_names_what_differs_and_exits_1(repo, tmp_path, capsys):
     assert out[2] == "rescore: 2 runs, 1 reproduced, 1 differ, 0 skipped"
 
 
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        ("accepted = true", "accepted = = true", "cannot read the run record"),
+        (
+            "scoring_timeout_s = ",
+            "scoring_timeout = ",
+            "not the record of a judged run",
+        ),
+        (
+            "[final]\nattempt = 1",
+            "[final]\nattempt = 7",
+            "not the record of a judged run",
+        ),
+    ],
+)
+def test_rescore_refuses_a_run_record_it_cannot_use(repo, tmp_path, old, new, message):
+    runs = archived(repo, tmp_path)
+    record = runs / "good" / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    assert old in text
+    record.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ConfigurationError, match=message):
+        rescore(load_spec(repo), runs, python=PY)
+
+
+def test_a_git_that_refuses_is_an_error_of_the_input(repo, monkeypatch):
+    from babregen import judge as judge_module
+
+    real = judge_module._git
+
+    def refusing(root, *args):
+        if args[0] == "status":
+            raise subprocess.CalledProcessError(
+                128, ["git", *args], stderr="index.lock"
+            )
+        return real(root, *args)
+
+    monkeypatch.setattr(judge_module, "_git", refusing)
+    with pytest.raises(ConfigurationError, match="git status failed in .*: index.lock"):
+        judge_module.head_state(repo)
+
+
 def test_rescore_skips_a_run_without_a_verdict_and_says_why(repo, tmp_path, capsys):
     runs = archived(repo, tmp_path)
     record = runs / "bad" / "run.toml"

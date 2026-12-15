@@ -1,0 +1,5 @@
+# cli.CRASH_CODE { #babregen.cli.CRASH_CODE }
+
+`cli.CRASH_CODE`
+
+The exit code after an exception that no command expected (``EX_SOFTWARE``).

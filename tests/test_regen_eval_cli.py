@@ -969,3 +969,44 @@ def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
     config.write_ui(sub, config.UiConfig())
     code, out, err = run_main(sub, capsys, "gate", "start", f"{STUDY}/gate", report)
     assert (code, err) == (0, "") and out.startswith("started: "), (out, err)
+
+
+# --- CLI-11: a crash has a code of its own, from every entry ----------------------------
+
+
+def test_a_crash_exits_70_from_the_installed_command_and_from_python_dash_m(
+    tmp_path, monkeypatch, capsys
+):
+    import tomllib
+
+    from babregen import __main__ as dash_m
+    from babregen import cli
+
+    def crash(argv=None):
+        raise RuntimeError("no command expected this")
+
+    monkeypatch.setattr(cli, "main", crash)
+    assert cli.run() == cli.CRASH_CODE == dash_m.CRASH_CODE == 70
+    err = capsys.readouterr().err
+    assert "Traceback" in err and "RuntimeError: no command expected this" in err
+    project = Path(__file__).resolve().parents[1]
+    scripts = tomllib.loads((project / "pyproject.toml").read_text())["project"][
+        "scripts"
+    ]
+    assert scripts == {"babregen": "babregen.cli:run"}
+    assert "sys.exit(run())" in Path(dash_m.__file__).read_text(encoding="utf-8")
+
+
+def test_run_gives_the_exit_code_of_a_command(tmp_path, monkeypatch, capsys):
+    from babregen import cli
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["babregen", "check"])
+    assert cli.run() == 2  # no regen/ tree: an error of the input, not a crash
+    assert capsys.readouterr().err.startswith("babregen: ")
+
+
+def test_a_file_that_cannot_be_written_is_an_error_of_the_input(tmp_path, capsys):
+    (tmp_path / "taken").mkdir()
+    assert main(["schema", "unit", "-o", str(tmp_path / "taken")]) == 2
+    assert "cannot write the file" in capsys.readouterr().err

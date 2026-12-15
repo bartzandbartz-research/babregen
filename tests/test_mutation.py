@@ -234,6 +234,16 @@ def test_refuses_without_evaluations_or_with_failing_ones(git_repo, capsys):
     assert "do not pass" in capsys.readouterr().err
 
 
+def test_a_baseline_that_runs_into_the_time_limit_is_refused(git_repo):
+    write(
+        git_repo,
+        "tests/test_regen_eval_calc.py",
+        "def test_add():\n    while True:\n        pass\n",
+    )
+    with pytest.raises(ConfigurationError, match="0 passed, 0 failed, 1 errors"):
+        mutation_score(load_spec(git_repo), "core.calc", python=PY, timeout=1)
+
+
 def test_cli_exit_code_and_archive(git_repo, tmp_path, capsys):
     out = tmp_path / "mutants.toml"
     argv = ["--root", str(git_repo), "mutate", "core.calc", "--python", str(PY)]

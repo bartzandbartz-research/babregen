@@ -8,6 +8,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from babregen._tools import ConfigurationError
+
 
 def print_exact(text: str) -> None:
     """Write `text` to standard output as UTF-8 bytes, without any translation of line ends.
@@ -30,7 +32,11 @@ def write_file(path: Path, text: str) -> None:
     """Write `text` to `path` as UTF-8, creating the directories above the file.
 
     ``-o regen/schemas/unit.json`` names a file in a directory that a new repository does
-    not have yet.
+    not have yet. A path that cannot be written (a directory, no permission) is a
+    `ConfigurationError`, not a traceback.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise ConfigurationError(f"{path}: cannot write the file ({exc})") from exc

@@ -304,3 +304,8 @@ kind = "test"
 [[consumers]]
 ref = "src/babregen/commands/add_deviation.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/_output.py"
+kind = "code"
+note = "write_file raises ConfigurationError for a path that cannot be written"

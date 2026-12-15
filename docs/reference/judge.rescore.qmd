@@ -31,11 +31,11 @@ canary, an aborted run, a run that wrote no module). A last line gives the count
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                                                                       |
-|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `directory` holds no ``run.toml`` and no subdirectory with one, a run has not exactly one file of its final candidate, or a path below `out` that a run needs is no directory. |
-|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``git`` is not installed.                                                                                                                                                      |
-|        | [SpecError](`babregen.spec.SpecError`)                     | If the unit of a run does not exist at its base commit.                                                                                                                           |
+| Name   | Type                                                       | Description                                                                                                                                                                                                                                         |
+|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `directory` holds no ``run.toml`` and no subdirectory with one, a ``run.toml`` cannot be read or lacks what a judged run records, a run has not exactly one file of its final candidate, or a path below `out` that a run needs is no directory. |
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``git`` is not installed.                                                                                                                                                                                                                        |
+|        | [SpecError](`babregen.spec.SpecError`)                     | If the unit of a run does not exist at its base commit.                                                                                                                                                                                             |
 
 ## Examples {.doc-section .doc-section-examples}
 

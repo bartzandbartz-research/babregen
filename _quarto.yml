@@ -269,10 +269,14 @@ website:
             contents:
               - text: "main"
                 file: docs/reference/cli.main.qmd
+              - text: "run"
+                file: docs/reference/cli.run.qmd
               - text: "build_parser"
                 file: docs/reference/cli.build_parser.qmd
               - text: "USER_ERRORS"
                 file: docs/reference/cli.USER_ERRORS.qmd
+              - text: "CRASH_CODE"
+                file: docs/reference/cli.CRASH_CODE.qmd
               - text: "check_document"
                 file: docs/reference/jsonout.check_document.qmd
               - text: "error_document"
@@ -638,8 +642,10 @@ quartodoc:
     - title: "Command line"
       contents:
         - cli.main
+        - cli.run
         - cli.build_parser
         - cli.USER_ERRORS
+        - cli.CRASH_CODE
         - jsonout.check_document
         - jsonout.error_document
         - commands.add_command

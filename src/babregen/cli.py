@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import traceback
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -67,7 +68,10 @@ from babregen.spec import (
 if TYPE_CHECKING:
     from babregen.mutation import MutantResult
 
-__all__ = ["USER_ERRORS", "build_parser", "main"]
+__all__ = ["CRASH_CODE", "USER_ERRORS", "build_parser", "main", "run"]
+
+CRASH_CODE = 70
+"""The exit code after an exception that no command expected (``EX_SOFTWARE``)."""
 
 USER_ERRORS = (
     SpecError,
@@ -495,3 +499,35 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             print(f"babregen: {exc}", file=sys.stderr)
         return 2
+
+
+def run() -> int:
+    """Run the command line as a program does: the entry of ``babregen`` and ``python -m``.
+
+    An exception that no command expected is a crash: its traceback is printed and the
+    exit code is `CRASH_CODE`. Exit code 1 stays the answer of a command (findings,
+    survivors, a rejected candidate), so whoever starts the command, a script or the
+    graphical interface of the package babregen-slm, never reads a crash as a result.
+
+    Returns:
+        int: The exit code of `main`, or `CRASH_CODE` after a crash.
+
+    Examples:
+        ```{python}
+        import sys
+        from unittest import mock
+
+        from babregen.cli import CRASH_CODE, run
+
+        with mock.patch.object(sys, "argv", ["babregen", "--version"]):
+            try:
+                run()
+            except SystemExit as done:
+                print("exit", done.code, "crash code", CRASH_CODE)
+        ```
+    """
+    try:
+        return main()
+    except Exception:  # noqa: BLE001 - a crash gets a code of its own
+        traceback.print_exc()
+        return CRASH_CODE

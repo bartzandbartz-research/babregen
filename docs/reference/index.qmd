@@ -135,8 +135,10 @@ A minimal consistent repository for tests, examples and tutorials.
 | | |
 | --- | --- |
 | [cli.main](cli.main.qmd#babregen.cli.main) | Run the ``babregen`` command line. |
+| [cli.run](cli.run.qmd#babregen.cli.run) | Run the command line as a program does: the entry of ``babregen`` and ``python -m``. |
 | [cli.build_parser](cli.build_parser.qmd#babregen.cli.build_parser) | Build the argument parser of the ``babregen`` command line. |
 | [cli.USER_ERRORS](cli.USER_ERRORS.qmd#babregen.cli.USER_ERRORS) | Exceptions that report a problem of the input, not of the tool: `main` prints them |
+| [cli.CRASH_CODE](cli.CRASH_CODE.qmd#babregen.cli.CRASH_CODE) | The exit code after an exception that no command expected (``EX_SOFTWARE``). |
 | [jsonout.check_document](jsonout.check_document.qmd#babregen.jsonout.check_document) | The document of a check: the format number, the summary and the findings. |
 | [jsonout.error_document](jsonout.error_document.qmd#babregen.jsonout.error_document) | The document of records that do not load: the format number and the error. |
 | [commands.add_command](commands.add_command.qmd#babregen.commands.add_command) | Add one command to the sub-parsers and return its parser. |

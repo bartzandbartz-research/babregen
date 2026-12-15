@@ -42,6 +42,7 @@ from babregen._tools import ConfigurationError, require_timeout
 from babregen.judge import (
     Tally,
     accept,
+    evaluate,
     head_state,
     resolve_python,
     run_pytest,
@@ -514,7 +515,8 @@ def mutation_score(
     with tempfile.TemporaryDirectory(prefix="babregen-mutate-") as tmp:
         work = Path(tmp)
         _copy_repo(root, unit, source_dir, work)
-        baseline, _ = run_pytest(
+        # `evaluate`: a baseline that runs into the time limit is one error, no traceback
+        baseline, _ = evaluate(
             work, tests, interpreter, source_dir, timeout, requires=unit.requires
         )
         if not accept(baseline, Tally(0, 0, 0)):

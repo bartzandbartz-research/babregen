@@ -432,6 +432,21 @@ def _git(root: Path, *args: str) -> str:
     ).stdout.rstrip("\n")
 
 
+def _git_or_refuse(root: Path, *args: str) -> str:
+    """`_git`, with a failure of git as a `ConfigurationError` that carries its words.
+
+    For the calls that have no answer of their own to a failure: without this a git
+    that refuses (a locked index, a broken worktree list) ends the command with a
+    traceback and exit code 1, which a caller reads as a verdict.
+    """
+    try:
+        return _git(root, *args)
+    except subprocess.CalledProcessError as exc:
+        said = (exc.stderr or "").strip() or f"exit status {exc.returncode}"
+        command = next((a for a in args if not a.startswith("-") and "=" not in a), "")
+        raise ConfigurationError(f"git {command} failed in {root}: {said}") from exc
+
+
 def _repo_prefix(root: Path) -> str:
     """The path of the project `root` inside its git repository, with a trailing slash.
 
@@ -1316,7 +1331,7 @@ def _checkout(root: Path, rev: str) -> Iterator[Path]:
     parent = Path(tempfile.mkdtemp(prefix="babregen-worktree-"))
     path = parent / "tree"
     try:
-        _git(
+        _git_or_refuse(
             root,
             "-c",
             "core.hooksPath=/dev/null",
@@ -1408,7 +1423,7 @@ def _dirty(root: Path) -> list[str]:
     touch what is judged. The paths are those of the repository.
     """
     prefix = _repo_prefix(root)
-    entries = _git(
+    entries = _git_or_refuse(
         root, "status", "--porcelain", "-z", "--untracked-files=all", "--", "."
     )
     return [
@@ -1422,7 +1437,7 @@ def _head(root: Path) -> tuple[str, list[str]]:
     """The full SHA of ``HEAD`` and the entries that make the working tree dirty."""
     require_executable("git", "the base commit of a run is recorded from git")
     entries = _dirty(root)  # raises a ConfigurationError without repository or commit
-    return _git(root, "rev-parse", "HEAD"), entries
+    return _git_or_refuse(root, "rev-parse", "HEAD"), entries
 
 
 def head_state(root: Path) -> tuple[str, bool]:
@@ -1989,6 +2004,39 @@ def _no_verdict(run: Mapping[str, object]) -> str:
     return ""
 
 
+def _run_record(record: Path) -> dict[str, object]:
+    """The parsed ``run.toml`` at `record`; a file that cannot be read is a refusal."""
+    try:
+        return tomllib.loads(record.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigurationError(
+            f"{record}: cannot read the run record ({exc})"
+        ) from exc
+
+
+def _archived(record: Path) -> dict[str, object]:
+    """The run record at `record`, with what a rescoring reads from a judged run.
+
+    A run without a verdict is returned as it is. A judged run must name its unit, its
+    base commit, its scoring time limit and the attempt of its final module: a record
+    that lacks one of them is a `ConfigurationError` that names it, not a traceback.
+    """
+    run = _run_record(record)
+    if _no_verdict(run):
+        return run
+    try:
+        number = run["final"]["attempt"]  # type: ignore[index]
+        str(run["unit"]), str(run["base"]["commit"])  # type: ignore[index]
+        float(run["tool"]["scoring_timeout_s"])  # type: ignore[index]
+        if not any(a["n"] == number for a in run["attempt"]):  # type: ignore[union-attr]
+            raise KeyError(f"attempt {number}")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ConfigurationError(
+            f"{record}: not the record of a judged run (missing or wrong: {exc})"
+        ) from exc
+    return run
+
+
 def _differences(
     run: Mapping[str, object], again: Mapping[str, object], code: int
 ) -> list[str]:
@@ -2057,8 +2105,9 @@ def rescore(
 
     Raises:
         ConfigurationError: If `directory` holds no ``run.toml`` and no subdirectory
-            with one, a run has not exactly one file of its final candidate, or a
-            path below `out` that a run needs is no directory.
+            with one, a ``run.toml`` cannot be read or lacks what a judged run records,
+            a run has not exactly one file of its final candidate, or a path below
+            `out` that a run needs is no directory.
         ExternalToolError: If ``git`` is not installed.
         SpecError: If the unit of a run does not exist at its base commit.
 
@@ -2110,7 +2159,7 @@ def rescore(
             )
     reproduced = differ = skipped = kept = 0
     for record in records:
-        run = tomllib.loads(record.read_text(encoding="utf-8"))
+        run = _archived(record)
         name = record.parent.name
         if reason := _no_verdict(run):
             print(f"skipped {name}: {reason}")
@@ -2126,7 +2175,7 @@ def rescore(
         before = targets.get(record)
         if before is not None and (before / "run.toml").is_file():
             # an earlier rescoring kept this run: it is compared, never scored over
-            again = tomllib.loads((before / "run.toml").read_text(encoding="utf-8"))
+            again = _run_record(before / "run.toml")
             found = _differences(run, again, 0 if again.get("accepted") else 1)
             kept += 1
             if found:
@@ -2152,7 +2201,7 @@ def rescore(
                     timeout=float(run["tool"]["scoring_timeout_s"]),
                     out=target,
                 )
-            again = tomllib.loads((target / "run.toml").read_text(encoding="utf-8"))
+            again = _run_record(target / "run.toml")
         found = _differences(run, again, code)
         if found:
             print(f"DIFFERS {name}: {'; '.join(found)}")
