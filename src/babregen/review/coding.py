@@ -73,6 +73,7 @@ from babregen.review.runs import (
     candidate_file,
     dependents_failures,
     evaluation_failures,
+    evaluation_skips,
     file_at,
     read_run,
 )
@@ -684,11 +685,17 @@ def _history(run: Run) -> str:
             )
             parts.append(
                 f"attempt {attempt.n}: {attempt.evaluations_passed} of {total} passed"
+                + _not_run(attempt.evaluations_skipped)
             )
         else:
             why = f" ({attempt.candidate_class})" if attempt.candidate_class else ""
             parts.append(f"attempt {attempt.n}: no module written{why}")
     return "; ".join(parts)
+
+
+def _not_run(count: int) -> str:
+    """``, N did not run`` for the evaluations of an attempt that had no verdict."""
+    return f", {count} did not run" if count else ""
 
 
 def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
@@ -703,7 +710,7 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
         )
         head = (
             f"final attempt {final.n}, <strong>{final.evaluations_passed} of {total}</strong> "
-            "evaluations pass"
+            "evaluations pass" + _not_run(final.evaluations_skipped)
         )
     else:
         head = "no module was written"
@@ -735,6 +742,27 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
             parts.append(
                 f'<p class="small">The file lists none; run.toml counts {listed}.</p>'
             )
+        if final.evaluations_skipped:
+            # accept/2 rejects a run for these, also where no evaluation fails
+            skips = evaluation_skips(run)
+            parts.append(
+                f"<h3>Evaluations of attempt {final.n} that did not run to a verdict "
+                f"(from evaluations-{final.n}.txt)</h3>"
+                "<p>The acceptance rule rejects a run in which an evaluation did not run.</p>"
+            )
+            if skips:
+                items = "".join(
+                    f"<li><code>{esc(s.kind)} {esc(s.nodeid)}</code>"
+                    + (f"<pre>{esc(chr(10).join(s.crash))}</pre>" if s.crash else "")
+                    + "</li>"
+                    for s in skips
+                )
+                parts.append(f"<ul>{items}</ul>")
+            if len(skips) != final.evaluations_skipped:
+                parts.append(
+                    f'<p class="small">The file lists {len(skips)}, run.toml counts '
+                    f"{final.evaluations_skipped}.</p>"
+                )
         record = run.record.get("final", {})
         counts = (
             f"Dependents: {record.get('dependents_passed', 0)} passed, "

@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 from conftest import git
-from review_data import FIXTURES
+from review_data import FIXTURES, with_skips
 
 from babregen import _git, make_sample_repo
+from babregen._pytest_runner import SKIPPED as RUNNER_SKIPPED
 from babregen._pytest_runner import SUMMARY as RUNNER_SUMMARY
 from babregen._tools import ConfigurationError
 from babregen.review.runs import (
@@ -50,6 +51,28 @@ def test_the_parsed_failures_are_the_failed_and_errors_of_the_attempt():
     assert first.crash[0].startswith("tests/test_regen_eval_fibonacci.py:22: assert ")
     assert len(first.crash) == 4
     assert failures[2].nodeid.endswith("[1.0]")
+
+
+def test_the_evaluations_that_did_not_run_are_counted_and_listed(tmp_path):
+    from babregen.review import runs
+
+    assert runs._SKIPPED == RUNNER_SKIPPED  # the line is the one the judge prints
+    copy = tmp_path / "skips"
+    shutil.copytree(RUN, copy)
+    with_skips(copy)
+    run = read_run(copy)
+    assert run.final is not None and run.final.evaluations_skipped == 2
+    skips = runs.evaluation_skips(run)
+    assert [(s.kind, s.nodeid.rsplit("::", 1)[1], s.crash) for s in skips] == [
+        ("SKIPPED", "test_the_export", ("skipped: node is not on PATH",)),
+        ("SKIPPED", "test_the_import", ()),
+    ]
+    # the failing evaluations are read as before: the block of the skips ends before them
+    assert len(evaluation_failures(run)) == 5
+    # a run record of a release before 0.17.0 has no such count and no such block
+    old = read_run(RUN)
+    assert old.final is not None and old.final.evaluations_skipped == 0
+    assert runs.evaluation_skips(old) == () and runs.evaluation_skips(run, 7) == ()
 
 
 def test_a_run_directory_is_read_as_written():

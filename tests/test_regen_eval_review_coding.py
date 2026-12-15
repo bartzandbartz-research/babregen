@@ -33,7 +33,7 @@ from coding_project import (
     write_proposal,
 )
 from conftest import edit, git, write
-from review_data import T0, T1, T2
+from review_data import T0, T1, T2, with_skips
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
@@ -641,6 +641,27 @@ def test_a_proposal_written_or_changed_later_does_not_change_the_first_page_or_i
     (started.coding / "proposals" / f"{RUN_NAME}.toml").write_text("broken")
     assert any("proposals" in p for p in problems_of(started, None))
     assert (started.coding / "coding-own.html").read_text() == first
+
+
+def test_the_page_shows_the_evaluations_that_did_not_run(project):
+    """accept/2 rejects a run for an evaluation that did not run, and the page says so."""
+    with_skips(project.run)
+    coding.start(project.root, project.coding, [project.run])
+    shown = own_page(project)
+    assert "5 of 10</strong> evaluations pass, 2 did not run" in shown
+    assert "attempt 1: 5 of 10 passed, 2 did not run." in shown
+    assert "Evaluations of attempt 1 that did not run to a verdict" in shown
+    assert (
+        "<code>SKIPPED tests/test_regen_eval_page.py::test_the_export</code>" in shown
+    )
+    assert "<pre>skipped: node is not on PATH</pre>" in shown
+    assert "The file lists" not in shown  # two listed, two counted
+    assert problems_of(project, None) == []
+
+
+def test_a_page_of_a_run_without_such_a_count_says_nothing_about_it(started):
+    shown = own_page(started)
+    assert "did not run" not in shown and "SKIPPED" not in shown
 
 
 def test_the_first_page_shows_the_facts_so_that_no_other_file_needs_opening(started):

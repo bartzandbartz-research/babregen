@@ -276,3 +276,27 @@ def refuse_reads(monkeypatch, *folders: str) -> None:
 
     monkeypatch.setattr(io, "open", guarded)
     monkeypatch.setattr(builtins, "open", guarded)
+
+
+def with_skips(run: Path) -> None:
+    """Give a copied fixture run two evaluations that did not run, as babregen 0.17.0 records them."""
+    record = run / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    assert "evaluations_failed = 5\n" in text
+    record.write_text(
+        text.replace(
+            "evaluations_failed = 5\n",
+            "evaluations_failed = 5\nevaluations_skipped = 2\n",
+        ),
+        encoding="utf-8",
+    )
+    file = run / "evaluations-1.txt"
+    text = file.read_text(encoding="utf-8")
+    at = text.index("babregen: failing evaluations")
+    block = (
+        "babregen: skipped evaluations\n"
+        "SKIPPED tests/test_regen_eval_page.py::test_the_export\n"
+        "    skipped: node is not on PATH\n"
+        "SKIPPED tests/test_regen_eval_page.py::test_the_import\n"
+    )
+    file.write_text(text[:at] + block + text[at:], encoding="utf-8")

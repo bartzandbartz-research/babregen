@@ -14,6 +14,7 @@ public = [
     "candidate_file",
     "dependents_failures",
     "evaluation_failures",
+    "evaluation_skips",
     "failing_evaluations",
     "file_at",
     "read_run",
@@ -107,3 +108,18 @@ kind = "code"
 note = """
 failing_evaluations reads the list of failing evaluations of an attempt for the report of a
 study"""
+
+[[intent]]
+id = "RUN-4"
+scope = "Attempt.evaluations_skipped, evaluation_skips"
+invariant = """
+An attempt carries the count of the evaluations that did not run to a verdict, read from
+evaluations_skipped of run.toml and 0 for a run record without the key. evaluation_skips lists
+them: the lines SKIPPED <nodeid> after the last line 'babregen: skipped evaluations' of
+evaluations-<n>.txt, each with its indented reason, and that line is the one the judge prints.
+The block ends before the failing evaluations, which are read as before."""
+reason = """
+The rule accept/2 rejects a run for an evaluation that did not run. A reader of such a run, and
+the coding page, must see the count and the reasons, or the run looks rejected without a cause."""
+evaluations = ["test_the_evaluations_that_did_not_run_are_counted_and_listed"]
+decisions = ["acceptance-counts-skips"]

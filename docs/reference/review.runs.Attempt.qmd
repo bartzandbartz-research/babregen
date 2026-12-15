@@ -8,6 +8,7 @@ review.runs.Attempt(
     evaluations_failed,
     evaluations_errors,
     candidate_class,
+    evaluations_skipped=0,
 )
 ```
 
@@ -15,14 +16,15 @@ One ``[[attempt]]`` of ``run.toml``.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name               | Type           | Description                                                                                                             |
-|--------------------|----------------|-------------------------------------------------------------------------------------------------------------------------|
-| n                  | [int](`int`)   | Position of the attempt, from 1.                                                                                        |
-| wrote_module       | [bool](`bool`) | Whether a module was written and evaluated.                                                                             |
-| evaluations_passed | [int](`int`)   | Evaluations that passed; 0 if no module was written.                                                                    |
-| evaluations_failed | [int](`int`)   | Evaluations that failed; 0 if none was written.                                                                         |
-| evaluations_errors | [int](`int`)   | Evaluation errors; 0 if none was written.                                                                               |
-| candidate_class    | [str](`str`)   | Why no module was evaluated (``no_module``, ``truncated``, ...); empty if one was, and always empty for ``score`` runs. |
+| Name                | Type           | Description                                                                                                                                                                               |
+|---------------------|----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| n                   | [int](`int`)   | Position of the attempt, from 1.                                                                                                                                                          |
+| wrote_module        | [bool](`bool`) | Whether a module was written and evaluated.                                                                                                                                               |
+| evaluations_passed  | [int](`int`)   | Evaluations that passed; 0 if no module was written.                                                                                                                                      |
+| evaluations_failed  | [int](`int`)   | Evaluations that failed; 0 if none was written.                                                                                                                                           |
+| evaluations_errors  | [int](`int`)   | Evaluation errors; 0 if none was written.                                                                                                                                                 |
+| candidate_class     | [str](`str`)   | Why no module was evaluated (``no_module``, ``truncated``, ...); empty if one was, and always empty for ``score`` runs.                                                                   |
+| evaluations_skipped | [int](`int`)   | Evaluations that did not run to a verdict, for which the rule ``accept/2`` rejects a run; 0 if none was written and for a run record of a release before 0.17.0, which has no such count. |
 
 ## Examples {.doc-section .doc-section-examples}
 

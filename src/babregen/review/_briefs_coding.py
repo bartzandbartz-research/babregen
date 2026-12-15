@@ -165,7 +165,10 @@ role `records` unless `records_searched` says that nothing was found. `evaluatio
 group equals the number of its `tests`. The groups together name every failing evaluation,
 so `evaluations_failed` equals the number of distinct node ids over all groups; an
 evaluation that fails by two causes is listed under both, so the numbers of the groups may
-add up to more than `evaluations_failed`. The dominant group is the one with the most
+add up to more than `evaluations_failed`. An evaluation that did not run to a verdict, which
+the score file lists after the line `babregen: skipped evaluations` and `run.toml` counts as
+`evaluations_skipped`, is no failing evaluation: it is counted in neither number and belongs
+to no group, although the run is rejected for it. The dominant group is the one with the most
 evaluations, and its category is the category of the run. Write plain English that a reader
 without the files understands; name no other run and no expectation about the outcome.
 

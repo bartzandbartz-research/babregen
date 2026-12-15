@@ -139,7 +139,8 @@ markup nor in the JSON block, and its bytes and page_sha256 do not depend on the
 building, checking and taking in this stage read nothing below proposals/, which may be empty,
 and a proposal written or changed later invalidates neither the page nor its answers. A saved
 answer is final. The page is deterministic and offline, selects nothing, shows the facts so that
-no other file needs to be opened, is refused if it would hold the absolute path of the project
+no other file needs to be opened (also the evaluations of the final attempt that did not run
+to a verdict, with their count and their reasons, where the run record counts some), is refused if it would hold the absolute path of the project
 or if a run changed since the start, and a page file that exists must be the page that the files
 give."""
 reason = """
@@ -149,6 +150,8 @@ source, so the first page does not contain the proposal at all, and the archive 
 page on which the own answer was given did not hold it."""
 evaluations = [
     "test_the_first_page_is_deterministic_offline_and_selects_nothing",
+    "test_the_page_shows_the_evaluations_that_did_not_run",
+    "test_a_page_of_a_run_without_such_a_count_says_nothing_about_it",
     "test_acceptance_a_proposal_marker_is_absent_from_the_first_page_and_present_on_the_second",
     "test_building_checking_and_taking_in_the_first_stage_read_nothing_below_proposals",
     "test_the_first_page_works_with_an_empty_proposals_directory",

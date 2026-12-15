@@ -26,6 +26,7 @@ __all__ = [
     "candidate_file",
     "dependents_failures",
     "evaluation_failures",
+    "evaluation_skips",
     "failing_evaluations",
     "file_at",
     "read_run",
@@ -35,6 +36,7 @@ SUMMARY = "babregen: failing evaluations"
 """The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text
 that the runner prints (a pinned part of the stability contract)."""
 
+_SKIPPED = "babregen: skipped evaluations"  # the line of the judge before the skips
 _INDENT = "    "
 
 
@@ -73,6 +75,9 @@ class Attempt:
         evaluations_errors (int): Evaluation errors; 0 if none was written.
         candidate_class (str): Why no module was evaluated (``no_module``,
             ``truncated``, ...); empty if one was, and always empty for ``score`` runs.
+        evaluations_skipped (int): Evaluations that did not run to a verdict, for which the
+            rule ``accept/2`` rejects a run; 0 if none was written and for a run record of
+            a release before 0.17.0, which has no such count.
 
     Examples:
         ```{python}
@@ -88,6 +93,7 @@ class Attempt:
     evaluations_failed: int
     evaluations_errors: int
     candidate_class: str
+    evaluations_skipped: int = 0
 
 
 @dataclass(frozen=True)
@@ -212,6 +218,7 @@ def read_run(path: Path) -> Run:
             evaluations_failed=_int(table, "evaluations_failed"),
             evaluations_errors=_int(table, "evaluations_errors"),
             candidate_class=str(table.get("candidate_class", "")),
+            evaluations_skipped=_int(table, "evaluations_skipped"),
         )
         for table in record.get("attempt", [])
     )
@@ -254,8 +261,13 @@ def failing_evaluations(text: str) -> tuple[Failure, ...]:
         print(failing_evaluations(text)[0].crash)
         ```
     """
+    return _block(text, SUMMARY, ("FAILED", "ERROR"))
+
+
+def _block(text: str, opening: str, kinds: tuple[str, ...]) -> tuple[Failure, ...]:
+    """The entries after the last line `opening`: ``<kind> <nodeid>`` and indented lines."""
     lines = text.splitlines()
-    starts = [i for i, line in enumerate(lines) if line == SUMMARY]
+    starts = [i for i, line in enumerate(lines) if line == opening]
     if not starts:
         return ()
     found: list[Failure] = []
@@ -269,7 +281,7 @@ def failing_evaluations(text: str) -> tuple[Failure, ...]:
         if nodeid:
             found.append(Failure(kind, nodeid, tuple(crash)))
             nodeid, crash = "", []
-        if head[0] in ("FAILED", "ERROR") and len(head) == 2:
+        if head[0] in kinds and len(head) == 2:
             kind, nodeid = head
         else:
             break
@@ -313,6 +325,48 @@ def evaluation_failures(run: Run, n: int | None = None) -> tuple[Failure, ...]:
     if not n or not file.is_file():
         return ()
     return failing_evaluations(file.read_text(encoding="utf-8"))
+
+
+def evaluation_skips(run: Run, n: int | None = None) -> tuple[Failure, ...]:
+    """The evaluations of an attempt of `run` that did not run to a verdict.
+
+    The judge of babregen 0.17.0 lists them in ``evaluations-<n>.txt`` after the line
+    ``babregen: skipped evaluations``, each as ``SKIPPED <nodeid>`` with the reason on
+    indented lines, and its rule ``accept/2`` rejects a run that has one.
+
+    Args:
+        run: The run.
+        n: The attempt; the final attempt if omitted.
+
+    Returns:
+        tuple[Failure, ...]: The entries, of kind ``SKIPPED``, with the reason as ``crash``;
+            empty if the run has no such attempt, the file is missing or it lists none.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.review.runs import evaluation_skips, read_run
+
+        record = (
+            'unit = "calc"\\nprotocol = "score"\\nstatus = "completed"\\n'
+            '[base]\\ncommit = "' + "a" * 40 + '"\\n[final]\\nattempt = 1\\n'
+            "[[attempt]]\\nn = 1\\nwrote_module = true\\nevaluations_skipped = 1\\n"
+        )
+        text = "babregen: skipped evaluations\\nSKIPPED t.py::a\\n    skipped: no node\\n"
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "run.toml").write_text(record)
+            (Path(tmp) / "evaluations-1.txt").write_text(text)
+            run = read_run(Path(tmp))
+            print(run.final.evaluations_skipped, evaluation_skips(run)[0].crash)
+        ```
+    """
+    n = n or run.final_attempt
+    file = run.path / f"evaluations-{n}.txt"
+    if not n or not file.is_file():
+        return ()
+    return _block(file.read_text(encoding="utf-8"), _SKIPPED, ("SKIPPED",))
 
 
 def dependents_failures(run: Run) -> tuple[str, ...]:
