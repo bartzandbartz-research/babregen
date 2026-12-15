@@ -1,22 +1,37 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Run pytest in the target environment and record its scoring results."""
+"""Run pytest in the target environment and record every outcome for the judge.
+
+The runner counts nothing and decides nothing. It writes one line for each outcome, and
+a last line with the exit status of pytest, to a descriptor that the judge opened and
+passed on; the judge, a process that never loads the candidate, forms the counts from
+these lines and checks them against the exit status of this process. The candidate runs
+in this process, so it can reach whatever the runner holds: the runner therefore holds
+no counts and no path, only the descriptor.
+"""
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     import pytest
 
 SUMMARY = "babregen: failing evaluations"
-"""The line that opens the list of failing evaluations the runner prints at the end."""
+"""The line that opens the list of failing evaluations at the end of a scoring output."""
 
 SKIPPED = "babregen: skipped evaluations"
 """The line that opens the list of the tests that did not run to a verdict."""
+
+OUTCOMES = ("passed", "failed", "error", "skipped")
+"""The outcomes a line of the record can carry, besides the last line ``end``."""
 
 _UNJUDGED = ("skipped", "xfailed", "xpassed")
 """The categories of pytest that are counted as skipped: no pass and no failure."""
@@ -58,11 +73,26 @@ def _why(category: str, report: pytest.TestReport | pytest.CollectReport) -> str
     return line[:_CRASH_WIDTH]
 
 
+def _recorder(descriptor: int) -> Callable[..., None]:
+    """A function that appends one line to the record behind `descriptor`.
+
+    Everything it needs is bound here, before pytest or the candidate is imported, and
+    the descriptor is a copy that no child process inherits; the number that came on
+    the command line is closed.
+    """
+    own = os.dup(descriptor)
+    os.close(descriptor)
+    write, dumps = os.write, json.dumps
+
+    def record(**entry: object) -> None:
+        write(own, (dumps(entry) + "\n").encode("ascii"))
+
+    return record
+
+
 class _Scores:
-    def __init__(self) -> None:
-        self.counts = {"passed": 0, "failed": 0, "error": 0, "skipped": 0}
-        self.failing: list[tuple[str, str, list[str]]] = []
-        self.unjudged: list[tuple[str, str]] = []
+    def __init__(self, record: Callable[..., None]) -> None:
+        self.record = record
 
     def pytest_configure(self, config: pytest.Config) -> None:
         self.config = config
@@ -83,8 +113,7 @@ class _Scores:
 
     def pytest_deselected(self, items: list[pytest.Item]) -> None:
         for item in items:
-            self.counts["skipped"] += 1
-            self.unjudged.append((item.nodeid, "deselected"))
+            self.record(kind="skipped", id=item.nodeid, detail=["deselected"])
 
     def _count(
         self, category: str, report: pytest.TestReport | pytest.CollectReport
@@ -92,35 +121,22 @@ class _Scores:
         if not getattr(report, "count_towards_summary", True):
             return
         if category in _UNJUDGED:
-            self.counts["skipped"] += 1
-            self.unjudged.append((report.nodeid, _why(category, report)))
-        elif category in self.counts:
-            self.counts[category] += 1
-            if category != "passed":
-                word = "FAILED" if category == "failed" else "ERROR"
-                self.failing.append((word, report.nodeid, _crash(report)))
+            detail = [_why(category, report)]
+            self.record(kind="skipped", id=report.nodeid, detail=detail)
+        elif category == "passed":
+            self.record(kind="passed", id=report.nodeid, detail=[])
+        elif category in OUTCOMES:
+            self.record(kind=category, id=report.nodeid, detail=_crash(report))
 
 
 def _main() -> int:
-    report = Path(sys.argv.pop(1))
+    record = _recorder(int(sys.argv.pop(1)))
     # Match the import resolution of `python -m pytest` in the worktree.
     sys.path[0] = str(Path.cwd())
     import pytest
 
-    scores = _Scores()
-    status = pytest.main(plugins=[scores])
-    report.write_text(" ".join(map(str, scores.counts.values())), encoding="ascii")
-    if scores.unjudged:
-        print(SKIPPED)
-        for nodeid, why in scores.unjudged:
-            print(f"SKIPPED {nodeid}")
-            print(f"    {why}")
-    if scores.failing:
-        print(SUMMARY)
-        for word, nodeid, crash in scores.failing:
-            print(f"{word} {nodeid}")
-            for line in crash:
-                print(f"    {line}")
+    status = int(pytest.main(plugins=[_Scores(record)]))
+    record(kind="end", status=status)
     return status
 
 

@@ -36,6 +36,7 @@ public = [
 ]
 depends_on = [
     "babregen",
+    "babregen._pytest_runner",
     "babregen._tools",
     "babregen.context.build_context",
     "babregen.spec",
@@ -456,3 +457,36 @@ note = "calls or imports `utc_now`"
 ref = "tests/coding_project.py"
 kind = "test"
 note = "hashes the proposal and the own answers files, as the commands do"
+
+[[intent]]
+id = "JDG-13"
+scope = "run_pytest, evaluate, score"
+invariant = """
+The counts of a pytest run are formed by the judge, a process that never loads the candidate,
+and not by the process that runs it. run_pytest opens a file without a name for appending and
+passes its descriptor on; the runner (_pytest_runner) writes one line for each outcome (passed,
+failed, error, skipped, with the test and the lines of its failure) and a last line with the
+exit status of pytest, and it holds no counts and no path. A line is a JSON object:
+{"kind": K, "id": TEST, "detail": [LINE, ...]} with K one of OUTCOMES, and the last line is
+{"kind": "end", "status": N}; run_pytest gives the runner the number of the descriptor as
+its first argument, before the arguments of pytest. The judge counts the lines and
+appends to the output the tests that did not run to a verdict and, last, the failing ones. A
+record is sound if every line is one the runner writes, the last line is the end and its status
+is the exit status the process had, no test passed twice, and a process that ended with status 0
+reported no failure. A record that is not sound is one error, whatever it reports, and the
+output says what is wrong after 'babregen: the record of the runner is not sound:'. A candidate
+that ends the process before pytest does, with any exit status, is therefore not accepted, also
+when it wrote counts wherever it could."""
+reason = """
+The runner and the candidate share one process: in 0.16 that process wrote the three counts to a
+file whose path lay in a frame of the runner, so a candidate could write the counts itself and
+end the process with status 0. The judge now decides from a record it reads itself and checks
+against the exit status it observed. This is protection against a faulty or over-eager generated
+module, not against one written to deceive: code in the process of the tests can still write
+lines of its own to the descriptor or change pytest, and it runs with the rights of the user.
+The judge is no sandbox."""
+evaluations = [
+    "test_a_candidate_cannot_write_the_counts_and_end_the_run",
+    "test_the_runner_holds_no_counts_and_no_path",
+]
+decisions = ["judge-forms-the-counts"]

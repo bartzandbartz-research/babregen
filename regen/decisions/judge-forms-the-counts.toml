@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The judge forms the counts from a record of the runner; it protects against a faulty candidate
+and is no sandbox"""
+date = 2026-12-15
+status = "active"
+driver = """
+A reader of 0.16.0 noted that the pytest runner and the candidate run in one process, so a
+candidate could change the verdict itself. The runner held the counts and wrote them at the end
+to a file whose path lay in one of its frames; a module that wrote that file and ended the
+process with status 0 was accepted without one evaluation having run to its end."""
+decision = """
+The runner holds no counts and no path. It writes one line for each outcome and a last line with
+the exit status of pytest to a descriptor that the judge opened on a file without a name; the
+judge counts the lines, checks them against the exit status it observed, and counts a record
+that is not sound as one error. For this judge may import the constants of _pytest_runner. The
+threat this answers is a generated module that is faulty or takes a shortcut, not one written to
+deceive: tests import the candidate, so code in their process can write lines of its own or
+change pytest, and it runs with the rights of the user. The documentation says so in plain
+words, and whoever scores code that may be hostile runs babregen in a container or a virtual
+machine. The decision protects this: no verdict rests on a number that the process of the
+candidate computed, and no reader takes the judge for a sandbox."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-15"
+evidence = ["file:tests/test_regen_eval_judge.py", "file:src/babregen/_pytest_runner.py"]
+assumes = [
+    """
+    candidates come from a model that was asked to regenerate a module, not from an adversary
+    who knows babregen""",
+]
+review_after = 2027-12-15
+
+[[alternatives]]
+option = "a sandbox of the operating system around every scoring call"
+rejected_because = """
+it differs for each platform, and inside it the candidate can still report its tests as passed;
+it protects the machine, not the verdict"""
+
+[[alternatives]]
+option = "sign the record with a key"
+rejected_because = "the key would lie in the process that runs the candidate"
+
+[[alternatives]]
+option = "state the limit in the documentation and change no code"
+rejected_because = """
+the file with the counts was within reach of any module that looked at the frames above it"""

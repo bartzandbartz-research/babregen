@@ -83,6 +83,27 @@ records the names as `tool.requires` and the hash of each executable as
 exit code 2 before anything runs and write no run record: without the tool its
 evaluations would be skipped, and a skipped evaluation is never accepted.
 
+## What the judge protects against {#judge-limits}
+
+The tests of a unit import the candidate, so pytest and the candidate run in one process.
+The counts are therefore not formed there. The runner writes one line for each outcome,
+and a last line with the exit status of pytest, to a file without a name that the judge
+opened; the judge counts the lines and compares them with the exit status it observed. A
+record without its last line, with another status than the process had, with a test that
+passed twice or with a line the runner does not write is one evaluation error, and the
+output names the defect after `babregen: the record of the runner is not sound:`. A
+candidate that ends the process before pytest does is not accepted, whatever it wrote.
+
+::: {.callout-warning}
+## The judge is no sandbox
+
+This protects against a generated module that is faulty or takes a shortcut. It does not
+protect against a module written to deceive: code in the process of the tests can write
+lines of its own to the record or change pytest, and every candidate runs with the rights
+of the user who started the command. Run babregen in a container or a virtual machine
+when the code it scores may be hostile.
+:::
+
 ## `babregen score`
 
 ```bash

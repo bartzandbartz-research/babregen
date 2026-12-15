@@ -21,7 +21,7 @@ conventions = [
     "Python >= 3.13, uv only, black/isort/ruff blocking and ty reported, SPDX header AGPL-3.0-or-later",
     "standard library only: [project].dependencies stays empty (make guard, no-runtime-deps)",
     "the tool never imports the modules it describes; it reads source with ast",
-    "the behaviour-stability contract of ADR 0001 decision 10 (check IDs and levels, line format and summary lines, exit codes, schema, the rule accept/1, the Markdown of deletion-test and measures, the bytes of the regeneration bundle) changes only deliberately, with a breaking-change commit and a CHANGELOG entry",
+    "the behaviour-stability contract of ADR 0001 decision 10 (check IDs and levels, line format and summary lines, exit codes, schema, the rule accept/2, the Markdown of deletion-test and measures, the bytes of the regeneration bundle) changes only deliberately, with a breaking-change commit and a CHANGELOG entry",
     "Google-style docstrings, every public symbol has a live ```{python} Examples block on make_sample_repo (quartodoc)",
     "the local driver is non-deterministic and never runs in make guard; babregen score and mutate are deterministic but slow",
 ]
@@ -76,7 +76,7 @@ checks = ["context", "scan", "spec"]
 context = ["scan", "spec"]
 compact = ["checks", "spec"]
 measures = ["scan", "spec"]
-judge = ["__init__", "_tools", "context", "spec"]
+judge = ["__init__", "_pytest_runner", "_tools", "context", "spec"]
 mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]

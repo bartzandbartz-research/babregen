@@ -574,6 +574,106 @@ def test_run_pytest_ignores_output_that_looks_like_a_summary(tmp_path):
     assert "1 skipped" in out and "1 passed in <time>" in out
 
 
+def _record(*entries: dict) -> bytes:
+    import json
+
+    return "".join(json.dumps(entry) + "\n" for entry in entries).encode("ascii")
+
+
+def test_the_judge_counts_what_the_runner_recorded():
+    from babregen.judge import _counts
+
+    def line(kind, nodeid, *detail):
+        return {"kind": kind, "id": nodeid, "detail": list(detail)}
+
+    end = {"kind": "end", "status": 1}
+    raw = _record(
+        line("passed", "t.py::a"),
+        line("failed", "t.py::b", "t.py:3: assert 1 == 2"),
+        line("skipped", "t.py::c", "skipped: no tool"),
+        line("error", "t.py::d", "E boom", "E more"),
+        end,
+    )
+    tally, text = _counts(raw, 1)
+    assert tally == Tally(1, 1, 1, 1)
+    assert text == (
+        "babregen: skipped evaluations\nSKIPPED t.py::c\n    skipped: no tool\n"
+        "babregen: failing evaluations\nFAILED t.py::b\n    t.py:3: assert 1 == 2\n"
+        "ERROR t.py::d\n    E boom\n    E more\n"
+    )
+    assert _counts(
+        _record(line("passed", "t.py::a"), {"kind": "end", "status": 0}), 0
+    ) == (
+        Tally(1, 0, 0),
+        "",
+    )
+    # a usage error of pytest: a sound record, and an exit status the counts do not explain
+    assert _counts(_record({"kind": "end", "status": 4}), 4) == (
+        Tally(0, 0, 1),
+        "\nbabregen: pytest exited with status 4\n",
+    )
+
+
+@pytest.mark.parametrize(
+    "raw, returncode, defect",
+    [
+        (b"", 0, "it has no last line: the process ended before pytest did"),
+        (
+            _record({"kind": "passed", "id": "t.py::a", "detail": []}),
+            0,
+            "it has no last line: the process ended before pytest did",
+        ),
+        (
+            _record({"kind": "end", "status": 0}),
+            1,
+            "it ends with exit status 0, the process ended with 1",
+        ),
+        (
+            _record(
+                {"kind": "passed", "id": "t.py::a", "detail": []},
+                {"kind": "passed", "id": "t.py::a", "detail": []},
+                {"kind": "end", "status": 0},
+            ),
+            0,
+            "t.py::a passed more than once",
+        ),
+        (b"3 0 0 0\n", 0, "a line is not one that the runner writes"),
+        (
+            _record({"kind": "passed", "id": "t.py::a"}, {"kind": "end", "status": 0}),
+            0,
+            "a line is not one that the runner writes",
+        ),
+        (
+            _record({"kind": "end", "status": True}),
+            1,
+            "a line is not one that the runner writes",
+        ),
+        (
+            _record(
+                {"kind": "end", "status": 0},
+                {"kind": "passed", "id": "t.py::a", "detail": []},
+            ),
+            0,
+            "a line follows the last line",
+        ),
+        (
+            _record(
+                {"kind": "failed", "id": "t.py::a", "detail": []},
+                {"kind": "end", "status": 0},
+            ),
+            0,
+            "it holds a failure, and the process ended with status 0",
+        ),
+    ],
+)
+def test_a_record_that_is_not_sound_is_one_error(raw, returncode, defect):
+    from babregen.judge import _counts, accept
+
+    tally, text = _counts(raw, returncode)
+    assert tally.errors == 1 and not accept(tally, Tally(0, 0, 0))
+    assert f"\nbabregen: the record of the runner is not sound: {defect}\n" in text
+
+
 def test_resolve_python_prefers_the_option_then_the_venv(tmp_path):
     option = tmp_path / "py"
     option.write_text("", encoding="utf-8")

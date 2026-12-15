@@ -17,6 +17,7 @@ import ast
 import contextlib
 import hashlib
 import io
+import json
 import math
 import os
 import re
@@ -35,6 +36,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from babregen import __version__
+from babregen._pytest_runner import OUTCOMES, SKIPPED, SUMMARY
 from babregen._tools import (
     ConfigurationError,
     ExternalToolError,
@@ -674,17 +676,24 @@ def _run(
     source_dir: str,
     timeout: float,
     requires: Sequence[str] = (),
+    pass_fds: tuple[int, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
     """Run `command` in the scoring environment, with the tools of `requires` on ``PATH``.
 
     The one place where scoring starts a process; see `_communicate` for how it ends.
+    The process inherits the descriptors `pass_fds` and no other.
     """
     with _tool_directory(requires) as tools:
-        return _communicate(command, cwd, _scoring_env(source_dir, tools), timeout)
+        env = _scoring_env(source_dir, tools)
+        return _communicate(command, cwd, env, timeout, pass_fds)
 
 
 def _communicate(
-    command: Sequence[str], cwd: Path, env: dict[str, str], timeout: float
+    command: Sequence[str],
+    cwd: Path,
+    env: dict[str, str],
+    timeout: float,
+    pass_fds: tuple[int, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
     """Run `command` with `env`, in a session of its own.
 
@@ -706,6 +715,7 @@ def _communicate(
         errors="replace",
         env=env,
         start_new_session=True,
+        pass_fds=pass_fds,
     )
     deadline = time.monotonic() + timeout
     try:
@@ -788,13 +798,12 @@ def run_pytest(
     if not tests:
         return Tally(0, 0, 0), "no tests declared\n"
     runner = Path(__file__).with_name("_pytest_runner.py")
-    with tempfile.TemporaryDirectory(prefix="babregen-pytest-") as directory:
-        report = Path(directory) / "counts"
+    with _record_descriptor() as record:
         proc = _run(
             [
                 str(python),
                 str(runner),
-                str(report),
+                str(record),
                 "-q",
                 "-rN",
                 "--color=no",
@@ -809,23 +818,122 @@ def run_pytest(
             source_dir,
             timeout,
             requires,
+            pass_fds=(record,),
         )
-        out = proc.stdout + proc.stderr
-        try:
-            counts = report.read_text(encoding="ascii")
-            passed, failed, errors, skipped = map(int, counts.split())
-        except (OSError, ValueError):
-            if proc.returncode == 0:
-                return (
-                    Tally(0, 0, 1),
-                    out + "\nbabregen: pytest produced no test counts\n",
-                )
-            passed, failed, errors, skipped = 0, 0, 0, 0
-    # Exit 1 with reported failures is pytest's normal test failure status.
-    if not errors and proc.returncode and (proc.returncode != 1 or not failed):
+        with os.fdopen(os.dup(record), "rb") as written:
+            written.seek(0)
+            raw = written.read()
+    tally, added = _counts(raw, proc.returncode)
+    out = proc.stdout + proc.stderr
+    if added and out and not out.endswith("\n"):
+        out += "\n"
+    return tally, out + _normalise(added, worktree)
+
+
+@contextlib.contextmanager
+def _record_descriptor() -> Iterator[int]:
+    """A descriptor of an empty file without a name, for the record of the runner.
+
+    The runner inherits the descriptor and nothing else: there is no path that the
+    process of the candidate could find. The file is opened for appending, so no
+    write replaces a line that is already there.
+    """
+    handle, path = tempfile.mkstemp(prefix="babregen-record-")
+    try:
+        descriptor = os.open(path, os.O_RDWR | os.O_APPEND)
+    finally:
+        os.close(handle)
+        os.unlink(path)
+    try:
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+def _entry(line: str) -> dict[str, object] | None:
+    """A line of the record as the runner writes it, or None for any other line."""
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(entry, dict):
+        return None
+    if entry.get("kind") == "end":
+        status = entry.get("status")
+        sound = isinstance(status, int) and not isinstance(status, bool)
+        return entry if sound and set(entry) == {"kind", "status"} else None
+    detail = entry.get("detail")
+    if (
+        entry.get("kind") in OUTCOMES
+        and set(entry) == {"kind", "id", "detail"}
+        and isinstance(entry["id"], str)
+        and isinstance(detail, list)
+        and all(isinstance(item, str) for item in detail)
+    ):
+        return entry
+    return None
+
+
+def _counts(raw: bytes, returncode: int) -> tuple[Tally, str]:
+    """The counts that the record `raw` of the runner gives, and the text they add.
+
+    The judge counts; the runner only reports. A record is sound if every line is one
+    the runner writes, the last one is the end with the exit status that the process
+    really had, no test passed twice, and a process that ended with status 0 reported
+    no failure. A record that is not sound is one error, whatever it reports: the
+    process that wrote it also ran the candidate. The text is what the output of the
+    run gets appended: a line for each defect or for an exit status that the counts do
+    not explain, the tests that did not run to a verdict after the line `SKIPPED`, and
+    last the failing ones after the line `SUMMARY`, each with its indented lines.
+    """
+    counts = dict.fromkeys(OUTCOMES, 0)
+    skipped: list[str] = []
+    failing: list[str] = []
+    passed: set[str] = set()
+    defects: list[str] = []
+    status: int | None = None
+    for line in raw.decode("ascii", "replace").splitlines():
+        entry = _entry(line)
+        if entry is None:
+            defects.append("a line is not one that the runner writes")
+            break
+        if status is not None:
+            defects.append("a line follows the last line")
+            break
+        if entry["kind"] == "end":
+            status = entry["status"]  # type: ignore[assignment]
+            continue
+        kind, nodeid = str(entry["kind"]), str(entry["id"])
+        counts[kind] += 1
+        if kind == "passed":
+            if nodeid in passed:
+                defects.append(f"{nodeid} passed more than once")
+            passed.add(nodeid)
+            continue
+        word = {"failed": "FAILED", "error": "ERROR", "skipped": "SKIPPED"}[kind]
+        lines = [f"{word} {nodeid}", *(f"    {item}" for item in entry["detail"])]  # type: ignore[union-attr]
+        (skipped if kind == "skipped" else failing).extend(lines)
+    if status is None and not defects:
+        defects.append("it has no last line: the process ended before pytest did")
+    elif status is not None and status != returncode:
+        defects.append(
+            f"it ends with exit status {status}, the process ended with {returncode}"
+        )
+    errors = counts["error"]
+    if returncode == 0 and (counts["failed"] or errors) and not defects:
+        defects.append("it holds a failure, and the process ended with status 0")
+    notes = [f"babregen: the record of the runner is not sound: {d}" for d in defects]
+    if defects:
+        errors += 1
+    elif not errors and returncode and (returncode != 1 or not counts["failed"]):
+        # Exit 1 with reported failures is pytest's normal test failure status.
         errors = 1
-        out += f"\nbabregen: pytest exited with status {proc.returncode}\n"
-    return Tally(passed, failed, errors, skipped), out
+        notes.append(f"babregen: pytest exited with status {returncode}")
+    text = "".join(f"\n{note}\n" for note in notes)
+    for opening, lines in ((SKIPPED, skipped), (SUMMARY, failing)):
+        if lines:
+            text += "\n".join([opening, *lines]) + "\n"
+    return Tally(counts["passed"], counts["failed"], errors, counts["skipped"]), text
 
 
 def _timeout_message(timeout: float, exc: subprocess.TimeoutExpired) -> str:

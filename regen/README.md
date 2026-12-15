@@ -77,6 +77,7 @@ Thirteen decision records, all active.
 | `intent-follows-fowler` | an intent item has scope, invariant and reason |
 | `runs-bind-to-hashes` | an archived run is bound to the hashes of the bundle and the module it judged |
 | `one-acceptance-rule` | one acceptance rule, implemented once in `judge` (as `accept/1` until 0.16) |
+| `judge-forms-the-counts` | the judge forms the counts from a record of the runner; it is no sandbox |
 | `acceptance-counts-skips` | `accept/2` does not accept a skipped evaluation, and a unit declares the tools its evaluations require |
 | `pilot-gaps-0.13` | the four gaps of `context` and `scan` that spotregen found in 0.12 and closed in 0.13; babregen keeps the rules |
 | `prose-is-folded` | a prose field is folded when it is loaded |

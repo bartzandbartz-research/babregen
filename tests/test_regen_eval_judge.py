@@ -241,6 +241,62 @@ def test_an_evaluation_that_did_not_run_is_counted_as_skipped(tmp_path):
     assert "babregen: failing evaluations" not in out
 
 
+# The candidate looks for what the runner holds, writes counts into every file it finds
+# there and ends the process with status 0 before a test can fail. Outside pytest it is
+# a correct module, so its dependents pass.
+FORGING = '''"""Calculator."""
+
+import os
+import sys
+
+
+def add(a, b):
+    frame = sys._getframe()
+    while frame is not None and frame.f_code.co_name != "_main":
+        frame = frame.f_back
+    if frame is None:
+        return a + b
+    for value in frame.f_locals.values():
+        if hasattr(value, "write_text"):
+            value.write_text("3 0 0 0", encoding="ascii")
+    sys.stdout.flush()
+    os._exit(0)
+'''
+
+
+def test_a_candidate_cannot_write_the_counts_and_end_the_run(repo, tmp_path):
+    code, run = judge(repo, tmp_path, FORGING, "forging")
+    (attempt,) = run["attempt"]
+    assert attempt["evaluations_passed"] == 0 and attempt["evaluations_errors"] == 1
+    assert code == 1 and run["accepted"] is False
+    assert run["final"]["dependents_failed"] == 0  # the evaluations decided
+    text = (tmp_path / "out-forging" / "evaluations-1.txt").read_text(encoding="utf-8")
+    assert (
+        "babregen: the record of the runner is not sound: it has no last line: "
+        "the process ended before pytest did"
+    ) in text
+
+
+def test_the_runner_holds_no_counts_and_no_path(tmp_path):
+    """What the candidate could reach in the process of the tests decides nothing."""
+    (tmp_path / "test_a.py").write_text(
+        "import gc\nimport sys\nfrom pathlib import Path\n\n\n"
+        "def test_look_around():\n"
+        "    frame = sys._getframe()\n"
+        "    while frame.f_code.co_name != '_main':\n"
+        "        frame = frame.f_back\n"
+        "    held = list(frame.f_locals.values())\n"
+        "    plugin = [o for o in gc.get_objects() if type(o).__name__ == '_Scores']\n"
+        "    held += [v for p in plugin for v in vars(p).values()]\n"
+        "    assert plugin\n"
+        "    assert not [v for v in held if isinstance(v, (Path, str, dict, list))]\n"
+        "    assert not [a for a in sys.argv if a.isdigit()]\n",
+        encoding="utf-8",
+    )
+    tally, out = run_pytest(tmp_path, ["test_a.py"], PY, "src", 60)
+    assert tally == Tally(1, 0, 0), out
+
+
 def _skipping_evaluation(repo: Path) -> None:
     """Commit an evaluation of core.calc that is skipped: its tool is not installed."""
     evaluation = repo / "tests" / "test_regen_eval_calc.py"
