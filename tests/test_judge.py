@@ -108,7 +108,7 @@ PINNED_RUN_KEYS = [
         "why the gap report is missing: its session failed after the verdict",
     ),
     ("run", "accepted", ("regeneration", "score"), "completed", "verdict of `rule`"),
-    ("run", "rule", ("regeneration", "score"), "completed", "`accept/1`"),
+    ("run", "rule", ("regeneration", "score"), "completed", "`accept/2`"),
     (
         "base",
         "commit",
@@ -164,6 +164,13 @@ PINNED_RUN_KEYS = [
         ("regeneration",),
         "always",
         "evaluation errors on the original module at the base",
+    ),
+    (
+        "control",
+        "evaluations_skipped",
+        ("regeneration",),
+        "always",
+        "evaluations that did not run to a verdict on the original module at the base",
     ),
     (
         "control",
@@ -423,6 +430,13 @@ PINNED_RUN_KEYS = [
         "evaluation errors; a timeout is one",
     ),
     (
+        "attempt",
+        "evaluations_skipped",
+        ("regeneration", "score"),
+        "wrote",
+        "evaluations that did not run to a verdict: skipped, xfailed, xpassed, deselected",
+    ),
+    (
         "final",
         "attempt",
         ("regeneration", "score"),
@@ -456,6 +470,13 @@ PINNED_RUN_KEYS = [
         ("regeneration", "score"),
         "final",
         "unit-test errors",
+    ),
+    (
+        "final",
+        "unit_tests_skipped",
+        ("regeneration", "score"),
+        "final",
+        "unit tests that did not run to a verdict",
     ),
     (
         "final",
@@ -504,8 +525,9 @@ def test_run_pytest_counts_and_declines_empty_test_lists(tmp_path):
         encoding="utf-8",
     )
     tally, out = run_pytest(tmp_path, ["test_a.py"], PY, "src", 60)
-    assert tally == Tally(1, 1, 0)
+    assert tally == Tally(1, 1, 0, 1)
     assert "1 failed, 1 passed, 1 xpassed" in out
+    assert "babregen: skipped evaluations\nSKIPPED test_a.py::test_xpass\n" in out
     assert run_pytest(tmp_path, [], PY, "src", 60) == (
         Tally(0, 0, 0),
         "no tests declared\n",
@@ -534,7 +556,7 @@ def test_run_pytest_ignores_output_that_looks_like_a_summary(tmp_path):
         encoding="utf-8",
     )
     tally, out = run_pytest(tmp_path, ["test_a.py"], PY, "src", 60)
-    assert tally == Tally(0, 0, 0)
+    assert tally == Tally(0, 0, 0, 1)
     assert "1 skipped" in out and "1 passed in <time>" in out
 
 

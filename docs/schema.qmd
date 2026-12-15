@@ -404,7 +404,7 @@ prints it as text on stderr and exits with 2, also with `--format json`.
 | `deletion-test` | the report says `Verdict: regenerable` | any other verdict | spec, unit or argument error |
 | `context`, `compact`, `measures`, `new-unit` | success | | spec, unit or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
-| `score`, `local` | `accept/1` accepts the candidate: its evaluations pass (at least one, none failed or errored) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
+| `score`, `local` | `accept/2` accepts the candidate: its evaluations pass (at least one, none failed, errored or skipped) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
 | `coding`, `gate` (every step) | the step succeeded, or `check` found no problem | content that was checked fails: a quote, a number, a hash, a chain, or a format or vocabulary error in a file that an agent wrote or that was downloaded from a page | an argument or spec error, a missing file, a step taken out of order, a target file that exists |
 
 : Exit codes. Exit 2 covers a malformed record (including invalid TOML), an unknown unit, a missing `regen/architecture.toml` and argparse errors. {#tbl-exit}
@@ -450,9 +450,10 @@ A run that was aborted before its first session has no `[[session]]` and no
 a table; TOML has no null, so the driver records `finish_reason` as `""` when a model
 server sends null.
 
-A run that was judged records `accepted` and the acceptance rule `rule` (`accept/1`), one
-`[[attempt]]` per try with `evaluations_passed`, `evaluations_failed` and
-`evaluations_errors` (a timeout is one error), and a `[final]` table for the final module
+A run that was judged records `accepted` and the acceptance rule `rule` (`accept/2`), one
+`[[attempt]]` per try with `evaluations_passed`, `evaluations_failed`,
+`evaluations_errors` (a timeout is one error) and `evaluations_skipped` (an evaluation
+that did not run to a verdict: skipped, xfailed, xpassed or deselected), and a `[final]` table for the final module
 (the first attempt whose evaluations pass, else the last attempt that wrote a module):
 `attempt`, `sha256`, the unit-test counts and the dependent counts. Unit-test results are
 recorded for review and never affect `accepted`. `babregen score UNIT <candidate> --base
@@ -621,11 +622,14 @@ CHANGELOG entry and a new minor version:
   the ids in the order of the record. Before 0.11.0 the lines read `may import from:`,
   `this unit may import:` and `checked by:`, and an item did not name its decisions. The
   bundle of every unit changed with 0.11.0, and archived runs of every unit report `PROV08`;
-* the acceptance rule `accept/1`;
+* the acceptance rule `accept/2`. Release 0.17.0 replaced `accept/1`, which did not count a
+  skipped evaluation: a run that records `accept/1` was accepted without regard to skips,
+  and `babregen rescore` judges it by `accept/2`;
 * the Markdown of `deletion-test` and `measures`;
 * the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`.
   Release 0.7.0 added the key `fence_lengths` of an attempt, release 0.9.0 the key
-  `attempts` of the table `generator`;
+  `attempts` of the table `generator`, release 0.17.0 the keys `evaluations_skipped` of an
+  attempt and of the table `control` and `unit_tests_skipped` of the table `final`;
 * the file of `babregen mutate --out` as `format = 1` ([score.toml](#sec-score-toml)): the keys
   and their order, and the form of `diff`;
 * the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the

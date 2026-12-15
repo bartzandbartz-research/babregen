@@ -151,11 +151,11 @@ def judge(
     return code, tomllib.loads((out / "run.toml").read_text(encoding="utf-8"))
 
 
-# --- JDG-1: accept/1 --------------------------------------------------------------
+# --- JDG-1: accept/2 --------------------------------------------------------------
 
 
-def test_the_rule_is_named_accept_1():
-    assert RULE == "accept/1"
+def test_the_rule_is_named_accept_2():
+    assert RULE == "accept/2"
 
 
 def test_accept_needs_passing_evaluations_and_no_failed_dependent():
@@ -166,6 +166,8 @@ def test_accept_needs_passing_evaluations_and_no_failed_dependent():
     assert not accept(Tally(3, 1, 0), none)
     assert not accept(Tally(3, 0, 1), none)
     assert not accept(Tally(3, 0, 0), Tally(1, 1, 0))
+    assert not accept(Tally(3, 0, 0, 1), none)  # one evaluation did not run
+    assert Tally(3, 0, 0) == Tally(3, 0, 0, 0)
 
 
 def test_score_applies_the_rule_and_records_verdict_and_rule(repo, tmp_path):
@@ -175,6 +177,122 @@ def test_score_applies_the_rule_and_records_verdict_and_rule(repo, tmp_path):
     code, run = judge(repo, tmp_path, BAD, "bad")
     assert code == 1 and run["accepted"] is False
     assert run["attempt"][0]["evaluations_failed"] == 1
+
+
+UNJUDGED = """import pytest
+
+
+def test_ok():
+    pass
+
+
+def test_skipped():
+    pytest.skip("no tool")
+
+
+@pytest.mark.skipif(True, reason="never here")
+def test_skipif():
+    pass
+
+
+@pytest.mark.xfail(reason="known")
+def test_xfailed():
+    assert False
+
+
+@pytest.mark.xfail(reason="known")
+def test_xpassed():
+    pass
+
+
+def test_deselected():
+    assert False
+"""
+
+
+def test_an_evaluation_that_did_not_run_is_counted_as_skipped(tmp_path):
+    (tmp_path / "test_a.py").write_text(UNJUDGED, encoding="utf-8")
+    (tmp_path / "test_b.py").write_text(
+        "import pytest\n\npytest.skip('whole module', allow_module_level=True)\n\n\n"
+        "def test_never():\n    assert False\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "conftest.py").write_text(
+        "def pytest_collection_modifyitems(config, items):\n"
+        "    gone = [i for i in items if i.name == 'test_deselected']\n"
+        "    items[:] = [i for i in items if i.name != 'test_deselected']\n"
+        "    config.hook.pytest_deselected(items=gone)\n",
+        encoding="utf-8",
+    )
+    tally, out = run_pytest(tmp_path, ["test_a.py", "test_b.py"], PY, "src", 60)
+    assert tally == Tally(1, 0, 0, 6), out
+    assert not accept(tally, Tally(0, 0, 0))
+    listed = out.split("babregen: skipped evaluations\n")[1].splitlines()
+    assert sorted(listed[0::2]) == [
+        "SKIPPED test_a.py::test_deselected",
+        "SKIPPED test_a.py::test_skipif",
+        "SKIPPED test_a.py::test_skipped",
+        "SKIPPED test_a.py::test_xfailed",
+        "SKIPPED test_a.py::test_xpassed",
+        "SKIPPED test_b.py",
+    ]
+    assert "    skipped: no tool" in listed and "    xfailed: known" in listed
+    assert "    deselected" in listed and "    skipped: whole module" in listed
+    assert "babregen: failing evaluations" not in out
+
+
+def _skipping_evaluation(repo: Path) -> None:
+    """Commit an evaluation of core.calc that is skipped: its tool is not installed."""
+    evaluation = repo / "tests" / "test_regen_eval_calc.py"
+    evaluation.write_text(
+        evaluation.read_text(encoding="utf-8")
+        + "\n\ndef test_with_a_tool_that_is_not_installed():\n"
+        "    import shutil\n\n    import pytest\n\n"
+        "    if shutil.which('babregen-no-such-tool') is None:\n"
+        "        pytest.skip('the tool is not installed')\n"
+        "    raise AssertionError\n",
+        encoding="utf-8",
+    )
+    git(repo, "commit", "-q", "-am", "an evaluation that needs a tool")
+
+
+def test_a_candidate_with_a_skipped_evaluation_is_not_accepted(repo, tmp_path):
+    _skipping_evaluation(repo)
+    code, run = judge(repo, tmp_path, GOOD, "good")
+    (attempt,) = run["attempt"]
+    assert attempt["evaluations_failed"] == 0 and attempt["evaluations_errors"] == 0
+    assert attempt["evaluations_passed"] > 0 and attempt["evaluations_skipped"] == 1
+    assert code == 1 and run["accepted"] is False and run["rule"] == "accept/2"
+    assert run["final"]["unit_tests_skipped"] == 0
+    text = (tmp_path / "out-good" / "evaluations-1.txt").read_text(encoding="utf-8")
+    assert "SKIPPED tests/test_regen_eval_calc.py::test_with_a_tool_that_is_not" in text
+
+
+def test_rescore_names_the_rule_when_a_verdict_of_accept_1_differs(
+    repo, tmp_path, capsys
+):
+    """A run of 0.16: accepted by accept/1, which did not count the skip."""
+    _skipping_evaluation(repo)
+    judge(repo, tmp_path, GOOD, "old")
+    record = tmp_path / "out-old" / "run.toml"
+    lines = record.read_text(encoding="utf-8").splitlines()
+    assert "accepted = false" in lines and 'rule = "accept/2"' in lines
+    old = [
+        line.replace("accepted = false", "accepted = true").replace(
+            "accept/2", "accept/1"
+        )
+        for line in lines
+        if not line.startswith(("evaluations_skipped", "unit_tests_skipped"))
+    ]
+    record.write_text("\n".join(old) + "\n", encoding="utf-8")
+    capsys.readouterr()
+    assert rescore(load_spec(repo), tmp_path / "out-old", python=PY) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == (
+        "DIFFERS out-old: accepted is False, the run says True; rule is 'accept/2', "
+        "the run says 'accept/1'; 1 evaluations were skipped, which the rule of the "
+        "run did not count"
+    )
 
 
 # --- JDG-2: the working tree is never written -----------------------------------------
@@ -1026,6 +1144,7 @@ def test_run_keys_select_the_keys_of_a_protocol_and_an_outcome():
         "evaluations_passed",
         "evaluations_failed",
         "evaluations_errors",
+        "evaluations_skipped",
         "dependents_passed",
         "dependents_failed",
     )
@@ -1057,6 +1176,7 @@ def test_final_table_has_the_keys_of_the_final_table():
         "unit_tests_passed": 3,
         "unit_tests_failed": 1,
         "unit_tests_errors": 0,
+        "unit_tests_skipped": 0,
         "dependents_passed": 4,
         "dependents_failed": 2,
     }
@@ -1071,6 +1191,7 @@ def test_the_table_builders_have_the_keys_of_their_tables():
         "evaluations_passed": 3,
         "evaluations_failed": 1,
         "evaluations_errors": 2,
+        "evaluations_skipped": 0,
     }
     names = tuple(counts)
     at = keys["attempt"].index(names[0])

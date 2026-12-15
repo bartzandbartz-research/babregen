@@ -33,7 +33,7 @@ directory.
   (mutation score: the evaluations run against planted mutants; slow, never part
   of `make guard`). See [the tutorial](docs/tutorials/measures.qmd).
 * `score` and one driver. `babregen score` judges a candidate module for a unit by
-  the acceptance rule `accept/1`; `babregen local` regenerates a unit with a local model.
+  the acceptance rule `accept/2`; `babregen local` regenerates a unit with a local model.
   Neither belongs in `make guard`, and `local` is not deterministic
   (see [scoring and regeneration](docs/drivers.qmd)).
 * The two human steps of a study, `coding` and `gate`: a person codes why rejected runs

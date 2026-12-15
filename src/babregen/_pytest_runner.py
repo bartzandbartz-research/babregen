@@ -15,6 +15,12 @@ if TYPE_CHECKING:
 SUMMARY = "babregen: failing evaluations"
 """The line that opens the list of failing evaluations the runner prints at the end."""
 
+SKIPPED = "babregen: skipped evaluations"
+"""The line that opens the list of the tests that did not run to a verdict."""
+
+_UNJUDGED = ("skipped", "xfailed", "xpassed")
+"""The categories of pytest that are counted as skipped: no pass and no failure."""
+
 _CRASH_LINES = 10
 _CRASH_WIDTH = 240
 
@@ -43,10 +49,20 @@ def _crash(report: pytest.TestReport | pytest.CollectReport) -> list[str]:
     return [line[:_CRASH_WIDTH] for line in lines[:_CRASH_LINES]]
 
 
+def _why(category: str, report: pytest.TestReport | pytest.CollectReport) -> str:
+    """The category and the reason of a test that did not run to a verdict, in one line."""
+    reason = getattr(report, "wasxfail", "")
+    if not reason and isinstance(report.longrepr, tuple):
+        reason = str(report.longrepr[2]).removeprefix("Skipped: ")
+    line = " ".join(f"{category}: {reason}".split()) if reason else category
+    return line[:_CRASH_WIDTH]
+
+
 class _Scores:
     def __init__(self) -> None:
-        self.counts = {"passed": 0, "failed": 0, "error": 0}
+        self.counts = {"passed": 0, "failed": 0, "error": 0, "skipped": 0}
         self.failing: list[tuple[str, str, list[str]]] = []
+        self.unjudged: list[tuple[str, str]] = []
 
     def pytest_configure(self, config: pytest.Config) -> None:
         self.config = config
@@ -62,11 +78,23 @@ class _Scores:
     def pytest_collectreport(self, report: pytest.CollectReport) -> None:
         if report.failed:
             self._count("error", report)
+        elif report.skipped:  # a module that skips itself: none of its tests ran
+            self._count("skipped", report)
+
+    def pytest_deselected(self, items: list[pytest.Item]) -> None:
+        for item in items:
+            self.counts["skipped"] += 1
+            self.unjudged.append((item.nodeid, "deselected"))
 
     def _count(
         self, category: str, report: pytest.TestReport | pytest.CollectReport
     ) -> None:
-        if category in self.counts and getattr(report, "count_towards_summary", True):
+        if not getattr(report, "count_towards_summary", True):
+            return
+        if category in _UNJUDGED:
+            self.counts["skipped"] += 1
+            self.unjudged.append((report.nodeid, _why(category, report)))
+        elif category in self.counts:
             self.counts[category] += 1
             if category != "passed":
                 word = "FAILED" if category == "failed" else "ERROR"
@@ -82,6 +110,11 @@ def _main() -> int:
     scores = _Scores()
     status = pytest.main(plugins=[scores])
     report.write_text(" ".join(map(str, scores.counts.values())), encoding="ascii")
+    if scores.unjudged:
+        print(SKIPPED)
+        for nodeid, why in scores.unjudged:
+            print(f"SKIPPED {nodeid}")
+            print(f"    {why}")
     if scores.failing:
         print(SUMMARY)
         for word, nodeid, crash in scores.failing:

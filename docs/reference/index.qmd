@@ -99,7 +99,7 @@ Judge a candidate module by the acceptance rule `accept/1` and record the run
 | | |
 | --- | --- |
 | [judge.score](judge.score.qmd#babregen.judge.score) | Judge a candidate module for `unit` against a base commit (``babregen score``). |
-| [judge.accept](judge.accept.qmd#babregen.judge.accept) | The acceptance rule ``accept/1``. |
+| [judge.accept](judge.accept.qmd#babregen.judge.accept) | The acceptance rule ``accept/2``. |
 | [judge.Tally](judge.Tally.qmd#babregen.judge.Tally) | Counts of one pytest run, or of the dependents of a unit. |
 | [judge.evaluate](judge.evaluate.qmd#babregen.judge.evaluate) | Run `tests` like `run_pytest`, counting a timeout as one error. |
 | [judge.run_pytest](judge.run_pytest.qmd#babregen.judge.run_pytest) | Run `tests` in `worktree` against its source directory. |

@@ -1353,7 +1353,7 @@ def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
         assert session["prompt_sha256"] == digest
     assert [a["evaluations_failed"] for a in run["attempt"]] == [1, 0]
     assert run["attempt"][-1]["evaluations_passed"] == 1
-    assert run["accepted"] is True and run["rule"] == "accept/1"
+    assert run["accepted"] is True and run["rule"] == "accept/2"
     assert run["final"]["attempt"] == 2 and run["final"]["unit_tests_passed"] == 1
     assert run["final"]["dependents_failed"] == 0
     assert run["final"]["sha256"] == run["attempt"][1]["sha256"]
@@ -2028,6 +2028,7 @@ def test_the_evaluations_run_on_the_original_before_the_first_session(
         "evaluations_passed": 1,
         "evaluations_failed": 0,
         "evaluations_errors": 0,
+        "evaluations_skipped": 0,
         "dependents_passed": DEPENDENTS,
         "dependents_failed": 0,
     }

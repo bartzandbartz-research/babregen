@@ -41,6 +41,7 @@ from babregen import __version__
 from babregen._tools import ConfigurationError, require_timeout
 from babregen.judge import (
     Tally,
+    accept,
     head_state,
     resolve_python,
     run_pytest,
@@ -514,11 +515,11 @@ def mutation_score(
         work = Path(tmp)
         _copy_repo(root, unit, source_dir, work)
         baseline, _ = run_pytest(work, tests, interpreter, source_dir, timeout)
-        if baseline.failed or baseline.errors or not baseline.passed:
+        if not accept(baseline, Tally(0, 0, 0)):
             raise ConfigurationError(
                 f"the evaluations of {unit.name} do not pass on the unchanged module "
                 f"({baseline.passed} passed, {baseline.failed} failed, "
-                f"{baseline.errors} errors)"
+                f"{baseline.errors} errors, {baseline.skipped} skipped)"
             )
         passed = baseline.passed
         target = work / unit.path

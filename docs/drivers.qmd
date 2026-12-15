@@ -55,10 +55,14 @@ as one evaluation error.
 
 ::: {#def-accept}
 
-## The acceptance rule `accept/1`
+## The acceptance rule `accept/2`
 
-A candidate is accepted if and only if its evaluations have no failure, no error and at
-least one pass, and no dependent fails. Unit tests are recorded as a second opinion and
+A candidate is accepted if and only if its evaluations have at least one pass, no failure,
+no error and no skip, and no dependent fails. A skip is every evaluation that did not run
+to a verdict: skipped, expected to fail (xfailed or xpassed), deselected, or in a module
+that skipped itself. Such an evaluation says nothing about the candidate, so it cannot
+stand for a pass; the output lists each one after the line `babregen: skipped
+evaluations`. Unit tests are recorded as a second opinion and
 never affect acceptance. The rule is implemented once, as `babregen.judge.accept`, and
 `run.toml` records the verdict as `accepted` and the rule as `rule`.
 
@@ -399,7 +403,7 @@ archive was changed.
 
 ## Exit codes
 
-0 if the candidate is accepted by `accept/1`, 1 if not; 2 for a spec, unit, option or
+0 if the candidate is accepted by `accept/2`, 1 if not; 2 for a spec, unit, option or
 missing-tool error (no `git` or `lsof`, a non-local endpoint, an `--allow` file outside
 the repository, a time limit that is not positive and finite, a dirty working tree (`local` only), an
 existing run directory, an unknown or superseded `--protocol`, an unlisted model, a scoring

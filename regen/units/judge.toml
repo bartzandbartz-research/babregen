@@ -4,7 +4,7 @@
 summary = """
 The judge of a candidate module: it copies the candidate into a scratch worktree of a
 base commit in which the original was deleted, runs the unit's evaluations, then its unit
-tests and its dependents, decides by the one acceptance rule accept/1 and writes run.toml.
+tests and its dependents, decides by the one acceptance rule accept/2 and writes run.toml.
 It is shared by `babregen score`, `babregen local` and the mutation analysis, and it
 calls no model."""
 pace = "slow"
@@ -47,19 +47,27 @@ unit_tests = ["tests/test_judge.py"]
 id = "JDG-1"
 scope = "accept, RULE, score"
 invariant = """
-A candidate is accepted if and only if its evaluations have no failure, no error and at
-least one pass, and no dependent fails. Unit tests take no part. The rule is named
-"accept/1", and score records the verdict as `accepted` and the rule as `rule` in run.toml
+A candidate is accepted if and only if its evaluations have at least one pass, no failure,
+no error and no skip, and no dependent fails. A skip is every evaluation that did not run
+to a verdict: skipped, xfailed, xpassed, deselected, or in a module that skipped itself at
+collection; run_pytest counts them as Tally.skipped and its output lists each one after the
+line "babregen: skipped evaluations". Unit tests take no part. The rule is named
+"accept/2", and score records the verdict as `accepted` and the rule as `rule` in run.toml
 and exits 0 when accepted, 1 when not."""
 reason = """
 Every verdict in the article and in a consumer's archive is a statement under this rule.
-A second rule, or a rule that drifts, makes two runs incomparable without anyone noticing."""
+A second rule, or a rule that drifts, makes two runs incomparable without anyone noticing.
+An evaluation that did not run is no evidence for the candidate: accept/1 did not count
+it, and a candidate whose evaluations were partly skipped was accepted."""
 evaluations = [
-    "test_the_rule_is_named_accept_1",
+    "test_the_rule_is_named_accept_2",
     "test_accept_needs_passing_evaluations_and_no_failed_dependent",
     "test_score_applies_the_rule_and_records_verdict_and_rule",
+    "test_an_evaluation_that_did_not_run_is_counted_as_skipped",
+    "test_a_candidate_with_a_skipped_evaluation_is_not_accepted",
+    "test_rescore_names_the_rule_when_a_verdict_of_accept_1_differs",
 ]
-decisions = ["one-acceptance-rule"]
+decisions = ["one-acceptance-rule", "acceptance-counts-skips"]
 
 [[intent]]
 id = "JDG-2"
@@ -283,8 +291,8 @@ returns the keys evaluations_* of an attempt that wrote a module, control_table(
 dependents) the table control and tool_table(python, pytest, packages_sha256, timeout) the
 table tool, each with exactly the keys of run_keys and in their order. `local` has the further keys host,
 abort_class, report_error and the table control, and no key `served`. The table control
-holds evaluations_passed, evaluations_failed, evaluations_errors, dependents_passed and
-dependents_failed: the counts of the evaluations and of the dependents on the original module
+holds evaluations_passed, evaluations_failed, evaluations_errors, evaluations_skipped,
+dependents_passed and dependents_failed: the counts of the evaluations and of the dependents on the original module
 at the base, which must pass before the first session. An attempt of `local` whose reply
 closed its code block with a fence of another length than the opening fence has the key
 fence_lengths (condition mismatch). docs/schema.qmd renders RUN_KEYS."""

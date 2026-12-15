@@ -106,7 +106,7 @@ def test_unparsable_implementation_raises(repo):
 
 def test_the_docstring_of_build_context_names_the_acceptance_rule():
     doc = build_context.__doc__
-    assert "accept/1" in doc and "babregen.judge.accept" in doc
+    assert "accept/2" in doc and "babregen.judge.accept" in doc
     assert "ordinary tests" not in doc
 
 

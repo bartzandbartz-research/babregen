@@ -340,7 +340,7 @@ def test_score_accepts_a_good_candidate_and_rejects_a_wrong_one(
     code, out = score(git_repo, tmp_path, GOOD_CALC, name="good")
     assert code == 0
     run_toml = tomllib.loads((out / "run.toml").read_text(encoding="utf-8"))
-    assert run_toml["accepted"] is True and run_toml["rule"] == "accept/1"
+    assert run_toml["accepted"] is True and run_toml["rule"] == "accept/2"
     assert run_toml["protocol"] == "score" and run_toml["unit"] == "core.calc"
     assert f"run directory: {out}" in capsys.readouterr().out
     code, out = score(git_repo, tmp_path, BAD_CALC, name="bad")

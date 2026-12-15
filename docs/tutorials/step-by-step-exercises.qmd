@@ -535,7 +535,7 @@ rejected, 5 passed and 5 failed, exit code 1. Sieve: accepted, exit code 0.
 and the three evaluations of the argument type (two floats and the `bool`). The unit
 tests and the docstring example look at small values only.
 (c) The unit tests import `_is_prime`, which a sieve does not have, so they end in an
-error. By the acceptance rule `accept/1`, unit tests are recorded and never decide.
+error. By the acceptance rule `accept/2`, unit tests are recorded and never decide.
 (d) Nothing. `score` works in a scratch worktree of the last commit and writes only
 the run directory given with `--out`, here `~/regen-exercise/runs/`. Without `--out` it
 writes to a temporary directory and prints its path.
@@ -569,7 +569,7 @@ assert failed == {
     "test_a_bool_index_raises_type_error",
 }
 code, record = verdicts["sieve"]
-assert code == 0 and record["accepted"] is True and record["rule"] == "accept/1"
+assert code == 0 and record["accepted"] is True and record["rule"] == "accept/2"
 assert record["final"]["unit_tests_errors"] == 1
 assert "_is_prime" in (runs / "sieve" / "unit_tests.txt").read_text()
 assert sb._git("status", "--short") == ""

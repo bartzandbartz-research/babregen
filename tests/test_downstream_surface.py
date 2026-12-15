@@ -213,7 +213,7 @@ def test_the_names_that_the_documents_import_exist():
     assert (
         json.loads(json.dumps(CHECKS))[0][0] == "INTENT01"
     )  # the report dumps CHECKS as JSON
-    assert RULE == "accept/1"
+    assert RULE == "accept/2"
     assert json.dumps(RUN_KEYS)  # the report dumps RUN_KEYS as JSON
     assert [f.name for f in dataclasses.fields(Tally)][:3] == [
         "passed",
@@ -622,9 +622,9 @@ def test_score_accepts_the_original_and_rejects_an_empty_module(tmp_path):
         record = tomllib.loads((out / "run.toml").read_text())
         first = (out / "dependents.txt").read_text().splitlines()[0]
         verdicts[label] = (code, record["accepted"], record["rule"], first)
-    assert verdicts["original"][:3] == (0, True, "accept/1")
+    assert verdicts["original"][:3] == (0, True, "accept/2")
     assert verdicts["original"][3].startswith("PASS import ")
-    assert verdicts["empty"][:3] == (1, False, "accept/1")
+    assert verdicts["empty"][:3] == (1, False, "accept/2")
     assert verdicts["empty"][3].startswith("FAIL import ")
 
 

@@ -12,7 +12,7 @@ Subcommands, in the order of ``--help``::
     babregen compact                     # compaction candidates
     babregen measures                    # pace, coverage and specification size
     babregen mutate UNIT [...]           # mutation score (planted mutants)
-    babregen score UNIT FILE [...]       # judge a candidate module (accept/1)
+    babregen score UNIT FILE [...]       # judge a candidate module (accept/2)
     babregen new-unit MODULE --pace P [--dry-run]
     babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID
                                           # a local model server in short sessions
@@ -460,7 +460,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         int: Exit code. 0 on success, 1 if ``check`` found errors (or warnings with
             ``--strict``) or ``deletion-test`` found gaps, or ``mutate`` left a mutant
             alive, or ``score`` or ``local`` did not accept the candidate by
-            ``accept/1``, 2 on a malformed spec, an unknown unit, a ``new-unit`` module
+            ``accept/2``, 2 on a malformed spec, an unknown unit, a ``new-unit`` module
             that is missing or already recorded, or a command that lacks a tool
             (``git``, ``lsof``) or refuses an option. Argument errors, also an unknown
             command, exit with status 2 through ``SystemExit``.

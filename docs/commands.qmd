@@ -18,7 +18,7 @@ refused).
 | [`compact`](#compact) | compaction candidates | yes | no |
 | [`measures`](#measures) | pace, coverage and specification size | yes | no |
 | [`mutate`](#mutate) | mutation score of one unit | yes | with `--out` |
-| [`score`](#score) | judge a candidate module by `accept/1` | yes | a run directory |
+| [`score`](#score) | judge a candidate module by `accept/2` | yes | a run directory |
 | [`rescore`](#rescore) | score the final candidate of every archived run again | yes | with `--out` |
 | [`report`](#report) | what a study directory holds, with deviations and recommendations | yes | the report |
 | [`new-unit`](#new-unit) | draft the record of a module | yes | a new record |
@@ -153,8 +153,8 @@ babregen("mutate", "core.calc", "--max", "2")
 ## score {#score}
 
 `babregen score UNIT FILE [--base REV] [--timeout S] [--python PATH] [--out DIR]` judges a candidate module by the
-acceptance rule `accept/1`: the unit's evaluations, its unit tests and its dependents must
-pass. It prints the run record and exits 0 when the candidate is accepted. It needs a git
+acceptance rule `accept/2`: the unit's evaluations must pass, none of them skipped, and no
+dependent may fail; the unit tests are run and recorded. It prints the run record and exits 0 when the candidate is accepted. It needs a git
 repository with a commit; the project may be a subfolder of the repository.
 
 ```{python}

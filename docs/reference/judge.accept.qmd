@@ -4,11 +4,13 @@
 judge.accept(evaluations, dependents)
 ```
 
-The acceptance rule ``accept/1``.
+The acceptance rule ``accept/2``.
 
-A candidate is accepted if and only if its evaluations have no failure, no error and
-at least one pass, and no dependent fails. Unit tests are not an argument: they
-never affect acceptance. That a final module exists is the caller's condition.
+A candidate is accepted if and only if its evaluations have at least one pass, no
+failure, no error and no skip, and no dependent fails. An evaluation that did not
+run to a verdict (skipped, expected to fail, deselected) is a skip: it says nothing
+about the candidate, so it cannot stand for a pass. Unit tests are not an argument:
+they never affect acceptance. That a final module exists is the caller's condition.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -31,4 +33,5 @@ from babregen.judge import Tally, accept
 print(accept(Tally(2, 0, 0), Tally(1, 0, 0)))
 print(accept(Tally(2, 0, 0), Tally(0, 1, 0)))
 print(accept(Tally(0, 0, 0), Tally(0, 0, 0)))
+print(accept(Tally(2, 0, 0, skipped=1), Tally(1, 0, 0)))
 ```

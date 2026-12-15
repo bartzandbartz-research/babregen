@@ -950,11 +950,11 @@ written without looking at the old one.
 `babregen score UNIT FILE` judges a candidate module. It puts the candidate in the
 place of the original in a scratch copy of the last commit and runs the evaluations of
 the unit, its unit tests and its dependents. The candidate is *accepted* if and only if
-the evaluations have no failure, no error and at least one pass, and no dependent
-fails. The *dependents* that are run are the declared consumers of kind `code` below the
+the evaluations have at least one pass, no failure, no error and no skip, and no
+dependent fails. The *dependents* that are run are the declared consumers of kind `code` below the
 source directory, which must import, and the docstring examples of the public names,
 taken from the original module, which must run against the candidate. Unit tests are
-recorded and never decide. The rule has the name `accept/1`, and `run.toml` records it
+recorded and never decide. The rule has the name `accept/2`, and `run.toml` records it
 next to every verdict.
 
 :::

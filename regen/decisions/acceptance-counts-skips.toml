@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The acceptance rule accept/2 does not accept a skipped evaluation, and a unit declares the tools
+its evaluations require"""
+date = 2026-12-15
+status = "active"
+driver = """
+A reader of 0.16.0 found that accept/1 looked at three counts only: passed, failed and errors.
+An evaluation that was skipped, expected to fail or deselected had no count, so a candidate
+whose evaluations partly did not run was accepted. The scoring PATH is /usr/bin:/bin, so the
+seven evaluations of review.page that run the export script with node were skipped in every
+scoring, and a candidate with a broken script passed."""
+decision = """
+The runner counts a fourth outcome, skipped: every evaluation that did not end as passed, failed
+or error (skipped, xfailed, xpassed, deselected, a module skipped at collection). A candidate is
+accepted if and only if a final module exists, its evaluations have at least one pass, no
+failure, no error and no skip, and no dependent fails. The rule is named accept/2 and replaces
+the definition of acceptance in the record one-acceptance-rule, whose other parts stand; there
+is no switch back to accept/1. Unit tests record their skips and never decide. A unit record
+names the executables its evaluations need in requires; scoring resolves each on the caller's
+PATH, puts exactly these before /usr/bin:/bin and records their names and hashes in run.toml,
+and it refuses to score (exit 2, no run.toml) when one is missing. The decision protects this:
+an evaluation that did not run is never read as an evaluation that passed, and a missing tool
+gives no verdict instead of a wrong one."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-15"
+evidence = ["file:tests/test_regen_eval_judge.py"]
+assumes = [
+    "a verdict recorded with accept/1 is cited only together with a rescoring under accept/2",
+]
+review_after = 2027-12-15
+
+[[alternatives]]
+option = "let a unit list the evaluations that may be skipped"
+rejected_because = "the broken export would still be accepted on a machine without node"
+
+[[alternatives]]
+option = "widen the fixed PATH by the usual install directories"
+rejected_because = "the verdict would depend on what the machine has installed there"
+
+[[alternatives]]
+option = "accept only if every evaluation that passes on the original passes on the candidate"
+rejected_because = """
+it doubles the scoring time of score and rescore; counts with skipped close the reported gap"""
+
+[[alternatives]]
+option = "keep accept/1 selectable for archived runs"
+rejected_because = """
+wrong code is deleted; rescore names the rule of the run and what the new rule counts"""

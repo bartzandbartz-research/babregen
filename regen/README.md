@@ -21,7 +21,7 @@ and the modules of `commands` have none, as `drivers` and `mutation` have none.
 | `units/context.toml` | `babregen.context`, the regeneration bundle | `tests/test_regen_eval_context.py` | `tests/test_context.py` |
 | `units/reports.toml` | `babregen.reports`, the deletion test | `tests/test_regen_eval_reports.py` | `tests/test_reports.py` |
 | `units/measures.toml` | `babregen.measures`, intent coverage and specification size | `tests/test_regen_eval_measures.py` | `tests/test_measures.py` |
-| `units/judge.toml` | `babregen.judge`, the acceptance rule `accept/1` and `run.toml` | `tests/test_regen_eval_judge.py` | `tests/test_judge.py` |
+| `units/judge.toml` | `babregen.judge`, the acceptance rule `accept/2` and `run.toml` | `tests/test_regen_eval_judge.py` | `tests/test_judge.py` |
 | `units/write.toml` | `babregen.write`, the commands that write a record | `tests/test_regen_eval_write.py` | `tests/test_write.py` |
 | `units/schema.toml` | `babregen.schema`, the JSON Schema derived from `FIELDS` | `tests/test_regen_eval_schema.py` | none |
 | `units/explain.toml` | `babregen.explain`, the texts of `explain` and `example` | `tests/test_regen_eval_explain.py` | none |
@@ -76,7 +76,8 @@ Thirteen decision records, all active.
 | `regen-tool-babregen` | the tool is a released package (ADR 0001 of the predecessor spotregen) |
 | `intent-follows-fowler` | an intent item has scope, invariant and reason |
 | `runs-bind-to-hashes` | an archived run is bound to the hashes of the bundle and the module it judged |
-| `one-acceptance-rule` | one acceptance rule, `accept/1`, implemented once in `judge` |
+| `one-acceptance-rule` | one acceptance rule, implemented once in `judge` (as `accept/1` until 0.16) |
+| `acceptance-counts-skips` | `accept/2` does not accept a skipped evaluation, and a unit declares the tools its evaluations require |
 | `pilot-gaps-0.13` | the four gaps of `context` and `scan` that spotregen found in 0.12 and closed in 0.13; babregen keeps the rules |
 | `prose-is-folded` | a prose field is folded when it is loaded |
 | `writers-only-append` | the writers only create a file or append one block, and take their prose as options |

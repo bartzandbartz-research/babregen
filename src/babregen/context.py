@@ -345,7 +345,7 @@ def build_context(spec: RegenSpec, name: str) -> str:
     with its pace and the policy of that pace, its intent, the decisions behind it, the
     public contract without implementation bodies, the contracts of the modules it may
     import (``depends_on``), the source of its durable evaluations and the list of its
-    consumers. Whether a regenerated file is accepted is decided by the rule ``accept/1``,
+    consumers. Whether a regenerated file is accepted is decided by the rule ``accept/2``,
     `babregen.judge.accept`, and by nothing else.
 
     Args:

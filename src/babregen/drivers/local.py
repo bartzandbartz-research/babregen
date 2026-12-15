@@ -1017,7 +1017,8 @@ def _control(
         raise ConfigurationError(
             f"the original module {module} does not pass at the base commit "
             f"{base[:12]} (evaluations: {e_tally.passed} passed, {e_tally.failed} "
-            f"failed, {e_tally.errors} errors; dependents: {d_tally.passed} passed, "
+            f"failed, {e_tally.errors} errors, {e_tally.skipped} skipped; dependents: "
+            f"{d_tally.passed} passed, "
             f"{d_tally.failed} failed): the scoring environment is not sound. "
             f"Output:\n{(d_out if accept(e_tally, Tally(0, 0, 0)) else e_out)[-1500:]}"
         )
@@ -1086,7 +1087,9 @@ def _failures(output: str, tally: Tally, limit: int) -> str:
     """
     head = (
         f"Evaluations: {tally.passed} passed, {tally.failed} failed, "
-        f"{tally.errors} errors."
+        f"{tally.errors} errors"
+        # said only when there is one: the prompt of a run without skips keeps its bytes
+        + (f", {tally.skipped} skipped." if tally.skipped else ".")
     )
     opening = SUMMARY + "\n"
     if not (output.startswith(opening) or "\n" + opening in output):

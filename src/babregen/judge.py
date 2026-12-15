@@ -71,7 +71,7 @@ __all__ = [
     "write_run_toml",
 ]
 
-RULE = "accept/1"
+RULE = "accept/2"
 """Name of the acceptance rule, recorded as ``rule`` in every ``run.toml``."""
 
 _ALL = ("regeneration", "canary", "score")
@@ -124,7 +124,7 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
         "why the gap report is missing: its session failed after the verdict",
     ),
     ("run", "accepted", _JUDGED, "completed", "verdict of `rule`"),
-    ("run", "rule", _JUDGED, "completed", "`accept/1`"),
+    ("run", "rule", _JUDGED, "completed", "`accept/2`"),
     ("base", "commit", _ALL, "always", "full 40-hex SHA of the commit judged against"),
     ("tool", "python", _ALL, "always", "version of the scoring interpreter"),
     ("tool", "pytest", _ALL, "always", "version of pytest in it"),
@@ -156,6 +156,13 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
         ("regeneration",),
         "always",
         "evaluation errors on the original module at the base",
+    ),
+    (
+        "control",
+        "evaluations_skipped",
+        ("regeneration",),
+        "always",
+        "evaluations that did not run to a verdict on the original module at the base",
     ),
     (
         "control",
@@ -306,11 +313,25 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
         "wrote",
         "evaluation errors; a timeout is one",
     ),
+    (
+        "attempt",
+        "evaluations_skipped",
+        _JUDGED,
+        "wrote",
+        "evaluations that did not run to a verdict: skipped, xfailed, xpassed, deselected",
+    ),
     ("final", "attempt", _JUDGED, "final", "the attempt of the final module"),
     ("final", "sha256", _JUDGED, "final", "SHA-256 of the final module"),
     ("final", "unit_tests_passed", _JUDGED, "final", "unit tests that passed"),
     ("final", "unit_tests_failed", _JUDGED, "final", "unit tests that failed"),
     ("final", "unit_tests_errors", _JUDGED, "final", "unit-test errors"),
+    (
+        "final",
+        "unit_tests_skipped",
+        _JUDGED,
+        "final",
+        "unit tests that did not run to a verdict",
+    ),
     ("final", "dependents_passed", _JUDGED, "final", "dependents that passed"),
     ("final", "dependents_failed", _JUDGED, "final", "dependents that failed"),
 )
@@ -367,6 +388,9 @@ class Tally:
         failed (int): Tests (or dependents) that failed.
         errors (int): Errors outside a test: a collection error, a fixture error, a
             timeout. Always 0 for dependents.
+        skipped (int): Tests that did not run to a verdict: skipped, expected to fail
+            (xfailed or xpassed), deselected, or in a module that skipped itself.
+            Always 0 for dependents.
 
     Examples:
         ```{python}
@@ -379,6 +403,7 @@ class Tally:
     passed: int
     failed: int
     errors: int
+    skipped: int = 0
 
 
 def _git(root: Path, *args: str) -> str:
@@ -717,19 +742,19 @@ def run_pytest(
         out = proc.stdout + proc.stderr
         try:
             counts = report.read_text(encoding="ascii")
-            passed, failed, errors = map(int, counts.split())
+            passed, failed, errors, skipped = map(int, counts.split())
         except (OSError, ValueError):
             if proc.returncode == 0:
                 return (
                     Tally(0, 0, 1),
                     out + "\nbabregen: pytest produced no test counts\n",
                 )
-            passed, failed, errors = 0, 0, 0
+            passed, failed, errors, skipped = 0, 0, 0, 0
     # Exit 1 with reported failures is pytest's normal test failure status.
     if not errors and proc.returncode and (proc.returncode != 1 or not failed):
         errors = 1
         out += f"\nbabregen: pytest exited with status {proc.returncode}\n"
-    return Tally(passed, failed, errors), out
+    return Tally(passed, failed, errors, skipped), out
 
 
 def _timeout_message(timeout: float, exc: subprocess.TimeoutExpired) -> str:
@@ -910,11 +935,13 @@ def run_dependents(
 
 
 def accept(evaluations: Tally, dependents: Tally) -> bool:
-    """The acceptance rule ``accept/1``.
+    """The acceptance rule ``accept/2``.
 
-    A candidate is accepted if and only if its evaluations have no failure, no error and
-    at least one pass, and no dependent fails. Unit tests are not an argument: they
-    never affect acceptance. That a final module exists is the caller's condition.
+    A candidate is accepted if and only if its evaluations have at least one pass, no
+    failure, no error and no skip, and no dependent fails. An evaluation that did not
+    run to a verdict (skipped, expected to fail, deselected) is a skip: it says nothing
+    about the candidate, so it cannot stand for a pass. Unit tests are not an argument:
+    they never affect acceptance. That a final module exists is the caller's condition.
 
     Args:
         evaluations: The counts of the evaluations of the attempt that produced the
@@ -931,11 +958,13 @@ def accept(evaluations: Tally, dependents: Tally) -> bool:
         print(accept(Tally(2, 0, 0), Tally(1, 0, 0)))
         print(accept(Tally(2, 0, 0), Tally(0, 1, 0)))
         print(accept(Tally(0, 0, 0), Tally(0, 0, 0)))
+        print(accept(Tally(2, 0, 0, skipped=1), Tally(1, 0, 0)))
         ```
     """
     return (
         evaluations.failed == 0
         and evaluations.errors == 0
+        and evaluations.skipped == 0
         and evaluations.passed > 0
         and dependents.failed == 0
     )
@@ -968,6 +997,7 @@ def final_table(
         "unit_tests_passed": unit_tests.passed,
         "unit_tests_failed": unit_tests.failed,
         "unit_tests_errors": unit_tests.errors,
+        "unit_tests_skipped": unit_tests.skipped,
         "dependents_passed": dependents.passed,
         "dependents_failed": dependents.failed,
     }
@@ -994,6 +1024,7 @@ def attempt_counts(evaluations: Tally) -> dict[str, object]:
         "evaluations_passed": evaluations.passed,
         "evaluations_failed": evaluations.failed,
         "evaluations_errors": evaluations.errors,
+        "evaluations_skipped": evaluations.skipped,
     }
 
 
@@ -1766,6 +1797,16 @@ def _differences(
                 found.append(
                     f"{table}.{key} is {new.get(key)!r}, the run says {value!r}"
                 )  # type: ignore[union-attr]
+    if found and again.get("rule") != run.get("rule"):
+        # the rule changed between the run and this scoring: say what the new one counts
+        note = f"rule is {again.get('rule')!r}, the run says {run.get('rule')!r}"
+        skipped = again.get("attempt", [{}])[0].get("evaluations_skipped", 0)  # type: ignore[index]
+        if skipped and "evaluations_skipped" not in attempt:  # type: ignore[operator]
+            note += (
+                f"; {skipped} evaluations were skipped, which the rule of the run "
+                "did not count"
+            )
+        found.append(note)
     return found
 
 
