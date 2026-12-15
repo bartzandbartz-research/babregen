@@ -1988,9 +1988,9 @@ def score(
     return 0 if accepted else 1
 
 
-_RUN_ONLY = ("n", "session")
-"""Keys of an ``[[attempt]]`` table that belong to the run that made the candidate: a file
-that is scored again is attempt 1 and has no model session."""
+_OWN_NUMBER = {"final": "attempt", "attempt": "n"}
+"""In each table the key that numbers the attempt: a file that is scored again is
+attempt 1, whatever its number in the run that made it."""
 
 
 def _no_verdict(run: Mapping[str, object]) -> str:
@@ -2050,16 +2050,23 @@ def _differences(
         )
     final: Mapping[str, object] = run["final"]  # type: ignore[assignment]
     attempt = next(a for a in run["attempt"] if a["n"] == final["attempt"])  # type: ignore[union-attr, index]
+    # Only what a scoring writes is compared: the keys of `RUN_KEYS` for the protocol
+    # score. A key that belongs to the run that made the candidate (its session, the
+    # fence lengths of its reply) has no counterpart, and a key that the run is too old
+    # to have is not missed.
+    scored = run_keys("score", "completed", "final", "wrote")
     pairs = (
-        ("final", final, again.get("final", {}), ("attempt",)),
-        ("attempt", attempt, again.get("attempt", [{}])[0], _RUN_ONLY),  # type: ignore[index]
+        ("final", final, again.get("final", {})),
+        ("attempt", attempt, again.get("attempt", [{}])[0]),  # type: ignore[index]
     )
-    for table, old, new, skip in pairs:
-        for key, value in old.items():  # type: ignore[union-attr]
-            if key not in skip and new.get(key) != value:  # type: ignore[union-attr]
+    for table, old, new in pairs:
+        for key in scored[table]:
+            if key == _OWN_NUMBER[table] or key not in old:  # type: ignore[operator]
+                continue
+            if new.get(key) != old[key]:  # type: ignore[union-attr, index]
                 found.append(
-                    f"{table}.{key} is {new.get(key)!r}, the run says {value!r}"
-                )  # type: ignore[union-attr]
+                    f"{table}.{key} is {new.get(key)!r}, the run says {old[key]!r}"  # type: ignore[union-attr, index]
+                )
     if found and again.get("rule") != run.get("rule"):
         # the rule changed between the run and this scoring: say what the new one counts
         note = f"rule is {again.get('rule')!r}, the run says {run.get('rule')!r}"

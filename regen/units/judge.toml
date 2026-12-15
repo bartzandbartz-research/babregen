@@ -346,6 +346,7 @@ evaluations = [
     "test_rescore_names_what_differs_and_exits_1",
     "test_rescore_skips_a_run_without_a_verdict_and_says_why",
     "test_rescore_refuses_a_run_record_it_cannot_use",
+    "test_rescore_compares_only_what_a_scoring_writes",
     "test_a_git_that_refuses_is_an_error_of_the_input",
     "test_rescore_keeps_the_new_runs_below_out_and_never_overwrites",
     "test_rescore_refuses_a_directory_without_a_run",

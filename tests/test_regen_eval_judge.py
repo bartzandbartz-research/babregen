@@ -1567,6 +1567,24 @@ def test_rescore_names_what_differs_and_exits_1(repo, tmp_path, capsys):
     assert out[2] == "rescore: 2 runs, 1 reproduced, 1 differ, 0 skipped"
 
 
+def test_rescore_compares_only_what_a_scoring_writes(repo, tmp_path, capsys):
+    """The final attempt of a regeneration has keys that no scoring writes."""
+    runs = archived(repo, tmp_path)
+    record = runs / "good" / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    assert "[[attempt]]\nn = 1\n" in text
+    record.write_text(
+        text.replace(
+            "[[attempt]]\nn = 1\n",
+            "[[attempt]]\nn = 1\nsession = 2\nfence_lengths = [4, 3]\n",
+        ),
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+    assert rescore(load_spec(repo), runs / "good", python=PY) == 0
+    assert capsys.readouterr().out.splitlines()[0] == "reproduced good"
+
+
 @pytest.mark.parametrize(
     "old, new, message",
     [
