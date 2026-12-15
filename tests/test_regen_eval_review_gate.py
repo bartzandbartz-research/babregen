@@ -314,6 +314,32 @@ def test_seal_is_not_repeated(flow):
         gate.seal(flow.spec, flow.dir)
 
 
+def test_an_interrupted_seal_is_run_again(flow, monkeypatch):
+    """A seal that ended between the key and seal.toml leaves a session that can be sealed."""
+    real = gate._dump
+
+    def interrupted(path, kind, data):
+        if path.name == "seal.toml":
+            raise KeyboardInterrupt
+        real(path, kind, data)
+
+    flow.sealed_session()  # the whole preparation, to have every file of sealed/
+    (flow.dir / "seal.toml").unlink()
+    monkeypatch.setattr(gate, "_dump", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        gate.seal(flow.spec, flow.dir)
+    assert (flow.dir / "sealed" / "key.toml").is_file()
+    assert not (flow.dir / "seal.toml").exists()
+    monkeypatch.setattr(gate, "_dump", real)
+    survivors, drawn = gate.seal(flow.spec, flow.dir)
+    assert survivors >= drawn >= 1
+    seal = tomllib.loads((flow.dir / "seal.toml").read_text(encoding="utf-8"))
+    for name in ("key", "shown", "first", "second", "assignment"):
+        assert seal[f"{name}_sha256"] == sha(flow.sealed(name))
+    with pytest.raises(ConfigurationError, match="sealed already"):
+        gate.seal(flow.spec, flow.dir)
+
+
 # --- the stage machine and the pages ---------------------------------------------------
 
 
@@ -499,6 +525,32 @@ def test_intake_copies_the_bytes_and_summarises(flow):
     assert (flow.dir / "rating-blind.toml").read_bytes() == download.read_bytes()
     with pytest.raises(ConfigurationError, match="a stage is taken in once"):
         gate.intake(flow.spec, flow.dir, download)
+
+
+def test_intake_archives_what_it_validated_or_nothing(flow, monkeypatch):
+    """A download that changes while it is taken in is not archived."""
+    flow.sealed_session()
+    flow.page("blind")
+    download = flow.export(
+        "blind", {"M002": "gap", "M003": "gap", "M004": "equivalent"}
+    )
+    validated = download.read_bytes()
+    real = gate._rating_problems
+
+    def validate_and_replace(path, data, want):
+        problems = real(path, data, want)
+        download.write_bytes(validated + b"# a second download\n")
+        return problems
+
+    monkeypatch.setattr(gate, "_rating_problems", validate_and_replace)
+    with pytest.raises(ConfigurationError, match="changed while it was taken in"):
+        gate.intake(flow.spec, flow.dir, download)
+    assert not (flow.dir / "rating-blind.toml").exists()
+    assert not [p for p in flow.dir.iterdir() if p.name.startswith(".rating")]
+    monkeypatch.setattr(gate, "_rating_problems", real)
+    download.write_bytes(validated)
+    gate.intake(flow.spec, flow.dir, download)
+    assert (flow.dir / "rating-blind.toml").read_bytes() == validated
 
 
 def test_intake_refuses_a_file_for_another_page(flow):

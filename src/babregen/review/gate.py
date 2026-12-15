@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import ast
 import secrets
-import shutil
 import subprocess
 import time
 import tomllib
@@ -45,7 +44,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen._tools import ConfigurationError, read_toml
+from babregen._tools import ConfigurationError, read_toml, write_atomic
 from babregen.judge import sha256, utc_now
 from babregen.review import _engine, formats, vocab
 from babregen.review._briefs_gate import BRIEF_FIRST, BRIEF_SECOND
@@ -312,7 +311,8 @@ def _load(path: Path, kind: str) -> dict[str, object]:
 
 
 def _dump(path: Path, kind: str, data: dict[str, object]) -> None:
-    path.write_text(formats.dump(kind, data), encoding="utf-8")
+    """Write a file of the session in one step: an interrupt leaves no half of it."""
+    write_atomic(path, formats.dump(kind, data).encode("utf-8"))
 
 
 @dataclass
@@ -604,7 +604,8 @@ def seal(spec: RegenSpec, directory: Path | str) -> tuple[int, int]:
     `vocab.drawn_count` survivors with the random source of the operating system, and
     writes ``sealed/key.toml``, ``sealed/shown.toml`` (for a drawn survivor the second
     agent's text, else the first agent's) and ``seal.toml``. The two proposal files are
-    written again with a salt each, so every sealed file has its own.
+    written again with a salt each, so every sealed file has its own. ``seal.toml`` is
+    written last; a seal that was interrupted before it left no seal, and is run again.
 
     Returns:
         tuple[int, int]: The number of survivors and of drawn ones. No more is printed.
@@ -623,7 +624,10 @@ def seal(spec: RegenSpec, directory: Path | str) -> tuple[int, int]:
     """
     s = _session(spec, directory)
     seal_path, key_path = s.path("seal.toml"), s.path(_SEALED, "key.toml")
-    if seal_path.exists() or key_path.exists():
+    # seal.toml is written last and in one step, and it alone says that the session is
+    # sealed. A key without a seal is what an interrupted seal left: nothing was committed
+    # to and no page can exist, so the draw is made again and the key written anew.
+    if seal_path.exists():
         raise ConfigurationError(f"{s.dir}: sealed already; the key is not drawn twice")
     first_data, first = _proposals(s.path(_SEALED, "first.toml"), s.names)
     second_data, second = _proposals(s.path(_SEALED, "second.toml"), s.names)
@@ -1559,6 +1563,9 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
         raise ConfigurationError(f"{s.dir}: not sealed (run assign and seal first)")
     seal_data = _load(seal_path, "gate-seal")
     source = Path(file)
+    if not source.is_file():
+        raise ConfigurationError(f"{source}: the file is missing")
+    raw = _engine.read_download(source, str(file))  # what is validated is archived
     data = _load(source, "gate-rating")
     stage = str(data["stage"])
     if stage not in _stages(seal_data):
@@ -1585,7 +1592,7 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
     problems += _rating_problems(source, data, want)
     if problems:
         raise Failed(problems)
-    shutil.copyfile(source, target)
+    _engine.archive(source, raw, target, str(file))
     rows = data["rating"]
     counts: dict[str, int] = {}
     for row in rows:  # type: ignore[attr-defined]

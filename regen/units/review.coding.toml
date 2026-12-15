@@ -176,13 +176,17 @@ exported and committed, and are taken in only while the own answers are committe
 some run has a proposal and every proposal passes the check. A stage is taken in once, and out of
 order is refused. The derived values (revised, followed, matched, seconds per step) are computed
 in the summary of the last intake and stored nowhere. A file that is not an answers file is a
-failure and a missing file is a usage error."""
+failure and a missing file is a usage error. The bytes that are archived are those that were
+read before the validation; if the file is no longer these bytes when the validation is done,
+intake raises ConfigurationError ("changed while it was taken in") and archives nothing. The
+archive is written in one step."""
 reason = """
 What the rater typed must reach the archive unchanged, and nothing that can be computed from it
 may be stored, or the file could contradict itself. The chain and the order are what the archive
 has to show: the own answers existed, committed, before the second page was built."""
 evaluations = [
     "test_the_own_answers_are_copied_byte_for_byte_and_nothing_else_is_printed",
+    "test_intake_archives_what_it_validated_or_nothing",
     "test_intake_of_the_final_answers_copies_the_bytes_and_prints_the_derived_values",
     "test_the_derived_values_are_computed_and_never_stored",
     "test_a_changed_final_answer_is_revised_and_a_kept_one_follows_the_proposal",

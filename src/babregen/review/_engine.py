@@ -18,7 +18,7 @@ import html
 from pathlib import Path, PurePosixPath
 
 from babregen import __version__, _git
-from babregen._tools import ConfigurationError
+from babregen._tools import ConfigurationError, write_atomic
 from babregen.review import formats
 
 __all__ = [
@@ -176,6 +176,38 @@ def load(path: Path, kind: str) -> dict[str, object]:
         return formats.load(path, kind)
     except ConfigurationError as exc:
         raise Invalid(str(exc)) from None
+
+
+def read_download(path: Path, shown: str) -> bytes:
+    """The bytes of a file that is about to be taken in, read before it is validated."""
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise ConfigurationError(f"{shown}: cannot read the file ({exc})") from exc
+
+
+def archive(source: Path, raw: bytes, target: Path, shown: str) -> None:
+    """Archive `raw`, the bytes of `source` as `read_download` gave them, as `target`.
+
+    An intake validates the file between the two calls, and it reads the file again
+    for that. The archive must hold what was validated: if the file is no longer the
+    bytes that were read first (a second download under the same name, a tool that
+    synchronises the folder), nothing is archived. A stage is taken in once, so a wrong
+    archive could not be replaced. The file is written in one step.
+
+    Raises:
+        ConfigurationError: If `source` changed or disappeared since it was read.
+    """
+    try:
+        unchanged = source.read_bytes() == raw
+    except OSError:
+        unchanged = False
+    if not unchanged:
+        raise ConfigurationError(
+            f"{shown}: the file changed while it was taken in; nothing is archived, "
+            "take it in again"
+        )
+    write_atomic(target, raw)
 
 
 def inside_project(name: str) -> bool:

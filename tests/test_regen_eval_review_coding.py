@@ -1431,3 +1431,27 @@ def test_answers_that_a_second_commit_changed_are_named_whatever_they_hold_now(
             "never written again"
         )
     ]
+
+
+def test_intake_archives_what_it_validated_or_nothing(started, tmp_path, monkeypatch):
+    """A download that changes while it is taken in is not archived."""
+    own_page(started)
+    file = download(tmp_path, own_answers(started, page_hash(started, "own")))
+    validated = file.read_bytes()
+    real = coding._answer_problems
+
+    def validate_and_replace(ctx, path, rel, want):
+        problems = real(ctx, path, rel, want)
+        file.write_bytes(validated + b"# a second download\n")
+        return problems
+
+    monkeypatch.setattr(coding, "_answer_problems", validate_and_replace)
+    with pytest.raises(ConfigurationError, match="changed while it was taken in"):
+        coding.intake(started.root, started.coding, file)
+    assert not (started.coding / "answers-own.toml").exists()
+    assert not [p for p in started.coding.iterdir() if p.name.startswith(".answers")]
+    monkeypatch.setattr(coding, "_answer_problems", real)
+    file.write_bytes(validated)
+    problems, taken = coding.intake(started.root, started.coding, file)
+    assert problems == [] and taken is not None
+    assert (started.coding / "answers-own.toml").read_bytes() == validated

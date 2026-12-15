@@ -163,7 +163,8 @@ assign draws, for every survivor, a verdict that differs from the verdict of the
 seal draws max(1, (n + 5) // 10) of the n survivors and none for one survivor, then commits to
 the first, second and assigned proposals and to the key by salted hashes, so that equal content
 gives different hashes. The second proposal has to argue for the assigned verdict, a file that
-does not fit the survivors is refused, and a seal is not repeated. With one survivor there is no
+does not fit the survivors is refused, and a seal is not repeated. seal.toml is written last and alone says that the
+session is sealed: a seal that was interrupted after the key was written is run again and draws anew. With one survivor there is no
 third stage and the second rating is the verdict."""
 reason = """
 The plant is the control that shows whether a proposal sways the rater. An unsalted hash of a
@@ -176,6 +177,7 @@ evaluations = [
     "test_seal_draws_the_count_of_the_rule_and_shows_second_only_for_the_drawn",
     "test_seal_commits_by_salted_hashes_that_differ_for_equal_content",
     "test_seal_is_not_repeated",
+    "test_an_interrupted_seal_is_run_again",
     "test_a_seal_that_changed_after_its_commit_is_refused",
     "test_intake_refuses_a_chain_a_seal_or_times_that_do_not_fit",
     "test_with_one_survivor_nothing_is_drawn_there_is_no_third_stage_and_the_second_rating_is_the_verdict",
@@ -226,13 +228,17 @@ page: the page hash, the seal, the chain to the previous rating, the times, the 
 one rater for all stages, and a shown proposal only after the step that it needed. A file that
 is not a rating is a failure and a missing file a usage error. The verdicts are the third rating
 for the drawn survivors and the second for the others. The last intake removes .gitignore so
-that sealed/ can be committed. The export of the page script is taken in. Under another babregen
+that sealed/ can be committed. The export of the page script is taken in. The bytes that are
+archived are those that were read before the check; if the file is no longer these bytes when
+the check is done, intake refuses (ConfigurationError, "changed while it was taken in") and
+archives nothing. The archive is written in one step, so an interrupt leaves no half of it. Under another babregen
 than the one that started the session, page and intake refuse and name that version."""
 reason = """
 The ratings are the data of the study. The chain of hashes lets a reader see that no rating
 changed after the next stage began."""
 evaluations = [
     "test_intake_copies_the_bytes_and_summarises",
+    "test_intake_archives_what_it_validated_or_nothing",
     "test_intake_refuses_a_file_for_another_page",
     "test_intake_refuses_another_rater_in_a_later_stage",
     "test_intake_refuses_a_shown_before_the_step_that_the_page_needed",

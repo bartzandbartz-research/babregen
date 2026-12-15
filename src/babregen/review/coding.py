@@ -1936,6 +1936,7 @@ def intake(
     source = Path(file)
     if not source.is_file():
         raise ConfigurationError(f"{file}: cannot read the file")
+    raw = _engine.read_download(source, str(file))  # what is validated is archived
     problems: list[Problem] = []
     data = _load(source, str(file), "coding-answers", problems)
     if data is None:
@@ -1971,8 +1972,7 @@ def intake(
     problems = _answer_problems(ctx, source, str(file), want)
     if problems:
         return problems, None
-    raw = source.read_bytes()
-    target.write_bytes(raw)
+    _engine.archive(source, raw, target, str(file))
     summary = ""
     if final is not None:
         own = tomllib.loads((ctx.path / _answers_file(OWN)).read_text(encoding="utf-8"))

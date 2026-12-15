@@ -10,7 +10,8 @@ Checks that the second agent argues for the assigned verdict everywhere, draws
 `vocab.drawn_count` survivors with the random source of the operating system, and
 writes ``sealed/key.toml``, ``sealed/shown.toml`` (for a drawn survivor the second
 agent's text, else the first agent's) and ``seal.toml``. The two proposal files are
-written again with a salt each, so every sealed file has its own.
+written again with a salt each, so every sealed file has its own. ``seal.toml`` is
+written last; a seal that was interrupted before it left no seal, and is run again.
 
 ## Returns {.doc-section .doc-section-returns}
 
