@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from conftest import edit, git, write
 
-from babregen import load_spec
+from babregen import load_spec, studyfacts, studyplan
 from babregen._tools import ConfigurationError
 from babregen.study import (
     model_summary,
@@ -793,3 +793,57 @@ def test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviation
     # without a rescored copy at all the reproduction is a step that is left, no deviation
     shutil.rmtree(repo / STUDY / "rescore")
     assert "not scored again" not in "\n".join(read(repo).deviations)
+
+
+def test_the_report_counts_with_the_rules_of_the_pages(repo):
+    make_study(repo)
+    study = read(repo)
+    other = next(c for c in study.controls if c["name"] == "calc_other")
+    assert other["expected"] is None and other["accepted"] is False
+    found = studyfacts.find_results(repo, STUDY)
+    facts = studyfacts.study_facts(found, STUDY, repo)
+    # one rule for the reproduction and for the survivors, in the report and in the facts
+    with_verdict = [r["name"] for r in study.runs if r["reproduction"] != "-"]
+    assert sorted(with_verdict) == sorted(facts.verdicts)
+    assert facts.mutated == {UNIT: len(study.mutation[0]["survivors"])} == {UNIT: 2}
+
+    # the plan of regen/ui.toml states the expectation of a control before its name does
+    plan = studyplan.StudyPlan(
+        controls=(
+            studyplan.Control("calc_other", UNIT, "accepted"),
+            studyplan.Control("calc-negative", UNIT, "accepted"),
+        )
+    )
+    studyplan.write_ui(repo, studyplan.UiConfig(study="study", plan=plan))
+    study = read(repo)
+    expected = {c["name"]: c["expected"] for c in study.controls}
+    assert expected == {
+        "calc-negative": True,
+        "calc-positive": True,
+        "calc_other": True,
+    }
+    planned = studyfacts.study_facts(found, STUDY, repo, plan)
+    assert planned.wrong == (
+        "calc-negative is rejected, expected was accepted",
+        "calc_other is rejected, expected was accepted",
+    )
+    assert study.deviations[:2] == tuple(f"the control {w}" for w in planned.wrong)
+
+    # the plan of another study says nothing about this one
+    studyplan.write_ui(repo, studyplan.UiConfig(study="another", plan=plan))
+    assert not [d for d in read(repo).deviations if d.startswith("the control")]
+    write(repo, "regen/ui.toml", "format = 1\nstudy = [\n")
+    with pytest.raises(ConfigurationError, match="ui.toml"):
+        read(repo)
+
+
+def test_a_mutation_file_that_counts_other_survivors_than_it_lists_is_a_deviation(repo):
+    make_study(repo)
+    assert not [d for d in read(repo).deviations if "counts" in d]
+    edit(repo, f"{STUDY}/mutation/calc.toml", "killed = 1", "killed = 2")
+    study = read(repo)
+    assert study.mutation[0]["survivors"] == ("M002", "M003")
+    assert (
+        "the mutation file calc.toml counts 1 survivors (planted minus killed) and "
+        "lists 2; the gate and this report read the list"
+    ) in study.deviations

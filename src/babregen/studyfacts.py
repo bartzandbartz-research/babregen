@@ -5,7 +5,9 @@
 
 `find_results` finds the results by name, and `study_facts` counts them against the plan of
 ``regen/ui.toml``: the controls, the mutation analyses, the canary, the runs and their
-reproduction. `reviews_wait` is the rule that ``babregen gate start`` and ``babregen coding
+reproduction. `expected_verdict`, `reproduction`, `survivors` and `survivor_count` are the
+rules of one record, which ``babregen report`` (`babregen.study`) applies as well, so that
+the report and the pages cannot count differently. `reviews_wait` is the rule that ``babregen gate start`` and ``babregen coding
 start`` ask before they open a directory of the study, and `study_changes` lists the files of
 the machine part that are not committed. Nothing below ``sealed/`` or ``proposals/`` is
 opened. The graphical interface of the package babregen-slm builds its pages on the same
@@ -17,6 +19,7 @@ from __future__ import annotations
 import os
 import re
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,9 +35,12 @@ __all__ = [
     "find_results",
     "in_order",
     "read_found",
+    "reproduction",
     "reviews_wait",
     "study_changes",
     "study_facts",
+    "survivor_count",
+    "survivors",
     "verdict_of",
 ]
 
@@ -216,12 +222,53 @@ def _completed(
     }
 
 
-def _has_verdict(run: dict) -> bool:
+def _has_verdict(run: Mapping[str, object]) -> bool:
     return (
         run.get("status") == "completed"
         and "accepted" in run
-        and isinstance(run.get("final"), dict)
+        and isinstance(run.get("final"), Mapping)
     )
+
+
+def reproduction(run: Mapping[str, object], again: Mapping[str, object] | None) -> str:
+    """What the rescored copy `again` says about the run record `run`.
+
+    ``"-"`` if the run has no verdict to reproduce (it is not completed, or has no key
+    ``accepted`` or no table ``final``), ``"not done"`` without a copy, ``"reproduced"``
+    if the copy has the same verdict and the same ``sha256`` of the final module, else
+    ``"differs"``."""
+    if not _has_verdict(run):
+        return "-"
+    if again is None:
+        return "not done"
+    final, mine = again.get("final"), run["final"]
+    same = (
+        again.get("accepted") == run["accepted"]
+        and isinstance(final, Mapping)
+        and final.get("sha256") == mine.get("sha256")  # type: ignore[attr-defined]
+    )
+    return "reproduced" if same else "differs"
+
+
+def survivors(report: Mapping[str, object]) -> tuple[str, ...]:
+    """The ids of the mutants that the mutation report `report` lists as not killed, in
+    the order of the report. These are the mutants that the gate asks a verdict for."""
+    listed = report.get("mutant")
+    return tuple(
+        str(m.get("id", ""))
+        for m in (listed if isinstance(listed, list) else ())
+        if isinstance(m, Mapping) and not m.get("killed")
+    )
+
+
+def survivor_count(report: Mapping[str, object]) -> int | None:
+    """The number of survivors that the mutation report `report` counts: ``planted``
+    minus ``killed``, or ``None`` if one of the two is no integer. A report that
+    ``babregen mutate`` wrote lists as many (`survivors`)."""
+    planted, killed = report.get("planted"), report.get("killed")
+    if type(planted) is int and type(killed) is int:
+        return planted - killed
+    return None
 
 
 def study_facts(
@@ -251,9 +298,9 @@ def study_facts(
     for rel, data in found.mutations:
         if not rel.startswith(f"{study}/mutation/"):
             continue
-        planted, killed = data.get("planted"), data.get("killed")
-        if type(planted) is int and type(killed) is int:
-            mutated[str(data.get("unit", ""))] = planted - killed
+        count = survivor_count(data)
+        if count is not None:
+            mutated[str(data.get("unit", ""))] = count
             reports[str(data.get("unit", ""))] = rel
         bases.append(str(data.get("base", "")))
     tries: dict[tuple[str, str], list[tuple[str, dict]]] = {}
@@ -273,15 +320,6 @@ def study_facts(
         bases.append(str(base.get("commit", "")) if isinstance(base, dict) else "")
     verdicts = tuple(name for name, data in runs.items() if _has_verdict(data))
     kept = tuple(name for name in verdicts if name in here["rescore"])
-
-    def same(name: str) -> bool:
-        one, two = runs[name], here["rescore"][name]
-        final = two.get("final")
-        return one.get("accepted") == two.get("accepted") and (
-            isinstance(final, dict)
-            and final.get("sha256") == one["final"].get("sha256")
-        )
-
     empty: list[str] = []
     if root is not None and (root / study).is_dir():
         for path in sorted((root / study).iterdir()):
@@ -311,7 +349,11 @@ def study_facts(
         repeated=_completed(tries, True),
         verdicts=verdicts,
         kept=kept,
-        differ=tuple(name for name in kept if not same(name)),
+        differ=tuple(
+            name
+            for name in kept
+            if reproduction(runs[name], here["rescore"][name]) == "differs"
+        ),
         begun=bool(here["rescore"]),
         closed=bool(verdicts) and len(kept) == len(verdicts),
         rejected=tuple(

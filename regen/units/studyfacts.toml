@@ -17,9 +17,12 @@ public = [
     "find_results",
     "in_order",
     "read_found",
+    "reproduction",
     "reviews_wait",
     "study_changes",
     "study_facts",
+    "survivor_count",
+    "survivors",
     "verdict_of",
 ]
 depends_on = [
@@ -67,3 +70,30 @@ kind = "doc"
 ref = "CHANGELOG.md"
 kind = "doc"
 note = "names the module in the entry of 0.12.0"
+
+[[intent]]
+id = "FACTS-2"
+scope = "expected_verdict, reproduction, survivors, survivor_count"
+invariant = """
+The rules of one record are functions without a file: expected_verdict gives the verdict that a
+control must give, from the plan first and then from the end of its name, and a repeated control
+has the expectation of the first. reproduction says of a run and its rescored copy one of -, not
+done, reproduced and differs: - for a run that is not completed or has no key accepted or no
+table final, reproduced only for the same verdict and the same sha256 of the final module.
+survivors gives the ids of the mutants a mutation report lists as not killed, survivor_count the
+difference of planted and killed, or nothing if one of the two is no integer. study_facts counts
+with these functions."""
+reason = """
+babregen report applies the same rules. Until 0.17.0 it held copies, and the copy of the
+expectation did not read the plan, so the report and the pages could disagree about a control."""
+evaluations = ["test_the_rules_of_one_record_are_functions_that_the_report_shares"]
+decisions = ["report-shares-the-study-rules"]
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_study.py"
+kind = "test"
+note = "compares the report with the facts of the same study"

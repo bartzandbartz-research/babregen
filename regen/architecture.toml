@@ -10,7 +10,7 @@ package = "babregen"
 source_dir = "src"
 
 # Provenance of this file.
-decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "study-report"]
+decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "study-report", "report-shares-the-study-rules"]
 
 # Where consumers are searched (Deletion). docs/reference/ (generated quartodoc stubs),
 # _site/ and _freeze/ are skipped automatically.
@@ -58,7 +58,10 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # because the option --summary-model alone imports a driver.
 # studyplan reads and writes regen/ui.toml, the tracked file of a study with its plan; studyfacts
 # counts what a study directory holds against that plan and holds the rule that gate start and
-# coding start ask. Both are imported by the modules of `commands` and by the graphical
+# coding start ask. study takes from studyfacts the rules of one record (the expectation of a
+# control, the reproduction of a run, the survivors of a mutation report) and from studyplan
+# the plan of regen/ui.toml (decision report-shares-the-study-rules), so that the report and the
+# pages count alike. Both are imported by the modules of `commands` and by the graphical
 # interface, which is the package babregen-slm since 0.12.0 (decision
 # interface-moves-to-babregen-slm); neither imports a driver, a judge or a mutation module.
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
@@ -83,7 +86,7 @@ write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
 cli = ["_tools", "commands", "drivers", "figures", "jsonout", "mutation", "spec", "study"]
 figures = []
-study = ["_git", "_tools", "figures", "review", "spec"]
+study = ["_git", "_tools", "figures", "review", "spec", "studyfacts", "studyplan"]
 commands = ["_tools", "checks", "compact", "context", "explain", "jsonout", "judge", "measures", "reports", "review", "schema", "spec", "studyfacts", "studyplan", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]

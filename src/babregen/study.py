@@ -12,7 +12,8 @@ files. `read_study` reads them by their place:
   replies of the generator, and ``report.md`` is its gap report;
 - ``DIR/controls/<name>/run.toml``: a control scored with ``babregen score``. A name that
   ends in ``-positive`` is expected to be accepted, one that ends in ``-negative`` to be
-  rejected; another name carries no expectation;
+  rejected; another name carries no expectation. The plan of ``regen/ui.toml`` states the
+  expectation before the name does, if ``DIR`` is the study of that file;
 - ``DIR/mutation/<file>.toml``: a result of ``babregen mutate --out``;
 - ``DIR/rescore/<run>/run.toml``: a run scored again with ``babregen rescore --out``;
 - ``DIR/gate/`` and ``DIR/coding/``: the review directories of the two human steps.
@@ -53,6 +54,14 @@ from babregen.review import vocab
 from babregen.review.results import CATEGORY_ACTIONS, VERDICT_ACTIONS
 from babregen.review.runs import failing_evaluations
 from babregen.spec import RegenSpec
+from babregen.studyfacts import (
+    expected_verdict,
+    in_order,
+    reproduction,
+    survivor_count,
+    survivors,
+)
+from babregen.studyplan import load_ui
 
 __all__ = [
     "ModelSummary",
@@ -299,30 +308,6 @@ def _cited_at(root: Path, commit: str, record: str) -> bool | None:
     return {0: True, 1: False}.get(done.returncode)
 
 
-_AGAIN = re.compile(r"-r[0-9]+$")
-"""The end of the name of a result that repeats another one of the same name."""
-
-
-def _expected(name: str) -> bool | None:
-    name = _AGAIN.sub("", name)  # a repeated control has the expectation of the first
-    if name.endswith("-positive"):
-        return True
-    if name.endswith("-negative"):
-        return False
-    return None
-
-
-def _reproduction(run: Row, again: Row | None) -> str:
-    if run.get("status") != "completed" or "accepted" not in run or "final" not in run:
-        return "-"
-    if again is None:
-        return "not done"
-    same = again.get("accepted") == run["accepted"] and _table(again, "final").get(
-        "sha256"
-    ) == _table(run, "final").get("sha256")
-    return "reproduced" if same else "differs"
-
-
 _NODE = re.compile(r"\[.*\]$")
 _CRASH = re.compile(r"^\S+:\d+: ")
 _FENCE = re.compile(r"^[ \t]*(`{3,})", re.MULTILINE)
@@ -481,6 +466,11 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     outside a repository, the tags and the citation are left out, and the intent items
     are those of the working tree. Nothing is written and no command is run.
 
+    The verdict that a control must give, the reproduction of a run and the survivors of
+    a mutation report are the rules of `babregen.studyfacts`, which the commands and the
+    pages of babregen-slm count with. If `directory` is the study of ``regen/ui.toml``,
+    the plan of that file states the expectation of a control before its name does.
+
     Args:
         spec: The loaded spec; its root is the project.
         directory: The study directory.
@@ -489,8 +479,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         Study: The numbers, the deviations and the recommendations.
 
     Raises:
-        ConfigurationError: If `directory` is no directory, or a file in one of the
-            places is not a TOML file.
+        ConfigurationError: If `directory` is no directory, a file in one of the
+            places is not a TOML file, or ``regen/ui.toml`` cannot be loaded.
 
     Examples:
         ```{python}
@@ -524,6 +514,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     except ValueError:
         rel = path.as_posix()
 
+    ui = load_ui(root)
+    plan = ui.plan if ui.study_dir == rel else None
     again = dict(_records(path / "rescore"))
     runs: list[dict[str, object]] = []
     canaries: list[dict[str, object]] = []
@@ -556,7 +548,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "status": record.get("status", ""),
                 "accepted": record.get("accepted"),
                 "attempts": len(_tables(record, "attempt")),
-                "reproduction": _reproduction(record, again.get(name)),
+                "reproduction": reproduction(record, again.get(name)),
             }
         )
 
@@ -568,12 +560,13 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "name": name,
                 "unit": _full_unit(spec, str(record.get("unit", ""))),
                 "accepted": record.get("accepted"),
-                "expected": _expected(name),
+                "expected": _VERDICTS.get(expected_verdict(name, plan)),
             }
         )
 
     mutation = []
     dirty = []
+    miscounted = []
     timeouts: set[str] = set()
     bases = Counter(str(_table(r, "base").get("commit", "")) for r in raw)
     files = sorted((path / "mutation").glob("*.toml")) if path.is_dir() else []
@@ -586,16 +579,15 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             timeouts.add(f"{float(record['timeout_s']):g} s")  # type: ignore[arg-type]
         if record.get("dirty"):
             dirty.append(file.name)
+        count, listed = survivor_count(record), survivors(record)
+        if count is not None and count != len(listed):
+            miscounted.append((file.name, count, len(listed)))
         mutation.append(
             {
                 "unit": str(record["unit"]),
                 "planted": record.get("planted", 0),
                 "killed": record.get("killed", 0),
-                "survivors": tuple(
-                    str(m.get("id", ""))
-                    for m in _tables(record, "mutant")
-                    if not m.get("killed")
-                ),
+                "survivors": listed,
                 "evaluations": tuple(record.get("evaluations", ())),  # type: ignore[arg-type]
                 "file": f"{rel}/mutation/{file.name}",
                 "module": str(record.get("module", "")),
@@ -746,6 +738,11 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         "(dirty = true)"
         for name in dirty
     ]
+    deviations += [
+        f"the mutation file {name} counts {count} survivors (planted minus killed) "
+        f"and lists {listed}; the gate and this report read the list"
+        for name, count, listed in miscounted
+    ]
     study = _with(study, deviations=tuple(deviations))
     return _with(
         study,
@@ -855,10 +852,11 @@ def _deviations(
                 f"the control {control['name']} is "
                 f"{_verdict(control['accepted'])}, expected was {_verdict(expected)}"
             )
-        if _AGAIN.search(str(control["name"])):
+        first = in_order(str(control["name"]))[0]
+        if first != control["name"]:
             found.append(
                 f"the control {control['name']} repeats the control "
-                f"{_AGAIN.sub('', str(control['name']))}; both are counted"
+                f"{first}; both are counted"
             )
     reports: dict[str, list[str]] = {}
     for entry in study.mutation:
@@ -930,6 +928,10 @@ _PROV08 = (
     "`babregen check` reports PROV08 after a change of the intent or the contract, "
     "until the unit is run again"
 )
+
+
+_VERDICTS = {"accepted": True, "rejected": False}
+"""The verdict of `babregen.studyfacts.expected_verdict` as the value of ``accepted``."""
 
 
 def _verdict(accepted: object) -> str:

@@ -12,6 +12,11 @@ of the runs. It asks git for the tags of the base commit and for
 outside a repository, the tags and the citation are left out, and the intent items
 are those of the working tree. Nothing is written and no command is run.
 
+The verdict that a control must give, the reproduction of a run and the survivors of
+a mutation report are the rules of `babregen.studyfacts`, which the commands and the
+pages of babregen-slm count with. If `directory` is the study of ``regen/ui.toml``,
+the plan of that file states the expectation of a control before its name does.
+
 ## Parameters {.doc-section .doc-section-parameters}
 
 | Name      | Type                                   | Description                               | Default    |
@@ -27,9 +32,9 @@ are those of the working tree. Nothing is written and no command is run.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                        |
-|--------|------------------------------------------------------------|------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `directory` is no directory, or a file in one of the places is not a TOML file. |
+| Name   | Type                                                       | Description                                                                                                            |
+|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `directory` is no directory, a file in one of the places is not a TOML file, or ``regen/ui.toml`` cannot be loaded. |
 
 ## Examples {.doc-section .doc-section-examples}
 

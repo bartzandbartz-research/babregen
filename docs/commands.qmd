@@ -218,7 +218,7 @@ The command finds the files by their place:
 | `<run>/<module>-<n>.py` | the candidate of attempt n | `babregen local` |
 | `<run>/sessions.jsonl` | the replies of the generator | `babregen local` |
 | `<run>/report.md` | the gap report of the generator | `babregen local` |
-| `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected | `babregen score --out` |
+| `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected, and the plan of `regen/ui.toml` says so before the name does | `babregen score --out` |
 | `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |
 | `rescore/<run>/run.toml` | a run scored again | `babregen rescore --out` |
 | `gate/verdicts.toml` | the verdicts on the surviving mutants | `babregen gate intake` |

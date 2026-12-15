@@ -99,3 +99,40 @@ def test_nothing_below_sealed_or_proposals_is_opened_and_a_corrupt_file_is_named
         f"{STUDY}/core.calc-seed9-try1/run.toml"
     ]
     assert not any("sealed" in rel or "proposals" in rel for rel, _ in found.runs)
+
+
+def test_the_rules_of_one_record_are_functions_that_the_report_shares():
+    run = {"status": "completed", "accepted": True, "final": {"sha256": "a1"}}
+    copy = {"accepted": True, "final": {"sha256": "a1"}}
+    assert studyfacts.reproduction(run, None) == "not done"
+    assert studyfacts.reproduction(run, copy) == "reproduced"
+    assert studyfacts.reproduction(run, copy | {"accepted": False}) == "differs"
+    assert studyfacts.reproduction(run, copy | {"final": {"sha256": "zz"}}) == "differs"
+    assert studyfacts.reproduction(run, {"accepted": True}) == "differs"
+    for no_verdict in (
+        run | {"status": "aborted"},
+        {"status": "completed", "final": {"sha256": "a1"}},
+        {"status": "completed", "accepted": True},
+        {"status": "completed", "accepted": True, "final": "a1"},
+    ):
+        assert studyfacts.reproduction(no_verdict, copy) == "-"
+
+    report = {
+        "planted": 3,
+        "killed": 1,
+        "mutant": [
+            {"id": "M001", "killed": True},
+            {"id": "M002", "killed": False},
+            {"id": "M003"},
+        ],
+    }
+    assert studyfacts.survivors(report) == ("M002", "M003")
+    assert studyfacts.survivor_count(report) == 2
+    assert studyfacts.survivors({"planted": 2, "killed": 1}) == ()
+    assert studyfacts.survivors({"mutant": "M001"}) == ()
+    for counts in ({"planted": "many", "killed": 1}, {"planted": 2}, {"killed": True}):
+        assert studyfacts.survivor_count(counts) is None
+
+    assert studyfacts.expected_verdict("calc-positive") == "accepted"
+    assert studyfacts.expected_verdict("calc-negative-r2") == "rejected"
+    assert studyfacts.expected_verdict("calc_other") == ""

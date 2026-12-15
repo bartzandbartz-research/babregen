@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The report of a study counts with the rules of studyfacts; study may import studyfacts and
+studyplan"""
+date = 2026-12-16
+status = "active"
+driver = """
+The report of babregen report (study) and the facts of a study (studyfacts), which the commands
+gate start and coding start and the pages of babregen-slm read, each derived the verdict that a
+control must give, the reproduction of a run and the survivors of a mutation report. The two
+copies had drifted: the report took the expectation of a control from its name alone and did not
+read the plan of regen/ui.toml, so a control that the plan expects to be accepted and that was
+rejected stopped the pages and was no deviation in the report. The report counted the survivors
+a mutation file lists, the facts the difference of its two counts."""
+decision = """
+studyfacts holds the rules of one record as functions: expected_verdict, reproduction, survivors
+and survivor_count. study imports them and holds no copy, and it loads the plan with
+studyplan.load_ui: if the directory it reads is the study of regen/ui.toml, the plan states the
+expectation of a control before its name does. The allowed imports of study gain studyfacts and
+studyplan. study still imports no driver, no judge and no mutation module, and still reads only.
+A mutation file whose two counts differ from the survivors it lists is a deviation of the
+report. The decision protects this: a number of the report and the same number on a page of the
+interface come from one function."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
+evidence = ["file:tests/test_regen_eval_study.py", "file:tests/test_regen_eval_studyfacts.py"]
+assumes = [
+    """
+    a study has at most one plan, that of regen/ui.toml, and an archived study of another name
+    is read without a plan""",
+]
+review_after = 2027-12-16
+
+[[alternatives]]
+option = "leave the two copies and test that they agree"
+rejected_because = """
+the test would hold the rule a third time, and the report would still not read the plan"""
+
+[[alternatives]]
+option = "pass the plan to read_study from the command"
+rejected_because = """
+cli would import studyplan for one call, and every other caller of read_study would have to load
+the plan in the same way or count without it"""
+
+[[alternatives]]
+option = "move the rules into study and let studyfacts import study"
+rejected_because = """
+studyfacts is the small module that the interface imports; study draws charts and writes HTML"""

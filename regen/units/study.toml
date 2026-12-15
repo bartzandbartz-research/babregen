@@ -28,6 +28,8 @@ depends_on = [
     "babregen.review.results",
     "babregen.review.runs",
     "babregen.spec",
+    "babregen.studyfacts",
+    "babregen.studyplan",
 ]
 evaluations = ["tests/test_regen_eval_study.py"]
 unit_tests = []
@@ -232,3 +234,23 @@ evaluations = [
     "test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviations",
 ]
 decisions = ["study-report"]
+
+[[intent]]
+id = "STU-10"
+scope = "read_study"
+invariant = """
+The report counts with the rules of studyfacts and holds no copy of them: the verdict that a
+control must give, the reproduction of a run and the survivors of a mutation report. If the
+directory is the study of regen/ui.toml, the plan of that file states the expectation of a
+control before its name does, and the plan of another study says nothing. A regen/ui.toml that
+cannot be loaded is a configuration error. A mutation file whose counts planted and killed
+differ from the survivors it lists is a deviation that names both numbers."""
+reason = """
+A control that the plan expects to be accepted and that is rejected stops the pages of the
+interface. A report that calls the same control as expected contradicts them, and a reader
+cannot tell which is right."""
+evaluations = [
+    "test_the_report_counts_with_the_rules_of_the_pages",
+    "test_a_mutation_file_that_counts_other_survivors_than_it_lists_is_a_deviation",
+]
+decisions = ["report-shares-the-study-rules"]
