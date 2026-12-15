@@ -1368,7 +1368,8 @@ def _commit_problems(ctx: _Coding, notes: list[str] | None) -> list[Problem]:
         rel = ctx.rel_of(name)
         try:
             where = _git.state(ctx.root, rel)
-            commits[name] = _git.added_in(ctx.root, rel) if where == "clean" else ""
+            # also for a file that changed since: its place in the order is checked
+            commits[name] = "" if where == "untracked" else _git.added_in(ctx.root, rel)
         except ConfigurationError as exc:
             out.append(Problem(rel, 1, str(exc)))
             continue
@@ -1384,36 +1385,16 @@ def _commit_problems(ctx: _Coding, notes: list[str] | None) -> list[Problem]:
         elif where == "untracked":
             out.append(Problem(rel, 1, f"not committed, but {names[index + 1]} exists"))
         elif not commits[name]:
-            out.append(
-                Problem(
-                    rel,
-                    1,
-                    "no commit that added it was found, so its place in the order of "
-                    "the commits cannot be checked",
-                )
-            )
+            out.append(Problem(rel, 1, _engine.NO_ADDING_COMMIT))
     if len(names) == 2 and commits.get(names[0]) and commits.get(names[1]):
         first, second = commits[names[0]], commits[names[1]]
         rel = ctx.rel_of(names[1])
         try:
-            if first == second:
-                out.append(
-                    Problem(
-                        rel,
-                        1,
-                        f"committed together with {names[0]}; it must come in a later commit",
-                    )
-                )
-            elif not _git.is_ancestor(ctx.root, first, second):
-                out.append(
-                    Problem(
-                        rel,
-                        1,
-                        f"its commit does not descend from the commit of {names[0]}",
-                    )
-                )
+            wrong = _engine.order_problem(ctx.root, names[0], first, names[1], second)
         except ConfigurationError as exc:
-            out.append(Problem(rel, 1, str(exc)))
+            wrong = str(exc)
+        if wrong:
+            out.append(Problem(rel, 1, wrong))
     return out
 
 

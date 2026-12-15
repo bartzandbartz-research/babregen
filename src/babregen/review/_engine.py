@@ -117,6 +117,35 @@ def rewritten(root: Path, rel: str) -> str | None:
     )
 
 
+NO_ADDING_COMMIT = (
+    "no commit that added it was found, so its place in the order of the commits "
+    "cannot be checked"
+)
+"""The problem of an evidence file that is in ``HEAD`` while no commit is found to have
+added it: one text for both steps."""
+
+
+def order_problem(
+    root: Path, before: str, added_before: str, after: str, added_after: str
+) -> str | None:
+    """Why the evidence file `after` is not committed after the file `before`, or ``None``.
+
+    The rule of both steps, in one place: a file of the evidence is added by a commit of
+    its own that descends from the commit that added the file before it. `added_before`
+    and `added_after` are those two commits; `before` is named in the answer, and the
+    caller puts the name of `after` in front. `after` is only part of the signature so
+    that a call reads in the order of the files.
+
+    Raises:
+        ConfigurationError: If git cannot compare the two commits.
+    """
+    if added_before == added_after:
+        return f"committed together with {before}; it must come in a later commit"
+    if not _git.is_ancestor(root, added_before, added_after):
+        return f"its commit does not descend from the commit of {before}"
+    return None
+
+
 def require_committed(root: Path, rel: str) -> str:
     """The commit that added a project file, which must be committed and unchanged.
 

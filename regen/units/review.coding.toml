@@ -275,7 +275,9 @@ invariant = """
 check verifies what exists against a rebuild: both pages and both answers files, the chain
 (previous_sha256 is the hash of answers-own.toml), that the own answers were committed before and
 not together with the final answers, that a committed answers file is unchanged, the order of
-the times across the stages and the proposal checks. An answers file that waits for its commit is
+the times across the stages and the proposal checks. The order of the commits is checked for
+every answers file that HEAD holds, also for one that changed since its commit, by the rule
+that the gate uses (one function and one text for both steps). An answers file that waits for its commit is
 a note, never a problem. Before the own answers are in it needs no proposal and reads none. A
 page is verifiable with the babregen that built it: under another version than the recorded
 babregen_version, check compares no page hash and no page file, prints one note that names the
@@ -289,6 +291,7 @@ evaluations = [
     "test_a_complete_session_passes_and_check_notices_a_changed_page_or_answers",
     "test_check_compares_the_final_page_and_answers_with_the_proposal_of_today",
     "test_the_own_answers_must_be_committed_before_and_not_together_with_the_final_ones",
+    "test_the_order_of_two_commits_is_one_rule_for_both_steps",
     "test_final_answers_while_the_own_answers_are_not_committed_are_a_problem",
     "test_final_files_without_the_own_answers_are_a_problem",
     "test_check_follows_the_time_order_across_the_stages",

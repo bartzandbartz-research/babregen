@@ -1768,20 +1768,16 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
         if c_after and not c_before:
             if before != "seal.toml":
                 problems.append(f"{before}: not committed, but {after} is")
-        elif c_after and c_before == c_after:
-            problems.append(
-                f"{after}: committed together with {before}; it must come in a later commit"
-            )
         elif c_after:
-            ok = _git_try(
+            wrong = _git_try(
                 problems,
                 after,
-                lambda a=c_before, b=c_after: _git.is_ancestor(s.root, a, b),
+                lambda b=before, cb=c_before, a=after, ca=c_after: (
+                    _engine.order_problem(s.root, b, cb, a, ca)
+                ),
             )
-            if ok is False:
-                problems.append(
-                    f"{after}: its commit does not descend from the commit of {before}"
-                )
+            if wrong:
+                problems.append(f"{after}: {wrong}")
     for name, commit in chain:
         again = commit and _git_try(
             problems, name, lambda n=name: _engine.rewritten(s.root, s.rel(n))
@@ -1884,10 +1880,7 @@ def _committed_problems(
         elif where == "untracked":
             out.append(f"{name}: not committed, but {named[index + 1]} exists")
         elif where == "clean" and name in committed and not committed[name]:
-            out.append(
-                f"{name}: no commit that added it was found, so its place in the order "
-                "of the commits cannot be checked"
-            )
+            out.append(f"{name}: {_engine.NO_ADDING_COMMIT}")
     return out
 
 

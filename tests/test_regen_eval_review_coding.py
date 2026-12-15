@@ -1328,6 +1328,35 @@ def test_the_own_answers_must_be_committed_before_and_not_together_with_the_fina
         "answers-own.toml; it must come in a later commit"
     )
     assert found == [expected]
+    # a file that was changed after its commit is still put in the order of the commits
+    final = proposed.coding / "answers-final.toml"
+    final.write_text(final.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    found = problems_of(proposed, None)
+    assert expected in found
+    assert (
+        "regen/runs/study/coding/answers-final.toml:1: changed since its commit"
+        in found
+    )
+
+
+def test_the_order_of_two_commits_is_one_rule_for_both_steps(proposed):
+    root = proposed.root
+    first = git(root, "rev-parse", "HEAD~1")
+    second = git(root, "rev-parse", "HEAD")
+    assert _engine.order_problem(root, "a.toml", first, "b.toml", second) is None
+    assert _engine.order_problem(root, "a.toml", first, "b.toml", first) == (
+        "committed together with a.toml; it must come in a later commit"
+    )
+    assert _engine.order_problem(root, "a.toml", second, "b.toml", first) == (
+        "its commit does not descend from the commit of a.toml"
+    )
+    # both steps call the rule and hold no copy of its words (the files are read, not
+    # imported: this file tests the coding)
+    for step in ("gate.py", "coding.py"):
+        source = Path(coding.__file__).with_name(step).read_text(encoding="utf-8")
+        assert "_engine.order_problem(" in source, step
+        assert "_engine.NO_ADDING_COMMIT" in source, step
+        assert "must come in a later commit" not in source, step
 
 
 def test_final_answers_while_the_own_answers_are_not_committed_are_a_problem(
