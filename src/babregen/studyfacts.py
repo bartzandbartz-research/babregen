@@ -21,7 +21,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen._tools import ConfigurationError
 from babregen.studyplan import StudyPlan
 
 __all__ = [
@@ -348,19 +347,11 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
         ConfigurationError: If git fails.
     """
     where = _git.prefix(root) if inside is None else inside
-    done = _git.run(
-        root, "--literal-pathspecs", "status", "--porcelain=v1", "-z",
-        "--untracked-files=all", "--no-renames", "--", study,
-    )  # fmt: skip
-    if done.returncode != 0:
-        raise ConfigurationError(
-            f"{root}: {done.stderr.strip() or 'git status failed'}"
-        )
     names = []
-    for entry in done.stdout.split("\0"):
-        if len(entry) <= 3 or entry[2] != " " or not entry[3:].startswith(where):
+    for state, listed in _git.status_entries(root, [study]):
+        if not listed.startswith(where):
             continue
-        rel = entry[3:][len(where) :]
+        rel = listed[len(where) :]
         parts = Path(rel).relative_to(study).parts
         if {"sealed", "proposals"} & set(parts) or parts[0] in NOT_MACHINE:
             continue
@@ -373,7 +364,7 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
             continue  # a stopped command left it without a record: no result
         if (root / rel).is_file() and not (root / rel).is_symlink():
             names.append(rel)
-        elif "D" in entry[:2] and not (root / rel).exists():
+        elif "D" in state and not (root / rel).exists():
             names.append(
                 rel
             )  # a committed file that was removed: the commit removes it

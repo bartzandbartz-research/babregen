@@ -24,7 +24,6 @@ public = [
 ]
 depends_on = [
     "babregen._git",
-    "babregen._tools.ConfigurationError",
     "babregen.studyplan.StudyPlan",
 ]
 evaluations = ["tests/test_regen_eval_studyfacts.py"]

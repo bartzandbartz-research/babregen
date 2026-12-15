@@ -27,6 +27,7 @@ __all__ = [
     "run",
     "state",
     "states",
+    "status_entries",
     "upstream_contains",
     "upstream_named",
 ]
@@ -211,6 +212,49 @@ def commit_time(root: Path, commit: str) -> int:
 _CHUNK = 500
 
 
+def status_entries(
+    root: Path, pathspecs: Sequence[str], ignored: bool = False
+) -> list[tuple[str, str]]:
+    """The entries of ``git status`` for literal `pathspecs`: the one reader of its format.
+
+    Every untracked file is listed by itself, a rename is listed as a deletion and an
+    addition, and with `ignored` the ignored files are listed too (code ``!!``).
+
+    Args:
+        root: The project root, in which git runs.
+        pathspecs: Paths relative to `root`, taken as literal paths.
+        ignored: Whether ignored files are listed.
+
+    Returns:
+        list[tuple[str, str]]: For each entry the two letters of its state and its path
+            relative to the top of the repository, in the order of git.
+
+    Raises:
+        ConfigurationError: If git fails.
+    """
+    done = run(
+        root,
+        "--literal-pathspecs",
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+        *(["--ignored"] if ignored else []),
+        "--no-renames",
+        "--",
+        *pathspecs,
+    )
+    if done.returncode != 0:
+        raise ConfigurationError(
+            f"{root}: {done.stderr.strip() or 'git status failed'}"
+        )
+    return [
+        (entry[:2], entry[3:])
+        for entry in done.stdout.split("\0")
+        if len(entry) > 3 and entry[2] == " "
+    ]
+
+
 def states(
     root: Path, paths: Sequence[str], inside: str | None = None
 ) -> dict[str, str]:
@@ -237,25 +281,8 @@ def states(
     where = prefix(root) if inside is None else inside
     code: dict[str, str] = {}
     for start in range(0, len(names), _CHUNK):
-        done = run(
-            root,
-            "--literal-pathspecs",
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignored",
-            "--no-renames",
-            "--",
-            *names[start : start + _CHUNK],
-        )
-        if done.returncode != 0:
-            raise ConfigurationError(
-                f"{root}: {done.stderr.strip() or 'git status failed'}"
-            )
-        for entry in done.stdout.split("\0"):
-            if len(entry) > 3 and entry[2] == " ":
-                code[entry[3:]] = entry[:2]
+        chunk = names[start : start + _CHUNK]
+        code.update((path, state) for state, path in status_entries(root, chunk, True))
     result = {}
     for path in names:
         found = code.get(where + path)

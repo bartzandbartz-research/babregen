@@ -292,10 +292,6 @@ note = """
 gate start and coding start ask whether the machine part of the study is closed and committed"""
 
 [[consumers]]
-ref = "src/babregen/studyfacts.py"
-kind = "code"
-
-[[consumers]]
 ref = "src/babregen/studyplan.py"
 kind = "code"
 
