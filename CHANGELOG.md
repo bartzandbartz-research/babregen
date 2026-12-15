@@ -1,4 +1,36 @@
 
+## [0.17.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.16.0...v0.17.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* **BREAKING:** **cli:** a crash exits 70 from the installed command too - the installed command exits with 70, not 1, after a crash. ([020e2fa](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/020e2fa5846f85c08b92b15b660e044770ad8fe5))
+* **rescore:** the compared keys come from the run keys ([7b58c1b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7b58c1b0971c5eca7bb2a4d65aafa9e5abeee38d))
+* **judge:** a flat source directory keeps its dependents ([d340df7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d340df7886487b6480d1d269765e5d320641a17c))
+* **review:** an intake archives the bytes it validated ([0039980](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0039980a155d66fb42856dc555854a9cbd7e03e2))
+* **review:** the gate tolerates the clock skew the coding tolerates ([d683784](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d683784bc5c876234688c8aefee487d7cba02fdd))
+
+
+### Code Refactoring
+
+* **judge:** score and local build the run-record tables with one builder ([03da74f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/03da74f37b466a0ce44e957dce38e8c6d5696af5))
+* **tools:** one TOML reader and one atomic writer ([e0dc08d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e0dc08d3d972b96f19387eaff1a41b3f0ab78c26))
+* **review:** the order of two evidence commits is checked by one function ([86f8f26](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/86f8f26fe442fcdb10d4c4a3f1cbd88bd89e3570))
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at babregen-v0.16.0 ([4fd5c02](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4fd5c020bce461095c22d49d7efb0e71164fac39))
+* refresh freeze cache after the render of the 0.17.0 changes ([5c899b9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5c899b9aecb5da81cd718c2eb34693886576e651))
+
+
+### Features
+
+* **BREAKING:** **judge:** a skipped evaluation is counted and accept/2 does not accept it - the acceptance rule is accept/2. A candidate whose evaluations were partly skipped was accepted by accept/1 and is rejected now. run.toml has three new keys. ([457c23f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/457c23f4c7517d93bb25af2a0863249986b7c081))
+* **BREAKING:** **spec:** a unit declares the tools its evaluations require - the unit schema has the key requires, and the table tool of run.toml the keys requires and requires_sha256. A release before 0.17.0 refuses a unit record with the new key. ([482fd03](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/482fd03ef1a7863fe6e6e3da7524ec063bcd1e0b))
+* **BREAKING:** **judge:** the judge forms the counts from the record of the runner - the text of evaluations-N.txt lists the failing evaluations after the error output of pytest, not before it, and an incomplete run reads "the record of the runner is not sound" instead of "pytest produced no test counts". ([e8eb197](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e8eb197ff3a2c276aee6753872793fcbaaae9866))
+
+
 ## [0.16.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.15.0...v0.16.0) (2026-12-14)
 
 

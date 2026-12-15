@@ -7,7 +7,7 @@ its evaluations require"""
 date = 2026-12-15
 status = "active"
 driver = """
-A reader of 0.16.0 found that accept/1 looked at three counts only: passed, failed and errors.
+In 0.16.0 accept/1 looked at three counts only: passed, failed and errors.
 An evaluation that was skipped, expected to fail or deselected had no count, so a candidate
 whose evaluations partly did not run was accepted. The scoring PATH is /usr/bin:/bin, so the
 seven evaluations of review.page that run the export script with node were skipped in every
