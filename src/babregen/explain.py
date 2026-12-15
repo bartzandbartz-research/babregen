@@ -568,6 +568,7 @@ public = ["add"]              # the contract: names the module must define
 depends_on = []               # modules of the package the unit may import
 evaluations = ["tests/test_regen_eval_calc.py"]  # the durable evaluation files
 unit_tests = []               # tests that are coupled to the implementation
+requires = []                 # executables the evaluations start, for example "node"
 
 # Intent: what must stay true for any implementation, and why.
 [[intent]]

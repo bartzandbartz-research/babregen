@@ -137,6 +137,20 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     ),
     ("tool", "scoring_timeout_s", _ALL, "always", "seconds each scoring call may take"),
     (
+        "tool",
+        "requires",
+        _ALL,
+        "always",
+        "the executables the unit names in `requires`, which scoring put on its `PATH`",
+    ),
+    (
+        "tool",
+        "requires_sha256",
+        _ALL,
+        "always",
+        "SHA-256 of each of these executables, in the order of `requires`",
+    ),
+    (
         "control",
         "evaluations_passed",
         ("regeneration",),
@@ -524,7 +538,41 @@ def resolve_python(root: Path, python: Path | None) -> Path:
     return found
 
 
-def _scoring_env(source_dir: str) -> dict[str, str]:
+def _resolve_tools(requires: Sequence[str]) -> list[tuple[str, str]]:
+    """Each executable of `requires` with its path on the caller's ``PATH``.
+
+    Raises `ExternalToolError` for the first one that is not installed: a scoring
+    without the tool would skip the evaluations that need it.
+    """
+    return [
+        (
+            name,
+            require_executable(
+                name,
+                "the unit names it in `requires`: its evaluations cannot run without it",
+            ),
+        )
+        for name in requires
+    ]
+
+
+@contextlib.contextmanager
+def _tool_directory(requires: Sequence[str]) -> Iterator[str | None]:
+    """A directory that holds a link to each executable of `requires` and nothing else.
+
+    It goes first on the scoring ``PATH``: an evaluation finds the tools its unit
+    declares, and no other program of the caller's ``PATH``. None without `requires`.
+    """
+    if not requires:
+        yield None
+        return
+    with tempfile.TemporaryDirectory(prefix="babregen-tools-") as directory:
+        for name, found in _resolve_tools(requires):
+            os.symlink(found, Path(directory) / name)
+        yield directory
+
+
+def _scoring_env(source_dir: str, tools: str | None = None) -> dict[str, str]:
     # No bytecode: two candidates of equal size written within one second would
     # otherwise share a stale .pyc (the copy keeps the candidate's mtime). A fixed hash
     # seed makes set and dict-of-set order, and so the verdict, repeatable. Plugins of
@@ -533,7 +581,7 @@ def _scoring_env(source_dir: str) -> dict[str, str]:
     # autoloading.
     return {
         "PYTHONPATH": source_dir,
-        "PATH": "/usr/bin:/bin",
+        "PATH": f"{tools}:/usr/bin:/bin" if tools else "/usr/bin:/bin",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONHASHSEED": "0",
         "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
@@ -556,7 +604,7 @@ _DURATION = re.compile(
     r" in \d+(?:\.\d+)?s(?: \(\d+:\d{2}:\d{2}\))?(?= *=*$)", re.MULTILINE
 )
 _PYTEST_TMP = re.compile(r"""pytest-of-[^/\s'"]+/pytest-\d+""")
-_SCRATCH = re.compile(r"babregen-(worktree|pytest|control)-[A-Za-z0-9_-]+")
+_SCRATCH = re.compile(r"babregen-(worktree|pytest|control|tools)-[A-Za-z0-9_-]+")
 _MKDTEMP = re.compile(r"(?<=<tmp>/)tmp[a-z0-9_]{8}")
 _ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
 
@@ -621,11 +669,26 @@ _POLL = 0.05
 
 
 def _run(
-    command: Sequence[str], cwd: Path, source_dir: str, timeout: float
+    command: Sequence[str],
+    cwd: Path,
+    source_dir: str,
+    timeout: float,
+    requires: Sequence[str] = (),
 ) -> subprocess.CompletedProcess[str]:
-    """Run `command` in the scoring environment, in a session of its own.
+    """Run `command` in the scoring environment, with the tools of `requires` on ``PATH``.
 
-    The one place where scoring starts a process. The whole process group is killed,
+    The one place where scoring starts a process; see `_communicate` for how it ends.
+    """
+    with _tool_directory(requires) as tools:
+        return _communicate(command, cwd, _scoring_env(source_dir, tools), timeout)
+
+
+def _communicate(
+    command: Sequence[str], cwd: Path, env: dict[str, str], timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """Run `command` with `env`, in a session of its own.
+
+    The whole process group is killed,
     not only the first process, in three cases: on a timeout, so that a test that
     starts a process and then loops leaves nothing running; on any exception of the
     parent, Ctrl-C included, because the session of its own keeps the terminal's
@@ -641,7 +704,7 @@ def _run(
         stderr=subprocess.PIPE,
         text=True,
         errors="replace",
-        env=_scoring_env(source_dir),
+        env=env,
         start_new_session=True,
     )
     deadline = time.monotonic() + timeout
@@ -679,12 +742,16 @@ def run_pytest(
     python: Path,
     source_dir: str,
     timeout: float,
+    *,
+    requires: Sequence[str] = (),
 ) -> tuple[Tally, str]:
     """Run `tests` in `worktree` against its source directory.
 
     The environment is fixed: ``PYTHONPATH`` (the architecture's ``source_dir``), a
     fixed ``PATH``, ``PYTHONDONTWRITEBYTECODE``, ``PYTHONHASHSEED`` and
-    ``PYTEST_DISABLE_PLUGIN_AUTOLOAD`` (no plugin of the environment is loaded).
+    ``PYTEST_DISABLE_PLUGIN_AUTOLOAD`` (no plugin of the environment is loaded). The
+    ``PATH`` is ``/usr/bin:/bin``, after a directory that holds exactly the executables
+    of `requires` if there are any.
 
     Args:
         worktree: Directory to run in.
@@ -692,6 +759,7 @@ def run_pytest(
         python: Interpreter to run pytest with.
         source_dir: Directory (relative to `worktree`) that holds the package.
         timeout: Seconds the run may take. There is no default.
+        requires: Names of the executables the tests start (``requires`` of the unit).
 
     Returns:
         tuple[Tally, str]: The counts and the combined output, which depends only on the
@@ -701,6 +769,8 @@ def run_pytest(
 
     Raises:
         subprocess.TimeoutExpired: If the run takes longer than `timeout`.
+        ExternalToolError: If an executable of `requires` is not on the caller's
+            ``PATH``.
 
     Examples:
         ```{python}
@@ -738,6 +808,7 @@ def run_pytest(
             worktree,
             source_dir,
             timeout,
+            requires,
         )
         out = proc.stdout + proc.stderr
         try:
@@ -771,6 +842,8 @@ def evaluate(
     python: Path,
     source_dir: str,
     timeout: float,
+    *,
+    requires: Sequence[str] = (),
 ) -> tuple[Tally, str]:
     """Run `tests` like `run_pytest`, counting a timeout as one error.
 
@@ -780,6 +853,7 @@ def evaluate(
         python: Interpreter to run pytest with.
         source_dir: Directory (relative to `worktree`) that holds the package.
         timeout: Seconds the run may take. There is no default.
+        requires: Names of the executables the tests start (``requires`` of the unit).
 
     Returns:
         tuple[Tally, str]: As `run_pytest`. A run that exceeds `timeout` is killed and
@@ -800,7 +874,9 @@ def evaluate(
         ```
     """
     try:
-        return run_pytest(worktree, tests, python, source_dir, timeout)
+        return run_pytest(
+            worktree, tests, python, source_dir, timeout, requires=requires
+        )
     except subprocess.TimeoutExpired as exc:
         return Tally(0, 0, 1), _timeout_message(timeout, exc)
 
@@ -868,7 +944,7 @@ def run_dependents(
     """Run the unit's dependents against the module in `worktree`.
 
     Two kinds of dependents run, each in a fresh interpreter with the environment of
-    `run_pytest`: every declared consumer of kind ``code`` below `source_dir` is
+    `run_pytest` (the executables of the unit's ``requires`` included): every declared consumer of kind ``code`` below `source_dir` is
     imported, and every live docstring example of the unit's public names in the
     *original* module is executed, so the documentation is checked against the
     replacement.
@@ -915,7 +991,9 @@ def run_dependents(
     log = []
     for label, code in checks:
         try:
-            proc = _run([str(python), "-c", code], worktree, source_dir, timeout)
+            proc = _run(
+                [str(python), "-c", code], worktree, source_dir, timeout, unit.requires
+            )
         except subprocess.TimeoutExpired as exc:
             failed += 1
             log.append(
@@ -1053,7 +1131,11 @@ def control_table(evaluations: Tally, dependents: Tally) -> dict[str, object]:
 
 
 def tool_table(
-    python: str, pytest: str, packages_sha256: str, timeout: float
+    python: str,
+    pytest: str,
+    packages_sha256: str,
+    timeout: float,
+    requires: Sequence[str] = (),
 ) -> dict[str, object]:
     """The ``[tool]`` table of a ``run.toml``.
 
@@ -1062,9 +1144,15 @@ def tool_table(
         pytest: Version of pytest in it.
         packages_sha256: The hash of its installed distributions, from `tool_versions`.
         timeout: Seconds each scoring call may take.
+        requires: Names of the executables the unit requires. Each is looked up on the
+            caller's ``PATH`` and hashed, so a caller that builds the table before it
+            scores learns of a missing tool before anything runs.
 
     Returns:
         dict[str, object]: Exactly the keys of ``run_keys(...)["tool"]``.
+
+    Raises:
+        ExternalToolError: If an executable of `requires` is not on ``PATH``.
 
     Examples:
         ```{python}
@@ -1078,6 +1166,11 @@ def tool_table(
         "pytest": pytest,
         "packages_sha256": packages_sha256,
         "scoring_timeout_s": timeout,
+        "requires": list(requires),
+        "requires_sha256": [
+            sha256(Path(os.path.realpath(found)))
+            for _, found in _resolve_tools(requires)
+        ],
     }
 
 
@@ -1649,7 +1742,8 @@ def score(
     Raises:
         ConfigurationError: If `timeout` is not positive and finite, `candidate` is
             not a file or `base` is not a commit.
-        ExternalToolError: If ``git`` is not installed.
+        ExternalToolError: If ``git`` is not installed, or an executable that the unit
+            names in ``requires`` is not on ``PATH``; nothing is written then.
         SpecError: If `unit` does not exist at `base`.
 
     Examples:
@@ -1699,6 +1793,9 @@ def score(
     py_version, pytest_version, packages = tool_versions(
         interpreter, source_dir, timeout
     )
+    requires = base_unit.requires
+    # A tool the unit requires and the machine lacks ends the call here, with no verdict.
+    tool = tool_table(py_version, pytest_version, packages, timeout, requires)
 
     out = (out or Path(tempfile.mkdtemp(prefix=f"score-{label}-"))).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -1709,11 +1806,21 @@ def score(
     shutil.copy2(candidate, kept)
     with scratch_worktree(root, commit, module, kept) as worktree:
         e_tally, e_out = evaluate(
-            worktree, base_unit.evaluations, interpreter, source_dir, timeout
+            worktree,
+            base_unit.evaluations,
+            interpreter,
+            source_dir,
+            timeout,
+            requires=requires,
         )
     with scratch_worktree(root, commit, module, kept) as worktree:
         u_tally, u_out = evaluate(
-            worktree, base_unit.unit_tests, interpreter, source_dir, timeout
+            worktree,
+            base_unit.unit_tests,
+            interpreter,
+            source_dir,
+            timeout,
+            requires=requires,
         )
     with scratch_worktree(root, commit, module, kept) as worktree:
         d_tally, d_out = run_dependents(
@@ -1735,7 +1842,7 @@ def score(
         "accepted": accepted,
         "rule": RULE,
         "base": {"commit": commit},
-        "tool": tool_table(py_version, pytest_version, packages, timeout),
+        "tool": tool,
         "inputs": {
             "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
             "module_sha256": at_base.module_sha256,

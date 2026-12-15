@@ -629,7 +629,8 @@ CHANGELOG entry and a new minor version:
 * the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`.
   Release 0.7.0 added the key `fence_lengths` of an attempt, release 0.9.0 the key
   `attempts` of the table `generator`, release 0.17.0 the keys `evaluations_skipped` of an
-  attempt and of the table `control` and `unit_tests_skipped` of the table `final`;
+  attempt and of the table `control`, `unit_tests_skipped` of the table `final`, and
+  `requires` and `requires_sha256` of the table `tool`;
 * the file of `babregen mutate --out` as `format = 1` ([score.toml](#sec-score-toml)): the keys
   and their order, and the form of `diff`;
 * the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the

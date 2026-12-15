@@ -1007,7 +1007,12 @@ def _control(
         original.write_bytes(at_base.original.encode("utf-8"))
         with scratch_worktree(root, base, module, original) as worktree:
             e_tally, e_out = evaluate(
-                worktree, unit.evaluations, python, source_dir, args.score_timeout
+                worktree,
+                unit.evaluations,
+                python,
+                source_dir,
+                args.score_timeout,
+                requires=unit.requires,
             )
         with scratch_worktree(root, base, module, original) as worktree:
             d_tally, d_out = run_dependents(
@@ -1291,7 +1296,12 @@ def _regenerate(
             final, final_n = candidate, n
             with scratch_worktree(root, base, module, candidate) as worktree:
                 final_tally, e_out = evaluate(
-                    worktree, unit.evaluations, python, source_dir, args.score_timeout
+                    worktree,
+                    unit.evaluations,
+                    python,
+                    source_dir,
+                    args.score_timeout,
+                    requires=unit.requires,
                 )
             attempt |= {"sha256": sha256(candidate), **attempt_counts(final_tally)}
             (out / f"evaluations-{n}.txt").write_text(e_out, encoding="utf-8")
@@ -1313,7 +1323,12 @@ def _regenerate(
     if final is not None:
         with scratch_worktree(root, base, module, final) as worktree:
             u_tally, u_out = evaluate(
-                worktree, unit.unit_tests, python, source_dir, args.score_timeout
+                worktree,
+                unit.unit_tests,
+                python,
+                source_dir,
+                args.score_timeout,
+                requires=unit.requires,
             )
         (out / "unit_tests.txt").write_text(u_out, encoding="utf-8")
         with scratch_worktree(root, base, module, final) as worktree:
@@ -1453,6 +1468,14 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
         python_version, pytest_version, packages = tool_versions(
             python, at_base.source_dir, args.score_timeout
         )
+        # A tool the unit requires and the machine lacks is a refusal, not a run.
+        tool = tool_table(
+            python_version,
+            pytest_version,
+            packages,
+            args.score_timeout,
+            at_base.unit.requires,
+        )
         control = None if args.canary else _control(root, base, at_base, python, args)
     except BaseException:
         # A refusal leaves nothing behind; nothing is written there yet.
@@ -1474,9 +1497,7 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
         "started": started,
         "status": "completed",
         "base": {"commit": base},
-        "tool": tool_table(
-            python_version, pytest_version, packages, args.score_timeout
-        ),
+        "tool": tool,
         "generator": {
             "model": args.model,
             "model_sha256": args.model_sha256.lower(),

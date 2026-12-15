@@ -346,6 +346,7 @@ LIST_KEYS = [  # (file, section, key): every key that holds an array of strings
     (UNIT_FILE, None, "depends_on"),
     (UNIT_FILE, None, "evaluations"),
     (UNIT_FILE, None, "unit_tests"),
+    (UNIT_FILE, None, "requires"),
     (UNIT_FILE, "[[intent]]", "evaluations"),
     (UNIT_FILE, "[[intent]]", "decisions"),
     (DECISION_FILE, None, "evidence"),

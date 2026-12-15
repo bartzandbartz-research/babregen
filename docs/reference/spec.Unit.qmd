@@ -13,6 +13,7 @@ spec.Unit(
     intent,
     consumers,
     source,
+    requires=(),
 )
 ```
 
@@ -33,6 +34,7 @@ A regenerable unit: one module plus the knowledge needed to rebuild it.
 | intent      | [tuple](`tuple`)\[[IntentItem](`babregen.spec.IntentItem`), ...\] | The intent items.                                                                                                                                                                                                                                                   |
 | consumers   | [tuple](`tuple`)\[[Consumer](`babregen.spec.Consumer`), ...\]     | Known dependents.                                                                                                                                                                                                                                                   |
 | source      | [Path](`pathlib.Path`)                                            | Path of the TOML file the unit was read from.                                                                                                                                                                                                                       |
+| requires    | [tuple](`tuple`)\[[str](`str`), ...\]                             | Names of the executables that the evaluations and unit tests start, for example ``("node",)``. Scoring puts exactly these on its ``PATH``.                                                                                                                          |
 
 ## Examples {.doc-section .doc-section-examples}
 

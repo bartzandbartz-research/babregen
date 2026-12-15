@@ -1,25 +1,32 @@
 # judge.tool_table { #babregen.judge.tool_table }
 
 ```python
-judge.tool_table(python, pytest, packages_sha256, timeout)
+judge.tool_table(python, pytest, packages_sha256, timeout, requires=())
 ```
 
 The ``[tool]`` table of a ``run.toml``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name            | Type             | Description                                                    | Default    |
-|-----------------|------------------|----------------------------------------------------------------|------------|
-| python          | [str](`str`)     | Version of the scoring interpreter.                            | _required_ |
-| pytest          | [str](`str`)     | Version of pytest in it.                                       | _required_ |
-| packages_sha256 | [str](`str`)     | The hash of its installed distributions, from `tool_versions`. | _required_ |
-| timeout         | [float](`float`) | Seconds each scoring call may take.                            | _required_ |
+| Name            | Type                                                   | Description                                                                                                                                                                                          | Default    |
+|-----------------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| python          | [str](`str`)                                           | Version of the scoring interpreter.                                                                                                                                                                  | _required_ |
+| pytest          | [str](`str`)                                           | Version of pytest in it.                                                                                                                                                                             | _required_ |
+| packages_sha256 | [str](`str`)                                           | The hash of its installed distributions, from `tool_versions`.                                                                                                                                       | _required_ |
+| timeout         | [float](`float`)                                       | Seconds each scoring call may take.                                                                                                                                                                  | _required_ |
+| requires        | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Names of the executables the unit requires. Each is looked up on the caller's ``PATH`` and hashed, so a caller that builds the table before it scores learns of a missing tool before anything runs. | `()`       |
 
 ## Returns {.doc-section .doc-section-returns}
 
 | Name   | Type                                               | Description                                                       |
 |--------|----------------------------------------------------|-------------------------------------------------------------------|
 |        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: Exactly the keys of ``run_keys(...)["tool"]``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                     | Description                                        |
+|--------|----------------------------------------------------------|----------------------------------------------------|
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`) | If an executable of `requires` is not on ``PATH``. |
 
 ## Examples {.doc-section .doc-section-examples}
 

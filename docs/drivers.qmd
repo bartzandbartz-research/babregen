@@ -74,6 +74,15 @@ The scoring environment holds only `PYTHONPATH=<source_dir>` from the architectu
 plugin such as pytest-randomly cannot change the counts or the order, and an evaluation
 must not need one.
 
+An evaluation that starts a program outside `/usr/bin:/bin`, `node` for example, finds it
+only if the record of its unit names it: `requires = ["node"]`. Scoring looks each name up
+on the caller's `PATH`, links exactly these executables into a directory of their own and
+puts that directory first: `PATH=<tmp>/babregen-tools-<id>:/usr/bin:/bin`. `run.toml`
+records the names as `tool.requires` and the hash of each executable as
+`tool.requires_sha256`. If one is not installed, `score`, `local` and `mutate` end with
+exit code 2 before anything runs and write no run record: without the tool its
+evaluations would be skipped, and a skipped evaluation is never accepted.
+
 ## `babregen score`
 
 ```bash

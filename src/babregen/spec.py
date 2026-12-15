@@ -251,6 +251,8 @@ class Unit:
         intent: The intent items.
         consumers: Known dependents.
         source: Path of the TOML file the unit was read from.
+        requires: Names of the executables that the evaluations and unit tests start,
+            for example ``("node",)``. Scoring puts exactly these on its ``PATH``.
 
     Examples:
         ```{python}
@@ -277,6 +279,7 @@ class Unit:
     intent: tuple[IntentItem, ...]
     consumers: tuple[Consumer, ...]
     source: Path
+    requires: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -586,6 +589,14 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             "unit_tests",
             "texts",
             doc="Repository-relative paths of the implementation-coupled tests.",
+        ),
+        Field(
+            "requires",
+            "texts",
+            doc=(
+                "Names of the executables the evaluations and unit tests start, for "
+                "example node. Scoring puts exactly these on its PATH."
+            ),
         ),
         Field(
             "intent",
@@ -1541,6 +1552,10 @@ def _unit_name(path: Path, package: str) -> str:
     return f"{package}.{stem}"
 
 
+_TOOL_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._+-]*")
+"""An entry of ``requires``: a name as it is typed, never a path or an option."""
+
+
 def load_unit(path: Path, architecture: Architecture) -> Unit:
     """Read one ``regen/units/<stem>.toml`` file.
 
@@ -1561,7 +1576,8 @@ def load_unit(path: Path, architecture: Architecture) -> Unit:
         SpecError: If a required field is missing, a value has the wrong type, a key of
             the schema is unknown, a consumer kind is unknown, an intent id repeats or
             the stem is not a dotted module name (a part that is not an identifier, or
-            ``__init__`` as a part: the record of a package is ``<package dir>.toml``).
+            ``__init__`` as a part: the record of a package is ``<package dir>.toml``),
+            or an entry of ``requires`` is not the plain name of an executable.
             A missing or unknown ``pace`` is no error here: ``check`` reports it.
 
     Examples:
@@ -1581,6 +1597,12 @@ def load_unit(path: Path, architecture: Architecture) -> Unit:
     """
     name = _unit_name(path, architecture.package)
     values = _read_record(path, "unit")
+    for tool in values["requires"]:
+        if not _TOOL_NAME.fullmatch(tool):
+            raise SpecError(
+                f"{path}: requires names '{tool}': give the name of an executable as "
+                "it is typed, without a directory (letters, digits, '.', '_', '+', '-')"
+            )
     return Unit(
         name=name,
         path=module_path(
@@ -1598,6 +1620,7 @@ def load_unit(path: Path, architecture: Architecture) -> Unit:
         intent=tuple(IntentItem(**item) for item in values["intent"]),
         consumers=tuple(Consumer(**item) for item in values["consumers"]),
         source=path,
+        requires=tuple(dict.fromkeys(values["requires"])),
     )
 
 

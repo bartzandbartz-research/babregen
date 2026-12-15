@@ -105,7 +105,8 @@ The interpreter is an absolute path (made with os.path.abspath, which keeps the 
 a virtual environment), because scoring processes run in the worktree; an interpreter that
 does not exist or is not executable is a ConfigurationError, not a traceback. Scoring
 runs in a fixed environment: PYTHONPATH is the source directory, PATH is
-/usr/bin:/bin, PYTHONDONTWRITEBYTECODE is 1, PYTHONHASHSEED is 0 and
+/usr/bin:/bin, after a directory that holds a link to each executable the unit names in
+`requires` and nothing else when it names one, PYTHONDONTWRITEBYTECODE is 1, PYTHONHASHSEED is 0 and
 PYTEST_DISABLE_PLUGIN_AUTOLOAD is 1, and nothing else of the caller's environment is
 passed on, and the versions of Python and pytest that run.toml records are probed in a
 neutral temporary directory, not in the caller's. No pytest plugin of the scoring environment is loaded, so that none (a
@@ -113,14 +114,20 @@ random-order plugin, say) can change the counts or the order; only the repositor
 conftest.py files and the runner of babregen take part. The same candidate against the same base
 commit gives the same counts, the same verdict and the same output text: the path of
 the worktree is shown as <worktree> and the duration in pytest's summary as <time>, in
-every output that is stored or fed back."""
+every output that is stored or fed back. Each executable of `requires` is looked up on the
+caller's PATH; run.toml records the names as tool.requires and the SHA-256 of each as
+tool.requires_sha256 (tool_table computes them), and when one is not installed, score
+raises ExternalToolError before it creates the run directory or a worktree."""
 reason = """
 A verdict that depends on the caller's environment or on hash randomisation cannot be
 reproduced from the archived candidate. A plugin installed in the scoring environment is
 part of the environment: pytest-randomly reshuffles with a time-based seed, and addopts=
 alone does not stop it. The price is that an evaluation may not need a plugin. The
 failure text of `local` goes into the next prompt: a random temporary directory name in
-it makes the prompt differ from run to run for the same seed."""
+it makes the prompt differ from run to run for the same seed. An evaluation that needs a
+tool outside /usr/bin:/bin was skipped in every scoring; with the whole PATH of the caller
+the verdict would depend on what else is installed, so only the declared tools are added,
+and a missing one gives no verdict instead of a skipped evaluation."""
 evaluations = [
     "test_a_relative_python_is_made_absolute_and_keeps_the_venv_symlink",
     "test_an_interpreter_that_cannot_run_is_a_configuration_error",
@@ -129,8 +136,11 @@ evaluations = [
     "test_the_same_candidate_and_base_give_identical_counts",
     "test_the_failure_text_does_not_depend_on_the_temporary_directory",
     "test_the_tool_versions_are_probed_outside_the_callers_directory",
+    "test_a_required_tool_is_on_the_scoring_path_and_recorded",
+    "test_a_scoring_path_holds_only_the_required_tools",
+    "test_scoring_refuses_when_a_required_tool_is_not_installed",
 ]
-decisions = ["one-acceptance-rule"]
+decisions = ["one-acceptance-rule", "acceptance-counts-skips"]
 
 [[intent]]
 id = "JDG-4"

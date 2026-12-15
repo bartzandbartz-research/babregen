@@ -7,7 +7,7 @@ judge.run_dependents(worktree, unit, python, original, source_dir, timeout)
 Run the unit's dependents against the module in `worktree`.
 
 Two kinds of dependents run, each in a fresh interpreter with the environment of
-`run_pytest`: every declared consumer of kind ``code`` below `source_dir` is
+`run_pytest` (the executables of the unit's ``requires`` included): every declared consumer of kind ``code`` below `source_dir` is
 imported, and every live docstring example of the unit's public names in the
 *original* module is executed, so the documentation is checked against the
 replacement.

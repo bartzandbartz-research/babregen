@@ -1,20 +1,21 @@
 # judge.evaluate { #babregen.judge.evaluate }
 
 ```python
-judge.evaluate(worktree, tests, python, source_dir, timeout)
+judge.evaluate(worktree, tests, python, source_dir, timeout, *, requires=())
 ```
 
 Run `tests` like `run_pytest`, counting a timeout as one error.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name       | Type                                                   | Description                                                | Default    |
-|------------|--------------------------------------------------------|------------------------------------------------------------|------------|
-| worktree   | [Path](`pathlib.Path`)                                 | Directory to run in.                                       | _required_ |
-| tests      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Test paths relative to `worktree`.                         | _required_ |
-| python     | [Path](`pathlib.Path`)                                 | Interpreter to run pytest with.                            | _required_ |
-| source_dir | [str](`str`)                                           | Directory (relative to `worktree`) that holds the package. | _required_ |
-| timeout    | [float](`float`)                                       | Seconds the run may take. There is no default.             | _required_ |
+| Name       | Type                                                   | Description                                                          | Default    |
+|------------|--------------------------------------------------------|----------------------------------------------------------------------|------------|
+| worktree   | [Path](`pathlib.Path`)                                 | Directory to run in.                                                 | _required_ |
+| tests      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Test paths relative to `worktree`.                                   | _required_ |
+| python     | [Path](`pathlib.Path`)                                 | Interpreter to run pytest with.                                      | _required_ |
+| source_dir | [str](`str`)                                           | Directory (relative to `worktree`) that holds the package.           | _required_ |
+| timeout    | [float](`float`)                                       | Seconds the run may take. There is no default.                       | _required_ |
+| requires   | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Names of the executables the tests start (``requires`` of the unit). | `()`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

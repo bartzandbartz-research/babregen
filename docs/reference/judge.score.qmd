@@ -32,11 +32,11 @@ the same candidate, base commit, Python and pytest.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                   |
-|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `timeout` is not positive and finite, `candidate` is not a file or `base` is not a commit. |
-|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``git`` is not installed.                                                                  |
-|        | [SpecError](`babregen.spec.SpecError`)                     | If `unit` does not exist at `base`.                                                           |
+| Name   | Type                                                       | Description                                                                                                                    |
+|--------|------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `timeout` is not positive and finite, `candidate` is not a file or `base` is not a commit.                                  |
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``git`` is not installed, or an executable that the unit names in ``requires`` is not on ``PATH``; nothing is written then. |
+|        | [SpecError](`babregen.spec.SpecError`)                     | If `unit` does not exist at `base`.                                                                                            |
 
 ## Examples {.doc-section .doc-section-examples}
 

@@ -542,6 +542,110 @@ def test_scoring_runs_in_a_fixed_environment(tmp_path, monkeypatch):
     assert tally == Tally(1, 0, 0), out
 
 
+TOOL = "babregen-test-tool"
+NEEDS_TOOL = f"""
+
+def test_the_tool_answers():
+    import os
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if shutil.which("{TOOL}") is None:
+        pytest.skip("the tool is not installed")
+    said = subprocess.run(["{TOOL}"], capture_output=True, text=True).stdout
+    assert said == "hello\\n", os.environ["PATH"]
+"""
+
+
+def _requiring(repo: Path) -> None:
+    """Commit an evaluation of core.calc that starts `TOOL`, which the unit requires."""
+    evaluation = repo / "tests" / "test_regen_eval_calc.py"
+    evaluation.write_text(
+        evaluation.read_text(encoding="utf-8") + NEEDS_TOOL, encoding="utf-8"
+    )
+    record = repo / "regen" / "units" / "core.calc.toml"
+    text = record.read_text(encoding="utf-8")
+    assert "depends_on = []\n" in text
+    record.write_text(
+        text.replace("depends_on = []\n", f'depends_on = []\nrequires = ["{TOOL}"]\n'),
+        encoding="utf-8",
+    )
+    git(repo, "commit", "-q", "-am", "an evaluation that starts a tool")
+
+
+def _install(tmp_path: Path, monkeypatch, says: str) -> Path:
+    """Put an executable `TOOL` that prints `says` on the caller's PATH."""
+    directory = tmp_path / "bin"
+    directory.mkdir(exist_ok=True)
+    (directory / "other-tool").write_text("#!/bin/sh\n", encoding="utf-8")
+    (directory / "other-tool").chmod(0o755)
+    tool = directory / TOOL
+    tool.write_text(f"#!/bin/sh\necho {says}\n", encoding="utf-8")
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{directory}{os.pathsep}{os.environ['PATH']}")
+    return tool
+
+
+def test_a_required_tool_is_on_the_scoring_path_and_recorded(
+    repo, tmp_path, monkeypatch
+):
+    _requiring(repo)
+    tool = _install(tmp_path, monkeypatch, "hello")
+    code, run = judge(repo, tmp_path, GOOD, "good")
+    (attempt,) = run["attempt"]
+    assert code == 0 and run["accepted"] is True, run
+    assert attempt["evaluations_skipped"] == 0 and attempt["evaluations_failed"] == 0
+    assert run["tool"]["requires"] == [TOOL]
+    assert run["tool"]["requires_sha256"] == [
+        hashlib.sha256(tool.read_bytes()).hexdigest()
+    ]
+    # The evaluation ran: with a tool that answers something else it fails. Its message
+    # is the PATH of the scoring: the linked tool and the fixed part, nothing of the
+    # caller's, and no random name.
+    _install(tmp_path, monkeypatch, "something else")
+    code, run = judge(repo, tmp_path, GOOD, "other")
+    assert code == 1 and run["attempt"][0]["evaluations_failed"] == 1
+    text = (tmp_path / "out-other" / "evaluations-1.txt").read_text(encoding="utf-8")
+    assert "<tmp>/babregen-tools-<id>:/usr/bin:/bin" in text
+    assert str(tmp_path) not in text and "other-tool" not in text
+
+
+def test_a_scoring_path_holds_only_the_required_tools(tmp_path, monkeypatch):
+    _install(tmp_path, monkeypatch, "hello")
+    (tmp_path / "test_path.py").write_text(
+        "import os\nimport shutil\n\n\ndef test_path():\n"
+        f"    tools, *fixed = os.environ['PATH'].split(':')\n"
+        "    assert fixed == ['/usr/bin', '/bin']\n"
+        f"    assert os.listdir(tools) == ['{TOOL}']\n"
+        f"    assert shutil.which('{TOOL}') and shutil.which('other-tool') is None\n",
+        encoding="utf-8",
+    )
+    tally, out = run_pytest(tmp_path, ["test_path.py"], PY, "src", 60, requires=[TOOL])
+    assert tally == Tally(1, 0, 0), out
+
+
+def test_scoring_refuses_when_a_required_tool_is_not_installed(repo, tmp_path):
+    _requiring(repo)
+    assert shutil.which(TOOL) is None
+    candidate = tmp_path / "c.py"
+    candidate.write_text(GOOD, encoding="utf-8")
+    spec = load_spec(repo)
+    with pytest.raises(ExternalToolError, match=f"'{TOOL}' was not found on PATH"):
+        score(
+            spec,
+            resolve_unit(spec, "core.calc"),
+            candidate,
+            base="HEAD",
+            python=PY,
+            timeout=60.0,
+            out=tmp_path / "out",
+        )
+    assert not (tmp_path / "out").exists()
+    assert worktrees(repo) == 0
+
+
 def test_an_installed_pytest_plugin_cannot_change_the_counts(tmp_path):
     """A plugin of the scoring environment (pytest-randomly, say) is not loaded."""
     dist = tmp_path / "src" / "fakeplugin-1.0.dist-info"
@@ -1206,6 +1310,8 @@ def test_the_table_builders_have_the_keys_of_their_tables():
         "pytest": "8.3.4",
         "packages_sha256": "ab" * 32,
         "scoring_timeout_s": 60.0,
+        "requires": [],
+        "requires_sha256": [],
     }
 
 

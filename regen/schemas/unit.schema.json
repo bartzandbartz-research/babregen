@@ -46,6 +46,13 @@
         "type": "string"
       }
     },
+    "requires": {
+      "description": "Names of the executables the evaluations and unit tests start, for example node. Scoring puts exactly these on its PATH.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "intent": {
       "description": "What must stay true for any implementation, and why.",
       "type": "array",

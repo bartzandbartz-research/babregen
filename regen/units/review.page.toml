@@ -29,6 +29,7 @@ depends_on = [
 ]
 evaluations = ["tests/test_regen_eval_review_page.py"]
 unit_tests = []
+requires = ["node"]
 
 [[consumers]]
 ref = "src/babregen/review/__init__.py"

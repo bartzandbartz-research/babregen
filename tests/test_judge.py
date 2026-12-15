@@ -145,6 +145,20 @@ PINNED_RUN_KEYS = [
         "seconds each scoring call may take",
     ),
     (
+        "tool",
+        "requires",
+        ("regeneration", "canary", "score"),
+        "always",
+        "the executables the unit names in `requires`, which scoring put on its `PATH`",
+    ),
+    (
+        "tool",
+        "requires_sha256",
+        ("regeneration", "canary", "score"),
+        "always",
+        "SHA-256 of each of these executables, in the order of `requires`",
+    ),
+    (
         "control",
         "evaluations_passed",
         ("regeneration",),

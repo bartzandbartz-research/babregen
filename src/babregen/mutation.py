@@ -514,7 +514,9 @@ def mutation_score(
     with tempfile.TemporaryDirectory(prefix="babregen-mutate-") as tmp:
         work = Path(tmp)
         _copy_repo(root, unit, source_dir, work)
-        baseline, _ = run_pytest(work, tests, interpreter, source_dir, timeout)
+        baseline, _ = run_pytest(
+            work, tests, interpreter, source_dir, timeout, requires=unit.requires
+        )
         if not accept(baseline, Tally(0, 0, 0)):
             raise ConfigurationError(
                 f"the evaluations of {unit.name} do not pass on the unchanged module "
@@ -526,7 +528,14 @@ def mutation_score(
         for mutant in mutants:
             target.write_text(mutant.source, encoding="utf-8")
             try:
-                tally, _ = run_pytest(work, tests, interpreter, source_dir, timeout)
+                tally, _ = run_pytest(
+                    work,
+                    tests,
+                    interpreter,
+                    source_dir,
+                    timeout,
+                    requires=unit.requires,
+                )
                 killed, detail = _verdict(tally, passed)
             except subprocess.TimeoutExpired:
                 killed, detail = True, "timeout"
