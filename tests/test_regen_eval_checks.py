@@ -17,7 +17,6 @@ import dataclasses
 import hashlib
 import re
 import shutil
-import subprocess
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -862,13 +861,7 @@ def set_evidence(root: Path, *refs: str) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def git(root: Path, *args: str) -> str:
-    done = subprocess.run(
-        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.org",
-         "-c", "commit.gpgsign=false", *args],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    return done.stdout.strip()
+from conftest import git
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")

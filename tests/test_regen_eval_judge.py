@@ -74,14 +74,7 @@ def add(a, b):
 '''
 
 
-def git(root: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
-        cwd=root,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+from conftest import git
 
 
 def _project(root: Path) -> Path:

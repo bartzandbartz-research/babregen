@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import textwrap
@@ -83,8 +84,22 @@ def git_available() -> bool:
     return shutil.which("git") is not None
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _git_reads_no_configuration_of_the_developer():
+    """Every git that a test starts ignores the user's and the system's configuration.
+
+    A developer who signs commits, has hooks or another default branch would otherwise
+    get other results than the pipeline: a commit of a test repository fails where the
+    signing program is not available. Each helper names its identity itself.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+        yield
+
+
 def git(root: Path, *args: str) -> str:
-    """Run git in `root` with a throwaway identity."""
+    """Run git in `root` with a throwaway identity: the one helper of all test files."""
     return subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
         cwd=root,
