@@ -13,9 +13,11 @@ public = [
     "DEFAULT_TIMEOUT",
     "ConfigurationError",
     "ExternalToolError",
+    "read_toml",
     "require_executable",
     "require_timeout",
     "sampling_problem",
+    "write_atomic",
 ]
 depends_on = []
 evaluations = ["tests/test_regen_eval__tools.py"]
@@ -309,3 +311,25 @@ kind = "code"
 ref = "src/babregen/commands/_output.py"
 kind = "code"
 note = "write_file raises ConfigurationError for a path that cannot be written"
+
+[[intent]]
+id = "TLS-6"
+scope = "read_toml, write_atomic"
+invariant = """
+read_toml(path, what) returns the parsed TOML file. A file that is missing or may not be read,
+bytes that are not UTF-8 and text that is not TOML each raise ConfigurationError with the
+message '<path>: cannot read <what> (<why>)'; what defaults to 'the file'. write_atomic(path,
+data, mode) writes the bytes to a temporary file with a random name in the directory of path and
+then replaces path with it, with the permission bits mode (0644 by default). When it fails, path
+is as it was before and no temporary file is left."""
+reason = """
+Files of the user were read in seven places that each caught another set of errors, so a
+run.toml that was not UTF-8 ended a command in a traceback, which reads as exit code 1, the code
+of a verdict. A record that is written in place can be left half by an interrupt, and a
+temporary file with a fixed name is shared by two writers. One reader and one writer below every
+module make both failures impossible to reintroduce in one place only."""
+evaluations = [
+    "test_a_toml_file_that_cannot_be_read_is_a_configuration_error",
+    "test_an_atomic_write_replaces_the_file_in_one_step",
+]
+decisions = ["regen-tool-babregen"]

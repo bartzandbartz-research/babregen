@@ -15,7 +15,6 @@ them too.
 
 from __future__ import annotations
 
-import os
 import re
 import tomllib
 from collections.abc import Mapping
@@ -23,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from babregen._tools import ConfigurationError, sampling_problem
+from babregen._tools import ConfigurationError, sampling_problem, write_atomic
 from babregen.spec import toml_string
 
 __all__ = [
@@ -367,6 +366,8 @@ def read_strict(path: Path, keys: Mapping[str, type]) -> dict[str, Any]:
         raise ConfigurationError(f"{path}: invalid TOML ({exc})") from exc
     except UnicodeDecodeError as exc:
         raise ConfigurationError(f"{path}: not UTF-8 text ({exc.reason})") from exc
+    except OSError as exc:
+        raise ConfigurationError(f"{path}: cannot read the file ({exc})") from exc
     strict_keys(path, data, {"format": int, **keys}, "")
     if data.get("format") != FORMAT:
         raise ConfigurationError(f"{path}: format must be {FORMAT}")
@@ -675,11 +676,7 @@ def _dump_plan(plan: StudyPlan) -> str:
 
 def write_file(path: Path, text: str, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
-    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
-    os.replace(temporary, path)
+    write_atomic(path, text.encode("utf-8"), mode)
 
 
 def write_ui(root: Path, config: UiConfig) -> Path:

@@ -40,8 +40,10 @@ from babregen._pytest_runner import OUTCOMES, SKIPPED, SUMMARY
 from babregen._tools import (
     ConfigurationError,
     ExternalToolError,
+    read_toml,
     require_executable,
     require_timeout,
+    write_atomic,
 )
 from babregen.context import build_context
 from babregen.spec import RegenSpec, Unit, load_spec, resolve_unit, toml_string
@@ -1662,15 +1664,7 @@ def write_run_toml(out: Path, record: Mapping[str, object]) -> str:
         raise ValueError(
             "run.toml does not round-trip: the parsed text differs from the record"
         )
-    handle, temporary = tempfile.mkstemp(dir=out, prefix=".run.toml-")
-    try:
-        with os.fdopen(handle, "wb") as fh:
-            fh.write(data)
-        os.chmod(temporary, 0o644)  # mkstemp makes 0600; the other run files are 0644
-        os.replace(temporary, out / "run.toml")
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
+    write_atomic(out / "run.toml", data)  # 0644, as the other files of a run
     return text
 
 
@@ -2007,12 +2001,7 @@ def _no_verdict(run: Mapping[str, object]) -> str:
 
 def _run_record(record: Path) -> dict[str, object]:
     """The parsed ``run.toml`` at `record`; a file that cannot be read is a refusal."""
-    try:
-        return tomllib.loads(record.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigurationError(
-            f"{record}: cannot read the run record ({exc})"
-        ) from exc
+    return read_toml(record, "the run record")
 
 
 def _archived(record: Path) -> dict[str, object]:

@@ -237,6 +237,8 @@ def _toml(path: Path) -> dict[str, object]:
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise ConfigurationError(f"{path}: is not a TOML file ({exc})") from None
+    except OSError as exc:
+        raise ConfigurationError(f"{path}: cannot read the file ({exc})") from None
 
 
 def _table(record: Row, key: str) -> Row:

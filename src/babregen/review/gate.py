@@ -45,7 +45,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen._tools import ConfigurationError
+from babregen._tools import ConfigurationError, read_toml
 from babregen.judge import sha256, utc_now
 from babregen.review import _engine, formats, vocab
 from babregen.review._briefs_gate import BRIEF_FIRST, BRIEF_SECOND
@@ -371,10 +371,7 @@ def _proposals(
 def _mutation_file(path: Path) -> dict[str, object]:
     if not path.is_file():
         raise ConfigurationError(f"{path}: the file is missing")
-    try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigurationError(f"{path}: cannot read the file ({exc})") from exc
+    raw = read_toml(path)
     if "format" not in raw:
         raise ConfigurationError(
             f"{path}: no `format` key; run `babregen mutate UNIT --out FILE` again "

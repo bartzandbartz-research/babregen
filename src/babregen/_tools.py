@@ -12,15 +12,22 @@ command line maps both to exit code 2.
 from __future__ import annotations
 
 import math
+import os
 import shutil
+import tempfile
+import tomllib
+from pathlib import Path
+from typing import Any
 
 __all__ = [
     "DEFAULT_TIMEOUT",
     "ConfigurationError",
     "ExternalToolError",
+    "read_toml",
     "require_executable",
     "require_timeout",
     "sampling_problem",
+    "write_atomic",
 ]
 
 DEFAULT_TIMEOUT = 120.0
@@ -144,3 +151,83 @@ def sampling_problem(key: str, value: float) -> str | None:
         ok = math.isfinite(value) and value > 0
         return None if ok else "must be positive and finite"
     raise KeyError(key)
+
+
+def read_toml(path: Path, what: str = "the file") -> dict[str, Any]:
+    """Parse the TOML file `path`; every way this can fail is a `ConfigurationError`.
+
+    A file that is missing or may not be read, bytes that are not UTF-8 and text that is
+    not TOML all give the message ``<path>: cannot read <what> (<why>)``, so a command
+    that reads a file of the user never ends in a traceback over it.
+
+    Args:
+        path: The file.
+        what: What the file is, in the words of the message. Defaults to
+            ``"the file"``.
+
+    Returns:
+        dict[str, Any]: The parsed document.
+
+    Raises:
+        ConfigurationError: If the file cannot be read or is not TOML.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen._tools import ConfigurationError, read_toml
+
+        with TemporaryDirectory() as tmp:
+            file = Path(tmp) / "run.toml"
+            file.write_text('unit = "core.calc"\\n')
+            print(read_toml(file))
+            file.write_bytes(b"unit = \\xff")
+            try:
+                read_toml(file, "the run record")
+            except ConfigurationError as error:
+                print(str(error).replace(tmp, "<tmp>").split(" (")[0])
+        ```
+    """
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigurationError(f"{path}: cannot read {what} ({exc})") from exc
+
+
+def write_atomic(path: Path, data: bytes, mode: int = 0o644) -> None:
+    """Write `data` to `path` in one step: a reader sees the old file or the new one.
+
+    The bytes go to a temporary file with a random name in the directory of `path`,
+    which then replaces `path`. A failure, an interrupt included, leaves `path` as it
+    was and no temporary file behind; two writers never share a temporary file.
+
+    Args:
+        path: The file to create or replace. Its directory must exist.
+        data: The bytes of the file.
+        mode: The permission bits of the file. Defaults to ``0o644``.
+
+    Raises:
+        OSError: If the directory is missing or may not be written.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen._tools import write_atomic
+
+        with TemporaryDirectory() as tmp:
+            write_atomic(Path(tmp) / "a.toml", b"x = 1\\n")
+            print(sorted(p.name for p in Path(tmp).iterdir()))
+        ```
+    """
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}-")
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(data)
+        os.chmod(temporary, mode)  # mkstemp makes 0600
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise

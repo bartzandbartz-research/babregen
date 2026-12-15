@@ -41,9 +41,11 @@ def test_the_public_names_are_pinned():
         "ConfigurationError",
         "DEFAULT_TIMEOUT",
         "ExternalToolError",
+        "read_toml",
         "require_executable",
         "require_timeout",
         "sampling_problem",
+        "write_atomic",
     ]
 
 
@@ -179,3 +181,45 @@ def test_the_ranges_of_the_sampling_values():
         assert sampling_problem(key, nan) is not None
     with pytest.raises(KeyError):
         sampling_problem("seed", 1)
+
+
+# --- TLS-6: one reader and one writer of files ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "content",
+    [None, b"unit = \xff\n", b"unit = = 1\n"],
+    ids=["missing", "not UTF-8", "not TOML"],
+)
+def test_a_toml_file_that_cannot_be_read_is_a_configuration_error(tmp_path, content):
+    file = tmp_path / "run.toml"
+    if content is not None:
+        file.write_bytes(content)
+    with pytest.raises(ConfigurationError) as caught:
+        _tools.read_toml(file, "the run record")
+    assert str(caught.value).startswith(f"{file}: cannot read the run record (")
+    with pytest.raises(ConfigurationError, match="cannot read the file"):
+        _tools.read_toml(tmp_path / "taken.toml")
+    file.write_text('unit = "core.calc"\n[tool]\nn = 1\n', encoding="utf-8")
+    assert _tools.read_toml(file) == {"unit": "core.calc", "tool": {"n": 1}}
+
+
+def test_an_atomic_write_replaces_the_file_in_one_step(tmp_path, monkeypatch):
+    file = tmp_path / "a.toml"
+    _tools.write_atomic(file, b"x = 1\n")
+    assert file.read_bytes() == b"x = 1\n"
+    assert stat.S_IMODE(file.stat().st_mode) == 0o644
+    _tools.write_atomic(file, b"x = 2\n", 0o600)
+    assert file.read_bytes() == b"x = 2\n"
+    assert stat.S_IMODE(file.stat().st_mode) == 0o600
+    assert [p.name for p in tmp_path.iterdir()] == ["a.toml"]
+
+    def refuse(source, target):
+        raise OSError("no replace today")
+
+    monkeypatch.setattr(os, "replace", refuse)
+    with pytest.raises(OSError, match="no replace today"):
+        _tools.write_atomic(file, b"x = 3\n")
+    # the old file stands, and no temporary file is left
+    assert file.read_bytes() == b"x = 2\n"
+    assert [p.name for p in tmp_path.iterdir()] == ["a.toml"]

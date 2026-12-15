@@ -11,12 +11,11 @@ list of files. It never judges and never writes.
 
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen._tools import ConfigurationError
+from babregen._tools import ConfigurationError, read_toml
 from babregen.judge import sha256
 
 __all__ = [
@@ -199,10 +198,7 @@ def read_run(path: Path) -> Run:
         ```
     """
     file = path / "run.toml"
-    try:
-        record = tomllib.loads(file.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigurationError(f"{file}: cannot read the run record ({exc})") from exc
+    record = read_toml(file, "the run record")
     try:
         base = record["base"]["commit"]
         unit, protocol, status = record["unit"], record["protocol"], record["status"]
