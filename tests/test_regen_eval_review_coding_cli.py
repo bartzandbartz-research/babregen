@@ -157,7 +157,10 @@ def test_page_takes_the_name_of_the_coder_and_the_check_accepts_the_page(
     text = (project.coding / "coding-own.html").read_text()
     assert 'data-meta="coder" value="Ada &lt;b&gt;">' in text
     assert run(project, capsys, "check", str(project.coding))[:2] == (0, "ok\n")
-    assert run(project, capsys, "page", str(project.coding))[0] == 0
+    # a second call verifies the page and names the size of the file, with the name in it
+    code, out, _ = run(project, capsys, "page", str(project.coding))
+    size = len((project.coding / "coding-own.html").read_bytes())
+    assert code == 0 and f"(stage own, {size} bytes)" in out
 
 
 def test_page_without_the_option_leaves_the_field_empty(project, capsys):

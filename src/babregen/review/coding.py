@@ -1666,7 +1666,8 @@ def page(
         raise ConfigurationError(
             f"{ctx.rel_of(_page_file(stage))}: exists and is not the page that the files give"
         )
-    return Paged(stage, target, len(text.encode("utf-8"))), []
+    # the size of the file, which holds the name of the rater that `text` may lack
+    return Paged(stage, target, target.stat().st_size), []
 
 
 def _joined(problems: list[Problem]) -> str:
