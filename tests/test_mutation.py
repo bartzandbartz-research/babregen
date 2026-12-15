@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from conftest import git, write
+from conftest import flatten, git, write
 
 from babregen import load_spec, make_sample_repo
 from babregen._tools import ConfigurationError
@@ -232,6 +232,19 @@ def test_refuses_without_evaluations_or_with_failing_ones(git_repo, capsys):
         main(["--root", str(git_repo), "mutate", "core.calc", "--python", str(PY)]) == 2
     )
     assert "do not pass" in capsys.readouterr().err
+
+
+def test_a_flat_layout_is_copied_and_scored(repo):
+    """With ``source_dir = "."`` the sources are the package directory, not the root."""
+    flatten(repo)
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "init")
+    assert main(["--root", str(repo), "check"]) == 0
+    report = mutation_score(
+        load_spec(repo), "core.calc", python=PY, max_mutants=1, timeout=60
+    )
+    assert report.module == "samplepkg/core/calc.py" and len(report.results) == 1
 
 
 def test_a_baseline_that_runs_into_the_time_limit_is_refused(git_repo):

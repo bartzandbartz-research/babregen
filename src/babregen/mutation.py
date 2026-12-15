@@ -408,9 +408,13 @@ def _replace(tree: ast.AST, old: ast.AST, new: ast.AST) -> None:
     raise ValueError("node not found")  # pragma: no cover - sites come from the tree
 
 
-def _copy_repo(root: Path, unit: Unit, source_dir: str, dest: Path) -> None:
-    """Copy what the evaluations need: the sources, their test directories, the config."""
-    tops = {source_dir.split("/")[0]} | {Path(e).parts[0] for e in unit.evaluations}
+def _copy_repo(root: Path, unit: Unit, dest: Path) -> None:
+    """Copy what the evaluations need: the sources, their test directories, the config.
+
+    The sources are the top directory of the unit's module: the source directory, or in
+    a flat layout (``source_dir = "."``) the package itself.
+    """
+    tops = {Path(unit.path).parts[0]} | {Path(e).parts[0] for e in unit.evaluations}
     for top in sorted(tops):
         src = root / top
         if src.is_dir():
@@ -514,7 +518,7 @@ def mutation_score(
     results: list[MutantResult] = []
     with tempfile.TemporaryDirectory(prefix="babregen-mutate-") as tmp:
         work = Path(tmp)
-        _copy_repo(root, unit, source_dir, work)
+        _copy_repo(root, unit, work)
         # `evaluate`: a baseline that runs into the time limit is one error, no traceback
         baseline, _ = evaluate(
             work, tests, interpreter, source_dir, timeout, requires=unit.requires

@@ -94,6 +94,23 @@ def git(root: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+def flatten(root: Path) -> Path:
+    """Make the sample repository at `root` a flat layout: ``source_dir = "."``.
+
+    The package moves from ``src/`` to the root, and every record that names a path of it
+    follows. Call it before the first commit.
+    """
+    (root / "src" / "samplepkg").rename(root / "samplepkg")
+    (root / "src").rmdir()
+    for record in sorted((root / "regen").rglob("*.toml")):
+        text = record.read_text(encoding="utf-8")
+        text = text.replace(
+            'source_dir = "src"', 'source_dir = "."\nscan_dirs = ["samplepkg", "tests"]'
+        )
+        record.write_text(text.replace("src/samplepkg", "samplepkg"), encoding="utf-8")
+    return root
+
+
 @pytest.fixture
 def git_repo(repo):
     """The sample repository as a committed git repository with a unit test file."""

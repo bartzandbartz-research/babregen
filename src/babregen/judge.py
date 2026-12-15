@@ -33,7 +33,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from babregen import __version__
 from babregen._pytest_runner import OUTCOMES, SKIPPED, SUMMARY
@@ -1040,19 +1040,20 @@ def _docstring_examples(source: str, names: Sequence[str]) -> list[tuple[str, st
 def _dependent_modules(unit: Unit, source_dir: str) -> list[str]:
     """Dotted names of the declared ``code`` consumers of `unit` below `source_dir`."""
     names = []
-    prefix = source_dir.rstrip("/") + "/"
+    # Paths, not text: the source directory may be "src", "src/" or "." (a flat layout).
+    source = PurePosixPath(source_dir)
     for consumer in unit.consumers:
-        ref = consumer.ref
-        if (
-            consumer.kind != "code"
-            or not ref.startswith(prefix)
-            or not ref.endswith(".py")
-        ):
+        ref = PurePosixPath(consumer.ref)
+        if consumer.kind != "code" or ref.suffix != ".py":
             continue
-        parts = ref[len(prefix) : -3].split("/")
+        try:
+            parts = list(ref.relative_to(source).with_suffix("").parts)
+        except ValueError:  # not below the source directory
+            continue
         if parts[-1] == "__init__":
             parts = parts[:-1]
-        names.append(".".join(parts))
+        if parts:
+            names.append(".".join(parts))
     return names
 
 

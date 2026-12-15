@@ -211,6 +211,8 @@ decisions = ["one-acceptance-rule"]
 id = "JDG-7"
 scope = "run_dependents, score"
 invariant = """
+The declared consumers of kind code below the source directory are imported whatever the
+source directory is called: src, src/ or, in a flat layout, the root itself (".").
 The dependents of a unit are its declared consumers of kind code below the source
 directory, which must import, and the live docstring examples of the public names of
 the module as it is at the base commit, which must run against the candidate."""
@@ -220,6 +222,7 @@ the replacement still fits the repository around it."""
 evaluations = [
     "test_dependents_are_code_consumers_and_the_examples_of_the_module_at_base",
     "test_the_consumers_are_taken_from_the_unit_record_at_the_base",
+    "test_a_flat_layout_keeps_its_dependents",
 ]
 decisions = ["one-acceptance-rule"]
 

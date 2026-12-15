@@ -1611,6 +1611,26 @@ def test_rescore_refuses_a_run_record_it_cannot_use(repo, tmp_path, old, new, me
         rescore(load_spec(repo), runs, python=PY)
 
 
+def test_a_flat_layout_keeps_its_dependents(tmp_path):
+    """``source_dir = "."``: the consumers below it are imported, as with ``src``."""
+    from conftest import flatten
+
+    nested = _project(tmp_path / "nested")
+    flat = flatten(_project(tmp_path / "flat"))
+    counts = {}
+    for root in (nested, flat):
+        git(root, "init", "-q")
+        git(root, "add", ".")
+        git(root, "commit", "-q", "-m", "init")
+        assert main(["--root", str(root), "check"]) == 0
+        code, run = judge(root, tmp_path, GOOD, root.name)
+        assert code == 0, run
+        counts[root.name] = run["final"]["dependents_passed"]
+        first = (tmp_path / f"out-{root.name}" / "dependents.txt").read_text()
+        assert first.startswith("PASS import samplepkg.app.main\n")
+    assert counts["flat"] == counts["nested"] > 0
+
+
 def test_a_git_that_refuses_is_an_error_of_the_input(repo, monkeypatch):
     from babregen import judge as judge_module
 
