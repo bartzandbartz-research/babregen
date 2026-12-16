@@ -377,3 +377,15 @@ decisions = ["review-pages"]
 ref = "docs/review.qmd"
 kind = "doc"
 note = "names `status`, `rebuild_pages`"
+
+[[intent]]
+id = "GAT-10"
+scope = "page"
+invariant = """
+page returns the size of the page file in bytes, for a page that it wrote and for a page that
+existed, with the name of the rater that the file holds."""
+reason = """
+The command prints the size, and the interface shows it beside the file. A size counted from a
+rebuild without the name differs from the file that the person sees."""
+evaluations = ["test_page_names_the_size_of_the_file_for_a_new_page_and_for_one_that_exists"]
+decisions = ["review-pages"]

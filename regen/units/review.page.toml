@@ -16,6 +16,8 @@ public = [
     "STYLE",
     "build_page",
     "details",
+    "keep_or_write_page",
+    "page_file_matches",
     "page_sha256",
     "strip_rater",
     "terms_table",
@@ -188,5 +190,26 @@ evaluations = [
     "test_without_a_name_the_field_has_no_value",
     "test_a_name_with_words_that_the_checks_look_for_is_no_refusal",
     "test_a_name_stored_by_the_browser_wins_over_the_prefilled_one",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "PGE-7"
+scope = "page_file_matches, keep_or_write_page"
+invariant = """
+page_file_matches is true exactly if the text of the page file, with the name of the rater taken
+out, equals one of the rebuilt pages it is given. keep_or_write_page writes a missing file with
+the text of its callable, which it calls only then, and never writes a file that exists. A file
+that exists and does not match is refused with a ConfigurationError 'SHOWN: exists and is not
+the page that the files give' and stays as it is. The function returns the size of the file in
+bytes, whether it kept or wrote it."""
+reason = """
+The gate and the coding step each compared a page file with its rebuild in two places, four
+copies in all. They drifted once: the coding step named the size of a page without the name of
+the rater for a file that held it. A page that exists holds what its rater typed and must not be
+written again, and a page that the files do not give has answers that no intake can accept."""
+evaluations = [
+    "test_a_page_file_matches_its_rebuild_whatever_name_it_holds",
+    "test_a_missing_page_is_written_and_a_page_that_exists_is_kept_or_refused",
 ]
 decisions = ["review-pages"]

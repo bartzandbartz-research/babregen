@@ -40,6 +40,8 @@ from babregen.review.page import (
     PageSpec,
     Question,
     details,
+    keep_or_write_page,
+    page_file_matches,
     page_sha256,
     terms_table,
 )
@@ -795,3 +797,47 @@ def test_a_name_stored_by_the_browser_wins_over_the_prefilled_one():
         in script.split("input.defaultValue", 1)[1].split("addEventListener", 1)[0]
     )
     assert "state.meta[field.key] = input.value.trim();" in script
+
+
+def test_a_page_file_matches_its_rebuild_whatever_name_it_holds(tmp_path):
+    spec = coding_spec()
+    plain = build_page(spec)
+    path = tmp_path / "page.html"
+    path.write_text(build_page(spec, rater=_NAME), encoding="utf-8")
+    assert page_file_matches(path, {plain})
+    assert page_file_matches(path, ["another page", plain])  # a gate page has two
+    assert not page_file_matches(path, {"another page"})
+    assert not page_file_matches(path, set())
+    path.write_text(plain + " ", encoding="utf-8")  # one more byte
+    assert not page_file_matches(path, {plain})
+
+
+def test_a_missing_page_is_written_and_a_page_that_exists_is_kept_or_refused(tmp_path):
+    spec = coding_spec()
+    plain, with_name = build_page(spec), build_page(spec, rater=_NAME)
+    path = tmp_path / "page.html"
+    calls = []
+
+    def named() -> str:
+        calls.append("built")
+        return with_name
+
+    def never() -> str:
+        raise AssertionError("a page that exists is not built again")
+
+    size = keep_or_write_page(path, {plain}, named, "shown/page.html")
+    assert calls == ["built"]
+    assert path.read_text(encoding="utf-8") == with_name
+    assert size == path.stat().st_size == len(with_name.encode("utf-8")) > len(plain)
+    # the page that exists is kept, with the name in it, and its size is named
+    assert keep_or_write_page(path, {plain}, never, "shown/page.html") == size
+    assert path.read_text(encoding="utf-8") == with_name
+    # a page that the files do not give is refused and left as it is
+    path.write_text(with_name + "\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError) as refused:
+        keep_or_write_page(path, {plain}, never, "shown/page.html")
+    assert (
+        str(refused.value)
+        == "shown/page.html: exists and is not the page that the files give"
+    )
+    assert path.read_text(encoding="utf-8") == with_name + "\n"

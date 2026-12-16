@@ -23,7 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -43,6 +43,8 @@ __all__ = [
     "Question",
     "build_page",
     "details",
+    "keep_or_write_page",
+    "page_file_matches",
     "page_sha256",
     "strip_rater",
     "terms_table",
@@ -544,6 +546,84 @@ def strip_rater(text: str) -> str:
         ```
     """
     return _NAME_FIELD.sub(r"\1>", text)
+
+
+def page_file_matches(path: Path, built: Collection[str]) -> bool:
+    """Whether a page file is one of the pages that the files give.
+
+    The name of the rater in the file does not count: it is taken out before the
+    comparison (`strip_rater`). This is the one comparison of a page file with its
+    rebuild, for the gate and for the coding step.
+
+    Args:
+        path: The page file, which must exist.
+        built: The pages rebuilt from the files, each as `build_page` gives it without a
+            name. A gate page has two (``pushed`` true and false), a coding page one.
+
+    Returns:
+        bool: ``True`` if the text of the file, without a name, equals one of `built`.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.review.page import page_file_matches
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "page.html"
+            path.write_text('<input type="text" data-meta="rater" value="Ada">')
+            print(page_file_matches(path, {'<input type="text" data-meta="rater">'}))
+            print(page_file_matches(path, {"another page"}))
+        ```
+    """
+    return strip_rater(path.read_text(encoding="utf-8")) in built
+
+
+def keep_or_write_page(
+    path: Path, built: Collection[str], named: Callable[[], str], shown: str
+) -> int:
+    """Keep a page file that is the page the files give, or write the page that is missing.
+
+    A file that exists is never written again, so the name that its rater typed stays. A
+    file that exists and is not one of `built` is refused: the page would then show
+    something else than the files, and its answers could not be taken in.
+
+    Args:
+        path: The page file.
+        built: The pages rebuilt from the files, without a name (see `page_file_matches`).
+        named: Gives the text to write if the file is missing: the page with the name of
+            the rater in its field. It is called only then.
+        shown: How the refusal names the file.
+
+    Returns:
+        int: The size of the file in bytes, whether it was kept or written.
+
+    Raises:
+        ConfigurationError: If the file exists and is not the page that the files give;
+            the message is ``SHOWN: exists and is not the page that the files give``.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.review.page import keep_or_write_page
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "page.html"
+            print(keep_or_write_page(path, {"page"}, lambda: "page", "page.html"))
+            print(keep_or_write_page(path, {"page"}, lambda: "not called", "page.html"))
+        ```
+    """
+    if path.exists():
+        if not page_file_matches(path, built):
+            raise ConfigurationError(
+                f"{shown}: exists and is not the page that the files give"
+            )
+    else:
+        path.write_text(named(), encoding="utf-8")
+    return path.stat().st_size
 
 
 def build_page(

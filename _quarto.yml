@@ -381,6 +381,10 @@ website:
                     file: docs/reference/review.page.page_sha256.qmd
                   - text: "strip_rater"
                     file: docs/reference/review.page.strip_rater.qmd
+                  - text: "page_file_matches"
+                    file: docs/reference/review.page.page_file_matches.qmd
+                  - text: "keep_or_write_page"
+                    file: docs/reference/review.page.keep_or_write_page.qmd
                   - text: "details"
                     file: docs/reference/review.page.details.qmd
                   - text: "terms_table"
@@ -702,6 +706,8 @@ quartodoc:
         - review.page.build_page
         - review.page.page_sha256
         - review.page.strip_rater
+        - review.page.page_file_matches
+        - review.page.keep_or_write_page
         - review.page.details
         - review.page.terms_table
         - review.page.STYLE

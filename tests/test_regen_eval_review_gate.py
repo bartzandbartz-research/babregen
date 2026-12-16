@@ -410,6 +410,15 @@ def test_page_takes_the_name_of_the_rater_and_the_check_accepts_the_page(flow):
     assert page_text(flow, "blind") == first
 
 
+def test_page_names_the_size_of_the_file_for_a_new_page_and_for_one_that_exists(flow):
+    flow.sealed_session()
+    first = gate.page(flow.spec, flow.dir, "Ada Lovelace")
+    again = gate.page(flow.spec, flow.dir)
+    assert first.size == again.size == first.path.stat().st_size
+    rebuilt = gate.rebuild_pages(flow.spec, flow.dir, "blind")
+    assert first.size > len(rebuilt[bool(first.pushed)])  # the name is in the file
+
+
 def test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal(flow):
     flow.sealed_session()
     flow.page("blind")

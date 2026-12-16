@@ -1,0 +1,39 @@
+# review.page.page_file_matches { #babregen.review.page.page_file_matches }
+
+```python
+review.page.page_file_matches(path, built)
+```
+
+Whether a page file is one of the pages that the files give.
+
+The name of the rater in the file does not count: it is taken out before the
+comparison (`strip_rater`). This is the one comparison of a page file with its
+rebuild, for the gate and for the coding step.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                       | Description                                                                                                                                         | Default    |
+|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| path   | [Path](`pathlib.Path`)                                     | The page file, which must exist.                                                                                                                    | _required_ |
+| built  | [Collection](`collections.abc.Collection`)\[[str](`str`)\] | The pages rebuilt from the files, each as `build_page` gives it without a name. A gate page has two (``pushed`` true and false), a coding page one. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                                              |
+|--------|----------------|--------------------------------------------------------------------------|
+| bool   | [bool](`bool`) | ``True`` if the text of the file, without a name, equals one of `built`. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.review.page import page_file_matches
+
+with TemporaryDirectory() as tmp:
+    path = Path(tmp) / "page.html"
+    path.write_text('<input type="text" data-meta="rater" value="Ada">')
+    print(page_file_matches(path, {'<input type="text" data-meta="rater">'}))
+    print(page_file_matches(path, {"another page"}))
+```

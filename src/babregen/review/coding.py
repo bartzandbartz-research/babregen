@@ -64,8 +64,9 @@ from babregen.review.page import (
     Question,
     build_page,
     details,
+    keep_or_write_page,
+    page_file_matches,
     page_sha256,
-    strip_rater,
     terms_table,
 )
 from babregen.review.runs import (
@@ -1368,9 +1369,7 @@ def _no_proposal(ctx: _Coding) -> str:
 def _page_problems(ctx: _Coding, stage: str, spec: PageSpec) -> list[Problem]:
     """The page file of a stage, if it is there, must be the rebuild."""
     target = ctx.path / _page_file(stage)
-    if target.is_file() and strip_rater(
-        target.read_text(encoding="utf-8")
-    ) != build_page(spec, ctx.root):
+    if target.is_file() and not page_file_matches(target, {build_page(spec, ctx.root)}):
         return [
             Problem(
                 ctx.rel_of(_page_file(stage)), 1, "is not the page that the files give"
@@ -1710,17 +1709,14 @@ def page(
     spec, _, problems = _stage_page(ctx, _Reader(ctx.root), stage)
     if spec is None:
         return None, problems
-    text = build_page(spec, ctx.root)
     target = ctx.path / _page_file(stage)
-    if not target.exists():
-        text = build_page(spec, ctx.root, rater)
-        target.write_text(text, encoding="utf-8")
-    elif strip_rater(target.read_text(encoding="utf-8")) != text:
-        raise ConfigurationError(
-            f"{ctx.rel_of(_page_file(stage))}: exists and is not the page that the files give"
-        )
-    # the size of the file, which holds the name of the rater that `text` may lack
-    return Paged(stage, target, target.stat().st_size), []
+    size = keep_or_write_page(
+        target,
+        {build_page(spec, ctx.root)},
+        lambda: build_page(spec, ctx.root, rater),
+        ctx.rel_of(_page_file(stage)),
+    )
+    return Paged(stage, target, size), []
 
 
 def _joined(problems: list[Problem]) -> str:

@@ -57,8 +57,9 @@ from babregen.review.page import (
     Question,
     build_page,
     details,
+    keep_or_write_page,
+    page_file_matches,
     page_sha256,
-    strip_rater,
     terms_table,
 )
 from babregen.review.runs import file_at
@@ -1166,12 +1167,10 @@ def _gate_stage(s: _Session, stage: str) -> bool | None:
     return bool(pushed) if stage == "blind" else None
 
 
-def _page_texts(
-    s: _Session, seal_path: Path, stage: str, rater: str | None = None
-) -> dict[bool, str]:
-    """The text of the page of `stage` for each value of ``pushed``."""
+def _page_texts(s: _Session, seal_path: Path, stage: str) -> dict[bool, str]:
+    """The text of the page of `stage` for each value of ``pushed``, without a name."""
     return {
-        pushed: build_page(built, s.root, rater)
+        pushed: build_page(built, s.root)
         for pushed, built in _rebuilds(s, seal_path, stage)
     }
 
@@ -1273,19 +1272,15 @@ def page(spec: RegenSpec, directory: Path | str, rater: str | None = None) -> Pa
         )
         raise ConfigurationError(f"{s.dir}: every stage is taken in{extra}")
     pushed = _gate_stage(s, stage)
-    variants = _page_texts(s, seal_path, stage)
-    text = _page_texts(s, seal_path, stage, rater)[bool(pushed)]
+    rebuilt = dict(_rebuilds(s, seal_path, stage))
     target = s.path(f"gate-{stage}.html")
-    if target.exists():
-        have = target.read_text(encoding="utf-8")
-        if strip_rater(have) not in set(variants.values()):
-            raise ConfigurationError(
-                f"{target}: exists and is not the page that the files give"
-            )
-        text = have
-    else:
-        target.write_text(text, encoding="utf-8")
-    return Paged(stage, target, len(text.encode("utf-8")), pushed)
+    size = keep_or_write_page(
+        target,
+        {build_page(built, s.root) for built in rebuilt.values()},
+        lambda: build_page(rebuilt[bool(pushed)], s.root, rater),
+        str(target),
+    )
+    return Paged(stage, target, size, pushed)
 
 
 def _clean(s: _Session, *names: str) -> bool:
@@ -1827,10 +1822,7 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
                     )
                 html_path = s.path(f"gate-{st}.html")
                 built = {build_page(v, s.root) for _, v in variants}
-                if (
-                    html_path.exists()
-                    and strip_rater(html_path.read_text(encoding="utf-8")) not in built
-                ):
+                if html_path.exists() and not page_file_matches(html_path, built):
                     problems.append(
                         f"{html_path.name}: is not the page that the files give"
                     )
