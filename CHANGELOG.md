@@ -1,4 +1,27 @@
 
+## [0.18.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.17.1...v0.18.0) (2026-12-16)
+
+
+### Code Refactoring
+
+* **BREAKING:** **judge:** the judge starts git through _git - reading the state of the working tree writes nothing below .git any more, and the refusal of a dirty tree names a staged rename with the whole path that went and the path that came. ([7e373f8](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7e373f819ffdd20617cef3e8f29a36df3b1ca045))
+* **checks:** the last two direct git calls go through _git ([794640b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/794640bb4300fdb0c80b47976bc8108651af45f3))
+* **review:** the coding step builds the page of a stage in one function ([8318357](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/83183578100e3b15ddfa99634f237a91acaf36ee))
+* **review:** one comparison of a page file with its rebuild ([f5c20a5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f5c20a53e9ff2fe5aa29da4f1d0b4252e8eb1d54))
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at babregen-v0.17.1 ([7f568bd](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7f568bd7c59e8a0f97a1c3e288a6b0cd0bfeaeab))
+* refresh freeze cache for the time limit of git and the page functions ([5c60760](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5c60760b9e222d063d0f1406064ddf98992e68ad))
+
+
+### Features
+
+* **git:** out and blob, and one wording for a git that refuses ([3286c52](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3286c520dea2272862df1b21159058c6c3808811))
+* **BREAKING:** **git:** a git call has a time limit - a command whose git call does not answer in time ends with exit code 2 and writes no verdict, where it waited without end before. ([1da030a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/1da030ac721094de1aed333f607fbd89763c9d25))
+
+
 ## [0.17.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.17.0...v0.17.1) (2026-12-15)
 
 
