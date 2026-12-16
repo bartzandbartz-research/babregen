@@ -1482,6 +1482,61 @@ def test_the_state_of_the_tree_is_read_without_writing_the_index(mono):
     assert index.read_bytes() != before
 
 
+def test_a_git_that_hangs_ends_score_with_exit_2_and_without_a_record(
+    tmp_path, capsys, monkeypatch
+):
+    from babregen import _git
+
+    root = _project(tmp_path / "top")
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "init")
+    candidate = tmp_path / "c.py"
+    candidate.write_text(GOOD, encoding="utf-8")
+    out = tmp_path / "out"
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "git").write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
+    (bin_ / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(_git, "TIMEOUT", 0.2)
+    argv = ["--root", str(root), "score", "core.calc", str(candidate)]
+    assert main([*argv, "--out", str(out)]) == 2
+    err = capsys.readouterr().err
+    assert "git rev-parse did not end within 0.2 s in" in err
+    assert "Traceback" not in err and err.count("\n") == 1
+    assert not (out / "run.toml").exists()
+
+
+def test_the_checkout_has_the_long_limit_and_its_cleanup_cannot_change_the_verdict(
+    mono, tmp_path, monkeypatch
+):
+    from babregen import _git
+
+    seen: dict[str, list] = {"add": [], "tidy": []}
+    real_out, real_run = _git.out, _git.run
+
+    def out(root, *args, **limit):
+        if "worktree" in args:
+            seen["add"].append(limit)
+        return real_out(root, *args, **limit)
+
+    def run(root, *args, **limit):
+        if args[:1] == ("worktree",) and args[1] in ("remove", "prune"):
+            seen["tidy"].append(args[1])
+            raise ConfigurationError(f"git worktree did not end within 60 s in {root}")
+        return real_run(root, *args, **limit)
+
+    monkeypatch.setattr(_git, "out", out)
+    monkeypatch.setattr(_git, "run", run)
+    code, run_record = judge(mono, tmp_path, GOOD)
+    assert code == 0 and run_record["accepted"] is True
+    assert seen["add"] and all(
+        limit == {"timeout": _git.WORKTREE_TIMEOUT} for limit in seen["add"]
+    )
+    assert set(seen["tidy"]) == {"remove", "prune"}
+
+
 def test_an_untracked_earlier_run_in_a_subfolder_is_not_dirty(mono):
     earlier = mono / "regen" / "runs" / "2026-01-01-earlier"
     earlier.mkdir(parents=True)
@@ -1658,10 +1713,10 @@ def test_a_git_that_refuses_is_an_error_of_the_input(repo, monkeypatch):
 
     real = _git.run
 
-    def refusing(root, *args):
+    def refusing(root, *args, **limit):
         if "status" in args:
             return subprocess.CompletedProcess(["git", *args], 128, "", "index.lock")
-        return real(root, *args)
+        return real(root, *args, **limit)
 
     monkeypatch.setattr(_git, "run", refusing)
     with pytest.raises(ConfigurationError, match="git status failed in .*: index.lock"):

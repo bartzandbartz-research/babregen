@@ -157,6 +157,10 @@ acceptance rule `accept/2`: the unit's evaluations must pass, none of them skipp
 dependent may fail; the unit tests are run and recorded. It prints the run record and exits 0 when the candidate is accepted. It needs a git
 repository with a commit; the project may be a subfolder of the repository.
 
+Every git call of babregen has a time limit of 60 seconds, and the checkout of the scoring
+worktree one of 600 seconds. A git that does not answer in time ends the command with exit
+code 2 and the line `git COMMAND did not end within N s in ROOT`. No verdict is written.
+
 ```{python}
 babregen("score", "core.calc", str(candidate), keep=lambda x: x.startswith(("accepted", "rule", "[final]", "dependents", "evaluations")) , head=8)
 ```

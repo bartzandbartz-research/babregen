@@ -113,7 +113,9 @@ babregen-slm (`babregen-slm web`), which shows the same steps as pages in a brow
 calls these commands.
 
 `score`, `local` and `mutate` need a git repository with a commit; the project (the folder
-with `regen/`) may be the repository itself or a subfolder of it.
+with `regen/`) may be the repository itself or a subfolder of it. A git call that
+does not answer within 60 seconds (600 for the checkout of the scoring worktree) ends the
+command with exit code 2.
 
 A command that writes a record only creates a file or appends one complete block; it never
 rewrites existing text, checks the result with the strict loader first, prompts for nothing

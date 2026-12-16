@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import ast
 import os
+import stat
+import time
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,8 @@ def project(tmp_path: Path, monkeypatch) -> Path:
 
 def test_the_public_names_are_pinned():
     assert sorted(_git.__all__) == [
+        "TIMEOUT",
+        "WORKTREE_TIMEOUT",
         "added_in",
         "blob",
         "commit_of",
@@ -198,6 +202,48 @@ def test_a_branch_without_upstream_has_none(project: Path):
     (project / "a.txt").write_text("two\n", encoding="utf-8")
     git(project, "commit", "-q", "-a", "-m", "two")
     assert _git.upstream_contains(project, _git.commit_of(project)) is False
+
+
+def _a_git_that_hangs(directory: Path, monkeypatch) -> None:
+    """Put a ``git`` first on ``PATH`` that never answers."""
+    directory.mkdir()
+    fake = directory / "git"
+    fake.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
+    fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("PATH", f"{directory}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_the_two_limits_are_sixty_and_six_hundred_seconds():
+    assert (_git.TIMEOUT, _git.WORKTREE_TIMEOUT) == (60.0, 600.0)
+
+
+def test_a_git_that_does_not_end_in_time_is_stopped(
+    project: Path, tmp_path, monkeypatch
+):
+    _a_git_that_hangs(tmp_path / "bin", monkeypatch)
+    monkeypatch.setattr(_git, "TIMEOUT", 0.2)
+    started = time.monotonic()
+    for call, command in (
+        (lambda: _git.run(project, "status"), "status"),
+        (lambda: _git.out(project, "-c", "a=b", "rev-parse", "HEAD"), "rev-parse"),
+        (lambda: _git.blob(project, "HEAD", "a.txt"), "cat-file"),
+        (lambda: _git.status_entries(project, ["."]), "status"),
+        (lambda: _git.state(project, "a.txt"), "ls-tree"),
+        (lambda: _git.is_ancestor(project, "HEAD"), "merge-base"),
+    ):
+        with pytest.raises(ConfigurationError) as stopped:
+            call()
+        assert (
+            str(stopped.value) == f"git {command} did not end within 0.2 s in {project}"
+        )
+    # a limit of the caller comes before the limit of the module
+    with pytest.raises(
+        ConfigurationError, match=r"git status did not end within 0.1 s"
+    ):
+        _git.run(project, "status", timeout=0.1)
+    with pytest.raises(ConfigurationError, match=r"git log did not end within 0.1 s"):
+        _git.out(project, "log", timeout=0.1)
+    assert time.monotonic() - started < 15
 
 
 def test_no_other_module_of_the_package_starts_git():

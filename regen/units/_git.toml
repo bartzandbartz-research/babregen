@@ -10,6 +10,8 @@ every path is relative to the project root. Every function reads the repository 
 its caller name the command; none commits or pushes."""
 pace = "slow"
 public = [
+    "TIMEOUT",
+    "WORKTREE_TIMEOUT",
     "added_in",
     "blob",
     "commit_of",
@@ -179,7 +181,8 @@ decisions = ["git-has-one-starter"]
 id = "GIT-6"
 scope = "__all__"
 invariant = """
-The public names of the module are the fifteen names of its __all__, and each is a function."""
+The public names of the module are the seventeen names of its __all__: the two limits
+TIMEOUT and WORKTREE_TIMEOUT, and fifteen functions."""
 reason = """
 babregen-slm imports the module and calls these functions for its page views. A name that goes
 away breaks the interface at import or at the first page."""
@@ -221,3 +224,22 @@ to the one start later. The copies drifted once already; the test reads the sour
 copy fails before it ships."""
 evaluations = ["test_no_other_module_of_the_package_starts_git"]
 decisions = ["git-has-one-starter"]
+
+[[intent]]
+id = "GIT-8"
+scope = "run, out, blob, TIMEOUT, WORKTREE_TIMEOUT"
+invariant = """
+TIMEOUT is 60.0 and WORKTREE_TIMEOUT is 600.0. A git that does not end within the limit is
+stopped, and the call raises a ConfigurationError whose whole message is 'git COMMAND did not
+end within N s in ROOT'. The limit is TIMEOUT as it stands at the moment of the call, or the
+keyword timeout of run and out if the caller gives one. Every other function of the module has
+the limit of the calls it makes."""
+reason = """
+A hanging git made a command of babregen hang without a word. The message names the command and
+the place so that the user finds what blocks git, and the type gives exit code 2, which no
+caller reads as a verdict."""
+evaluations = [
+    "test_the_two_limits_are_sixty_and_six_hundred_seconds",
+    "test_a_git_that_does_not_end_in_time_is_stopped",
+]
+decisions = ["git-calls-have-a-time-limit"]

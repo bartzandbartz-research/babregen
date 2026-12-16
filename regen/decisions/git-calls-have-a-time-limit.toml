@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+A git call of babregen has a time limit: 60 seconds, and 600 for the checkout of a worktree"""
+date = 2026-12-16
+status = "active"
+driver = """
+No git call of babregen had a time limit. A git that hangs, for instance on a locked network
+folder, behind a file system monitor that does not answer or in a helper that waits for input,
+made babregen score, babregen local, a review step or a page view of the interface hang with it,
+without a word. Since git-has-one-starter there is one place for the rule."""
+decision = """
+_git stops a git that runs longer than _git.TIMEOUT, 60 seconds, and raises a ConfigurationError
+'git COMMAND did not end within N s in ROOT', which the command line shows with exit code 2: no
+verdict instead of a hang. git worktree add checks out the whole repository and gets
+_git.WORKTREE_TIMEOUT, 600 seconds. The two values are fixed: there is no option and no
+environment variable. A limit that expires while the judge removes a worktree is ignored like
+every other failure of that cleanup, because the verdict is formed before it. The decision
+protects this: a command of babregen ends, and it never reports a verdict that it could not
+form."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
+evidence = ["file:tests/test_regen_eval__git.py", "file:tests/test_regen_eval_judge.py"]
+assumes = [
+    """
+    every git call of babregen but worktree add reads a local repository and ends within seconds
+    on a working machine""",
+    "a repository whose checkout takes longer than ten minutes is not scored with babregen",
+]
+review_after = 2027-06-16
+
+[[alternatives]]
+option = "no limit"
+rejected_because = """
+a command that hangs gives no reason, and the interface would show a page that never loads"""
+
+[[alternatives]]
+option = "an option or an environment variable for the limit"
+rejected_because = """
+a value to tune is a second thing to record for every run; the review date of this record is the
+place to change the two values if a real repository needs it"""
+
+[[alternatives]]
+option = "one limit for every call"
+rejected_because = """
+a checkout of a large repository takes minutes, and a limit that fits it would let every reading
+call hang for minutes"""

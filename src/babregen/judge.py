@@ -1335,6 +1335,7 @@ def _checkout(root: Path, rev: str) -> Iterator[Path]:
             "--detach",
             str(path),
             rev,
+            timeout=_git.WORKTREE_TIMEOUT,
         )
         try:
             yield path / prefix if prefix else path

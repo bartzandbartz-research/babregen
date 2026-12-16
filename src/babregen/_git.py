@@ -17,6 +17,8 @@ from pathlib import Path
 from babregen._tools import ConfigurationError, require_executable
 
 __all__ = [
+    "TIMEOUT",
+    "WORKTREE_TIMEOUT",
     "added_in",
     "blob",
     "commit_of",
@@ -35,16 +37,35 @@ __all__ = [
 ]
 
 
-def _start(root: Path, args: Sequence[str]) -> subprocess.CompletedProcess[bytes]:
-    """Start ``git`` with `args` in `root` and wait for it: the one start of git."""
+TIMEOUT = 60.0
+"""Seconds one git call may take: every call of babregen but the checkout of a worktree."""
+
+WORKTREE_TIMEOUT = 600.0
+"""Seconds ``git worktree add`` may take: it checks out the whole repository."""
+
+
+def _start(
+    root: Path, args: Sequence[str], timeout: float | None = None
+) -> subprocess.CompletedProcess[bytes]:
+    """Start ``git`` with `args` in `root` and wait for it: the one start of git.
+
+    A git that does not end within `timeout` seconds (`TIMEOUT` if ``None``) is stopped.
+    """
+    limit = TIMEOUT if timeout is None else timeout
     require_executable("git", "babregen reads the repository with git")
-    return subprocess.run(
-        ["git", *args],
-        cwd=root,
-        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
-        capture_output=True,
-        check=False,
-    )
+    try:
+        return subprocess.run(
+            ["git", *args],
+            cwd=root,
+            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+            capture_output=True,
+            check=False,
+            timeout=limit,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ConfigurationError(
+            f"git {_command(args)} did not end within {limit:g} s in {root}"
+        ) from exc
 
 
 def _command(args: Sequence[str]) -> str:
@@ -52,7 +73,9 @@ def _command(args: Sequence[str]) -> str:
     return next((a for a in args if not a.startswith("-") and "=" not in a), "")
 
 
-def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def run(
+    root: Path, *args: str, timeout: float | None = None
+) -> subprocess.CompletedProcess[str]:
     """Run ``git`` with `args` in `root`; the output is read as UTF-8.
 
     ``GIT_OPTIONAL_LOCKS=0`` is set: a ``git status`` or ``git diff`` then takes no
@@ -60,16 +83,21 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     A command that changes the repository still takes the locks it needs. A caller that
     commits or pushes needs its own runner, with no terminal and no date variables.
 
+    A git that does not end in time is stopped: a hanging git ends the command of babregen
+    with a clear refusal and not with a hang.
+
     Args:
         root: The directory in which git runs.
         *args: The arguments of git.
+        timeout: The seconds git may take; ``None``: `TIMEOUT`.
 
     Returns:
         subprocess.CompletedProcess[str]: The exit status and the two outputs as text.
 
     Raises:
         ExternalToolError: If git is not on ``PATH``.
-        ConfigurationError: If git prints text that is not UTF-8.
+        ConfigurationError: If git prints text that is not UTF-8, or does not end in time
+            (``git COMMAND did not end within N s in ROOT``).
 
     Examples:
         ```{python}
@@ -82,7 +110,7 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
             print(_git.run(Path(tmp), "rev-parse", "--is-inside-work-tree").returncode)
         ```
     """
-    done = _start(root, args)
+    done = _start(root, args, timeout)
     try:
         return subprocess.CompletedProcess(
             done.args,
@@ -96,7 +124,7 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         ) from exc
 
 
-def out(root: Path, *args: str) -> str:
+def out(root: Path, *args: str, timeout: float | None = None) -> str:
     """The output of ``git`` with `args` in `root`, without the trailing newline.
 
     Leading blanks stay. A git that refuses (no repository, no such commit, a locked
@@ -106,6 +134,7 @@ def out(root: Path, *args: str) -> str:
     Args:
         root: The directory in which git runs.
         *args: The arguments of git.
+        timeout: The seconds git may take; ``None``: `TIMEOUT`.
 
     Returns:
         str: What git printed.
@@ -113,7 +142,7 @@ def out(root: Path, *args: str) -> str:
     Raises:
         ExternalToolError: If git is not on ``PATH``.
         ConfigurationError: If git ends with another status than 0; the message is
-            ``git COMMAND failed in ROOT: WORDS``.
+            ``git COMMAND failed in ROOT: WORDS``. Also if it does not end in time.
 
     Examples:
         ```{python}
@@ -130,7 +159,7 @@ def out(root: Path, *args: str) -> str:
                 print(str(exc).startswith("git rev-parse failed in "))
         ```
     """
-    done = run(root, *args)
+    done = run(root, *args, timeout=timeout)
     if done.returncode != 0:
         said = done.stderr.strip() or f"exit status {done.returncode}"
         raise ConfigurationError(f"git {_command(args)} failed in {root}: {said}")
@@ -153,6 +182,7 @@ def blob(root: Path, commit: str, path: str) -> bytes | None:
 
     Raises:
         ExternalToolError: If git is not on ``PATH``.
+        ConfigurationError: If git does not end in time.
 
     Examples:
         ```{python}

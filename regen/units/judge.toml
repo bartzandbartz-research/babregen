@@ -519,3 +519,21 @@ evaluations = [
     "test_a_staged_rename_is_named_with_the_path_that_went_and_the_one_that_came",
 ]
 decisions = ["git-has-one-starter"]
+
+[[intent]]
+id = "JDG-15"
+scope = "score, rescore, the scoring worktree"
+invariant = """
+A git that does not answer in time ends babregen score with exit code 2, one line on the error
+output that names the git command and the limit, and no run.toml. git worktree add is started
+with the limit _git.WORKTREE_TIMEOUT. A git call of the cleanup of a worktree that fails or runs
+out of time changes neither the verdict nor the exit code."""
+reason = """
+A hang is not a verdict, and an exit code 1 would be read as a rejection. The checkout of a
+large repository takes longer than a reading call. The cleanup runs after the counts are formed,
+so its failure says nothing about the candidate."""
+evaluations = [
+    "test_a_git_that_hangs_ends_score_with_exit_2_and_without_a_record",
+    "test_the_checkout_has_the_long_limit_and_its_cleanup_cannot_change_the_verdict",
+]
+decisions = ["git-calls-have-a-time-limit"]
