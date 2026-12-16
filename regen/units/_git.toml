@@ -197,3 +197,27 @@ commit and the scoring worktree"""
 ref = "tests/test_regen_eval_judge.py"
 kind = "test"
 note = "patches run to give a git that refuses"
+
+[[consumers]]
+ref = "src/babregen/checks.py"
+kind = "code"
+note = "asks run whether the commit of a decision record exists"
+
+[[consumers]]
+ref = "src/babregen/drivers/local.py"
+kind = "code"
+note = "reads a file of --allow at the base commit with blob"
+
+[[intent]]
+id = "GIT-7"
+scope = "the package babregen"
+invariant = """
+No other module of the package holds a command that begins with the word git: a list or tuple
+whose first element is that word stands in the code of _git.py only. Docstring examples, which
+build sample repositories, are text and do not count."""
+reason = """
+A second start of git has no UTF-8, no GIT_OPTIONAL_LOCKS=0 and none of the rules that are added
+to the one start later. The copies drifted once already; the test reads the source so that a new
+copy fails before it ships."""
+evaluations = ["test_no_other_module_of_the_package_starts_git"]
+decisions = ["git-has-one-starter"]

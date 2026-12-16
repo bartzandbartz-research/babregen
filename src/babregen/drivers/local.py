@@ -111,6 +111,7 @@ import traceback
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen import __version__
 from babregen._pytest_runner import SUMMARY
 from babregen._tools import (
@@ -913,26 +914,16 @@ def read_allowed(
             raise ConfigurationError(
                 f"--allow {rel}: outside the repository {resolved}"
             )
-        shown = subprocess.run(
-            [
-                "git",
-                "cat-file",
-                "blob",
-                f"{commit}:./{path.relative_to(resolved).as_posix()}",
-            ],
-            cwd=root,
-            capture_output=True,
-            check=False,
-        )
-        if shown.returncode:
+        raw = _git.blob(root, commit, path.relative_to(resolved).as_posix())
+        if raw is None:
             raise ConfigurationError(
                 f"--allow {rel}: not in the base commit {commit[:12]}"
             )
         try:
-            text = shown.stdout.decode("utf-8")
+            text = raw.decode("utf-8")
         except UnicodeDecodeError as exc:
             raise ConfigurationError(f"--allow {rel}: not a UTF-8 text file") from exc
-        found.append((rel, text, hashlib.sha256(shown.stdout).hexdigest()))
+        found.append((rel, text, hashlib.sha256(raw).hexdigest()))
     return found
 
 

@@ -334,3 +334,8 @@ decisions = ["regen-tool-babregen"]
 ref = "tests/test_regen_eval__git.py"
 kind = "test"
 note = "imports both exceptions to judge the refusals of git"
+
+[[consumers]]
+ref = "src/babregen/checks.py"
+kind = "code"
+note = "catches both exceptions: a git that cannot be asked is no finding"

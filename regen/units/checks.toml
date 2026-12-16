@@ -20,6 +20,8 @@ public = [
     "summary_line",
 ]
 depends_on = [
+    "babregen._git",
+    "babregen._tools",
     "babregen.context.build_context",
     "babregen.context.dependency_stubs",
     "babregen.scan.defined_evaluations",

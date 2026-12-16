@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import subprocess
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -22,6 +21,8 @@ from datetime import UTC, date, datetime
 from functools import partial
 from pathlib import Path
 
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.context import build_context, dependency_stubs
 from babregen.scan import (
     defined_evaluations,
@@ -1001,13 +1002,10 @@ def _at_key(
 
 
 def _commit_exists(root: Path, sha: str) -> bool | None:
+    """Whether `sha` is a commit of the repository; ``None`` if git cannot be asked."""
     try:
-        result = subprocess.run(
-            ["git", "-C", str(root), "cat-file", "-e", f"{sha}^{{commit}}"],
-            capture_output=True,
-            check=False,
-        )
-    except OSError:
+        result = _git.run(root, "cat-file", "-e", f"{sha}^{{commit}}")
+    except (ConfigurationError, ExternalToolError, OSError):
         return None
     return result.returncode == 0
 

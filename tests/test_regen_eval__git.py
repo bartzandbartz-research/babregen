@@ -12,6 +12,7 @@ project is the subfolder ``proj`` of it, because a project may be one.
 
 from __future__ import annotations
 
+import ast
 import os
 from pathlib import Path
 
@@ -197,3 +198,23 @@ def test_a_branch_without_upstream_has_none(project: Path):
     (project / "a.txt").write_text("two\n", encoding="utf-8")
     git(project, "commit", "-q", "-a", "-m", "two")
     assert _git.upstream_contains(project, _git.commit_of(project)) is False
+
+
+def test_no_other_module_of_the_package_starts_git():
+    """A command that begins with ``"git"`` is written in this module only.
+
+    Docstring examples are text and are not read: they build sample repositories.
+    """
+    package = Path(_git.__file__).parent
+    found = []
+    for path in sorted(package.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.List | ast.Tuple)
+                and node.elts
+                and isinstance(node.elts[0], ast.Constant)
+                and node.elts[0].value == "git"
+            ):
+                found.append(f"{path.relative_to(package).as_posix()}:{node.lineno}")
+    assert [where.split(":")[0] for where in found] == ["_git.py"], found
