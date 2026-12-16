@@ -215,10 +215,10 @@ every attempt of a run and compares the environment as well.
 
 `babregen report DIR [--format {text,json}] [--out FILE] [--html] [--figures DIR] [--summary-model MODEL]`
 reads a study directory below `regen/runs/` and writes one report, by default `DIR/REPORT.md`.
-The report has ten sections: the protocol and the freeze, the drafts of the unit records, the
+The report has eleven sections: the protocol and the freeze, the drafts of the unit records, the
 controls, the mutation analysis, the runs and their reproduction, the gate, the coding, the
-deviations from the protocol that the files show, the recommendations, and the limits. A
-part that is missing is reported as "not done", so the command also says what is left in an
+integrity of the archive, the deviations from the protocol, the recommendations, and the
+limits. A part that is missing is reported as "not done", so the command also says what is left in an
 unfinished study.
 
 The four research questions of a study are terms of the tool (`babregen.study.RESEARCH_QUESTIONS`).
@@ -257,6 +257,40 @@ The mutation analysis adds the evaluations that pass on the unchanged module and
 that the time limit killed, and lists each surviving mutant with its line, operator, original
 and changed code. A value that a record does not hold is shown as `-`, never as 0.
 
+If `regen/ui.toml` holds the plan of the study with units and seeds, the section on the
+deviations compares the completed runs with it. A planned run without a completed run, a
+seed with more completed runs than the plan names, and a completed run that the plan does
+not name are deviations. A second completed run of a seed that the plan names as a
+repetition is no deviation and gives no recommendation. The section on the runs says
+that the plan names it. Without a plan the section says that the runs were not compared
+with one, and a unit and seed with two completed runs stays a deviation. For each run and
+each completed run after the first of its unit and seed (the one that started first) the section on
+the runs has a row against that first run that says whether the first prompt, the first reply, the final module and the verdict
+are the same (`yes`, `no`, or `-` if a record does not hold the value).
+
+The section on the integrity of the archive recomputes the SHA-256 of the archived
+`bundle.md` of each run, of the kept module of each attempt and of the final candidate, and
+compares them with `inputs.bundle_sha256`, `attempt.sha256` and `final.sha256`. It checks
+that the runs of a unit record one `inputs.bundle_sha256` and one `inputs.module_sha256`,
+and that the runs, the rescored copies, the controls and the mutation reports record one
+`tool.python`, one `tool.pytest` and one `tool.packages_sha256`. A table gives for each
+check how many records were checked, agree, differ, or do not hold the value. Only a record
+that holds no hash or no value is not recorded: a recorded hash whose kept file is missing,
+ambiguous, a symbolic link or outside the run directory is a difference, and such a file is
+not opened. Where two values tie for the most common one, every record of the group differs.
+A line for each difference names the file or the run. Each difference is also a deviation. A table of the
+order in time gives the earliest start and the latest end of the controls, the canary, the
+runs, the reproduction and the ratings of the gate (`gate/rating-*.toml`), and a stage that
+begins before the previous one has ended is a deviation. The report opens nothing below a
+directory named `sealed` or `proposals`.
+
+The section on the deviations lists the blocks of `deviations.toml` (see
+[`add-deviation`](#add-deviation)) apart from the deviations that the files show. The section
+on the protocol and the freeze counts the files outside the study directory that changed
+between the base commit and `HEAD`, as a fact and not as a deviation, or says in one sentence
+that this was not checked (no git repository, no base commit, more than one, or an unknown
+one).
+
 `--format json` prints the report as one document to stdout (see
 [JSON output](schema.qmd#sec-json-others)) and writes no file. It cannot be combined with
 `--out`, `--html`, `--figures` or `--summary-model`, and such a call exits with 2.
@@ -272,7 +306,10 @@ The command finds the files by their place:
 | `<run>/report.md` | the gap report of the generator | `babregen local` |
 | `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected, and the plan of `regen/ui.toml` says so before the name does | `babregen score --out` |
 | `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |
+| `<run>/bundle.md` | the bundle that the run was given | `babregen local` |
 | `rescore/<run>/run.toml` | a run scored again | `babregen rescore --out` |
+| `gate/rating-<stage>.toml` | only the times `rated_at` of the ratings | `babregen gate intake` |
+| `deviations.toml` | the deviations that a person recorded | `babregen add-deviation` |
 | `gate/verdicts.toml` | the verdicts on the surviving mutants | `babregen gate intake` |
 | `coding/answers-final.toml` | the categories of the rejected runs | `babregen coding intake` |
 
@@ -282,8 +319,10 @@ The report is deterministic, reads only and holds no time of its writing: the sa
 the same base commit and the same version of babregen give the same bytes. The deviations are stated without a judgement, because only the protocol record can say
 whether a case was planned: a unit and seed with two completed runs, more than one base
 commit or generator, a protocol record without an approver or without a citation at the
-base commit, a missing canary. A report is no check: `gate check`, `coding check` and
-`rescore` verify the files that it trusts.
+base commit, a missing canary. A report is no check of the study: it recomputes the hashes of
+the section on the integrity of the archive and trusts the other numbers of the files.
+`gate check`, `coding check` and `rescore` verify the gate, the coding and the
+reproduction.
 
 The recommendations come from fixed rules (@tbl-report-rules), and the tool acts on none.
 Each one has a number (R1, R2, ...), a priority, the finding with its counts, the evidence
@@ -749,8 +788,9 @@ deviation once. An earlier block stays byte
 for byte as it is. A file that holds anything but such blocks is refused and left as it
 is. `--dry-run` prints the block and writes nothing.
 
-[`report`](#report) does not read the file. The report lists what the run records show,
-and the file holds what only the person knows. A block that is written before the commit
+[`report`](#report) lists the blocks of the file under the section on the deviations,
+apart from the deviations that the run records show. The file holds what only the person
+knows, and a file that cannot be read gives one sentence and no error. A block that is written before the commit
 of the machine part is committed with the archive, and a later block gets a commit of its
 own. Since version 0.13.0.
 

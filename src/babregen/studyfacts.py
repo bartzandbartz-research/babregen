@@ -24,16 +24,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen.studyplan import StudyPlan
+from babregen._tools import ConfigurationError
+from babregen.studyplan import StudyPlan, strict_keys
 
 __all__ = [
     "AGAIN",
+    "DEVIATIONS",
     "NOT_MACHINE",
     "Results",
     "StudyFacts",
     "expected_verdict",
     "find_results",
     "in_order",
+    "read_deviations",
     "read_found",
     "reproduction",
     "reviews_wait",
@@ -249,6 +252,47 @@ def reproduction(run: Mapping[str, object], again: Mapping[str, object] | None) 
         and final.get("sha256") == mine.get("sha256")
     )
     return "reproduced" if same else "differs"
+
+
+DEVIATIONS = "deviations.toml"
+"""The file of the deviations that a person recorded, directly below the study directory."""
+
+_DEVIATION_KEYS: dict[str, type] = {"id": str, "clause": int, "text": str}
+
+
+def read_deviations(path: Path) -> list[dict]:
+    """The ``[[deviation]]`` blocks of the file `path`, as ``babregen add-deviation`` writes them.
+
+    Args:
+        path: The file, usually ``<study>/deviations.toml``; it need not exist.
+
+    Returns:
+        list[dict]: The blocks in the order of the file, each with ``id``, ``clause`` and
+            ``text``; empty if the file does not exist.
+
+    Raises:
+        ConfigurationError: If the file is not valid TOML, holds a key that the command
+            does not write, or a block lacks one of the three keys or has a value of
+            another type. The message names the file.
+    """
+    if not path.exists():
+        return []
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise ConfigurationError(f"{path}: invalid TOML ({exc})") from exc
+    strict_keys(path, data, {"deviation": list}, "")
+    blocks = data.get("deviation", [])
+    for block in blocks:
+        if not isinstance(block, dict):
+            raise ConfigurationError(f"{path}: deviation must be an array of tables")
+        strict_keys(path, block, _DEVIATION_KEYS, "deviation.")
+        missing = [key for key in _DEVIATION_KEYS if key not in block]
+        if missing:
+            raise ConfigurationError(
+                f"{path}: a block [[deviation]] lacks {', '.join(missing)}"
+            )
+    return blocks
 
 
 def survivors(report: Mapping[str, object]) -> tuple[str, ...]:

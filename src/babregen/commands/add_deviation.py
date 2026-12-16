@@ -7,8 +7,10 @@ A deviation from the protocol record is entered when it occurs, as one ``[[devia
 block of ``<study>/deviations.toml`` with an id, the number of the clause and what
 happened. The command writes the block from its options, so no line of the file is typed
 in an editor or pasted into a here-document. It appends: an earlier block stays byte for
-byte as it is. A block that repeats the clause and the text of an earlier block is refused. ``babregen report`` does not read the file. The file holds what only the
-person knows, and the report lists what the run records show.
+byte as it is. A block that repeats the clause and the text of an earlier block is
+refused. The file is read by `babregen.studyfacts.read_deviations`, and ``babregen
+report`` lists its blocks apart from the deviations that the run records show: the file
+holds what only the person knows.
 """
 
 from __future__ import annotations
@@ -23,36 +25,11 @@ from babregen._tools import ConfigurationError
 from babregen.commands import add_command, position
 from babregen.commands._output import print_exact
 from babregen.spec import RegenSpec, SpecError, toml_string
+from babregen.studyfacts import DEVIATIONS, read_deviations
 
-__all__ = ["NAME", "append", "register"]
-
-NAME = "deviations.toml"
-"""The file of the deviations, directly below the study directory."""
+__all__ = ["append", "register"]
 
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
-_KEYS: dict[str, type] = {"id": str, "clause": int, "text": str}
-
-
-def _held(path: Path) -> list[dict]:
-    """The blocks that the file holds; a file that the command did not write is refused."""
-    if not path.exists():
-        return []
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise ConfigurationError(f"{path}: invalid TOML ({exc})") from exc
-    config.strict_keys(path, data, {"deviation": list}, "")
-    blocks = data.get("deviation", [])
-    for block in blocks:
-        if not isinstance(block, dict):
-            raise ConfigurationError(f"{path}: deviation must be an array of tables")
-        config.strict_keys(path, block, _KEYS, "deviation.")
-        missing = [key for key in _KEYS if key not in block]
-        if missing:
-            raise ConfigurationError(
-                f"{path}: a block [[deviation]] lacks {', '.join(missing)}"
-            )
-    return blocks
 
 
 def append(
@@ -105,8 +82,8 @@ def append(
         raise SpecError(
             "--text: say what happened; the text of a deviation is not empty"
         )
-    path = directory / NAME
-    held = _held(path)
+    path = directory / DEVIATIONS
+    held = read_deviations(path)
     taken = [block["id"] for block in held]
     new_id = block_id if block_id is not None else f"D{len(held) + 1}"
     if not _ID.fullmatch(new_id):
@@ -164,7 +141,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         description="Append one [[deviation]] block to DIR/deviations.toml: an id, the "
         "number of the clause and what happened. An earlier block stays as it is, and a "
         "block that repeats the clause and the text of an earlier one is refused. "
-        "babregen report does not read the file.",
+        "babregen report lists the blocks apart from the deviations that the files show.",
     )
     command.add_argument("dir", type=Path, metavar="DIR", help="the study directory")
     command.add_argument(

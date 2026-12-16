@@ -10,12 +10,14 @@ babregen-slm builds its pages on the same functions."""
 pace = "slow"
 public = [
     "AGAIN",
+    "DEVIATIONS",
     "NOT_MACHINE",
     "Results",
     "StudyFacts",
     "expected_verdict",
     "find_results",
     "in_order",
+    "read_deviations",
     "read_found",
     "reproduction",
     "reviews_wait",
@@ -27,6 +29,7 @@ public = [
 ]
 depends_on = [
     "babregen._git",
+    "babregen._tools",
     "babregen.studyplan.StudyPlan",
 ]
 evaluations = ["tests/test_regen_eval_studyfacts.py"]
@@ -94,6 +97,29 @@ ref = "src/babregen/study.py"
 kind = "code"
 
 [[consumers]]
+ref = "src/babregen/commands/add_deviation.py"
+kind = "code"
+note = "reads the file that it appends to with read_deviations"
+
+[[consumers]]
 ref = "tests/test_regen_eval_study.py"
 kind = "test"
 note = "compares the report with the facts of the same study"
+
+[[intent]]
+id = "FACTS-3"
+scope = "read_deviations, DEVIATIONS"
+invariant = """
+read_deviations reads the file DEVIATIONS (deviations.toml) of a study directory as babregen
+add-deviation writes it: the blocks [[deviation]] with an id, the number of the clause and a
+text, in the order of the file. A file that does not exist holds no block. A file that is not
+valid TOML, holds another key or block, or lacks one of the three keys or has one of another
+type is a ConfigurationError that names the file. The command and babregen report read the file
+with this one function."""
+reason = """
+The command refuses a file that it did not write, and the report lists the blocks of the file.
+Two readers of one format drift apart: the report would list a block that the command refuses,
+or refuse one that the command appends."""
+evaluations = [
+    "test_the_deviations_file_is_read_as_the_command_writes_it_and_a_bad_one_is_refused"
+]

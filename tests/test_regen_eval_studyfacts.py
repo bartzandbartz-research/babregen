@@ -17,6 +17,7 @@ from conftest import git
 from study_help import STUDY, closed_machine_part, name_the_study, run
 
 from babregen import studyfacts
+from babregen._tools import ConfigurationError
 
 pytestmark = pytest.mark.regen
 
@@ -136,3 +137,25 @@ def test_the_rules_of_one_record_are_functions_that_the_report_shares():
     assert studyfacts.expected_verdict("calc-positive") == "accepted"
     assert studyfacts.expected_verdict("calc-negative-r2") == "rejected"
     assert studyfacts.expected_verdict("calc_other") == ""
+
+
+def test_the_deviations_file_is_read_as_the_command_writes_it_and_a_bad_one_is_refused(
+    tmp_path,
+):
+    path = tmp_path / studyfacts.DEVIATIONS
+    assert studyfacts.read_deviations(path) == []  # no file, no block
+    path.write_text(
+        '[[deviation]]\nid = "D1"\nclause = 3\ntext = "The server was down."\n'
+    )
+    assert studyfacts.read_deviations(path) == [
+        {"id": "D1", "clause": 3, "text": "The server was down."}
+    ]
+    for bad, why in (
+        ("[[deviation]\n", "invalid TOML"),
+        ('[[deviation]]\nid = "D1"\n', "lacks clause, text"),
+        ('[[deviation]]\nid = "D1"\nclause = "3"\ntext = "x"\n', "must be an integer"),
+        ("other = 1\n", "unknown key"),
+    ):
+        path.write_text(bad)
+        with pytest.raises(ConfigurationError, match=why):
+            studyfacts.read_deviations(path)

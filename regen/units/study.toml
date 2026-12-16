@@ -7,7 +7,8 @@
 summary = """
 The reader of a study directory and the writer of its report (`babregen report`): the numbers
 of the controls, the mutation analysis, the runs, the gate and the coding, the deviations
-from the protocol that the files show, recommendations from fixed rules with their evidence,
+from the protocol that the files show and those that a person recorded, the hashes of the
+archive that it recomputes, recommendations from fixed rules with their evidence,
 what the results confirm, the charts, and the draft of each unit record against the record at
 the base commit. It names the four research questions of a study and the sections that
 answer them, and gives the report as Markdown, as a page and as data. It is deterministic,
@@ -167,7 +168,8 @@ scope = "Study.deviations"
 invariant = """
 The deviations are what the files show against a protocol: more than one protocol record, base
 commit, babregen version or generator; a unit and seed with more than one completed run (an
-aborted run does not count); a missing or aborted canary; a control against its expectation; a
+aborted run does not count) where the plan of regen/ui.toml does not name that repetition, or
+all differences from that plan (STU-18); a missing or aborted canary; a control against its expectation; a
 run that is not reproduced; a survivor without a verdict after a complete gate; a rejected run
 without a category after a complete coding; a mutation analysis on a dirty tree. The protocol
 record must exist, must have an approver that is no placeholder in angle brackets, and must be
@@ -187,7 +189,7 @@ decisions = ["study-report"]
 id = "STU-5"
 scope = "report_markdown, report_html, study_charts"
 invariant = """
-The report has nine sections in a fixed order, holds no time of its writing and no absolute
+The report has eleven sections in a fixed order, holds no time of its writing and no absolute
 path, and is the same text for the same files. The section of the recommendations numbers them
 R1, R2 and so on, lists them in a table by priority, and gives each place a part with the
 finding, the evidence, what to do, how to check and the files of each recommendation; it names
@@ -413,6 +415,139 @@ survivor is read from its change and not from its id."""
 evaluations = [
     "test_the_mutation_table_counts_the_baseline_and_the_mutants_killed_by_the_limit",
     "test_a_mutation_file_without_the_new_keys_shows_a_dash_and_no_survivors_a_sentence",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-18"
+scope = "_deviations, Study.plan_note, Study.repetition_note"
+invariant = """
+If regen/ui.toml holds a plan with units and seeds for the study directory, the report
+compares the completed runs with it. A planned run (unit and seed) with fewer completed runs
+than the plan names is a deviation, and so is a unit and seed with more, and a completed run
+whose unit and seed the plan does not name. The plan names two completed runs for a seed that
+it lists as a repetition, so the second one is no deviation, gives no recommendation of the
+place report and is said in one sentence of the section on the runs. An aborted run counts
+nowhere. Without a plan, or with a plan that names no run, a unit and seed with more than one
+completed run stays a deviation. One sentence of the section Deviations says whether the runs
+were compared with a plan."""
+reason = """
+The protocol repeats one seed on purpose, and a report that lists this repetition as a
+deviation sends the author to explain what the plan states. A planned run that was never made
+is a deviation that no count of the runs shows."""
+evaluations = [
+    "test_a_planned_run_without_a_completed_run_is_a_deviation",
+    "test_a_completed_run_that_the_plan_does_not_name_is_a_deviation",
+    "test_a_repetition_that_the_plan_names_is_no_deviation_and_no_recommendation",
+    "test_the_deviations_say_whether_the_runs_were_compared_with_a_plan",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-19"
+scope = "Study.repeats, the section on the runs"
+invariant = """
+Each completed run after the first completed run of its unit and seed (the one that started first,
+by name on equal times, whatever the names are; a seed without a record is shown as not recorded) has one row in the
+section on the runs against that first run, so every repeated seed that the plan comparison
+accepts has a row. A row holds the unit, the seed, the two run names, and whether the hash of the first prompt, the text of the
+first reply in sessions.jsonl, the hash of the final module and the verdict are the same, as
+yes, no, or a dash if one of the two records does not hold the value. Without a pair there is
+no table."""
+reason = """
+A repeated seed states whether the seed fixes the reply on the server. The answer is in the
+first prompt, the first reply and the final module, and a reader should not compare the files
+by hand."""
+evaluations = [
+    "test_a_run_and_its_repetition_are_compared_by_prompt_reply_module_and_verdict",
+    "test_the_repetition_table_pairs_the_completed_runs_of_a_seed_by_any_name",
+    "test_the_first_run_of_a_repeated_seed_is_the_one_that_started_first",
+    "test_a_completed_run_without_a_seed_is_shown_as_not_recorded",
+    "test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_html_and_document",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-20"
+scope = "Study.integrity, Study.differences, the section Integrity of the archive"
+invariant = """
+The report recomputes the SHA-256 of the bytes of the archived bundle.md of each run, of the
+kept module <module>-<n>.py of each attempt that wrote a module, and of the kept final
+candidate, and compares them with inputs.bundle_sha256, attempt.sha256 and final.sha256. It
+compares inputs.bundle_sha256 and inputs.module_sha256 across the runs of one unit, and
+tool.python, tool.pytest and tool.packages_sha256 across the runs, the rescored copies, the
+controls and the mutation reports (python, pytest and packages_sha256 of that file); the most
+common value is the one that the others are compared with. On a tie there is no common value:
+every record of the group differs, and the line lists the distinct values with their counts in
+sorted order. A table gives for each check the number checked, agreeing, differing, and not
+recorded (only a record that holds no hash or no value; a recorded hash whose kept file is
+missing, whose files are several, or which is a symbolic link or lies outside the run
+directory is a difference, and such a file is not opened). One line for each difference names
+the file or the run, and each difference is also a deviation. Nothing below a directory named sealed or proposals is opened. The section Limits
+says which hashes the report recomputes and that gate check, coding check and rescore verify
+the rest."""
+reason = """
+The report said that it trusted the files, and a hand edit of a kept module or a bundle, or a
+run on another environment, would have passed into the numbers unseen. The hashes are already
+in the records, and the files are in the archive, so the report can check them without a
+model or a run."""
+evaluations = [
+    "test_an_archive_whose_hashes_and_environment_agree_has_no_difference",
+    "test_each_kind_of_difference_is_counted_named_with_its_file_and_a_deviation",
+    "test_a_record_without_a_value_is_not_recorded_and_no_difference",
+    "test_the_report_reads_nothing_below_sealed_or_proposals",
+    "test_a_recorded_hash_with_a_missing_kept_file_is_a_difference_and_not_recorded_is_not",
+    "test_several_files_for_one_attempt_are_a_difference",
+    "test_a_symbolic_link_or_a_file_outside_the_run_is_a_difference_and_not_opened",
+    "test_a_tie_for_the_most_common_value_names_no_reference_value",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-21"
+scope = "Study.recorded, Study.order, the sections Deviations and Integrity of the archive"
+invariant = """
+If the study directory holds deviations.toml, the section Deviations lists its blocks (id,
+clause, text) under a line that says a person recorded them, apart from the deviations that
+the files show, and they are no part of Study.deviations. A file that cannot be read gives one
+sentence and no error. The section Integrity of the archive gives for the controls, the
+canary, the runs, the reproduction and the first rating of the gate (rated_at in
+gate/rating-*.toml, never in sealed/) the earliest started and the latest finished, and says
+whether the stages are in the order controls and canary before the first run, runs before the
+reproduction, reproduction before the first rating. A stage that begins before the previous
+one ended is a deviation. A time that is missing is a dash and decides nothing."""
+reason = """
+Only the person knows why a hash was changed or a server was down, and the protocol asks for
+the list. The order of the stages is the freeze: a control scored after the first run is not
+a control of that run."""
+evaluations = [
+    "test_the_deviations_that_a_person_recorded_are_listed_apart",
+    "test_a_deviations_file_that_cannot_be_read_gives_one_sentence_and_no_crash",
+    "test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_deviation",
+    "test_a_missing_time_is_a_dash_and_decides_nothing",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-22"
+scope = "Study.freeze, Study.freeze_note, the section Protocol and freeze"
+invariant = """
+The section Protocol and freeze lists, with their number, the files outside the study
+directory that changed between the one base commit of the study and HEAD (at most 30 of them
+by name), and says that this is a fact that the protocol record judges. It is no deviation. If
+the files name no base commit or more than one, the study directory is not inside the
+project, the project is in no git repository, git cannot be run or does not know the commit,
+one sentence says that this was not checked. The report never fails for it and never prints a
+path outside the project."""
+reason = """
+The freeze is the promise that the project did not change between the base commit and the
+runs. A reader sees at once whether files changed, and a copy of the tree without history,
+as the tests and the archives make, still gives a report."""
+evaluations = [
+    "test_the_files_that_changed_since_the_base_commit_are_listed_as_a_fact",
+    "test_a_freeze_in_no_git_repository_has_one_sentence_and_never_raises",
+    "test_a_freeze_with_an_unknown_or_ambiguous_base_has_one_sentence",
+    "test_a_study_directory_outside_the_project_prints_no_path_of_the_machine",
 ]
 decisions = ["study-report"]
 

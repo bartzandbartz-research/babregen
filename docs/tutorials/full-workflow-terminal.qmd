@@ -649,9 +649,9 @@ text = "What the clause says, what happened, and when."
 it. `--clause` is the number of the clause that the deviation concerns, and `--text`
 says in a sentence or two what the clause says, what happened and when. An earlier block
 stays as it is, and a file that holds anything but such blocks is refused. A study
-without a deviation has no such file. The report does not read the file: the section
-"Deviations" of `babregen report` lists what the run records show (@sec-fw-report), and
-the file holds what only you know.
+without a deviation has no such file. The section "Deviations" of `babregen report`
+lists the blocks of the file apart from what the run records show (@sec-fw-report). The
+file holds what only you know.
 
 A block that is written before the commit of the machine part is committed with the
 archive. A later block gets a commit of its own:
@@ -1359,20 +1359,26 @@ counts of the runs, the deviations and the recommendations. It writes three thin
 
 | file | what it is | for |
 |:--|:--|:--|
-| `regen/runs/study/REPORT.md` | the report as Markdown, ten sections | the archive; the same files, base commit and babregen version give the same bytes |
+| `regen/runs/study/REPORT.md` | the report as Markdown, eleven sections | the archive; the same files, base commit and babregen version give the same bytes |
 | `regen/runs/study/REPORT.html` | the same report as one page with five charts | reading; the page loads nothing |
 | `regen/runs/study/figures/<name>.svg` and `.pdf` | the charts `runs`, `attempts`, `mutation`, `verdicts`, `categories` | a paper; the PDF is a vector file in greys |
 
 : What `babregen report` writes. {#tbl-fw-report-files}
 
-Three sections go beyond the two reports of the human steps:
+Four sections go beyond the two reports of the human steps:
 
 - "Deviations" lists what the files show against a protocol: a unit and seed with two
   completed runs, a protocol record whose `approved_by` is still a placeholder, a
   citation of the record that was added after the freeze, a control against its
-  expectation, a run that is not reproduced. The report states them and does not judge
-  them. A second run of seed 1 of `fibonacci` is in the list although the protocol of
-  the study plans it; say so where you write up the results.
+  expectation, a run that is not reproduced, and every difference that the plan of
+  `regen/ui.toml` shows (a planned run that is missing, a run that the plan does not
+  name). The second run of seed 1 of `fibonacci` is no deviation, because the plan names
+  the repetition. The report states the deviations and does not judge them, and it lists
+  the blocks of `deviations.toml` apart from them.
+- "Integrity of the archive" recomputes the hashes of the bundles, the kept modules and
+  the final candidates, compares the hashes of the inputs and the environment of the
+  scoring across the records, and gives the order in time of the stages. A difference
+  is also a deviation.
 - "Recommendations" has one numbered entry for each thing to do, from fixed rules: the
   changes of @tbl-fw-follows with the files of the unit, the steps of the study that are
   left, and what the attempts of the runs show. @sec-fw-recommendations reads them.
@@ -1428,6 +1434,9 @@ coding found nothing. A study with rejected runs gives more entries.
 | R3, low: three survivors have the verdict `equivalent` | lines 9 and 13 of `src/mathregen/primes.py`, with your reasons | Nothing is required. A line that no public call reaches can be removed; `babregen mutate primes` then shows fewer survivors |
 
 : Three recommendations of the study of 2026-12-10 (`archive/study-v3` of babregen-examples), and their use. The counts are those of that study and differ in yours. {#tbl-fw-recommendations}
+
+A later version of babregen leaves out an entry like R4 if the plan of `regen/ui.toml`
+names the repetition, because the second run is then no deviation.
 
 Three rules keep a change honest. A change of a record or of the generator is a
 hypothesis, and only new runs test it. New runs belong to a new protocol record with a

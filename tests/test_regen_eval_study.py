@@ -44,14 +44,15 @@ def run_toml(
     attempts: int = 1,
     sha: str = "aa",
     record: str = "why-add",
+    hour: int = 10,
 ) -> str:
     lines = ['unit = "calc"', f'protocol = "{protocol}"']
     if protocol != "score":
         lines.append(f'protocol_record = "{record}"')
     lines += [
         'babregen_version = "0.6.0"',
-        'started = "2026-01-01T10:00:00Z"',
-        'finished = "2026-01-01T10:01:00Z"',
+        f'started = "2026-01-01T{hour:02d}:00:00Z"',
+        f'finished = "2026-01-01T{hour:02d}:01:00Z"',
         f'status = "{status}"',
     ]
     if accepted is not None and protocol != "canary":
@@ -72,16 +73,31 @@ def run_toml(
     return "\n".join(lines) + "\n"
 
 
+def put_record(root: Path, rel: str, text: str) -> None:
+    """Write a ``run.toml``. A regeneration run that records ``final.sha256`` gets the
+    kept file of that attempt, and the record gets the real hash of its bytes: two runs
+    with the same value in `run_toml` keep the same file."""
+    match = re.search(r'\[final\]\nattempt = (\d+)\nsha256 = "([^"]*)"', text)
+    if match:
+        code = f"x = {match[2]!r}\n"
+        if 'protocol = "regeneration"' in text:
+            folder = f"{STUDY}/{Path(rel).parent.as_posix()}"
+            write(root, f"{folder}/calc-{match[1]}.py", code)
+        text = text.replace(f'sha256 = "{match[2]}"', f'sha256 = "{sha(code)}"')
+    write(root, f"{STUDY}/{rel}", text)
+
+
 def make_study(root: Path, base: str = "c0ffee") -> Path:
     """A finished study of the sample unit: 2 controls, 3 mutants, a canary, 4 runs."""
-    put = lambda rel, text: write(root, f"{STUDY}/{rel}", text)
-    put("controls/calc-positive/run.toml", run_toml(base, protocol="score"))
+    put = lambda rel, text: put_record(root, rel, text)
+    put("controls/calc-positive/run.toml", run_toml(base, protocol="score", hour=8))
     put(
         "controls/calc-negative/run.toml",
-        run_toml(base, protocol="score", accepted=False),
+        run_toml(base, protocol="score", accepted=False, hour=8),
     )
     put(
-        "controls/calc_other/run.toml", run_toml(base, protocol="score", accepted=False)
+        "controls/calc_other/run.toml",
+        run_toml(base, protocol="score", accepted=False, hour=8),
     )
     put(
         "mutation/calc.toml",
@@ -93,7 +109,7 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
         '[[mutant]]\nid = "M003"\nkilled = false\nline = 9\n'
         'original = "return 1"\nmutated = "return 2"\n',
     )
-    put("canary/run.toml", run_toml(base, protocol="canary"))
+    put("canary/run.toml", run_toml(base, protocol="canary", hour=9))
     put("calc-seed1-try1/run.toml", run_toml(base, seed=1, attempts=1, sha="a1"))
     put("calc-seed2-try1/run.toml", run_toml(base, seed=2, attempts=2, sha="a2"))
     put(
@@ -105,10 +121,13 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
         run_toml(base, seed=4, status="aborted", accepted=None, attempts=1),
     )
     for name, sha in (("calc-seed1-try1", "a1"), ("calc-seed2-try1", "a2")):
-        put(f"rescore/{name}/run.toml", run_toml(base, protocol="score", sha=sha))
+        put(
+            f"rescore/{name}/run.toml",
+            run_toml(base, protocol="score", sha=sha, hour=11),
+        )
     put(
         "rescore/calc-seed3-try1/run.toml",
-        run_toml(base, protocol="score", accepted=False, sha="a3"),
+        run_toml(base, protocol="score", accepted=False, sha="a3", hour=11),
     )
     put(
         "gate/verdicts.toml",
@@ -163,7 +182,22 @@ def set_attempts(root: Path, run: str, *kinds: str) -> None:
             "def add(a, b):\n    # a comment\n"
             + ("    return a - b\n" if failed else "    return a + b\n")
         )
-    path.write_text("\n".join(lines) + "\n")
+    text = "\n".join(lines) + "\n"
+    kept = sorted(path.parent.glob("calc-*.py"), key=lambda f: int(f.stem[5:]))
+    if kept and "[final]" in text:
+        # the final candidate is the last one that was kept, and its hash is recorded
+        digest = hashlib.sha256(kept[-1].read_bytes()).hexdigest()
+        text = re.sub(
+            r'(\[final\]\nattempt = )\d+(\nsha256 = )"[^"]*"',
+            rf'\g<1>{kept[-1].stem[5:]}\g<2>"{digest}"',
+            text,
+        )
+        copy = root / STUDY / "rescore" / run / "run.toml"
+        if copy.is_file():
+            copy.write_text(
+                re.sub(r'(sha256 = )"[^"]*"', rf'\g<1>"{digest}"', copy.read_text())
+            )
+    path.write_text(text)
     (path.parent / "sessions.jsonl").write_text(
         "".join(json.dumps(entry) + "\n" for entry in sessions)
     )
@@ -314,7 +348,7 @@ def test_a_control_or_a_reproduction_that_fails_is_a_deviation_of_the_harness(re
     edit(
         repo,
         f"{STUDY}/rescore/calc-seed2-try1/run.toml",
-        'sha256 = "a2"',
+        f'sha256 = "{sha("x = \'a2\'\n")}"',
         'sha256 = "zz"',
     )
     edit(
@@ -619,11 +653,14 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         "Runs and reproduction",
         "Gate on the surviving mutants",
         "Coding of the rejected runs",
+        "Integrity of the archive",
         "Deviations",
         "Recommendations",
         "Limits",
     ]
-    assert str(repo) not in text and not re.search(r"20\d\d-\d\d-\d\dT(?!10:0)", text)
+    assert str(repo) not in text and not re.search(
+        r"20\d\d-\d\d-\d\dT(?!(?:08|09|10|11):0)", text
+    )
     for wanted in (
         f"| {UNIT} | 3 | 1 | 2 | 33.3% | M002, M003 |",
         f"| {UNIT} | 4 | 2 | 1 | 1 | 2 of 3 |",
@@ -641,7 +678,8 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     # the recommendations: a table by priority, then one part for each place
     make_attempts(repo)
     text = report_markdown(read(repo))
-    parts = [line[4:] for line in text.splitlines() if line.startswith("### ")]
+    body = sections_of(text)["Recommendations"]
+    parts = [line[4:] for line in body.splitlines() if line.startswith("### ")]
     assert parts == [
         "Specification: the records and the durable evaluations",
         "Generator and protocol",
@@ -700,11 +738,12 @@ def test_the_page_is_one_file_that_loads_nothing(repo):
     assert page.count("<svg") == 5 and page.count("<figcaption>") == 5
     assert not re.search(r"<script|<link|<img|src=|@import|url\(", page)
     assert 'href="' not in page
-    assert page.count("<h2>") == 10 and "<code>regen/runs/study</code>" in page
+    assert page.count("<h2>") == 11 and "<code>regen/runs/study</code>" in page
     assert "<td>2 of 3</td>" in page
     # the page holds the recommendations of the Markdown report, part by part
     text = report_markdown(study)
-    assert page.count("<h3>") == text.count("\n### ") == 3
+    # three parts of the recommendations and the heading "Order in time"
+    assert page.count("<h3>") == text.count("\n### ") == 4
     assert (
         len(re.findall(r"<p>R\d", page))
         == len(re.findall(r"\nR\d", text))
@@ -739,7 +778,7 @@ def test_a_model_summary_is_marked_and_its_unknown_numbers_are_listed(repo):
     assert "It is not part of the deterministic report and it may be wrong" in tail
     assert "do not occur in the report: 50, 1,5, 77." in tail
     page = report_html(study, summary)
-    assert page.count("<h2>") == 11 and '<div class="model">' in page
+    assert page.count("<h2>") == 12 and '<div class="model">' in page
     assert "do not occur in the report: 50, 1,5, 77." in page
     clean = model_summary(report, "Of 4 runs 2 were accepted.", "m", 1)
     assert clean.unknown_numbers == ()
@@ -919,6 +958,7 @@ def test_a_section_that_answers_a_question_names_it_and_no_other_section_does(
         "Runs and reproduction",
         "Gate on the surviving mutants",
         "Coding of the rejected runs",
+        "Integrity of the archive",
         "Deviations",
         "Recommendations",
         "Limits",
@@ -1100,7 +1140,7 @@ def test_the_document_holds_the_sections_of_the_markdown_as_data(git_repo):
     assert document["format"] == REPORT_FORMAT == 1 and document["study"] == STUDY
     assert document["research_questions"] == RESEARCH_QUESTIONS
     sections = document["sections"]
-    assert [list(s) for s in sections] == [["title", "question", "blocks"]] * 10
+    assert [list(s) for s in sections] == [["title", "question", "blocks"]] * 11
     assert [(s["title"], s["question"]) for s in sections] == [
         ("Protocol and freeze", None),
         ("Drafts of the unit records", "RQ1"),
@@ -1109,6 +1149,7 @@ def test_the_document_holds_the_sections_of_the_markdown_as_data(git_repo):
         ("Runs and reproduction", "RQ3"),
         ("Gate on the surviving mutants", "RQ2"),
         ("Coding of the rejected runs", "RQ4"),
+        ("Integrity of the archive", None),
         ("Deviations", None),
         ("Recommendations", None),
         ("Limits", None),
@@ -1236,7 +1277,7 @@ def rich_run(
 
 
 def put_run(root: Path, name: str, text: str) -> None:
-    write(root, f"{STUDY}/{name}/run.toml", text)
+    put_record(root, f"{name}/run.toml", text)
 
 
 def table_of(text: str, header: str) -> list[list[str]]:
@@ -1496,3 +1537,728 @@ def test_a_mutation_file_without_the_new_keys_shows_a_dash_and_no_survivors_a_se
     assert "| unit | mutant | line" not in out
     assert "No mutant survives, so there is no table of survivors." in out
     assert table_of(out, "unit | mutants")[1][-1] == "0"
+
+
+# ----------------------------------------------------- the plan, repetitions, integrity
+
+
+def planned(root: Path, seeds, repetitions=()) -> None:
+    """Write the plan of the study into ``regen/ui.toml``: one unit, these seeds."""
+    plan = studyplan.StudyPlan(
+        units=(UNIT,),
+        seeds=tuple(seeds),
+        repetitions=tuple((UNIT, seed) for seed in repetitions),
+    )
+    studyplan.write_ui(root, studyplan.UiConfig(study="study", plan=plan))
+
+
+def again_run(root: Path, seed: int = 1, **kw) -> None:
+    """A completed second run of a seed, named as a repetition."""
+    put_run(root, f"calc-seed{seed}-again-try1", run_toml("c0ffee", seed=seed, **kw))
+
+
+def test_a_planned_run_without_a_completed_run_is_a_deviation(repo):
+    make_study(repo)
+    planned(repo, (1, 2, 3, 4, 5))
+    found = read(repo).deviations
+    assert found == (
+        f"{UNIT}, seed 4: the plan names a run, but the study holds 0 completed runs",
+        f"{UNIT}, seed 5: the plan names a run, but the study holds 0 completed runs",
+    )  # seed 4 has an aborted run only
+    planned(repo, (1, 2, 3), (1,))
+    assert read(repo).deviations == (
+        (
+            f"{UNIT}, seed 1: the plan names a run and its repetition, but the study "
+            "holds 1 completed run"
+        ),
+    )
+
+
+def test_a_completed_run_that_the_plan_does_not_name_is_a_deviation(repo):
+    make_study(repo)
+    planned(repo, (1, 2))
+    assert read(repo).deviations == (
+        (
+            f"calc-seed3-try1 ({UNIT}, seed 3) is a completed run that the plan does "
+            "not name"
+        ),
+    )  # the aborted run of seed 4 is no completed run
+    again_run(repo, 2)
+    planned(repo, (1, 2, 3))
+    assert "no deviation" not in "\n".join(read(repo).deviations)
+    assert any(
+        f"{UNIT}, seed 2: 2 completed runs (calc-seed2-again-try1, calc-seed2-try1), "
+        "but the plan names a run" in d
+        for d in read(repo).deviations
+    )
+
+
+def test_a_repetition_that_the_plan_names_is_no_deviation_and_no_recommendation(repo):
+    make_study(repo)
+    again_run(repo, 1, sha="a1")
+    put_run(  # the copy that the reproduction of the repetition needs
+        repo,
+        "rescore/calc-seed1-again-try1",
+        run_toml("c0ffee", protocol="score", sha="a1", hour=11),
+    )
+    study = read(repo)
+    assert any("seed 1: 2 completed runs" in d for d in study.deviations)
+    assert any(r.place == "report" for r in study.recommendations)
+    planned(repo, (1, 2, 3), (1,))
+    study = read(repo)
+    assert not [d for d in study.deviations if "seed 1" in d or "plan" in d]
+    assert not any(r.place == "report" for r in study.recommendations)
+    text = report_markdown(study)
+    assert (
+        "A second completed run of such a seed is no deviation"
+        in sections_of(text)["Runs and reproduction"]
+    )
+    assert "seed 1: 2 completed runs" not in text
+
+
+def test_the_deviations_say_whether_the_runs_were_compared_with_a_plan(repo):
+    make_study(repo)
+    section = sections_of(report_markdown(read(repo)))["Deviations"]
+    assert "The runs were not compared with a plan" in section
+    planned(repo, (1, 2, 3, 4))
+    section = sections_of(report_markdown(read(repo)))["Deviations"]
+    assert "The runs were compared with the plan of `regen/ui.toml`" in section
+    studyplan.write_ui(
+        repo, studyplan.UiConfig(study="study", plan=studyplan.StudyPlan())
+    )
+    section = sections_of(report_markdown(read(repo)))["Deviations"]
+    assert "The runs were not compared with a plan" in section
+
+
+REPEAT_HEADER = "unit | seed | run | repetition | same first prompt"
+
+
+def add_session(root: Path, name: str, prompt: str, reply: str | None) -> None:
+    path = root / STUDY / name / "run.toml"
+    path.write_text(
+        path.read_text() + f'[[session]]\nn = 1\nprompt_sha256 = "{prompt}"\n'
+    )
+    if reply is not None:
+        entry = {"session": {"n": 1}, "reply": {"choices": [{"text": reply}]}}
+        (path.parent / "sessions.jsonl").write_text(json.dumps(entry) + "\n")
+
+
+def test_a_run_and_its_repetition_are_compared_by_prompt_reply_module_and_verdict(repo):
+    make_study(repo)
+    assert REPEAT_HEADER not in report_markdown(read(repo))
+    again_run(repo, 1, sha="a1")
+    add_session(repo, "calc-seed1-try1", "p1", "reply")
+    add_session(repo, "calc-seed1-again-try1", "p1", "reply")
+    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
+    # the first run of the seed is the first by name, whatever the names are
+    assert row == [UNIT, "1", "calc-seed1-again-try1", "calc-seed1-try1"] + ["yes"] * 4
+    again_run(repo, 1, sha="b1", accepted=False)
+    add_session(repo, "calc-seed1-again-try1", "p2", "other")
+    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
+    assert row[4:] == ["no"] * 4
+    again_run(repo, 1, sha="a1")
+    (repo / STUDY / "calc-seed1-again-try1" / "sessions.jsonl").unlink()
+    add_session(repo, "calc-seed1-again-try1", "p1", None)
+    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
+    assert row[4:] == ["yes", "-", "yes", "yes"]
+    put_run(repo, "calc-seed1-again-try1", run_toml("c0ffee", seed=1, sha="a1"))
+    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
+    assert row[4:] == ["-", "-", "yes", "yes"]
+    assert read(repo).repeats[0]["again"] == "calc-seed1-try1"
+
+
+CODE_ONE = "x = 1\n"
+CODE_TWO = "x = 2\n"
+BUNDLE = "the bundle\n"
+CHECK_HEADER = "check | checked | agree | differ | not recorded"
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def stamp(hour: int) -> str:
+    return f'started = "2026-01-01T{hour:02d}:00:00Z"\n'
+
+
+def tool_text(python: str = "3.14.2", pytest_: str = "9.2.0", packages: str = "pk"):
+    return f'[tool]\npython = "{python}"\npytest = "{pytest_}"\npackages_sha256 = "{packages}"\n'
+
+
+def sound_run(root: Path, name: str, seed: int) -> None:
+    """A run of two attempts whose files, hashes and environment agree."""
+    folder = root / STUDY / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "bundle.md").write_text(BUNDLE)
+    (folder / "calc-1.py").write_text(CODE_ONE)
+    (folder / "calc-2.py").write_text(CODE_TWO)
+    (folder / "run.toml").write_text(
+        'unit = "calc"\nprotocol = "regeneration"\nprotocol_record = "why-add"\n'
+        'status = "completed"\naccepted = true\n'
+        + stamp(10)
+        + '[base]\ncommit = "c0ffee"\n'
+        + tool_text()
+        + '[generator]\nmodel = "local/model"\nmodel_sha256 = "f00d"\ncontext_length = 4096\n'
+        + f"seed = {seed}\n"
+        + f'[inputs]\nbundle_sha256 = "{sha(BUNDLE)}"\nmodule_sha256 = "{sha("m")}"\n'
+        + f'[final]\nattempt = 2\nsha256 = "{sha(CODE_TWO)}"\n'
+        + f'[[attempt]]\nn = 1\nwrote_module = true\nsha256 = "{sha(CODE_ONE)}"\n'
+        + f'[[attempt]]\nn = 2\nwrote_module = true\nsha256 = "{sha(CODE_TWO)}"\n'
+    )
+
+
+def sound_study(root: Path) -> None:
+    """Two runs, a control, a canary, two rescored copies and a mutation report."""
+    for seed in (1, 2):
+        sound_run(root, f"calc-seed{seed}-try1", seed)
+        write(
+            root,
+            f"{STUDY}/rescore/calc-seed{seed}-try1/run.toml",
+            'unit = "calc"\nprotocol = "score"\nstatus = "completed"\naccepted = true\n'
+            + stamp(11)
+            + tool_text()
+            + f'[final]\nattempt = 2\nsha256 = "{sha(CODE_TWO)}"\n',
+        )
+    write(
+        root,
+        f"{STUDY}/controls/calc-positive/run.toml",
+        'unit = "calc"\nprotocol = "score"\nstatus = "completed"\naccepted = true\n'
+        + stamp(8)
+        + tool_text(),
+    )
+    write(
+        root, f"{STUDY}/canary/run.toml", run_toml("c0ffee", protocol="canary", hour=9)
+    )
+    write(
+        root,
+        f"{STUDY}/mutation/calc.toml",
+        f'unit = "{UNIT}"\nbase = "c0ffee"\ndirty = false\nplanted = 1\nkilled = 1\n'
+        'python = "3.14.2"\npytest = "9.2.0"\npackages_sha256 = "pk"\n'
+        '[[mutant]]\nid = "M001"\nkilled = true\n',
+    )
+
+
+def checks_of(text: str) -> dict[str, list[str]]:
+    rows = table_of(sections_of(text)["Integrity of the archive"], CHECK_HEADER)
+    return {row[0].split(":")[0].split(" hashes")[0]: row[1:] for row in rows[1:]}
+
+
+def test_an_archive_whose_hashes_and_environment_agree_has_no_difference(repo):
+    sound_study(repo)
+    study = read(repo)
+    assert study.deviations == ()
+    rows = checks_of(report_markdown(study))
+    assert rows == {
+        "inputs.bundle_sha256": ["2", "2", "0", "0"],
+        "inputs.module_sha256": ["2", "2", "0", "0"],
+        "bundle.md": ["2", "2", "0", "0"],
+        "tool.python": ["6", "6", "0", "0"],
+        "tool.pytest": ["6", "6", "0", "0"],
+        "tool.packages_sha256": ["6", "6", "0", "0"],
+        "kept module of each attempt": ["4", "4", "0", "0"],
+        "final candidate": ["2", "2", "0", "0"],
+    }
+    section = sections_of(report_markdown(study))["Integrity of the archive"]
+    assert "No difference was found." in section
+
+
+def break_file(root: Path, rel: str, old: str, new: str) -> None:
+    edit(root, f"{STUDY}/{rel}", old, new)
+
+
+DIFFERENCES = [
+    (
+        "inputs.bundle_sha256",
+        lambda r: break_file(r, "calc-seed2-try1/run.toml", sha(BUNDLE), "00" * 32),
+        "calc-seed2-try1/run.toml",
+        2,  # a group of two values has no most common one
+    ),
+    (
+        "inputs.module_sha256",
+        lambda r: break_file(r, "calc-seed2-try1/run.toml", sha("m"), "00" * 32),
+        "calc-seed2-try1/run.toml",
+        2,  # a group of two values has no most common one
+    ),
+    (
+        "bundle.md",
+        lambda r: (r / STUDY / "calc-seed2-try1" / "bundle.md").write_text("changed\n"),
+        "calc-seed2-try1/bundle.md",
+        1,
+    ),
+    (
+        "tool.python",
+        lambda r: break_file(r, "controls/calc-positive/run.toml", "3.14.2", "3.13.0"),
+        "controls/calc-positive/run.toml",
+        1,
+    ),
+    (
+        "tool.pytest",
+        lambda r: break_file(
+            r, "mutation/calc.toml", 'pytest = "9.2.0"', 'pytest = "8"'
+        ),
+        "mutation/calc.toml",
+        1,
+    ),
+    (
+        "tool.packages_sha256",
+        lambda r: break_file(
+            r,
+            "rescore/calc-seed1-try1/run.toml",
+            'packages_sha256 = "pk"',
+            'packages_sha256 = "zz"',
+        ),
+        "rescore/calc-seed1-try1/run.toml",
+        1,
+    ),
+    (
+        "kept module of each attempt",
+        lambda r: (r / STUDY / "calc-seed1-try1" / "calc-1.py").write_text("x = 9\n"),
+        "calc-seed1-try1/calc-1.py",
+        1,
+    ),
+    (
+        "final candidate",
+        lambda r: (r / STUDY / "calc-seed1-try1" / "calc-2.py").write_text("x = 9\n"),
+        "calc-seed1-try1/calc-2.py",
+        1,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("check", "damage", "where", "count"),
+    DIFFERENCES,
+    ids=[d[0] for d in DIFFERENCES],
+)
+def test_each_kind_of_difference_is_counted_named_with_its_file_and_a_deviation(
+    repo, check, damage, where, count
+):
+    sound_study(repo)
+    damage(repo)
+    study = read(repo)
+    text = report_markdown(study)
+    assert checks_of(text)[check][2] == str(count)
+    section = sections_of(text)["Integrity of the archive"]
+    lines = [x for x in section.splitlines() if x.startswith("- ") and where in x]
+    assert lines, section
+    assert any(f"{STUDY}/{where}" in d for d in study.deviations)
+    assert "No difference was found." not in section
+    for line in lines:
+        assert f"- {line[2:]}" in text and line[2:] in "\n".join(study.deviations)
+
+
+def test_a_record_without_a_value_is_not_recorded_and_no_difference(repo):
+    sound_study(repo)
+    break_file(repo, "rescore/calc-seed1-try1/run.toml", 'python = "3.14.2"\n', "")
+    break_file(repo, "calc-seed2-try1/run.toml", f'bundle_sha256 = "{sha(BUNDLE)}"', "")
+    (repo / STUDY / "calc-seed2-try1" / "bundle.md").unlink()
+    study = read(repo)
+    rows = checks_of(report_markdown(study))
+    assert rows["tool.python"] == ["6", "5", "0", "1"]
+    assert rows["bundle.md"] == ["2", "1", "0", "1"]
+    assert study.deviations == ()
+
+
+def test_the_report_reads_nothing_below_sealed_or_proposals(repo, monkeypatch):
+    make_study(repo)
+    study = repo / STUDY
+    clean = report_markdown(read(repo))
+    poison = {
+        "gate/sealed/run.toml": b"\xff\xfe this is [not toml\n",
+        "gate/sealed/rating-blind.toml": b'[[rating]]\nrated_at = "2000-01-01T00:00:00Z"\n',
+        "coding/proposals/run.toml": b"\xff\xfe this is [not toml\n",
+        "coding/proposals/bundle.md": b"poisoned",
+    }
+    for rel, content in poison.items():
+        (study / rel).parent.mkdir(parents=True, exist_ok=True)
+        (study / rel).write_bytes(content)
+    opened: list[str] = []
+    real = Path.open
+
+    def spy(self, *args, **kwargs):
+        opened.append(self.as_posix())
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", spy)
+    assert report_markdown(read(repo)) == clean
+    assert opened
+    assert not [p for p in opened if "sealed" in p or "proposals" in p]
+
+
+def test_the_deviations_that_a_person_recorded_are_listed_apart(repo):
+    from babregen.commands.add_deviation import append
+
+    make_study(repo)
+    append(repo / STUDY, 3, "The model server was down for an hour.")
+    append(repo / STUDY, 7, "A second seed was run by hand.", block_id="H1")
+    study = read(repo)
+    assert [(r["id"], r["clause"]) for r in study.recorded] == [("D1", 3), ("H1", 7)]
+    assert study.deviations == ()
+    section = sections_of(report_markdown(study))["Deviations"]
+    assert "the deviations that a person recorded" in section
+    assert "- D1 (clause 3): The model server was down for an hour." in section
+    assert "- H1 (clause 7): A second seed was run by hand." in section
+    assert all(
+        isinstance(b["items"], list)
+        for s in report_document(study)["sections"]
+        if s["title"] == "Deviations"
+        for b in s["blocks"]
+        if b["type"] == "list"
+    )
+
+
+def test_a_deviations_file_that_cannot_be_read_gives_one_sentence_and_no_crash(repo):
+    make_study(repo)
+    (repo / STUDY / "deviations.toml").write_text("[[deviation]\nbroken")
+    study = read(repo)
+    assert study.recorded == ()
+    section = sections_of(report_markdown(study))["Deviations"]
+    assert "`deviations.toml` could not be read and is not listed." in section
+    assert report_html(study) and report_document(study)
+
+
+def order_rows(text: str) -> dict[str, list[str]]:
+    rows = table_of(sections_of(text)["Integrity of the archive"], "stage | records")
+    return {row[0]: row[1:] for row in rows[1:]}
+
+
+def test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_deviation(
+    repo,
+):
+    make_study(repo)
+    write(
+        repo,
+        f"{STUDY}/gate/rating-blind.toml",
+        '[[rating]]\nrated_at = "2026-01-01T12:30:00Z"\n'
+        '[[rating]]\nrated_at = "2026-01-01T12:10:00Z"\n',
+    )
+    study = read(repo)
+    rows = order_rows(report_markdown(study))
+    assert rows["controls"] == ["3", "2026-01-01T08:00:00Z", "2026-01-01T08:01:00Z"]
+    assert rows["canary"][1:] == ["2026-01-01T09:00:00Z", "2026-01-01T09:01:00Z"]
+    assert rows["runs"][1:] == ["2026-01-01T10:00:00Z", "2026-01-01T10:01:00Z"]
+    assert rows["reproduction"][1:] == ["2026-01-01T11:00:00Z", "2026-01-01T11:01:00Z"]
+    assert rows["first rating of the gate"] == [
+        "2",
+        "2026-01-01T12:10:00Z",
+        "2026-01-01T12:30:00Z",
+    ]
+    assert study.deviations == ()
+    section = sections_of(report_markdown(study))["Integrity of the archive"]
+    assert "The stages are in the order" in section
+    break_file(
+        repo,
+        "rescore/calc-seed1-try1/run.toml",
+        "2026-01-01T11:00:00Z",
+        "2026-01-01T09:30:00Z",
+    )
+    study = read(repo)
+    assert study.deviations == (
+        (
+            "the reproduction began at 2026-01-01T09:30:00Z, before the runs ended at "
+            "2026-01-01T10:01:00Z"
+        ),
+    )
+    section = sections_of(report_markdown(study))["Integrity of the archive"]
+    assert "The stages are not in the order" in section
+
+
+def test_a_missing_time_is_a_dash_and_decides_nothing(repo):
+    make_study(repo)
+    study = read(repo)
+    rows = order_rows(report_markdown(study))
+    assert rows["first rating of the gate"] == ["0", "-", "-"]
+    for rel in (
+        "controls/calc-positive",
+        "controls/calc-negative",
+        "controls/calc_other",
+    ):
+        text = (repo / STUDY / rel / "run.toml").read_text()
+        text = "\n".join(
+            x for x in text.splitlines() if not x.startswith(("started", "finished"))
+        )
+        (repo / STUDY / rel / "run.toml").write_text(text + "\n")
+    study = read(repo)
+    assert order_rows(report_markdown(study))["controls"] == ["3", "-", "-"]
+    assert study.deviations == ()
+
+
+def test_the_files_that_changed_since_the_base_commit_are_listed_as_a_fact(git_repo):
+    repo = committed_study(git_repo)
+    study = read(repo)
+    assert study.freeze == () and study.freeze_note == ""
+    section = sections_of(report_markdown(study))["Protocol and freeze"]
+    assert (
+        "0 files outside `regen/runs/study` changed between the base commit" in section
+    )
+    write(repo, "NOTES.md", "a change after the base commit\n")
+    git(repo, "add", "NOTES.md", STUDY)
+    git(repo, "commit", "-q", "-m", "after the base")
+    study = read(repo)
+    assert study.freeze == ("NOTES.md",)  # the study directory is left out
+    section = sections_of(report_markdown(study))["Protocol and freeze"]
+    assert (
+        "1 file outside `regen/runs/study` changed between the base commit" in section
+    )
+    assert "- NOTES.md" in section
+    assert not any("NOTES.md" in d for d in study.deviations)
+
+
+def test_a_freeze_in_no_git_repository_has_one_sentence_and_never_raises(repo):
+    make_study(repo)
+    study = read(repo)
+    assert study.freeze == ()
+    assert study.freeze_note == "Not checked: the project is in no git repository."
+    section = sections_of(report_markdown(study))["Protocol and freeze"]
+    assert study.freeze_note in section
+
+
+def test_a_freeze_with_an_unknown_or_ambiguous_base_has_one_sentence(git_repo):
+    make_study(git_repo, "deadbeef")
+    study = read(git_repo)
+    assert study.freeze_note == (
+        "Not checked: the base commit `deadbeef` is unknown to the repository."
+    )
+    assert report_html(study) and report_document(study)
+    put_run(git_repo, "calc-seed1-try1", run_toml("decade", seed=1))
+    assert read(git_repo).freeze_note.startswith("Not checked: the files name 2 base")
+    shutil.rmtree(git_repo / STUDY)
+    (git_repo / STUDY).mkdir()
+    assert read(git_repo).freeze_note == "Not checked: the files name no base commit."
+
+
+def problems_of(study) -> str:
+    return "\n".join(study.differences)
+
+
+def test_a_recorded_hash_with_a_missing_kept_file_is_a_difference_and_not_recorded_is_not(
+    repo,
+):
+    sound_study(repo)
+    (repo / STUDY / "calc-seed1-try1" / "calc-1.py").unlink()
+    (repo / STUDY / "calc-seed2-try1" / "bundle.md").unlink()
+    study = read(repo)
+    rows = checks_of(report_markdown(study))
+    assert rows["kept module of each attempt"] == ["4", "3", "1", "0"]
+    assert rows["bundle.md"] == ["2", "1", "1", "0"]
+    assert any(
+        "calc-seed1-try1" in d and "attempt 1" in d and "is missing" in d
+        for d in study.differences
+    ), study.differences
+    assert any(
+        "calc-seed2-try1/bundle.md" in d and "is missing" in d
+        for d in study.differences
+    )
+    assert set(study.differences) <= set(study.deviations)
+    # a record that holds no hash stays not recorded
+    sound_study(repo)
+    break_file(repo, "calc-seed1-try1/run.toml", f'sha256 = "{sha(CODE_ONE)}"\n', "")
+    (repo / STUDY / "calc-seed1-try1" / "calc-1.py").unlink()
+    study = read(repo)
+    assert checks_of(report_markdown(study))["kept module of each attempt"] == [
+        "4",
+        "3",
+        "0",
+        "1",
+    ]
+    assert study.deviations == ()
+
+
+def test_several_files_for_one_attempt_are_a_difference(repo):
+    sound_study(repo)
+    (repo / STUDY / "calc-seed1-try1" / "other-1.py").write_text(CODE_ONE)
+    study = read(repo)
+    assert checks_of(report_markdown(study))["kept module of each attempt"] == [
+        "4",
+        "3",
+        "1",
+        "0",
+    ]
+    assert any(
+        "calc-seed1-try1" in d and "several files match" in d for d in study.differences
+    ), study.differences
+    assert set(study.differences) <= set(study.deviations)
+
+
+SYMBOLIC = "is a symbolic link or lies outside the run directory"
+
+
+def test_a_symbolic_link_or_a_file_outside_the_run_is_a_difference_and_not_opened(
+    repo, tmp_path, monkeypatch
+):
+    sound_study(repo)
+    outside = tmp_path / "outside.py"
+    outside.write_text(CODE_ONE)
+    sealed = repo / STUDY / "gate" / "sealed"
+    sealed.mkdir(parents=True)
+    poison = sealed / "bundle.md"
+    poison.write_text(BUNDLE)
+    run = repo / STUDY / "calc-seed1-try1"
+    (run / "calc-1.py").unlink()
+    (run / "calc-1.py").symlink_to(outside)
+    (repo / STUDY / "calc-seed2-try1" / "bundle.md").unlink()
+    (repo / STUDY / "calc-seed2-try1" / "bundle.md").symlink_to(poison)
+    opened: list[Path] = []
+    real_open, real_read = Path.open, Path.read_bytes
+
+    def spy_open(self, *args, **kwargs):
+        opened.append(self.resolve())
+        return real_open(self, *args, **kwargs)
+
+    def spy_read(self):
+        opened.append(self.resolve())
+        return real_read(self)
+
+    monkeypatch.setattr(Path, "open", spy_open)
+    monkeypatch.setattr(Path, "read_bytes", spy_read)
+    study = read(repo)
+    assert outside.resolve() not in opened and poison.resolve() not in opened
+    rows = checks_of(report_markdown(study))
+    assert rows["kept module of each attempt"] == ["4", "3", "1", "0"]
+    assert rows["bundle.md"] == ["2", "1", "1", "0"]
+    assert any(
+        "calc-seed1-try1/calc-1.py" in d and SYMBOLIC in d for d in study.differences
+    ), study.differences
+    assert any(
+        "calc-seed2-try1/bundle.md" in d and SYMBOLIC in d for d in study.differences
+    )
+    assert set(study.differences) <= set(study.deviations)
+
+
+def test_a_tie_for_the_most_common_value_names_no_reference_value(repo):
+    sound_study(repo)
+    break_file(repo, "calc-seed2-try1/run.toml", sha("m"), "11" * 32)
+    study = read(repo)
+    rows = checks_of(report_markdown(study))
+    assert rows["inputs.module_sha256"] == ["2", "0", "2", "0"]
+    lines = [d for d in study.differences if "inputs.module_sha256" in d]
+    assert len(lines) == 2
+    low, high = sorted([sha("m")[:12], "11" * 6])
+    for line in lines:
+        assert "the value of most records" not in line
+        assert f"`{low}` (1), `{high}` (1)" in line
+    assert read(repo).differences == study.differences
+
+
+def test_the_first_run_of_a_repeated_seed_is_the_one_that_started_first(repo):
+    make_study(repo)
+    name = "calc-seed1-again-try1"  # before calc-seed1-try1 by name, after it in time
+    put_run(repo, name, run_toml("c0ffee", seed=1, sha="a1", hour=12))
+    (row,) = read(repo).repeats
+    assert (row["run"], row["again"]) == ("calc-seed1-try1", name)
+
+
+def test_the_repetition_table_pairs_the_completed_runs_of_a_seed_by_any_name(repo):
+    make_study(repo)
+    put_run(repo, "calc-seed1-try2", run_toml("c0ffee", seed=1, sha="a1"))
+    put_run(repo, "calc-seed1-try3", run_toml("c0ffee", seed=1, sha="b1"))
+    study = read(repo)
+    assert [(r["run"], r["again"]) for r in study.repeats] == [
+        ("calc-seed1-try1", "calc-seed1-try2"),
+        ("calc-seed1-try1", "calc-seed1-try3"),
+    ]
+    assert [r["module"] for r in study.repeats] == ["yes", "no"]
+    planned(repo, (1, 2, 3), (1,))
+    again_run(repo, 1)  # three completed runs of the seed and a second repetition
+    study = read(repo)
+    assert len(study.repeats) == 3
+    # a repeated seed that the plan accepts has a row, whatever the names
+    for name in ("calc-seed1-try3", "calc-seed1-again-try1"):
+        (repo / STUDY / name / "run.toml").unlink()
+    study = read(repo)
+    assert not [d for d in study.deviations if "seed 1" in d]
+    assert [(r["run"], r["again"]) for r in study.repeats] == [
+        ("calc-seed1-try1", "calc-seed1-try2")
+    ]
+    text = sections_of(report_markdown(study))["Runs and reproduction"]
+    assert "completed run after the first" in text
+    assert "first completed run of its unit and seed" in text
+
+
+def test_a_completed_run_without_a_seed_is_shown_as_not_recorded(repo):
+    make_study(repo)
+    path = repo / STUDY / "calc-seed3-try1" / "run.toml"
+    path.write_text(path.read_text().replace("seed = 3\n", ""))
+    planned(repo, (1, 2))
+    study = read(repo)
+    assert study.deviations == (
+        (
+            f"calc-seed3-try1 ({UNIT}, seed not recorded) is a completed run that the "
+            "plan does not name"
+        ),
+    )
+    planned(repo, (1, 2, 3))
+    assert any("seed 3: the plan names" in d for d in read(repo).deviations)
+
+
+def test_a_study_directory_outside_the_project_prints_no_path_of_the_machine(
+    repo, tmp_path
+):
+    make_study(repo)
+    outside = tmp_path / "elsewhere" / "study"
+    outside.parent.mkdir()
+    shutil.move(str(repo / STUDY), str(outside))
+    study = read_study(load_spec(repo), outside)
+    assert study.freeze == ()
+    assert study.freeze_note == (
+        "Not checked: the study directory is not inside the project."
+    )
+    for text in (
+        report_markdown(study),
+        report_html(study),
+        json.dumps(report_document(study)),
+        json.dumps(study.differences),
+    ):
+        assert str(tmp_path) not in text
+    assert study.freeze_note in report_markdown(study)
+
+
+def test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_html_and_document(
+    repo,
+):
+    from babregen.commands.add_deviation import append
+
+    sound_study(repo)
+    put_run(
+        repo,
+        "calc-seed1-again-try1",
+        (repo / STUDY / "calc-seed1-try1" / "run.toml").read_text(),
+    )
+    append(repo / STUDY, 3, "The model server was down for an hour.")
+    study = read(repo)
+    assert study.repeats and study.integrity and study.order and study.recorded
+    page = report_html(study)
+    cells = re.findall(r"<t[dh]>(.*?)</t[dh]>", page)
+    for cell in (
+        "same first prompt",
+        "calc-seed1-again-try1",
+        "not recorded",
+        "earliest started",
+        "controls",
+        "2026-01-01T08:00:00Z",
+    ):
+        assert cell in cells, cell
+    assert any(c.startswith("inputs.bundle_sha256") for c in cells)
+    assert "<li>D1 (clause 3): The model server was down for an hour.</li>" in page
+    sections = report_document(study)["sections"]
+    tables = [b for s in sections for b in s["blocks"] if b["type"] == "table"]
+    headers = [b["header"] for b in tables]
+    assert headers.count(
+        [
+            "unit", "seed", "run", "repetition", "same first prompt",
+            "same first reply", "same final module", "same verdict",
+        ]
+    ) == 1  # fmt: skip
+    repeat = next(
+        b for b in tables if b["header"][:4] == ["unit", "seed", "run", "repetition"]
+    )
+    assert repeat["rows"][0][2:4] == ["calc-seed1-again-try1", "calc-seed1-try1"]
+    integrity = next(b for b in tables if b["header"][0] == "check")
+    assert len(integrity["rows"]) == len(study.integrity)
+    order = next(b for b in tables if b["header"][0] == "stage")
+    assert [r[0] for r in order["rows"]] == [r["stage"] for r in study.order]
+    lists = [b for s in sections for b in s["blocks"] if b["type"] == "list"]
+    assert any(
+        "D1 (clause 3): The model server was down for an hour." in b["items"]
+        for b in lists
+    )

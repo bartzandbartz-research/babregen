@@ -21,8 +21,11 @@ files. `read_study` reads them by their place:
 A part that is missing is "not done", never an error: the report of an unfinished study
 says what is left. `report_markdown` and `report_html` give the same sections: the
 protocol and the freeze, the drafts of the unit records, the controls, the mutation
-analysis, the runs and their reproduction, the gate, the coding, the deviations from the
-protocol that the files show, the recommendations and the limits. `report_document` gives
+analysis, the runs and their reproduction, the gate, the coding, the integrity of the
+archive, the deviations from the protocol, the recommendations and the limits. The
+deviations are those that the files show, among them every difference from the plan of
+``regen/ui.toml`` and every difference of the integrity checks. The blocks of
+``deviations.toml`` that a person recorded are listed apart. `report_document` gives
 them as data. `study_charts` gives the charts of these numbers.
 
 The four research questions of a study are `RESEARCH_QUESTIONS`. A section that answers
@@ -32,9 +35,12 @@ gate RQ2, the runs RQ3 and the coding RQ4. The report states them near its top.
 Everything here is deterministic and reads only. The recommendations come from fixed
 rules: the consequences of a verdict and of a category are those of
 `babregen.review.results`, and every recommendation names the finding it rests on, with
-its counts, what to do, and how to see that it worked. A
-report is no check: it trusts the files, and ``babregen gate check``, ``babregen coding
-check`` and ``babregen rescore`` verify them. `model_summary` wraps a text that a language
+its counts, what to do, and how to see that it worked. The
+report recomputes the SHA-256 of the bundle, of the kept module of each attempt and of the
+final candidate of each run, and compares the recorded hashes and the scoring environment
+across the records. It trusts every other number of the files: ``babregen gate check``,
+``babregen coding check`` and ``babregen rescore`` verify the gate, the coding and the
+reproduction. `model_summary` wraps a text that a language
 model wrote from the report, so that a reader sees who wrote it and which of its numbers
 the report does not hold; the model is called elsewhere (``babregen.drivers``).
 """
@@ -67,13 +73,15 @@ from babregen.review.results import CATEGORY_ACTIONS, VERDICT_ACTIONS
 from babregen.review.runs import failing_evaluations
 from babregen.spec import RegenSpec, SpecError
 from babregen.studyfacts import (
+    DEVIATIONS,
     expected_verdict,
     in_order,
+    read_deviations,
     reproduction,
     survivor_count,
     survivors,
 )
-from babregen.studyplan import load_ui
+from babregen.studyplan import StudyPlan, load_ui
 
 __all__ = [
     "REPORT_FORMAT",
@@ -301,6 +309,38 @@ class _RunRow(TypedDict):
     control_dependents: tuple[int, int] | None
 
 
+class _RepeatRow(TypedDict):
+    unit: str
+    seed: str
+    run: str
+    again: str
+    prompt: str
+    reply: str
+    module: str
+    verdict: str
+
+
+class _CheckRow(TypedDict):
+    check: str
+    checked: int
+    agree: int
+    differ: int
+    not_recorded: int
+
+
+class _StageRow(TypedDict):
+    stage: str
+    records: int
+    started: str
+    finished: str
+
+
+class _RecordedRow(TypedDict):
+    id: str
+    clause: int
+    text: str
+
+
 class _VerdictRow(TypedDict):
     unit: str
     id: str
@@ -466,6 +506,34 @@ class Study:
             comparison could not be made.
         drafts_note (str): One sentence that says why `drafts` is empty, and ``""``
             when it is not.
+        plan_note (str): One sentence that says whether the runs were compared with the
+            plan of ``regen/ui.toml``.
+        repetition_note (str): One sentence that names the repetitions of the plan; ``""``
+            if the runs were not compared with a plan or the plan names none.
+        repeats (tuple[Mapping[str, object], ...]): One row for each run and its
+            repetition (a run whose directory name holds ``-again-try``): ``unit``,
+            ``seed``, ``run``, ``again`` and the cells ``prompt`` (the first prompt),
+            ``reply`` (the first reply), ``module`` (the final module) and ``verdict``,
+            each ``yes``, ``no`` or ``-`` if a record does not hold the value.
+        integrity (tuple[Mapping[str, object], ...]): One row for each check of the
+            archive that the report makes by reading and hashing files: ``check``,
+            ``checked``, ``agree``, ``differ`` and ``not_recorded``.
+        differences (tuple[str, ...]): One line for each difference of `integrity`, with
+            the file. Each of them is also in `deviations`.
+        order (tuple[Mapping[str, object], ...]): The stages in the order of the
+            protocol, controls, canary, runs, reproduction and the first rating of the
+            gate: ``stage``, ``records`` (those with a time), ``started`` (the earliest
+            time) and ``finished`` (the latest), ``-`` for a time that no record holds.
+        order_note (str): One sentence that says whether the stages are in order.
+        freeze (tuple[str, ...]): The files outside the study directory that changed
+            between the base commit and HEAD, as paths below the project root.
+        freeze_note (str): One sentence that says why the freeze was not checked, and
+            ``""`` when it was.
+        recorded (tuple[Mapping[str, object], ...]): The deviations that a person
+            recorded in ``deviations.toml`` (``babregen add-deviation``): ``id``,
+            ``clause`` and ``text``. They are no part of `deviations`.
+        recorded_note (str): One sentence that says that ``deviations.toml`` could not be
+            read, and ``""`` when it could or does not exist.
 
     Examples:
         ```{python}
@@ -502,6 +570,17 @@ class Study:
     confirmed: tuple[str, ...] = ()
     drafts: tuple[DraftComparison, ...] = ()
     drafts_note: str = ""
+    plan_note: str = ""
+    repetition_note: str = ""
+    repeats: tuple[_RepeatRow, ...] = ()
+    integrity: tuple[_CheckRow, ...] = ()
+    differences: tuple[str, ...] = ()
+    order: tuple[_StageRow, ...] = ()
+    order_note: str = ""
+    freeze: tuple[str, ...] = ()
+    freeze_note: str = ""
+    recorded: tuple[_RecordedRow, ...] = ()
+    recorded_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -791,6 +870,539 @@ def _intent(
     return rows
 
 
+# ------------------------------------------------- the plan, repetitions and the archive
+
+
+def _n(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
+def _series(items: Sequence[str]) -> str:
+    """The items as a list in a sentence, with a serial comma."""
+    if len(items) <= 2:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def _plan_deviations(plan: StudyPlan, completed: Sequence[_RunRow]) -> list[str]:
+    """What the completed runs show against the plan: a run that is missing, one more than
+    the plan names, and a run that the plan does not name."""
+    found: dict[tuple[str, str], list[str]] = {}
+    for run in completed:
+        found.setdefault((str(run["unit"]), str(run["seed"])), []).append(
+            str(run["name"])
+        )
+    repeated = {(unit, str(seed)) for unit, seed in plan.repetitions}
+    planned = [(unit, str(seed)) for unit, seed in plan.runs]
+    deviations: list[str] = []
+    for key in planned:
+        unit, seed = key
+        names = sorted(found.get(key, []))
+        wanted = 2 if key in repeated else 1
+        what = "a run and its repetition" if wanted == 2 else "a run"
+        if len(names) < wanted:
+            deviations.append(
+                f"{unit}, seed {_seed(seed)}: the plan names {what}, but the study holds "
+                f"{_n(len(names), 'completed run', 'completed runs')}"
+            )
+        elif len(names) > wanted:
+            deviations.append(
+                f"{unit}, seed {_seed(seed)}: {len(names)} completed runs "
+                f"({', '.join(names)}), but the plan names {what}"
+            )
+    for (unit, seed), names in sorted(found.items()):
+        if (unit, seed) not in planned:
+            deviations += [
+                f"{name} ({unit}, seed {_seed(seed)}) is a completed run that the plan does "
+                "not name"
+                for name in sorted(names)
+            ]
+    return deviations
+
+
+def _plan_sentences(plan: StudyPlan | None, completed: int) -> tuple[str, str]:
+    """The sentence of the section Deviations about the plan, and the sentence of the
+    section Runs and reproduction about its repetitions (``""`` if there are none)."""
+    if plan is None or not plan.runs:
+        return (
+            (
+                "The runs were not compared with a plan: `regen/ui.toml` holds no plan "
+                "with units and seeds for this study directory."
+            ),
+            "",
+        )
+    said = (
+        f"The runs were compared with the plan of `regen/ui.toml`: it names "
+        f"{_n(len(plan.runs), 'run', 'runs')} and "
+        f"{_n(len(plan.repetitions), 'repetition', 'repetitions')}. The study holds "
+        f"{_n(completed, 'completed run', 'completed runs')}."
+    )
+    if not plan.repetitions:
+        return said, ""
+    names = _series([f"{unit} seed {seed}" for unit, seed in plan.repetitions])
+    return said, (
+        f"The plan names {_n(len(plan.repetitions), 'repetition', 'repetitions')}: "
+        f"{names}. A second completed run of such a seed is no deviation."
+    )
+
+
+def _seed(seed: str) -> str:
+    """The seed as text, ``not recorded`` if the run records none."""
+    return seed or "not recorded"
+
+
+def _same(one: object, other: object) -> str:
+    """``yes`` or ``no``, and ``-`` if one of the values is not held."""
+    if one is None or other is None:
+        return "-"
+    return "yes" if one == other else "no"
+
+
+def _text(value: object) -> str | None:
+    """`value` if it is a text that is not empty, else None."""
+    return value if isinstance(value, str) and value else None
+
+
+def _first_session(directory: Path, record: Row) -> tuple[str | None, str | None]:
+    """The hash of the first prompt of a run and the text of the first reply."""
+    sessions = _tables(record, "session")
+    if not sessions:
+        return None, None
+    number = sessions[0].get("n")
+    reply = _replies(directory).get(number) if isinstance(number, int) else None
+    return _text(sessions[0].get("prompt_sha256")), reply
+
+
+def _repeats(path: Path, records: Sequence[tuple[str, str, Row]]) -> list[_RepeatRow]:
+    """Each completed run after the first of its unit and seed compared with that first
+    run: the first prompt, the first reply, the final module and the verdict. The first
+    run is the one that started first, by name on equal times, whatever the names are.
+    """
+    groups: dict[tuple[str, str], list[tuple[str, Row]]] = {}
+    for name, unit, record in records:
+        if record.get("status") == "completed":
+            seed = str(_table(record, "generator").get("seed", ""))
+            groups.setdefault((unit, seed), []).append((name, record))
+    rows: list[_RepeatRow] = []
+    for (unit, seed), members in groups.items():
+        ordered = sorted(members, key=lambda m: (str(m[1].get("started", "")), m[0]))
+        name, record = ordered[0]
+        prompt, reply = _first_session(path / name, record)
+        for other, again in ordered[1:]:
+            prompt2, reply2 = _first_session(path / other, again)
+            verdict, verdict2 = record.get("accepted"), again.get("accepted")
+            rows.append(
+                {
+                    "unit": unit,
+                    "seed": _seed(seed),
+                    "run": name,
+                    "again": other,
+                    "prompt": _same(prompt, prompt2),
+                    "reply": _same(reply, reply2),
+                    "module": _same(
+                        _text(_table(record, "final").get("sha256")),
+                        _text(_table(again, "final").get("sha256")),
+                    ),
+                    "verdict": _same(
+                        verdict if isinstance(verdict, bool) else None,
+                        verdict2 if isinstance(verdict2, bool) else None,
+                    ),
+                }
+            )
+    return rows
+
+
+@dataclass
+class _Tally:
+    """The count of one check of the archive."""
+
+    check: str
+    agree: int = 0
+    differ: int = 0
+    missing: int = 0
+
+    def row(self) -> _CheckRow:
+        return {
+            "check": self.check,
+            "checked": self.agree + self.differ + self.missing,
+            "agree": self.agree,
+            "differ": self.differ,
+            "not_recorded": self.missing,
+        }
+
+
+_LINKED = "the file is a symbolic link or lies outside the run directory"
+
+
+def _file_hash(path: Path, directory: Path) -> tuple[str | None, str]:
+    """The SHA-256 of the bytes of a file of the run directory and the reason why there is
+    none (``""`` if there is). A symbolic link, a file whose resolved path leaves the
+    directory, and a file that cannot be read are never opened."""
+    if path.is_symlink():
+        return None, _LINKED
+    try:
+        if not path.resolve().is_relative_to(directory.resolve()):
+            return None, _LINKED
+        if not path.is_file():
+            return None, "the file is missing"
+        return hashlib.sha256(path.read_bytes()).hexdigest(), ""
+    except OSError:
+        return None, "the file cannot be read"
+
+
+def _agreement(
+    tally: _Tally,
+    found: Sequence[tuple[str, str, str | None]],
+    key: str,
+    scope: str,
+    lines: list[str],
+) -> None:
+    """Count the values of `key` by group (group, file, value). In each group the most
+    common value is the one that the others are compared with. On a tie there is none:
+    every record of the group differs, and the line lists the values with their counts.
+    A missing value is counted as not recorded."""
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for group, where, value in found:
+        if value is None:
+            tally.missing += 1
+        else:
+            groups.setdefault(group, []).append((where, value))
+    for group, members in groups.items():
+        counts = Counter(value for _, value in members)
+        top = counts.most_common(1)[0][1]
+        leaders = [v for v, n in counts.items() if n == top]
+        if len(leaders) > 1:
+            listed = ", ".join(f"`{v[:12]}` ({counts[v]})" for v in sorted(counts))
+            for where, value in members:
+                tally.differ += 1
+                lines.append(
+                    f"{where}: {key} is `{value[:12]}`, and no value is the most "
+                    f"common {scope.format(group)}: {listed}"
+                )
+            continue
+        for where, value in members:
+            if value == leaders[0]:
+                tally.agree += 1
+                continue
+            tally.differ += 1
+            lines.append(
+                f"{where}: {key} is `{value[:12]}`, but the value of most records "
+                f"{scope.format(group)} is `{leaders[0][:12]}`"
+            )
+
+
+def _kept(directory: Path, number: object) -> Path | str:
+    """The one file ``<module>-<number>.py`` of a run directory, or the reason why there
+    is none."""
+    if type(number) is not int:
+        return "the number of the attempt is not recorded"
+    found = sorted(directory.glob(f"*-{number}.py"))
+    if not found:
+        return f"the kept file of attempt {number} is missing"
+    if len(found) > 1:
+        return f"several files match the kept file of attempt {number}"
+    return found[0]
+
+
+def _where(run: str, file: Path | str) -> str:
+    """The place of a kept file in a line: the file, or the run if there is none."""
+    return f"{run}/{file.name}" if isinstance(file, Path) else run
+
+
+def _hashes(
+    tally: _Tally,
+    found: Sequence[tuple[str, Path, Path | str, str | None]],
+    key: str,
+    lines: list[str],
+) -> None:
+    """Count the files (where, run directory, file or reason, recorded hash) whose
+    SHA-256 is the recorded one. Without a recorded hash nothing is compared. With one, a file that is
+    missing, ambiguous, a link or outside its run is a difference."""
+    for where, directory, file, recorded in found:
+        if recorded is None:
+            tally.missing += 1
+            continue
+        if isinstance(file, str):
+            actual, why = None, file
+        else:
+            actual, why = _file_hash(file, directory)
+        if actual is None:
+            tally.differ += 1
+            lines.append(
+                f"{where}: {why}, but `run.toml` records `{recorded[:12]}` as {key}"
+            )
+        elif actual == recorded:
+            tally.agree += 1
+        else:
+            tally.differ += 1
+            lines.append(
+                f"{where}: the file hashes to `{actual[:12]}`, but `run.toml` records "
+                f"`{recorded[:12]}` as {key}"
+            )
+
+
+def _integrity(
+    path: Path,
+    rel: str,
+    runs: Sequence[tuple[str, str, Row]],
+    controls: Sequence[tuple[str, Row]],
+    rescored: Mapping[str, Row],
+    mutation: Sequence[tuple[str, Row]],
+) -> tuple[list[_CheckRow], list[str]]:
+    """The checks of the archive that the files allow: the hashes of the inputs of the
+    runs, the environment of the scoring, and the kept files against their hashes.
+
+    The runs are (name, unit, record). The hash of a file is that of its bytes, as
+    `babregen.judge.sha256` computes it. Nothing below ``sealed`` or ``proposals`` is
+    opened: the files are those of the run directories.
+    """
+    lines: list[str] = []
+    tallies = {
+        "bundle": _Tally("inputs.bundle_sha256: one value for each unit"),
+        "module": _Tally("inputs.module_sha256: one value for each unit"),
+        "bundle.md": _Tally("bundle.md hashes to inputs.bundle_sha256"),
+        "python": _Tally("tool.python: one value in the study"),
+        "pytest": _Tally("tool.pytest: one value in the study"),
+        "packages_sha256": _Tally("tool.packages_sha256: one value in the study"),
+        "attempt": _Tally("kept module of each attempt hashes to attempt.sha256"),
+        "final": _Tally("final candidate hashes to final.sha256"),
+    }
+    for key in ("bundle", "module"):
+        full = f"{key}_sha256"
+        _agreement(
+            tallies[key],
+            [
+                (unit, f"{rel}/{name}/run.toml", _text(_table(r, "inputs").get(full)))
+                for name, unit, r in runs
+            ],
+            f"inputs.{full}",
+            "of the runs of {}",
+            lines,
+        )
+    _hashes(
+        tallies["bundle.md"],
+        [
+            (
+                f"{rel}/{name}/bundle.md",
+                path / name,
+                path / name / "bundle.md",
+                _text(_table(r, "inputs").get("bundle_sha256")),
+            )
+            for name, _, r in runs
+        ],
+        "inputs.bundle_sha256",
+        lines,
+    )
+    attempts = []
+    finals = []
+    for name, _, record in runs:
+        for attempt in _tables(record, "attempt"):
+            if attempt.get("wrote_module") is True:
+                file = _kept(path / name, attempt.get("n"))
+                attempts.append(
+                    (
+                        _where(f"{rel}/{name}", file),
+                        path / name,
+                        file,
+                        _text(attempt.get("sha256")),
+                    )
+                )
+        final = _table(record, "final")
+        if final:
+            file = _kept(path / name, final.get("attempt"))
+            finals.append(
+                (
+                    _where(f"{rel}/{name}", file),
+                    path / name,
+                    file,
+                    _text(final.get("sha256")),
+                )
+            )
+    _hashes(tallies["attempt"], attempts, "attempt.sha256", lines)
+    _hashes(tallies["final"], finals, "final.sha256", lines)
+    records = [
+        *((f"{rel}/{name}/run.toml", _table(r, "tool")) for name, _, r in runs),
+        *(
+            (f"{rel}/rescore/{n}/run.toml", _table(r, "tool"))
+            for n, r in rescored.items()
+        ),
+        *((f"{rel}/controls/{n}/run.toml", _table(r, "tool")) for n, r in controls),
+        *((f"{rel}/mutation/{n}", r) for n, r in mutation),
+    ]
+    for key in ("python", "pytest", "packages_sha256"):
+        _agreement(
+            tallies[key],
+            [("", where, _text(table.get(key))) for where, table in records],
+            f"tool.{key}",
+            "of the study",
+            lines,
+        )
+    return [t.row() for t in tallies.values()], lines
+
+
+_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+
+_STAGES = (
+    "controls",
+    "canary",
+    "runs",
+    "reproduction",
+    "first rating of the gate",
+)
+_BEFORE = (
+    ("controls", "runs"),
+    ("canary", "runs"),
+    ("runs", "reproduction"),
+    ("reproduction", "first rating of the gate"),
+)
+_THE = {
+    "controls": "the controls",
+    "canary": "the canary",
+    "runs": "the runs",
+    "reproduction": "the reproduction",
+    "first rating of the gate": "the first rating of the gate",
+}
+
+
+def _times(records: Iterable[Row], key: str) -> list[str]:
+    found = (r.get(key) for r in records)
+    return sorted(t for t in found if isinstance(t, str) and _TIME.fullmatch(t))
+
+
+def _ratings(path: Path) -> list[str]:
+    """The times of the ratings of the gate, from ``gate/rating-*.toml``. The directory
+    ``gate/sealed/`` is not entered, and a file that cannot be read has no time."""
+    found: list[str] = []
+    gate = path / "gate"
+    for file in sorted(gate.glob("rating-*.toml")) if gate.is_dir() else []:
+        try:
+            record = tomllib.loads(file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+            continue
+        found += _times(_tables(record, "rating"), "rated_at")
+    return sorted(found)
+
+
+def _order(
+    path: Path,
+    stages: Mapping[str, Sequence[Row]],
+) -> tuple[list[_StageRow], str, list[str]]:
+    """The earliest and the latest time of each stage, one sentence that says whether
+    the stages are in the order of the protocol, and a deviation for each pair that is
+    not. A stage whose time is missing decides nothing."""
+    rows: list[_StageRow] = []
+    first: dict[str, str] = {}
+    last: dict[str, str] = {}
+    for stage in _STAGES:
+        if stage == "first rating of the gate":
+            begun = ended = _ratings(path)
+            count = len(begun)
+        else:
+            begun = _times(stages[stage], "started")
+            ended = _times(stages[stage], "finished")
+            count = len(stages[stage])
+        if begun:
+            first[stage] = begun[0]
+        if ended:
+            last[stage] = ended[-1]
+        rows.append(
+            {
+                "stage": stage,
+                "records": count,
+                "started": first.get(stage, "-"),
+                "finished": last.get(stage, "-"),
+            }
+        )
+    deviations = []
+    compared = 0
+    for before, after in _BEFORE:
+        if before not in last or after not in first:
+            continue
+        compared += 1
+        if first[after] < last[before]:
+            deviations.append(
+                f"{_THE[after]} began at {first[after]}, before {_THE[before]} ended "
+                f"at {last[before]}"
+            )
+    words = (
+        "that the report expects: the controls and the canary before the first run, "
+        "the runs before the reproduction, and the reproduction before the first "
+        "rating of the gate"
+    )
+    said = (
+        f"The stages are not in the order {words}."
+        if deviations
+        else f"The stages are in the order {words}."
+    )
+    if compared < len(_BEFORE):
+        said += (
+            f" The times allow {compared} of the {len(_BEFORE)} comparisons, because "
+            "a stage has no time."
+        )
+    return rows, said, deviations
+
+
+_FREEZE_LIMIT = 30
+"""How many files of the freeze the report lists."""
+
+
+def _freeze(
+    root: Path, rel: str | None, bases: Sequence[str]
+) -> tuple[tuple[str, ...], str]:
+    """The files outside the study directory (`rel`, its path below the project root, or
+    None if it is not below the root) that changed between the base commit and HEAD, or
+    the sentence that says why this was not checked. It never raises."""
+    if rel is None:
+        return (), "Not checked: the study directory is not inside the project."
+    if not bases:
+        return (), "Not checked: the files name no base commit."
+    if len(bases) > 1:
+        return (), (
+            f"Not checked: the files name {len(bases)} base commits, and the "
+            "comparison needs one."
+        )
+    base = bases[0]
+    try:
+        _git.out(root, "rev-parse", "--git-dir")
+    except ExternalToolError:
+        return (), "Not checked: git cannot be run."
+    except ConfigurationError:
+        return (), "Not checked: the project is in no git repository."
+    try:
+        _git.commit_of(root, base)
+    except ConfigurationError:
+        return (), (
+            f"Not checked: the base commit `{base}` is unknown to the repository."
+        )
+    leave = [f":(exclude,literal){rel}"]
+    try:
+        done = _git.run(
+            root, "diff", "--name-only", "--no-renames", "-z", "--relative", base,
+            "HEAD", "--", ".", *leave,
+        )  # fmt: skip
+    except (ConfigurationError, ExternalToolError):
+        done = None
+    if done is None or done.returncode != 0:
+        return (), "Not checked: git could not compare the base commit with HEAD."
+    return tuple(sorted(n for n in done.stdout.split("\0") if n)), ""
+
+
+def _recorded(path: Path) -> tuple[list[_RecordedRow], str]:
+    """The blocks of ``deviations.toml``, or the sentence that says it cannot be read."""
+    try:
+        blocks = read_deviations(path / DEVIATIONS)
+    except ConfigurationError:
+        return [], f"`{DEVIATIONS}` could not be read and is not listed."
+    return [
+        {
+            "id": str(b["id"]),
+            "clause": b["clause"],
+            "text": " ".join(str(b["text"]).split()),
+        }
+        for b in blocks
+    ], ""
+
+
 def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     """Read a study directory (see the module text for the places of the files).
 
@@ -808,7 +1420,15 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     The verdict that a control must give, the reproduction of a run and the survivors of
     a mutation report are the rules of `babregen.studyfacts`, which the commands and the
     pages of babregen-slm count with. If `directory` is the study of ``regen/ui.toml``,
-    the plan of that file states the expectation of a control before its name does.
+    the plan of that file states the expectation of a control before its name does, and
+    the completed runs are compared with its runs and repetitions.
+
+    The function also hashes the files of the run directories (never one below a directory
+    named ``sealed`` or ``proposals``), reads ``deviations.toml`` and the times of the
+    ratings in ``gate/rating-*.toml``, and asks git for the files outside the study
+    directory that changed between the base commit and HEAD. The last answer is the one
+    thing that depends on HEAD. A project in no repository, or a base commit that git does
+    not know, gives a sentence in `Study.freeze_note` and no error.
 
     Args:
         spec: The loaded spec; its root is the project.
@@ -850,11 +1470,13 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     root = spec.root.resolve()
     try:
         rel = path.resolve().relative_to(root).as_posix()
-    except ValueError:
-        rel = path.as_posix()
+        inside = True
+    except ValueError:  # the report never prints a path outside the project
+        rel = path.resolve().name
+        inside = False
 
     ui = load_ui(root)
-    plan = ui.plan if ui.study_dir == rel else None
+    plan = ui.plan if inside and ui.study_dir == rel else None
     again = dict(_records(path / "rescore"))
     runs: list[_RunRow] = []
     canaries: list[_CanaryRow] = []
@@ -862,15 +1484,19 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     attempts: list[_AttemptRow] = []
     repairs: list[_RepairRow] = []
     reports: list[tuple[str, str, str]] = []
+    generated: list[tuple[str, str, Row]] = []
+    canary_records: list[Row] = []
     for name, record in sorted(_records(path), key=lambda r: _run_key(spec, *r)):
         if record.get("protocol") == "canary":
             canaries.append({"name": name, "status": record.get("status", "")})
+            canary_records.append(record)
             raw.append(record)
             continue
         if record.get("protocol") == "score":
             continue  # a candidate scored by hand is no run of the generator
         raw.append(record)
         unit = _full_unit(spec, str(record.get("unit", "")))
+        generated.append((name, unit, record))
         final = _table(record, "final")
         mine = _attempts(path / name, name, unit, record)
         attempts += mine
@@ -908,7 +1534,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         )
 
     controls: list[_ControlRow] = []
-    for name, record in _records(path / "controls"):
+    scored = _records(path / "controls")
+    for name, record in scored:
         raw.append(record)
         controls.append(
             {
@@ -921,6 +1548,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         )
 
     mutation: list[_MutationRow] = []
+    mutation_records: list[tuple[str, Row]] = []
     dirty = []
     miscounted = []
     timeouts: set[str] = set()
@@ -931,6 +1559,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         if "unit" not in record:
             continue
         bases[str(record.get("base", ""))] += 1
+        mutation_records.append((file.name, record))
         if "timeout_s" in record:
             timeouts.add(f"{_float(record['timeout_s']):g} s")
         if record.get("dirty"):
@@ -1080,6 +1709,22 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         protocol["base"],
         sorted({_full_unit(spec, u) for u in units}),
     )
+    completed = [r for r in runs if r["status"] == "completed"]
+    plan_note, repetition_note = _plan_sentences(plan, len(completed))
+    integrity, differences = _integrity(
+        path, rel, generated, scored, again, mutation_records
+    )
+    order, order_note, out_of_order = _order(
+        path,
+        {
+            "controls": [r for _, r in scored],
+            "canary": canary_records,
+            "runs": [r for _, _, r in generated],
+            "reproduction": list(again.values()),
+        },
+    )
+    freeze, freeze_note = _freeze(root, rel if inside else None, protocol["base"])
+    recorded, recorded_note = _recorded(path)
     study = Study(
         path=rel,
         protocol=protocol,
@@ -1099,8 +1744,23 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         intent=tuple(intent),
         drafts=drafts,
         drafts_note=drafts_note,
+        plan_note=plan_note,
+        repetition_note=repetition_note,
+        repeats=tuple(_repeats(path, generated)),
+        integrity=tuple(integrity),
+        differences=tuple(differences),
+        order=tuple(order),
+        order_note=order_note,
+        freeze=freeze,
+        freeze_note=freeze_note,
+        recorded=tuple(recorded),
+        recorded_note=recorded_note,
     )
-    deviations = _deviations(study, records, decision is not None, cited, cited_now)
+    deviations = _deviations(
+        study, records, decision is not None, cited, cited_now, plan
+    )
+    deviations += differences
+    deviations += out_of_order
     deviations += [
         f"the mutation analysis of {name} ran on a working tree with changes "
         "(dirty = true)"
@@ -1140,6 +1800,7 @@ def _deviations(
     record_found: bool,
     cited: bool | None,
     cited_now: bool,
+    plan: StudyPlan | None,
 ) -> list[str]:
     found: list[str] = []
     protocol = study.protocol
@@ -1185,17 +1846,21 @@ def _deviations(
                 v[:12] if isinstance(v, str) else " ".join(v)[:60] for v in values
             )
             found.append(f"the files name {len(values)} {what}: {shown}")
-    seeds: dict[tuple[str, str], list[str]] = {}
-    for run in _verdict_runs(study):
-        seeds.setdefault((str(run["unit"]), str(run["seed"])), []).append(
-            str(run["name"])
-        )
-    for (unit, seed), names in sorted(seeds.items()):
-        if len(names) > 1:
-            found.append(
-                f"{unit}, seed {seed}: {len(names)} completed runs ({', '.join(names)}). "
-                "A protocol that repeats only aborted runs must name this repetition"
+    if plan is not None and plan.runs:
+        found += _plan_deviations(plan, _verdict_runs(study))
+    else:
+        seeds: dict[tuple[str, str], list[str]] = {}
+        for run in _verdict_runs(study):
+            seeds.setdefault((str(run["unit"]), str(run["seed"])), []).append(
+                str(run["name"])
             )
+        for (unit, seed), names in sorted(seeds.items()):
+            if len(names) > 1:
+                found.append(
+                    f"{unit}, seed {seed}: {len(names)} completed runs "
+                    f"({', '.join(names)}). A protocol that repeats only aborted runs "
+                    "must name this repetition"
+                )
     if study.runs and not study.canaries:
         found.append("the runs have no canary")
     for canary in study.canaries:
@@ -2344,6 +3009,104 @@ def _survivor_table(study: Study) -> list[_Block]:
     return [table]
 
 
+def _freeze_blocks(study: Study) -> list[_Block]:
+    """The files that changed since the base commit, or the sentence that says why not."""
+    if study.freeze_note:
+        return [study.freeze_note]
+    base = study.protocol["base"][0][:12]
+    blocks: list[_Block] = [
+        (
+            f"{_n(len(study.freeze), 'file', 'files')} outside `{study.path}` changed "
+            f"between the base commit `{base}` and HEAD. This is a fact of the "
+            "repository. The report does not know whether the protocol record allows "
+            "the change."
+        )
+    ]
+    if study.freeze:
+        blocks.append(list(study.freeze[:_FREEZE_LIMIT]))
+    if len(study.freeze) > _FREEZE_LIMIT:
+        blocks.append(f"The list shows the first {_FREEZE_LIMIT} files.")
+    return blocks
+
+
+def _repeat_blocks(study: Study) -> list[_Block]:
+    """The sentence about the repetitions of the plan and the table of each repeated run."""
+    blocks: list[_Block] = [study.repetition_note] if study.repetition_note else []
+    if study.repeats:
+        blocks += [
+            (
+                "Each completed run after the first completed run of its unit and seed "
+                "is compared with that first run, the one that started first. `yes` says that the two records "
+                "agree and `no` that they differ. `-` says that a record does not hold "
+                "the value."
+            ),
+            [
+                [
+                    "unit",
+                    "seed",
+                    "run",
+                    "repetition",
+                    "same first prompt",
+                    "same first reply",
+                    "same final module",
+                    "same verdict",
+                ]
+            ]
+            + [
+                [
+                    r["unit"],
+                    r["seed"],
+                    r["run"],
+                    r["again"],
+                    r["prompt"],
+                    r["reply"],
+                    r["module"],
+                    r["verdict"],
+                ]
+                for r in study.repeats
+            ],
+        ]
+    return blocks
+
+
+def _integrity_blocks(study: Study) -> list[_Block]:
+    """The checks of the archive, the differences with their files, and the order in time."""
+    return [
+        (
+            "The report recomputes the SHA-256 of the files named below and compares "
+            "the hashes that the records hold. It opens no file below a directory "
+            "named `sealed` or `proposals`. A record that holds no hash or no value is "
+            "counted as not recorded and is no difference. A record that holds a hash "
+            "is a difference if its file is missing, if several files match, if the "
+            "file is a symbolic link or lies outside the run directory, or if the "
+            "file hashes to another value. Where no value is the most common of a "
+            "group, every record of the group is a difference."
+        ),
+        [["check", "checked", "agree", "differ", "not recorded"]]
+        + [
+            [
+                r["check"],
+                str(r["checked"]),
+                str(r["agree"]),
+                str(r["differ"]),
+                str(r["not_recorded"]),
+            ]
+            for r in study.integrity
+        ],
+        list(study.differences) if study.differences else "No difference was found.",
+        _Heading("Order in time"),
+        [["stage", "records", "earliest started", "latest finished"]]
+        + [
+            [r["stage"], str(r["records"]), r["started"], r["finished"]]
+            for r in study.order
+        ],
+        (
+            "For the first rating of the gate, the columns give the earliest and the "
+            "latest time of a rating. " + study.order_note
+        ),
+    ]
+
+
 def _sections(study: Study) -> list[_Section]:
     protocol = study.protocol
     completed = _verdict_runs(study)
@@ -2375,7 +3138,8 @@ def _sections(study: Study) -> list[_Section]:
             ["context length", joined(protocol["context_lengths"])],
             ["first and last time of a run", (f"{protocol['started'] or '-'} to "
              f"{protocol['finished'] or '-'}")],
-        ]
+        ],
+        *_freeze_blocks(study),
     ]  # fmt: skip
 
     controls: list[_Block] = (
@@ -2493,6 +3257,7 @@ def _sections(study: Study) -> list[_Section]:
             + ". Reproduction of the runs with a verdict: "
             + f"{reproduced['reproduced']} reproduced, {reproduced['differs']} differ, "
             + f"{reproduced['not done']} not scored again.",
+            *_repeat_blocks(study),
             [
                 [
                     "run",
@@ -2628,13 +3393,26 @@ def _sections(study: Study) -> list[_Section]:
         [
             (
                 "The files show the following against the protocol. The report cannot know "
-                "whether the protocol record allows a case; the record decides."
+                "whether the protocol record allows a case. The record decides."
             ),
             list(study.deviations),
         ]
         if study.deviations
         else ["The rules of this report found no deviation in the files."]
     )
+    deviations.append(study.plan_note)
+    if study.recorded:
+        deviations += [
+            (
+                f"These are the deviations that a person recorded in `{DEVIATIONS}`, "
+                "apart from those that the files show."
+            ),
+            [f"{r['id']} (clause {r['clause']}): {r['text']}" for r in study.recorded],
+        ]
+    elif study.recorded_note:
+        deviations.append(study.recorded_note)
+
+    integrity = _integrity_blocks(study)
 
     recommendations: list[_Block]
     if study.recommendations:
@@ -2726,8 +3504,13 @@ def _sections(study: Study) -> list[_Section]:
                 "judgement of one person. The proposals of a model are proposals."
             ),
             (
-                "This report reads the files and trusts them. `babregen gate check`, "
-                "`babregen coding check` and `babregen rescore` verify them."
+                "This report recomputes the SHA-256 of the kept module of each attempt, "
+                "of the final candidate, and of the archived `bundle.md` of each run. "
+                "It compares the hashes of the inputs and the environment of the "
+                "scoring across the records (section Integrity of the archive). It "
+                "trusts every other number of the files. The gate, the coding, and the "
+                "reproduction are verified by `babregen gate check`, `babregen coding "
+                "check`, and `babregen rescore`."
             ),
         ]
     ]
@@ -2762,6 +3545,7 @@ def _sections(study: Study) -> list[_Section]:
         _Section("Runs and reproduction", "RQ3", runs),
         _Section("Gate on the surviving mutants", "RQ2", gate),
         _Section("Coding of the rejected runs", "RQ4", coding),
+        _Section("Integrity of the archive", None, integrity),
         _Section("Deviations", None, deviations),
         _Section("Recommendations", None, recommendations),
         _Section("Limits", None, limits),

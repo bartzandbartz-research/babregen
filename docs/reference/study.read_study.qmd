@@ -20,7 +20,15 @@ exactly one base commit, or git does not know it, or no repository holds the pro
 The verdict that a control must give, the reproduction of a run and the survivors of
 a mutation report are the rules of `babregen.studyfacts`, which the commands and the
 pages of babregen-slm count with. If `directory` is the study of ``regen/ui.toml``,
-the plan of that file states the expectation of a control before its name does.
+the plan of that file states the expectation of a control before its name does, and
+the completed runs are compared with its runs and repetitions.
+
+The function also hashes the files of the run directories (never one below a directory
+named ``sealed`` or ``proposals``), reads ``deviations.toml`` and the times of the
+ratings in ``gate/rating-*.toml``, and asks git for the files outside the study
+directory that changed between the base commit and HEAD. The last answer is the one
+thing that depends on HEAD. A project in no repository, or a base commit that git does
+not know, gives a sentence in `Study.freeze_note` and no error.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
