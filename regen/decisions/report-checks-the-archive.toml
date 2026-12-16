@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The report of a study recomputes the hashes of the archive, compares the runs with the plan, and
+lists the recorded deviations"""
+date = 2026-12-16
+status = "active"
+driver = """
+The report said in its limits that it trusts the files. One article recomputed the hashes of the
+kept modules and of the bundles, compared the runs with the plan, and read deviations.toml in
+its own code. A second study had no way to repeat these checks. The report listed the planned
+second run of a seed as a deviation, because it did not read the plan."""
+decision = """
+babregen report has an eleventh section, Integrity of the archive, before the Deviations. It
+recomputes the SHA-256 of the archived bundle.md of each run, of the kept module of each
+attempt, and of the final candidate, and compares each with the hash that run.toml holds. It
+compares the hashes of the inputs across the runs of a unit and the environment of the scoring
+across the records of the study. A hash that differs, a recorded hash whose file is missing or
+ambiguous, a file that is a symbolic link or lies outside the run directory, and a group of
+records without a common value are differences, and each difference is a deviation. A record
+that holds no hash is counted as not recorded and is no difference. The report opens no file
+below a directory named sealed or proposals. The section also gives the order of the stages in
+time. The completed runs are compared with the plan of regen/ui.toml: a planned run without a
+completed run, more completed runs of a seed than the plan names, and a completed run that the
+plan does not name are deviations, and a repetition that the plan names is none. Each completed
+run after the first of its unit and seed has a row against the run that started first. The
+blocks of deviations.toml are listed apart from the deviations that the rules find, and the
+report does not judge them. The section Protocol and freeze names the files outside the study
+directory that changed between the base commit and HEAD, as a fact and not as a deviation. This
+sentence depends on the commit that is checked out, so decision (2) of the record study-report
+holds for everything but this sentence. A study whose archived texts were rewritten after the
+last run, as the record study-protocol allows for the home directory, shows the changed hashes
+as differences next to the recorded blocks that explain them. The decision protects this: a
+reader of a report sees which numbers were checked against the files and which were taken from
+them."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
+evidence = ["file:tests/test_regen_eval_study.py", "file:tests/test_regen_eval_studyfacts.py"]
+assumes = [
+    """
+    the kept module of an attempt and the final candidate lie in the run directory, and run.toml
+    holds their hashes""",
+    "regen/ui.toml of the project is the plan of the study that the report reads",
+    "an archive is small enough that hashing every kept file takes seconds",
+]
+review_after = 2027-06-16
+
+[[alternatives]]
+option = "keep the checks in the article"
+rejected_because = """
+a check that every study needs would exist once, in a document that no other study renders"""
+
+[[alternatives]]
+option = "a separate command for the integrity of an archive"
+rejected_because = """
+a report without the check would still say that it trusts the files, and a reader would have to
+know that a second command exists"""
+
+[[alternatives]]
+option = "treat a missing kept file as not recorded"
+rejected_because = """
+the removal of a file would then go unseen, although the record names its hash"""
