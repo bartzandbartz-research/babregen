@@ -302,7 +302,7 @@ def _open(root: Path, directory: Path | str) -> _Coding:
         )
     data = formats.load(manifest, "coding")
     entries = []
-    for index, table in enumerate(data["run"]):  # type: ignore[arg-type]
+    for index, table in enumerate(_engine.tables(data, "run")):
         run_path, _ = _engine.below_runs(root, root / str(table["path"]), "a run")
         if not (run_path / "run.toml").is_file():
             raise ConfigurationError(f"{rel}: the run {table['path']} has no run.toml")
@@ -398,7 +398,11 @@ class _Reader:
 
 def _quote_problem(reader: _Reader, run: Run, quote: dict[str, object]) -> str:
     """Why `quote` does not match its file, or the empty string (the rules of a quote)."""
-    name, number, text = str(quote["file"]), int(quote["line"]), str(quote["text"])  # type: ignore[call-overload]
+    name, number, text = (
+        str(quote["file"]),
+        _engine.to_int(quote["line"]),
+        str(quote["text"]),
+    )
     wanted = [part.strip() for part in text.split("\n")]
     low, high = _QUOTE_LINES
     if not low <= len(wanted) <= high:
@@ -491,7 +495,7 @@ def _proposal_problems(
             f"{data['evaluations_total']}, run.toml says {failed}/{total}",
         )
     gaps = [key for key in ("gap_report", "gap_report_comment") if key in data]
-    quotes: list[dict[str, object]] = list(data.get("quote", []))  # type: ignore[call-overload]
+    quotes = _engine.tables(data, "quote", optional=True)
     if not run.has_report:
         if gaps or quotes:
             bad(
@@ -513,7 +517,7 @@ def _proposal_problems(
             bad(at, "a quote of the proposal itself has the role `gap report`")
         if message := _quote_problem(reader, run, quote):
             bad(at, f"quote {number + 1}: {message}")
-    groups: list[dict[str, object]] = list(data["group"])  # type: ignore[call-overload]
+    groups = _engine.tables(data, "group")
     low, high = _GROUPS
     if not low <= len(groups) <= high:
         bad(1, f"{len(groups)} groups; a proposal has {low} to {high}")
@@ -527,12 +531,14 @@ def _proposal_problems(
                 lines.key("category"),
                 "the category of the run is not that of its dominant group",
             )
-        if chosen["evaluations"] != max(int(g["evaluations"]) for g in groups):  # type: ignore[call-overload]
+        if chosen["evaluations"] != max(
+            _engine.to_int(g["evaluations"]) for g in groups
+        ):
             bad(
                 lines.key("dominant_group"),
                 "the dominant group is not the one with the most evaluations",
             )
-    distinct = {test for group in groups for test in group["tests"]}  # type: ignore[union-attr]
+    distinct = {test for group in groups for test in _engine.strings(group, "tests")}
     if len(distinct) != data["evaluations_failed"]:
         bad(
             lines.table("group", 0),
@@ -541,9 +547,9 @@ def _proposal_problems(
         )
     for index, group in enumerate(groups):
         at, tag = lines.table("group", index), f"group {index + 1}"
-        if len(group["tests"]) != group["evaluations"]:  # type: ignore[arg-type]
+        if len(_engine.strings(group, "tests")) != group["evaluations"]:
             bad(at, f"{tag}: tests and evaluations differ in number")
-        grouped: list[dict[str, object]] = list(group.get("quote", []))  # type: ignore[call-overload]
+        grouped = _engine.tables(group, "quote", optional=True)
         roles = [quote["role"] for quote in grouped]
         if "score" not in roles or "rebuild" not in roles:
             bad(at, f"{tag}: needs a quote of role score and one of role rebuild")
@@ -764,7 +770,7 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
                     f'<p class="small">The file lists {len(skips)}, run.toml counts '
                     f"{final.evaluations_skipped}.</p>"
                 )
-        record = run.record.get("final", {})
+        record = _engine.table(run.record, "final", optional=True)
         counts = (
             f"Dependents: {record.get('dependents_passed', 0)} passed, "
             f"{record.get('dependents_failed', 0)} failed. Unit tests: "
@@ -831,7 +837,7 @@ def _proposal_html(evidence: Evidence) -> str:
         f"<h3>Proposal of {esc(data['proposed_by'])}</h3>",
         '<p class="small">babregen compared every quote with its file.</p>',
     ]
-    for number, group in enumerate(data["group"], 1):  # type: ignore[arg-type]
+    for number, group in enumerate(_engine.tables(data, "group"), 1):
         lead = ", proposed as dominant" if number == data["dominant_group"] else ""
         out += [
             (
@@ -841,7 +847,7 @@ def _proposal_html(evidence: Evidence) -> str:
             f"<p><strong>Expected:</strong> {esc(group['expected'])}</p>",
             f"<p><strong>Delivered:</strong> {esc(group['delivered'])}</p>",
         ]
-        quotes = list(group.get("quote", []))
+        quotes = _engine.tables(group, "quote", optional=True)
         out += [_quote_html(q) for q in quotes if q["role"] != "records"]
         records = [q for q in quotes if q["role"] == "records"]
         if records:
@@ -851,7 +857,9 @@ def _proposal_html(evidence: Evidence) -> str:
                 "<p><strong>Records:</strong> no passage found. Searched for: "
                 f"{esc(group['records_searched'])}</p>"
             )
-        tests = "".join(f"<li><code>{esc(t)}</code></li>" for t in group["tests"])
+        tests = "".join(
+            f"<li><code>{esc(t)}</code></li>" for t in _engine.strings(group, "tests")
+        )
         out.append(
             details("The failing evaluations of this cause", f"<ul>{tests}</ul>")
         )
@@ -864,7 +872,7 @@ def _proposal_html(evidence: Evidence) -> str:
                 f"{esc(data['gap_report_comment'])}</p>"
             ),
         ]
-        out += [_quote_html(q) for q in data.get("quote", [])]  # type: ignore[union-attr]
+        out += [_quote_html(q) for q in _engine.tables(data, "quote", optional=True)]
     out += [
         f"<p><strong>Dominant cause:</strong> {esc(data['dominant_cause'])}</p>",
         (
@@ -1085,7 +1093,7 @@ def _own_answers(ctx: _Coding) -> tuple[dict[str, dict[str, object]], list[Probl
     data = _load(ctx.path / _answers_file(OWN), rel, "coding-answers", problems)
     if data is None:
         return {}, problems
-    rows: list[dict[str, object]] = list(data["run"])  # type: ignore[call-overload]
+    rows = _engine.tables(data, "run")
     if data["stage"] != OWN:
         problems.append(Problem(rel, 1, f"stage is {data['stage']}, not {OWN}"))
     if [str(r["name"]) for r in rows] != [e.name for e in ctx.entries]:
@@ -1185,7 +1193,7 @@ def _answer_problems(ctx: _Coding, path: Path, rel: str, want: _Want) -> list[Pr
             lines.key("coder"),
             f"coder {data['coder']!r} differs from the own answers",
         )
-    rows: list[dict[str, object]] = list(data["run"])  # type: ignore[call-overload]
+    rows = _engine.tables(data, "run")
     names = [str(row["name"]) for row in rows]
     expected = [entry.name for entry in want.entries]
     if names != expected:
@@ -1286,9 +1294,9 @@ def summary_table(
         "seconds own",
         "seconds final",
     )
-    later = {row["name"]: row for row in final["run"]}  # type: ignore[attr-defined]
+    later = {row["name"]: row for row in _engine.tables(final, "run")}
     rows = [header]
-    for row in own["run"]:  # type: ignore[attr-defined]
+    for row in _engine.tables(own, "run"):
         proposal = found.get(row["name"], Evidence()).proposal
         last = later.get(row["name"])
         theirs = str(proposal["category"]) if proposal else "-"
@@ -1302,8 +1310,8 @@ def summary_table(
                 str(row["category"]),
                 str(last["category"]) if last else "-",
                 theirs,
-                judged(bool(last) and last["category"] != row["category"]),  # type: ignore[index]
-                judged(bool(last) and last["category"] == theirs),  # type: ignore[index]
+                judged(bool(last and last["category"] != row["category"])),
+                judged(bool(last and last["category"] == theirs)),
                 ("yes" if row["category"] == theirs else "no") if proposal else "-",
                 _seconds(str(row["started_at"]), str(row["saved_at"])),
                 (
@@ -1985,4 +1993,4 @@ def intake(
     if final is not None:
         own = tomllib.loads((ctx.path / _answers_file(OWN)).read_text(encoding="utf-8"))
         summary = summary_table(own, tomllib.loads(raw.decode("utf-8")), final.found)
-    return [], Taken(stage, target, len(data["run"]), summary)  # type: ignore[arg-type]
+    return [], Taken(stage, target, len(_engine.tables(data, "run")), summary)

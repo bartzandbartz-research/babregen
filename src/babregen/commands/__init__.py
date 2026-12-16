@@ -22,21 +22,25 @@ from babregen.spec import RegenSpec
 
 __all__ = ["Handler", "Registrar", "add_command", "order", "position", "registrars"]
 
-Handler = Callable[[argparse.Namespace, "RegenSpec | None"], int]
+Handler = (
+    Callable[[argparse.Namespace, RegenSpec], int]
+    | Callable[[argparse.Namespace, "RegenSpec | None"], int]
+)
 """A command: it gets the parsed arguments and the loaded records (None for a command
 that needs no regen/ tree) and returns the exit code."""
 
-Registrar = Callable[["argparse._SubParsersAction"], None]
+Registrar = Callable[["argparse._SubParsersAction[argparse.ArgumentParser]"], None]
 """A function that adds one command to the sub-parsers."""
 
 
 def add_command(
-    sub: argparse._SubParsersAction,
+    sub: argparse._SubParsersAction[argparse.ArgumentParser],
     name: str,
     handler: Handler,
     *,
     needs_spec: bool = True,
-    **kwargs: object,
+    help: str | None = None,
+    description: str | None = None,
 ) -> argparse.ArgumentParser:
     """Add one command to the sub-parsers and return its parser.
 
@@ -47,7 +51,8 @@ def add_command(
         needs_spec: Whether the records of ``regen/`` must be loaded first. A command
             that sets this to False runs without a ``regen/`` tree, and its handler
             gets None for the records.
-        **kwargs: Passed to ``add_parser`` (``help``, ``description``).
+        help: The one-line help of the command in ``--help``.
+        description: The description in the help of the command itself.
 
     Returns:
         argparse.ArgumentParser: The parser of the command, to add its arguments to.
@@ -65,7 +70,7 @@ def add_command(
         print(args.command, args.needs_spec)
         ```
     """
-    command = sub.add_parser(name, **kwargs)  # type: ignore[arg-type]
+    command = sub.add_parser(name, help=help, description=description)
     command.set_defaults(handler=handler, needs_spec=needs_spec)
     return command
 
@@ -85,7 +90,8 @@ def position(place: int) -> Callable[[Registrar], Registrar]:
     """
 
     def mark(register: Registrar) -> Registrar:
-        register.position = place  # type: ignore[attr-defined]
+        # a function declares no attribute, and `order` reads it back with getattr
+        setattr(register, "position", place)  # noqa: B010
         return register
 
     return mark
@@ -108,7 +114,11 @@ def order(registers: Iterable[Registrar]) -> list[Registrar]:
     """
     return sorted(
         registers,
-        key=lambda r: (getattr(r, "position", 10**6), r.__module__, r.__name__),
+        key=lambda r: (
+            getattr(r, "position", 10**6),
+            r.__module__,
+            getattr(r, "__name__", ""),
+        ),
     )
 
 

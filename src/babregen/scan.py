@@ -196,7 +196,8 @@ def is_regen_marked(tree: ast.Module) -> bool:
         if isinstance(node, ast.Assign):
             targets, value = node.targets, node.value
         elif isinstance(node, ast.AnnAssign):
-            targets, value = [node.target], node.value
+            targets = [node.target]
+            value = node.value
         if value is None or not any(
             isinstance(t, ast.Name) and t.id == "pytestmark" for t in targets
         ):

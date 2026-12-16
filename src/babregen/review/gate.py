@@ -38,10 +38,11 @@ import secrets
 import subprocess
 import time
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
+from typing import TypedDict
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, read_toml, write_atomic
@@ -295,7 +296,7 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def _name(unit: str, mutant: str) -> str:
+def _name(unit: object, mutant: object) -> str:
     return f"{unit}:{mutant}"
 
 
@@ -341,7 +342,7 @@ def _session(spec: RegenSpec, directory: Path | str) -> _Session:
     root = spec.root.resolve()
     path, _ = _engine.review_dir(root, directory)
     gate = _load(path / "gate.toml", "gate")
-    survivors = list(gate["survivor"])  # type: ignore[call-overload]
+    survivors = _engine.tables(gate, "survivor")
     return _Session(spec, root, path, gate, survivors)
 
 
@@ -352,7 +353,7 @@ def _proposals(
     data = _load(path, "gate-proposals")
     found: dict[str, dict] = {}
     problems: list[str] = []
-    for row in data["proposal"]:  # type: ignore[attr-defined]
+    for row in _engine.tables(data, "proposal"):
         key = _name(row["unit"], row["id"])
         if key in found:
             problems.append(f"{path}: two proposals for {key}")
@@ -512,10 +513,18 @@ def start(
                 "killed": report["killed"],
             }
         )
-        alive = [m for m in report.get("mutant", ()) if not m["killed"]]  # type: ignore[attr-defined]
+        alive = [
+            m
+            for m in _engine.tables(report, "mutant", optional=True)
+            if not m["killed"]
+        ]
         source = _module_source(root, report) if alive else ""
         for mutant in alive:
-            _, text = excerpt(source, mutant["line"], mutant["end_line"])
+            _, text = excerpt(
+                source,
+                _engine.to_int(mutant["line"]),
+                _engine.to_int(mutant["end_line"]),
+            )
             survivors.append(
                 {
                     "unit": unit,
@@ -633,7 +642,10 @@ def seal(spec: RegenSpec, directory: Path | str) -> tuple[int, int]:
     first_data, first = _proposals(s.path(_SEALED, "first.toml"), s.names)
     second_data, second = _proposals(s.path(_SEALED, "second.toml"), s.names)
     assignment = _load(s.path(_SEALED, "assignment.toml"), "gate-assignment")
-    assigned = {_name(a["unit"], a["id"]): a["verdict"] for a in assignment["assignment"]}  # type: ignore[attr-defined]
+    assigned = {
+        _name(a["unit"], a["id"]): a["verdict"]
+        for a in _engine.tables(assignment, "assignment")
+    }
     problems = []
     for key in s.names:
         if assigned.get(key) is None or assigned[key] == first[key]["verdict"]:
@@ -793,7 +805,9 @@ def prepare(
     path, _ = _engine.review_dir(spec.root.resolve(), directory)
     if (path / "seal.toml").exists():
         sealed = _load(path / "seal.toml", "gate-seal")
-        return Prepared((), int(sealed["survivors"]), int(sealed["drawn"]))  # type: ignore[call-overload]
+        return Prepared(
+            (), _engine.to_int(sealed["survivors"]), _engine.to_int(sealed["drawn"])
+        )
     ran: list[str] = []
     if not (path / "gate.toml").is_file():
         start(spec, directory, reports)
@@ -861,40 +875,56 @@ def _stage_inputs(s: _Session, seal_data: dict[str, object], stage: str) -> _Sta
         sha256(s.path(f"rating-{previous}.toml")),
     )
     shown = _sealed_file(s, seal_data, "shown", "gate-shown")
-    out.shown = {_name(p["unit"], p["id"]): p for p in shown["proposal"]}  # type: ignore[attr-defined]
+    out.shown = {
+        _name(p["unit"], p["id"]): p for p in _engine.tables(shown, "proposal")
+    }
     if stage == "third":
         key = _sealed_file(s, seal_data, "key", "gate-key")
-        out.key = {_name(d["unit"], d["id"]): d for d in key.get("drawn_mutant", ())}  # type: ignore[attr-defined]
+        out.key = {
+            _name(d["unit"], d["id"]): d
+            for d in _engine.tables(key, "drawn_mutant", optional=True)
+        }
         out.items = [
             row for row in s.survivors if _name(row["unit"], row["id"]) in out.key
         ]
         for earlier in ("blind", "second"):
-            rows = _rating(s, earlier)["rating"]
-            out.ratings[earlier] = {_name(r["unit"], r["id"]): r for r in rows}  # type: ignore[attr-defined]
+            rows = _engine.tables(_rating(s, earlier), "rating")
+            out.ratings[earlier] = {_name(r["unit"], r["id"]): r for r in rows}
     return out
 
 
-def _report_facts(s: _Session) -> dict[str, dict[str, object]]:
+class _Facts(TypedDict):
+    evaluations: list[str]
+    passed: object
+    intent: list[dict[str, object]]
+    base: str
+
+
+def _report_facts(s: _Session) -> dict[str, _Facts]:
     """Per unit: the evaluations that did not notice the mutants, and the intent items at
     the commit the mutants were made at."""
-    facts: dict[str, dict[str, object]] = {}
-    for row in s.gate["report"]:  # type: ignore[attr-defined]
-        unit = s.spec.units.get(row["unit"])
+    facts: dict[str, _Facts] = {}
+    for row in _engine.tables(s.gate, "report"):
+        name = str(row["unit"])
+        unit = s.spec.units.get(name)
         if unit is None:
-            raise ConfigurationError(f"the project records no unit {row['unit']}")
-        path = s.root / row["path"]
+            raise ConfigurationError(f"the project records no unit {name}")
+        path = s.root / str(row["path"])
         if not path.is_file() or sha256(path) != row["sha256"]:
             raise ConfigurationError(
                 f"{row['path']}: missing or changed since the session began"
             )
         report = formats.load(path, "mutation")
         record = unit.source.resolve().relative_to(s.root).as_posix()
-        intent = tomllib.loads(file_at(s.root, row["base"], record)).get("intent", [])
-        facts[row["unit"]] = {
-            "evaluations": report["evaluations"],
+        base = str(row["base"])
+        intent = _engine.tables(
+            tomllib.loads(file_at(s.root, base, record)), "intent", optional=True
+        )
+        facts[name] = {
+            "evaluations": _engine.strings(report, "evaluations"),
             "passed": report["baseline_passed"],
             "intent": intent,
-            "base": row["base"],
+            "base": base,
         }
     return facts
 
@@ -910,8 +940,8 @@ def _intent_html(intent: Sequence[dict[str, object]]) -> str:
     return f"<dl>{rows}</dl>"
 
 
-def _facts_html(row: dict[str, object], facts: dict[str, object]) -> str:
-    evals = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])  # type: ignore[attr-defined]
+def _facts_html(row: dict[str, object], facts: _Facts) -> str:
+    evals = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
     return (
         f"<h3>Source, {esc(row['module'])}</h3>"
         f"<pre>{esc(row['excerpt'])}</pre>"
@@ -920,7 +950,10 @@ def _facts_html(row: dict[str, object], facts: dict[str, object]) -> str:
         '<p class="small">The unparsed form of the module: comments are lost, and the '
         "line numbers of the change refer to that text, not to the file.</p>"
         f"<p>Evaluations that did not notice it ({facts['passed']} passed): {evals}</p>"
-        + details(f"Intent items of {row['unit']} at {str(facts['base'])[:12]}", _intent_html(facts["intent"]))  # type: ignore[arg-type]
+        + details(
+            f"Intent items of {row['unit']} at {str(facts['base'])[:12]}",
+            _intent_html(facts["intent"]),
+        )
     )
 
 
@@ -979,7 +1012,7 @@ def _intro(
 def _page_spec(
     seal_data: dict[str, object],
     stage: _Stage,
-    facts: dict[str, dict[str, object]],
+    facts: dict[str, _Facts],
     pushed: bool,
 ) -> PageSpec:
     n = len(stage.items)
@@ -1436,8 +1469,8 @@ def _rating_problems(path: Path, data: dict[str, object], want: _Expect) -> list
         )
     if want.rater is not None and data["rater"] != want.rater:
         out.append(f"{at}: rater {data['rater']!r} differs from the earlier ratings")
-    rows = data["rating"]
-    keys = [_name(r["unit"], r["id"]) for r in rows]  # type: ignore[attr-defined]
+    rows = _engine.tables(data, "rating")
+    keys = [_name(r["unit"], r["id"]) for r in rows]
     if len(set(keys)) != len(keys):
         out.append(f"{at}: a mutant is rated twice")
     if want.names is not None and set(keys) != want.names:
@@ -1451,8 +1484,8 @@ def _rating_problems(path: Path, data: dict[str, object], want: _Expect) -> list
     skew = int(_engine.SKEW.total_seconds())
     if want.now is not None and exported > want.now + skew:
         out.append(f"{at}: exported_at is in the future")
-    for row, key in zip(rows, keys, strict=True):  # type: ignore[arg-type]
-        shown, rated = _epoch(row["shown_at"]), _epoch(row["rated_at"])
+    for row, key in zip(rows, keys, strict=True):
+        shown, rated = _epoch(str(row["shown_at"])), _epoch(str(row["rated_at"]))
         if not shown <= rated <= exported:
             out.append(
                 f"{at}: {key}: shown_at, rated_at and exported_at are not in order"
@@ -1504,7 +1537,7 @@ def _wants(
             rater=str(earlier["rater"]),
         )
     if stage == "third":
-        want.count = int(seal_data["drawn"])  # type: ignore[call-overload]
+        want.count = _engine.to_int(seal_data["drawn"])
     return want
 
 
@@ -1589,21 +1622,25 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
     if problems:
         raise Failed(problems)
     _engine.archive(source, raw, target, str(file))
-    rows = data["rating"]
+    rows = _engine.tables(data, "rating")
     counts: dict[str, int] = {}
-    for row in rows:  # type: ignore[attr-defined]
-        counts[row["verdict"]] = counts.get(row["verdict"], 0) + 1
+    for row in rows:
+        verdict = str(row["verdict"])
+        counts[verdict] = counts.get(verdict, 0) + 1
     verdicts = (
         _write_verdicts(s, seal_data) if stage == _stages(seal_data)[-1] else None
     )
-    return Intaken(stage, len(rows), counts, verdicts)  # type: ignore[arg-type]
+    return Intaken(stage, len(rows), counts, verdicts)
 
 
 def _write_verdicts(s: _Session, seal_data: dict[str, object]) -> dict[str, int]:
     """After the last stage: the verdict of every survivor, from the second rating if it was
     not drawn and from the third if it was; never from a proposal."""
     by_stage = {
-        stage: {_name(r["unit"], r["id"]): r for r in _rating(s, stage)["rating"]}  # type: ignore[attr-defined]
+        stage: {
+            _name(r["unit"], r["id"]): r
+            for r in _engine.tables(_rating(s, stage), "rating")
+        }
         for stage in _stages(seal_data)
         if stage != "blind"
     }
@@ -1640,7 +1677,7 @@ def _write_verdicts(s: _Session, seal_data: dict[str, object]) -> dict[str, int]
 # ------------------------------------------------------------------------------- check
 
 
-def _git_try(problems: list[str], what: str, call):  # type: ignore[no-untyped-def]
+def _git_try[T](problems: list[str], what: str, call: Callable[[], T]) -> T | None:
     try:
         return call()
     except ConfigurationError as exc:
@@ -1682,8 +1719,8 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
     s = _session(spec, directory)
     problems: list[str] = []
     notes: list[str] = []
-    for row in s.gate["report"]:  # type: ignore[attr-defined]
-        path = s.root / row["path"]
+    for row in _engine.tables(s.gate, "report"):
+        path = s.root / str(row["path"])
         if not path.is_file():
             problems.append(f"{row['path']}: the mutation file is missing")
         elif sha256(path) != row["sha256"]:
@@ -1895,8 +1932,14 @@ def _verdict_problems(
     drawn: set[str] = set()
     if opened:
         out += _plant_problems(s, seal_data, drawn)
-    by = {st: {_name(r["unit"], r["id"]): r for r in ratings[st]["rating"]} for st in stages if st != "blind"}  # type: ignore[attr-defined]
-    rows = {_name(v["unit"], v["id"]): v for v in verdicts["verdict"]}  # type: ignore[attr-defined]
+    by = {
+        st: {
+            _name(r["unit"], r["id"]): r for r in _engine.tables(ratings[st], "rating")
+        }
+        for st in stages
+        if st != "blind"
+    }
+    rows = {_name(v["unit"], v["id"]): v for v in _engine.tables(verdicts, "verdict")}
     if set(rows) != set(s.names):
         out.append(
             "verdicts.toml: it does not hold exactly one verdict for every survivor"
@@ -1934,7 +1977,10 @@ def _plant_problems(
         key = _load(s.path(_SEALED, "key.toml"), "gate-key")
     except Failed as exc:
         return exc.problems
-    assigned = {_name(a["unit"], a["id"]): a["verdict"] for a in assignment["assignment"]}  # type: ignore[attr-defined]
+    assigned = {
+        _name(a["unit"], a["id"]): a["verdict"]
+        for a in _engine.tables(assignment, "assignment")
+    }
     if set(assigned) != set(s.names):
         out.append(
             "sealed/assignment.toml: it does not hold exactly one verdict for every survivor"
@@ -1944,7 +1990,7 @@ def _plant_problems(
         out.append(
             f"sealed/key.toml: survivors is {key['survivors']}, gate.toml holds {n}"
         )
-    rows = list(key.get("drawn_mutant", ()))  # type: ignore[call-overload]
+    rows = _engine.tables(key, "drawn_mutant", optional=True)
     key_rows = {_name(d["unit"], d["id"]): d for d in rows}
     drawn.update(key_rows)
     if len(rows) != vocab.drawn_count(n):
@@ -1961,7 +2007,9 @@ def _plant_problems(
         out.append(
             "sealed/key.toml: drawn_mutant names a mutant twice or one that is no survivor"
         )
-    shown_rows = {_name(p["unit"], p["id"]): p for p in shown["proposal"]}  # type: ignore[attr-defined]
+    shown_rows = {
+        _name(p["unit"], p["id"]): p for p in _engine.tables(shown, "proposal")
+    }
     for name in s.names:
         if assigned.get(name) == first[name]["verdict"]:
             out.append(

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
@@ -36,6 +37,10 @@ __all__ = [
     "running_version",
     "sha256_bytes",
     "split_lines",
+    "strings",
+    "table",
+    "tables",
+    "to_int",
     "version_reason",
 ]
 
@@ -197,6 +202,53 @@ def split_lines(text: str) -> list[str]:
 def sha256_bytes(data: bytes) -> str:
     """Hex SHA-256 of `data`."""
     return hashlib.sha256(data).hexdigest()
+
+
+def table(
+    record: Mapping[str, object], key: str, *, optional: bool = False
+) -> dict[str, object]:
+    """The table `key` of a `record` that was read from a TOML file.
+
+    Without `optional` a missing key is a KeyError; with it the table is empty. A value
+    that is no table is a TypeError.
+    """
+    if optional and key not in record:
+        return {}
+    value = record[key]
+    if not isinstance(value, dict):
+        raise TypeError(f"{key} is not a table")
+    return value
+
+
+def tables(
+    record: Mapping[str, object], key: str, *, optional: bool = False
+) -> list[dict[str, object]]:
+    """The array of tables `key` of a review `record` that `load` has validated.
+
+    Without `optional` a missing key is a KeyError; with it the array is empty. A value
+    that is no array of tables is a TypeError: a validated record has none.
+    """
+    if optional and key not in record:
+        return []
+    value = record[key]
+    if not isinstance(value, list) or not all(isinstance(t, dict) for t in value):
+        raise TypeError(f"{key} is not an array of tables")
+    return value
+
+
+def strings(record: Mapping[str, object], key: str) -> list[str]:
+    """The array of strings `key` of a review `record` that `load` has validated."""
+    value = record[key]
+    if not isinstance(value, list) or not all(isinstance(t, str) for t in value):
+        raise TypeError(f"{key} is not an array of strings")
+    return value
+
+
+def to_int(value: object) -> int:
+    """``int(value)`` for a number of a review record; a TypeError for a list or a table."""
+    if isinstance(value, (str, int, float)):
+        return int(value)
+    raise TypeError(f"'{type(value).__name__}' object cannot be an int")
 
 
 def load(path: Path, kind: str) -> dict[str, object]:

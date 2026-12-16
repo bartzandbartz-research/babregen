@@ -137,7 +137,7 @@ def _assigned_stub(
     if not bound:
         return None
     if isinstance(node, ast.AugAssign) or any(n in many for n in bound):
-        targets = [ast.Name(n, ast.Store()) for n in bound]
+        targets: list[ast.expr] = [ast.Name(n, ast.Store()) for n in bound]
         return ast.copy_location(ast.Assign(targets, _ELLIPSIS), node)
     if isinstance(node, ast.TypeAlias):
         return node

@@ -47,10 +47,11 @@ import json
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from html import escape
 from pathlib import Path
+from typing import TypedDict, TypeGuard
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, ExternalToolError
@@ -112,6 +113,142 @@ A section of the report that answers one opens with a line that names it.
 """
 
 Row = Mapping[str, object]
+"""A record as it was read from a TOML file."""
+
+
+def _iterable(value: object) -> Iterable[object]:
+    """`value` if it is iterable, else the TypeError that iterating it raises."""
+    if isinstance(value, Iterable):
+        return value
+    raise TypeError(f"'{type(value).__name__}' object is not iterable")
+
+
+def _float(value: object) -> float:
+    """``float(value)`` for what TOML holds; a TypeError for a list or a table."""
+    if isinstance(value, (str, int, float)):
+        return float(value)
+    raise TypeError(
+        f"float() argument must be a string or a real number, not '{type(value).__name__}'"
+    )
+
+
+def _int(value: object) -> int:
+    """``int(value)`` for what TOML holds; a TypeError for a list or a table."""
+    if isinstance(value, (str, int, float)):
+        return int(value)
+    raise TypeError(
+        f"int() argument must be a string or a real number, not '{type(value).__name__}'"
+    )
+
+
+_Failing = tuple[str, str, str]
+"""A failing evaluation: the file, the name of the test and the last line of its crash."""
+
+
+class _ProtocolRow(TypedDict):
+    record: str
+    title: str
+    approved_by: str
+    status: str
+    base: tuple[str, ...]
+    tags: tuple[str, ...]
+    versions: tuple[str, ...]
+    models: tuple[tuple[str, str], ...]
+    context_lengths: tuple[str, ...]
+    attempts: tuple[str, ...]
+    mutate_timeouts: tuple[str, ...]
+    started: str
+    finished: str
+
+
+class _ControlRow(TypedDict):
+    name: str
+    unit: str
+    accepted: object
+    expected: bool | None
+
+
+class _CanaryRow(TypedDict):
+    name: str
+    status: object
+
+
+class _MutantRow(TypedDict):
+    id: str
+    line: object
+    original: str
+    mutated: str
+
+
+class _MutationRow(TypedDict):
+    unit: str
+    planted: object
+    killed: object
+    survivors: tuple[str, ...]
+    evaluations: tuple[object, ...]
+    file: str
+    module: str
+    details: tuple[_MutantRow, ...]
+
+
+class _RunRow(TypedDict):
+    name: str
+    unit: str
+    seed: object
+    status: object
+    accepted: object
+    attempts: int
+    reproduction: str
+
+
+class _VerdictRow(TypedDict):
+    unit: str
+    id: str
+    verdict: str
+    reason: str
+
+
+class _CategoryRow(TypedDict):
+    run: str
+    unit: str
+    category: str
+    confidence: str
+    reason: str
+
+
+class _AttemptRow(TypedDict):
+    run: str
+    unit: str
+    n: object
+    scored: bool
+    candidate_class: str
+    failed: object
+    errors: object
+    failing: tuple[_Failing, ...]
+    fences: tuple[int, ...]
+    fence_lengths: tuple[int, ...]
+
+
+class _RepairRow(TypedDict):
+    run: str
+    unit: str
+    files: tuple[str, ...]
+    removed: tuple[str, ...]
+    added: tuple[str, ...]
+
+
+class _GapReportRow(TypedDict):
+    run: str
+    unit: str
+    items: tuple[str, ...]
+
+
+class _IntentRow(TypedDict):
+    unit: str
+    id: str
+    invariant: str
+    evaluations: tuple[str, ...]
+    at: str
 
 
 @dataclass(frozen=True)
@@ -233,21 +370,21 @@ class Study:
     """
 
     path: str
-    protocol: Row
-    controls: tuple[Row, ...]
-    mutation: tuple[Row, ...]
-    canaries: tuple[Row, ...]
-    runs: tuple[Row, ...]
+    protocol: _ProtocolRow
+    controls: tuple[_ControlRow, ...]
+    mutation: tuple[_MutationRow, ...]
+    canaries: tuple[_CanaryRow, ...]
+    runs: tuple[_RunRow, ...]
     gate: str
-    verdicts: tuple[Row, ...]
+    verdicts: tuple[_VerdictRow, ...]
     coding: str
-    categories: tuple[Row, ...]
+    categories: tuple[_CategoryRow, ...]
     deviations: tuple[str, ...]
     recommendations: tuple[Recommendation, ...]
-    attempts: tuple[Row, ...] = ()
-    repairs: tuple[Row, ...] = ()
-    gap_reports: tuple[Row, ...] = ()
-    intent: tuple[Row, ...] = ()
+    attempts: tuple[_AttemptRow, ...] = ()
+    repairs: tuple[_RepairRow, ...] = ()
+    gap_reports: tuple[_GapReportRow, ...] = ()
+    intent: tuple[_IntentRow, ...] = ()
     confirmed: tuple[str, ...] = ()
     drafts: tuple[DraftComparison, ...] = ()
     drafts_note: str = ""
@@ -412,9 +549,9 @@ def _replies(directory: Path) -> dict[object, str]:
     return found
 
 
-def _attempts(directory: Path, name: str, unit: str, record: Row) -> list[Row]:
+def _attempts(directory: Path, name: str, unit: str, record: Row) -> list[_AttemptRow]:
     """The attempts of one run, each with the evaluations that its candidate fails."""
-    rows: list[Row] = []
+    rows: list[_AttemptRow] = []
     tables = _tables(record, "attempt")
     replies = (
         _replies(directory)
@@ -469,7 +606,9 @@ def _attempts(directory: Path, name: str, unit: str, record: Row) -> list[Row]:
     return rows
 
 
-def _repair(directory: Path, rel: str, attempts: Sequence[Row]) -> Row | None:
+def _repair(
+    directory: Path, rel: str, attempts: Sequence[_AttemptRow]
+) -> _RepairRow | None:
     """What the first passing candidate of a run changes in its first scored candidate."""
     scored = [a for a in attempts if a["scored"]]
     passing = [a for a in scored[1:] if not a["failed"] and not a["errors"]]
@@ -500,9 +639,9 @@ def _repair(directory: Path, rel: str, attempts: Sequence[Row]) -> Row | None:
 
 def _intent(
     spec: RegenSpec, root: Path, commit: str, units: Sequence[str]
-) -> list[Row]:
+) -> list[_IntentRow]:
     """The intent items of `units`, from the unit records at `commit` where git has them."""
-    rows: list[Row] = []
+    rows: list[_IntentRow] = []
     for name in units:
         known = spec.units.get(name)
         if known is None:
@@ -518,7 +657,7 @@ def _intent(
                     (
                         str(i.get("id", "")),
                         str(i.get("invariant", "")),
-                        tuple(str(e) for e in i.get("evaluations", ())),  # type: ignore[union-attr]
+                        tuple(str(e) for e in _iterable(i.get("evaluations", ()))),
                     )
                     for i in then
                 ]
@@ -603,11 +742,11 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     ui = load_ui(root)
     plan = ui.plan if ui.study_dir == rel else None
     again = dict(_records(path / "rescore"))
-    runs: list[dict[str, object]] = []
-    canaries: list[dict[str, object]] = []
+    runs: list[_RunRow] = []
+    canaries: list[_CanaryRow] = []
     raw: list[Row] = []
-    attempts: list[Row] = []
-    repairs: list[Row] = []
+    attempts: list[_AttemptRow] = []
+    repairs: list[_RepairRow] = []
     reports: list[tuple[str, str, str]] = []
     for name, record in _records(path):
         if record.get("protocol") == "canary":
@@ -638,7 +777,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             }
         )
 
-    controls = []
+    controls: list[_ControlRow] = []
     for name, record in _records(path / "controls"):
         raw.append(record)
         controls.append(
@@ -650,7 +789,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             }
         )
 
-    mutation = []
+    mutation: list[_MutationRow] = []
     dirty = []
     miscounted = []
     timeouts: set[str] = set()
@@ -662,7 +801,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             continue
         bases[str(record.get("base", ""))] += 1
         if "timeout_s" in record:
-            timeouts.add(f"{float(record['timeout_s']):g} s")  # type: ignore[arg-type]
+            timeouts.add(f"{_float(record['timeout_s']):g} s")
         if record.get("dirty"):
             dirty.append(file.name)
         count, listed = survivor_count(record), survivors(record)
@@ -674,7 +813,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "planted": record.get("planted", 0),
                 "killed": record.get("killed", 0),
                 "survivors": listed,
-                "evaluations": tuple(record.get("evaluations", ())),  # type: ignore[arg-type]
+                "evaluations": tuple(_iterable(record.get("evaluations", ()))),
                 "file": f"{rel}/mutation/{file.name}",
                 "module": str(record.get("module", "")),
                 "details": tuple(
@@ -691,7 +830,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         )
     bases.pop("", None)
 
-    gate, verdicts = "not done", []
+    gate = "not done"
+    verdicts: list[_VerdictRow] = []
     if (path / "gate").is_dir():
         gate = "open"
         if (path / "gate" / "verdicts.toml").is_file():
@@ -706,7 +846,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                     }
                 )
 
-    coding, categories = "not done", []
+    coding = "not done"
+    categories: list[_CategoryRow] = []
     units_of = {str(r["name"]): str(r["unit"]) for r in runs}
     if (path / "coding").is_dir():
         coding = "open"
@@ -732,7 +873,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     decision = spec.decisions.get(records[0]) if len(records) == 1 else None
     first_base = bases.most_common(1)[0][0] if bases else ""
     times = sorted(str(r[k]) for r in raw for k in ("started", "finished") if r.get(k))
-    protocol: dict[str, object] = {
+    protocol: _ProtocolRow = {
         "record": ", ".join(records),
         "title": decision.title if decision else "",
         "approved_by": decision.approved_by if decision else "",
@@ -787,7 +928,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     )
     units = sorted({str(r["unit"]) for r in runs} | {str(m["unit"]) for m in mutation})
     intent = _intent(spec, root, first_base, units)
-    gap_reports = [
+    gap_reports: list[_GapReportRow] = [
         {
             "run": name,
             "unit": unit,
@@ -802,7 +943,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     ]
     drafts, drafts_note = _drafts(
         root,
-        protocol["base"],  # type: ignore[arg-type]
+        protocol["base"],
         sorted({_full_unit(spec, u) for u in units}),
     )
     study = Study(
@@ -847,16 +988,16 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
 # ------------------------------------------------------------------- rules: deviations
 
 
-def _verdict_runs(study: Study) -> list[Row]:
+def _verdict_runs(study: Study) -> list[_RunRow]:
     return [r for r in study.runs if r["status"] == "completed"]
 
 
-def _rejected(study: Study) -> list[Row]:
+def _rejected(study: Study) -> list[_RunRow]:
     return [r for r in _verdict_runs(study) if r["accepted"] is False]
 
 
 def _survivors(study: Study) -> list[tuple[str, str]]:
-    return [(str(m["unit"]), s) for m in study.mutation for s in m["survivors"]]  # type: ignore[union-attr]
+    return [(str(m["unit"]), s) for m in study.mutation for s in m["survivors"]]
 
 
 def _deviations(
@@ -905,12 +1046,11 @@ def _deviations(
         ("mutate_timeouts", "time limits of the mutation analysis"),
     ):
         values = protocol[key]
-        if len(values) > 1:  # type: ignore[arg-type]
+        if len(values) > 1:
             shown = ", ".join(
-                v[:12] if isinstance(v, str) else " ".join(v)[:60]
-                for v in values  # type: ignore[union-attr]
+                v[:12] if isinstance(v, str) else " ".join(v)[:60] for v in values
             )
-            found.append(f"the files name {len(values)} {what}: {shown}")  # type: ignore[arg-type]
+            found.append(f"the files name {len(values)} {what}: {shown}")
     seeds: dict[tuple[str, str], list[str]] = {}
     for run in _verdict_runs(study):
         seeds.setdefault((str(run["unit"]), str(run["seed"])), []).append(
@@ -1023,7 +1163,7 @@ _VERDICTS = {"accepted": True, "rejected": False}
 
 
 def _verdict(accepted: object) -> str:
-    return {True: "accepted", False: "rejected"}.get(accepted, "without a verdict")  # type: ignore[arg-type]
+    return {True: "accepted", False: "rejected"}.get(accepted, "without a verdict")
 
 
 def _unit_files(spec: RegenSpec, unit: str, place: str) -> str:
@@ -1043,19 +1183,19 @@ def _code(lines: Sequence[str]) -> str:
     return " / ".join("`" + line.replace("`", "'") + "`" for line in lines)
 
 
-def _by_run(study: Study) -> dict[str, list[Row]]:
+def _by_run(study: Study) -> dict[str, list[_AttemptRow]]:
     """The attempts of each run, in their order."""
-    found: dict[str, list[Row]] = {}
+    found: dict[str, list[_AttemptRow]] = {}
     for attempt in study.attempts:
         found.setdefault(str(attempt["run"]), []).append(attempt)
     return found
 
 
-def _tests(attempt: Row) -> list[str]:
-    return [name or file for file, name, _ in attempt["failing"]]  # type: ignore[union-attr]
+def _tests(attempt: _AttemptRow) -> list[str]:
+    return [name or file for file, name, _ in attempt["failing"]]
 
 
-def _course(attempts: Sequence[Row]) -> str:
+def _course(attempts: Sequence[_AttemptRow]) -> str:
     """The attempts of one run as a phrase: what each of them gave."""
     parts = []
     for attempt in attempts:
@@ -1079,7 +1219,7 @@ def _mutant_lines(study: Study, unit: str, ids: Sequence[str]) -> tuple[str, ...
         str(d["id"]): d
         for m in study.mutation
         if m["unit"] == unit
-        for d in m["details"]  # type: ignore[union-attr]
+        for d in m["details"]
     }
     reasons = {
         str(v["id"]): str(v["reason"]) for v in study.verdicts if v["unit"] == unit
@@ -1118,11 +1258,9 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
         scored = {name: rows for name, rows in scored.items() if rows}
         candidates = [a for rows in scored.values() for a in rows]
         firsts = Counter(
-            entry[:2]
-            for rows in scored.values()
-            for entry in rows[0]["failing"]  # type: ignore[union-attr]
+            entry[:2] for rows in scored.values() for entry in rows[0]["failing"]
         )
-        ever = Counter(e[:2] for a in candidates for e in a["failing"])  # type: ignore[union-attr]
+        ever = Counter(e[:2] for a in candidates for e in a["failing"])
         for (file, test), count in sorted(
             firsts.items(), key=lambda kv: (-kv[1], kv[0])
         ):
@@ -1133,7 +1271,7 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 for r in runs
                 if str(r["name"]) in scored
                 and (file, test)
-                in [e[:2] for e in scored[str(r["name"])][0]["failing"]]  # type: ignore[union-attr]
+                in [e[:2] for e in scored[str(r["name"])][0]["failing"]]
             ]
             good = sum(1 for r in mine if r["accepted"] is True)
             bad = [str(r["name"]) for r in mine if r["accepted"] is False]
@@ -1147,7 +1285,7 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
             texts = Counter(
                 e[2]
                 for a in candidates
-                for e in a["failing"]  # type: ignore[union-attr]
+                for e in a["failing"]
                 if e[:2] == (file, test) and e[2]
             )
             evidence = []
@@ -1160,7 +1298,7 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
             items = [
                 i
                 for i in study.intent
-                if i["unit"] == unit and test in i["evaluations"]  # type: ignore[operator]
+                if i["unit"] == unit and test in i["evaluations"]
             ]
             evidence += [
                 f"intent item {i['id']} names this evaluation (unit record of the "
@@ -1177,13 +1315,13 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 shown = next(
                     r for r in repairs if (r["removed"], r["added"]) == (removed, added)
                 )
-                files = " ".join(shown["files"])  # type: ignore[arg-type]
-                if 0 < len(added) <= 3 and len(removed) <= 3:  # type: ignore[arg-type]
+                files = " ".join(shown["files"])
+                if 0 < len(added) <= 3 and len(removed) <= 3:
                     evidence.append(
                         f"the repair that passes, in {times} of {len(repairs)} repaired "
                         "runs: "
-                        + (f"{_code(removed)} becomes " if removed else "it adds ")  # type: ignore[arg-type]
-                        + f"{_code(added)} (`diff {files}`)"  # type: ignore[arg-type]
+                        + (f"{_code(removed)} becomes " if removed else "it adds ")
+                        + f"{_code(added)} (`diff {files}`)"
                     )
                 else:
                     evidence.append(
@@ -1210,7 +1348,7 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
             ]
             reports = [g for g in study.gap_reports if g["unit"] == unit]
             for item in items:
-                named = sum(1 for g in reports if item["id"] in g["items"])  # type: ignore[operator]
+                named = sum(1 for g in reports if item["id"] in g["items"])
                 if named:
                     evidence.append(
                         f"the gap reports of {named} of {len(reports)} runs of the unit "
@@ -1284,11 +1422,7 @@ def _no_candidate(study: Study) -> list[Recommendation]:
         for word, times in sorted(classes.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
     replies = [a["fences"] for a in lost if a["fences"]]
-    open_ = Counter(
-        (f[0], f[-1])  # type: ignore[index]
-        for f in replies
-        if len(f) > 1 and f[0] not in f[1:]  # type: ignore[arg-type,index,operator]
-    )
+    open_ = Counter((f[0], f[-1]) for f in replies if len(f) > 1 and f[0] not in f[1:])
     if open_:
         (opening, closing), times = open_.most_common(1)[0]
         evidence.append(
@@ -1351,7 +1485,7 @@ def _fences_read(study: Study) -> list[Recommendation]:
     read = [a for a in known if a["fence_lengths"]]
     if not read:
         return []
-    pairs = Counter(tuple(a["fence_lengths"]) for a in read)  # type: ignore[arg-type]
+    pairs = Counter(tuple(a["fence_lengths"]) for a in read)
     evidence = [
         f"{times} replies open with {pair[0]} backticks and end with {pair[-1]}"
         for pair, times in sorted(pairs.items(), key=lambda kv: (-kv[1], kv[0]))
@@ -1382,7 +1516,7 @@ def _gap_reports(spec: RegenSpec, study: Study) -> list[Recommendation]:
     found: list[Recommendation] = []
     for unit in sorted({str(g["unit"]) for g in study.gap_reports}):
         reports = [g for g in study.gap_reports if g["unit"] == unit]
-        named = Counter(str(i) for g in reports for i in g["items"])  # type: ignore[union-attr]
+        named = Counter(str(i) for g in reports for i in g["items"])
         often = [
             (item, times)
             for item, times in sorted(named.items(), key=lambda kv: (-kv[1], kv[0]))
@@ -1574,10 +1708,10 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
             continue
         lines = sorted(
             {
-                int(d["line"])  # type: ignore[call-overload]
+                int(d["line"])
                 for m in study.mutation
                 if m["unit"] == unit
-                for d in m["details"]  # type: ignore[union-attr]
+                for d in m["details"]
                 if d["id"] in ids and isinstance(d["line"], int)
             }
         )
@@ -1661,7 +1795,7 @@ def _confirmed(study: Study) -> list[str]:
             for a in by_run.get(str(r["name"]), [])
             if a["scored"]
         ]
-        failing = {e[:2] for a in candidates for e in a["failing"]}  # type: ignore[union-attr]
+        failing = {e[:2] for a in candidates for e in a["failing"]}
         listed = all(a["failing"] or not a["failed"] for a in candidates)
         if candidates and listed:
             names = ", ".join(f"`{t or f}`" for f, t in sorted(failing))
@@ -1687,7 +1821,7 @@ def _confirmed(study: Study) -> list[str]:
                 f"{unit}: the evaluations kill {mutation['killed']} of "
                 f"{mutation['planted']} mutants."
             )
-            survivors: Sequence[str] = mutation["survivors"]  # type: ignore[assignment]
+            survivors: Sequence[str] = mutation["survivors"]
             judged = {str(v["id"]) for v in mine}
             if not survivors:
                 text += " No mutant survives."
@@ -1764,7 +1898,7 @@ def study_charts(study: Study) -> dict[str, Chart]:
         )
 
     completed = _verdict_runs(study)
-    most = max([int(r["attempts"]) for r in completed] or [0])  # type: ignore[call-overload]
+    most = max([int(r["attempts"]) for r in completed] or [0])
     tries = tuple(range(1, most + 1))
     verdict_words = tuple(vocab.names(vocab.VERDICTS))
     category_words = tuple(vocab.names(vocab.CATEGORIES))
@@ -1831,10 +1965,10 @@ def study_charts(study: Study) -> dict[str, Chart]:
             "mutants",
             _short([str(m["unit"]) for m in study.mutation]),
             (
-                Series("killed", tuple(int(m["killed"]) for m in study.mutation)),  # type: ignore[call-overload]
+                Series("killed", tuple(_int(m["killed"]) for m in study.mutation)),
                 Series(
                     "survived",
-                    tuple(len(m["survivors"]) for m in study.mutation),  # type: ignore[arg-type]
+                    tuple(len(m["survivors"]) for m in study.mutation),
                 ),
             ),
         ),
@@ -1884,6 +2018,11 @@ _Block = str | list[str] | list[list[str]] | tuple[str, str] | _Heading
 pair of its chart name and its caption, or the heading of a part of a section."""
 
 
+def _is_table(block: list[str] | list[list[str]]) -> TypeGuard[list[list[str]]]:
+    """Whether `block` is a table: its first row is a list."""
+    return bool(block) and isinstance(block[0], list)
+
+
 @dataclass(frozen=True)
 class _Section:
     """A section of the report: its title, the question it answers and its blocks."""
@@ -1929,10 +2068,11 @@ def _sections(study: Study) -> list[_Section]:
     other = [r for r in study.runs if r not in accepted and r not in rejected]
     units = _units(study)
 
-    def joined(key: str, empty: str = "not known") -> str:
-        values: Sequence[object] = protocol[key]  # type: ignore[assignment]
+    def joined(
+        values: Sequence[str | tuple[str, str]], empty: str = "not known"
+    ) -> str:
         texts = [
-            f"`{v}`" if isinstance(v, str) else f"`{v[0]}`, SHA-256 `{v[1]}`"  # type: ignore[index]
+            f"`{v}`" if isinstance(v, str) else f"`{v[0]}`, SHA-256 `{v[1]}`"
             for v in values
         ]
         return "; ".join(texts) if texts else empty
@@ -1944,11 +2084,11 @@ def _sections(study: Study) -> list[_Section]:
             ["protocol record", f"`{protocol['record']}`" if protocol["record"] else "none"],
             ["title of the record", str(protocol["title"]) or "not known"],
             ["approved by", str(protocol["approved_by"]) or "not known"],
-            ["base commit", joined("base")],
-            ["tags on the base commit", joined("tags", "none found")],
-            ["babregen", joined("versions")],
-            ["generator", joined("models", "no run of a generator")],
-            ["context length", joined("context_lengths")],
+            ["base commit", joined(protocol["base"])],
+            ["tags on the base commit", joined(protocol["tags"], "none found")],
+            ["babregen", joined(protocol["versions"])],
+            ["generator", joined(protocol["models"], "no run of a generator")],
+            ["context length", joined(protocol["context_lengths"])],
             ["first and last time of a run", (f"{protocol['started'] or '-'} to "
              f"{protocol['finished'] or '-'}")],
         ]
@@ -1993,9 +2133,9 @@ def _sections(study: Study) -> list[_Section]:
                     str(m["unit"]),
                     str(m["planted"]),
                     str(m["killed"]),
-                    str(len(m["survivors"])),  # type: ignore[arg-type]
-                    _percent(int(m["killed"]), int(m["planted"])),  # type: ignore[call-overload]
-                    ", ".join(m["survivors"]) or "-",  # type: ignore[arg-type]
+                    str(len(m["survivors"])),
+                    _percent(_int(m["killed"]), _int(m["planted"])),
+                    ", ".join(m["survivors"]) or "-",
                 ]
                 for m in study.mutation
             ],
@@ -2231,8 +2371,7 @@ def _sections(study: Study) -> list[_Section]:
             + f" of {len(units)} "
             + ("unit" if len(units) == 1 else "units")
             + (
-                f" with {len(models)} generator"  # type: ignore[arg-type]
-                + ("" if len(models) == 1 else "s")  # type: ignore[arg-type]
+                f" with {len(models)} generator" + ("" if len(models) == 1 else "s")
                 if models
                 else ""
             )
@@ -2383,8 +2522,8 @@ def report_markdown(
             elif isinstance(block, tuple):
                 if figures is not None:
                     out += [f"![{block[1]}]({figures}/{block[0]}.svg)", ""]
-            elif block and isinstance(block[0], list):
-                rows: list[list[str]] = block  # type: ignore[assignment]
+            elif _is_table(block):
+                rows = block
                 out.append("| " + " | ".join(_cell(c) for c in rows[0]) + " |")
                 out.append("|" + "|".join(":--" for _ in rows[0]) + "|")
                 out += [
@@ -2417,8 +2556,8 @@ def _block_data(block: _Block) -> dict[str, object]:
         return {"type": "text", "text": block}
     if isinstance(block, tuple):
         return {"type": "chart", "name": block[0], "caption": block[1]}
-    if block and isinstance(block[0], list):
-        rows: list[list[str]] = block  # type: ignore[assignment]
+    if _is_table(block):
+        rows = block
         return {
             "type": "table",
             "header": list(rows[0]),
@@ -2566,8 +2705,8 @@ def report_html(study: Study, summary: ModelSummary | None = None) -> str:
                     f"<figure>\n{chart_svg(charts[block[0]])}"
                     f"<figcaption>{_inline(block[1])}</figcaption>\n</figure>"
                 )
-            elif block and isinstance(block[0], list):
-                rows: list[list[str]] = block  # type: ignore[assignment]
+            elif _is_table(block):
+                rows = block
                 out.append("<table>")
                 out.append(
                     "<tr>"

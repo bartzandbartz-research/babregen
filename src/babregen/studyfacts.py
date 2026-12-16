@@ -245,7 +245,8 @@ def reproduction(run: Mapping[str, object], again: Mapping[str, object] | None) 
     same = (
         again.get("accepted") == run["accepted"]
         and isinstance(final, Mapping)
-        and final.get("sha256") == mine.get("sha256")  # type: ignore[attr-defined]
+        and isinstance(mine, Mapping)  # _has_verdict made sure of it
+        and final.get("sha256") == mine.get("sha256")
     )
     return "reproduced" if same else "differs"
 

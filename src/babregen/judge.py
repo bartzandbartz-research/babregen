@@ -29,7 +29,7 @@ import tempfile
 import textwrap
 import time
 import tomllib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -557,7 +557,9 @@ def _resolve_tools(requires: Sequence[str]) -> list[tuple[str, str]]:
 
 
 @contextlib.contextmanager
-def _tool_directory(requires: Sequence[str]) -> Iterator[str | None]:
+def _tool_directory(
+    requires: Sequence[str],
+) -> Generator[str | None]:
     """A directory that holds a link to each executable of `requires` and nothing else.
 
     It goes first on the scoring ``PATH``: an evaluation finds the tools its unit
@@ -829,7 +831,7 @@ def run_pytest(
 
 
 @contextlib.contextmanager
-def _record_descriptor() -> Iterator[int]:
+def _record_descriptor() -> Generator[int]:
     """A descriptor of an empty file without a name, for the record of the runner.
 
     The runner inherits the descriptor and nothing else: there is no path that the
@@ -899,7 +901,7 @@ def _counts(raw: bytes, returncode: int) -> tuple[Tally, str]:
             defects.append("a line follows the last line")
             break
         if entry["kind"] == "end":
-            status = entry["status"]  # type: ignore[assignment]
+            status = _int(entry["status"])  # _entry made sure it is one
             continue
         kind, nodeid = str(entry["kind"]), str(entry["id"])
         counts[kind] += 1
@@ -909,7 +911,8 @@ def _counts(raw: bytes, returncode: int) -> tuple[Tally, str]:
             passed.add(nodeid)
             continue
         word = {"failed": "FAILED", "error": "ERROR", "skipped": "SKIPPED"}[kind]
-        lines = [f"{word} {nodeid}", *(f"    {item}" for item in entry["detail"])]  # type: ignore[union-attr]
+        detail = entry["detail"]  # _entry made sure it is a list of str
+        lines = [f"{word} {nodeid}", *(f"    {item}" for item in _iterable(detail))]
         (skipped if kind == "skipped" else failing).extend(lines)
     if status is None and not defects:
         defects.append("it has no last line: the process ended before pytest did")
@@ -1311,7 +1314,7 @@ def _tidy(root: Path, *args: str) -> None:
 
 
 @contextmanager
-def _checkout(root: Path, rev: str) -> Iterator[Path]:
+def _checkout(root: Path, rev: str) -> Generator[Path]:
     """A detached worktree of `rev` in a temporary directory outside the repository.
 
     It yields the project inside the worktree: the worktree is of the whole repository,
@@ -1351,7 +1354,7 @@ def _checkout(root: Path, rev: str) -> Iterator[Path]:
 @contextmanager
 def scratch_worktree(
     root: Path, rev: str, module: str | Path, candidate: Path | None = None
-) -> Iterator[Path]:
+) -> Generator[Path]:
     """A detached worktree of `rev` in which the unit's module is deleted or replaced.
 
     The worktree lies in a temporary directory outside the repository, so scoring
@@ -1986,6 +1989,54 @@ def _run_record(record: Path) -> dict[str, object]:
     return read_toml(record, "the run record")
 
 
+def _iterable(value: object) -> Iterable[object]:
+    """`value` if it is iterable, else the TypeError that iterating it raises."""
+    if isinstance(value, Iterable):
+        return value
+    raise TypeError(f"'{type(value).__name__}' object is not iterable")
+
+
+def _int(value: object) -> int:
+    """``int(value)`` for what a record holds; a TypeError for a list or a table."""
+    if isinstance(value, (str, int, float)):
+        return int(value)
+    raise TypeError(f"'{type(value).__name__}' object cannot be an int")
+
+
+def _float(value: object) -> float:
+    """``float(value)`` for what a record holds; a TypeError for a list or a table."""
+    if isinstance(value, (str, int, float)):
+        return float(value)
+    raise TypeError(f"'{type(value).__name__}' object cannot be a float")
+
+
+def _table(record: Mapping[str, object], key: str) -> Mapping[str, object]:
+    """The table `key` of `record`: a KeyError if it is missing, a TypeError if no table."""
+    value = record[key]
+    if not isinstance(value, Mapping):
+        raise TypeError(f"{key} is not a table")
+    return value
+
+
+def _tables(record: Mapping[str, object], key: str) -> Iterator[Mapping[str, object]]:
+    """The tables of the array `key` of `record`, one at a time (a TypeError for any other value)."""
+    value = record[key]
+    if not isinstance(value, list):
+        raise TypeError(f"{key} is not an array of tables")
+    for item in value:
+        if not isinstance(item, Mapping):
+            raise TypeError(f"{key} holds an entry that is not a table")
+        yield item
+
+
+def _first_attempt(record: Mapping[str, object]) -> Mapping[str, object]:
+    """The first table of ``attempt`` in `record`, or an empty one without the key."""
+    if "attempt" not in record:
+        return {}
+    attempts = list(_tables(record, "attempt"))
+    return attempts[0]
+
+
 def _archived(record: Path) -> dict[str, object]:
     """The run record at `record`, with what a rescoring reads from a judged run.
 
@@ -1997,10 +2048,10 @@ def _archived(record: Path) -> dict[str, object]:
     if _no_verdict(run):
         return run
     try:
-        number = run["final"]["attempt"]  # type: ignore[index]
-        str(run["unit"]), str(run["base"]["commit"])  # type: ignore[index]
-        float(run["tool"]["scoring_timeout_s"])  # type: ignore[index]
-        if not any(a["n"] == number for a in run["attempt"]):  # type: ignore[union-attr]
+        number = _table(run, "final")["attempt"]
+        str(run["unit"]), str(_table(run, "base")["commit"])
+        _float(_table(run, "tool")["scoring_timeout_s"])
+        if not any(a["n"] == number for a in _tables(run, "attempt")):
             raise KeyError(f"attempt {number}")
     except (KeyError, TypeError, ValueError) as exc:
         raise ConfigurationError(
@@ -2020,30 +2071,30 @@ def _differences(
         found.append(
             f"accepted is {again.get('accepted')!r}, the run says {run['accepted']!r}"
         )
-    final: Mapping[str, object] = run["final"]  # type: ignore[assignment]
-    attempt = next(a for a in run["attempt"] if a["n"] == final["attempt"])  # type: ignore[union-attr, index]
+    final = _table(run, "final")
+    attempt = next(a for a in _tables(run, "attempt") if a["n"] == final["attempt"])
     # Only what a scoring writes is compared: the keys of `RUN_KEYS` for the protocol
     # score. A key that belongs to the run that made the candidate (its session, the
     # fence lengths of its reply) has no counterpart, and a key that the run is too old
     # to have is not missed.
     scored = run_keys("score", "completed", "final", "wrote")
     pairs = (
-        ("final", final, again.get("final", {})),
-        ("attempt", attempt, again.get("attempt", [{}])[0]),  # type: ignore[index]
+        ("final", final, _table(again, "final") if "final" in again else {}),
+        ("attempt", attempt, _first_attempt(again)),
     )
     for table, old, new in pairs:
         for key in scored[table]:
-            if key == _OWN_NUMBER[table] or key not in old:  # type: ignore[operator]
+            if key == _OWN_NUMBER[table] or key not in old:
                 continue
-            if new.get(key) != old[key]:  # type: ignore[union-attr, index]
+            if new.get(key) != old[key]:
                 found.append(
-                    f"{table}.{key} is {new.get(key)!r}, the run says {old[key]!r}"  # type: ignore[union-attr, index]
+                    f"{table}.{key} is {new.get(key)!r}, the run says {old[key]!r}"
                 )
     if found and again.get("rule") != run.get("rule"):
         # the rule changed between the run and this scoring: say what the new one counts
         note = f"rule is {again.get('rule')!r}, the run says {run.get('rule')!r}"
-        skipped = again.get("attempt", [{}])[0].get("evaluations_skipped", 0)  # type: ignore[index]
-        if skipped and "evaluations_skipped" not in attempt:  # type: ignore[operator]
+        skipped = _first_attempt(again).get("evaluations_skipped", 0)
+        if skipped and "evaluations_skipped" not in attempt:
             note += (
                 f"; {skipped} evaluations were skipped, which the rule of the run "
                 "did not count"
@@ -2144,7 +2195,7 @@ def rescore(
             print(f"skipped {name}: {reason}")
             skipped += 1
             continue
-        number = run["final"]["attempt"]
+        number = _table(run, "final")["attempt"]
         candidates = sorted(record.parent.glob(f"*-{number}.py"))
         if len(candidates) != 1:
             raise ConfigurationError(
@@ -2175,9 +2226,9 @@ def rescore(
                     spec,
                     resolve_unit(spec, str(run["unit"])),
                     candidates[0],
-                    base=run["base"]["commit"],
+                    base=str(_table(run, "base")["commit"]),
                     python=python,
-                    timeout=float(run["tool"]["scoring_timeout_s"]),
+                    timeout=_float(_table(run, "tool")["scoring_timeout_s"]),
                     out=target,
                 )
             again = _run_record(target / "run.toml")

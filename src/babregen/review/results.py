@@ -228,15 +228,21 @@ def gate_report(root: Path, directory: Path | str) -> str:
     manifest = _load(path / "gate.toml", "gate", "gate")
     seal = _load(path / "seal.toml", "gate-seal", "gate")
     final = _load(path / "verdicts.toml", "gate-verdicts", "gate")
-    keys = [(str(s["unit"]), str(s["id"])) for s in manifest["survivor"]]  # type: ignore[attr-defined]
+    keys = [
+        (str(s["unit"]), str(s["id"])) for s in _engine.tables(manifest, "survivor")
+    ]
     rating: dict[str, dict[tuple[str, str], dict[str, object]]] = {}
     for stage in vocab.GATE_STAGES:
         file = path / f"rating-{stage}.toml"
         if stage == "third" and not file.is_file():
             continue  # one survivor: no proposal is drawn and the second rating decides
         data = _load(file, "gate-rating", "gate")
-        rating[stage] = {(str(r["unit"]), str(r["id"])): r for r in data["rating"]}  # type: ignore[attr-defined]
-    verdict = {(str(v["unit"]), str(v["id"])): v for v in final["verdict"]}  # type: ignore[attr-defined]
+        rating[stage] = {
+            (str(r["unit"]), str(r["id"])): r for r in _engine.tables(data, "rating")
+        }
+    verdict = {
+        (str(v["unit"]), str(v["id"])): v for v in _engine.tables(final, "verdict")
+    }
     if not (list(rating["blind"]) == list(rating["second"]) == list(verdict) == keys):
         raise ConfigurationError(
             f"{rel}: the result files do not name the survivors of gate.toml; "
@@ -256,7 +262,7 @@ def gate_report(root: Path, directory: Path | str) -> str:
     units: list[tuple[object, ...]] = [
         ("unit", "mutants", "killed", "survivors", *order)
     ]
-    for report in manifest["report"]:  # type: ignore[attr-defined]
+    for report in _engine.tables(manifest, "report"):
         unit = str(report["unit"])
         count = Counter(str(verdict[k]["verdict"]) for k in keys if k[0] == unit)
         units.append(
@@ -346,9 +352,9 @@ def coding_report(root: Path, directory: Path | str) -> str:
         if has_final
         else {"run": []}
     )
-    unit_of = {str(r["name"]): str(r["unit"]) for r in manifest["run"]}  # type: ignore[attr-defined]
-    own = {str(r["name"]): r for r in own_file["run"]}  # type: ignore[attr-defined]
-    final = {str(r["name"]): r for r in final_file["run"]}  # type: ignore[attr-defined]
+    unit_of = {str(r["name"]): str(r["unit"]) for r in _engine.tables(manifest, "run")}
+    own = {str(r["name"]): r for r in _engine.tables(own_file, "run")}
+    final = {str(r["name"]): r for r in _engine.tables(final_file, "run")}
     if list(own) != list(unit_of) or not set(final) <= set(own):
         raise ConfigurationError(
             f"{rel}: the answers do not name the runs of coding.toml; "

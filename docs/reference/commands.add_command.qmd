@@ -1,20 +1,29 @@
 # commands.add_command { #babregen.commands.add_command }
 
 ```python
-commands.add_command(sub, name, handler, *, needs_spec=True, **kwargs)
+commands.add_command(
+    sub,
+    name,
+    handler,
+    *,
+    needs_spec=True,
+    help=None,
+    description=None,
+)
 ```
 
 Add one command to the sub-parsers and return its parser.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name       | Type                                                                     | Description                                                                                                                                                          | Default    |
-|------------|--------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
-| sub        | [argparse](`argparse`).[_SubParsersAction](`argparse._SubParsersAction`) | The object that ``ArgumentParser.add_subparsers`` returned.                                                                                                          | _required_ |
-| name       | [str](`str`)                                                             | The command name.                                                                                                                                                    | _required_ |
-| handler    | [Handler](`babregen.commands.Handler`)                                   | What runs the command; it gets the arguments and the records.                                                                                                        | _required_ |
-| needs_spec | [bool](`bool`)                                                           | Whether the records of ``regen/`` must be loaded first. A command that sets this to False runs without a ``regen/`` tree, and its handler gets None for the records. | `True`     |
-| **kwargs   | [object](`object`)                                                       | Passed to ``add_parser`` (``help``, ``description``).                                                                                                                | `{}`       |
+| Name        | Type                                                                                                                                           | Description                                                                                                                                                          | Default    |
+|-------------|------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| sub         | [argparse](`argparse`).[_SubParsersAction](`argparse._SubParsersAction`)\[[argparse](`argparse`).[ArgumentParser](`argparse.ArgumentParser`)\] | The object that ``ArgumentParser.add_subparsers`` returned.                                                                                                          | _required_ |
+| name        | [str](`str`)                                                                                                                                   | The command name.                                                                                                                                                    | _required_ |
+| handler     | [Handler](`babregen.commands.Handler`)                                                                                                         | What runs the command; it gets the arguments and the records.                                                                                                        | _required_ |
+| needs_spec  | [bool](`bool`)                                                                                                                                 | Whether the records of ``regen/`` must be loaded first. A command that sets this to False runs without a ``regen/`` tree, and its handler gets None for the records. | `True`     |
+| help        | [str](`str`) \| None                                                                                                                           | The one-line help of the command in ``--help``.                                                                                                                      | `None`     |
+| description | [str](`str`) \| None                                                                                                                           | The description in the help of the command itself.                                                                                                                   | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 

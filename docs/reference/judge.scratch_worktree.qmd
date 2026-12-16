@@ -22,9 +22,9 @@ file) dies with the worktree and cannot reach a later phase.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                             | Description                                                                                                                                                                                                   |
-|--------|------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [Iterator](`collections.abc.Iterator`)\[[Path](`pathlib.Path`)\] | AbstractContextManager[Path]: Entering it gives the project inside the worktree (the worktree itself for a project at the top of the repository); the worktree is removed again on exit, also after an error. |
+| Name   | Type                                                               | Description                                                                                                                                                                                                   |
+|--------|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [Generator](`collections.abc.Generator`)\[[Path](`pathlib.Path`)\] | AbstractContextManager[Path]: Entering it gives the project inside the worktree (the worktree itself for a project at the top of the repository); the worktree is removed again on exit, also after an error. |
 
 ## Examples {.doc-section .doc-section-examples}
 
