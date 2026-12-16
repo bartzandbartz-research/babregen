@@ -29,7 +29,6 @@ evidence = [
     "file:tests/test_regen_eval_redraft.py",
     "file:tests/test_regen_eval_study.py",
     "file:tests/test_regen_eval_measures.py",
-    "commit:d7dea61",
 ]
 assumes = [
     """
