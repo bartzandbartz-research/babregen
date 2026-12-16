@@ -8,14 +8,20 @@ summary = """
 The reader of a study directory and the writer of its report (`babregen report`): the numbers
 of the controls, the mutation analysis, the runs, the gate and the coding, the deviations
 from the protocol that the files show, recommendations from fixed rules with their evidence,
-what the results confirm, and the charts. It is deterministic, reads only and calls no model."""
+what the results confirm, the charts, and the draft of each unit record against the record at
+the base commit. It names the four research questions of a study and the sections that
+answer them, and gives the report as Markdown, as a page and as data. It is deterministic,
+writes nothing into the project and calls no model."""
 pace = "slow"
 public = [
+    "REPORT_FORMAT",
+    "RESEARCH_QUESTIONS",
     "ModelSummary",
     "Recommendation",
     "Study",
     "model_summary",
     "read_study",
+    "report_document",
     "report_html",
     "report_markdown",
     "study_charts",
@@ -24,6 +30,7 @@ depends_on = [
     "babregen._git",
     "babregen._tools",
     "babregen.figures",
+    "babregen.redraft",
     "babregen.review",
     "babregen.review.results",
     "babregen.review.runs",
@@ -254,3 +261,86 @@ evaluations = [
     "test_a_mutation_file_that_counts_other_survivors_than_it_lists_is_a_deviation",
 ]
 decisions = ["report-shares-the-study-rules"]
+
+[[intent]]
+id = "STU-11"
+scope = "RESEARCH_QUESTIONS, report_markdown, report_html"
+invariant = """
+RESEARCH_QUESTIONS maps RQ1 to RQ4 to the four research questions of a study, with the texts
+that the tool gives. A section of the report that answers a question opens with one line,
+`Research question RQn: <text>`, in the Markdown and in the page: Drafts of the unit records
+answers RQ1, Mutation analysis and Gate on the surviving mutants answer RQ2, Runs and
+reproduction answers RQ3 and Coding of the rejected runs answers RQ4. No other section names a
+question. Protocol and freeze ends with a list of the four questions, each with the sections
+that answer it."""
+reason = """
+The article states four questions and the report is where their answers are read. A question
+that only the article holds cannot be checked against the sections, and a line in the wrong
+section sends the reader to numbers that do not answer it."""
+evaluations = [
+    "test_the_four_research_questions_are_terms_of_the_tool",
+    "test_a_section_that_answers_a_question_names_it_and_no_other_section_does",
+    "test_the_head_of_the_report_lists_the_questions_with_the_sections_that_answer_them",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-12"
+scope = "read_study, Study.drafts, Study.drafts_note, the section Drafts of the unit records"
+invariant = """
+read_study compares the units of the study with their drafts at the base commit, with
+babregen.redraft, in a temporary worktree, and keeps the rows in Study.drafts. The report shows
+them as the table of redraft_cells, the line of check IDs of each unit and three sentences that
+say what the comparison is: the record is deleted on a checkout of the base commit, new-unit
+drafts it anew, the draft is compared field by field, no model and no person takes part and the
+working tree is not changed. If the runs name no base commit or more than one, if the project is
+in no git repository or git cannot be run, if the repository does not know the base commit, or
+if redraft cannot draft the units at it for whatever reason (no architecture file, a missing
+module file, a record that does not load or cannot be compared), Study.drafts is empty,
+Study.drafts_note is one sentence without a path, a home directory or a raw message, and the
+section shows that sentence and no table. The report still succeeds. report_markdown,
+report_html and report_document are functions of the Study alone, so the same Study gives the
+same bytes and the report reads no repository. Two reads of the same files give the same bytes
+only for the same base commit and the same version of the tool that drafts and checks."""
+reason = """
+The answer to the first research question is a number of the repository at the base commit. It
+must be part of the study that a reader archives, and a report that fails for a study outside
+git or with a mistyped commit would stop the other sections."""
+evaluations = [
+    "test_the_drafts_of_the_records_are_compared_at_the_base_commit",
+    "test_the_drafts_cover_the_units_of_the_runs_and_the_mutation_files_once",
+    "test_a_study_without_a_base_commit_has_one_sentence_and_no_table",
+    "test_a_study_with_two_base_commits_has_one_sentence_and_no_table",
+    "test_a_base_commit_that_the_repository_does_not_know_has_one_sentence",
+    "test_a_project_in_no_git_repository_has_one_sentence_and_the_report_succeeds",
+    "test_a_unit_that_the_base_commit_does_not_hold_has_one_sentence",
+    "test_a_base_commit_that_cannot_be_drafted_gives_one_sentence_without_a_path",
+    "test_the_report_is_the_same_bytes_for_the_same_study_and_a_function_of_the_study",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-13"
+scope = "report_document, REPORT_FORMAT"
+invariant = """
+report_document gives the sections of the report as data: the integer REPORT_FORMAT, the study
+directory, RESEARCH_QUESTIONS and the sections in the order of the Markdown. A section has
+title, question (an id or None) and blocks. A block has the key type: text and heading carry
+text, list carries items, table carries header and rows, chart carries name and caption. The
+blocks, the cells and the order are those that report_markdown shows, with the cells not escaped
+for Markdown."""
+reason = """
+A tool that reads the report reads keys by name, and it must not parse Markdown to find the
+table of a section. The same content in both forms keeps one report and not two."""
+evaluations = ["test_the_document_holds_the_sections_of_the_markdown_as_data"]
+decisions = ["study-report"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+note = "runs report --format json and compares it with report_document"
+
+[[consumers]]
+ref = "docs/commands.qmd"
+kind = "doc"
+note = "documents the report, its sections and the research questions"

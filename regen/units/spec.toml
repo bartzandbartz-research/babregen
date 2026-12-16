@@ -623,3 +623,18 @@ module"""
 ref = "tests/test_regen_eval_review_coding.py"
 kind = "test"
 note = "loads the records to call rebuild_page"
+
+[[consumers]]
+ref = "src/babregen/redraft.py"
+kind = "code"
+note = "loads the spec of the worktree and finds a unit with resolve_unit"
+
+[[consumers]]
+ref = "src/babregen/commands/redraft.py"
+kind = "code"
+note = "finds the root with find_repo_root and takes no spec of the working tree"
+
+[[consumers]]
+ref = "tests/test_regen_eval_redraft.py"
+kind = "test"
+note = "expects SpecError for an unknown unit"

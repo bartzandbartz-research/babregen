@@ -62,7 +62,7 @@ babregen check [--strict] [--format json]  # the static check: exit 1 on errors
 babregen deletion-test UNIT          # blast radius and knowledge gaps
 babregen context UNIT [-o FILE]      # regeneration bundle, no bodies
 babregen compact                     # compaction candidates
-babregen measures                    # pace, intent coverage and specification size
+babregen measures [--format json]    # pace, intent coverage and specification size
 babregen mutate UNIT [--out FILE]    # mutation score: planted mutants
 babregen new-unit MODULE --pace P [--dry-run]
 babregen new-decision ID --title T --driver T --decision T --approved-by NAME [--dry-run]
@@ -90,10 +90,12 @@ babregen gate prepare DIR REPORT... -- ARGV...   # start to seal in one call; AR
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen plan [FILE] [--protocol ID] [--study NAME]
                                      # the plan of a study in regen/ui.toml: show it, or write it
-babregen report DIR [--html] [--figures DIR] [--summary-model M]
+babregen report DIR [--format json] [--html] [--figures DIR] [--summary-model M]
                                      # what a study directory holds, with recommendations
 babregen add-deviation DIR --clause N --text T [--id ID]
                                      # one block of deviations.toml of a study
+babregen redraft [UNIT ...] [--at COMMIT] [--format json]
+                                     # the draft of new-unit against the records of a commit
 ```
 
 `--root DIR` selects the repository (default: search upwards for

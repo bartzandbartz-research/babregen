@@ -396,6 +396,29 @@ escaped, so that the output does not depend on the encoding of the terminal. An 
 the arguments (an unknown option, a missing argument) is not a record error: argparse
 prints it as text on stderr and exits with 2, also with `--format json`.
 
+### The other documents {#sec-json-others}
+
+Three more commands print one JSON document with `--format json`, with an indent of 2, a
+trailing newline and the same ASCII rule. Each has the integer `format` first, and a failure
+prints the error document above and exits with 2. Their formats are not listed in the
+stability contract below.
+
+* `babregen measures --format json` has the keys `format`, `units` and `total`. A unit and
+  the total are objects with the keys `unit`, `pace`, `intent_items`, `covered_items`,
+  `decisions`, `consumers`, `implementation_lines`, `unit_record_lines`, `decision_lines`,
+  `evaluation_lines`, `intent_coverage`, `specification_lines` and `ratio`, in this order.
+  `pace` is an empty string for a unit without a pace and null for the total, whose `unit`
+  is `total`. The coverage and the ratio of the total are the shares of the sums.
+* `babregen redraft --format json` has the keys `format`, `commit` and `units`, and for
+  each unit the fields of `babregen.redraft.DraftComparison`.
+* `babregen report DIR --format json` has the keys `format`, `study`, `research_questions`
+  and `sections`. A section has `title`, `question` (an id such as `RQ1`, or null) and
+  `blocks`, the blocks of the Markdown report in the same order. A block has the key `type`:
+  `text` and `heading` carry `text`, `list` carries `items`, `table` carries `header` and
+  `rows` as lists of strings, and `chart` carries `name` and `caption`. The command prints
+  to stdout and writes no file, so it refuses `--out`, `--html`, `--figures` and
+  `--summary-model` with exit code 2.
+
 ## Exit codes and summary lines
 
 | command | exit 0 | exit 1 | exit 2 |
@@ -403,6 +426,8 @@ prints it as text on stderr and exits with 2, also with `--format json`.
 | `check` | no error (with `--strict`: no finding) | an error, or a warning with `--strict` | spec or argument error |
 | `deletion-test` | the report says `Verdict: regenerable` | any other verdict | spec, unit or argument error |
 | `context`, `compact`, `measures`, `new-unit` | success | | spec, unit or argument error |
+| `report` | the report was written, or with `--format json` printed | | the directory does not exist, a file in it is not TOML, an argument error, or `--format json` with an option that writes a file or asks a model |
+| `redraft` | the comparison was made | | unknown unit, a commit that does not exist, no git repository, or a spec or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
 | `score`, `local` | `accept/2` accepts the candidate: its evaluations pass (at least one, none failed, errored or skipped) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
 | `coding`, `gate` (every step) | the step succeeded, or `check` found no problem | content that was checked fails: a quote, a number, a hash, a chain, or a format or vocabulary error in a file that an agent wrote or that was downloaded from a page | an argument or spec error, a missing file, a step taken out of order, a target file that exists |

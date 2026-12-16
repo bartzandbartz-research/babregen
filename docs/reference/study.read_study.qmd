@@ -10,7 +10,12 @@ The function reads TOML files, the lists of failing evaluations and the gap repo
 of the runs. It asks git for the tags of the base commit and for
 ``regen/architecture.toml`` and the unit records at that commit. Without git, or
 outside a repository, the tags and the citation are left out, and the intent items
-are those of the working tree. Nothing is written and no command is run.
+are those of the working tree. It also drafts the unit records of the study anew at
+the base commit and compares them with the records (`babregen.redraft.redraft`), in
+a temporary worktree of the repository: this is the only step that takes time, about
+6 seconds for each unit, and nothing in the project is written. If there is not
+exactly one base commit, or git does not know it, or no repository holds the project,
+`Study.drafts` is empty and `Study.drafts_note` says why. No model is called.
 
 The verdict that a control must give, the reproduction of a run and the survivors of
 a mutation report are the rules of `babregen.studyfacts`, which the commands and the

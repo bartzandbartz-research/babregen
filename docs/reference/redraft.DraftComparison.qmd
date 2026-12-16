@@ -1,0 +1,69 @@
+# redraft.DraftComparison { #babregen.redraft.DraftComparison }
+
+```python
+redraft.DraftComparison(
+    unit,
+    pace,
+    commit,
+    keys,
+    public_same,
+    depends_same,
+    roles_same,
+    kinds_same,
+    dependent_files,
+    dependent_found,
+    missed,
+    undeclared,
+    test_files,
+    test_files_found,
+    notes,
+    draft_notes,
+    intent_items,
+    draft_intent_items,
+    summary_same,
+    lines,
+    draft_lines,
+    errors,
+    warnings,
+)
+```
+
+The draft of one unit against its record.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name               | Type                                         | Description                                                                                                                       |
+|--------------------|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| unit               | [str](`str`)                                 | Dotted module name.                                                                                                               |
+| pace               | [str](`str`)                                 | The pace of the record, which the draft uses too.                                                                                 |
+| commit             | [str](`str`)                                 | The full hash of the commit that holds the record.                                                                                |
+| keys               | [tuple](`tuple`)\[[str](`str`), ...\]        | The sorted keys of the draft.                                                                                                     |
+| public_same        | [bool](`bool`)                               | Whether draft and record hold the same ``public``.                                                                                |
+| depends_same       | [bool](`bool`)                               | Whether draft and record hold the same ``depends_on``.                                                                            |
+| roles_same         | [bool](`bool`)                               | Whether draft and record hold the same ``unit_tests`` and the same ``evaluations``.                                               |
+| kinds_same         | [bool](`bool`)                               | Whether both map the same consumer references to the same kinds.                                                                  |
+| dependent_files    | [int](`int`)                                 | Files of the record inside the repository: the consumers whose kind is not ``external``, the unit tests and the evaluation files. |
+| dependent_found    | [int](`int`)                                 | How many of them the draft lists, as a consumer, a unit test or an evaluation file.                                               |
+| missed             | [tuple](`tuple`)\[[str](`str`), ...\]        | The sorted names of the files that the draft lacks.                                                                               |
+| undeclared         | [tuple](`tuple`)\[[str](`str`), ...\]        | The sorted names that only the draft lists.                                                                                       |
+| test_files         | [int](`int`)                                 | Unit tests and evaluation files of the record.                                                                                    |
+| test_files_found   | [int](`int`)                                 | How many of them the draft lists in ``unit_tests`` or ``evaluations``.                                                            |
+| notes              | [int](`int`)                                 | Consumers of the record with a note that is not empty.                                                                            |
+| draft_notes        | [int](`int`)                                 | The same for the draft.                                                                                                           |
+| intent_items       | [int](`int`)                                 | Intent items of the record.                                                                                                       |
+| draft_intent_items | [int](`int`)                                 | Intent items of the draft.                                                                                                        |
+| summary_same       | [bool](`bool`)                               | Whether the summaries agree once whitespace is collapsed.                                                                         |
+| lines              | [int](`int`)                                 | Lines of the record.                                                                                                              |
+| draft_lines        | [int](`int`)                                 | Lines of the draft.                                                                                                               |
+| errors             | [tuple](`tuple`)\[[str](`str`), ...\]        | The sorted IDs of the findings of level error that the check reports for the draft.                                               |
+| warnings           | [dict](`dict`)\[[str](`str`), [int](`int`)\] | The IDs of the other findings, each with its number.                                                                              |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.redraft import compare_draft
+
+record = 'summary = "S."\npace = "fast"\npublic = ["f"]\n'
+row = compare_draft("pkg.m", record, record, [], "0" * 40)
+print(row.unit, row.pace, row.public_same, row.lines, row.draft_lines)
+```

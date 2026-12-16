@@ -20,9 +20,14 @@ files. `read_study` reads them by their place:
 
 A part that is missing is "not done", never an error: the report of an unfinished study
 says what is left. `report_markdown` and `report_html` give the same sections: the
-protocol and the freeze, the controls, the mutation analysis, the runs and their
-reproduction, the gate, the coding, the deviations from the protocol that the files show,
-the recommendations and the limits. `study_charts` gives the charts of these numbers.
+protocol and the freeze, the drafts of the unit records, the controls, the mutation
+analysis, the runs and their reproduction, the gate, the coding, the deviations from the
+protocol that the files show, the recommendations and the limits. `report_document` gives
+them as data. `study_charts` gives the charts of these numbers.
+
+The four research questions of a study are `RESEARCH_QUESTIONS`. A section that answers
+one opens with a line that names it: the drafts answer RQ1, the mutation analysis and the
+gate RQ2, the runs RQ3 and the coding RQ4. The report states them near its top.
 
 Everything here is deterministic and reads only. The recommendations come from fixed
 rules: the consequences of a verdict and of a category are those of
@@ -43,17 +48,23 @@ import re
 import tomllib
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 from pathlib import Path
 
-from babregen._git import run as _git_run
-from babregen._tools import ConfigurationError
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
+from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.figures import Chart, Series, chart_svg
+from babregen.redraft import (
+    DraftComparison,
+    redraft,
+    redraft_cells,
+    redraft_lines,
+)
 from babregen.review import vocab
 from babregen.review.results import CATEGORY_ACTIONS, VERDICT_ACTIONS
 from babregen.review.runs import failing_evaluations
-from babregen.spec import RegenSpec
+from babregen.spec import RegenSpec, SpecError
 from babregen.studyfacts import (
     expected_verdict,
     in_order,
@@ -64,15 +75,41 @@ from babregen.studyfacts import (
 from babregen.studyplan import load_ui
 
 __all__ = [
+    "REPORT_FORMAT",
+    "RESEARCH_QUESTIONS",
     "ModelSummary",
     "Recommendation",
     "Study",
     "model_summary",
     "read_study",
+    "report_document",
     "report_html",
     "report_markdown",
     "study_charts",
 ]
+
+REPORT_FORMAT = 1
+"""The number of the JSON format of `report_document`."""
+
+RESEARCH_QUESTIONS = {
+    "RQ1": (
+        "Which part of a unit record can the tool draft from the code and which part is "
+        "left to the maintainer to author or approve?"
+    ),
+    "RQ2": (
+        "Do the durable evaluations of a unit notice a wrong implementation and what do "
+        "the mutants that survive mean?"
+    ),
+    "RQ3": (
+        "Can a local open-weight language model rebuild a deleted module from the "
+        "records, with up to two repairs, under a protocol fixed in advance?"
+    ),
+    "RQ4": "What does a rejected run show about the records and about the generator?",
+}
+"""The four research questions of a study, by id.
+
+A section of the report that answers one opens with a line that names it.
+"""
 
 Row = Mapping[str, object]
 
@@ -173,6 +210,11 @@ class Study:
             tree``).
         confirmed (tuple[str, ...]): What the results confirm and what therefore needs
             no change.
+        drafts (tuple[DraftComparison, ...]): The draft of each unit of the study against
+            its record at the base commit, from `babregen.redraft.redraft`; empty if the
+            comparison could not be made.
+        drafts_note (str): One sentence that says why `drafts` is empty, and ``""``
+            when it is not.
 
     Examples:
         ```{python}
@@ -207,6 +249,8 @@ class Study:
     gap_reports: tuple[Row, ...] = ()
     intent: tuple[Row, ...] = ()
     confirmed: tuple[str, ...] = ()
+    drafts: tuple[DraftComparison, ...] = ()
+    drafts_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -279,7 +323,7 @@ def _records(directory: Path) -> list[tuple[str, dict[str, object]]]:
 
 def _tags(root: Path, commit: str) -> tuple[str, ...]:
     try:
-        done = _git_run(root, "tag", "--points-at", commit)
+        done = _git.run(root, "tag", "--points-at", commit)
     except ConfigurationError:
         return ()
     return tuple(sorted(done.stdout.split())) if done.returncode == 0 else ()
@@ -292,7 +336,7 @@ def _cited_at(root: Path, commit: str, record: str) -> bool | None:
     which is how a ``decisions`` array holds it.
     """
     try:
-        done = _git_run(
+        done = _git.run(
             root,
             "grep",
             "-q",
@@ -306,6 +350,43 @@ def _cited_at(root: Path, commit: str, record: str) -> bool | None:
     except ConfigurationError:
         return None
     return {0: True, 1: False}.get(done.returncode)
+
+
+def _drafts(
+    root: Path, bases: Sequence[str], units: Sequence[str]
+) -> tuple[tuple[DraftComparison, ...], str]:
+    """The draft of each unit at the base commit, or the sentence that says why not.
+
+    The sentences name no path, no home directory and no message of git or of the
+    comparison, so the same study gives the same report on every machine.
+    """
+    if not bases:
+        return (), "Not done: the runs name no base commit."
+    if len(bases) > 1:
+        return (), (
+            f"Not done: the runs name {len(bases)} base commits, and the comparison "
+            "needs one."
+        )
+    if not units:
+        return (), "Not done: the study names no unit."
+    base = bases[0]
+    try:
+        _git.out(root, "rev-parse", "--git-dir")
+    except ExternalToolError:
+        return (), "Not done: git cannot be run."
+    except ConfigurationError:
+        return (), "Not done: the project is in no git repository."
+    try:
+        _git.commit_of(root, base)
+    except ConfigurationError:
+        return (), f"Not done: the base commit `{base}` is unknown to the repository."
+    try:
+        return tuple(redraft(root, units, base)), ""
+    except (ConfigurationError, ExternalToolError, SpecError):
+        return (), (
+            f"Not done: the units of the study could not be drafted again at the base "
+            f"commit `{base}`."
+        )
 
 
 _NODE = re.compile(r"\[.*\]$")
@@ -430,7 +511,7 @@ def _intent(
         at = "working tree"
         try:
             rel = Path(known.source).resolve().relative_to(root).as_posix()
-            done = _git_run(root, "show", f"{commit}:./{rel}") if commit else None
+            done = _git.run(root, "show", f"{commit}:./{rel}") if commit else None
             if done is not None and done.returncode == 0:
                 then = _tables(tomllib.loads(done.stdout), "intent")
                 items = [
@@ -464,7 +545,12 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     of the runs. It asks git for the tags of the base commit and for
     ``regen/architecture.toml`` and the unit records at that commit. Without git, or
     outside a repository, the tags and the citation are left out, and the intent items
-    are those of the working tree. Nothing is written and no command is run.
+    are those of the working tree. It also drafts the unit records of the study anew at
+    the base commit and compares them with the records (`babregen.redraft.redraft`), in
+    a temporary worktree of the repository: this is the only step that takes time, about
+    6 seconds for each unit, and nothing in the project is written. If there is not
+    exactly one base commit, or git does not know it, or no repository holds the project,
+    `Study.drafts` is empty and `Study.drafts_note` says why. No model is called.
 
     The verdict that a control must give, the reproduction of a run and the survivors of
     a mutation report are the rules of `babregen.studyfacts`, which the commands and the
@@ -714,6 +800,11 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         }
         for name, unit, text in reports
     ]
+    drafts, drafts_note = _drafts(
+        root,
+        protocol["base"],  # type: ignore[arg-type]
+        sorted({_full_unit(spec, u) for u in units}),
+    )
     study = Study(
         path=rel,
         protocol=protocol,
@@ -731,6 +822,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         repairs=tuple(repairs),
         gap_reports=tuple(gap_reports),
         intent=tuple(intent),
+        drafts=drafts,
+        drafts_note=drafts_note,
     )
     deviations = _deviations(study, records, decision is not None, cited, cited_now)
     deviations += [
@@ -743,17 +836,12 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         f"and lists {listed}; the gate and this report read the list"
         for name, count, listed in miscounted
     ]
-    study = _with(study, deviations=tuple(deviations))
-    return _with(
+    study = replace(study, deviations=tuple(deviations))
+    return replace(
         study,
         recommendations=tuple(_recommendations(spec, study)),
         confirmed=tuple(_confirmed(study)),
     )
-
-
-def _with(study: Study, **changes: object) -> Study:
-    fields = {name: getattr(study, name) for name in study.__dataclass_fields__}
-    return Study(**{**fields, **changes})  # type: ignore[arg-type]
 
 
 # ------------------------------------------------------------------- rules: deviations
@@ -1044,7 +1132,8 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 r
                 for r in runs
                 if str(r["name"]) in scored
-                and (file, test) in [e[:2] for e in scored[str(r["name"])][0]["failing"]]  # type: ignore[union-attr]
+                and (file, test)
+                in [e[:2] for e in scored[str(r["name"])][0]["failing"]]  # type: ignore[union-attr]
             ]
             good = sum(1 for r in mine if r["accepted"] is True)
             bad = [str(r["name"]) for r in mine if r["accepted"] is False]
@@ -1069,7 +1158,9 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     f"fail it: `{text}` ({file})"
                 )
             items = [
-                i for i in study.intent if i["unit"] == unit and test in i["evaluations"]  # type: ignore[operator]
+                i
+                for i in study.intent
+                if i["unit"] == unit and test in i["evaluations"]  # type: ignore[operator]
             ]
             evidence += [
                 f"intent item {i['id']} names this evaluation (unit record of the "
@@ -1792,6 +1883,21 @@ _Block = str | list[str] | list[list[str]] | tuple[str, str] | _Heading
 """A paragraph, a list of items, a table (the first row is the header), a figure as the
 pair of its chart name and its caption, or the heading of a part of a section."""
 
+
+@dataclass(frozen=True)
+class _Section:
+    """A section of the report: its title, the question it answers and its blocks."""
+
+    title: str
+    question: str | None
+    blocks: list[_Block]
+
+
+def _asked(question: str) -> str:
+    """The line that opens a section and names the research question it answers."""
+    return f"Research question {question}: {RESEARCH_QUESTIONS[question]}"
+
+
 _PLACE_TITLES = {
     "harness": "Harness: the driver and the judge",
     "study": "Study: the steps that are left",
@@ -1815,7 +1921,7 @@ def _percent(part: int, whole: int) -> str:
     return f"{100 * part / whole:.1f}%" if whole else "-"
 
 
-def _sections(study: Study) -> list[tuple[str, list[_Block]]]:
+def _sections(study: Study) -> list[_Section]:
     protocol = study.protocol
     completed = _verdict_runs(study)
     accepted = [r for r in completed if r["accepted"] is True]
@@ -2152,17 +2258,57 @@ def _sections(study: Study) -> list[tuple[str, list[_Block]]]:
             ),
         ]
     ]
-    return [
-        ("Protocol and freeze", head),
-        ("Controls", controls),
-        ("Mutation analysis", mutation),
-        ("Runs and reproduction", runs),
-        ("Gate on the surviving mutants", gate),
-        ("Coding of the rejected runs", coding),
-        ("Deviations", deviations),
-        ("Recommendations", recommendations),
-        ("Limits", limits),
+    drafted: list[_Block]
+    if study.drafts:
+        drafted = [
+            (
+                "The record of each unit is deleted on a temporary checkout of the base "
+                "commit, `babregen new-unit` drafts it anew, and the draft is compared "
+                "with the record field by field. No model and no person takes part, and "
+                "the working tree is not changed."
+            ),
+            redraft_cells(study.drafts),
+            (
+                "A cell gives what the draft holds out of what the record holds. The "
+                "lines below list the check IDs of each draft by level, with the number "
+                "of findings in brackets, and the files that the draft misses or lists "
+                "without the record."
+            ),
+            redraft_lines(study.drafts),
+        ]
+    else:
+        drafted = [
+            study.drafts_note or "Not done: no comparison of the drafts was made."
+        ]
+
+    sections = [
+        _Section("Protocol and freeze", None, head),
+        _Section("Drafts of the unit records", "RQ1", drafted),
+        _Section("Controls", None, controls),
+        _Section("Mutation analysis", "RQ2", mutation),
+        _Section("Runs and reproduction", "RQ3", runs),
+        _Section("Gate on the surviving mutants", "RQ2", gate),
+        _Section("Coding of the rejected runs", "RQ4", coding),
+        _Section("Deviations", None, deviations),
+        _Section("Recommendations", None, recommendations),
+        _Section("Limits", None, limits),
     ]
+    for section in sections:
+        if section.question:
+            section.blocks.insert(0, _asked(section.question))
+    sections[0].blocks.append(
+        "The study answers four research questions. Each section below that answers one "
+        "opens with a line that names it."
+    )
+    sections[0].blocks.append(
+        [
+            f"{question}: {text} Answered in: "
+            + ", ".join(f"`{s.title}`" for s in sections if s.question == question)
+            + "."
+            for question, text in RESEARCH_QUESTIONS.items()
+        ]
+    )
+    return sections
 
 
 def _cell(text: str) -> str:
@@ -2191,8 +2337,12 @@ def report_markdown(
 ) -> str:
     """The report of a study as Markdown.
 
-    The text holds no time of its writing and no absolute path, so the same files give
-    the same bytes. With `figures` each chart is shown from ``<figures>/<name>.svg``, a
+    The text holds no time of its writing and no absolute path, and it is a function of
+    `study` alone: `read_study` has made the one comparison that takes git (the drafts of
+    the unit records) and kept it in the study. For the same `study` the bytes are the
+    same. Two reads of the same files give the same bytes if the base commit and the
+    version of the tool that drafts and checks the records are the same, because a
+    newer tool may draft other records or raise other findings. With `figures` each chart is shown from ``<figures>/<name>.svg``, a
     path relative to the report. With `summary` a last section holds the text of the
     model between a note that names the model and a line that lists the numbers that the
     report does not hold.
@@ -2223,9 +2373,9 @@ def report_markdown(
         ```
     """
     out = [f"# Report of the study `{study.path}`", ""]
-    for title, blocks in _sections(study):
-        out += [f"## {title}", ""]
-        for block in blocks:
+    for section in _sections(study):
+        out += [f"## {section.title}", ""]
+        for block in section.blocks:
             if isinstance(block, _Heading):
                 out += [f"### {block.text}", ""]
             elif isinstance(block, str):
@@ -2257,6 +2407,79 @@ def report_markdown(
             "",
         ]
     return "\n".join(out)
+
+
+def _block_data(block: _Block) -> dict[str, object]:
+    """One block of a section as data, by the kind that `report_markdown` shows it as."""
+    if isinstance(block, _Heading):
+        return {"type": "heading", "text": block.text}
+    if isinstance(block, str):
+        return {"type": "text", "text": block}
+    if isinstance(block, tuple):
+        return {"type": "chart", "name": block[0], "caption": block[1]}
+    if block and isinstance(block[0], list):
+        rows: list[list[str]] = block  # type: ignore[assignment]
+        return {
+            "type": "table",
+            "header": list(rows[0]),
+            "rows": [list(r) for r in rows[1:]],
+        }
+    return {"type": "list", "items": [str(item) for item in block]}
+
+
+def report_document(study: Study) -> dict[str, object]:
+    """The report of a study as the document of ``babregen report --format json``.
+
+    The document holds what `report_markdown` shows, as data: the same sections in the
+    same order, and in each section the same blocks. A chart is a reference by name, as
+    in `study_charts`, whether or not a figure directory is given. Like the Markdown, the
+    document is a function of the study alone: the same study gives the same bytes, and the
+    drafts in it depend on the base commit and on the version of the tool.
+    There is no summary of a model in it.
+
+    Args:
+        study: The study.
+
+    Returns:
+        dict[str, object]: ``format`` (the integer `REPORT_FORMAT`), ``study`` (the
+            directory), ``research_questions`` (`RESEARCH_QUESTIONS`) and ``sections``,
+            a list of ``title``, ``question`` (an id of the questions, or None) and
+            ``blocks``. A block has the key ``type``: ``text`` and ``heading`` carry
+            ``text``, ``list`` carries ``items``, ``table`` carries ``header`` and
+            ``rows`` (lists of strings, not escaped for Markdown) and ``chart`` carries
+            ``name`` and ``caption``.
+
+    Examples:
+        ```{python}
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.study import read_study, report_document
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "regen" / "runs" / "study").mkdir(parents=True)
+            study = read_study(load_spec(root), root / "regen" / "runs" / "study")
+            document = report_document(study)
+            print([(s["title"], s["question"]) for s in document["sections"]][:3])
+            print(json.dumps(document["research_questions"])[:60])
+        ```
+    """
+    return {
+        "format": REPORT_FORMAT,
+        "study": study.path,
+        "research_questions": dict(RESEARCH_QUESTIONS),
+        "sections": [
+            {
+                "title": section.title,
+                "question": section.question,
+                "blocks": [_block_data(block) for block in section.blocks],
+            }
+            for section in _sections(study)
+        ],
+    }
 
 
 _STYLE = """
@@ -2331,9 +2554,9 @@ def report_html(study: Study, summary: ModelSummary | None = None) -> str:
         "<body>",
         f"<h1>{_inline(f'Report of the study `{study.path}`')}</h1>",
     ]
-    for heading, blocks in _sections(study):
-        out.append(f"<h2>{escape(heading)}</h2>")
-        for block in blocks:
+    for section in _sections(study):
+        out.append(f"<h2>{escape(section.title)}</h2>")
+        for block in section.blocks:
             if isinstance(block, _Heading):
                 out.append(f"<h3>{_inline(block.text)}</h3>")
             elif isinstance(block, str):

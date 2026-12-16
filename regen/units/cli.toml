@@ -130,9 +130,9 @@ scope = "build_parser"
 invariant = """
 The commands are listed by --help in a deliberate order: check, deletion-test, context,
 compact, measures, mutate, score, new-unit, local, then schema, explain, example,
-new-decision, add-intent, add-consumer, coding, gate, ui, rescore, report and plan. A command sets its place with the number
-register.position, commands.order sorts by it (then by module and name), and a command
-without a position comes last."""
+new-decision, add-intent, add-consumer, coding, gate, rescore, report, plan, add-deviation
+and redraft. A command sets its place with the number register.position, commands.order
+sorts by it (then by module and name), and a command without a position comes last."""
 reason = """
 The nine commands of spotregen keep the order that its documents and tutorial show, and
 the new ones follow in the order they were added (coding and gate, the two human steps of
@@ -345,3 +345,35 @@ evaluations = [
     "test_a_file_that_cannot_be_written_is_an_error_of_the_input",
 ]
 decisions = ["regen-tool-babregen"]
+
+[[consumers]]
+ref = "tests/test_redraft.py"
+kind = "test"
+note = "parses the arguments of the command through build_parser"
+
+[[consumers]]
+ref = "tests/test_regen_eval_redraft.py"
+kind = "test"
+note = "runs the command through main and reads its exit code and its output"
+
+[[intent]]
+id = "CLI-12"
+scope = "measures --format, report --format"
+invariant = """
+babregen measures --format json prints the document of measures_document with an indent of 2,
+and without the option or with text the table. babregen report DIR --format json prints the
+document of report_document to stdout with an indent of 2 and writes no file, so it refuses
+--out, --html, --figures and --summary-model with exit code 2 and an error that names the
+options. The error is printed as the error document of the JSON commands. With text, the
+default, the report is written as before."""
+reason = """
+A script must get the numbers of a study without parsing a file. The summary of a model is not
+deterministic and every other option writes a file, and a document that silently ignored them
+would hide that nothing was written."""
+evaluations = [
+    "test_measures_prints_the_document_with_format_json_and_the_table_without",
+    "test_report_with_format_json_prints_the_document_and_writes_no_file",
+    "test_report_with_format_json_refuses_every_option_that_writes_or_asks_a_model",
+    "test_report_with_format_json_names_every_refused_option",
+]
+decisions = ["study-report"]

@@ -1,0 +1,43 @@
+# redraft.redraft_commit { #babregen.redraft.redraft_commit }
+
+```python
+redraft.redraft_commit(root, commit='HEAD')
+```
+
+The full hash of the commit that `commit` names.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                                  | Default    |
+|--------|------------------------|--------------------------------------------------------------|------------|
+| root   | [Path](`pathlib.Path`) | The project root, inside a git repository.                   | _required_ |
+| commit | [str](`str`)           | Any name of a commit that git resolves, ``HEAD`` by default. | `'HEAD'`   |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description    |
+|--------|--------------|----------------|
+| str    | [str](`str`) | The full hash. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                          |
+|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If `commit` begins with a dash or is no commit of the repository, or `root` is in no git repository. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen._tools import ConfigurationError
+from babregen.redraft import redraft_commit
+
+with TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    try:
+        redraft_commit(root)
+    except ConfigurationError as exc:
+        print("no repository:", "not a git repository" in str(exc))
+```

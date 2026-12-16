@@ -10,7 +10,7 @@ Subcommands, in the order of ``--help``::
     babregen deletion-test UNIT          # blast radius and knowledge gaps
     babregen context UNIT [-o FILE]      # regeneration bundle, no bodies
     babregen compact                     # compaction candidates
-    babregen measures                    # pace, coverage and specification size
+    babregen measures [--format {text,json}]   # pace, coverage and specification size
     babregen mutate UNIT [...]           # mutation score (planted mutants)
     babregen score UNIT FILE [...]       # judge a candidate module (accept/2)
     babregen new-unit MODULE --pace P [--dry-run]
@@ -23,10 +23,12 @@ Subcommands, in the order of ``--help``::
     babregen add-intent UNIT --scope T --invariant T --reason T
     babregen add-consumer UNIT REF [--kind K] [--note T]
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
-    babregen report DIR [--html] [--figures DIR] [--summary-model M]
+    babregen report DIR [--format {text,json}] [--html] [--figures DIR] [--summary-model M]
                                           # what a study directory holds, with recommendations
     babregen add-deviation DIR --clause N --text T [--id ID]
                                           # one block of deviations.toml of a study
+    babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]
+                                          # the draft of new-unit against the records of a commit
 
 Every command is one module of `babregen.commands` with a ``register`` function, except
 three that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation`
@@ -344,6 +346,14 @@ def _register_report(sub: argparse._SubParsersAction) -> None:
     )
     report.add_argument("dir", type=Path, help="the study directory")
     report.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="text (default) writes the Markdown file, json prints the report as one "
+        "document to stdout and writes no file; it refuses --out, --html, --figures and "
+        "--summary-model",
+    )
+    report.add_argument(
         "--out",
         type=Path,
         default=None,
@@ -398,11 +408,30 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     from babregen.study import (
         model_summary,
         read_study,
+        report_document,
         report_html,
         report_markdown,
         study_charts,
     )
 
+    if args.format == "json":
+        refused = [
+            option
+            for option, given in (
+                ("--out", args.out is not None),
+                ("--html", args.html),
+                ("--figures", args.figures is not None),
+                ("--summary-model", args.summary_model),
+            )
+            if given
+        ]
+        if refused:
+            raise ConfigurationError(
+                f"--format json prints the report to stdout and writes no file, so it "
+                f"cannot be combined with {', '.join(refused)}"
+            )
+        print(json.dumps(report_document(read_study(spec, args.dir)), indent=2))
+        return 0
     study = read_study(spec, args.dir)
     out: Path = args.out or args.dir / "REPORT.md"
     figures = None

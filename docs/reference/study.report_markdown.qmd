@@ -6,8 +6,12 @@ study.report_markdown(study, figures=None, summary=None)
 
 The report of a study as Markdown.
 
-The text holds no time of its writing and no absolute path, so the same files give
-the same bytes. With `figures` each chart is shown from ``<figures>/<name>.svg``, a
+The text holds no time of its writing and no absolute path, and it is a function of
+`study` alone: `read_study` has made the one comparison that takes git (the drafts of
+the unit records) and kept it in the study. For the same `study` the bytes are the
+same. Two reads of the same files give the same bytes if the base commit and the
+version of the tool that drafts and checks the records are the same, because a
+newer tool may draft other records or raise other findings. With `figures` each chart is shown from ``<figures>/<name>.svg``, a
 path relative to the report. With `summary` a last section holds the text of the
 model between a note that names the model and a line that lists the numbers that the
 report does not hold.

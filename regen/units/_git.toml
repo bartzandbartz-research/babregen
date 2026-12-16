@@ -243,3 +243,8 @@ evaluations = [
     "test_a_git_that_does_not_end_in_time_is_stopped",
 ]
 decisions = ["git-calls-have-a-time-limit"]
+
+[[consumers]]
+ref = "src/babregen/redraft.py"
+kind = "code"
+note = "resolves the commit with commit_of and reads the architecture of it with blob"

@@ -8,7 +8,14 @@ of the decision records its intent cites and of its evaluation files, against th
 of the implementation). It reads files and runs nothing. The Markdown table of
 `babregen measures` is a contract, because reports and golden files compare it."""
 pace = "slow"
-public = ["UnitMeasures", "measure_units", "measures_table", "unit_measures"]
+public = [
+    "FORMAT",
+    "UnitMeasures",
+    "measure_units",
+    "measures_document",
+    "measures_table",
+    "unit_measures",
+]
 depends_on = [
     "babregen.scan.defined_evaluations",
     "babregen.spec.Decision",
@@ -123,3 +130,31 @@ note = ""
 ref = "tests/test_reports.py"
 kind = "test"
 note = "golden tables of the clean and the broken repository"
+
+[[intent]]
+id = "MSR-5"
+scope = "measures_document, FORMAT, babregen measures --format json"
+invariant = """
+The document is a dict with the keys format (the integer 1), units and total. Each unit object,
+and the total object, holds every value of UnitMeasures under stable keys, in this order: unit,
+pace, intent_items, covered_items, decisions, consumers, implementation_lines,
+unit_record_lines, decision_lines, evaluation_lines, intent_coverage, specification_lines and
+ratio. The pace is the string of the record, empty if it declares none, and None for the total,
+whose unit is total. The units come in the order of the table, and the total holds the sums,
+with the coverage and the ratio as shares of the sums. The command prints the document with an
+indent of 2, and the table without the option."""
+reason = """
+A script that reads the measures reads keys by name and must not parse a Markdown table. The
+figures of the article come from the same values as the table, so the two forms must not drift
+apart."""
+evaluations = [
+    "test_the_document_holds_every_value_of_every_unit_and_the_total",
+    "test_the_document_orders_the_units_like_the_table_and_shares_the_sums",
+    "test_a_unit_without_a_pace_has_an_empty_pace_in_the_document",
+]
+decisions = ["measures-provenance"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_cli.py"
+kind = "test"
+note = "reads the document of measures_document and compares it with the command"

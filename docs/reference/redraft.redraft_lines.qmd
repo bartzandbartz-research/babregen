@@ -1,0 +1,28 @@
+# redraft.redraft_lines { #babregen.redraft.redraft_lines }
+
+```python
+redraft.redraft_lines(rows)
+```
+
+The line of each unit under the table: its check IDs and its gaps.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                                            | Description              | Default    |
+|--------|-------------------------------------------------------------------------------------------------|--------------------------|------------|
+| rows   | [Sequence](`collections.abc.Sequence`)\[[DraftComparison](`babregen.redraft.DraftComparison`)\] | The result of `redraft`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                                                                                                                                                                                                                                                               |
+|--------|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: One line for each unit, always: the unit, then the check IDs of its draft by level, for example ``pkg.m: errors INTENT01. Warnings COMPACT05 (3).``, with ``none`` where a level has no finding. Only when present, the line goes on with the missed and the undeclared files. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.redraft import compare_draft, redraft_lines
+
+record = 'summary = "S."\npace = "fast"\npublic = ["f"]\n'
+print(redraft_lines([compare_draft("pkg.m", record, record, [], "0" * 40)]))
+```

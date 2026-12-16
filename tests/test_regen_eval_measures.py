@@ -14,14 +14,17 @@ of the rows, the rounding of the ratio and the error for an unknown unit.
 from __future__ import annotations
 
 import dataclasses
+import json
 from pathlib import Path
 
 import pytest
 
 from babregen import load_spec, make_sample_repo
 from babregen.measures import (
+    FORMAT,
     UnitMeasures,
     measure_units,
+    measures_document,
     measures_table,
     unit_measures,
 )
@@ -116,6 +119,59 @@ def test_the_measures_of_a_unit_are_frozen(repo, field):
 
 def test_the_table_of_the_sample_repository_is_exact(repo):
     assert measures_table(load_spec(repo)) == SAMPLE_TABLE
+
+
+SAMPLE_OBJECT = {
+    "unit": UNIT,
+    "pace": "fast",
+    "intent_items": 1,
+    "covered_items": 1,
+    "decisions": 1,
+    "consumers": 2,
+    "implementation_lines": 10,
+    "unit_record_lines": 23,
+    "decision_lines": 9,
+    "evaluation_lines": 9,
+    "intent_coverage": 1.0,
+    "specification_lines": 41,
+    "ratio": 4.1,
+}
+
+
+def test_the_document_holds_every_value_of_every_unit_and_the_total(repo):
+    document = measures_document(load_spec(repo))
+    assert list(document) == ["format", "units", "total"]
+    assert document["format"] == FORMAT == 1
+    assert document["units"] == [SAMPLE_OBJECT]
+    assert list(document["units"][0]) == list(
+        SAMPLE_OBJECT
+    )  # the order is the contract
+    assert document["total"] == {**SAMPLE_OBJECT, "unit": "total", "pace": None}
+    assert json.loads(json.dumps(document)) == document
+
+
+def test_the_document_orders_the_units_like_the_table_and_shares_the_sums(repo):
+    _add_unit(repo, "slow1", "slow", code="X = 1\nY = 2\n")
+    _add_item(repo, 2, "[]", "[]")
+    document = measures_document(load_spec(repo))
+    assert [u["unit"] for u in document["units"]] == [
+        "samplepkg.core.slow1",
+        UNIT,
+    ]
+    total = document["total"]
+    assert total["intent_items"] == sum(u["intent_items"] for u in document["units"])
+    assert total["intent_coverage"] == total["covered_items"] / total["intent_items"]
+    assert total["ratio"] == round(
+        total["specification_lines"] / total["implementation_lines"], 1
+    )
+    again = measures_document(load_spec(repo))
+    assert json.dumps(again) == json.dumps(document)
+
+
+def test_a_unit_without_a_pace_has_an_empty_pace_in_the_document(repo):
+    _edit(repo, RECORD, 'pace = "fast"\n', "")
+    (unit,) = measures_document(load_spec(repo))["units"]
+    assert unit["pace"] == ""
 
 
 def test_a_unit_is_found_by_a_unique_suffix_or_by_the_unit_object(repo):

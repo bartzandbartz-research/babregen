@@ -16,9 +16,13 @@ from conftest import edit, git, write
 
 from babregen import load_spec, studyfacts, studyplan
 from babregen._tools import ConfigurationError
+from babregen.redraft import redraft, redraft_cells, redraft_lines
 from babregen.study import (
+    REPORT_FORMAT,
+    RESEARCH_QUESTIONS,
     model_summary,
     read_study,
+    report_document,
     report_html,
     report_markdown,
     study_charts,
@@ -231,7 +235,9 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     assert empty.runs == empty.controls == empty.mutation == ()
     assert empty.deviations == () and empty.recommendations == ()
     text = report_markdown(empty)
-    assert text.count("Not done:") == 5  # controls, mutation, runs, gate, coding
+    assert (
+        text.count("Not done:") == 6
+    )  # drafts, controls, mutation, runs, gate, coding
 
     make_study(repo)
     for rel in ("gate/verdicts.toml", "coding/answers-final.toml"):
@@ -607,6 +613,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     assert text == report_markdown(read(repo)) and text.endswith(".\n")
     assert [line[3:] for line in text.splitlines() if line.startswith("## ")] == [
         "Protocol and freeze",
+        "Drafts of the unit records",
         "Controls",
         "Mutation analysis",
         "Runs and reproduction",
@@ -693,12 +700,16 @@ def test_the_page_is_one_file_that_loads_nothing(repo):
     assert page.count("<svg") == 5 and page.count("<figcaption>") == 5
     assert not re.search(r"<script|<link|<img|src=|@import|url\(", page)
     assert 'href="' not in page
-    assert page.count("<h2>") == 9 and "<code>regen/runs/study</code>" in page
+    assert page.count("<h2>") == 10 and "<code>regen/runs/study</code>" in page
     assert "<td>2 of 3</td>" in page
     # the page holds the recommendations of the Markdown report, part by part
     text = report_markdown(study)
     assert page.count("<h3>") == text.count("\n### ") == 3
-    assert page.count("<p>R") == text.count("\nR") == len(study.recommendations)
+    assert (
+        len(re.findall(r"<p>R\d", page))
+        == len(re.findall(r"\nR\d", text))
+        == len(study.recommendations)
+    )
     assert "<li>Evidence: M002, line 6: <code>a + b</code> becomes" in page
     edit(repo, f"{STUDY}/calc-seed1-try1/run.toml", '"local/model"', '"a<b>&c"')
     assert "a&lt;b&gt;&amp;c" in report_html(read(repo))
@@ -724,7 +735,7 @@ def test_a_model_summary_is_marked_and_its_unknown_numbers_are_listed(repo):
     assert "It is not part of the deterministic report and it may be wrong" in tail
     assert "do not occur in the report: 50, 1,5, 7." in tail
     page = report_html(study, summary)
-    assert page.count("<h2>") == 10 and '<div class="model">' in page
+    assert page.count("<h2>") == 11 and '<div class="model">' in page
     assert "do not occur in the report: 50, 1,5, 7." in page
     clean = model_summary(report, "Of 4 runs 2 were accepted.", "m", 1)
     assert clean.unknown_numbers == ()
@@ -847,3 +858,326 @@ def test_a_mutation_file_that_counts_other_survivors_than_it_lists_is_a_deviatio
         "the mutation file calc.toml counts 1 survivors (planted minus killed) and "
         "lists 2; the gate and this report read the list"
     ) in study.deviations
+
+
+# --- the research questions and the drafts of the unit records -------------------------
+
+ANSWERS = {
+    "Drafts of the unit records": "RQ1",
+    "Mutation analysis": "RQ2",
+    "Gate on the surviving mutants": "RQ2",
+    "Runs and reproduction": "RQ3",
+    "Coding of the rejected runs": "RQ4",
+}
+
+
+def sections_of(text: str) -> dict[str, str]:
+    """The Markdown report cut at its second-level headings: title to body."""
+    parts = re.split(r"^## (.*)$", text, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def committed_study(repo: Path) -> Path:
+    """The study of the sample unit with the real base commit of the repository."""
+    make_study(repo, git(repo, "rev-parse", "HEAD"))
+    return repo
+
+
+def test_the_four_research_questions_are_terms_of_the_tool():
+    assert RESEARCH_QUESTIONS == {
+        "RQ1": (
+            "Which part of a unit record can the tool draft from the code and which part "
+            "is left to the maintainer to author or approve?"
+        ),
+        "RQ2": (
+            "Do the durable evaluations of a unit notice a wrong implementation and what "
+            "do the mutants that survive mean?"
+        ),
+        "RQ3": (
+            "Can a local open-weight language model rebuild a deleted module from the "
+            "records, with up to two repairs, under a protocol fixed in advance?"
+        ),
+        "RQ4": "What does a rejected run show about the records and about the generator?",
+    }
+
+
+def test_a_section_that_answers_a_question_names_it_and_no_other_section_does(
+    git_repo,
+):
+    study = read(committed_study(git_repo))
+    text = report_markdown(study)
+    sections = sections_of(text)
+    assert list(sections) == [
+        "Protocol and freeze",
+        "Drafts of the unit records",
+        "Controls",
+        "Mutation analysis",
+        "Runs and reproduction",
+        "Gate on the surviving mutants",
+        "Coding of the rejected runs",
+        "Deviations",
+        "Recommendations",
+        "Limits",
+    ]
+    for title, body in sections.items():
+        lines = [x for x in body.splitlines() if x.startswith("Research question ")]
+        if title in ANSWERS:
+            question = ANSWERS[title]
+            first = body.strip().splitlines()[0]
+            assert (
+                lines
+                == [first]
+                == [f"Research question {question}: {RESEARCH_QUESTIONS[question]}"]
+            ), title
+        else:
+            assert lines == [], title
+    page = report_html(study)
+    for title, question in ANSWERS.items():
+        assert (
+            f"<p>Research question {question}: {RESEARCH_QUESTIONS[question]}</p>"
+            in page
+        )
+    assert page.count("<p>Research question ") == len(ANSWERS)
+
+
+def test_the_head_of_the_report_lists_the_questions_with_the_sections_that_answer_them(
+    git_repo,
+):
+    study = read(committed_study(git_repo))
+    head = sections_of(report_markdown(study))["Protocol and freeze"]
+    items = [x for x in head.splitlines() if x.startswith("- RQ")]
+    assert items == [
+        f"- RQ1: {RESEARCH_QUESTIONS['RQ1']} Answered in: `Drafts of the unit records`.",
+        (
+            f"- RQ2: {RESEARCH_QUESTIONS['RQ2']} Answered in: `Mutation analysis`, "
+            "`Gate on the surviving mutants`."
+        ),
+        f"- RQ3: {RESEARCH_QUESTIONS['RQ3']} Answered in: `Runs and reproduction`.",
+        f"- RQ4: {RESEARCH_QUESTIONS['RQ4']} Answered in: `Coding of the rejected runs`.",
+    ]
+    assert "<li>RQ1: " in report_html(study)
+
+
+def test_the_drafts_of_the_records_are_compared_at_the_base_commit(git_repo):
+    repo = committed_study(git_repo)
+    study = read(repo)
+    rows = redraft(repo, [UNIT], study.protocol["base"][0])
+    assert study.drafts == tuple(rows) and study.drafts_note == ""
+    section = sections_of(report_markdown(study))["Drafts of the unit records"]
+    table = [x for x in section.splitlines() if x.startswith("|")]
+    assert table[0] == "| " + " | ".join(redraft_cells(rows)[0]) + " |"
+    assert table[2:] == ["| " + " | ".join(redraft_cells(rows)[1]) + " |"]
+    assert [x[2:] for x in section.splitlines() if x.startswith("- ")] == redraft_lines(
+        rows
+    )
+    assert f"- {UNIT}: errors INTENT01. Warnings COMPACT05 (1)." in section
+    for sentence in (
+        "is deleted on a temporary checkout of the base commit",
+        "`babregen new-unit` drafts it anew",
+        "compared with the record field by field",
+        "No model and no person takes part",
+        "the working tree is not changed",
+    ):
+        assert sentence in section
+    # the comparison is of the base commit, not of the working tree
+    edit(repo, "regen/units/core.calc.toml", "add(a, b) == a + b", "changed later")
+    before = git(repo, "status", "--porcelain", "--untracked-files=all")
+    assert read(repo).drafts == study.drafts
+    assert git(repo, "status", "--porcelain", "--untracked-files=all") == before
+    assert git(repo, "worktree", "list").count("\n") == 0  # no worktree is left
+
+
+def test_the_drafts_cover_the_units_of_the_runs_and_the_mutation_files_once(git_repo):
+    repo = committed_study(git_repo)
+    study = read(repo)
+    assert [row.unit for row in study.drafts] == [
+        UNIT
+    ]  # runs say `calc`, mutation the full name
+
+
+NO_TABLE = "| unit | public names |"
+
+
+def one_sentence(report: str) -> str:
+    body = sections_of(report)["Drafts of the unit records"].strip().splitlines()
+    assert body[0].startswith("Research question RQ1: ")
+    rest = [line for line in body[1:] if line]
+    assert len(rest) == 1 and NO_TABLE not in report, rest
+    assert rest[0].startswith("Not done: ") and rest[0].count(". ") == 0
+    return rest[0]
+
+
+def test_a_study_without_a_base_commit_has_one_sentence_and_no_table(repo):
+    (repo / STUDY).mkdir(parents=True)
+    study = read(repo)
+    assert study.drafts == () and study.drafts_note
+    assert one_sentence(report_markdown(study)) == (
+        "Not done: the runs name no base commit."
+    )
+    assert "<table>" not in sections_of_html(report_html(study))
+
+
+def sections_of_html(page: str) -> str:
+    return page.split("<h2>Drafts of the unit records</h2>")[1].split("<h2>")[0]
+
+
+def test_a_study_with_two_base_commits_has_one_sentence_and_no_table(git_repo):
+    repo = committed_study(git_repo)
+    edit(
+        repo,
+        f"{STUDY}/calc-seed1-try1/run.toml",
+        git(repo, "rev-parse", "HEAD"),
+        "decade",
+    )
+    sentence = one_sentence(report_markdown(read(repo)))
+    assert sentence == (
+        "Not done: the runs name 2 base commits, and the comparison needs one."
+    )
+
+
+def test_a_base_commit_that_the_repository_does_not_know_has_one_sentence(git_repo):
+    make_study(git_repo)  # the base commit is c0ffee
+    sentence = one_sentence(report_markdown(read(git_repo)))
+    assert sentence == (
+        "Not done: the base commit `c0ffee` is unknown to the repository."
+    )
+
+
+def test_a_project_in_no_git_repository_has_one_sentence_and_the_report_succeeds(repo):
+    make_study(repo)
+    study = read(repo)
+    assert one_sentence(report_markdown(study)) == (
+        "Not done: the project is in no git repository."
+    )
+    assert report_html(study) and report_document(study)
+
+
+def test_a_unit_that_the_base_commit_does_not_hold_has_one_sentence(git_repo):
+    repo = committed_study(git_repo)
+    study_dir = repo / STUDY
+    (study_dir / "mutation" / "calc.toml").write_text(
+        (study_dir / "mutation" / "calc.toml")
+        .read_text()
+        .replace(f'unit = "{UNIT}"', 'unit = "samplepkg.core.gone"')
+    )
+    sentence = one_sentence(report_markdown(read(repo)))
+    assert sentence.startswith("Not done: the units of the study could not be drafted")
+    assert "at the base commit `" in sentence
+
+
+def test_the_report_is_the_same_bytes_for_the_same_study_and_a_function_of_the_study(
+    git_repo, monkeypatch
+):
+    repo = committed_study(git_repo)
+    study = read(repo)
+    first = report_markdown(study)
+    # the report reads no repository: with git out of reach the same Study gives the same bytes
+    monkeypatch.setenv("PATH", "")
+    assert report_markdown(study) == first
+    assert report_html(study) == report_html(study)
+    assert json.dumps(report_document(study)) == json.dumps(report_document(study))
+    monkeypatch.undo()
+    again = report_markdown(read(repo))
+    assert again == first
+    assert str(repo) not in first
+
+
+def strip_cells(line: str) -> list[str]:
+    cells = re.split(r"(?<!\\)\|", line.strip())[1:-1]
+    return [c.strip().replace("\\|", "|") for c in cells]
+
+
+def test_the_document_holds_the_sections_of_the_markdown_as_data(git_repo):
+    repo = committed_study(git_repo)
+    make_attempts(repo)
+    study = read(repo)
+    document = report_document(study)
+    assert list(document) == ["format", "study", "research_questions", "sections"]
+    assert document["format"] == REPORT_FORMAT == 1 and document["study"] == STUDY
+    assert document["research_questions"] == RESEARCH_QUESTIONS
+    sections = document["sections"]
+    assert [list(s) for s in sections] == [["title", "question", "blocks"]] * 10
+    assert [(s["title"], s["question"]) for s in sections] == [
+        ("Protocol and freeze", None),
+        ("Drafts of the unit records", "RQ1"),
+        ("Controls", None),
+        ("Mutation analysis", "RQ2"),
+        ("Runs and reproduction", "RQ3"),
+        ("Gate on the surviving mutants", "RQ2"),
+        ("Coding of the rejected runs", "RQ4"),
+        ("Deviations", None),
+        ("Recommendations", None),
+        ("Limits", None),
+    ]
+    assert json.loads(json.dumps(document)) == document
+    kinds = {b["type"] for s in sections for b in s["blocks"]}
+    assert kinds == {"text", "list", "table", "heading", "chart"}
+    keys = {
+        "text": ["type", "text"],
+        "heading": ["type", "text"],
+        "list": ["type", "items"],
+        "table": ["type", "header", "rows"],
+        "chart": ["type", "name", "caption"],
+    }
+    assert all(list(b) == keys[b["type"]] for s in sections for b in s["blocks"])
+    for s in sections:
+        if s["question"]:
+            first = s["blocks"][0]
+            assert first == {
+                "type": "text",
+                "text": f"Research question {s['question']}: "
+                f"{RESEARCH_QUESTIONS[s['question']]}",
+            }
+    # the same cells as the tables of the Markdown, in the same order
+    marked = sections_of(report_markdown(study, "figures"))
+    for s in sections:
+        body = marked[s["title"]]
+        tables = [b for b in s["blocks"] if b["type"] == "table"]
+        rows = [strip_cells(x) for x in body.splitlines() if x.startswith("| ")]
+        expected = [row for b in tables for row in (b["header"], *b["rows"])]
+        assert rows == expected, s["title"]
+        items = [x[2:] for x in body.splitlines() if x.startswith("- ")]
+        assert items == [
+            i for b in s["blocks"] if b["type"] == "list" for i in b["items"]
+        ]
+        texts = [b["text"] for b in s["blocks"] if b["type"] == "text"]
+        assert all(t in body for t in texts)
+        charts = [b for b in s["blocks"] if b["type"] == "chart"]
+        assert re.findall(r"!\[(.*)\]\(figures/(.*)\.svg\)", body) == [
+            (c["caption"], c["name"]) for c in charts
+        ]
+
+
+def drop_from_commit(repo: Path, how: str) -> None:
+    """Commit a state that `redraft` cannot draft; the files stay on disk where they exist."""
+    if how == "architecture":
+        git(repo, "rm", "-q", "--cached", "regen/architecture.toml")
+    elif how == "module":
+        git(repo, "rm", "-q", "--cached", "src/samplepkg/core/calc.py")
+    else:  # a record that does not load
+        edit(repo, "regen/units/core.calc.toml", 'kind = "code"\n', "")
+    git(repo, "commit", "-q", "-am", "broken")
+    if (
+        how == "record"
+    ):  # the working tree keeps the good record, the commit has the bad one
+        rel = "regen/units/core.calc.toml"
+        (repo / rel).write_text(
+            git(repo, "show", f"HEAD~1:{rel}") + "\n", encoding="utf-8"
+        )
+
+
+@pytest.mark.parametrize("how", ["architecture", "module", "record"])
+def test_a_base_commit_that_cannot_be_drafted_gives_one_sentence_without_a_path(
+    git_repo, how
+):
+    drop_from_commit(git_repo, how)
+    committed_study(git_repo)
+    report = report_markdown(read(git_repo))
+    sentence = one_sentence(report)
+    base = git(git_repo, "rev-parse", "HEAD")
+    assert sentence == (
+        f"Not done: the units of the study could not be drafted again at the base "
+        f"commit `{base}`."
+    )
+    for private in (str(git_repo), str(Path.home()), "/var/", "/tmp", "Errno", "Error"):
+        assert private not in sentence

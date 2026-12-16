@@ -537,3 +537,8 @@ evaluations = [
     "test_the_checkout_has_the_long_limit_and_its_cleanup_cannot_change_the_verdict",
 ]
 decisions = ["git-calls-have-a-time-limit"]
+
+[[consumers]]
+ref = "src/babregen/redraft.py"
+kind = "code"
+note = "opens the throw-away worktree of the commit with scratch_worktree"

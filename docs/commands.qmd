@@ -22,6 +22,7 @@ refused).
 | [`rescore`](#rescore) | score the final candidate of every archived run again | yes | with `--out` |
 | [`report`](#report) | what a study directory holds, with deviations and recommendations | yes | the report |
 | [`new-unit`](#new-unit) | draft the record of a module | yes | a new record |
+| [`redraft`](#redraft) | compare the draft of `new-unit` with the unit records of a commit | yes | no |
 | [`schema`](#schema) | the JSON Schema of a record kind | no | with `-o` |
 | [`explain`](#explain) | what a check ID means | no | no |
 | [`example`](#example) | one complete, commented record | no | no |
@@ -132,11 +133,17 @@ babregen("compact")
 
 ## measures {#measures}
 
-`babregen measures` shows, for every unit, the pace, the intent coverage and the size of the
-specification against the code.
+`babregen measures [--format {text,json}]` shows, for every unit, the pace, the intent coverage
+and the size of the specification against the code. `--format json` prints one document with
+the keys `format`, `units` and `total`, and for each unit and for the total every value of the
+table under a stable key (see [JSON output](schema.qmd#sec-json-others)).
 
 ```{python}
 babregen("measures")
+```
+
+```{python}
+babregen("measures", "--format", "json", head=18)
 ```
 
 ## mutate {#mutate}
@@ -206,12 +213,39 @@ every attempt of a run and compares the environment as well.
 
 ## report {#report}
 
-`babregen report DIR [--out FILE] [--html] [--figures DIR] [--summary-model MODEL]` reads a
-study directory below `regen/runs/` and writes one report, by default `DIR/REPORT.md`. The
-report has nine sections: the protocol and the freeze, the controls, the mutation analysis,
-the runs and their reproduction, the gate, the coding, the deviations from the protocol
-that the files show, the recommendations, and the limits. A part that is missing is
-reported as "not done", so the command also says what is left in an unfinished study.
+`babregen report DIR [--format {text,json}] [--out FILE] [--html] [--figures DIR] [--summary-model MODEL]`
+reads a study directory below `regen/runs/` and writes one report, by default `DIR/REPORT.md`.
+The report has ten sections: the protocol and the freeze, the drafts of the unit records, the
+controls, the mutation analysis, the runs and their reproduction, the gate, the coding, the
+deviations from the protocol that the files show, the recommendations, and the limits. A
+part that is missing is reported as "not done", so the command also says what is left in an
+unfinished study.
+
+The four research questions of a study are terms of the tool (`babregen.study.RESEARCH_QUESTIONS`).
+The section on the protocol lists them with the sections that answer them, and each of those
+sections opens with a line that names its question:
+
+| question | what it asks | the sections that answer it |
+|:--|:--|:--|
+| RQ1 | which part of a unit record the tool can draft, and which part is left to the maintainer | the drafts of the unit records |
+| RQ2 | whether the durable evaluations notice a wrong implementation, and what the surviving mutants mean | the mutation analysis, the gate |
+| RQ3 | whether a local model can rebuild a deleted module from the records, under a fixed protocol | the runs and their reproduction |
+| RQ4 | what a rejected run shows about the records and the generator | the coding |
+
+: The research questions in the report. {#tbl-report-questions}
+
+The section on the drafts compares the unit records of the study with the drafts that
+`babregen new-unit` makes, as [`babregen redraft`](#redraft) does, at the base commit of the
+study. `read_study` makes the comparison, about 6 seconds for each unit, so that the report
+stays a function of the study. The same files, the same base commit and the same version
+of babregen give the same bytes, because a newer version may draft other records or raise
+other findings. If the runs name no base commit or more than one, if the repository does not know
+the base commit, or if the project is in no git repository, the section says so in one
+sentence and shows no table.
+
+`--format json` prints the report as one document to stdout (see
+[JSON output](schema.qmd#sec-json-others)) and writes no file. It cannot be combined with
+`--out`, `--html`, `--figures` or `--summary-model`, and such a call exits with 2.
 
 The command finds the files by their place:
 
@@ -230,8 +264,8 @@ The command finds the files by their place:
 
 : Where `babregen report` reads. {#tbl-report-places}
 
-The report is deterministic, reads only and holds no time of its writing: the same files
-give the same bytes. The deviations are stated without a judgement, because only the protocol record can say
+The report is deterministic, reads only and holds no time of its writing: the same files,
+the same base commit and the same version of babregen give the same bytes. The deviations are stated without a judgement, because only the protocol record can say
 whether a case was planned: a unit and seed with two completed runs, more than one base
 commit or generator, a protocol record without an approver or without a citation at the
 base commit, a missing canary. A report is no check: `gate check`, `coding check` and
@@ -305,6 +339,41 @@ tree. See [Draft a unit](tutorials/new-unit.qmd).
 ```{python}
 babregen("new-unit", "app.main", "--pace", "fast", "--dry-run", keep=lambda x: not x.startswith("# Drafted"), head=12)
 ```
+
+## redraft {#redraft}
+
+`babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]` asks how much of a unit
+record the tool can derive from the tree. For each unit it drafts the record again, as
+`new-unit` does with the pace of the record, and compares the draft with the record that
+the commit holds. Without a unit name every unit of the commit is compared. A unit is named
+by its full name or a unique suffix. `--at` names the commit and defaults to `HEAD`.
+
+The command does not change the working tree. It checks the commit out into a temporary
+worktree, deletes the record of one unit there, writes the draft in its place, runs the
+static check on that tree and puts the record back before the next unit. No model runs. It
+needs a git repository, and it reads the records of the commit, not those of the working
+tree. A run takes a few seconds for each unit, because the check runs once for every draft.
+
+```{python}
+babregen("redraft", "core.calc")
+```
+
+The table gives the unit, whether the draft and the record hold the same public names and
+the same dependencies, and then what the draft holds out of what the record holds:
+dependent files (consumers inside the repository, unit tests and evaluation files), test
+files, consumer notes, intent items and lines. Under the table every unit has one line with
+the check IDs of its draft by level, for example `errors INTENT01. Warnings COMPACT05 (3).`,
+and where there are any, the files that the draft misses or lists without the record.
+`--format json` prints one document with the keys `format`, `commit` and
+`units`, and for each unit every value that the table is made of, among them the missed
+and undeclared names, the error IDs and the number of warnings for each ID.
+
+```{python}
+babregen("redraft", "core.calc", "--format", "json", head=14)
+```
+
+The exit code is 0 when the comparison could be made. An unknown unit, a commit that does
+not exist and a project outside a git repository exit with 2.
 
 ## schema {#schema}
 

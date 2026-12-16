@@ -559,6 +559,7 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "report",
         "plan",
         "add-deviation",
+        "redraft",
     ]
 
 
@@ -1010,3 +1011,93 @@ def test_a_file_that_cannot_be_written_is_an_error_of_the_input(tmp_path, capsys
     (tmp_path / "taken").mkdir()
     assert main(["schema", "unit", "-o", str(tmp_path / "taken")]) == 2
     assert "cannot write the file" in capsys.readouterr().err
+
+
+# --- CLI-12: measures and report print one document -------------------------------------------
+
+
+def _small_study(tmp_path: Path) -> tuple[Path, Path]:
+    root = make_sample_repo(tmp_path / "demo")
+    study = root / "regen" / "runs" / "study"
+    (study / "mutation").mkdir(parents=True)
+    (study / "mutation" / "calc.toml").write_text(
+        'unit = "samplepkg.core.calc"\nplanted = 2\nkilled = 1\n'
+        '[[mutant]]\nid = "M001"\nkilled = true\n'
+        '[[mutant]]\nid = "M002"\nkilled = false\n'
+    )
+    return root, study
+
+
+def test_measures_prints_the_document_with_format_json_and_the_table_without(
+    tmp_path, capsys
+):
+    from babregen import load_spec
+    from babregen.measures import measures_document, measures_table
+
+    root = make_sample_repo(tmp_path / "demo")
+    spec = load_spec(root)
+    assert main(["--root", str(root), "measures", "--format", "json"]) == 0
+    out = capsys.readouterr().out
+    assert json.loads(out) == measures_document(spec)
+    assert out == json.dumps(measures_document(spec), indent=2) + "\n"
+    assert main(["--root", str(root), "measures"]) == 0
+    assert capsys.readouterr().out == measures_table(spec) + "\n"
+    assert main(["--root", str(root), "measures", "--format", "text"]) == 0
+    assert capsys.readouterr().out == measures_table(spec) + "\n"
+    # a project without records: the error document of every JSON command
+    assert main(["--root", str(tmp_path), "measures", "--format", "json"]) == 2
+    assert list(json.loads(capsys.readouterr().out)) == ["format", "error"]
+
+
+def test_report_with_format_json_prints_the_document_and_writes_no_file(
+    tmp_path, capsys
+):
+    from babregen import load_spec
+    from babregen.study import read_study, report_document
+
+    root, study = _small_study(tmp_path)
+    before = sorted(p for p in root.rglob("*") if p.is_file())
+    capsys.readouterr()
+    assert main(["--root", str(root), "report", str(study), "--format", "json"]) == 0
+    out = capsys.readouterr().out
+    document = json.loads(out)
+    assert document == report_document(read_study(load_spec(root), study))
+    assert out == json.dumps(document, indent=2) + "\n"
+    assert sorted(p for p in root.rglob("*") if p.is_file()) == before
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        ["--out", "r.md"],
+        ["--html"],
+        ["--figures", "figs"],
+        ["--summary-model", "local/m"],
+    ],
+)
+def test_report_with_format_json_refuses_every_option_that_writes_or_asks_a_model(
+    tmp_path, capsys, option
+):
+    root, study = _small_study(tmp_path)
+    before = sorted(p for p in tmp_path.rglob("*"))
+    code = main(
+        ["--root", str(root), "report", str(study), "--format", "json", *option]
+    )
+    assert code == 2
+    out = capsys.readouterr().out
+    message = json.loads(out)["error"]["message"]
+    assert "--format json" in message and option[0] in message
+    assert sorted(p for p in tmp_path.rglob("*")) == before  # nothing was written
+    # the same options are fine for the text format: the refusal is of the combination
+    assert main(["--root", str(root), "report", str(study), "--format", "text"]) == 0
+
+
+def test_report_with_format_json_names_every_refused_option(tmp_path, capsys):
+    root, study = _small_study(tmp_path)
+    args = ["--out", "r.md", "--html", "--figures", "f"]
+    assert (
+        main(["--root", str(root), "report", str(study), "--format", "json", *args])
+        == 2
+    )
+    message = json.loads(capsys.readouterr().out)["error"]["message"]
+    assert "--out, --html, --figures" in message

@@ -1,0 +1,45 @@
+# study.report_document { #babregen.study.report_document }
+
+```python
+study.report_document(study)
+```
+
+The report of a study as the document of ``babregen report --format json``.
+
+The document holds what `report_markdown` shows, as data: the same sections in the
+same order, and in each section the same blocks. A chart is a reference by name, as
+in `study_charts`, whether or not a figure directory is given. Like the Markdown, the
+document is a function of the study alone: the same study gives the same bytes, and the
+drafts in it depend on the base commit and on the version of the tool.
+There is no summary of a model in it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                            | Description   | Default    |
+|--------|---------------------------------|---------------|------------|
+| study  | [Study](`babregen.study.Study`) | The study.    | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+|--------|----------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``format`` (the integer `REPORT_FORMAT`), ``study`` (the directory), ``research_questions`` (`RESEARCH_QUESTIONS`) and ``sections``, a list of ``title``, ``question`` (an id of the questions, or None) and ``blocks``. A block has the key ``type``: ``text`` and ``heading`` carry ``text``, ``list`` carries ``items``, ``table`` carries ``header`` and ``rows`` (lists of strings, not escaped for Markdown) and ``chart`` carries ``name`` and ``caption``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.study import read_study, report_document
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    (root / "regen" / "runs" / "study").mkdir(parents=True)
+    study = read_study(load_spec(root), root / "regen" / "runs" / "study")
+    document = report_document(study)
+    print([(s["title"], s["question"]) for s in document["sections"]][:3])
+    print(json.dumps(document["research_questions"])[:60])
+```

@@ -1359,7 +1359,7 @@ counts of the runs, the deviations and the recommendations. It writes three thin
 
 | file | what it is | for |
 |:--|:--|:--|
-| `regen/runs/study/REPORT.md` | the report as Markdown, nine sections | the archive; the same files give the same bytes |
+| `regen/runs/study/REPORT.md` | the report as Markdown, ten sections | the archive; the same files, base commit and babregen version give the same bytes |
 | `regen/runs/study/REPORT.html` | the same report as one page with five charts | reading; the page loads nothing |
 | `regen/runs/study/figures/<name>.svg` and `.pdf` | the charts `runs`, `attempts`, `mutation`, `verdicts`, `categories` | a paper; the PDF is a vector file in greys |
 

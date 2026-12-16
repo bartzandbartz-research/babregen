@@ -1,0 +1,35 @@
+# measures.measures_document { #babregen.measures.measures_document }
+
+```python
+measures.measures_document(spec)
+```
+
+The measures of every unit as the document of ``babregen measures --format json``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description      | Default    |
+|--------|----------------------------------------|------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+|--------|----------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``format`` (the integer `FORMAT`), ``units`` (one object for each unit, in the order of `measure_units`) and ``total``. Each object has the keys ``unit``, ``pace`` (``""`` if the record declares none), the counts ``intent_items``, ``covered_items``, ``decisions``, ``consumers``, ``implementation_lines``, ``unit_record_lines``, ``decision_lines`` and ``evaluation_lines``, and the derived values ``intent_coverage`` (a number from 0 to 1), ``specification_lines`` and ``ratio``. The object ``total`` has the unit name ``total``, the pace None, the sums of the counts and the shares of the sums. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.measures import measures_document
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    document = measures_document(spec)
+    print(list(document), json.dumps(document["total"]))
+```

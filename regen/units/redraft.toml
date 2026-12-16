@@ -1,0 +1,173 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The draft of `babregen new-unit` against the unit record that a commit holds, one unit at a
+time: the commit is checked out into a throw-away worktree, the record is deleted, drafted
+again with the pace of the record and checked, and the two texts are compared field by field.
+It measures how much of a record the tool derives from the tree and what is left to the
+maintainer. `babregen redraft` prints the Markdown table or a JSON document. It starts git
+and the static check, never a model."""
+pace = "slow"
+public = [
+    "FORMAT",
+    "DraftComparison",
+    "compare_draft",
+    "redraft",
+    "redraft_cells",
+    "redraft_commit",
+    "redraft_document",
+    "redraft_lines",
+    "redraft_table",
+]
+depends_on = [
+    "babregen._git",
+    "babregen._tools",
+    "babregen.checks",
+    "babregen.judge",
+    "babregen.spec",
+    "babregen.write",
+]
+evaluations = ["tests/test_regen_eval_redraft.py"]
+unit_tests = ["tests/test_redraft.py"]
+
+[[intent]]
+id = "RED-1"
+scope = "compare_draft, DraftComparison"
+invariant = """
+The comparison reads two texts and starts nothing. It reports whether draft and record hold
+the same `public`, the same `depends_on`, the same `unit_tests` and `evaluations`, and the
+same mapping of consumer to kind. The files of the record inside the repository are its
+consumers whose kind is not `external`, its unit tests and its evaluation files. The draft
+finds one of them when it lists it as a consumer, a unit test or an evaluation. The result
+names the files the draft lacks (`missed`) and the files only the draft lists
+(`undeclared`), both sorted. It counts the consumers with a note that is not empty, the
+intent items and the lines of both texts, and it compares the summaries after whitespace is
+collapsed. `errors` holds the sorted IDs of the findings of level error, and `warnings` the
+number of the other findings for each ID. A result is a frozen value."""
+reason = """
+The figures of the article on the tool are these counts, and a count that treats an external
+consumer as a file of the repository, or that compares summaries with their line breaks,
+would report a gap that does not exist. A comparison that needs git could not be tested in a
+unit test."""
+evaluations = [
+    "test_a_summary_that_differs_in_whitespace_only_is_the_same",
+    "test_a_consumer_note_is_counted_in_the_record_and_not_in_the_draft",
+    "test_files_inside_the_repository_are_counted_without_external_consumers",
+    "test_a_file_of_the_record_that_the_draft_lacks_is_missed",
+    "test_errors_are_sorted_ids_and_warnings_count_per_id",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "RED-2"
+scope = "redraft, redraft_commit"
+invariant = """
+The records are those of the commit, `HEAD` by default, and not those of the working tree.
+The commit is checked out into a temporary worktree outside the repository. There the
+record of a unit is deleted, drafted with `scaffold_unit` and the pace of the record, written
+in its place, checked with every static check, and put back before the next unit. Without
+unit names every unit of the spec at the commit is compared, by name, and with names the
+units come in the order given, each found by its full name or a unique suffix. Only the
+findings of the draft count that name its record file or its unit. The working tree, its
+index, its untracked files, the records in it and the list of worktrees are the same after
+the call, also for a project below the top of its repository. An unknown unit raises
+`SpecError`. A commit that does not exist or begins with a dash, a project outside a git
+repository, a commit without `regen/architecture.toml`, records that do not load, a unit whose
+module file is missing at the commit and a record that cannot be compared with its draft raise
+`ConfigurationError`, with a message that names the commit and the unit and no temporary path.
+The command then exits 2 with one line."""
+reason = """
+An article states what the tool drafts for the records of a tag, and it must be able to
+recompute that from the repository while it renders, with the working tree of the author
+left as it is. A comparison that touched the working tree could lose an edit that is not
+committed, and one that read the working tree would not describe the commit that it names."""
+evaluations = [
+    "test_the_draft_of_the_sample_unit_is_compared_with_its_record",
+    "test_a_file_that_imports_the_module_but_is_not_in_the_record_is_undeclared",
+    "test_a_declared_file_that_the_tree_does_not_show_is_missed",
+    "test_neither_the_tree_nor_the_record_nor_the_repository_changes",
+    "test_the_record_of_the_commit_is_compared_and_it_defaults_to_head",
+    "test_units_are_taken_in_the_order_given_and_each_record_is_restored",
+    "test_an_unknown_unit_and_an_unknown_commit_are_errors_of_the_input",
+    "test_a_project_outside_a_git_repository_is_an_error_of_the_input",
+    "test_a_project_in_a_subfolder_of_a_repository_is_compared",
+    "test_a_commit_that_cannot_be_drafted_is_a_configuration_error_without_a_temporary_path",
+    "test_a_record_that_the_comparison_cannot_read_is_a_configuration_error",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "RED-3"
+scope = "redraft_table, redraft_cells, redraft_lines, the text output of babregen redraft"
+invariant = """
+The table is Markdown with the columns unit, public names, dependencies, dependent files,
+test files, notes, intent items and lines, one row per unit. The first two columns after
+the unit say `same` or `differ`, the others say `N of M`: what the draft holds out of what
+the record holds, and for the lines the lines of the draft out of those of the record. A
+line under the table follows for every unit, also for one without a gap: the unit, then the
+check IDs of the draft by level, as in `errors INTENT01. Warnings COMPACT05 (3).`, with
+`none` for a level without a finding and the number of findings in brackets after each
+warning ID. Only when there are any, the line goes on with the missed files and with the
+undeclared files. redraft_cells gives the header and the rows of the table as lists of text
+and redraft_lines gives the lines under it, and redraft_table is made of the two, so that the
+study report shows the same cells. There is no trailing newline, and the command prints the
+table and exits 0."""
+reason = """
+The table is the form in which the article shows the result. A reader needs the gaps that
+the table cannot show, such as the name of a missed file, and a reader who compares the
+units wants the same line for each of them."""
+evaluations = [
+    "test_the_table_has_the_columns_of_the_report_and_n_of_m_cells",
+    "test_every_unit_has_a_line_of_check_ids_and_of_its_gaps",
+    "test_the_table_is_made_of_the_cells_and_the_lines",
+    "test_the_command_prints_the_table",
+]
+decisions = ["regen-tool-babregen"]
+
+[[intent]]
+id = "RED-4"
+scope = "redraft_document, FORMAT, babregen redraft --format json"
+invariant = """
+The document is a dict with the keys `format` (the integer 1), `commit` (the full hash) and
+`units`. Each unit has the keys unit, pace, commit, keys, public_same, depends_same,
+roles_same, kinds_same, dependent_files, dependent_found, missed, undeclared, test_files,
+test_files_found, notes, draft_notes, intent_items, draft_intent_items, summary_same, lines,
+draft_lines, errors and warnings, in this order. Sequences are lists and `warnings` is a
+mapping from an ID to a count. The command prints it with an indent of 2. A run that fails
+prints the error document of `check --format json` and exits 2."""
+reason = """
+A tool that reads the result reads keys by name, and an archived document must keep its
+meaning. A change of a name, an order or a meaning needs a new format number."""
+evaluations = [
+    "test_the_document_has_the_format_the_commit_and_every_field_in_order",
+    "test_the_json_output_of_the_command_is_the_document",
+    "test_a_failed_json_run_prints_the_error_document",
+]
+decisions = ["regen-tool-babregen"]
+
+[[consumers]]
+ref = "src/babregen/commands/redraft.py"
+kind = "code"
+note = "the command `babregen redraft` prints the table or the document of redraft(...)"
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+note = """
+read_study compares the units of a study with their drafts, and the report prints redraft_cells
+and redraft_lines"""
+
+[[consumers]]
+ref = "tests/test_regen_eval_study.py"
+kind = "test"
+note = "compares the section of the report with redraft_cells and redraft_lines"
+
+[[consumers]]
+ref = "docs/schema.qmd"
+kind = "doc"
+note = "documents the JSON document of redraft in the list of the other documents"

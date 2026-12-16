@@ -1,0 +1,28 @@
+# redraft.redraft_table { #babregen.redraft.redraft_table }
+
+```python
+redraft.redraft_table(rows)
+```
+
+The comparison as a Markdown table, with a line of check IDs for each unit.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                                            | Description              | Default    |
+|--------|-------------------------------------------------------------------------------------------------|--------------------------|------------|
+| rows   | [Sequence](`collections.abc.Sequence`)\[[DraftComparison](`babregen.redraft.DraftComparison`)\] | The result of `redraft`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                                               |
+|--------|--------------|---------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | A pipe table of `redraft_cells`. Under it comes the line of each unit from `redraft_lines`. There is no trailing newline. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.redraft import compare_draft, redraft_table
+
+record = 'summary = "S."\npace = "fast"\npublic = ["f"]\n'
+print(redraft_table([compare_draft("pkg.m", record, record, [], "0" * 40)]))
+```

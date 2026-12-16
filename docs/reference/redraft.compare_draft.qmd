@@ -1,0 +1,48 @@
+# redraft.compare_draft { #babregen.redraft.compare_draft }
+
+```python
+redraft.compare_draft(unit, record_text, draft_text, findings, commit)
+```
+
+Compare the draft of a unit with its record, field by field.
+
+The function reads two texts and a list of findings and starts nothing, so it needs
+neither git nor a repository.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                                           | Description                                                                                                                  | Default    |
+|-------------|--------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|------------|
+| unit        | [str](`str`)                                                                   | Dotted module name of the unit.                                                                                              | _required_ |
+| record_text | [str](`str`)                                                                   | The unit record as the commit holds it.                                                                                      | _required_ |
+| draft_text  | [str](`str`)                                                                   | The draft that ``new-unit`` writes for the same module.                                                                      | _required_ |
+| findings    | [Sequence](`collections.abc.Sequence`)\[[Finding](`babregen.checks.Finding`)\] | The findings of the check that concern the draft, as `redraft` selects them: the ones that name the record file or the unit. | _required_ |
+| commit      | [str](`str`)                                                                   | The full hash of the commit, stored in the result.                                                                           | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name            | Type                                                  | Description                                                 |
+|-----------------|-------------------------------------------------------|-------------------------------------------------------------|
+| DraftComparison | [DraftComparison](`babregen.redraft.DraftComparison`) | Every value that ``babregen redraft`` reports for the unit. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                              | Description                      |
+|--------|-------------------------------------------------------------------|----------------------------------|
+|        | [tomllib](`tomllib`).[TOMLDecodeError](`tomllib.TOMLDecodeError`) | If one of the texts is not TOML. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.checks import Finding
+from babregen.redraft import compare_draft
+
+record = (
+    'summary = "S."\npace = "slow"\npublic = ["f"]\nunit_tests = ["tests/t.py"]\n'
+    '[[consumers]]\nref = "a.py"\nkind = "code"\nnote = "uses f"\n'
+)
+draft = record.replace("uses f", "")
+found = [Finding("error", "INTENT01", "regen/units/m.toml", None, "no intent")]
+row = compare_draft("pkg.m", record, draft, found, "0" * 40)
+print(row.notes, row.draft_notes, row.errors, row.dependent_found, row.dependent_files)
+```

@@ -339,3 +339,15 @@ note = "imports both exceptions to judge the refusals of git"
 ref = "src/babregen/checks.py"
 kind = "code"
 note = "catches both exceptions: a git that cannot be asked is no finding"
+
+[[consumers]]
+ref = "src/babregen/redraft.py"
+kind = "code"
+note = "raises ConfigurationError for a commit that begins with a dash"
+
+[[consumers]]
+ref = "tests/test_regen_eval_redraft.py"
+kind = "test"
+note = """
+expects ConfigurationError for a commit that does not exist and for a project outside a git
+repository"""

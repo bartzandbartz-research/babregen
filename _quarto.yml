@@ -507,6 +507,10 @@ website:
                 file: docs/reference/study.report_markdown.qmd
               - text: "report_html"
                 file: docs/reference/study.report_html.qmd
+              - text: "report_document"
+                file: docs/reference/study.report_document.qmd
+              - text: "RESEARCH_QUESTIONS"
+                file: docs/reference/study.RESEARCH_QUESTIONS.qmd
               - text: "study_charts"
                 file: docs/reference/study.study_charts.qmd
               - text: "model_summary"
@@ -604,6 +608,7 @@ quartodoc:
       contents:
         - measures.unit_measures
         - measures.measures_table
+        - measures.measures_document
         - measures.measure_units
         - measures.UnitMeasures
         - mutation.mutation_score
@@ -613,6 +618,19 @@ quartodoc:
         - mutation.ScoreReport
         - mutation.MutantResult
         - mutation.Mutant
+    - title: "Redraft"
+      desc: |
+        The draft of `babregen new-unit` against the unit record of a commit, field by
+        field (`babregen redraft`; reads a throw-away worktree, calls no model).
+      contents:
+        - redraft.redraft
+        - redraft.redraft_commit
+        - redraft.compare_draft
+        - redraft.redraft_table
+        - redraft.redraft_cells
+        - redraft.redraft_lines
+        - redraft.redraft_document
+        - redraft.DraftComparison
     - title: "Judge"
       desc: |
         Judge a candidate module by the acceptance rule `accept/1` and record the run
@@ -769,6 +787,8 @@ quartodoc:
         - study.Recommendation
         - study.report_markdown
         - study.report_html
+        - study.report_document
+        - study.RESEARCH_QUESTIONS
         - study.study_charts
         - study.model_summary
         - study.ModelSummary

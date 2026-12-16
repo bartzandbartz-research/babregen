@@ -80,6 +80,7 @@ score (planted mutants; runs the evaluations, never part of `make guard`).
 | --- | --- |
 | [measures.unit_measures](measures.unit_measures.qmd#babregen.measures.unit_measures) | Measure the intent coverage and the specification size of one unit. |
 | [measures.measures_table](measures.measures_table.qmd#babregen.measures.measures_table) | Pace, intent coverage and specification size of every unit, as a Markdown table. |
+| [measures.measures_document](measures.measures_document.qmd#babregen.measures.measures_document) | The measures of every unit as the document of ``babregen measures --format json``. |
 | [measures.measure_units](measures.measure_units.qmd#babregen.measures.measure_units) | The measures of every unit, the rows of ``babregen measures``. |
 | [measures.UnitMeasures](measures.UnitMeasures.qmd#babregen.measures.UnitMeasures) | The pace, the coverage and the size of the specification of one unit. |
 | [mutation.mutation_score](mutation.mutation_score.qmd#babregen.mutation.mutation_score) | Run the unit's evaluations against every mutant of its module. |
@@ -89,6 +90,23 @@ score (planted mutants; runs the evaluations, never part of `make guard`).
 | [mutation.ScoreReport](mutation.ScoreReport.qmd#babregen.mutation.ScoreReport) | Mutation score of one unit. |
 | [mutation.MutantResult](mutation.MutantResult.qmd#babregen.mutation.MutantResult) | The outcome of running the evaluations against one mutant. |
 | [mutation.Mutant](mutation.Mutant.qmd#babregen.mutation.Mutant) | One planted change of a module. |
+
+## Redraft
+
+The draft of `babregen new-unit` against the unit record of a commit, field by
+field (`babregen redraft`; reads a throw-away worktree, calls no model).
+
+
+| | |
+| --- | --- |
+| [redraft.redraft](redraft.redraft.qmd#babregen.redraft.redraft) | Draft the record of each unit again and compare it with the record of a commit. |
+| [redraft.redraft_commit](redraft.redraft_commit.qmd#babregen.redraft.redraft_commit) | The full hash of the commit that `commit` names. |
+| [redraft.compare_draft](redraft.compare_draft.qmd#babregen.redraft.compare_draft) | Compare the draft of a unit with its record, field by field. |
+| [redraft.redraft_table](redraft.redraft_table.qmd#babregen.redraft.redraft_table) | The comparison as a Markdown table, with a line of check IDs for each unit. |
+| [redraft.redraft_cells](redraft.redraft_cells.qmd#babregen.redraft.redraft_cells) | The cells of the comparison table: a header row, then one row for each unit. |
+| [redraft.redraft_lines](redraft.redraft_lines.qmd#babregen.redraft.redraft_lines) | The line of each unit under the table: its check IDs and its gaps. |
+| [redraft.redraft_document](redraft.redraft_document.qmd#babregen.redraft.redraft_document) | The comparison as the document of ``babregen redraft --format json``. |
+| [redraft.DraftComparison](redraft.DraftComparison.qmd#babregen.redraft.DraftComparison) | The draft of one unit against its record. |
 
 ## Judge
 
@@ -264,6 +282,8 @@ recommendations from fixed rules, and the charts as SVG and PDF. Deterministic.
 | [study.Recommendation](study.Recommendation.qmd#babregen.study.Recommendation) | One thing to do after a study, and the finding it rests on. |
 | [study.report_markdown](study.report_markdown.qmd#babregen.study.report_markdown) | The report of a study as Markdown. |
 | [study.report_html](study.report_html.qmd#babregen.study.report_html) | The report of a study as one HTML page with the charts inside. |
+| [study.report_document](study.report_document.qmd#babregen.study.report_document) | The report of a study as the document of ``babregen report --format json``. |
+| [study.RESEARCH_QUESTIONS](study.RESEARCH_QUESTIONS.qmd#babregen.study.RESEARCH_QUESTIONS) | The four research questions of a study, by id. |
 | [study.study_charts](study.study_charts.qmd#babregen.study.study_charts) | The charts of a study, by the name of their file. |
 | [study.model_summary](study.model_summary.qmd#babregen.study.model_summary) | Wrap the summary that a model wrote from `report`. |
 | [study.ModelSummary](study.ModelSummary.qmd#babregen.study.ModelSummary) | A summary of a report that a language model wrote, with what a reader must know. |

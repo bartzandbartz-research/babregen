@@ -447,3 +447,13 @@ kind = "test"
 note = """
 pins that CHECKS stays a tuple of 39 triples that json.dumps accepts, and that the faults that
 the report plants give the IDs and counts it states"""
+
+[[consumers]]
+ref = "src/babregen/redraft.py"
+kind = "code"
+note = "runs run_checks on the draft and reads the fields of Finding"
+
+[[consumers]]
+ref = "tests/test_regen_eval_redraft.py"
+kind = "test"
+note = "builds Finding values for the split of errors and warnings"

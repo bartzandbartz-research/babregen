@@ -17,18 +17,23 @@ the evaluations against planted mutants and is the command ``babregen mutate``.
 from __future__ import annotations
 
 from collections.abc import Container, Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from babregen.scan import defined_evaluations
 from babregen.spec import PACES, Decision, IntentItem, RegenSpec, Unit, resolve_unit
 
 __all__ = [
+    "FORMAT",
     "UnitMeasures",
     "measure_units",
+    "measures_document",
     "measures_table",
     "unit_measures",
 ]
+
+FORMAT = 1
+"""The number of the JSON format of `measures_document`."""
 
 _PACE_ORDER = {pace: rank for rank, pace in enumerate(reversed(PACES))}  # slow first
 
@@ -284,3 +289,55 @@ def measures_table(spec: RegenSpec) -> str:
     for row in [*rows, _total_measures(rows)]:
         lines.append("| " + " | ".join(_measure_cells(row)) + " |")
     return "\n".join(lines)
+
+
+def _measure_object(measures: UnitMeasures) -> dict[str, object]:
+    """Every value of `UnitMeasures`, the fields and the three derived ones, by name."""
+    return {
+        **asdict(measures),
+        "intent_coverage": measures.intent_coverage,
+        "specification_lines": measures.specification_lines,
+        "ratio": measures.ratio,
+    }
+
+
+def measures_document(spec: RegenSpec) -> dict[str, object]:
+    """The measures of every unit as the document of ``babregen measures --format json``.
+
+    Args:
+        spec: The loaded spec.
+
+    Returns:
+        dict[str, object]: ``format`` (the integer `FORMAT`), ``units`` (one object for
+            each unit, in the order of `measure_units`) and ``total``. Each object has
+            the keys ``unit``, ``pace`` (``""`` if the record declares none), the
+            counts ``intent_items``, ``covered_items``, ``decisions``, ``consumers``,
+            ``implementation_lines``, ``unit_record_lines``, ``decision_lines`` and
+            ``evaluation_lines``, and the derived values ``intent_coverage`` (a number
+            from 0 to 1), ``specification_lines`` and ``ratio``. The object ``total``
+            has the unit name ``total``, the pace None, the sums of the counts and the
+            shares of the sums.
+
+    Examples:
+        ```{python}
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.measures import measures_document
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            document = measures_document(spec)
+            print(list(document), json.dumps(document["total"]))
+        ```
+    """
+    rows = measure_units(spec)
+    total = _measure_object(_total_measures(rows))
+    total["pace"] = None
+    return {
+        "format": FORMAT,
+        "units": [_measure_object(row) for row in rows],
+        "total": total,
+    }
