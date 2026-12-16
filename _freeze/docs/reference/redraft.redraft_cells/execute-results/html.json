@@ -1,0 +1,12 @@
+{
+  "hash": "4d66ae0e9756efc362a6ba2e3a2c0cbb",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: redraft.redraft_cells\n---\n\n\n\n```python\nredraft.redraft_cells(rows)\n```\n\nThe cells of the comparison table: a header row, then one row for each unit.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                                            | Description              | Default    |\n|--------|-------------------------------------------------------------------------------------------------|--------------------------|------------|\n| rows   | [Sequence](`collections.abc.Sequence`)\\[[DraftComparison](`babregen.redraft.DraftComparison`)\\] | The result of `redraft`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                             | Description                                                                                                                                                                                                                                                                        |\n|--------|--------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[list](`list`)\\[[str](`str`)\\]\\] | list[list[str]]: The columns unit, public names, dependencies, dependent files, test files, notes, intent items and lines, as text. The first two columns after the unit say ``same`` or ``differ``, the others say ``N of M``: what the draft holds out of what the record holds. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b1c20ca0 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.redraft import compare_draft, redraft_cells\n\nrecord = 'summary = \"S.\"\\npace = \"fast\"\\npublic = [\"f\"]\\n'\nprint(redraft_cells([compare_draft(\"pkg.m\", record, record, [], \"0\" * 40)])[1])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['pkg.m', 'same', 'same', '0 of 0', '0 of 0', '0 of 0', '0 of 0', '3 of 3']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "redraft.redraft_cells_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

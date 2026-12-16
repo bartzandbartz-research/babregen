@@ -1,0 +1,12 @@
+{
+  "hash": "60db930a9d30c4562a6bc616b6a37cd5",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: redraft.redraft_lines\n---\n\n\n\n```python\nredraft.redraft_lines(rows)\n```\n\nThe line of each unit under the table: its check IDs and its gaps.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                                            | Description              | Default    |\n|--------|-------------------------------------------------------------------------------------------------|--------------------------|------------|\n| rows   | [Sequence](`collections.abc.Sequence`)\\[[DraftComparison](`babregen.redraft.DraftComparison`)\\] | The result of `redraft`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                                                                                                                                                                                                                                                                               |\n|--------|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[str](`str`)\\] | list[str]: One line for each unit, always: the unit, then the check IDs of its draft by level, for example ``pkg.m: errors INTENT01. Warnings COMPACT05 (3).``, with ``none`` where a level has no finding. Only when present, the line goes on with the missed and the undeclared files. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ff741549 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.redraft import compare_draft, redraft_lines\n\nrecord = 'summary = \"S.\"\\npace = \"fast\"\\npublic = [\"f\"]\\n'\nprint(redraft_lines([compare_draft(\"pkg.m\", record, record, [], \"0\" * 40)]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['pkg.m: errors none. Warnings none.']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "redraft.redraft_lines_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

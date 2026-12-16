@@ -1,0 +1,12 @@
+{
+  "hash": "2e1a1c5021c764ef1b55231e52a7617d",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: redraft.redraft_table\n---\n\n\n\n```python\nredraft.redraft_table(rows)\n```\n\nThe comparison as a Markdown table, with a line of check IDs for each unit.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                                            | Description              | Default    |\n|--------|-------------------------------------------------------------------------------------------------|--------------------------|------------|\n| rows   | [Sequence](`collections.abc.Sequence`)\\[[DraftComparison](`babregen.redraft.DraftComparison`)\\] | The result of `redraft`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                                                               |\n|--------|--------------|---------------------------------------------------------------------------------------------------------------------------|\n| str    | [str](`str`) | A pipe table of `redraft_cells`. Under it comes the line of each unit from `redraft_lines`. There is no trailing newline. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#4cebb6cf .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.redraft import compare_draft, redraft_table\n\nrecord = 'summary = \"S.\"\\npace = \"fast\"\\npublic = [\"f\"]\\n'\nprint(redraft_table([compare_draft(\"pkg.m\", record, record, [], \"0\" * 40)]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n| unit | public names | dependencies | dependent files | test files | notes | intent items | lines |\n|---|---|---|---:|---:|---:|---:|---:|\n| pkg.m | same | same | 0 of 0 | 0 of 0 | 0 of 0 | 0 of 0 | 3 of 3 |\n\npkg.m: errors none. Warnings none.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "redraft.redraft_table_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
