@@ -1454,6 +1454,34 @@ def test_a_dirty_file_in_the_project_is_still_refused_and_named_without_the_pref
     assert "proj/src" not in str(caught.value)
 
 
+def test_a_staged_rename_is_named_with_the_path_that_went_and_the_one_that_came(
+    tmp_path,
+):
+    """The path that went has a blank as its third letter: it is still a whole path."""
+    root = _project(tmp_path / "top")
+    (root / "ab cd.txt").write_text("x\n", encoding="utf-8")
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "init")
+    git(root, "mv", "ab cd.txt", "moved.txt")
+    assert head_state(root)[1] is True
+    with pytest.raises(ConfigurationError, match="not clean") as caught:
+        base_commit(root)
+    assert "(ab cd.txt, moved.txt)" in str(caught.value)
+
+
+def test_the_state_of_the_tree_is_read_without_writing_the_index(mono):
+    """A ``git status`` that takes the optional lock makes a commit beside it fail."""
+    index = Path(git(mono, "rev-parse", "--absolute-git-dir")) / "index"
+    os.utime(mono / "src/samplepkg/core/calc.py", (1_000_000_000, 1_000_000_000))
+    before = index.read_bytes()
+    assert head_state(mono) == (git(mono, "rev-parse", "HEAD"), False)
+    assert base_commit(mono) == git(mono, "rev-parse", "HEAD")
+    assert index.read_bytes() == before
+    git(mono, "status", "--porcelain")  # the control: this git may write the index
+    assert index.read_bytes() != before
+
+
 def test_an_untracked_earlier_run_in_a_subfolder_is_not_dirty(mono):
     earlier = mono / "regen" / "runs" / "2026-01-01-earlier"
     earlier.mkdir(parents=True)
@@ -1625,18 +1653,17 @@ def test_a_flat_layout_keeps_its_dependents(tmp_path):
 
 
 def test_a_git_that_refuses_is_an_error_of_the_input(repo, monkeypatch):
+    from babregen import _git
     from babregen import judge as judge_module
 
-    real = judge_module._git
+    real = _git.run
 
     def refusing(root, *args):
-        if args[0] == "status":
-            raise subprocess.CalledProcessError(
-                128, ["git", *args], stderr="index.lock"
-            )
+        if "status" in args:
+            return subprocess.CompletedProcess(["git", *args], 128, "", "index.lock")
         return real(root, *args)
 
-    monkeypatch.setattr(judge_module, "_git", refusing)
+    monkeypatch.setattr(_git, "run", refusing)
     with pytest.raises(ConfigurationError, match="git status failed in .*: index.lock"):
         judge_module.head_state(repo)
 

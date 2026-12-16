@@ -185,3 +185,15 @@ babregen-slm imports the module and calls these functions for its page views. A 
 away breaks the interface at import or at the first page."""
 evaluations = ["test_the_public_names_are_pinned"]
 decisions = ["git-has-one-starter"]
+
+[[consumers]]
+ref = "src/babregen/judge.py"
+kind = "code"
+note = """
+starts every git call through run, out and status_entries: the state of the tree, the base
+commit and the scoring worktree"""
+
+[[consumers]]
+ref = "tests/test_regen_eval_judge.py"
+kind = "test"
+note = "patches run to give a git that refuses"

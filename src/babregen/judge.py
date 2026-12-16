@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen import __version__
 from babregen._pytest_runner import OUTCOMES, SKIPPED, SUMMARY
 from babregen._tools import (
@@ -424,31 +425,6 @@ class Tally:
     skipped: int = 0
 
 
-def _git(root: Path, *args: str) -> str:
-    """Run git in `root` and return stdout without the trailing newline.
-
-    Leading blanks stay: the first entry of ``git status`` begins with one.
-    """
-    return subprocess.run(
-        ["git", *args], cwd=root, check=True, capture_output=True, text=True
-    ).stdout.rstrip("\n")
-
-
-def _git_or_refuse(root: Path, *args: str) -> str:
-    """`_git`, with a failure of git as a `ConfigurationError` that carries its words.
-
-    For the calls that have no answer of their own to a failure: without this a git
-    that refuses (a locked index, a broken worktree list) ends the command with a
-    traceback and exit code 1, which a caller reads as a verdict.
-    """
-    try:
-        return _git(root, *args)
-    except subprocess.CalledProcessError as exc:
-        said = (exc.stderr or "").strip() or f"exit status {exc.returncode}"
-        command = next((a for a in args if not a.startswith("-") and "=" not in a), "")
-        raise ConfigurationError(f"git {command} failed in {root}: {said}") from exc
-
-
 def _repo_prefix(root: Path) -> str:
     """The path of the project `root` inside its git repository, with a trailing slash.
 
@@ -461,20 +437,25 @@ def _repo_prefix(root: Path) -> str:
     """
     require_executable("git", "scoring judges a candidate in a git worktree")
     try:
-        prefix = _git(root, "rev-parse", "--show-prefix")
-    except (subprocess.CalledProcessError, OSError) as exc:
-        raise ConfigurationError(
-            f"{root} is not inside a git repository; scoring judges a candidate in a "
-            "worktree of a commit, so run `git init` and commit the project first"
-        ) from exc
-    try:
-        _git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-    except subprocess.CalledProcessError as exc:
+        found = _git.run(root, "rev-parse", "--show-prefix")
+    except OSError as exc:
+        raise ConfigurationError(_no_repository(root)) from exc
+    if found.returncode != 0:
+        raise ConfigurationError(_no_repository(root))
+    head = _git.run(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if head.returncode != 0:
         raise ConfigurationError(
             f"the git repository of {root} has no commit; scoring judges a candidate "
             "in a worktree of a commit, so commit the project first"
-        ) from exc
-    return prefix
+        )
+    return found.stdout.rstrip("\n")
+
+
+def _no_repository(root: Path) -> str:
+    return (
+        f"{root} is not inside a git repository; scoring judges a candidate in a "
+        "worktree of a commit, so run `git init` and commit the project first"
+    )
 
 
 def sha256(path: Path) -> str:
@@ -1319,6 +1300,16 @@ def _unlock(path: Path) -> None:
             continue
 
 
+def _tidy(root: Path, *args: str) -> None:
+    """A git call of the cleanup of a worktree: whatever it answers is not an error.
+
+    The verdict is formed before the cleanup. A git that refuses to remove the worktree,
+    or that cannot be started any more, must not replace it.
+    """
+    with contextlib.suppress(ConfigurationError, ExternalToolError, OSError):
+        _git.run(root, *args)
+
+
 @contextmanager
 def _checkout(root: Path, rev: str) -> Iterator[Path]:
     """A detached worktree of `rev` in a temporary directory outside the repository.
@@ -1334,7 +1325,7 @@ def _checkout(root: Path, rev: str) -> Iterator[Path]:
     parent = Path(tempfile.mkdtemp(prefix="babregen-worktree-"))
     path = parent / "tree"
     try:
-        _git_or_refuse(
+        _git.out(
             root,
             "-c",
             "core.hooksPath=/dev/null",
@@ -1349,18 +1340,11 @@ def _checkout(root: Path, rev: str) -> Iterator[Path]:
             yield path / prefix if prefix else path
         finally:
             _unlock(path)
-            subprocess.run(
-                ["git", "worktree", "remove", "--force", str(path)],
-                cwd=root,
-                check=False,
-                capture_output=True,
-            )
+            _tidy(root, "worktree", "remove", "--force", str(path))
     finally:
         _unlock(parent)
         shutil.rmtree(parent, ignore_errors=True)
-        subprocess.run(
-            ["git", "worktree", "prune"], cwd=root, check=False, capture_output=True
-        )
+        _tidy(root, "worktree", "prune")
 
 
 @contextmanager
@@ -1420,27 +1404,25 @@ def scratch_worktree(
 
 
 def _dirty(root: Path) -> list[str]:
-    """The entries of ``git status`` that make the project dirty: not an untracked earlier run.
+    """The paths of ``git status`` that make the project dirty: not an untracked earlier run.
 
     Only the project's own folder counts; a change elsewhere in the repository does not
-    touch what is judged. The paths are those of the repository.
+    touch what is judged. The paths are those of the repository, and a staged rename gives
+    two of them: the path that went and the path that came (`_git.status_entries`).
     """
     prefix = _repo_prefix(root)
-    entries = _git_or_refuse(
-        root, "status", "--porcelain", "-z", "--untracked-files=all", "--", "."
-    )
     return [
-        entry
-        for entry in entries.split("\0")
-        if entry and not entry.startswith(f"?? {prefix}regen/runs/")
+        path
+        for state, path in _git.status_entries(root, ["."])
+        if not (state == "??" and path.startswith(f"{prefix}regen/runs/"))
     ]
 
 
 def _head(root: Path) -> tuple[str, list[str]]:
-    """The full SHA of ``HEAD`` and the entries that make the working tree dirty."""
+    """The full SHA of ``HEAD`` and the paths that make the working tree dirty."""
     require_executable("git", "the base commit of a run is recorded from git")
     entries = _dirty(root)  # raises a ConfigurationError without repository or commit
-    return _git_or_refuse(root, "rev-parse", "HEAD"), entries
+    return _git.out(root, "rev-parse", "HEAD"), entries
 
 
 def head_state(root: Path) -> tuple[str, bool]:
@@ -1524,8 +1506,7 @@ def base_commit(root: Path) -> str:
     sha, entries = _head(root)
     if entries:
         prefix = _repo_prefix(root)
-        shown = [e[3:] if e[2:3] == " " else e for e in entries[:5]]
-        listed = ", ".join(n.removeprefix(prefix) for n in shown)
+        listed = ", ".join(n.removeprefix(prefix) for n in entries[:5])
         raise ConfigurationError(
             f"the working tree of {root} is not clean ({listed}); commit or stash first"
         )
@@ -1673,10 +1654,10 @@ def _resolve_commit(root: Path, rev: str) -> str:
     if rev.startswith("-"):
         raise ConfigurationError(f"--base {rev}: a revision begins with '-'")
     _repo_prefix(root)
-    try:
-        return _git(root, "rev-parse", "--verify", f"{rev}^{{commit}}")
-    except subprocess.CalledProcessError as exc:
-        raise ConfigurationError(f"--base {rev}: not a commit of {root}") from exc
+    found = _git.run(root, "rev-parse", "--verify", f"{rev}^{{commit}}")
+    if found.returncode != 0:
+        raise ConfigurationError(f"--base {rev}: not a commit of {root}")
+    return found.stdout.rstrip("\n")
 
 
 _PROBE = """\

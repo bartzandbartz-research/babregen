@@ -51,7 +51,8 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # review (the two human steps, ADR review-pages) builds on spec, judge and _tools and is
 # imported by the modules `coding` and `gate` of `commands`; it imports no driver and
 # no mutation module;
-# _git holds the few git calls; review, study and studyfacts build on it.
+# _git alone starts git (ADR git-has-one-starter); the judge, checks, the drivers, review, study
+# and studyfacts build on it.
 # study (ADR study-report) reads a study directory and builds the report of `babregen report`;
 # it imports no driver, no judge and no mutation module, so its report cannot call a model or
 # run a test. figures draws its charts and imports nothing of babregen. cli registers `report`
@@ -79,7 +80,7 @@ checks = ["context", "scan", "spec"]
 context = ["scan", "spec"]
 compact = ["checks", "spec"]
 measures = ["scan", "spec"]
-judge = ["__init__", "_pytest_runner", "_tools", "context", "spec"]
+judge = ["__init__", "_git", "_pytest_runner", "_tools", "context", "spec"]
 mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]

@@ -36,6 +36,7 @@ public = [
 ]
 depends_on = [
     "babregen",
+    "babregen._git",
     "babregen._pytest_runner",
     "babregen._tools",
     "babregen.context.build_context",
@@ -499,3 +500,22 @@ evaluations = [
     "test_the_runner_holds_no_counts_and_no_path",
 ]
 decisions = ["judge-forms-the-counts"]
+
+[[intent]]
+id = "JDG-14"
+scope = "head_state, base_commit, score, rescore"
+invariant = """
+The judge starts git only through babregen._git. The state of the working tree is read without
+the optional index lock, so reading it writes nothing below .git. The refusal of a dirty tree
+names up to five paths of the project without the prefix of the project inside its repository,
+and a staged rename gives two whole paths: the one that went and the one that came."""
+reason = """
+babregen score and babregen local run beside the work of a person. A git status that refreshes
+the index takes index.lock, and a commit that starts in that moment fails. The own reader of git
+status took the old path of a rename for an entry with a state and cut its first three letters
+when the third was a blank."""
+evaluations = [
+    "test_the_state_of_the_tree_is_read_without_writing_the_index",
+    "test_a_staged_rename_is_named_with_the_path_that_went_and_the_one_that_came",
+]
+decisions = ["git-has-one-starter"]
