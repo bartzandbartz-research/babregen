@@ -1,4 +1,30 @@
 
+## [0.19.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.18.0...v0.19.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **regen:** the decision on the draft comparison cites no commit as evidence ([07df82c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/07df82cd36650e826b29d3db9565698d9728c665))
+
+
+### Code Refactoring
+
+* **types:** the source tree has no finding of ty ([6d5d9be](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/6d5d9be83de545690a5f2dc36f7ccd3fde21316e))
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at babregen-v0.18.0 ([baa1472](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/baa1472e108d397a8076528f5ed13e8b7300fb6a))
+* refresh freeze cache for redraft and the report with research questions ([42bbff8](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/42bbff807409bd4e84b33661b1d2090aa8135689))
+* refresh freeze cache for the typed signatures ([9d486c5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9d486c5dcef5e159c37222aca569ed437a325480))
+* **regen:** record the decision on the draft comparison and the research questions ([c79f85b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c79f85b288df29c591dca1080ba3740a60ed0f2b))
+
+
+### Features
+
+* **redraft:** the draft of a unit record is compared with the record ([d7dea61](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d7dea618045217b9540438faee126b4c32c6c512))
+
+
 ## [0.18.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.17.1...v0.18.0) (2026-12-16)
 
 
