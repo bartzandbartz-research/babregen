@@ -1,4 +1,30 @@
 
+## [0.17.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.17.0...v0.17.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **review:** coding page names the size of the file for a page that exists ([f67066d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f67066d3c9a289f65dfb73e7da3f8f1d4e657a64))
+* **regen:** every unit of babregen is accepted by its own judge ([37238c3](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/37238c31c6005c4f1e7fa681956e901c50f1f00b))
+* **report:** the report of a study counts with the rules of studyfacts ([0c41357](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0c41357340a17df04138da1b73b31708f2c835f6))
+
+
+### Code Refactoring
+
+* **git:** git status has one reader ([bda504d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/bda504d39b703d5e33b310db61e46871496e8fa4))
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at babregen-v0.17.0 ([3ef95a7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3ef95a73a12f23b21162f212c55f4116bf7161db))
+* refresh freeze cache for the coding page of skipped evaluations ([5f3270a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5f3270a2319e8e14fa6e6d3cba83b3cbb04d1d93))
+
+
+### Features
+
+* **review:** the coding page shows the evaluations that did not run ([26c6f13](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/26c6f132ef5de6b0d79c8486e14d5f20cc18a70f))
+
+
 ## [0.17.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.16.0...v0.17.0) (2026-12-15)
 
 
