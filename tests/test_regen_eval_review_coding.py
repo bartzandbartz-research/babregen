@@ -39,6 +39,7 @@ from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256
 from babregen.review import _briefs_coding, _engine, coding, dump, formats, load, vocab
+from babregen.spec import load_spec
 
 pytestmark = pytest.mark.regen
 
@@ -1232,6 +1233,30 @@ def test_intake_of_the_final_answers_needs_a_proposal_for_some_run(started, tmp_
     )
     with pytest.raises(ConfigurationError, match="no run has a proposal"):
         coding.intake(started.root, started.coding, download(tmp_path, data))
+
+
+def test_page_rebuild_and_intake_refuse_a_second_stage_with_the_same_words(
+    started, tmp_path
+):
+    """One function builds the page of a stage, so the three commands cannot differ."""
+    take_in_own(started, tmp_path)
+    data = final_answers(
+        started, "a" * 64, sha256(started.coding / "answers-own.toml"), "c" * 64
+    )
+    said = []
+    for call in (
+        lambda: coding.page(started.root, started.coding),
+        lambda: coding.rebuild_page(load_spec(started.root), started.coding, "final"),
+        lambda: coding.intake(started.root, started.coding, download(tmp_path, data)),
+    ):
+        with pytest.raises(ConfigurationError) as refused:
+            call()
+        said.append(str(refused.value))
+    assert len(set(said)) == 1
+    assert said[0].endswith(
+        "no run has a proposal, so there is no second stage; a run without a proposal "
+        "is finished after the first stage"
+    )
 
 
 # --- check -----------------------------------------------------------------------

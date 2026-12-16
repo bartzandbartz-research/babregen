@@ -618,3 +618,8 @@ kind = "code"
 note = """
 make regen-score reads the units and their module paths to score each unit against its own
 module"""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = "loads the records to call rebuild_page"

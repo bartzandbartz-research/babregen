@@ -1614,6 +1614,42 @@ class Paged:
     size: int
 
 
+def _stage_page(
+    ctx: _Coding, reader: _Reader, stage: str
+) -> tuple[PageSpec | None, _Final | None, list[Problem]]:
+    """The page of `stage` as the files give it: what `page`, `rebuild_page` and `intake`
+    build, by one sequence of rules and with one text for each refusal.
+
+    The first page is built from the run directories. The second needs the own answers
+    taken in and committed and every proposal passing `check`, and it is the only one
+    that reads ``proposals/``.
+
+    Returns:
+        tuple[PageSpec | None, _Final | None, list[Problem]]: The page, the inputs of
+            the second stage (``None`` for the first) and no problems; or no page and
+            the problems of a run that changed or of a proposal that fails.
+
+    Raises:
+        ConfigurationError: For the second stage, if the own answers are not taken in or
+            not committed, or if no run has a proposal (`_no_proposal`).
+    """
+    problems = _run_problems(ctx, None)
+    if problems:
+        return None, None, problems
+    if stage == OWN:
+        return _own_spec(ctx, reader), None, []
+    own = ctx.rel_of(_answers_file(OWN))
+    if not (ctx.path / _answers_file(OWN)).is_file():
+        raise ConfigurationError(f"{own}: the own answers are not taken in")
+    _engine.require_committed(ctx.root, own)
+    final, problems = _second_stage(ctx, reader)
+    if final is None:
+        return None, None, problems
+    if not final.found:
+        raise ConfigurationError(_no_proposal(ctx))
+    return _final_spec(ctx, reader, final), final, []
+
+
 def page(
     root: Path, directory: Path | str, rater: str | None = None
 ) -> tuple[Paged | None, list[Problem]]:
@@ -1671,20 +1707,9 @@ def page(
     stage = _next_stage(ctx)
     if stage is None:
         raise ConfigurationError(f"{ctx.rel}: both stages are taken in")
-    problems = _run_problems(ctx, None)
-    if problems:
+    spec, _, problems = _stage_page(ctx, _Reader(ctx.root), stage)
+    if spec is None:
         return None, problems
-    reader = _Reader(ctx.root)
-    if stage == OWN:
-        spec = _own_spec(ctx, reader)
-    else:
-        _engine.require_committed(ctx.root, ctx.rel_of(_answers_file(OWN)))
-        final, problems = _second_stage(ctx, reader)
-        if final is None:
-            return None, problems
-        if not final.found:
-            raise ConfigurationError(_no_proposal(ctx))
-        spec = _final_spec(ctx, reader, final)
     text = build_page(spec, ctx.root)
     target = ctx.path / _page_file(stage)
     if not target.exists():
@@ -1860,23 +1885,9 @@ def rebuild_page(spec: RegenSpec, directory: Path | str, stage: str) -> bytes:
         )
     ctx = _open(spec.root, directory)
     _engine.require_version(ctx.version, ctx.rel_of(MANIFEST))
-    if problems := _run_problems(ctx, None):
+    page_spec, _, problems = _stage_page(ctx, _Reader(ctx.root), stage)
+    if page_spec is None:
         raise ConfigurationError(_joined(problems))
-    reader = _Reader(ctx.root)
-    if stage == OWN:
-        page_spec = _own_spec(ctx, reader)
-    else:
-        if not (ctx.path / _answers_file(OWN)).is_file():
-            raise ConfigurationError(
-                f"{ctx.rel_of(_answers_file(OWN))}: the own answers are not taken in"
-            )
-        _engine.require_committed(ctx.root, ctx.rel_of(_answers_file(OWN)))
-        final, problems = _second_stage(ctx, reader)
-        if final is None:
-            raise ConfigurationError(_joined(problems))
-        if not final.found:
-            raise ConfigurationError(_no_proposal(ctx))
-        page_spec = _final_spec(ctx, reader, final)
     return build_page(page_spec, ctx.root).encode("utf-8")
 
 
@@ -1962,23 +1973,14 @@ def intake(
         raise ConfigurationError(
             f"{file}: stage {stage} is out of order; {expected} is next"
         )
-    problems = _run_problems(ctx, None)
-    if problems:
+    page_spec, final, problems = _stage_page(ctx, _Reader(ctx.root), stage)
+    if page_spec is None:
         return problems, None
-    reader = _Reader(ctx.root)
-    final: _Final | None = None
-    if stage == OWN:
-        want = _Want(OWN, ctx.entries, page_sha256(_own_spec(ctx, reader)), "")
+    digest = page_sha256(page_spec)
+    if final is None:
+        want = _Want(OWN, ctx.entries, digest, "")
     else:
-        _engine.require_committed(ctx.root, ctx.rel_of(_answers_file(OWN)))
-        final, problems = _second_stage(ctx, reader)
-        if final is None:
-            return problems, None
-        if not final.found:
-            raise ConfigurationError(
-                f"{ctx.rel}: no run has a proposal, so there is no second stage"
-            )
-        want = _final_want(ctx, final, page_sha256(_final_spec(ctx, reader, final)))
+        want = _final_want(ctx, final, digest)
     problems = _answer_problems(ctx, source, str(file), want)
     if problems:
         return problems, None

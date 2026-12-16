@@ -349,3 +349,22 @@ note = "names `status`, `rebuild_page`"
 ref = "tests/test_review_results.py"
 kind = "test"
 note = "starts a coding with `start`"
+
+[[intent]]
+id = "COD-10"
+scope = "page, rebuild_page, intake"
+invariant = """
+The page of a stage is built by one function for page, rebuild_page and intake. The three demand
+the same things in the same order and refuse with the same words: a run that changed, own
+answers that are not taken in or not committed, a proposal that fails, and no run with a
+proposal, where each of them names that a run without a proposal is finished after the first
+stage. page returns the problems of a run or a proposal, intake returns them too, and
+rebuild_page raises them joined by a semicolon and a blank."""
+reason = """
+The intake compares the page_sha256 of the answers with a rebuild of the page, and the interface
+serves a page only as rebuild_page gives it. Three copies of the sequence drifted: the intake
+refused a second stage without proposals with a shorter sentence than the page. A rule that is
+added to one copy only would let a page be built that the intake then refuses, or the other way
+round."""
+evaluations = ["test_page_rebuild_and_intake_refuse_a_second_stage_with_the_same_words"]
+decisions = ["review-pages"]
