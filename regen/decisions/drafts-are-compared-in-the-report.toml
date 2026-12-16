@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The tool compares the draft of a unit record with the record, and the report of a study names
+the research question that a section answers"""
+date = 2026-12-16
+status = "active"
+driver = """
+The comparison of the drafts of new-unit with the unit records was code of one article and ran
+while that article rendered. A second study had no way to repeat it, and the report of a study
+did not say which question a section answers. The JSON output existed for check only, so a
+reader of measures or of a report had to parse text."""
+decision = """
+babregen redraft checks a commit out into a temporary worktree, deletes the record of each unit
+there, drafts it anew with new-unit, runs the static check on the draft, and compares draft and
+record field by field. The working tree is not changed. read_study makes this comparison once at
+the base commit of the study, and the report shows it in the section Drafts of the unit records.
+A comparison that cannot be made ends in one sentence of the report and never in a failed
+report. The four research questions RQ1 to RQ4 are terms of the tool in
+study.RESEARCH_QUESTIONS, and each section that answers one opens with a line that names it.
+measures, report, and redraft print a JSON document with format number 1. These three documents
+are not part of the stability contract yet. The text of the report changed, so a report of this
+release differs from an archived report of an earlier release. The decision protects this: every
+study answers the same four questions in the same places, and the answer to RQ1 comes from the
+tool and not from the code of a reader."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
+evidence = [
+    "file:tests/test_regen_eval_redraft.py",
+    "file:tests/test_regen_eval_study.py",
+    "file:tests/test_regen_eval_measures.py",
+    "commit:d7dea61",
+]
+assumes = [
+    """
+    a study has one base commit, and the repository that holds the study directory holds that
+    commit""",
+    """
+    the four research questions fit every study that follows the protocol of the tool: controls,
+    mutation analysis, runs, gate, and coding""",
+    """
+    a report is written a few times per study, so the checkout and the check of each draft may
+    take seconds""",
+]
+review_after = 2027-06-16
+
+[[alternatives]]
+option = "keep the comparison in the article"
+rejected_because = """
+a result that every study needs would exist once, in a document that no other study renders"""
+
+[[alternatives]]
+option = "an option that leaves the drafts out of a report"
+rejected_because = """
+a switch gives two kinds of report, and the only caller of read_study is the report command"""
+
+[[alternatives]]
+option = "research questions as free text of each study"
+rejected_because = """
+the sections of the report follow the fixed steps of a study, so a free text could name a
+question that no section answers"""
