@@ -1,4 +1,20 @@
 
+## [Unreleased]
+
+
+### Features
+
+* **study:** `babregen report` shows the evaluations that passed of those that ran in each attempt, the seconds and the tokens of each run, and the outcome of the runs of each unit by attempt with the aborted tries by class and the distinct final modules by hash.
+* **study:** `babregen report` shows the unit tests, the dependents and the control of the final candidate of each run, a summary by unit of the accepted runs with failing or erroring unit tests and with failing dependents, and the evaluations that passed of those that ran for each control.
+* **study:** the mutation analysis of the report adds the evaluations that pass on the unchanged module and the mutants killed by the time limit, and lists each surviving mutant with its line, operator, original and changed code.
+* **redraft:** `babregen redraft --format json` and `DraftComparison` carry `draft_summary`, the summary of the draft with its whitespace collapsed, as the last key.
+
+
+### Behaviour Changes
+
+* **BREAKING:** **study:** the tables of runs in the report are sorted by unit, then by seed as a number, then by name. They were sorted by name as text, which put `seed10` before `seed2`. The tables of the report have new columns after the old ones, and the rows of `Study.runs`, `Study.controls` and `Study.mutation` have new keys.
+
+
 ## [0.19.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.18.0...v0.19.0) (2026-12-16)
 
 

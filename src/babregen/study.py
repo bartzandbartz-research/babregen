@@ -141,6 +141,91 @@ def _int(value: object) -> int:
     )
 
 
+def _count(table: Row, key: str) -> int | None:
+    """The integer under `key`, or None if the key is missing or holds anything else."""
+    value = table.get(key)
+    return value if type(value) is int else None
+
+
+def _counts(table: Row, *keys: str) -> tuple[int, ...] | None:
+    """The integers under all of `keys`, or None if one is missing or no integer."""
+    found = [_count(table, key) for key in keys]
+    return None if None in found else tuple(n for n in found if n is not None)
+
+
+def _passed_of_run(table: Row) -> str:
+    """``passed/run`` for the keys ``evaluations_*`` of `table`, ``-`` if it lacks them.
+
+    The evaluations that ran are the passed, the failed, the errors and the skipped ones.
+    """
+    found = _counts(
+        table, "evaluations_passed", "evaluations_failed", "evaluations_errors"
+    )
+    if found is None:
+        return "-"
+    return f"{found[0]}/{sum(found) + (_count(table, 'evaluations_skipped') or 0)}"
+
+
+def _evaluations_course(tables: Sequence[Row]) -> str:
+    """The `_passed_of_run` of each attempt, joined; ``-`` without an attempt."""
+    return ", ".join(_passed_of_run(t) for t in tables) or "-"
+
+
+def _session_sum(record: Row, key: str, whole: bool) -> float | None:
+    """The sum of `key` over the sessions of `record`; None unless every session holds it.
+
+    With `whole` the values must be integers, else any number but a truth value.
+    """
+    values: list[float] = []
+    for session in _tables(record, "session"):
+        value = session.get(key)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or (whole and not isinstance(value, int))
+        ):
+            return None
+        values.append(float(value))
+    return sum(values) if values else None
+
+
+def _tokens(record: Row, key: str) -> int | None:
+    """The tokens of `key` summed over the sessions of `record`; None if one is missing."""
+    total = _session_sum(record, key, True)
+    return None if total is None else int(total)
+
+
+def _triple(table: Row, *keys: str) -> tuple[int, int, int] | None:
+    found = _counts(table, *keys)
+    return None if found is None else (found[0], found[1], found[2])
+
+
+def _pair(table: Row, *keys: str) -> tuple[int, int] | None:
+    found = _counts(table, *keys)
+    return None if found is None else (found[0], found[1])
+
+
+def _timed_out(report: Row) -> int | None:
+    """The mutants that the time limit killed; None if no mutant of `report` has a detail."""
+    mutants = _tables(report, "mutant")
+    if not any("detail" in m for m in mutants):
+        return None
+    return sum(1 for m in mutants if m.get("killed") and m.get("detail") == "timeout")
+
+
+def _run_key(spec: RegenSpec, name: str, record: Row) -> tuple[str, int, int, str, str]:
+    """Sort key of a run: its unit, then its seed as a number, then its name."""
+    seed = _table(record, "generator").get("seed", "")
+    number = seed if type(seed) is int else 0
+    return (
+        _full_unit(spec, str(record.get("unit", ""))),
+        0 if type(seed) is int else 1,
+        number,
+        str(seed),
+        name,
+    )
+
+
 _Failing = tuple[str, str, str]
 """A failing evaluation: the file, the name of the test and the last line of its crash."""
 
@@ -166,6 +251,7 @@ class _ControlRow(TypedDict):
     unit: str
     accepted: object
     expected: bool | None
+    evaluations: str
 
 
 class _CanaryRow(TypedDict):
@@ -176,6 +262,7 @@ class _CanaryRow(TypedDict):
 class _MutantRow(TypedDict):
     id: str
     line: object
+    operator: str
     original: str
     mutated: str
 
@@ -184,6 +271,8 @@ class _MutationRow(TypedDict):
     unit: str
     planted: object
     killed: object
+    baseline: int | None
+    timed_out: int | None
     survivors: tuple[str, ...]
     evaluations: tuple[object, ...]
     file: str
@@ -199,6 +288,17 @@ class _RunRow(TypedDict):
     accepted: object
     attempts: int
     reproduction: str
+    evaluations: str
+    seconds: float | None
+    input_tokens: int | None
+    output_tokens: int | None
+    abort_class: str
+    final_attempt: int | None
+    final_sha256: str
+    unit_tests: tuple[int, int, int] | None
+    dependents: tuple[int, int] | None
+    control_evaluations: str
+    control_dependents: tuple[int, int] | None
 
 
 class _VerdictRow(TypedDict):
@@ -307,15 +407,29 @@ class Study:
             model and hash), ``context_lengths``, ``started`` and ``finished`` (the first
             and the last time of a run).
         controls (tuple[Mapping[str, object], ...]): ``name``, ``unit``, ``accepted``,
-            ``expected`` (True, False or None).
+            ``expected`` (True, False or None) and ``evaluations`` (the evaluations that
+            passed of those that ran, for each attempt, as ``10/10``; ``-`` if the
+            record does not hold them).
         mutation (tuple[Mapping[str, object], ...]): ``unit``, ``planted``, ``killed``,
             ``survivors`` (the ids), ``evaluations``, ``file``, ``module`` (the path of
-            the module) and ``details`` (one mapping for each survivor: ``id``,
-            ``line``, ``original``, ``mutated``).
+            the module), ``baseline`` (the evaluations that pass on the unchanged
+            module, or None), ``timed_out`` (the mutants that the time limit killed, or
+            None if the report holds no ``detail``) and ``details`` (one mapping for each
+            survivor: ``id``, ``line``, ``operator``, ``original``, ``mutated``).
         canaries (tuple[Mapping[str, object], ...]): ``name``, ``status``.
         runs (tuple[Mapping[str, object], ...]): ``name``, ``unit``, ``seed``,
             ``status``, ``accepted`` (None without a verdict), ``attempts``,
-            ``reproduction`` (``reproduced``, ``differs``, ``not done`` or ``-``).
+            ``reproduction`` (``reproduced``, ``differs``, ``not done`` or ``-``),
+            ``evaluations`` (the evaluations that passed of those that ran, for each
+            attempt, as ``8/10, 10/10``; ``-`` for an attempt without counts),
+            ``seconds``, ``input_tokens`` and ``output_tokens`` (summed over the
+            sessions, None unless every session holds the key), ``abort_class`` (``""``
+            unless aborted), ``final_attempt`` and ``final_sha256`` (of the final
+            candidate, None or ``""`` without one), ``unit_tests`` (passed, failed,
+            errors) and ``dependents`` (passed, failed) of the final candidate, and
+            ``control_evaluations`` and ``control_dependents`` (the original module at
+            the base, as the run records it). A value that the record does not hold is
+            None or ``-``. The rows are sorted by unit, seed as a number, and name.
         gate (str): ``not done``, ``open`` or ``complete``.
         verdicts (tuple[Mapping[str, object], ...]): ``unit``, ``id``, ``verdict``,
             ``reason``.
@@ -748,7 +862,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     attempts: list[_AttemptRow] = []
     repairs: list[_RepairRow] = []
     reports: list[tuple[str, str, str]] = []
-    for name, record in _records(path):
+    for name, record in sorted(_records(path), key=lambda r: _run_key(spec, *r)):
         if record.get("protocol") == "canary":
             canaries.append({"name": name, "status": record.get("status", "")})
             raw.append(record)
@@ -757,6 +871,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             continue  # a candidate scored by hand is no run of the generator
         raw.append(record)
         unit = _full_unit(spec, str(record.get("unit", "")))
+        final = _table(record, "final")
         mine = _attempts(path / name, name, unit, record)
         attempts += mine
         repair = _repair(path / name, rel, mine)
@@ -774,6 +889,21 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "accepted": record.get("accepted"),
                 "attempts": len(_tables(record, "attempt")),
                 "reproduction": reproduction(record, again.get(name)),
+                "evaluations": _evaluations_course(_tables(record, "attempt")),
+                "seconds": _session_sum(record, "seconds", False),
+                "input_tokens": _tokens(record, "prompt_tokens"),
+                "output_tokens": _tokens(record, "completion_tokens"),
+                "abort_class": str(record.get("abort_class") or ""),
+                "final_attempt": _count(final, "attempt"),
+                "final_sha256": str(final.get("sha256") or ""),
+                "unit_tests": _triple(
+                    final, "unit_tests_passed", "unit_tests_failed", "unit_tests_errors"
+                ),
+                "dependents": _pair(final, "dependents_passed", "dependents_failed"),
+                "control_evaluations": _passed_of_run(_table(record, "control")),
+                "control_dependents": _pair(
+                    _table(record, "control"), "dependents_passed", "dependents_failed"
+                ),
             }
         )
 
@@ -786,6 +916,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "unit": _full_unit(spec, str(record.get("unit", ""))),
                 "accepted": record.get("accepted"),
                 "expected": _VERDICTS.get(expected_verdict(name, plan)),
+                "evaluations": _evaluations_course(_tables(record, "attempt")),
             }
         )
 
@@ -812,6 +943,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "unit": str(record["unit"]),
                 "planted": record.get("planted", 0),
                 "killed": record.get("killed", 0),
+                "baseline": _count(record, "baseline_passed"),
+                "timed_out": _timed_out(record),
                 "survivors": listed,
                 "evaluations": tuple(_iterable(record.get("evaluations", ()))),
                 "file": f"{rel}/mutation/{file.name}",
@@ -820,6 +953,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                     {
                         "id": str(m.get("id", "")),
                         "line": m.get("line", ""),
+                        "operator": str(m.get("operator", "")),
                         "original": str(m.get("original", "")),
                         "mutated": str(m.get("mutated", "")),
                     }
@@ -2060,6 +2194,156 @@ def _percent(part: int, whole: int) -> str:
     return f"{100 * part / whole:.1f}%" if whole else "-"
 
 
+def _shown(value: float | None) -> str:
+    """A number of a record for a cell: ``-`` for what the record does not hold."""
+    if value is None:
+        return "-"
+    return f"{value:.1f}" if isinstance(value, float) else str(value)
+
+
+def _total(values: Iterable[float | None]) -> float | None:
+    """The sum of the values that are held; None if none is."""
+    held = [v for v in values if v is not None]
+    return sum(held) if held else None
+
+
+def _pair_cells(value: tuple[int, ...] | None, width: int) -> list[str]:
+    return [str(n) for n in value] if value is not None else ["-"] * width
+
+
+def _outcome_table(study: Study) -> list[list[str]]:
+    """The outcome of the runs of each unit and of all of them, by attempt."""
+    rows = [
+        [
+            "unit",
+            "accepted at the first attempt",
+            "accepted after a repair",
+            "rejected",
+            "no module",
+            "aborted tries",
+            "attempts in total",
+            "seconds in total",
+            "input tokens",
+            "output tokens",
+            "distinct final modules",
+        ]
+    ]
+    groups = [
+        (unit, [r for r in study.runs if r["unit"] == unit]) for unit in _units(study)
+    ]
+    for unit, mine in [*groups, ("all", list(study.runs))]:
+        if not mine:
+            continue
+        done = [r for r in mine if r["status"] == "completed"]
+        good = [r for r in done if r["accepted"] is True]
+        first = [r for r in good if (r["final_attempt"] or r["attempts"]) == 1]
+        aborted = Counter(
+            str(r["abort_class"] or "unknown")
+            for r in mine
+            if r["status"] != "completed"
+        )
+        finals = [str(r["final_sha256"]) for r in mine if r["final_sha256"]]
+        rows.append(
+            [
+                unit,
+                str(len(first)),
+                str(len(good) - len(first)),
+                str(sum(1 for r in done if r["accepted"] is False)),
+                str(sum(1 for r in done if not isinstance(r["accepted"], bool))),
+                ", ".join(f"{k} {v}" for k, v in sorted(aborted.items())) or "-",
+                str(sum(r["attempts"] for r in mine)),
+                _shown(_total(r["seconds"] for r in mine)),
+                _shown(_total(r["input_tokens"] for r in mine)),
+                _shown(_total(r["output_tokens"] for r in mine)),
+                f"{len(set(finals))} of {len(finals)}",
+            ]
+        )
+    return rows
+
+
+def _opinion_tables(study: Study, accepted: Sequence[_RunRow]) -> list[_Block]:
+    """The unit tests, the dependents and the control of each run, and their sum by unit."""
+    header = [
+        "run",
+        "unit",
+        "unit tests passed",
+        "unit tests failed",
+        "unit tests errors",
+        "dependents passed",
+        "dependents failed",
+        "control evaluations passed",
+        "control dependents passed",
+        "control dependents failed",
+    ]
+    per_run = [header] + [
+        [
+            str(r["name"]),
+            str(r["unit"]),
+            *_pair_cells(r["unit_tests"], 3),
+            *_pair_cells(r["dependents"], 2),
+            r["control_evaluations"],
+            *_pair_cells(r["control_dependents"], 2),
+        ]
+        for r in study.runs
+    ]
+    per_unit = [
+        [
+            "unit",
+            "accepted runs",
+            "accepted runs with failing or erroring unit tests",
+            "accepted runs with failing dependents",
+        ]
+    ]
+    for unit, mine in [
+        *((u, [r for r in accepted if r["unit"] == u]) for u in _units(study)),
+        ("all", list(accepted)),
+    ]:
+        tests = [r["unit_tests"] for r in mine if r["unit_tests"] is not None]
+        deps = [r["dependents"] for r in mine if r["dependents"] is not None]
+        per_unit.append(
+            [
+                unit,
+                str(len(mine)),
+                f"{sum(1 for t in tests if t[1] or t[2])} of {len(tests)}",
+                f"{sum(1 for d in deps if d[1])} of {len(deps)}",
+            ]
+        )
+    return [
+        (
+            "Unit tests, dependents and the control of each run. The counts are those of "
+            "the final candidate. The control is the original module at the base commit. "
+            "A value that the record does not hold is shown as `-`."
+        ),
+        per_run,
+        per_unit,
+        (
+            "Unit tests never affect acceptance. A run is accepted if its evaluations "
+            "pass without failure, error or skip and no dependent of the final candidate "
+            "fails."
+        ),
+    ]
+
+
+def _survivor_table(study: Study) -> list[_Block]:
+    """The surviving mutants with their change, or the sentence that there is none."""
+    rows = [
+        [
+            str(m["unit"]),
+            str(d["id"]),
+            str(d["line"]) if d["line"] != "" else "-",
+            d["operator"] or "-",
+            _code([d["original"]]) if d["original"] else "-",
+            _code([d["mutated"]]) if d["mutated"] else "-",
+        ]
+        for m in study.mutation
+        for d in m["details"]
+    ]
+    if not rows:
+        return ["No mutant survives, so there is no table of survivors."]
+    table = [["unit", "mutant", "line", "operator", "original", "changed"]] + rows
+    return [table]
+
+
 def _sections(study: Study) -> list[_Section]:
     protocol = study.protocol
     completed = _verdict_runs(study)
@@ -2096,7 +2380,16 @@ def _sections(study: Study) -> list[_Section]:
 
     controls: list[_Block] = (
         [
-            [["control", "unit", "expected", "observed", "as expected"]]
+            [
+                [
+                    "control",
+                    "unit",
+                    "expected",
+                    "observed",
+                    "as expected",
+                    "evaluations passed of run",
+                ]
+            ]
             + [
                 [
                     str(c["name"]),
@@ -2112,6 +2405,7 @@ def _sections(study: Study) -> list[_Section]:
                         if c["expected"] is None
                         else "yes" if c["accepted"] is c["expected"] else "NO"
                     ),
+                    c["evaluations"],
                 ]
                 for c in study.controls
             ],
@@ -2127,7 +2421,18 @@ def _sections(study: Study) -> list[_Section]:
 
     mutation: list[_Block] = (
         [
-            [["unit", "mutants", "killed", "survived", "mutation score", "survivors"]]
+            [
+                [
+                    "unit",
+                    "mutants",
+                    "killed",
+                    "survived",
+                    "mutation score",
+                    "survivors",
+                    "baseline evaluations passed",
+                    "killed by the time limit",
+                ]
+            ]
             + [
                 [
                     str(m["unit"]),
@@ -2136,10 +2441,13 @@ def _sections(study: Study) -> list[_Section]:
                     str(len(m["survivors"])),
                     _percent(_int(m["killed"]), _int(m["planted"])),
                     ", ".join(m["survivors"]) or "-",
+                    _shown(m["baseline"]),
+                    _shown(m["timed_out"]),
                 ]
                 for m in study.mutation
             ],
             ("mutation", "Mutants of each unit, killed and surviving."),
+            *_survivor_table(study),
         ]
         if study.mutation
         else [
@@ -2168,6 +2476,13 @@ def _sections(study: Study) -> list[_Section]:
         reproduced = Counter(str(r["reproduction"]) for r in study.runs)
         runs = [
             per_unit,
+            (
+                "Outcome of the runs of each unit by attempt. An aborted try has no "
+                "verdict. Seconds and tokens are summed over the sessions of the runs "
+                "that record them, and `-` stands for a unit none of whose runs records "
+                "them."
+            ),
+            _outcome_table(study),
             ("runs", "Runs of the generator for each unit, by verdict."),
             ("attempts", "Completed runs by the number of attempts they made."),
             "Canary: "
@@ -2178,7 +2493,21 @@ def _sections(study: Study) -> list[_Section]:
             + ". Reproduction of the runs with a verdict: "
             + f"{reproduced['reproduced']} reproduced, {reproduced['differs']} differ, "
             + f"{reproduced['not done']} not scored again.",
-            [["run", "unit", "seed", "status", "verdict", "attempts", "reproduction"]]
+            [
+                [
+                    "run",
+                    "unit",
+                    "seed",
+                    "status",
+                    "verdict",
+                    "attempts",
+                    "evaluations passed of run",
+                    "seconds",
+                    "input tokens",
+                    "output tokens",
+                    "reproduction",
+                ]
+            ]
             + [
                 [
                     str(r["name"]),
@@ -2187,10 +2516,15 @@ def _sections(study: Study) -> list[_Section]:
                     str(r["status"]),
                     _verdict(r["accepted"]),
                     str(r["attempts"]),
+                    r["evaluations"],
+                    _shown(r["seconds"]),
+                    _shown(r["input_tokens"]),
+                    _shown(r["output_tokens"]),
                     str(r["reproduction"]),
                 ]
                 for r in study.runs
             ],
+            *_opinion_tables(study, accepted),
         ]
     else:
         runs = [f"Not done: `{study.path}/` holds no run of `babregen local`."]

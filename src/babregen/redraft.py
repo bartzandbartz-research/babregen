@@ -82,6 +82,8 @@ class DraftComparison:
         errors: The sorted IDs of the findings of level error that the check reports
             for the draft.
         warnings: The IDs of the other findings, each with its number.
+        draft_summary: The summary of the draft with its whitespace collapsed. It is the
+            first paragraph of the docstring of the module.
 
     Examples:
         ```{python}
@@ -116,6 +118,7 @@ class DraftComparison:
     draft_lines: int
     errors: tuple[str, ...]
     warnings: dict[str, int]
+    draft_summary: str
 
 
 def _flat(text: str) -> str:
@@ -205,6 +208,7 @@ def compare_draft(
         warnings=dict(
             sorted(Counter(f.id for f in findings if f.level != "error").items())
         ),
+        draft_summary=_flat(draft["summary"]),
     )
 
 

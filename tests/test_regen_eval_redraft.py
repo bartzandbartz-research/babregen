@@ -59,6 +59,7 @@ FIELDS = [
     "draft_lines",
     "errors",
     "warnings",
+    "draft_summary",
 ]
 RECORD = """\
 summary = "Adds   numbers."
@@ -151,6 +152,14 @@ def test_the_draft_of_the_sample_unit_is_compared_with_its_record(repo):
 def test_a_summary_that_differs_in_whitespace_only_is_the_same():
     row = compare_draft("p.m", RECORD, DRAFT, [], "0" * 40)
     assert row.summary_same is True
+
+
+def test_the_row_holds_the_summary_of_the_draft_with_its_whitespace_collapsed():
+    draft = DRAFT.replace(
+        'summary = "Adds numbers."', 'summary = "Adds  two\\n numbers."'
+    )
+    row = compare_draft("p.m", RECORD, draft, [], "0" * 40)
+    assert row.draft_summary == "Adds two numbers." and row.summary_same is False
 
 
 def test_a_consumer_note_is_counted_in_the_record_and_not_in_the_draft():

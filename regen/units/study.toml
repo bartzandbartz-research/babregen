@@ -335,6 +335,87 @@ table of a section. The same content in both forms keeps one report and not two.
 evaluations = ["test_the_document_holds_the_sections_of_the_markdown_as_data"]
 decisions = ["study-report"]
 
+[[intent]]
+id = "STU-14"
+scope = "read_study, Study.runs, the table of the runs"
+invariant = """
+The runs of a study, in Study.runs, its attempts and every table of runs, are sorted by unit,
+then by seed as a number, then by name, so that seed2 comes before seed10. The table of the
+runs shows for each run the evaluations that passed of those that ran in each attempt (8/10,
+10/10), the seconds and the input and output tokens, summed over the sessions of the run. A
+value that a record does not hold, or holds as another type than a number, is shown as a
+dash and never as 0: a sum over sessions is held only if every session holds the key. A run
+record without session keys gives a report and not an error."""
+reason = """
+A reader of a study asks what a run cost and how many attempts it needed before the
+evaluations passed, and seed10 between seed1 and seed2 hides the order in which the seeds
+were drawn. An old or foreign archive lacks keys, and a report that stops at the first one
+tells nothing."""
+evaluations = [
+    "test_the_runs_are_sorted_by_unit_then_seed_as_a_number_then_name",
+    "test_the_runs_table_holds_evaluations_by_attempt_seconds_and_tokens",
+    "test_a_record_without_session_keys_shows_a_dash_and_never_a_zero",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-15"
+scope = "the table of the outcome by attempt"
+invariant = """
+The section on the runs holds for each unit and for all units one row with the runs accepted
+at the first attempt (the final attempt is 1), accepted after a repair, rejected, completed
+without a module, and aborted, the last with its abort classes and their counts, or a dash;
+with the attempts, the seconds and the input and output tokens in total (a dash for a unit
+none of whose runs holds the value), and the distinct final modules by the hash of the final
+candidate among the runs that have one, as 13 of 20."""
+reason = """
+The cost of a study and the share of repairs are the first numbers that a reader asks of
+any study, and a repeated run that gives the same module must not count as another one."""
+evaluations = [
+    "test_the_outcome_by_attempt_is_counted_for_each_unit",
+    "test_the_distinct_final_modules_are_counted_by_hash_among_runs_with_a_final",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-16"
+scope = "the second opinion in the section on the runs, the table of the controls"
+invariant = """
+The report shows for each run the unit tests (passed, failed, errors) and the dependents
+(passed, failed) of the final candidate and the control that the run records (evaluations
+that passed of those that ran, dependents), and for each unit how many of the accepted runs
+had failing or erroring unit tests and how many had failing dependents, each as k of n over
+the accepted runs that hold the counts. It states that unit tests never affect acceptance,
+as the rule of the judge does. The table of the controls shows the evaluations that passed of
+those that ran, with a dash where the record has no counts."""
+reason = """
+Unit tests and dependents are a second opinion on an accepted module. A reader sees how
+often the evaluations accept a module that the second opinion doubts, without the report
+changing a verdict."""
+evaluations = [
+    "test_the_second_opinion_is_shown_by_run_and_summed_by_unit",
+    "test_the_controls_show_the_evaluations_that_passed_of_those_that_ran",
+]
+decisions = ["study-report"]
+
+[[intent]]
+id = "STU-17"
+scope = "the section on the mutation analysis"
+invariant = """
+The table of the mutation analysis shows for each unit the evaluations that pass on the
+unchanged module (baseline_passed) and the mutants killed by the time limit (the mutants with
+detail timeout), each as a dash where the file does not hold it. A second table lists each
+surviving mutant with its unit, id, line, operator, original and changed code. Without a
+survivor there is no such table and one sentence says so."""
+reason = """
+A mutant that the time limit killed is no proof that an evaluation notices the change, and a
+survivor is read from its change and not from its id."""
+evaluations = [
+    "test_the_mutation_table_counts_the_baseline_and_the_mutants_killed_by_the_limit",
+    "test_a_mutation_file_without_the_new_keys_shows_a_dash_and_no_survivors_a_sentence",
+]
+decisions = ["study-report"]
+
 [[consumers]]
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"

@@ -721,22 +721,26 @@ def test_a_model_summary_is_marked_and_its_unknown_numbers_are_listed(repo):
     report = report_markdown(study)
     written = (
         "\nOf 4 runs 2 were accepted, that is 50%. Mutant M002 is a gap.\n\n"
-        "The score is 33.3% and 1,5 times the bound of 7.\n"
+        "The score is 33.3% and 1,5 times the bound of 77.\n"
     )
     summary = model_summary(report, written, "local/proposer", 3)
     assert summary.report_sha256 == hashlib.sha256(report.encode()).hexdigest()
     assert summary.text == written.strip()
-    assert summary.unknown_numbers == ("50", "1,5", "7")  # 4, 2, 33.3 are in the report
+    assert summary.unknown_numbers == (
+        "50",
+        "1,5",
+        "77",
+    )  # 4, 2, 33.3 are in the report
     text = report_markdown(study, None, summary)
     assert text.startswith(report)  # the deterministic report is unchanged above
     tail = text[len(report) :]
     assert tail.startswith("\n## Summary written by a model\n")
     assert "`local/proposer` (seed 3)" in tail and summary.report_sha256 in tail
     assert "It is not part of the deterministic report and it may be wrong" in tail
-    assert "do not occur in the report: 50, 1,5, 7." in tail
+    assert "do not occur in the report: 50, 1,5, 77." in tail
     page = report_html(study, summary)
     assert page.count("<h2>") == 11 and '<div class="model">' in page
-    assert "do not occur in the report: 50, 1,5, 7." in page
+    assert "do not occur in the report: 50, 1,5, 77." in page
     clean = model_summary(report, "Of 4 runs 2 were accepted.", "m", 1)
     assert clean.unknown_numbers == ()
     assert "Every number of this summary occurs in the report." in report_markdown(
@@ -1181,3 +1185,314 @@ def test_a_base_commit_that_cannot_be_drafted_gives_one_sentence_without_a_path(
     )
     for private in (str(git_repo), str(Path.home()), "/var/", "/tmp", "Errno", "Error"):
         assert private not in sentence
+
+
+# ------------------------------------------------- cost, outcome and second opinion
+
+
+def rich_run(
+    base: str,
+    *,
+    unit: str = "calc",
+    seed: int = 1,
+    status: str = "completed",
+    accepted: bool | None = True,
+    attempts: tuple[tuple[int, int], ...] = ((10, 0),),
+    sha: str = "aa",
+    sessions: tuple[tuple[float, int, int], ...] = ((3.5, 100, 20), (1.5, 50, 10)),
+    unit_tests: tuple[int, int, int] = (2, 0, 0),
+    dependents: tuple[int, int] = (2, 0),
+    control: tuple[int, int, int, int, int] | None = (10, 0, 0, 2, 0),
+    abort_class: str | None = None,
+) -> str:
+    """A run record with sessions, attempts with counts, a final table and a control."""
+    lines = [f'unit = "{unit}"', 'protocol = "regeneration"']
+    lines += ['protocol_record = "why-add"', 'babregen_version = "0.6.0"']
+    lines += [f'status = "{status}"']
+    if accepted is not None:
+        lines.append(f"accepted = {str(accepted).lower()}")
+    if abort_class:
+        lines.append(f'abort_class = "{abort_class}"')
+    lines += ["[base]", f'commit = "{base}"']
+    lines += ["[generator]", 'model = "local/model"', f"seed = {seed}"]
+    if control is not None:
+        keys = ("evaluations_passed", "evaluations_failed", "evaluations_errors")
+        keys += ("dependents_passed", "dependents_failed")
+        lines += ["[control]"] + [f"{k} = {v}" for k, v in zip(keys, control)]
+    if accepted is not None:
+        lines += ["[final]", f"attempt = {len(attempts)}", f'sha256 = "{sha}"']
+        keys = ("unit_tests_passed", "unit_tests_failed", "unit_tests_errors")
+        lines += [f"{k} = {v}" for k, v in zip(keys, unit_tests)]
+        lines += [f"dependents_passed = {dependents[0]}"]
+        lines += [f"dependents_failed = {dependents[1]}"]
+    for n, (seconds, tokens_in, tokens_out) in enumerate(sessions, start=1):
+        lines += ["[[session]]", f"n = {n}", f"seconds = {seconds}"]
+        lines += [f"prompt_tokens = {tokens_in}", f"completion_tokens = {tokens_out}"]
+    for n, (passed, failed) in enumerate(attempts, start=1):
+        lines += ["[[attempt]]", f"n = {n}", "wrote_module = true"]
+        lines += [f"evaluations_passed = {passed}", f"evaluations_failed = {failed}"]
+        lines += ["evaluations_errors = 0"]
+    return "\n".join(lines) + "\n"
+
+
+def put_run(root: Path, name: str, text: str) -> None:
+    write(root, f"{STUDY}/{name}/run.toml", text)
+
+
+def table_of(text: str, header: str) -> list[list[str]]:
+    """The rows (cells) of the Markdown table whose header line starts with `header`."""
+    lines = text.splitlines()
+    start = next(i for i, x in enumerate(lines) if x.startswith(f"| {header}"))
+    rows = []
+    for line in lines[start:]:
+        if not line.startswith("|"):
+            break
+        rows.append(strip_cells(line))
+    return [rows[0], *rows[2:]]
+
+
+def rich_study(root: Path) -> None:
+    """Five runs of two units: three of calc (10 seeds apart), one aborted, two of other."""
+    base = "c0ffee"
+    (root / STUDY).mkdir(parents=True, exist_ok=True)
+    put_run(root, "calc-seed10-try1", rich_run(base, seed=10, sha="a1"))
+    put_run(
+        root,
+        "calc-seed2-try1",
+        rich_run(
+            base,
+            seed=2,
+            attempts=((8, 2), (10, 0)),
+            sha="a2",
+            sessions=((2.0, 10, 5), (4.3, 20, 7), (1.0, 5, 1)),
+            unit_tests=(1, 1, 0),
+            control=(10, 0, 0, 2, 0),
+        ),
+    )
+    put_run(
+        root,
+        "calc-seed3-try1",
+        rich_run(
+            base,
+            seed=3,
+            accepted=False,
+            attempts=((8, 2), (7, 3), (9, 1)),
+            sha="a2",
+            unit_tests=(0, 1, 1),
+            dependents=(1, 1),
+        ),
+    )
+    put_run(
+        root,
+        "calc-seed4-try1",
+        rich_run(
+            base,
+            seed=4,
+            status="aborted",
+            accepted=None,
+            attempts=(),
+            sessions=((9.0, 40, 0),),
+            abort_class="timeout",
+        ),
+    )
+    put_run(root, "calc-seed5-try1", rich_run(base, seed=5, accepted=None, attempts=()))
+    put_run(root, "zeta-seed1-try1", rich_run(base, unit="zeta", seed=1, sha="z1"))
+    put_run(
+        root,
+        "zeta-seed2-try1",
+        rich_run(base, unit="zeta", seed=2, status="aborted", accepted=None,
+                 attempts=(), abort_class="network"),
+    )  # fmt: skip
+    put_run(
+        root,
+        "zeta-seed3-try1",
+        rich_run(base, unit="zeta", seed=3, status="aborted", accepted=None,
+                 attempts=(), abort_class="network"),
+    )  # fmt: skip
+
+
+def test_the_runs_table_holds_evaluations_by_attempt_seconds_and_tokens(repo):
+    rich_study(repo)
+    rows = table_of(report_markdown(read(repo)), "run | unit | seed")
+    assert rows[0] == [
+        "run", "unit", "seed", "status", "verdict", "attempts",
+        "evaluations passed of run", "seconds", "input tokens", "output tokens",
+        "reproduction",
+    ]  # fmt: skip
+    by_name = {r[0]: r for r in rows[1:]}
+    assert by_name["calc-seed10-try1"][5:10] == ["1", "10/10", "5.0", "150", "30"]
+    assert by_name["calc-seed2-try1"][5:10] == ["2", "8/10, 10/10", "7.3", "35", "13"]
+    assert by_name["calc-seed3-try1"][6] == "8/10, 7/10, 9/10"
+    assert by_name["calc-seed4-try1"][5:10] == ["0", "-", "9.0", "40", "0"]
+
+
+def test_a_record_without_session_keys_shows_a_dash_and_never_a_zero(repo):
+    (repo / STUDY).mkdir(parents=True)
+    bare = rich_run("c0ffee", seed=1, sessions=())
+    put_run(repo, "calc-seed1-try1", bare)
+    put_run(
+        repo,
+        "calc-seed2-try1",
+        'unit = "calc"\nstatus = "completed"\n[generator]\nseed = 2\n'
+        '[[session]]\nn = 1\nseconds = "slow"\nprompt_tokens = true\n'
+        '[[attempt]]\nn = 1\nwrote_module = true\nevaluations_passed = "x"\n',
+    )
+    put_run(repo, "calc-seed3-try1", 'unit = "calc"\n')
+    text = report_markdown(read(repo))
+    rows = {r[0]: r for r in table_of(text, "run | unit | seed")[1:]}
+    assert rows["calc-seed1-try1"][6:10] == ["10/10", "-", "-", "-"]
+    assert rows["calc-seed2-try1"][6:10] == ["-", "-", "-", "-"]
+    assert rows["calc-seed3-try1"][5:10] == ["0", "-", "-", "-", "-"]
+    outcome = {r[0]: r for r in table_of(text, "unit | accepted at the first")[1:]}
+    assert outcome[UNIT][7:10] == ["-", "-", "-"]
+    assert outcome["all"][7:10] == ["-", "-", "-"]
+    assert "<table>" in report_html(read(repo))
+
+
+def test_the_runs_are_sorted_by_unit_then_seed_as_a_number_then_name(repo):
+    rich_study(repo)
+    put_run(repo, "calc-aaa", rich_run("c0ffee", seed=2))  # same seed, name decides
+    study = read(repo)
+    order = [(r["unit"], r["seed"], r["name"]) for r in study.runs]
+    assert order == [
+        (UNIT, 2, "calc-aaa"),
+        (UNIT, 2, "calc-seed2-try1"),
+        (UNIT, 3, "calc-seed3-try1"),
+        (UNIT, 4, "calc-seed4-try1"),
+        (UNIT, 5, "calc-seed5-try1"),
+        (UNIT, 10, "calc-seed10-try1"),
+        ("zeta", 1, "zeta-seed1-try1"),
+        ("zeta", 2, "zeta-seed2-try1"),
+        ("zeta", 3, "zeta-seed3-try1"),
+    ]
+    assert [a["run"] for a in study.attempts][-1] == "zeta-seed1-try1"
+    text = report_markdown(study)
+    names = [n for _, _, n in order]
+    assert [r[0] for r in table_of(text, "run | unit | seed")[1:]] == names
+    rows = table_of(text, "run | unit | unit tests passed")
+    assert [r[0] for r in rows[1:]] == names
+
+
+def test_the_outcome_by_attempt_is_counted_for_each_unit(repo):
+    rich_study(repo)
+    rows = table_of(report_markdown(read(repo)), "unit | accepted at the first")
+    assert rows[0] == [
+        "unit", "accepted at the first attempt", "accepted after a repair", "rejected",
+        "no module", "aborted tries", "attempts in total", "seconds in total",
+        "input tokens", "output tokens", "distinct final modules",
+    ]  # fmt: skip
+    by_unit = {r[0]: r for r in rows[1:]}
+    assert by_unit[UNIT][1:7] == ["1", "1", "1", "1", "timeout 1", "6"]
+    assert by_unit[UNIT][7:10] == ["31.3", "525", "103"]
+    assert by_unit["zeta"][1:7] == ["1", "0", "0", "0", "network 2", "1"]
+    assert by_unit["zeta"][7:10] == ["15.0", "450", "90"]
+    assert by_unit["all"][1:7] == ["2", "1", "1", "1", "network 2, timeout 1", "7"]
+    assert by_unit["all"][7:10] == ["46.3", "975", "193"]
+    assert list(by_unit) == [UNIT, "zeta", "all"]
+
+
+def test_the_distinct_final_modules_are_counted_by_hash_among_runs_with_a_final(repo):
+    rich_study(repo)
+    rows = table_of(report_markdown(read(repo)), "unit | accepted at the first")
+    by_unit = {r[0]: r for r in rows[1:]}
+    # calc: a1, a2 (accepted), a2 (rejected, same hash): 2 of 3; zeta: z1 only, 1 of 1
+    assert by_unit[UNIT][-1] == "2 of 3"
+    assert by_unit["zeta"][-1] == "1 of 1"
+    assert by_unit["all"][-1] == "3 of 4"
+
+
+def test_the_second_opinion_is_shown_by_run_and_summed_by_unit(repo):
+    rich_study(repo)
+    text = report_markdown(read(repo))
+    rows = table_of(text, "run | unit | unit tests passed")
+    assert rows[0] == [
+        "run", "unit", "unit tests passed", "unit tests failed", "unit tests errors",
+        "dependents passed", "dependents failed", "control evaluations passed",
+        "control dependents passed", "control dependents failed",
+    ]  # fmt: skip
+    by_name = {r[0]: r for r in rows[1:]}
+    assert by_name["calc-seed10-try1"][2:] == [
+        "2",
+        "0",
+        "0",
+        "2",
+        "0",
+        "10/10",
+        "2",
+        "0",
+    ]
+    assert by_name["calc-seed2-try1"][2:5] == ["1", "1", "0"]
+    assert by_name["calc-seed3-try1"][2:7] == ["0", "1", "1", "1", "1"]
+    assert by_name["calc-seed4-try1"][2:] == ["-"] * 5 + ["10/10", "2", "0"]
+    header, *units = table_of(text, "unit | accepted runs")
+    assert header == [
+        "unit", "accepted runs", "accepted runs with failing or erroring unit tests",
+        "accepted runs with failing dependents",
+    ]  # fmt: skip
+    summary = {r[0]: r for r in units}
+    assert summary[UNIT][1:] == ["2", "1 of 2", "0 of 2"]
+    assert summary["zeta"][1:] == ["1", "0 of 1", "0 of 1"]
+    assert summary["all"][1:] == ["3", "1 of 3", "0 of 3"]
+    assert "Unit tests never affect acceptance" in text
+
+
+def test_the_controls_show_the_evaluations_that_passed_of_those_that_ran(repo):
+    make_study(repo)
+    write(
+        repo,
+        f"{STUDY}/controls/calc-negative/run.toml",
+        run_toml("c0ffee", protocol="score", accepted=False).replace(
+            "[[attempt]]\nn = 1\n",
+            "[[attempt]]\nn = 1\nwrote_module = true\nevaluations_passed = 5\n"
+            "evaluations_failed = 4\nevaluations_errors = 1\n",
+        ),
+    )
+    rows = table_of(report_markdown(read(repo)), "control | unit")
+    assert rows[0][-1] == "evaluations passed of run"
+    by_name = {r[0]: r for r in rows[1:]}
+    assert by_name["calc-negative"][-1] == "5/10"
+    assert by_name["calc-positive"][-1] == "-"
+
+
+def test_the_mutation_table_counts_the_baseline_and_the_mutants_killed_by_the_limit(
+    repo,
+):
+    make_study(repo)
+    path = repo / STUDY / "mutation" / "calc.toml"
+    text = path.read_text().replace("planted = 3", "baseline_passed = 10\nplanted = 3")
+    text = text.replace(
+        '[[mutant]]\nid = "M001"\nkilled = true\n',
+        '[[mutant]]\nid = "M001"\nkilled = true\ndetail = "timeout"\n',
+    )
+    text = text.replace(
+        'id = "M002"\nkilled = false\n',
+        'id = "M002"\nkilled = false\ndetail = "survived"\noperator = "arith"\n',
+    )
+    path.write_text(text)
+    out = report_markdown(read(repo))
+    rows = table_of(out, "unit | mutants")
+    assert rows[0][-2:] == ["baseline evaluations passed", "killed by the time limit"]
+    assert rows[1][-2:] == ["10", "1"]
+    survivors = table_of(out, "unit | mutant | line")
+    assert survivors[0] == [
+        "unit", "mutant", "line", "operator", "original", "changed",
+    ]  # fmt: skip
+    assert survivors[1] == [UNIT, "M002", "6", "arith", "`a + b`", "`a - b`"]
+    assert survivors[2] == [UNIT, "M003", "9", "-", "`return 1`", "`return 2`"]
+
+
+def test_a_mutation_file_without_the_new_keys_shows_a_dash_and_no_survivors_a_sentence(
+    repo,
+):
+    make_study(repo)
+    rows = table_of(report_markdown(read(repo)), "unit | mutants")
+    assert rows[1][-2:] == ["-", "-"]
+    path = repo / STUDY / "mutation" / "calc.toml"
+    path.write_text(
+        f'unit = "{UNIT}"\nplanted = 1\nkilled = 1\n[[mutant]]\nid = "M001"\n'
+        'killed = true\ndetail = "3 failed"\n'
+    )
+    out = report_markdown(read(repo))
+    assert "| unit | mutant | line" not in out
+    assert "No mutant survives, so there is no table of survivors." in out
+    assert table_of(out, "unit | mutants")[1][-1] == "0"

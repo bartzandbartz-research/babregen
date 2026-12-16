@@ -52,6 +52,7 @@ would report a gap that does not exist. A comparison that needs git could not be
 unit test."""
 evaluations = [
     "test_a_summary_that_differs_in_whitespace_only_is_the_same",
+    "test_the_row_holds_the_summary_of_the_draft_with_its_whitespace_collapsed",
     "test_a_consumer_note_is_counted_in_the_record_and_not_in_the_draft",
     "test_files_inside_the_repository_are_counted_without_external_consumers",
     "test_a_file_of_the_record_that_the_draft_lacks_is_missed",
@@ -133,7 +134,7 @@ The document is a dict with the keys `format` (the integer 1), `commit` (the ful
 `units`. Each unit has the keys unit, pace, commit, keys, public_same, depends_same,
 roles_same, kinds_same, dependent_files, dependent_found, missed, undeclared, test_files,
 test_files_found, notes, draft_notes, intent_items, draft_intent_items, summary_same, lines,
-draft_lines, errors and warnings, in this order. Sequences are lists and `warnings` is a
+draft_lines, errors, warnings and draft_summary, in this order. Sequences are lists and `warnings` is a
 mapping from an ID to a count. The command prints it with an indent of 2. A run that fails
 prints the error document of `check --format json` and exits 2."""
 reason = """

@@ -25,6 +25,7 @@ redraft.DraftComparison(
     draft_lines,
     errors,
     warnings,
+    draft_summary,
 )
 ```
 
@@ -57,6 +58,7 @@ The draft of one unit against its record.
 | draft_lines        | [int](`int`)                                 | Lines of the draft.                                                                                                               |
 | errors             | [tuple](`tuple`)\[[str](`str`), ...\]        | The sorted IDs of the findings of level error that the check reports for the draft.                                               |
 | warnings           | [dict](`dict`)\[[str](`str`), [int](`int`)\] | The IDs of the other findings, each with its number.                                                                              |
+| draft_summary      | [str](`str`)                                 | The summary of the draft with its whitespace collapsed. It is the first paragraph of the docstring of the module.                 |
 
 ## Examples {.doc-section .doc-section-examples}
 

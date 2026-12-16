@@ -243,6 +243,20 @@ other findings. If the runs name no base commit or more than one, if the reposit
 the base commit, or if the project is in no git repository, the section says so in one
 sentence and shows no table.
 
+The section on the runs holds the numbers that any study needs, from `run.toml`. The
+table of the runs is sorted by unit, then by seed as a number, then by name, and shows for
+each run the evaluations that passed of those that ran in each attempt (`8/10, 10/10`), the
+seconds, and the input and output tokens, summed over the sessions. A table by unit counts
+the runs accepted at the first attempt, accepted after a repair, rejected, without a module
+and aborted (with the abort classes), the attempts, the seconds and the tokens in total, and
+the distinct final modules by hash (`13 of 20`). A table by run gives the unit tests, the
+dependents and the control of the final candidate, and a summary by unit counts the
+accepted runs with failing or erroring unit tests and with failing dependents. Unit tests
+never affect acceptance. The controls show their evaluations that passed of those that ran.
+The mutation analysis adds the evaluations that pass on the unchanged module and the mutants
+that the time limit killed, and lists each surviving mutant with its line, operator, original
+and changed code. A value that a record does not hold is shown as `-`, never as 0.
+
 `--format json` prints the report as one document to stdout (see
 [JSON output](schema.qmd#sec-json-others)) and writes no file. It cannot be combined with
 `--out`, `--html`, `--figures` or `--summary-model`, and such a call exits with 2.
