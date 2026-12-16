@@ -1,5 +1,5 @@
 
-## [Unreleased]
+## [0.20.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.19.0...v0.20.0) (2026-12-16)
 
 
 ### Features
@@ -21,6 +21,12 @@
 * **BREAKING:** **study:** the report has eleven sections. The section Integrity of the archive comes before the Deviations. The last point of the section Limits says which hashes the report recomputes. It said that the report trusts the files.
 * **BREAKING:** **study:** `babregen report` lists the blocks of `deviations.toml`. It did not read the file before. A differing hash, a recorded hash whose kept file is missing, ambiguous, a symbolic link or outside the run directory, a group of records without a most common value, a differing scoring environment, and a stage out of order are deviations, so a study with a changed archive has deviations and the recommendation of the place report that follows from them.
 * **BREAKING:** **study:** the tables of runs in the report are sorted by unit, then by seed as a number, then by name. They were sorted by name as text, which put `seed10` before `seed2`. The tables of the report have new columns after the old ones, and the rows of `Study.runs`, `Study.controls` and `Study.mutation` have new keys.
+
+
+### Documentation
+
+* refresh freeze cache for the report of eleven sections ([60d5fc9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/60d5fc93e86d7b1d5c162d1bc48b3f0a27542f63))
+* **regen:** record the decision that the report checks the archive ([60aac98](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/60aac987bc4b5efa14909dd44aed86da36f3ef90))
 
 
 ## [0.19.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.18.0...v0.19.0) (2026-12-16)
