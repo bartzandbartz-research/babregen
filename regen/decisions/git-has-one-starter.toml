@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "babregen starts git in one function of _git; judge, checks and drivers may import _git"
+date = 2026-12-16
+status = "active"
+driver = """
+babregen started git in four places. The module _git served review and study, the judge had its
+own runner for status, rev-parse and the scoring worktree, and checks and the local driver each
+started one cat-file. The copies had drifted. The runner of the judge read the output in the
+encoding of the locale and took the optional index lock on git status, so a commit that ran
+beside babregen score could fail. The judge read the format of git status itself and listed a
+staged rename as an entry without a state. A git that refused had two wordings, one with and one
+without the name of the command. No start had a place for a rule that holds for all, such as a
+time limit."""
+decision = """
+_git._start is the one start of git in src/babregen. run gives the text, out the text or a
+ConfigurationError in the one wording 'git COMMAND failed in ROOT: WORDS', blob the bytes of a
+file at a commit. Every start reads UTF-8 and sets GIT_OPTIONAL_LOCKS=0, which switches off only
+the lock of a refresh, so worktree add still takes the locks it needs. The judge, checks and the
+local driver call these functions and hold no start of their own, and their allowed imports gain
+_git. An evaluation of _git reads the source of the package and fails if another module starts
+git. The decision protects this: a rule about how babregen starts git is written once and holds
+for every command."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
+evidence = ["file:tests/test_regen_eval__git.py"]
+assumes = [
+    """
+    no command of babregen commits or pushes; a caller that does (babregen-slm) keeps its own
+    runner""",
+]
+review_after = 2027-12-16
+
+[[alternatives]]
+option = "move only the calls of the judge to _git"
+rejected_because = """
+checks and the local driver would keep one start each, and a rule for every start would still be
+written three times"""
+
+[[alternatives]]
+option = """
+move only the reading calls of the judge and leave worktree add, remove and prune in it"""
+rejected_because = """
+the judge would keep a second start without UTF-8 and without a time limit, and
+GIT_OPTIONAL_LOCKS=0 does not hinder a command that changes the repository"""

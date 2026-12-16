@@ -10,7 +10,7 @@ package = "babregen"
 source_dir = "src"
 
 # Provenance of this file.
-decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "study-report", "report-shares-the-study-rules"]
+decisions = ["regen-tool-babregen", "intent-follows-fowler", "runs-bind-to-hashes", "study-protocol", "study-report", "report-shares-the-study-rules", "git-has-one-starter"]
 
 # Where consumers are searched (Deletion). docs/reference/ (generated quartodoc stubs),
 # _site/ and _freeze/ are skipped automatically.

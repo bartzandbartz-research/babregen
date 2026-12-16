@@ -1,0 +1,187 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The git calls of babregen: the one function that starts git (UTF-8, no optional lock),
+the output of a call as text or as a refusal in one wording, the bytes of a file at a
+commit, and the questions that the judge, the review steps, the study and the interface
+ask about a project file and its commits. A project may be a subfolder of its repository;
+every path is relative to the project root. Every function reads the repository or lets
+its caller name the command; none commits or pushes."""
+pace = "slow"
+public = [
+    "added_in",
+    "blob",
+    "commit_of",
+    "commit_time",
+    "commits_of",
+    "is_ancestor",
+    "is_committed_clean",
+    "out",
+    "prefix",
+    "run",
+    "state",
+    "states",
+    "status_entries",
+    "upstream_contains",
+    "upstream_named",
+]
+depends_on = ["babregen._tools"]
+evaluations = ["tests/test_regen_eval__git.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/review/_engine.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/review/gate.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/review/runs.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/studyfacts.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_check.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_git.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_runs.py"
+kind = "test"
+note = ""
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+
+[[intent]]
+id = "GIT-1"
+scope = "run, out, blob"
+invariant = """
+Every call starts git in the given directory with GIT_OPTIONAL_LOCKS=0 and reads its output as
+UTF-8, whatever the locale is. run returns the exit status and the two outputs and raises
+nothing for a git that refuses. Text that is not UTF-8 is a ConfigurationError that names the
+git command. A git that is not on PATH is an ExternalToolError with the message of
+require_executable."""
+reason = """
+A git status that may take the optional lock writes the index and can make a commit that runs
+beside a page view or beside babregen score fail. An output read in the encoding of the locale
+gives other file names on another machine. The two exception types reach the user as exit code 2
+and not as a traceback."""
+evaluations = [
+    "test_run_returns_the_status_and_the_text_of_git",
+    "test_a_status_takes_no_optional_lock_and_leaves_the_index_alone",
+    "test_text_that_is_not_utf_8_is_a_configuration_error",
+    "test_a_missing_git_is_an_external_tool_error",
+]
+decisions = ["git-has-one-starter"]
+
+[[intent]]
+id = "GIT-2"
+scope = "out, status_entries, is_ancestor, commit_of, prefix, commits_of, commit_time"
+invariant = """
+out returns what git printed without the last newline and keeps leading blanks. A git that ends
+with another status than 0 is a ConfigurationError with the message 'git COMMAND failed in ROOT:
+WORDS', where COMMAND is the first argument that is no option and no value of -c, and WORDS is
+what git wrote to its error output. Every function of the module that cannot answer for a git
+that refuses uses this wording."""
+reason = """
+The first entry of git status begins with a blank, and a caller that strips it reads a wrong
+path. The judge and the review steps print the refusal to the user. With one wording a test and
+a reader find the command and the place in the same position, whichever command of babregen
+asked."""
+evaluations = [
+    "test_out_keeps_leading_blanks_and_drops_the_last_newline",
+    "test_a_git_that_refuses_names_the_command_and_the_place",
+]
+decisions = ["git-has-one-starter"]
+
+[[intent]]
+id = "GIT-3"
+scope = "blob"
+invariant = """
+blob(root, commit, path) returns the bytes of the file at path below the project root as the
+commit holds it, not decoded and not changed, also if the working tree holds another content. It
+returns None if the commit has no file there, if the path lies outside the project, or if the
+first argument names no commit."""
+reason = """
+The local driver hashes a file that it shows to the model at the base commit. The hash must be
+that of the committed bytes, so no decoding and no newline translation may touch them, and a
+file of the working tree must not stand in for the commit."""
+evaluations = ["test_blob_gives_the_bytes_of_a_file_as_a_commit_holds_it"]
+decisions = ["git-has-one-starter"]
+
+[[intent]]
+id = "GIT-4"
+scope = "status_entries, state, states, is_committed_clean"
+invariant = """
+status_entries lists every untracked file by itself and a rename as a deletion and an addition,
+each with the two letters of its state and its path from the top of the repository. state
+answers clean, modified or untracked for one project file, where untracked means that HEAD holds
+no such file, also if it is staged. states gives the answers of state for many files, with or
+without the prefix of the project passed in, and is_committed_clean is true only for clean."""
+reason = """
+The format of git status has one reader. A rename read as one entry leaves a path without a
+state, and the judge and the pages would then count the entries differently. The review steps
+accept an evidence file only if it is committed and unchanged, so a staged file must not count
+as committed."""
+evaluations = [
+    "test_the_status_lists_a_rename_as_a_deletion_and_an_addition",
+    "test_the_state_of_a_project_file",
+]
+decisions = ["git-has-one-starter"]
+
+[[intent]]
+id = "GIT-5"
+scope = """
+prefix, commit_of, commits_of, added_in, is_ancestor, commit_time, upstream_contains,
+upstream_named"""
+invariant = """
+prefix is the path of the project inside its repository with a trailing slash, and empty at the
+top. commit_of gives the 40 hex digits of a revision. commits_of lists the commits that changed
+a file at its path, the newest first, and added_in is the last of them or the empty string.
+is_ancestor is true for a commit in the history of the other. upstream_contains is None for a
+branch without upstream and otherwise says whether the commit is on it, and upstream_named is
+the remote and branch of the configuration or the empty string."""
+reason = """
+The gate and the coding step decide from these answers whether an evidence file was committed
+once, in the right order and pushed before a page was built. A wrong answer opens a page too
+early or refuses a correct review."""
+evaluations = ["test_the_questions_about_commits", "test_a_branch_without_upstream_has_none"]
+decisions = ["git-has-one-starter"]
+
+[[intent]]
+id = "GIT-6"
+scope = "__all__"
+invariant = """
+The public names of the module are the fifteen names of its __all__, and each is a function."""
+reason = """
+babregen-slm imports the module and calls these functions for its page views. A name that goes
+away breaks the interface at import or at the first page."""
+evaluations = ["test_the_public_names_are_pinned"]
+decisions = ["git-has-one-starter"]

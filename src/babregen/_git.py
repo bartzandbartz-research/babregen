@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The few git calls of the review commands and of the interface (``git`` on ``PATH``).
+"""The git calls of babregen (``git`` on ``PATH``): this module alone starts git.
 
 A project may be a subfolder of its repository; every path given here is relative to the
 project root, and the prefix of the project inside the repository is added.
@@ -18,11 +18,13 @@ from babregen._tools import ConfigurationError, require_executable
 
 __all__ = [
     "added_in",
+    "blob",
     "commit_of",
     "commit_time",
     "commits_of",
     "is_ancestor",
     "is_committed_clean",
+    "out",
     "prefix",
     "run",
     "state",
@@ -33,40 +35,138 @@ __all__ = [
 ]
 
 
+def _start(root: Path, args: Sequence[str]) -> subprocess.CompletedProcess[bytes]:
+    """Start ``git`` with `args` in `root` and wait for it: the one start of git."""
+    require_executable("git", "babregen reads the repository with git")
+    return subprocess.run(
+        ["git", *args],
+        cwd=root,
+        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+        capture_output=True,
+        check=False,
+    )
+
+
+def _command(args: Sequence[str]) -> str:
+    """The git command among `args`: the first that is no option and no ``-c`` value."""
+    return next((a for a in args if not a.startswith("-") and "=" not in a), "")
+
+
 def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Run ``git`` with `args` in `root`; the output is read as UTF-8.
 
-    Every call of this module only reads, so ``GIT_OPTIONAL_LOCKS=0`` is set: a ``git status``
-    or ``git diff`` of a page view then takes no ``index.lock`` and cannot make a commit that
-    runs at the same time fail. A caller that commits or pushes needs its own runner, with a time limit, no
-    terminal, no date variables and the lock.
+    ``GIT_OPTIONAL_LOCKS=0`` is set: a ``git status`` or ``git diff`` then takes no
+    ``index.lock`` for a refresh and cannot make a commit that runs at the same time fail.
+    A command that changes the repository still takes the locks it needs. A caller that
+    commits or pushes needs its own runner, with no terminal and no date variables.
+
+    Args:
+        root: The directory in which git runs.
+        *args: The arguments of git.
+
+    Returns:
+        subprocess.CompletedProcess[str]: The exit status and the two outputs as text.
 
     Raises:
-        ConfigurationError: If git is missing or prints text that is not UTF-8.
+        ExternalToolError: If git is not on ``PATH``.
+        ConfigurationError: If git prints text that is not UTF-8.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import _git
+
+        with TemporaryDirectory() as tmp:
+            print(_git.run(Path(tmp), "rev-parse", "--is-inside-work-tree").returncode)
+        ```
     """
-    require_executable("git", "the review reads files at a commit")
+    done = _start(root, args)
     try:
-        return subprocess.run(
-            ["git", *args],
-            cwd=root,
-            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
+        return subprocess.CompletedProcess(
+            done.args,
+            done.returncode,
+            done.stdout.decode("utf-8"),
+            done.stderr.decode("utf-8"),
         )
     except UnicodeDecodeError as exc:
         raise ConfigurationError(
-            f"{root}: git {args[0]} printed text that is not UTF-8 ({exc.reason})"
+            f"{root}: git {_command(args)} printed text that is not UTF-8 ({exc.reason})"
         ) from exc
 
 
-def _out(root: Path, *args: str) -> str:
+def out(root: Path, *args: str) -> str:
+    """The output of ``git`` with `args` in `root`, without the trailing newline.
+
+    Leading blanks stay. A git that refuses (no repository, no such commit, a locked
+    index) is an error of the input with the words of git, in one wording for every
+    command of babregen.
+
+    Args:
+        root: The directory in which git runs.
+        *args: The arguments of git.
+
+    Returns:
+        str: What git printed.
+
+    Raises:
+        ExternalToolError: If git is not on ``PATH``.
+        ConfigurationError: If git ends with another status than 0; the message is
+            ``git COMMAND failed in ROOT: WORDS``.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import _git
+        from babregen._tools import ConfigurationError
+
+        with TemporaryDirectory() as tmp:
+            try:
+                _git.out(Path(tmp), "rev-parse", "--show-prefix")
+            except ConfigurationError as exc:
+                print(str(exc).startswith("git rev-parse failed in "))
+        ```
+    """
     done = run(root, *args)
     if done.returncode != 0:
-        message = done.stderr.strip() or f"git {args[0]} failed"
-        raise ConfigurationError(f"{root}: {message}")
+        said = done.stderr.strip() or f"exit status {done.returncode}"
+        raise ConfigurationError(f"git {_command(args)} failed in {root}: {said}")
     return done.stdout.rstrip("\n")
+
+
+def blob(root: Path, commit: str, path: str) -> bytes | None:
+    """The bytes of a project file as `commit` holds it; ``None`` if it holds none.
+
+    The bytes are not decoded, so a file of any encoding can be hashed as it is.
+
+    Args:
+        root: The project root.
+        commit: A commit of the repository.
+        path: The file, relative to `root`.
+
+    Returns:
+        bytes | None: The content, or ``None`` if `commit` has no file at `path` (or is
+            no commit).
+
+    Raises:
+        ExternalToolError: If git is not on ``PATH``.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import _git
+
+        with TemporaryDirectory() as tmp:
+            print(_git.blob(Path(tmp), "HEAD", "no-such-file.txt"))
+        ```
+    """
+    done = _start(root, ["cat-file", "blob", f"{commit}:./{path}"])
+    return done.stdout if done.returncode == 0 else None
 
 
 def prefix(root: Path) -> str:
@@ -77,7 +177,7 @@ def prefix(root: Path) -> str:
     Raises:
         ConfigurationError: If `root` is not inside a git repository.
     """
-    return _out(root, "rev-parse", "--show-prefix")
+    return out(root, "rev-parse", "--show-prefix")
 
 
 def commit_of(root: Path, rev: str = "HEAD") -> str:
@@ -86,7 +186,7 @@ def commit_of(root: Path, rev: str = "HEAD") -> str:
     Raises:
         ConfigurationError: If `rev` is not a commit.
     """
-    return _out(root, "rev-parse", "--verify", f"{rev}^{{commit}}")
+    return out(root, "rev-parse", "--verify", f"{rev}^{{commit}}")
 
 
 def state(root: Path, path: str) -> str:
@@ -126,7 +226,8 @@ def is_ancestor(root: Path, ancestor: str, descendant: str = "HEAD") -> bool:
     """
     done = run(root, "merge-base", "--is-ancestor", ancestor, descendant)
     if done.returncode not in (0, 1):
-        raise ConfigurationError(f"{root}: {done.stderr.strip()}")
+        said = done.stderr.strip() or f"exit status {done.returncode}"
+        raise ConfigurationError(f"git merge-base failed in {root}: {said}")
     return done.returncode == 0
 
 
@@ -186,7 +287,7 @@ def commits_of(root: Path, path: str) -> list[str]:
     Raises:
         ConfigurationError: If the repository has no commit.
     """
-    seen = _out(
+    seen = out(
         root,
         "--literal-pathspecs",
         "-c",
@@ -206,7 +307,7 @@ def commit_time(root: Path, commit: str) -> int:
     Raises:
         ConfigurationError: If `commit` is not a commit.
     """
-    return int(_out(root, "show", "-s", "--format=%ct", commit))
+    return int(out(root, "show", "-s", "--format=%ct", commit))
 
 
 _CHUNK = 500
@@ -232,7 +333,7 @@ def status_entries(
     Raises:
         ConfigurationError: If git fails.
     """
-    done = run(
+    listed = out(
         root,
         "--literal-pathspecs",
         "status",
@@ -244,13 +345,9 @@ def status_entries(
         "--",
         *pathspecs,
     )
-    if done.returncode != 0:
-        raise ConfigurationError(
-            f"{root}: {done.stderr.strip() or 'git status failed'}"
-        )
     return [
         (entry[:2], entry[3:])
-        for entry in done.stdout.split("\0")
+        for entry in listed.split("\0")
         if len(entry) > 3 and entry[2] == " "
     ]
 

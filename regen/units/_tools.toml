@@ -329,3 +329,8 @@ evaluations = [
     "test_an_atomic_write_replaces_the_file_in_one_step",
 ]
 decisions = ["regen-tool-babregen"]
+
+[[consumers]]
+ref = "tests/test_regen_eval__git.py"
+kind = "test"
+note = "imports both exceptions to judge the refusals of git"
