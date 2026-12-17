@@ -204,9 +204,9 @@ command (@tbl-primitives). The rest of this page meets them one by one.
 
 The definitions on this page follow the article *Deleting Code Without Losing Knowledge:
 A Case Study of Regenerative Software with Local Language Models* (Bartz-Beielstein,
-Klimm and Hinterleitner, 2026), and the questions of @tbl-primitives are taken from it. One word differs. The article calls a module file
-that is offered in place of the module of a unit a *rebuild*; the tool, and with it
-this page, calls it a *candidate*.
+Klimm and Hinterleitner, 2026), and the questions of @tbl-primitives are taken from it. The article and this page use the same words. The first three versions of the article
+called a module file that is offered in place of the module of a unit a *rebuild*. From its
+fourth version on the article calls it a *candidate*, as the tool and this page do.
 :::
 
 ## The package skeleton {#sec-skeleton}
