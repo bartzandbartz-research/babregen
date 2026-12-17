@@ -3438,8 +3438,10 @@ def _sections(study: Study) -> list[_Section]:
             ("categories", "Categories of the coding, by unit."),
             (
                 f"`babregen coding report {study.path}/coding` prints the answers of both "
-                "stages beside the proposal, and `babregen coding check` verifies the "
-                "files."
+                "stages and the change that each asks for, and `babregen coding check` "
+                "verifies the files. The comparison with the proposal of the model is "
+                "printed once, by `babregen coding intake` after the final answers are "
+                "taken in."
             ),
         ]
     elif study.coding == "open":

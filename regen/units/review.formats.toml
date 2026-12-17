@@ -186,7 +186,8 @@ invariant = """
 seconds gives the whole seconds from one time stamp of the review files to another, the later
 minus the earlier, read by parse_time. It is None if one stamp names no moment, and negative if
 the second stamp is before the first. It is the one rule for the time that a step of a review
-took: the table of babregen coding report and the study report both use it."""
+took: the table that babregen coding intake prints after the last intake and the study report
+both use it."""
 reason = """
 Two reports show the time of a coding step. With two rules they could show two numbers for the
 same files."""

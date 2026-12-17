@@ -274,7 +274,8 @@ answer, given before the proposal was shown (`coding/answers-own.toml`), the fin
 revised, and the seconds of both steps. The seconds are `saved_at` minus `started_at` of an
 answer. They include every pause and are a record, not a measure of effort. A value that the
 files do not hold is shown as `-`. The proposal of the model is not in this report:
-[`coding report`](review.qmd) prints the answers beside it.
+`babregen coding intake` prints the answers beside it once, after the final answers are taken
+in, and [`coding report`](review.qmd) prints the answers of both stages without it.
 
 The section on the integrity of the archive recomputes the SHA-256 of the archived
 `bundle.md` of each run, of the kept module of each attempt and of the final candidate, and

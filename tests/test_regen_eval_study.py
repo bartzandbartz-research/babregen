@@ -2300,6 +2300,7 @@ def test_the_coding_section_shows_the_own_answer_the_final_answer_and_the_second
         "missing knowledge, high | yes | 438 | 10 |"
     ) in text
     assert "They include every pause and are a record, not a measure of effort." in text
+    assert "printed once, by `babregen coding intake` after the final answers" in text
     # the proposal of the model is no part of the study report, in any form
     document = json.dumps(report_document(study))
     for shown in (text, report_html(study), document):

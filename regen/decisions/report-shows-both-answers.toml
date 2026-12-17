@@ -9,15 +9,16 @@ driver = """
 The section Coding of the rejected runs of the study report showed only the final category and
 its confidence. In the study on spanregen of 2026-12-17 one of four own answers was revised
 after the proposal was shown, and the own answers took 438, 26, 22 and 21 seconds. The report
-hid both facts; only babregen coding report showed them."""
+hid both facts: babregen coding report showed the revision, and the seconds were printed once,
+by babregen coding intake after the last intake."""
 decision = """
 The section \"Coding of the rejected runs\" of the study report shows for each run the own answer
 and the final answer, each with its confidence, whether the category was revised, and the
 seconds of both steps. (1) The values come from answers-own.toml and answers-final.toml and from
 no other file. (2) The seconds are saved_at minus started_at; the report says that they include
 every pause. (3) A value that the files do not hold is shown as \"-\" and is not guessed. (4) The
-proposal of the model does not enter the study report; the comparison with it stays in babregen
-coding report. (5) An archive coded with an earlier version gives the same section from the same
+proposal of the model does not enter the study report; the comparison with it is printed
+by babregen coding intake after the final answers are taken in. (5) An archive coded with an earlier version gives the same section from the same
 files. The decision protects this: a reader sees a revision and its cost without a second
 command, and the report stays a reading of the archive."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
@@ -32,7 +33,7 @@ assumes = [
 ]
 
 [[alternatives]]
-option = "Show the times only in babregen coding report, as before."
+option = "Show the times only in the table that babregen coding intake prints, as before."
 rejected_because = """
 The owner decided on 2026-12-17 that the time for each run belongs in the report of the study."""
 
@@ -40,4 +41,4 @@ The owner decided on 2026-12-17 that the time for each run belongs in the report
 option = "Show the proposal of the model in the study report too."
 rejected_because = """
 The study report opens no file below proposals/, and the comparison is already printed by
-babregen coding report."""
+babregen coding intake after the last intake."""
