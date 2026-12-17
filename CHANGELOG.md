@@ -1,4 +1,20 @@
 
+## [0.23.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.22.1...v0.23.0) (2026-12-17)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([9b67a94](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9b67a94cc630e61afb3a696132875cccb9e87789))
+* refresh freeze cache for the coding report ([830db36](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/830db3652325351ba5f0ef61e09bd2b38acd1abb))
+
+
+### Features
+
+* **review:** `babregen coding report` ends with a block "answers and proposals" once the final answers are taken in: for each run the own category, the final category, the category of the proposal, whether the category was revised, whether the final category is that of the proposal (followed), whether the own category was that of the proposal (matched), and the seconds of both steps. It is the table that `babregen coding intake` prints after the last intake. A proposal enters the table only if the hash of its file is the `proposal_sha256` that the final answer records; another run shows `-`. Before the final answers the command prints nothing of a proposal. ([3de10f2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3de10f2199cf257dbbe1372c75d2616c215dec58))
+* **review:** `review.coding.proposal_comparison` gives this table from the files of a coding. The decision record is `regen/decisions/coding-report-compares-the-proposal.toml`.
+* **study:** the section "Coding of the rejected runs" of `babregen report` names `babregen coding report` as the command that prints the answers beside the proposal. The study report itself still shows no proposal.
+
+
 ## [0.22.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.22.0...v0.22.1) (2026-12-17)
 
 
