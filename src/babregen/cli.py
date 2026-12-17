@@ -22,9 +22,12 @@ Subcommands, in the order of ``--help``::
     babregen new-decision ID --title T --driver T --decision T --approved-by NAME
     babregen add-intent UNIT --scope T --invariant T --reason T
     babregen add-consumer UNIT REF [--kind K] [--note T]
+    babregen coding STEP ...             # code why rejected runs failed, on offline pages
+    babregen gate STEP ...               # rate surviving mutants blind, in three stages
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
     babregen report DIR [--format {text,json}] [--html] [--figures DIR] [--summary-model M]
                                           # what a study directory holds, with recommendations
+    babregen plan [FILE]                 # show the plan of a study in regen/ui.toml, or write it
     babregen add-deviation DIR --clause N --text T [--id ID]
                                           # one block of deviations.toml of a study
     babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]

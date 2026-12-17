@@ -654,7 +654,7 @@ The protocol record states the plan of a study in words. The table `[plan]` of
 `regen/ui.toml` repeats what a program must count and compare. It is read by
 [`gate start`](#gate) and [`coding start`](#coding), which ask whether the machine
 part of the study is complete before they open a directory of the study, and by the graphical
-interface of the package babregen-slm (`babregen-slm web`), which counts the stages of a
+interface of the package babregen-slm (`babregen-slm start`), which counts the stages of a
 study against it. The file with the three values looks like this:
 
 ```toml

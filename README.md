@@ -111,7 +111,7 @@ babregen redraft [UNIT ...] [--at COMMIT] [--format json]
 steps](docs/review.qmd).
 
 babregen is a command line tool. The graphical interface is the separate package
-babregen-slm (`babregen-slm web`), which shows the same steps as pages in a browser and
+babregen-slm (`babregen-slm start`), which shows the same steps as pages in a browser and
 calls these commands.
 
 `score`, `local` and `mutate` need a git repository with a commit; the project (the folder

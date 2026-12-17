@@ -193,7 +193,7 @@ the protocol record and the helper scripts". `ls` must list the two helper scrip
 `propose_gate.py` and `propose_coding.py`. If one of them is missing,
 the setup is not finished. The line `study` is read by `gate start` and `coding start`,
 which refuse a directory of the study before its machine part is committed, and by the
-graphical interface of the package babregen-slm (`babregen-slm web`). The listings of this
+graphical interface of the package babregen-slm (`babregen-slm start`). The listings of this
 page name the directory themselves.
 
 ::: {#imp-fw-directory .callout-important}

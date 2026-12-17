@@ -621,7 +621,7 @@ def dump_ui(config: UiConfig) -> str:
     left out if not set."""
     study = f"study = {toml_string(config.study)}\n" if config.study else ""
     return (
-        "# Written by `babregen plan` and by `babregen-slm web`; no line is typed by hand.\n"
+        "# Written by `babregen plan` and by `babregen-slm start`; no line is typed by hand.\n"
         f"format = {FORMAT}\n"
         f"protocol = {toml_string(config.protocol)}\n"
         f"{study}"

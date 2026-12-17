@@ -468,7 +468,7 @@ ls regen/runs/study regen/agents.toml
 The last command must list `regen/agents.toml` and the two scripts. Read the scripts
 before you use them. They run with your rights. @sec-fw-listings shows them in full.
 
-The graphical interface of the package babregen-slm (`babregen-slm web`) starts the
+The graphical interface of the package babregen-slm (`babregen-slm start`) starts the
 proposer of the gate and the script of the coding by a button and reads the commands from
 `regen/agents.toml`. The file is copied now, so that it is part of the freeze. The study of
 this tutorial types the scripts in a terminal and does not need the file. This is its
@@ -481,8 +481,8 @@ print(f"```toml\n{(TEMPLATES / 'agents.toml').read_text(encoding='utf-8').rstrip
 ```
 
 `{brief}` is replaced by the path of the brief of the role. The interface runs a command of
-this file only after you have approved it once in a terminal, with `babregen-slm web
---approve`, which shows every argument before it asks.
+this file only after you have approved it once in a terminal. `babregen-slm start` asks for
+the approval and shows every argument before it asks.
 
 The file names no model. `{model}` is the model of the plan, and `{stage}` and `{dir}` are
 filled in by `babregen gate prepare`.
@@ -596,7 +596,7 @@ Four clauses say more than the plan of the study needs:
 
 The file `regen/ui.toml` keeps three values of the study: the protocol record, the study
 directory and the plan. `babregen gate start` and `babregen coding start` read it, and so
-does the graphical interface of the package babregen-slm (`babregen-slm web`). One command
+does the graphical interface of the package babregen-slm (`babregen-slm start`). One command
 writes all three:
 
 ```bash

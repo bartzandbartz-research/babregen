@@ -275,7 +275,7 @@ The job takes about a second on the sample. Both survivors sit in the private fu
   needs the options `--model-sha256`, `--context-length` and `--protocol` (an active decision
   record), and archives the run under `regen/runs/`; every archived candidate can be scored
   again with `babregen score` (see the page on scoring and regeneration).
-* The graphical interface of the package babregen-slm (`babregen-slm web`) shows the same
+* The graphical interface of the package babregen-slm (`babregen-slm start`) shows the same
   steps as pages in a browser, with an overview of what is done and what comes next for
   every unit. babregen itself is a command line tool.
 * The project `mathregen` in the repository

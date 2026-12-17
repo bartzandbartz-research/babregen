@@ -139,7 +139,7 @@ commit; the person who operates the gate does. `gate
 page` refuses to build the next page until the step before is committed.
 
 Both flows can be run from the graphical interface of the package babregen-slm
-(`babregen-slm web`). It serves the same pages, takes the downloaded answers file in through a
+(`babregen-slm start`). It serves the same pages, takes the downloaded answers file in through a
 file chooser and passes its bytes unchanged to `intake`. It has no button for the two agents of
 the gate, for `gate assign` or for `gate seal`: an operator runs them in a terminal, as in the
 table above. Answers are kept by the browser for one address, which includes the port, so a

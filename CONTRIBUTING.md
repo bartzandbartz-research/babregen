@@ -40,7 +40,7 @@ make test-fast       # tests without the slow end-to-end tests
   unit record; the file formats are the table `babregen.review.formats.FIELDS`, and a change
   of a file kind or of a vocabulary is a change of the stability contract.
 * babregen is a command line tool and has no browser interface. The graphical interface is the
-  package babregen-slm (`babregen_slm.ui`, `babregen-slm web`; decision record
+  package babregen-slm (`babregen_slm.ui`, `babregen-slm start`; decision record
   `interface-moves-to-babregen-slm`), and the rules of ADR 0002 for the server hold there.
 * `babregen.studyplan` reads and writes `regen/ui.toml`, the tracked file of a study with its
   plan. `babregen.studyfacts` counts what a study directory holds against that plan and holds

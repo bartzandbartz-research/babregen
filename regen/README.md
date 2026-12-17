@@ -6,7 +6,7 @@ the schema is in `docs/schema.qmd`). `make guard` runs `uv run babregen check` f
 
 ## Units
 
-Eighteen units are recorded. A record is named by its file: `units/checks.toml` is
+24 units are recorded. A record is named by its file: `units/checks.toml` is
 `babregen.checks`, and the module path follows from the name. Every unit has pace `slow`,
 except `babregen.explain`, which is `medium`. The subpackage `babregen.review` has one record per
 module that has durable evaluations (`review.formats`, `review.page`, `review.runs`,
@@ -33,6 +33,12 @@ and the modules of `commands` have none, as `drivers` and `mutation` have none.
 | `units/review.runs.toml` | `babregen.review.runs`, the reader of a run directory | `tests/test_regen_eval_review_runs.py` | none |
 | `units/review.coding.toml` | `babregen.review.coding`, the coding of failures | `tests/test_regen_eval_review_coding.py`, `tests/test_regen_eval_review_coding_cli.py` | none |
 | `units/review.gate.toml` | `babregen.review.gate`, the gate on surviving mutants | `tests/test_regen_eval_review_gate.py`, `tests/test_regen_eval_review_gate_check.py`, `tests/test_regen_eval_review_gate_git.py` | `tests/test_cli_gate.py` |
+| `units/_git.toml` | `babregen._git`, the one function that starts git and its time limits | `tests/test_regen_eval__git.py` | none |
+| `units/figures.toml` | `babregen.figures`, bar charts of counts as SVG and as PDF | `tests/test_regen_eval_figures.py` | none |
+| `units/redraft.toml` | `babregen.redraft`, the draft of `new-unit` against the unit record of a commit | `tests/test_regen_eval_redraft.py` | `tests/test_redraft.py` |
+| `units/study.toml` | `babregen.study`, the reader of a study directory and the writer of its report | `tests/test_regen_eval_study.py` | none |
+| `units/studyfacts.toml` | `babregen.studyfacts`, the facts of a study, counted against its plan | `tests/test_regen_eval_studyfacts.py` | none |
+| `units/studyplan.toml` | `babregen.studyplan`, the tracked file of a study, `regen/ui.toml` | `tests/test_regen_eval_studyplan.py` | none |
 
 `babregen measures` shows that every intent item of every unit is covered.
 
@@ -69,7 +75,7 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 
 ## Decisions
 
-Thirteen decision records, all active.
+28 decision records, all active.
 
 | Record | What it records |
 |---|---|
@@ -86,6 +92,14 @@ Thirteen decision records, all active.
 | `jsonout-provenance` | the provenance of `jsonout`: a draft by an agent whose `approved_by` the maintainer sets |
 | `study-protocol` | the protocol of the study on 0.1.0: five units, one generator, one human rater; the freeze is the release tag |
 | `review-pages` | the two human steps are the command groups `coding` and `gate` with offline pages and numbered file formats; a draft by an agent whose `approved_by` the maintainer sets |
+| `browser-interface` | a browser interface in the package, standard library only |
+| `interface-moves-to-babregen-slm` | the browser interface moves to the package babregen-slm; babregen is a command line tool |
+| `bundle-names-keys` | the bundle and the prompts call every object by one name |
+| `cite-edits-one-line` | `new-decision --cite` may add one id to the one-line list `decisions` of the architecture |
+| `git-has-one-starter`, `git-calls-have-a-time-limit` | babregen starts git in one function of `_git`, with a time limit |
+| `study-report`, `report-checks-the-archive`, `report-shares-the-study-rules` | `babregen report` reads a study directory, recomputes the hashes of the archive and counts with the rules of `studyfacts` |
+| `drafts-are-compared-in-the-report` | the tool compares the draft of a unit record with the record |
+| `coding-page-rows`, `report-shows-both-answers`, `coding-report-compares-the-proposal` | what the coding pages and the coding report show |
 
 ## Runs
 
