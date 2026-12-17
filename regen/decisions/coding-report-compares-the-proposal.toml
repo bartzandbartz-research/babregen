@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "The coding report prints the answers beside the proposals after the final answers"
+date = 2026-12-17
+status = "active"
+driver = """
+The table with the category of the proposal and the values followed and matched was printed
+once, by babregen coding intake after the last intake. Afterwards no command gave it again, and
+release 0.22.0 wrongly said that babregen coding report prints it. The owner decided on
+2026-12-17 that the comparison with the proposal belongs in babregen coding report."""
+decision = """
+babregen coding report prints, once the final answers of a coding are taken in, a last block
+with the answers beside the proposals: the table that babregen coding intake prints after the
+last intake. (1) Before answers-final.toml exists the command prints nothing of a proposal. (2)
+A proposal enters the table only if the hash of its file is the proposal_sha256 that the final
+answer of the run records: that is the proposal that was shown, and it passed the check at the
+intake. Another run shows \"-\". The block is no check; babregen coding check names what
+changed since. (3) The values
+are computed from the files and stored nowhere. (4) The function coding_report of review.results
+still reads the manifest and the answers files only; the comparison is a function of
+review.coding, the one module that reads proposals/. (5) The study report shows no proposal. The
+decision protects this: the comparison can be read again at any time after a coding, and no
+rater sees a proposal through this command before the final answer."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
+evidence = [
+    "file:tests/test_regen_eval_review_coding.py",
+    "file:tests/test_regen_eval_review_coding_cli.py",
+]
+
+[[alternatives]]
+option = "Leave the table with babregen coding intake only."
+rejected_because = """
+A reader of a finished coding could not see whether a final answer followed the proposal without
+reading the files by hand."""
+
+[[alternatives]]
+option = "Let coding_report of review.results read proposals/."
+rejected_because = """
+That module reads no file below sealed/ or proposals/, and the gate report relies on the same
+rule."""

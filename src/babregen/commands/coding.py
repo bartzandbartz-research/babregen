@@ -76,6 +76,16 @@ def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 def _results(args: argparse.Namespace, spec: RegenSpec) -> int:
     print(results.coding_report(spec.root, args.dir))
+    compared = coding.proposal_comparison(spec.root, args.dir)
+    if compared:
+        print()
+        print("answers and proposals")
+        print(compared)
+        print(
+            "followed: the final category is that of the proposal; matched: the own "
+            "category was that of the proposal; a proposal whose file does not have "
+            "the hash that the final answer records shows `-`"
+        )
     return 0
 
 

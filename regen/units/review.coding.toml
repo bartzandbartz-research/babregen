@@ -9,7 +9,7 @@ own on it. Only after the own answers are taken in and committed does the second
 proposal of an agent (grouped causes with quotes that `check` compared with their files) and
 ask for a final answer."""
 pace = "slow"
-public = ["next_stage", "Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "rebuild_page", "start", "status", "summary_table"]
+public = ["next_stage", "Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "proposal_comparison", "rebuild_page", "start", "status", "summary_table"]
 depends_on = [
     "babregen.review._engine",
     "babregen._git",
@@ -406,3 +406,25 @@ evaluations = [
     "test_the_introduction_shows_one_paragraph_the_runs_and_the_print_note",
 ]
 decisions = ["review-pages", "coding-page-rows"]
+
+[[intent]]
+id = "COD-12"
+scope = "proposal_comparison, babregen coding report"
+invariant = """
+proposal_comparison gives the table of summary_table for a coding from its files: empty until
+answers-final.toml exists, and after that the same text that intake printed after the last
+intake. A proposal enters the table only if the hash of its file is the
+proposal_sha256 that the final answer of the run records; another run shows \"-\" in the columns
+of the proposal. babregen coding report prints the report of review.results and, only when the
+comparison is not empty, a block \"answers and proposals\" with the table and one line that says
+what followed and matched mean. Before the final answers the command prints nothing of a
+proposal."""
+reason = """
+The comparison of an answer with the proposal is a finding of a coding and must be readable
+after the intake. Shown before the final answer it would let a proposal shape the answer through
+a side door."""
+evaluations = [
+    "test_the_comparison_with_the_proposal_is_given_again_after_the_final_answers",
+    "test_report_prints_the_comparison_with_the_proposal_only_after_the_final_answers",
+]
+decisions = ["coding-report-compares-the-proposal", "review-pages"]

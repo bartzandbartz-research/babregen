@@ -213,6 +213,36 @@ def test_the_two_stages_from_page_to_intake_and_the_commits_between(
     assert code == 2 and "both stages are taken in" in err
 
 
+def test_report_prints_the_comparison_with_the_proposal_only_after_the_final_answers(
+    project, capsys, tmp_path
+):
+    started(project, capsys)
+    digest = sha256(write_proposal(project))
+    own = download(tmp_path, own_answers(project, page_hash(project, "own")))
+    assert run(project, capsys, "intake", str(project.coding), str(own))[0] == 0
+    project.commit("answers-own.toml")
+    code, out, _ = run(project, capsys, "report", str(project.coding))
+    assert code == 0 and "answers in their order" in out
+    assert "answers and proposals" not in out and "followed" not in out
+    assert run(project, capsys, "page", str(project.coding))[0] == 0
+    data = final_answers(
+        project,
+        page_hash(project, "final"),
+        sha256(project.coding / "answers-own.toml"),
+        digest,
+    )
+    final = download(tmp_path, data)
+    code, taken, _ = run(project, capsys, "intake", str(project.coding), str(final))
+    assert code == 0
+    code, out, _ = run(project, capsys, "report", str(project.coding))
+    assert code == 0
+    report, _, block = out.partition("\nanswers and proposals\n")
+    assert "what follows" in report and "followed" not in report
+    header, row, legend = block.splitlines()
+    assert [header, row] == taken.splitlines()[:2]
+    assert legend.startswith("followed: the final category is that of the proposal")
+
+
 def test_page_exits_1_for_a_failing_proposal_and_2_without_a_proposal(
     project, capsys, tmp_path
 ):

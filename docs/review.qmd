@@ -82,7 +82,7 @@ Coding, with the files that each step writes:
 | the person answers again | the final category, in a browser, then downloads the answers | `coding-final-<hash8>.toml` |
 | `coding intake DIR FILE` | takes the final answers in and prints a summary | `answers-final.toml` |
 | commit `answers-final.toml` | | |
-| `coding report DIR` | from the first taken answers on; prints the categories and the change that each asks for | nothing |
+| `coding report DIR` | from the first taken answers on; prints the categories and the change that each asks for, and after the final answers the answers beside the proposals | nothing |
 
 : The flow of `babregen coding`. {#tbl-coding-flow}
 

@@ -445,6 +445,8 @@ website:
                     file: docs/reference/review.coding.rebuild_page.qmd
                   - text: "next_stage"
                     file: docs/reference/review.coding.next_stage.qmd
+                  - text: "proposal_comparison"
+                    file: docs/reference/review.coding.proposal_comparison.qmd
               - section: "review.gate"
                 contents:
                   - text: "start"
@@ -758,6 +760,7 @@ quartodoc:
         - review.coding.status
         - review.coding.rebuild_page
         - review.coding.next_stage
+        - review.coding.proposal_comparison
         - review.gate.start
         - review.gate.assign
         - review.gate.seal

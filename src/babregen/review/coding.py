@@ -90,6 +90,7 @@ __all__ = [
     "intake",
     "next_stage",
     "page",
+    "proposal_comparison",
     "rebuild_page",
     "start",
     "status",
@@ -1364,6 +1365,58 @@ def summary_table(
         "  ".join(c.ljust(w) for c, w in zip(r, widths, strict=True)).rstrip()
         for r in rows
     )
+
+
+def proposal_comparison(root: Path, directory: Path | str) -> str:
+    """The answers of a finished coding beside the proposals: the table of `summary_table`.
+
+    `intake` prints this table once, after the final answers are taken in. This function
+    gives it again at any later time, from the files. It is empty until
+    ``answers-final.toml`` exists, so nothing of a proposal is shown before the final
+    answers are given. A proposal enters the table only if the hash of its file is the
+    ``proposal_sha256`` that the final answer of the run records: that is the proposal
+    that was shown, and it passed the check when the answer was taken in. Another run
+    shows ``-`` in the columns of the proposal. Like a report, this is no check: `check`
+    names what changed since.
+
+    Args:
+        root: The project root.
+        directory: The review directory of the coding, below ``regen/runs/``.
+
+    Returns:
+        str: The table as text, one row per run, or the empty string without final
+            answers.
+
+    Raises:
+        ConfigurationError: If the directory is no coding directory.
+
+    Examples:
+        ```{python}
+        from babregen.review.coding import proposal_comparison
+
+        print(proposal_comparison.__name__)
+        ```
+    """
+    ctx = _open(root, directory)
+    first, last = (ctx.path / _answers_file(stage) for stage in (OWN, FINAL))
+    if not (first.is_file() and last.is_file()):
+        return ""
+    own = tomllib.loads(first.read_text(encoding="utf-8"))
+    final = tomllib.loads(last.read_text(encoding="utf-8"))
+    recorded = {
+        str(row.get("name", "")): str(row.get("proposal_sha256", ""))
+        for row in _engine.tables(final, "run")
+    }
+    kept: dict[str, Evidence] = {}
+    for name, digest in recorded.items():
+        file = ctx.path / PROPOSALS / f"{name}.toml"
+        if not digest or not file.is_file() or sha256(file) != digest:
+            continue
+        try:
+            kept[name] = Evidence(tomllib.loads(file.read_text("utf-8")), digest)
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+            continue
+    return summary_table(own, final, kept)
 
 
 # --- the commands ----------------------------------------------------------------

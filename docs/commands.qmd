@@ -274,8 +274,8 @@ answer, given before the proposal was shown (`coding/answers-own.toml`), the fin
 revised, and the seconds of both steps. The seconds are `saved_at` minus `started_at` of an
 answer. They include every pause and are a record, not a measure of effort. A value that the
 files do not hold is shown as `-`. The proposal of the model is not in this report:
-`babregen coding intake` prints the answers beside it once, after the final answers are taken
-in, and [`coding report`](review.qmd) prints the answers of both stages without it.
+once the final answers are taken in, [`coding report`](review.qmd) prints the answers beside
+it, as `babregen coding intake` does after the last intake.
 
 The section on the integrity of the archive recomputes the SHA-256 of the archived
 `bundle.md` of each run, of the kept module of each attempt and of the final candidate, and
@@ -574,8 +574,16 @@ study directory is not asked, and neither is a project without a study.
 
 `babregen coding report DIR` prints what the answers say, from the first taken answers on:
 the categories per unit, the answers of every run in their order, and for each category the
-change that is due and the runs it concerns. It reads `coding.toml` and the answers files
-only, writes nothing and is no check. Before an answer is taken in it exits with 2.
+change that is due and the runs it concerns. For these blocks it reads `coding.toml` and
+the answers files only. Once the final answers are taken in, a last block, "answers and
+proposals", holds the table that `coding intake` printed after the last intake: for each run
+the own category, the final category, the category of the proposal, whether the category
+was revised, whether the final category is that of the proposal (followed), whether the own
+category was that of the proposal (matched), and the seconds of both steps. A proposal
+enters the table only if the hash of its file is the one that the final answer records;
+another run shows `-`. Before the final answers the command prints nothing
+of a proposal. It writes nothing and is no check. Before an answer is taken in it exits
+with 2.
 
 ```{python}
 #| echo: false

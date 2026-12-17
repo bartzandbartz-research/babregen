@@ -1647,3 +1647,30 @@ def test_intake_archives_what_it_validated_or_nothing(started, tmp_path, monkeyp
     problems, taken = coding.intake(started.root, started.coding, file)
     assert problems == [] and taken is not None
     assert (started.coding / "answers-own.toml").read_bytes() == validated
+
+
+def test_the_comparison_with_the_proposal_is_given_again_after_the_final_answers(
+    proposed, tmp_path
+):
+    # before the final answers nothing of a proposal is given
+    assert coding.proposal_comparison(proposed.root, proposed.coding) == ""
+    proposal = proposed.coding / "proposals" / f"{RUN_NAME}.toml"
+    problems, taken = take_in_final(proposed, tmp_path, proposal)
+    assert problems == [] and taken is not None
+    again = coding.proposal_comparison(proposed.root, proposed.coding)
+    assert again == taken.summary and MARKER not in again
+    assert columns(again.splitlines()[1])[3:7] == [
+        "generator error",
+        "yes",
+        "yes",
+        "no",
+    ]
+    # a proposal that changed since the final answer is not the one that was shown
+    proposal.write_text(
+        proposal.read_text().replace(MARKER, MARKER + " changed"), encoding="utf-8"
+    )
+    cells = columns(
+        coding.proposal_comparison(proposed.root, proposed.coding).splitlines()[1]
+    )
+    assert cells[1:4] == ["ambiguous knowledge", "generator error", "-"]
+    assert cells[4:7] == ["yes", "no", "-"]
