@@ -323,6 +323,8 @@ website:
                     file: docs/reference/review.formats.load.qmd
                   - text: "parse_time"
                     file: docs/reference/review.formats.parse_time.qmd
+                  - text: "seconds"
+                    file: docs/reference/review.formats.seconds.qmd
                   - text: "validate"
                     file: docs/reference/review.formats.validate.qmd
               - section: "review.vocab"
@@ -699,6 +701,7 @@ quartodoc:
         - review.formats.dump
         - review.formats.load
         - review.formats.parse_time
+        - review.formats.seconds
         - review.formats.validate
         - review.vocab.Term
         - review.vocab.names

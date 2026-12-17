@@ -18,7 +18,7 @@ from review_data import DATA
 
 from babregen._tools import ConfigurationError
 from babregen.review import KINDS, dump, load
-from babregen.review.formats import FIELDS, FORMAT, parse_time, validate
+from babregen.review.formats import FIELDS, FORMAT, parse_time, seconds, validate
 from babregen.review.vocab import (
     CATEGORIES,
     CONFIDENCE,
@@ -274,3 +274,10 @@ def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
     assert names(GAP_ANSWERS) == ("yes", "partly", "no")
     assert GATE_STAGES == ("blind", "second", "third")
     assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/1", "gate/1")
+
+
+def test_the_seconds_of_a_step_are_the_later_stamp_minus_the_earlier():
+    assert seconds("2026-01-31T09:30:00Z", "2026-01-31T09:31:05Z") == 65
+    assert seconds("2026-01-31T09:31:05Z", "2026-01-31T09:30:00Z") == -65
+    assert seconds("", "2026-01-31T09:30:00Z") is None
+    assert seconds("2026-01-31T09:30:00Z", "2026-13-45T25:61:61Z") is None

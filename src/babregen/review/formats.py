@@ -32,6 +32,7 @@ __all__ = [
     "dump",
     "load",
     "parse_time",
+    "seconds",
     "validate",
 ]
 
@@ -68,6 +69,31 @@ def parse_time(stamp: str) -> datetime | None:
         return datetime.strptime(stamp, _TIME_FORMAT).replace(tzinfo=UTC)
     except ValueError:
         return None
+
+
+def seconds(start: str, end: str) -> int | None:
+    """The whole seconds from one time stamp of the files to another; ``None`` if one names no moment.
+
+    The one rule for the time that a step of a review took: ``saved_at`` minus
+    ``started_at``. The value includes every pause between the two moments, and it is
+    negative when the second stamp is before the first.
+
+    Args:
+        start: The text of the earlier time field.
+        end: The text of the later time field.
+
+    Returns:
+        int | None: The seconds, or ``None`` if `parse_time` reads one stamp as ``None``.
+
+    Examples:
+        ```{python}
+        from babregen.review.formats import seconds
+
+        print(seconds("2026-01-31T09:30:00Z", "2026-01-31T09:31:05Z"), seconds("", "x"))
+        ```
+    """
+    a, b = parse_time(start), parse_time(end)
+    return None if a is None or b is None else int((b - a).total_seconds())
 
 
 @dataclass(frozen=True)

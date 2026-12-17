@@ -1292,8 +1292,8 @@ def _answer_problems(ctx: _Coding, path: Path, rel: str, want: _Want) -> list[Pr
 
 
 def _seconds(start: str, end: str) -> str:
-    a, b = formats.parse_time(start), formats.parse_time(end)
-    return "-" if a is None or b is None else str(int((b - a).total_seconds()))
+    took = formats.seconds(start, end)
+    return "-" if took is None else str(took)
 
 
 def summary_table(

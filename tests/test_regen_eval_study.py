@@ -669,7 +669,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         "| calc_other | samplepkg.core.calc | no expectation in the name | rejected | - |",
         "3 reproduced, 0 differ, 0 not scored again",
         f"| {UNIT} | 1 | 0 | 1 |",
-        "| calc-seed3-try1 | samplepkg.core.calc | missing knowledge | high |",
+        "| calc-seed3-try1 | samplepkg.core.calc | - | missing knowledge, high | - | - | - |",
         "The rules of this report found no deviation in the files.",
         "The study has 3 completed runs of 1 unit with 1 generator.",
     ):
@@ -2262,3 +2262,96 @@ def test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_ht
         "D1 (clause 3): The model server was down for an hour." in b["items"]
         for b in lists
     )
+
+
+def test_the_coding_section_shows_the_own_answer_the_final_answer_and_the_seconds(
+    repo,
+):
+    study_dir = make_study(repo)
+    coding = study_dir / "coding"
+    (coding / "answers-own.toml").write_text(
+        '[[run]]\nname = "calc-seed3-try1"\ncategory = "generator error"\n'
+        'confidence = "low"\nstarted_at = "2026-01-31T09:00:00Z"\n'
+        'saved_at = "2026-01-31T09:07:18Z"\n',
+        encoding="utf-8",
+    )
+    (coding / "answers-final.toml").write_text(
+        '[[run]]\nname = "calc-seed3-try1"\ncategory = "missing knowledge"\n'
+        'confidence = "high"\nstarted_at = "2026-01-31T10:00:00Z"\n'
+        'saved_at = "2026-01-31T10:00:10Z"\n',
+        encoding="utf-8",
+    )
+    (coding / "proposals").mkdir()
+    (coding / "proposals" / "calc-seed3-try1.toml").write_text(
+        'category = "PROPOSAL-TEXT"\nreason = "PROPOSAL-TEXT"\n', encoding="utf-8"
+    )
+    study = read(repo)
+    (row,) = study.categories
+    assert (row["own_category"], row["own_confidence"]) == ("generator error", "low")
+    assert (row["category"], row["confidence"]) == ("missing knowledge", "high")
+    assert (row["revised"], row["seconds_own"], row["seconds_final"]) == (True, 438, 10)
+    text = report_markdown(study)
+    assert (
+        "| run | unit | own answer | final answer | revised | seconds own | "
+        "seconds final | what the final answer says |"
+    ) in text
+    assert (
+        "| calc-seed3-try1 | samplepkg.core.calc | generator error, low | "
+        "missing knowledge, high | yes | 438 | 10 |"
+    ) in text
+    assert "They include every pause and are a record, not a measure of effort." in text
+    # the proposal of the model is no part of the study report, in any form
+    document = json.dumps(report_document(study))
+    for shown in (text, report_html(study), document):
+        assert "PROPOSAL-TEXT" not in shown
+    (table,) = [
+        block
+        for section in report_document(study)["sections"]
+        if section["title"] == "Coding of the rejected runs"
+        for block in section["blocks"]
+        if block["type"] == "table"
+    ]
+    assert table["header"][2:7] == [
+        "own answer",
+        "final answer",
+        "revised",
+        "seconds own",
+        "seconds final",
+    ]
+    assert table["rows"][0][2:7] == [
+        "generator error, low",
+        "missing knowledge, high",
+        "yes",
+        "438",
+        "10",
+    ]
+
+
+def test_a_coding_without_an_own_answer_or_a_time_shows_a_dash(repo):
+    study_dir = make_study(repo)
+    (row,) = read(
+        repo
+    ).categories  # no answers-own.toml, and no stamp in the final file
+    assert (row["own_category"], row["own_confidence"]) == ("", "")
+    assert (row["revised"], row["seconds_own"], row["seconds_final"]) == (
+        None,
+        None,
+        None,
+    )
+    (study_dir / "coding" / "answers-own.toml").write_text(
+        '[[run]]\nname = "another-run"\ncategory = "generator error"\n'
+        '[[run]]\nname = "calc-seed3-try1"\ncategory = "missing knowledge"\n'
+        'started_at = "not a time"\nsaved_at = "2026-01-31T09:07:18Z"\n',
+        encoding="utf-8",
+    )
+    study = read(repo)
+    (row,) = study.categories
+    assert (row["own_category"], row["revised"], row["seconds_own"]) == (
+        "missing knowledge",
+        False,
+        None,
+    )
+    assert (
+        "| calc-seed3-try1 | samplepkg.core.calc | missing knowledge | "
+        "missing knowledge, high | no | - | - |"
+    ) in report_markdown(study)

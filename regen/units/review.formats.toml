@@ -7,7 +7,7 @@ that the two human steps and `babregen mutate --out` write, a strict loader and 
 writer. The words that the table allows are the vocabularies of the codebook and the gate, in
 `babregen.review.vocab`."""
 pace = "slow"
-public = ["FIELDS", "FORMAT", "KINDS", "Field", "dump", "load", "parse_time", "validate"]
+public = ["FIELDS", "FORMAT", "KINDS", "Field", "dump", "load", "parse_time", "seconds", "validate"]
 depends_on = ["babregen._tools", "babregen.review", "babregen.spec"]
 evaluations = ["tests/test_regen_eval_review_formats.py"]
 unit_tests = []
@@ -178,3 +178,21 @@ note = "names `FIELDS` as the table of the file formats"
 [[consumers]]
 ref = "tests/study_help.py"
 kind = "test"
+
+[[intent]]
+id = "FMT-4"
+scope = "seconds"
+invariant = """
+seconds gives the whole seconds from one time stamp of the review files to another, the later
+minus the earlier, read by parse_time. It is None if one stamp names no moment, and negative if
+the second stamp is before the first. It is the one rule for the time that a step of a review
+took: the table of babregen coding report and the study report both use it."""
+reason = """
+Two reports show the time of a coding step. With two rules they could show two numbers for the
+same files."""
+evaluations = ["test_the_seconds_of_a_step_are_the_later_stamp_minus_the_earlier"]
+decisions = ["report-shows-both-answers"]
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"

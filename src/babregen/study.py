@@ -69,6 +69,7 @@ from babregen.redraft import (
     redraft_lines,
 )
 from babregen.review import vocab
+from babregen.review.formats import seconds
 from babregen.review.results import CATEGORY_ACTIONS, VERDICT_ACTIONS
 from babregen.review.runs import failing_evaluations
 from babregen.spec import RegenSpec, SpecError
@@ -354,6 +355,11 @@ class _CategoryRow(TypedDict):
     category: str
     confidence: str
     reason: str
+    own_category: str
+    own_confidence: str
+    revised: bool | None
+    seconds_own: int | None
+    seconds_final: int | None
 
 
 class _AttemptRow(TypedDict):
@@ -475,7 +481,12 @@ class Study:
             ``reason``.
         coding (str): ``not done``, ``open`` or ``complete``.
         categories (tuple[Mapping[str, object], ...]): ``run``, ``unit``, ``category``,
-            ``confidence``, ``reason``.
+            ``confidence``, ``reason`` (the final answer, from ``answers-final.toml``),
+            ``own_category``, ``own_confidence`` (the own answer, from
+            ``answers-own.toml``; empty without one), ``revised`` (the two categories
+            differ; None without an own answer), ``seconds_own`` and ``seconds_final``
+            (``saved_at`` minus ``started_at`` of each answer; None where a stamp is
+            missing).
         deviations (tuple[str, ...]): What the files show against the protocol.
         recommendations (tuple[Recommendation, ...]): What follows, from fixed rules, in
             the order of the report: by place, and by priority within a place.
@@ -634,6 +645,13 @@ def _tables(record: Row, key: str) -> list[Row]:
     if not isinstance(value, list):
         return []
     return [v for v in value if isinstance(v, Mapping)]
+
+
+def _answer(category: str, confidence: str) -> str:
+    """A category and its confidence as one cell; ``-`` without a category."""
+    if not category:
+        return "-"
+    return f"{category}, {confidence}" if confidence else category
 
 
 def _full_unit(spec: RegenSpec, name: str) -> str:
@@ -1617,15 +1635,41 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         if (path / "coding" / "answers-final.toml").is_file():
             coding = "complete"
             answers = _toml(path / "coding" / "answers-final.toml")
+            first = path / "coding" / "answers-own.toml"
+            own = {
+                str(row.get("name", "")): row
+                for row in _tables(_toml(first) if first.is_file() else {}, "run")
+            }
+
+            def took(row: Row) -> int | None:
+                return seconds(
+                    str(row.get("started_at", "")), str(row.get("saved_at", ""))
+                )
+
             for answer in _tables(answers, "run"):
                 name = str(answer.get("name", ""))
+                before = own.get(name)
+                category = str(answer.get("category", ""))
                 categories.append(
                     {
                         "run": name,
                         "unit": units_of.get(name, ""),
-                        "category": str(answer.get("category", "")),
+                        "category": category,
                         "confidence": str(answer.get("confidence", "")),
                         "reason": " ".join(str(answer.get("reason", "")).split()),
+                        "own_category": (
+                            str(before.get("category", "")) if before else ""
+                        ),
+                        "own_confidence": (
+                            str(before.get("confidence", "")) if before else ""
+                        ),
+                        "revised": (
+                            str(before.get("category", "")) != category
+                            if before
+                            else None
+                        ),
+                        "seconds_own": took(before) if before else None,
+                        "seconds_final": took(answer),
                     }
                 )
 
@@ -3354,13 +3398,27 @@ def _sections(study: Study) -> list[_Section]:
     coding: list[_Block]
     if study.coding == "complete":
         coding = [
-            [["run", "unit", "category", "confidence", "what it says"]]
+            [
+                [
+                    "run",
+                    "unit",
+                    "own answer",
+                    "final answer",
+                    "revised",
+                    "seconds own",
+                    "seconds final",
+                    "what the final answer says",
+                ]
+            ]
             + [
                 [
                     str(c["run"]),
                     str(c["unit"]) or "-",
-                    str(c["category"]),
-                    str(c["confidence"]) or "-",
+                    _answer(c["own_category"], c["own_confidence"]),
+                    _answer(c["category"], c["confidence"]),
+                    "-" if c["revised"] is None else ("yes" if c["revised"] else "no"),
+                    "-" if c["seconds_own"] is None else str(c["seconds_own"]),
+                    "-" if c["seconds_final"] is None else str(c["seconds_final"]),
                     (
                         CATEGORY_ACTIONS[str(c["category"])].says
                         if c["category"] in CATEGORY_ACTIONS
@@ -3369,10 +3427,19 @@ def _sections(study: Study) -> list[_Section]:
                 ]
                 for c in study.categories
             ],
+            (
+                "The own answer is the one given before the proposal was shown "
+                "(`answers-own.toml`), the final answer the one given after it "
+                "(`answers-final.toml`). The seconds are the time from the start of a "
+                "run on the page to the saving of its answer, as the files record them. "
+                "They include every pause and are a record, not a measure of effort. A "
+                "value that the files do not hold is shown as `-`."
+            ),
             ("categories", "Categories of the coding, by unit."),
             (
                 f"`babregen coding report {study.path}/coding` prints the answers of both "
-                "stages, and `babregen coding check` verifies the files."
+                "stages beside the proposal, and `babregen coding check` verifies the "
+                "files."
             ),
         ]
     elif study.coding == "open":

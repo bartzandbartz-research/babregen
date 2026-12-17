@@ -268,6 +268,14 @@ each completed run after the first of its unit and seed (the one that started fi
 the runs has a row against that first run that says whether the first prompt, the first reply, the final module and the verdict
 are the same (`yes`, `no`, or `-` if a record does not hold the value).
 
+The section on the coding of the rejected runs has one row for each coded run: the own
+answer, given before the proposal was shown (`coding/answers-own.toml`), the final answer
+(`coding/answers-final.toml`), each as category and confidence, whether the category was
+revised, and the seconds of both steps. The seconds are `saved_at` minus `started_at` of an
+answer. They include every pause and are a record, not a measure of effort. A value that the
+files do not hold is shown as `-`. The proposal of the model is not in this report:
+[`coding report`](review.qmd) prints the answers beside it.
+
 The section on the integrity of the archive recomputes the SHA-256 of the archived
 `bundle.md` of each run, of the kept module of each attempt and of the final candidate, and
 compares them with `inputs.bundle_sha256`, `attempt.sha256` and `final.sha256`. It checks
@@ -312,6 +320,7 @@ The command finds the files by their place:
 | `deviations.toml` | the deviations that a person recorded | `babregen add-deviation` |
 | `gate/verdicts.toml` | the verdicts on the surviving mutants | `babregen gate intake` |
 | `coding/answers-final.toml` | the categories of the rejected runs | `babregen coding intake` |
+| `coding/answers-own.toml` | the own answers, given before the proposal was shown | `babregen coding intake` |
 
 : Where `babregen report` reads. {#tbl-report-places}
 
