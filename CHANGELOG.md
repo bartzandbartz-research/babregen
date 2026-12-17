@@ -1,4 +1,21 @@
 
+## [0.21.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.20.0...v0.21.0) (2026-12-17)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([802a1e8](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/802a1e8545934df799be1d1c7a47faac8634d15f))
+* refresh freeze cache for the review guide and the outcome reader ([2ebb6a9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2ebb6a9a0499323598214dc2519b77ea9028f783))
+
+
+### Features
+
+* **review:** the first page of `babregen coding` opens with one paragraph and a table of the runs. Each run shows one mark for each evaluation of each attempt (passed, failed, error, did not run; the shape tells the state), one row for every evaluation that failed, and the diff of the last repair. A row opens to the test function at the base commit with the failing line marked, the crash text of pytest, and the intent of `bundle.md` that lists the evaluation. The categories, the procedure and the rules open on demand. The print shows what is open on the screen. ([162f23f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/162f23f2717a9ea199227e0ca5b905d2d5ff9626))
+* **review:** the second page shows the own answer and the proposal side by side and says whether their categories are the same; the causes and the comment of the second agent open on demand.
+* **review:** `review.runs.evaluation_outcomes` reads the progress lines of pytest of an attempt.
+* **review:** the new style rules are part of the one style sheet of the review pages, so the bytes of the gate pages change. A coding or a gate made with 0.20.0 stays bound to that version: `check` skips the comparison of the page files with a note. The decision record is `regen/decisions/coding-page-rows.toml`.
+
+
 ## [0.20.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.19.0...v0.20.0) (2026-12-16)
 
 
