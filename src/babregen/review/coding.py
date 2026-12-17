@@ -47,6 +47,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
+from babregen.review import _coding_view as _view
 from babregen.review import _engine, formats, vocab
 from babregen.review._briefs_coding import (
     PROCEDURE,
@@ -721,9 +722,15 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
         )
     else:
         head = "no module was written"
+    history = _history(run) + "."
     summary = (
         f"<p>Unit <code>{esc(run.unit)}</code> &middot; protocol {esc(run.protocol)} &middot; "
-        f'{head}</p><p class="small">{esc(_history(run))}.</p>'
+        f"{head}</p>"
+        + (
+            f"<p>{marks}</p>"
+            if (marks := _view.strip(run, history))
+            else f'<p class="small">{esc(history)}</p>'
+        )
     )
     parts: list[str] = []
     failures = evaluation_failures(run) if final else ()
@@ -734,13 +741,7 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
         )
         listed = final.evaluations_failed + final.evaluations_errors
         if failures:
-            items = "".join(
-                f"<li><code>{esc(f.kind)} {esc(f.nodeid)}</code>"
-                + (f"<pre>{esc(chr(10).join(f.crash))}</pre>" if f.crash else "")
-                + "</li>"
-                for f in failures
-            )
-            parts.append(f"<ul>{items}</ul>")
+            parts.append(_view.rows_html(run, lambda name: reader.lines(run, name)))
             if len(failures) != listed:
                 parts.append(
                     f'<p class="small">The file lists {len(failures)}, run.toml counts {listed}.</p>'
@@ -818,6 +819,8 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
             pieces.append(
                 f'<p class="small">{esc(name)} is not in the repository at {run.base[:7]}.</p>'
             )
+    if final:
+        parts.append("<h3>What the last repair changed</h3>" + _view.diff_html(run))
     parts.append("<h3>Files, with line numbers</h3>" + "".join(pieces))
     parts.append(details("The categories", terms_table(vocab.CATEGORIES)))
     return summary, "".join(parts)
@@ -828,91 +831,113 @@ def _quote_html(quote: dict[str, object]) -> str:
     return f'<p class="small"><strong>{esc(label)}</strong></p><pre>{esc(quote["text"])}</pre>'
 
 
+def _pairs(pairs: list[tuple[str, object]]) -> str:
+    rows = "".join(
+        f"<dt>{esc(key)}</dt><dd>{esc(value)}</dd>" for key, value in pairs if value
+    )
+    return f"<dl>{rows}</dl>"
+
+
+def _side_by_side(own: dict[str, object], evidence: Evidence) -> str:
+    """The own answer and the proposal next to each other, and whether they name one category."""
+    data = evidence.proposal
+    assert data is not None
+    left = _pairs(
+        [
+            ("Category", own["category"]),
+            ("Confidence", own["confidence"]),
+            ("The gap report names the dominant cause", own.get("gap_report", "")),
+            ("Reason", own["reason"]),
+            ("Note", own["note"]),
+        ]
+    )
+    right = _pairs(
+        [
+            ("Proposed category", data["category"]),
+            ("Confidence of the proposer", data["confidence"]),
+            ("The gap report names the dominant cause", data.get("gap_report", "")),
+            ("Dominant cause", data["dominant_cause"]),
+            ("Why", data["reason"]),
+        ]
+    )
+    same = (
+        "the same category"
+        if own["category"] == data["category"]
+        else "different categories"
+    )
+    return (
+        "<h3>Your answer and the proposal</h3>"
+        '<div class="two"><div><h4>Your own answer (saved on the first page)</h4>'
+        f"{left}</div><div><h4>Proposal of {esc(data['proposed_by'])}</h4>{right}</div></div>"
+        f'<p class="small">Your answer and the proposal name {same}.</p>'
+    )
+
+
 def _proposal_html(evidence: Evidence) -> str:
-    """The proposal with its checked quotes and the check of a second agent: the second page."""
+    """The causes of the proposal with their checked quotes, the gap report and the check
+    of a second agent: what the second page shows below the two answers."""
     data = evidence.proposal
     assert data is not None
     total = data["evaluations_total"]
-    out = [
-        f"<h3>Proposal of {esc(data['proposed_by'])}</h3>",
+    out = []
+    second = evidence.second
+    if second is None:
+        out.append('<p class="small">No second agent checked this proposal.</p>')
+    elif second["agrees"]:
+        out.append(
+            f"<p><strong>Second agent ({esc(second['checked_by'])}):</strong> agrees.</p>"
+            + details("Comment of the second agent", f"<p>{esc(second['comment'])}</p>")
+        )
+    else:
+        out.append(
+            f"<p><strong>Second agent ({esc(second['checked_by'])}) disagrees</strong> and "
+            f"reads the run as {esc(second['category'])}.</p>"
+            + details("Comment of the second agent", f"<p>{esc(second['comment'])}</p>")
+        )
+    out += [
+        "<h3>The causes of the proposal</h3>",
         '<p class="small">babregen compared every quote with its file.</p>',
     ]
     for number, group in enumerate(_engine.tables(data, "group"), 1):
         lead = ", proposed as dominant" if number == data["dominant_group"] else ""
-        out += [
-            (
-                f'<h4>Cause {number}: {esc(group["title"])} <span class="small">fails '
-                f"{group['evaluations']} of {total} evaluations{lead}</span></h4>"
-            ),
+        body = [
             f"<p><strong>Expected:</strong> {esc(group['expected'])}</p>",
             f"<p><strong>Delivered:</strong> {esc(group['delivered'])}</p>",
         ]
         quotes = _engine.tables(group, "quote", optional=True)
-        out += [_quote_html(q) for q in quotes if q["role"] != "records"]
+        body += [_quote_html(q) for q in quotes if q["role"] != "records"]
         records = [q for q in quotes if q["role"] == "records"]
         if records:
-            out += [_quote_html(q) for q in records]
+            body += [_quote_html(q) for q in records]
         else:
-            out.append(
+            body.append(
                 "<p><strong>Records:</strong> no passage found. Searched for: "
                 f"{esc(group['records_searched'])}</p>"
             )
         tests = "".join(
             f"<li><code>{esc(t)}</code></li>" for t in _engine.strings(group, "tests")
         )
+        body.append(
+            f'<p class="small">The failing evaluations of this cause:</p><ul>{tests}</ul>'
+        )
         out.append(
-            details("The failing evaluations of this cause", f"<ul>{tests}</ul>")
+            details(
+                f"Cause {number}: {group['title']} (fails {group['evaluations']} of "
+                f"{total} evaluations{lead})",
+                "".join(body),
+            )
         )
     if "gap_report" in data:
-        out += [
-            "<h4>Gap report</h4>",
-            (
-                '<p>Proposed answer to "does it name the dominant cause?": '
-                f"<strong>{esc(data['gap_report'])}</strong>. "
-                f"{esc(data['gap_report_comment'])}</p>"
-            ),
-        ]
-        out += [_quote_html(q) for q in _engine.tables(data, "quote", optional=True)]
-    out += [
-        f"<p><strong>Dominant cause:</strong> {esc(data['dominant_cause'])}</p>",
-        (
-            f"<p><strong>Proposed category:</strong> {esc(data['category'])} "
-            f"(confidence of the proposer: {esc(data['confidence'])}). "
-            f"<strong>Why:</strong> {esc(data['reason'])}</p>"
-        ),
-    ]
-    second = evidence.second
-    if second is None:
-        out.append('<p class="small">No second agent checked this proposal.</p>')
-    elif second["agrees"]:
         out.append(
-            f"<p><strong>Second agent ({esc(second['checked_by'])}):</strong> agrees. "
-            f"{esc(second['comment'])}</p>"
-        )
-    else:
-        out.append(
-            f"<p><strong>Second agent ({esc(second['checked_by'])}) disagrees</strong> and "
-            f"reads the run as {esc(second['category'])}. {esc(second['comment'])}</p>"
+            details(
+                "Gap report: the comment and the quotes of the proposal",
+                f"<p>{esc(data['gap_report_comment'])}</p>"
+                + "".join(
+                    _quote_html(q) for q in _engine.tables(data, "quote", optional=True)
+                ),
+            )
         )
     return "".join(out)
-
-
-def _own_html(row: dict[str, object]) -> str:
-    """The own answer of the rater, as the second page repeats it."""
-    gap = (
-        f" The gap report names the dominant cause: <strong>{esc(row['gap_report'])}</strong>."
-        if row.get("gap_report")
-        else ""
-    )
-    note = (
-        f' <span class="small">Note: {esc(row["note"])}</span>' if row["note"] else ""
-    )
-    return (
-        "<h3>Your own answer (saved on the first page)</h3>"
-        f"<p>Category <strong>{esc(row['category'])}</strong>, confidence "
-        f"{esc(row['confidence'])}.{gap} <strong>Reason:</strong> {esc(row['reason'])}"
-        f"{note}</p>"
-    )
 
 
 def _vocabulary_intro() -> str:
@@ -954,6 +979,11 @@ _INTRO = {
         "answer every run, then hand in the answers with the bar at the top.</p>"
     ),
 }
+_ON_DEMAND = "Categories, confidence, the question about the gap report, the procedure and the rules"
+_PRINT = (
+    '<p class="printnote">This print shows what was open on the screen. A closed row or '
+    "file is not printed: open it before printing.</p>"
+)
 _FROM_ITEM = ("name", "run_sha256", "proposal_sha256")
 _NOT_ASKED = {OWN: ("proposal_sha256",), FINAL: ("gap_report",)}
 
@@ -962,6 +992,7 @@ def _spec(
     ctx: _Coding,
     stage: str,
     items: list[Item],
+    runs: list[Run],
     questions: tuple[Question, ...],
     previous_sha256: str,
 ) -> PageSpec:
@@ -976,7 +1007,10 @@ def _spec(
             f"Coding of {count} rejected {'run' if count == 1 else 'runs'}, stage "
             f"{number} of {len(vocab.CODING_STAGES)}: {what}"
         ),
-        intro_html=_INTRO[stage] + _vocabulary_intro(),
+        intro_html=_PRINT
+        + _INTRO[stage]
+        + details(_ON_DEMAND, _vocabulary_intro())
+        + _view.overview([(run, _history(run) + ".") for run in runs]),
         items=tuple(items),
         questions=questions,
         start_key="started_at",
@@ -1030,7 +1064,7 @@ def _own_spec(ctx: _Coding, reader: _Reader) -> PageSpec:
         Question("reason", "4. Reason, one line", kind="line"),
         _NOTE,
     )
-    return _spec(ctx, OWN, items, questions, "")
+    return _spec(ctx, OWN, items, [e.run for e in ctx.entries], questions, "")
 
 
 @dataclass(frozen=True)
@@ -1062,7 +1096,9 @@ def _final_spec(ctx: _Coding, reader: _Reader, final: _Final) -> PageSpec:
                 f"run-{number}",
                 f"Run {number} of {len(shown)}: {entry.name}",
                 summary_html=summary,
-                facts_html=facts + _own_html(own) + _proposal_html(evidence),
+                facts_html=facts
+                + _side_by_side(own, evidence)
+                + _proposal_html(evidence),
                 consts={
                     "name": entry.name,
                     "run_sha256": entry.run.run_sha256,
@@ -1083,7 +1119,9 @@ def _final_spec(ctx: _Coding, reader: _Reader, final: _Final) -> PageSpec:
         ),
         _NOTE,
     )
-    return _spec(ctx, FINAL, items, questions, final.previous_sha256)
+    return _spec(
+        ctx, FINAL, items, [e.run for e in shown], questions, final.previous_sha256
+    )
 
 
 def _own_answers(ctx: _Coding) -> tuple[dict[str, dict[str, object]], list[Problem]]:

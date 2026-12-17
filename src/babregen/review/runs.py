@@ -11,6 +11,7 @@ list of files. It never judges and never writes.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +27,7 @@ __all__ = [
     "candidate_file",
     "dependents_failures",
     "evaluation_failures",
+    "evaluation_outcomes",
     "evaluation_skips",
     "failing_evaluations",
     "file_at",
@@ -36,6 +38,9 @@ SUMMARY = "babregen: failing evaluations"
 """The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text
 that the runner prints (a pinned part of the stability contract)."""
 
+_PROGRESS = re.compile(
+    r"^([.FEsxX]+) +\[ *\d+%\]$", re.MULTILINE
+)  # a progress line of pytest -q
 _SKIPPED = "babregen: skipped evaluations"  # the line of the judge before the skips
 _INDENT = "    "
 
@@ -325,6 +330,50 @@ def evaluation_failures(run: Run, n: int | None = None) -> tuple[Failure, ...]:
     if not n or not file.is_file():
         return ()
     return failing_evaluations(file.read_text(encoding="utf-8"))
+
+
+def evaluation_outcomes(run: Run, n: int | None = None) -> str:
+    """The outcome of every evaluation of an attempt of `run`, in the order pytest ran them.
+
+    The judge runs pytest quietly, so ``evaluations-<n>.txt`` holds progress lines: one
+    character for each evaluation (``.`` passed, ``F`` failed, ``E`` error, ``s`` skipped,
+    ``x`` and ``X`` expected failures) and the percentage in brackets. The lines before
+    the block `SUMMARY` are joined. The file names only the evaluations that failed, so a
+    position has a name only where the reader matches it with `evaluation_failures`.
+
+    Args:
+        run: The run.
+        n: The attempt; the final attempt if omitted.
+
+    Returns:
+        str: One character for each evaluation; empty if the run has no such attempt, the
+            file is missing or it holds no progress line.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.review.runs import evaluation_outcomes, read_run
+
+        record = (
+            'unit = "calc"\\nprotocol = "score"\\nstatus = "completed"\\n'
+            '[base]\\ncommit = "' + "a" * 40 + '"\\n[final]\\nattempt = 1\\n'
+            "[[attempt]]\\nn = 1\\nwrote_module = true\\n"
+        )
+        text = ".F.                    [100%]\\n1 failed, 2 passed in <time>\\n"
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "run.toml").write_text(record)
+            (Path(tmp) / "evaluations-1.txt").write_text(text)
+            print(evaluation_outcomes(read_run(Path(tmp))))
+        ```
+    """
+    n = n or run.final_attempt
+    file = run.path / f"evaluations-{n}.txt"
+    if not n or not file.is_file():
+        return ""
+    text = file.read_text(encoding="utf-8")
+    return "".join(_PROGRESS.findall(text.split(f"\n{SUMMARY}\n", 1)[0]))
 
 
 def evaluation_skips(run: Run, n: int | None = None) -> tuple[Failure, ...]:

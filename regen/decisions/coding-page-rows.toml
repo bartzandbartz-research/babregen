@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The coding pages show the attempts of a run as marks and the failing test as an excerpt"""
+date = 2026-12-17
+status = "active"
+driver = """
+On the walk of 2026-12-17 the first coding page was hard to read. The attempts of a run were one
+line of counts, which hid that a repair fixed one evaluation and broke another. The code of a
+failing test was inside a file of more than a hundred lines behind a details element. The four
+runs of the study on spanregen were coded in 438, 26, 22 and 21 seconds."""
+decision = """
+(1) A coding page opens with one paragraph of instruction; the categories, the procedure and the
+rules open on demand. A table then lists the runs of the page. It shows, for each attempt, one
+mark for each evaluation in the order of the run of pytest: passed, failed, error, did not run.
+The state of a mark is told by its shape; colour only repeats it. The legend names the marks
+that occur and no other. (2) Each run shows one row for every evaluation that failed in an
+attempt, with one mark for each attempt and what the marks say in words, and one row that counts
+the others, because the files of a run name only the evaluations that failed. The row of an
+evaluation that fails in the final attempt opens to its node id, to the test function at the
+base commit with the line that failed marked, to the unchanged crash text of pytest, and to the
+intent of bundle.md that lists the evaluation, with the line of its invariant. The outcomes come
+from the progress lines of evaluations-<n>.txt and the names from its block of failing
+evaluations. Where the two do not match, the failures of the final attempt are listed without
+marks. (3) The page shows the diff of the final module against the kept module of the attempt
+before it. (4) Every file that the page showed before stays on the page, with line numbers. (5)
+Everything that a page shows before the answer comes from a fixed rule on the files of the run
+and on the evaluation files at the base commit. A page shows no diff against the original
+module, no text written by a model, no other run, and neither the time nor the tokens of a run.
+(6) The second page shows the own answer and the proposal side by side and says in one plain
+sentence whether their categories are the same. The causes with their quotes and the comment of
+the second agent open on demand. (7) The print shows what is open on the screen, and the page
+says so on paper. (8) The rules of the style are part of the one style sheet of the review
+pages, so the bytes of the gate pages change with this release. A coding stays bound to the
+version that built its pages, and no layout number is added. The decision protects this: a rater
+sees what failed, in which attempt and where, without opening a file, and nothing that is shown
+before the answer is an interpretation."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
+evidence = [
+    "file:tests/test_regen_eval_review_coding.py",
+    "file:tests/test_regen_eval_review_runs.py",
+]
+assumes = [
+    """
+    the judge runs pytest quietly, so that evaluations-<n>.txt holds one progress character for
+    each evaluation""",
+    "the kept module of every attempt that wrote one lies in the run directory",
+]
+
+[[alternatives]]
+option = "a stacked bar for each attempt"
+rejected_because = "it shows equal bars where a repair exchanged one failure for another"
+
+[[alternatives]]
+option = "rows grouped by intent, with the sentence of the intent"
+rejected_because = """
+it does the step of the procedure in which the rater finds the place in the bundle, and a group
+without an intent would point at one category"""
+
+[[alternatives]]
+option = "the form beside the evidence, in two columns"
+rejected_because = "it changes the section of the page engine, which the gate pages share"
+
+[[alternatives]]
+option = "a diff of the final module against the original module"
+rejected_because = """
+the rules of the page say that the original module is no argument for what the records say"""
+
+[[alternatives]]
+option = "a print that opens every closed block"
+rejected_because = """
+four runs gave about 100 pages, of which about 86 were whole files, and the bundle of a unit was
+printed once for each of its runs"""

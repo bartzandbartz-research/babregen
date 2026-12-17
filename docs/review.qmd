@@ -197,12 +197,28 @@ person can still change it. A name that the browser stored for the page wins ove
 The name is part of the page file only. `page_sha256` does not cover it. `babregen check`
 takes it out before it compares a page file with the rebuild.
 
+A coding page opens with one paragraph of instruction. The categories, the procedure and the
+rules are on the page, closed. A table then lists the runs of the page, with one mark for each
+evaluation of each attempt: a hollow square passed, a filled square failed, a cross is an
+error, a dashed square did not run. The state is told by the shape, so a print in grey reads
+the same.
+
 The first coding page has one section for each run. The section opens with a button. After the
 person has pressed it, the section shows the facts of the run so that no other file needs to
-be opened: the unit, the protocol, the history of the attempts, the failing evaluations of the
-final attempt with their crash lines, the counts of the dependents and unit tests, the files
-with line numbers and the definition of every category. Then the person answers. The second
-page has a section for each run that has a proposal; see below.
+be opened. It has one row for every evaluation that failed in an attempt, with one mark for
+each attempt and what the marks say in words, for example that an evaluation passes from
+attempt 2. The row of an evaluation that fails in the final attempt opens to the test function
+at the base commit with the line that failed marked, to the crash lines of pytest, and to the
+intent of `bundle.md` that lists the evaluation. The files of a run name only the evaluations
+that failed, so one row counts the others. The section then shows the counts of the dependents
+and unit tests, the diff of the final module against the kept module before it, the files with
+line numbers and the definition of every category. Then the person answers. The second page
+has a section for each run that has a proposal; see below.
+
+Everything that a page shows before the answer comes from a fixed rule on the files of the run
+and on the evaluation files at the base commit. A page shows no other run, no diff against the
+original module and no text of a model. A print shows what is open on the screen: a closed row
+or file is not printed, and the page says so on paper.
 
 The gate pages have one section for each survivor. A section shows the module and the line,
 the enclosing definition from the real source with the changed lines marked, the change as
@@ -275,7 +291,9 @@ A proposal that is written or changed later invalidates neither the page nor its
 `coding intake` takes the answers in as `answers-own.toml`. After that file is committed
 and unchanged, `coding page` builds the second page. It holds, for every run that has a
 proposal, the same facts, the own answer, the proposal with every quote that `coding check`
-compared to its file, and the verdict of a second agent where there is one. It asks for the
+compared to its file, and the verdict of a second agent where there is one. The own answer and
+the proposal stand side by side, and one sentence says whether they name the same category.
+The causes with their quotes and the comment of the second agent open on demand. It asks for the
 final category and confidence, with a reason that is required where the final category
 differs from the own one. The second page is refused while a proposal fails `coding check`.
 The final answers carry the hash of `answers-own.toml` as `previous_sha256`, a chain that

@@ -14,6 +14,7 @@ public = [
     "candidate_file",
     "dependents_failures",
     "evaluation_failures",
+    "evaluation_outcomes",
     "evaluation_skips",
     "failing_evaluations",
     "file_at",
@@ -123,3 +124,23 @@ The rule accept/2 rejects a run for an evaluation that did not run. A reader of 
 the coding page, must see the count and the reasons, or the run looks rejected without a cause."""
 evaluations = ["test_the_evaluations_that_did_not_run_are_counted_and_listed"]
 decisions = ["acceptance-counts-skips"]
+
+[[consumers]]
+ref = "src/babregen/review/_coding_view.py"
+kind = "code"
+note = "the outcomes and the failures of each attempt, and the kept modules"
+
+[[intent]]
+id = "RUN-5"
+scope = "evaluation_outcomes"
+invariant = """
+evaluation_outcomes gives one character for each evaluation of an attempt, in the order in which
+pytest ran them: the progress lines of evaluations-<n>.txt before the block of failing
+evaluations, joined. A line after that block is no progress line. The result is empty if the run
+has no such attempt, the file is missing, or it holds no progress line. It names no evaluation."""
+reason = """
+The record of an attempt holds counts only, and equal counts hide that a repair fixed one
+evaluation and broke another. The coding page shows each evaluation of each attempt, and it must
+read the outcomes from the file that the judge wrote and not compute them again."""
+evaluations = ["test_the_outcomes_of_an_attempt_are_the_progress_lines_of_pytest"]
+decisions = ["review-pages", "coding-page-rows"]

@@ -17,6 +17,7 @@ depends_on = [
     "babregen.judge",
     "babregen.review",
     "babregen.review._briefs_coding",
+    "babregen.review._coding_view",
     "babregen.review.gate",
     "babregen.review.page",
     "babregen.review.runs",
@@ -253,7 +254,9 @@ The second page is built only after answers-own.toml is taken in and committed a
 the check. It holds, for every run that has a proposal and for no other, the facts of the first
 page, the own answer of the rater, the checked proposal with its quotes and the check of a second
 agent, all in the visible markup, and asks for the final category and confidence, with a reason
-that is required where the final category differs from the own one. A run without a proposal is
+that is required where the final category differs from the own one. The own answer and the
+proposal stand side by side, and one sentence says whether they name the same category; the
+causes with their quotes and the comment of the second agent are in the markup, closed. A run without a proposal is
 finished after the first stage. If no run has a proposal there is no second stage, and page
 says so. Once both stages are taken in there is nothing left to build, and a page that exists
 must be the rebuild."""
@@ -368,3 +371,38 @@ added to one copy only would let a page be built that the intake then refuses, o
 round."""
 evaluations = ["test_page_rebuild_and_intake_refuse_a_second_stage_with_the_same_words"]
 decisions = ["review-pages"]
+
+[[intent]]
+id = "COD-11"
+scope = "page, both stages: the picture of a run"
+invariant = """
+A page opens with one paragraph of instruction; the vocabulary, the procedure and the rules are
+on it, closed. A table lists the runs of the page with one mark for each evaluation of each
+attempt, and the attempts in words as the label of the picture. Each run has one row for every
+evaluation that failed in an attempt, with one mark for each attempt and what the marks say in
+words, and one row that counts the evaluations that the files do not name. The row of an
+evaluation that fails in the final attempt opens to its node id, to the test function at the
+base commit with the line that the crash text names marked, to the unchanged crash text, and to
+the intent of bundle.md that lists the evaluation, with the line of its invariant. Where the
+failures that an attempt lists cannot be matched with its progress lines, the failures of the
+final attempt are listed without marks. The page shows the diff of the final module against the
+kept module before it, or says that there is none. The legend names the marks that occur and no
+other. The state of a mark is told by its shape. Everything of this comes from a fixed rule on
+the files of the run and on the evaluation files at the base commit: no other run, no original
+module and no text of a model. The print shows what is open on the screen, and the page says so
+on paper."""
+reason = """
+On the walk of 2026-12-17 the attempts of a run were one line of counts, and the code of a
+failing test was inside a file of more than a hundred lines behind a details element; four runs
+were coded in 438, 26, 22 and 21 seconds. A rater must see what failed, in which attempt, and
+where, without opening a file, and nothing that is shown before the answer may be an
+interpretation, because that would be a proposal on the page of the own answer."""
+evaluations = [
+    "test_the_first_page_shows_each_attempt_as_marks_and_what_a_repair_changed",
+    "test_a_row_opens_to_the_failing_test_with_its_line_marked_and_names_the_intent",
+    "test_a_run_whose_failures_cannot_be_matched_lists_them_without_marks",
+    "test_the_first_page_shows_the_diff_of_the_last_repair",
+    "test_a_run_with_one_attempt_says_that_no_module_came_before",
+    "test_the_introduction_shows_one_paragraph_the_runs_and_the_print_note",
+]
+decisions = ["review-pages", "coding-page-rows"]

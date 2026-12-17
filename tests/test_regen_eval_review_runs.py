@@ -25,6 +25,7 @@ from babregen.review.runs import (
     candidate_file,
     dependents_failures,
     evaluation_failures,
+    evaluation_outcomes,
     failing_evaluations,
     file_at,
     read_run,
@@ -224,3 +225,25 @@ def test_upstream_contains_follows_a_bare_remote(nested: Path, tmp_path: Path):
 def test_not_a_repository_is_a_configuration_error(tmp_path: Path):
     with pytest.raises(ConfigurationError):
         _git.prefix(tmp_path)
+
+
+def test_the_outcomes_of_an_attempt_are_the_progress_lines_of_pytest(tmp_path: Path):
+    run = read_run(RUN)
+    marks = evaluation_outcomes(run)
+    assert marks == ".FF.FF...F"
+    # one mark for each evaluation, and as many failures as the block lists
+    final = run.final
+    assert final is not None
+    assert len(marks) == final.evaluations_passed + final.evaluations_failed
+    assert marks.count("F") == len(evaluation_failures(run))
+    assert evaluation_outcomes(run, 2) == ""  # no such attempt
+    # a long run prints several progress lines; a line after the summary is no progress
+    copy = tmp_path / "long"
+    shutil.copytree(RUN, copy)
+    (copy / "evaluations-1.txt").write_text(
+        "..F.s   [ 50%]\n.E.xX   [100%]\n2 failed in <time>\n"
+        "babregen: failing evaluations\nFAILED t.py::a\n    t.py:3: boom\n..   [100%]\n"
+    )
+    assert evaluation_outcomes(read_run(copy)) == "..F.s.E.xX"
+    (copy / "evaluations-1.txt").write_text("ImportError: no module\n")
+    assert evaluation_outcomes(read_run(copy)) == ""

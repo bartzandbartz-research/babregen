@@ -300,3 +300,38 @@ def with_skips(run: Path) -> None:
         "SKIPPED tests/test_regen_eval_page.py::test_the_import\n"
     )
     file.write_text(text[:at] + block + text[at:], encoding="utf-8")
+
+
+def with_second_attempt(run: Path) -> None:
+    """Give a copied fixture run a second, final attempt: one evaluation passes from it,
+    another one fails from it, and one line of the module changed."""
+    record = run / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    assert "[final]\nattempt = 1\n" in text
+    text = text.replace("[final]\nattempt = 1\n", "[final]\nattempt = 2\n")
+    text += (
+        "\n[[attempt]]\nn = 2\nwrote_module = true\nevaluations_passed = 5\n"
+        "evaluations_failed = 5\nevaluations_errors = 0\n"
+    )
+    record.write_text(text, encoding="utf-8")
+    module = (run / "fibonacci-1.py").read_text(encoding="utf-8")
+    (run / "fibonacci-2.py").write_text(
+        module.replace("PHI = ", "GOLDEN = ", 1), encoding="utf-8"
+    )
+    file = "tests/test_regen_eval_fibonacci.py"
+    (run / "evaluations-2.txt").write_text(
+        ".F..FF..FF" + " " * 63 + "[100%]\n"
+        "5 failed, 5 passed in <time>\n"
+        "babregen: failing evaluations\n"
+        f"FAILED {file}::test_every_value_is_the_sum_of_the_two_before_it\n"
+        f"    {file}:22: assert 1 == 2\n"
+        f"FAILED {file}::test_an_index_that_is_not_an_int_raises_type_error[1.0]\n"
+        f"    {file}:39: Failed: DID NOT RAISE TypeError\n"
+        f"FAILED {file}::test_an_index_that_is_not_an_int_raises_type_error[2.5]\n"
+        f"    {file}:39: Failed: DID NOT RAISE TypeError\n"
+        f"FAILED {file}::test_a_negative_index_raises_value_error\n"
+        f"    {file}:50: Failed: DID NOT RAISE ValueError\n"
+        f"FAILED {file}::test_a_bool_index_raises_type_error\n"
+        f"    {file}:45: Failed: DID NOT RAISE TypeError\n",
+        encoding="utf-8",
+    )

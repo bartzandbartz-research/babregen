@@ -407,6 +407,8 @@ website:
                     file: docs/reference/review.runs.failing_evaluations.qmd
                   - text: "evaluation_failures"
                     file: docs/reference/review.runs.evaluation_failures.qmd
+                  - text: "evaluation_outcomes"
+                    file: docs/reference/review.runs.evaluation_outcomes.qmd
                   - text: "evaluation_skips"
                     file: docs/reference/review.runs.evaluation_skips.qmd
                   - text: "dependents_failures"
@@ -736,6 +738,7 @@ quartodoc:
         - review.runs.read_run
         - review.runs.failing_evaluations
         - review.runs.evaluation_failures
+        - review.runs.evaluation_outcomes
         - review.runs.evaluation_skips
         - review.runs.dependents_failures
         - review.runs.candidate_file

@@ -33,7 +33,7 @@ from coding_project import (
     write_proposal,
 )
 from conftest import edit, git, write
-from review_data import T0, T1, T2, with_skips
+from review_data import T0, T1, T2, with_second_attempt, with_skips
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
@@ -701,6 +701,114 @@ def test_the_first_page_shows_the_facts_so_that_no_other_file_needs_opening(star
     assert "then download the file" not in shown
 
 
+def test_the_first_page_shows_each_attempt_as_marks_and_what_a_repair_changed(project):
+    with_second_attempt(project.run)
+    coding.start(project.root, project.coding, [project.run])
+    shown = visible(own_page(project))
+    # the attempts in words are the label of the picture, and the picture has a mark each
+    label = 'aria-label="attempt 1: 5 of 10 passed; attempt 2: 5 of 10 passed."'
+    assert shown.count(label) == 2  # in the table of the runs and in the run
+    assert shown.count('aria-label="failed"') >= 10
+    row = re.compile(r'<(?:div class="r"|summary)>(.*?)</(?:div|summary)>', re.DOTALL)
+    rows = {
+        re.search(r"<code>(.*?)</code>", r).group(1): r
+        for r in row.findall(shown)
+        if "<code>" in r
+    }
+    states = {name: re.findall(r'aria-label="([^"]+)"', r) for name, r in rows.items()}
+    assert states["test_a_large_value_is_an_exact_int"] == ["failed", "passed"]
+    assert "passes from attempt 2" in rows["test_a_large_value_is_an_exact_int"]
+    assert states["test_a_negative_index_raises_value_error"] == ["passed", "failed"]
+    assert "fails from attempt 2" in rows["test_a_negative_index_raises_value_error"]
+    every = "test_every_value_is_the_sum_of_the_two_before_it"
+    assert states[every] == ["failed", "failed"]
+    assert "fails in every evaluated attempt" in rows[every]
+    # six evaluations failed in an attempt; the files do not name the other four
+    assert len(rows) == 6
+    assert "4 more evaluations, which the files do not name" in shown
+    # only an evaluation that fails in the final attempt opens
+    assert shown.count("<details><summary><span") == 5
+    # the legend names the marks that occur and no other
+    assert "did not run" not in shown and "attempt not evaluated" not in shown
+
+
+def test_a_row_opens_to_the_failing_test_with_its_line_marked_and_names_the_intent(
+    started,
+):
+    shown = visible(own_page(started))
+    # the crash names line 22 of the evaluation file at the base commit
+    assert (
+        "<b>22      assert fibonacci(100) == 354224848179261915075   "
+        "&lt;-- fails here</b>" in shown
+    )
+    assert "21  def test_a_large_value_is_an_exact_int():" in shown
+    assert "20  # line 20" not in shown.split("Files, with line numbers")[0]
+    # the intent of the bundle that lists the evaluation, with the line of its invariant
+    line = started.line_of("bundle.md", "- invariant: `fibonacci(0) == 0`")
+    assert (
+        "test_every_value_is_the_sum_of_the_two_before_it</code> &middot; named by "
+        f"intent FIB-1, <code>bundle.md</code> line {line}" in shown
+    )
+    # a crash line beyond the end of the file gives no excerpt, and the text of pytest stays
+    assert shown.count("&lt;-- fails here") == 1
+    assert "tests/test_regen_eval_fibonacci.py:39: Failed: DID NOT RAISE" in shown
+
+
+def test_a_run_whose_failures_cannot_be_matched_lists_them_without_marks(project):
+    file = project.run / "evaluations-1.txt"
+    text = file.read_text(encoding="utf-8")
+    file.write_text(text.replace(".FF.FF...F", ".FF.F....F", 1), encoding="utf-8")
+    coding.start(project.root, project.coding, [project.run])
+    shown = visible(own_page(project))
+    facts = shown.split("Failing evaluations of attempt 1")[1]
+    assert facts.count("<details><summary><span") == 5  # every failure is listed
+    assert 'aria-label="failed"' not in facts and "across the attempts" not in facts
+    assert "which the files do not name" not in facts
+    assert (
+        "FAILED tests/test_regen_eval_fibonacci.py::test_a_bool_index_raises_type_error"
+        in facts
+    )
+
+
+def test_the_first_page_shows_the_diff_of_the_last_repair(project):
+    with_second_attempt(project.run)
+    coding.start(project.root, project.coding, [project.run])
+    shown = visible(own_page(project))
+    assert (
+        "<details open><summary>fibonacci-2.py against fibonacci-1.py: 1 lines added, "
+        "1 removed</summary>" in shown
+    )
+    assert '<span class="d">-PHI = ' in shown and '<span class="a">+GOLDEN = ' in shown
+    assert '<span class="h">--- fibonacci-1.py</span>' in shown
+
+
+def test_a_run_with_one_attempt_says_that_no_module_came_before(started):
+    shown = visible(own_page(started))
+    assert "The final attempt has no kept module before it." in shown
+    assert 'class="diff"' not in shown
+
+
+def test_the_introduction_shows_one_paragraph_the_runs_and_the_print_note(started):
+    shown = visible(own_page(started))
+    top = shown.split('<div class="top">')[1].split("<section")[0]
+    # the vocabulary, the procedure and the rules are on the page, closed
+    closed = top.split("<details><summary>Categories, confidence")[1].split(
+        "</details>"
+    )[0]
+    assert "Procedure per run" in closed and "byte-level pinning" in closed
+    assert "<details open" not in top
+    # the table of the runs holds the name, the unit and the count of the final attempt
+    table = top.split("<h3>The runs</h3>")[1]
+    assert f"1. {RUN_NAME}" in table and "<code>fibonacci</code>" in table
+    assert "5 of 10 fail" in table and 'role="img"' in table
+    # the print follows the screen, and the page says so on paper only
+    assert 'class="printnote"' in top and "open it before printing" in top
+    style = re.search(r"<style>(.*?)</style>", own_page(started), re.DOTALL).group(1)
+    assert ".printnote{display:none" in style
+    assert "@media print{.bar{position:static}.printnote{display:block}}" in style
+    assert "details-content" not in style  # no rule opens what is closed
+
+
 def test_the_first_page_asks_the_gap_report_only_where_there_is_a_report(project):
     other = project.copy_run("with-report")
     (other / "report.md").write_text("A report that names the float formula.\n")
@@ -833,6 +941,15 @@ def test_the_second_page_holds_the_facts_the_own_answer_and_the_checked_proposal
         "Second agent (fixture-checker) disagrees" in shown
         and "missing knowledge" in shown
     )
+    # the two answers stand side by side, and one plain sentence compares the categories
+    two = shown.split('<div class="two">')[1].split("</div></div>")[0]
+    assert two.index("Your own answer") < two.index("Proposal of fixture-agent")
+    assert "<dt>Category</dt><dd>ambiguous knowledge</dd>" in two
+    assert "<dt>Proposed category</dt><dd>generator error</dd>" in two
+    assert "Your answer and the proposal name different categories." in shown
+    # the causes, their quotes and the comment are in the markup, closed
+    assert "<details><summary>Cause 1: floats are inexact (fails 2 of 10" in shown
+    assert "<details><summary>Comment of the second agent</summary>" in shown
     data = data_of(text)
     (item,) = data["items"]
     assert sorted(item) == [

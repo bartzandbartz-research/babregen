@@ -213,3 +213,8 @@ evaluations = [
     "test_a_missing_page_is_written_and_a_page_that_exists_is_kept_or_refused",
 ]
 decisions = ["review-pages"]
+
+[[consumers]]
+ref = "src/babregen/review/_coding_view.py"
+kind = "code"
+note = "the details element of the diff"
