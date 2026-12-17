@@ -1,4 +1,22 @@
 
+## [0.22.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.21.0...v0.22.0) (2026-12-17)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([96c6e8a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/96c6e8a19902ce19265ab7d4f6c918810967f7e1))
+* refresh freeze cache for the coding section of the report ([5f98c84](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5f98c844c2076b5ef9eb4843bc2244b06767b7c7))
+* **tutorial:** the article and the page use the word candidate ([7f6a03d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7f6a03da4919efd04255bb62470ce6b13a36c308))
+* refresh freeze cache for the terminology note of the tutorial ([066b721](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/066b721ed4f7c14ef2ab1196ba5571cc999ea11f))
+
+
+### Features
+
+* **study:** the section "Coding of the rejected runs" of `babregen report` has one row for each coded run with the own answer (`coding/answers-own.toml`), the final answer (`coding/answers-final.toml`), each as category and confidence, whether the category was revised, and the seconds of both steps. The seconds are `saved_at` minus `started_at` and include every pause; the report says so. A value that the files do not hold is shown as `-`. The proposal of the model stays out of this report. The table of the section has eight columns in the place of five, in Markdown, HTML and `--format json`. ([8cb4b0c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8cb4b0c7be55234754d4a897a289cd152a03e0ec))
+* **study:** each row of `Study.categories` has the new keys `own_category`, `own_confidence`, `revised`, `seconds_own` and `seconds_final`.
+* **review:** `review.formats.seconds` is the one rule for the time of a step of a review; `babregen coding report` uses it too. The decision record is `regen/decisions/report-shows-both-answers.toml`.
+
+
 ## [0.21.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.20.0...v0.21.0) (2026-12-17)
 
 
