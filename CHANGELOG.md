@@ -1,4 +1,17 @@
 
+## [0.22.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.22.0...v0.22.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **study:** the section "Coding of the rejected runs" of `babregen report` and the command reference said that `babregen coding report` prints the answers beside the proposal of the model. That was wrong: the command reads no file below `proposals/`. The comparison is printed once, by `babregen coding intake` after the final answers are taken in. The report, the command reference, the decision record `report-shows-both-answers` and the entry of 0.22.0 below now say so. No behaviour changes. ([3d4fcf8](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3d4fcf836b8c9d15c4e014a578c19bfcdf28d490))
+
+
+### Documentation
+
+* refresh freeze cache for the command reference ([a116d69](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/a116d693c13605d8a896ca474f33729c6463df5c))
+
+
 ## [0.22.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.21.0...v0.22.0) (2026-12-17)
 
 
