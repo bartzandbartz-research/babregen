@@ -1,0 +1,12 @@
+{
+  "hash": "9b4aee36e6bf0d85eefa7f0d6b8ba8ed",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.changed_nodes\n---\n\n\n\n```python\ngraph.changed_nodes(recorded, current)\n```\n\nThe nodes whose hash differs between two tables of node hashes.\n\nThe bundle node is left out when a part explains the difference: it changes\nwhenever a part changes, and naming it then says nothing.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                                                               | Description                                       | Default    |\n|----------|--------------------------------------------------------------------|---------------------------------------------------|------------|\n| recorded | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [str](`str`)\\] | Node id to SHA-256, as a run recorded it.         | _required_ |\n| current  | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [str](`str`)\\] | Node id to SHA-256, as `unit_nodes` gives it now. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                           | Description                                                                 |\n|--------|------------------------------------------------|-----------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[str](`str`), [str](`str`)\\] | tuple[tuple[str, str], ...]: Pairs of node id and ``changed``, ``added`` or |\n|        | ...                                            | ``removed``, sorted by id.                                                  |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#a141739b .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.graph import changed_nodes\n\nprint(changed_nodes({\"a:x\": \"1\", \"b:y\": \"2\"}, {\"a:x\": \"1\", \"b:y\": \"3\", \"c:z\": \"4\"}))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n(('b:y', 'changed'), ('c:z', 'added'))\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.changed_nodes_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

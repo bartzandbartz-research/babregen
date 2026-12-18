@@ -1,0 +1,12 @@
+{
+  "hash": "2147a112502254671fd7fb41d5d64c88",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.build_graph\n---\n\n\n\n```python\ngraph.build_graph(spec, names=None)\n```\n\nThe record graph of the given units, or of every unit.\n\nA node that several units share (a decision, the conventions, the contract of a\ndependency) appears once. A decision that only the architecture cites is a node as\nwell, with an edge from ``architecture``; it is in no bundle.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                           | Description                                          | Default    |\n|--------|----------------------------------------------------------------|------------------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                         | The loaded spec.                                     | _required_ |\n| names  | [Iterable](`collections.abc.Iterable`)\\[[str](`str`)\\] \\| None | Unit names or unique suffixes; every unit when None. | `None`     |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                            | Description              |\n|--------|---------------------------------|--------------------------|\n| Graph  | [Graph](`babregen.graph.Graph`) | Nodes and edges, sorted. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b86bc5cd .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.graph import build_graph\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    graph = build_graph(spec)\n    print(len(graph.nodes), len(graph.edges))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n13 13\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.build_graph_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "hash": "2504e8c9015ee815f049c396c2868e2f",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.to_json\n---\n\n\n\n```python\ngraph.to_json(graph)\n```\n\nThe graph as a JSON document with the keys ``format``, ``nodes`` and ``edges``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                            | Description   | Default    |\n|--------|---------------------------------|---------------|------------|\n| graph  | [Graph](`babregen.graph.Graph`) | The graph.    | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                |\n|--------|--------------|----------------------------------------------------------------------------|\n| str    | [str](`str`) | JSON, indented, with a final newline. The same graph gives the same bytes. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#c2fba9b6 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.graph import Edge, Graph, Node, to_json\n\ngraph = Graph((Node(\"a:x\", \"a\", \"00\"), Node(\"b:y\", \"b\", \"11\")), (Edge(\"a:x\", \"b:y\", \"includes\"),))\nprint(to_json(graph))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{\n  \"format\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"a:x\",\n      \"kind\": \"a\",\n      \"sha256\": \"00\"\n    },\n    {\n      \"id\": \"b:y\",\n      \"kind\": \"b\",\n      \"sha256\": \"11\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"a:x\",\n      \"target\": \"b:y\",\n      \"kind\": \"includes\"\n    }\n  ]\n}\n\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.to_json_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

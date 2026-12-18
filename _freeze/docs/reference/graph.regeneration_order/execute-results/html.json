@@ -1,0 +1,12 @@
+{
+  "hash": "b3ea8245559e99ec817a5f2a4d8e60b3",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.regeneration_order\n---\n\n\n\n```python\ngraph.regeneration_order(spec, names=None)\n```\n\nThe given units in an order in which every unit comes after the units it imports.\n\nThe order follows ``depends_on``: an entry that names a unit, or a name of a unit,\nputs that unit first. Units with no order between them are sorted by name, so the\nresult is the same on every call. Units that import each other in a cycle have no\nsuch order; they come last, sorted by name.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                           | Description                                          | Default    |\n|--------|----------------------------------------------------------------|------------------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                         | The loaded spec.                                     | _required_ |\n| names  | [Iterable](`collections.abc.Iterable`)\\[[str](`str`)\\] \\| None | Unit names or unique suffixes; every unit when None. | `None`     |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description            |\n|--------|--------------------------------|------------------------|\n|        | [list](`list`)\\[[str](`str`)\\] | list[str]: Unit names. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b00ad291 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.graph import regeneration_order\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print(regeneration_order(spec))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['samplepkg.core.calc']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.regeneration_order_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

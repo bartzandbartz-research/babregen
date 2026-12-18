@@ -1,0 +1,12 @@
+{
+  "hash": "c9ac67ec76b5284d05d94442b1e23105",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: context.decision_lines\n---\n\n\n\n```python\ncontext.decision_lines(decision)\n```\n\nOne decision record as the lines of the bundle: heading, fields, a blank line.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name     | Type                                 | Description          | Default    |\n|----------|--------------------------------------|----------------------|------------|\n| decision | [Decision](`babregen.spec.Decision`) | The decision record. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                              |\n|--------|--------------------------------|------------------------------------------|\n|        | [list](`list`)\\[[str](`str`)\\] | list[str]: The lines, without line ends. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#f83659fe .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.context import decision_lines\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    for key in sorted(spec.decisions)[:1]:\n        print(decision_lines(spec.decisions[key])[0])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n### why-add: Addition is needed\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "context.decision_lines_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

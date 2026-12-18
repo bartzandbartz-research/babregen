@@ -1,0 +1,12 @@
+{
+  "hash": "5521e85d7456420f76201fbb26fbbe1c",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.unit_nodes\n---\n\n\n\n```python\ngraph.unit_nodes(spec, name)\n```\n\nThe hash of every node of one unit, by node id.\n\nThe nodes are the parts of the bundle, the bundle itself (``bundle:<unit>``) and the\nmodule of the unit (``module:<path>``, the bytes of the file, absent when the file\ndoes not exist). The order is the order of the bundle, then bundle and module.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description                               | Default    |\n|--------|----------------------------------------|-------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |\n| name   | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                         | Description                         |\n|--------|----------------------------------------------|-------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [str](`str`)\\] | dict[str, str]: Node id to SHA-256. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#49ea7a30 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.graph import unit_nodes\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    for node in unit_nodes(spec, \"core.calc\"):\n        print(node)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nunit:samplepkg.core.calc\npace:fast\nallowed:core\nimports:samplepkg.core.calc\nconventions\nopen-choices\nintent:samplepkg.core.calc#C-1\ndecision:why-add\ncontract:samplepkg.core.calc\nevaluation:tests/test_regen_eval_calc.py\nconsumers:samplepkg.core.calc\nbundle:samplepkg.core.calc\nmodule:src/samplepkg/core/calc.py\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.unit_nodes_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

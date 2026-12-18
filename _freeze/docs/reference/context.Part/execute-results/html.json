@@ -1,0 +1,12 @@
+{
+  "hash": "da83a1cb59a5fc7b8c14e306546d5465",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: context.Part\n---\n\n\n\n```python\ncontext.Part(node, lines)\n```\n\nA run of lines of the bundle that comes from one node of the record graph.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type                                  | Description                                                                          |\n|--------|---------------------------------------|--------------------------------------------------------------------------------------|\n| node   | [str](`str`)                          | The id of the node, ``<kind>:<name>``, or ``\"\"`` for the headings between the nodes. |\n| lines  | [tuple](`tuple`)\\[[str](`str`), ...\\] | The lines, without line ends.                                                        |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#74ef62a7 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.context import Part\n\npart = Part(\"conventions\", (\"- convention: be nice\",))\nprint(part.node, len(part.lines))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nconventions 1\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "context.Part_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

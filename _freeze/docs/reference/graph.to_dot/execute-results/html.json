@@ -1,0 +1,12 @@
+{
+  "hash": "33dee13ce0850f1c5f19b93851d1252e",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.to_dot\n---\n\n\n\n```python\ngraph.to_dot(graph)\n```\n\nThe graph in the DOT language of Graphviz.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                            | Description   | Default    |\n|--------|---------------------------------|---------------|------------|\n| graph  | [Graph](`babregen.graph.Graph`) | The graph.    | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                              |\n|--------|--------------|----------------------------------------------------------|\n| str    | [str](`str`) | A ``digraph`` with one line for each node and each edge. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#1be7d731 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.graph import Edge, Graph, Node, to_dot\n\ngraph = Graph((Node(\"a:x\", \"a\", \"00\"), Node(\"b:y\", \"b\", \"11\")), (Edge(\"a:x\", \"b:y\", \"includes\"),))\nprint(to_dot(graph))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ndigraph regen {\n  rankdir=LR;\n  \"a:x\" [label=\"a:x\"];\n  \"b:y\" [label=\"b:y\"];\n  \"a:x\" -> \"b:y\" [label=\"includes\"];\n}\n\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.to_dot_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

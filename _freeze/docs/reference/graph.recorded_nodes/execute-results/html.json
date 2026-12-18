@@ -1,0 +1,12 @@
+{
+  "hash": "59d36b10bda4add43a97a08fda03ddd6",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: graph.recorded_nodes\n---\n\n\n\n```python\ngraph.recorded_nodes(spec)\n```\n\nThe node hashes that the newest run of each unit recorded.\n\nEvery ``run.toml`` below ``regen/runs/`` is read. A run counts when its ``status``\nis ``completed`` and its table ``inputs`` has the lists ``nodes`` and\n``nodes_sha256`` of the same length. The newest run of a unit is the one with the\ngreatest ``started``; equal times go by path. A file that does not parse is skipped:\n``babregen check`` reports it.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description      | Default    |\n|--------|----------------------------------------|------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                                                                           | Description                                                                     |\n|--------|----------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [tuple](`tuple`)\\[[str](`str`), [dict](`dict`)\\[[str](`str`), [str](`str`)\\]\\]\\] | dict[str, tuple[str, dict[str, str]]]: Unit name to the path of the run record, |\n|        | [dict](`dict`)\\[[str](`str`), [tuple](`tuple`)\\[[str](`str`), [dict](`dict`)\\[[str](`str`), [str](`str`)\\]\\]\\] | relative to the root, and its node hashes by node id.                           |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#50dcf792 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.graph import recorded_nodes\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    print(recorded_nodes(spec))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "graph.recorded_nodes_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
