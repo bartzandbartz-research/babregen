@@ -120,13 +120,20 @@ class _Scores:
     ) -> None:
         if not getattr(report, "count_towards_summary", True):
             return
+        # The seconds are what pytest measured for the phase that gave the outcome. They
+        # are a report of this process, like the outcome: the judge counts neither.
+        seconds = round(float(getattr(report, "duration", 0.0) or 0.0), 3)
         if category in _UNJUDGED:
             detail = [_why(category, report)]
-            self.record(kind="skipped", id=report.nodeid, detail=detail)
+            self.record(
+                kind="skipped", id=report.nodeid, detail=detail, seconds=seconds
+            )
         elif category == "passed":
-            self.record(kind="passed", id=report.nodeid, detail=[])
+            self.record(kind="passed", id=report.nodeid, detail=[], seconds=seconds)
         elif category in OUTCOMES:
-            self.record(kind=category, id=report.nodeid, detail=_crash(report))
+            self.record(
+                kind=category, id=report.nodeid, detail=_crash(report), seconds=seconds
+            )
 
 
 def _main() -> int:

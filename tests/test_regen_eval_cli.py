@@ -563,6 +563,7 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "graph",
         "why",
         "stale",
+        "trace",
     ]
 
 

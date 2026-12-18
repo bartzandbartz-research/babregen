@@ -47,6 +47,7 @@ from babregen._tools import (
     write_atomic,
 )
 from babregen.context import build_context
+from babregen.events import EVENTS_FILE, event, recording, span, step
 from babregen.graph import unit_nodes
 from babregen.spec import RegenSpec, Unit, load_spec, resolve_unit, toml_string
 
@@ -813,7 +814,7 @@ def run_pytest(
     if not tests:
         return Tally(0, 0, 0), "no tests declared\n"
     runner = Path(__file__).with_name("_pytest_runner.py")
-    with _record_descriptor() as record:
+    with span("pytest", tests=list(tests)) as step, _record_descriptor() as record:
         proc = _run(
             [
                 str(python),
@@ -838,11 +839,36 @@ def run_pytest(
         with os.fdopen(os.dup(record), "rb") as written:
             written.seek(0)
             raw = written.read()
-    tally, added = _counts(raw, proc.returncode)
+        tally, added = _counts(raw, proc.returncode)
+        _outcome_events(raw)
+        step |= {
+            "passed": tally.passed,
+            "failed": tally.failed,
+            "errors": tally.errors,
+            "skipped": tally.skipped,
+        }
     out = proc.stdout + proc.stderr
     if added and out and not out.endswith("\n"):
         out += "\n"
     return tally, out + _normalise(added, worktree)
+
+
+def _outcome_events(raw: bytes) -> None:
+    """One event ``evaluation`` for each outcome line of the record of the runner.
+
+    The seconds are those that the runner reported, a process that also ran the
+    candidate: they are shown, and nothing is decided by them.
+    """
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        entry = _entry(line)
+        if entry is not None and entry.get("kind") != "end":
+            seconds = entry.get("seconds", 0.0)
+            event(
+                "evaluation",
+                float(seconds) if isinstance(seconds, (int, float)) else 0.0,
+                id=entry["id"],
+                outcome=entry["kind"],
+            )
 
 
 @contextlib.contextmanager
@@ -878,9 +904,12 @@ def _entry(line: str) -> dict[str, object] | None:
         sound = isinstance(status, int) and not isinstance(status, bool)
         return entry if sound and set(entry) == {"kind", "status"} else None
     detail = entry.get("detail")
+    seconds = entry.get("seconds", 0.0)
     if (
         entry.get("kind") in OUTCOMES
-        and set(entry) == {"kind", "id", "detail"}
+        and set(entry) - {"seconds"} == {"kind", "id", "detail"}
+        and isinstance(seconds, (int, float))
+        and not isinstance(seconds, bool)
         and isinstance(entry["id"], str)
         and isinstance(detail, list)
         and all(isinstance(item, str) for item in detail)
@@ -1115,6 +1144,7 @@ def run_dependents(
     passed = failed = 0
     log = []
     for label, code in checks:
+        began = time.monotonic()
         try:
             proc = _run(
                 [str(python), "-c", code], worktree, source_dir, timeout, unit.requires
@@ -1125,7 +1155,10 @@ def run_dependents(
                 f"FAIL {label}\n"
                 + textwrap.indent(_timeout_message(timeout, exc), "    ")
             )
+            event("dependent", time.monotonic() - began, id=label, outcome="timeout")
             continue
+        outcome = "passed" if proc.returncode == 0 else "failed"
+        event("dependent", time.monotonic() - began, id=label, outcome=outcome)
         if proc.returncode == 0:
             passed += 1
             log.append(f"PASS {label}")
@@ -1927,28 +1960,33 @@ def score(
 
     kept = out / f"{module.stem}-1.py"
     shutil.copy2(candidate, kept)
-    with scratch_worktree(root, commit, module, kept) as worktree:
-        e_tally, e_out = evaluate(
-            worktree,
-            base_unit.evaluations,
-            interpreter,
-            source_dir,
-            timeout,
-            requires=requires,
-        )
-    with scratch_worktree(root, commit, module, kept) as worktree:
-        u_tally, u_out = evaluate(
-            worktree,
-            base_unit.unit_tests,
-            interpreter,
-            source_dir,
-            timeout,
-            requires=requires,
-        )
-    with scratch_worktree(root, commit, module, kept) as worktree:
-        d_tally, d_out = run_dependents(
-            worktree, base_unit, interpreter, at_base.original, source_dir, timeout
-        )
+    with recording(out / EVENTS_FILE), span("run", unit=unit.name, protocol="score"):
+        step("evaluations")
+        with scratch_worktree(root, commit, module, kept) as worktree:
+            e_tally, e_out = evaluate(
+                worktree,
+                base_unit.evaluations,
+                interpreter,
+                source_dir,
+                timeout,
+                requires=requires,
+            )
+        step("unit_tests")
+        with scratch_worktree(root, commit, module, kept) as worktree:
+            u_tally, u_out = evaluate(
+                worktree,
+                base_unit.unit_tests,
+                interpreter,
+                source_dir,
+                timeout,
+                requires=requires,
+            )
+        counted = step("dependents")
+        with scratch_worktree(root, commit, module, kept) as worktree:
+            d_tally, d_out = run_dependents(
+                worktree, base_unit, interpreter, at_base.original, source_dir, timeout
+            )
+        counted |= {"passed": d_tally.passed, "failed": d_tally.failed}
     (out / "evaluations-1.txt").write_text(e_out, encoding="utf-8")
     (out / "unit_tests.txt").write_text(u_out, encoding="utf-8")
     (out / "dependents.txt").write_text(d_out, encoding="utf-8")

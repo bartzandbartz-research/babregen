@@ -34,6 +34,7 @@ from babregen._tools import (
 from babregen.cli import build_parser, main
 from babregen.drivers import local
 from babregen.drivers.local import probe_endpoint, read_allowed
+from babregen.events import read_events
 from babregen.judge import Tally, run_keys
 
 needs_git = pytest.mark.skipif(not git_available(), reason="git is not installed")
@@ -1329,6 +1330,25 @@ def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
     assert status == 0 and f"run directory: {out}" in stdout
     run = tomllib.loads((out / "run.toml").read_text(encoding="utf-8"))
     assert_run_keys(run, "regeneration", "completed", "final")
+    # the events of the run: two attempts, each with its session, then the final steps
+    events = read_events(out)
+    assert (
+        events[0].name == "run" and events[0].attributes["protocol"] == "regeneration"
+    )
+    steps = [(e.name, e.attributes.get("kind")) for e in events if e.parent == 1]
+    assert steps == [
+        ("attempt", "generate"),
+        ("attempt", "repair"),
+        ("unit_tests", None),
+        ("dependents", None),
+        ("report", None),
+        ("verdict", None),
+    ]
+    sessions = [e for e in events if e.name == "session"]
+    assert [e.attributes["kind"] for e in sessions] == ["generate", "repair", "report"]
+    assert all(type(e.attributes["prompt_tokens"]) is int for e in sessions)
+    verdict = next(e for e in events if e.name == "verdict")
+    assert dict(verdict.attributes) == {"accepted": True, "attempt": 2}
     assert run["unit"] == "core.calc" and run["protocol"] == "regeneration"
     assert run["protocol_record"] == PROTOCOL and run["status"] == "completed"
     assert run["babregen_version"] == __version__
@@ -1377,6 +1397,7 @@ def test_local_end_to_end_generate_repair_report(git_repo, tmp_path, capsys):
             "dependents.txt",
             "evaluations-1.txt",
             "evaluations-2.txt",
+            "events.jsonl",
             "report.md",
             "run.toml",
             "sessions.jsonl",

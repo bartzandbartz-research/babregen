@@ -492,6 +492,16 @@ of the same length: the ids of the nodes of the record graph behind the bundle
 their SHA-256, also at the base. With them `PROV08` names the parts that differ, and
 `babregen why` and `babregen stale` compare the project with the run. A run that was
 written before 0.24.0 has neither list; it is read as before and no part is named.
+
+Next to `run.toml` a run directory holds `events.jsonl` from 0.25.0 on
+(`babregen.events`). A line is a JSON object with seven keys: `id` (from 1, in the order
+of the starts), `parent` (the id of the step around it, 0 for none), `name`, `start`
+(UTC with milliseconds), `seconds`, `status` (`ok` or `error`) and `attributes`. The
+first event carries the attribute `format`, which is 1. The names that babregen writes
+are `run`, `attempt`, `session`, `pytest`, `evaluation`, `evaluations`, `unit_tests`,
+`dependents`, `dependent`, `report` and `verdict`. The file is telemetry and no
+evidence: writing it never fails a run, no check reads it, and the seconds of an
+`evaluation` are reported by the process that ran the candidate.
 `babregen check` parses every `run.toml`
 under `regen/runs/` once, at any depth. Only a run record that babregen wrote is read for
 `PROV08` and `PROV09`: its `status` is exactly `"completed"` (an aborted run and a

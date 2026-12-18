@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import subprocess
 import sys
 import tomllib
@@ -20,6 +21,7 @@ from babregen._tools import ConfigurationError
 from babregen.judge import (
     RUN_KEYS,
     Tally,
+    _entry,
     _normalise,
     _run,
     base_commit,
@@ -985,3 +987,12 @@ def test_a_passing_run_has_no_failure_section(tmp_path):
     (tmp_path / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
     tally, out = run_pytest(tmp_path, ["test_a.py"], PY, "src", 60)
     assert tally == Tally(1, 0, 0) and SUMMARY not in out
+
+
+def test_the_judge_reads_an_outcome_line_with_or_without_seconds():
+    line = {"kind": "passed", "id": "t::a", "detail": []}
+    assert _entry(json.dumps(line)) == line
+    assert _entry(json.dumps(line | {"seconds": 0.25})) == line | {"seconds": 0.25}
+    assert _entry(json.dumps(line | {"seconds": "fast"})) is None
+    assert _entry(json.dumps(line | {"seconds": True})) is None
+    assert _entry(json.dumps(line | {"other": 1})) is None

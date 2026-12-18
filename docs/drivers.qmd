@@ -298,6 +298,7 @@ The run directory holds these files; the keys of `run.toml` are listed in
 | `<module>-<n>.py`, `evaluations-<n>.txt` | each candidate that was written, and the output of its evaluations |
 | `unit_tests.txt`, `dependents.txt` | the scores of the final module; `dependents.txt` has one `PASS`/`FAIL` line per dependent |
 | `sessions.jsonl` | `local`: every request and reply, and the failed request of an aborted run |
+| `events.jsonl` | the steps of the run as events, each with its parent, its seconds and its attributes; `babregen trace` prints them as a tree |
 | `report.md` | `local`: the gap report of the generator |
 | `canary.md` | `local --canary`: the reply to the confinement prompt |
 

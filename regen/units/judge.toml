@@ -40,6 +40,7 @@ depends_on = [
     "babregen._pytest_runner",
     "babregen._tools",
     "babregen.context.build_context",
+    "babregen.events",
     "babregen.graph.unit_nodes",
     "babregen.spec",
 ]

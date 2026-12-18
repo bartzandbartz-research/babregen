@@ -18,6 +18,7 @@ refused).
 | [`graph`](#graph) | the record graph: the nodes behind the bundles, with their hashes | yes | with `-o` |
 | [`why`](#why) | the nodes behind the bundle of one unit, and which changed since a run | yes | no |
 | [`stale`](#stale) | the units that changed since their newest run, and the order to regenerate them | yes | no |
+| [`trace`](#trace) | the steps of one run as a tree, each with its seconds and attributes | yes | no |
 | [`compact`](#compact) | compaction candidates | yes | no |
 | [`measures`](#measures) | pace, coverage and specification size | yes | no |
 | [`mutate`](#mutate) | mutation score of one unit | yes | with `--out` |
@@ -261,6 +262,30 @@ babregen(
 For a study the call names the archive and keeps the new runs in it:
 `babregen rescore regen/runs/study --out regen/runs/study/rescore`.
 
+## trace {#trace}
+
+`babregen trace RUN [--depth N] [--name NAME] [--format {text,json}]` prints the events
+of one run as a tree. `RUN` is a run directory or its `events.jsonl`. `babregen score`
+and `babregen local` write this file from 0.25.0 on (`babregen.events`): one line for
+each step, with its parent, its start, its seconds and its attributes. The steps of a
+scoring are `evaluations`, `unit_tests` and `dependents`. A regeneration has one step
+`attempt` for each attempt, with its `session` and the `pytest` call on the candidate,
+then `unit_tests`, `dependents` and `report`. Below a `pytest` step there is one event
+`evaluation` for each test, with its outcome and the seconds that pytest measured.
+
+Each line shows the seconds, the name, and the attributes of a step. `--depth` limits
+the levels, `--name` keeps the events of one name, for example `session` or
+`evaluation`, and `--format json` prints one event a line. A run directory that an
+older version wrote has no event file, and the command says so and exits 2. The
+events say how a run went. The verdict and its counts are in `run.toml`, and no check
+reads an event.
+
+The example shows the first two levels of the scoring above:
+
+```{python}
+babregen("trace", "regen/runs/demo/first", "--depth", "2")
+```
+
 [Scoring and regeneration](drivers.qmd#sec-rescore) has a longer script, which scores
 every attempt of a run and compares the environment as well.
 
@@ -365,6 +390,7 @@ The command finds the files by their place:
 | `<run>/evaluations-<n>.txt` | the evaluations that the candidate of attempt n fails | `babregen local` |
 | `<run>/<module>-<n>.py` | the candidate of attempt n | `babregen local` |
 | `<run>/sessions.jsonl` | the replies of the generator | `babregen local` |
+| `<run>/events.jsonl` | the steps of the run with their seconds | `babregen local`, `babregen score` |
 | `<run>/report.md` | the gap report of the generator | `babregen local` |
 | `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected, and the plan of `regen/ui.toml` says so before the name does | `babregen score --out` |
 | `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |

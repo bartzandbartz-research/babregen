@@ -6,7 +6,7 @@ the schema is in `docs/schema.qmd`). `make guard` runs `uv run babregen check` f
 
 ## Units
 
-25 units are recorded. A record is named by its file: `units/checks.toml` is
+26 units are recorded. A record is named by its file: `units/checks.toml` is
 `babregen.checks`, and the module path follows from the name. Every unit has pace `slow`,
 except `babregen.explain`, which is `medium`. The subpackage `babregen.review` has one record per
 module that has durable evaluations (`review.formats`, `review.page`, `review.runs`,
@@ -19,6 +19,7 @@ and the modules of `commands` have none, as `drivers` and `mutation` have none.
 | `units/scan.toml` | `babregen.scan`, the static scan of consumers | `tests/test_regen_eval_scan.py` | `tests/test_scan.py` |
 | `units/checks.toml` | `babregen.checks`, the static check | `tests/test_regen_eval_checks.py` | `tests/test_checks.py` |
 | `units/context.toml` | `babregen.context`, the regeneration bundle | `tests/test_regen_eval_context.py` | `tests/test_context.py` |
+| `units/events.toml` | `babregen.events`, the events of a run: one line for each step in `events.jsonl` | `tests/test_regen_eval_events.py` | `tests/test_trace_cli.py` |
 | `units/graph.toml` | `babregen.graph`, the record graph: the nodes behind a bundle, their hashes, the stale units | `tests/test_regen_eval_graph.py` | `tests/test_graph_cli.py` |
 | `units/reports.toml` | `babregen.reports`, the deletion test | `tests/test_regen_eval_reports.py` | `tests/test_reports.py` |
 | `units/measures.toml` | `babregen.measures`, intent coverage and specification size | `tests/test_regen_eval_measures.py` | `tests/test_measures.py` |

@@ -233,6 +233,26 @@ website:
                 file: docs/reference/graph.Stale.qmd
               - text: "GRAPH_FORMAT"
                 file: docs/reference/graph.GRAPH_FORMAT.qmd
+              - text: "recording"
+                file: docs/reference/events.recording.qmd
+              - text: "span"
+                file: docs/reference/events.span.qmd
+              - text: "step"
+                file: docs/reference/events.step.qmd
+              - text: "event"
+                file: docs/reference/events.event.qmd
+              - text: "read_events"
+                file: docs/reference/events.read_events.qmd
+              - text: "trace_text"
+                file: docs/reference/events.trace_text.qmd
+              - text: "Event"
+                file: docs/reference/events.Event.qmd
+              - text: "EventLog"
+                file: docs/reference/events.EventLog.qmd
+              - text: "EVENTS_FILE"
+                file: docs/reference/events.EVENTS_FILE.qmd
+              - text: "EVENTS_FORMAT"
+                file: docs/reference/events.EVENTS_FORMAT.qmd
               - text: "compaction_report"
                 file: docs/reference/compact.compaction_report.qmd
               - text: "compaction_summary"
@@ -626,7 +646,7 @@ quartodoc:
         - scan.find_importers
     - title: "Reports and drafts"
       desc: |
-        Markdown reports, the regeneration bundle, the record graph, compaction candidates,
+        Markdown reports, the regeneration bundle, the record graph, the events of a run, compaction candidates,
         unit drafts and the writers of records.
       contents:
         - reports.deletion_test
@@ -650,6 +670,16 @@ quartodoc:
         - graph.Edge
         - graph.Stale
         - graph.GRAPH_FORMAT
+        - events.recording
+        - events.span
+        - events.step
+        - events.event
+        - events.read_events
+        - events.trace_text
+        - events.Event
+        - events.EventLog
+        - events.EVENTS_FILE
+        - events.EVENTS_FORMAT
         - compact.compaction_report
         - compact.compaction_summary
         - write.scaffold_unit

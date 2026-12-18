@@ -121,6 +121,7 @@ from babregen._tools import (
     require_timeout,
     sampling_problem,
 )
+from babregen.events import EVENTS_FILE, event, recording, span, step
 from babregen.judge import (
     RULE,
     BaseInputs,
@@ -681,11 +682,19 @@ class Session:
                 abort_class, detail = "bad_json", f"{type(exc).__name__}: {exc}"
             reason = f"session {record['n']} ({kind}): {detail}"
             self._append({"session": record, "request": body, "error": reason})
+            event(
+                "session",
+                time.monotonic() - started,
+                **record,
+                abort_class=abort_class,
+            )
             print(f"session {record['n']} {kind}: aborted, {reason}", flush=True)
             raise _SessionAborted(reason, abort_class) from exc
         record["seconds"] = round(time.monotonic() - started, 1)
         self.records.append(record)
         self._append({"session": record, "request": body, "reply": reply})
+        shown = {key: value for key, value in record.items() if key != "seconds"}
+        event("session", time.monotonic() - started, **shown)
         print(
             f"session {record['n']} {kind}: {record['prompt_tokens']} in, "
             f"{record['completion_tokens']} out, {record['seconds']} s, "
@@ -1241,6 +1250,7 @@ def _regenerate(
     final_tally = Tally(0, 0, 0)
     kind, failures, shown, shown_n = "generate", "", "", 0
     for n in range(1, args.attempts + 1):
+        step("attempt", n=n, kind=kind)
         if kind == "generate":
             prompt = GENERATE.format(target=target, bundle=bundle, allowed=allowed)
         else:
@@ -1312,6 +1322,7 @@ def _regenerate(
 
     accepted = False
     if final is not None:
+        step("unit_tests")
         with scratch_worktree(root, base, module, final) as worktree:
             u_tally, u_out = evaluate(
                 worktree,
@@ -1322,14 +1333,17 @@ def _regenerate(
                 requires=unit.requires,
             )
         (out / "unit_tests.txt").write_text(u_out, encoding="utf-8")
+        counted = step("dependents")
         with scratch_worktree(root, base, module, final) as worktree:
             d_tally, d_out = run_dependents(
                 worktree, unit, python, at_base.original, source_dir, args.score_timeout
             )
         (out / "dependents.txt").write_text(d_out, encoding="utf-8")
+        counted |= {"passed": d_tally.passed, "failed": d_tally.failed}
         record["final"] = final_table(final_n, sha256(final), u_tally, d_tally)
         accepted = accept(final_tally, d_tally)
         # The verdict is complete; the report is best effort and cannot take it away.
+        step("report")
         try:
             report = session(
                 "report",
@@ -1349,6 +1363,7 @@ def _regenerate(
             print(f"babregen: no report: {exc}", file=sys.stderr)
     record["accepted"] = accepted
     record["rule"] = RULE
+    step("verdict", accepted=accepted, attempt=final_n)
     return 0 if accepted else 1
 
 
@@ -1521,22 +1536,11 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
         if args.canary:
             status = _canary(unit, out, args, session, record)
         else:
-            bundle = at_base.bundle.encode("utf-8")
-            (out / "bundle.md").write_bytes(bundle)
-            allowed = _allowed_block(allowed_texts)
-            record["inputs"] = {
-                "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
-                "module_sha256": at_base.module_sha256,
-                "allowed": list(args.allow),
-                "allowed_sha256": [digest for _, _, digest in allowed_texts],
-                "nodes": [node for node, _ in at_base.nodes],
-                "nodes_sha256": [digest for _, digest in at_base.nodes],
-            }
-            status = _regenerate(
+            status = _recorded(
                 root,
                 base,
                 at_base,
-                allowed,
+                allowed_texts,
                 out,
                 python,
                 args,
@@ -1560,4 +1564,54 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
     status = _finish(out, record, session, attempts, egress, status)
     if interrupted is not None:
         raise interrupted
+    return status
+
+
+def _recorded(
+    root: Path,
+    base: str,
+    at_base: BaseInputs,
+    allowed_texts: Sequence[tuple[str, str, str]],
+    out: Path,
+    python: Path,
+    args: argparse.Namespace,
+    session: Session,
+    record: dict[str, object],
+    attempts: list[dict[str, object]],
+) -> int:
+    """The regeneration with its events: `_regenerate` inside the step ``run``.
+
+    The events go to ``events.jsonl`` of the run directory. A session that aborts ends
+    the steps that are open with the status ``error``, and the exception goes on.
+    """
+    unit = at_base.unit
+    bundle = at_base.bundle.encode("utf-8")
+    (out / "bundle.md").write_bytes(bundle)
+    allowed = _allowed_block(allowed_texts)
+    record["inputs"] = {
+        "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
+        "module_sha256": at_base.module_sha256,
+        "allowed": list(args.allow),
+        "allowed_sha256": [digest for _, _, digest in allowed_texts],
+        "nodes": [node for node, _ in at_base.nodes],
+        "nodes_sha256": [digest for _, digest in at_base.nodes],
+    }
+    with (
+        recording(out / EVENTS_FILE) as log,
+        span(
+            "run",
+            unit=unit.name,
+            protocol="regeneration",
+            model=args.model,
+            seed=args.seed,
+        ),
+    ):
+        status = _regenerate(
+            root, base, at_base, allowed, out, python, args, session, record, attempts
+        )
+    if log.failed:
+        print(
+            f"babregen: {log.failed} events could not be written to {EVENTS_FILE}",
+            file=sys.stderr,
+        )
     return status

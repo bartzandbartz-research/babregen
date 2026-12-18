@@ -366,3 +366,8 @@ note = "expects ConfigurationError for a deviations file that is not valid"
 ref = "src/babregen/commands/why.py"
 kind = "code"
 note = "raises ConfigurationError for a run record without node hashes"
+
+[[consumers]]
+ref = "src/babregen/commands/trace.py"
+kind = "code"
+note = "trace raises ConfigurationError for a run without events"

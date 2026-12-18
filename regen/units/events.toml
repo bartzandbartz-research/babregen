@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The events of a run: one structured line for each step in events.jsonl of the run
+directory, with its parent, its start, its seconds and its attributes. A step is recorded by
+span, step or event, which do nothing while no recording is open, so the code of a step takes
+no option for it. The events say how a run went. They are no evidence: the verdict and its
+counts are in run.toml, and nothing is decided by an event."""
+pace = "slow"
+public = [
+    "EVENTS_FILE",
+    "EVENTS_FORMAT",
+    "Event",
+    "EventLog",
+    "event",
+    "read_events",
+    "recording",
+    "span",
+    "step",
+    "trace_text",
+]
+depends_on = []
+evaluations = ["tests/test_regen_eval_events.py"]
+unit_tests = ["tests/test_trace_cli.py"]
+
+[[consumers]]
+ref = "src/babregen/judge.py"
+kind = "code"
+note = "run_pytest, run_dependents and score record their steps"
+
+[[consumers]]
+ref = "src/babregen/drivers/local.py"
+kind = "code"
+note = "a regeneration records the run, its attempts and its sessions"
+
+[[consumers]]
+ref = "src/babregen/commands/trace.py"
+kind = "code"
+note = "the command `babregen trace` prints the events of a run"
+
+[[consumers]]
+ref = "tests/test_trace_cli.py"
+kind = "test"
+note = "reads the events of a scored and of a regenerated run"
+
+[[consumers]]
+ref = "docs/commands.qmd"
+kind = "doc"
+note = "the section of `trace` names the event file"
+
+[[consumers]]
+ref = "docs/schema.qmd"
+kind = "doc"
+note = "describes the keys of an event line"
+
+[[intent]]
+id = "EVT-1"
+scope = "span, step, event"
+invariant = """
+While no recording is open, span runs its block, step returns its attributes, event does
+nothing, and no file is written. The attributes that a step adds are kept in both cases."""
+reason = """
+The judge and the drivers call these functions on every path, also from the tests and from
+commands that have no run directory. A step that needed a recording would force an option
+through every caller."""
+evaluations = ["test_without_a_recording_a_step_only_runs_and_nothing_is_written"]
+
+[[intent]]
+id = "EVT-2"
+scope = "recording, EventLog, read_events"
+invariant = """
+A recording writes one JSON line for each step to its file, with the keys id, parent, name,
+start, seconds, status and attributes. The ids count from 1 in the order of the starts, the
+parent of a step is the step that was open when it started, and 0 stands for none. The first
+event carries the attribute format with EVENTS_FORMAT, and a start is UTC with milliseconds.
+read_events returns the events sorted by id."""
+reason = """
+A reader rebuilds the tree of a run from id and parent alone, and it learns from the first
+line whether it knows the form. Without the parent the seconds of a session could not be
+assigned to its attempt."""
+evaluations = [
+    "test_a_recording_writes_one_line_for_each_step_with_its_parent",
+    "test_the_first_event_names_the_format_and_a_start_is_utc_with_milliseconds",
+]
+
+[[intent]]
+id = "EVT-3"
+scope = "step"
+invariant = """
+A step that step opened ends when the next such step starts at the same place, whatever its
+name, or when the step around it ends. The steps inside it are its children."""
+reason = """
+The attempts of a run are the rounds of a loop with several exits. One call at the start of a
+round records the round, and no exit can leave a round open."""
+evaluations = ["test_steps_that_follow_each_other_end_with_the_next_or_with_their_parent"]
+
+[[intent]]
+id = "EVT-4"
+scope = "span, recording, EventLog"
+invariant = """
+A step that ends with an exception is written with the status error, with every step that is
+open inside it, and the exception goes on unchanged. An event that cannot be written is
+counted in EventLog.failed and fails no step. After a recording has ended nothing is written
+to its file."""
+reason = """
+The events are telemetry of a run whose verdict is in run.toml. A full disk or a bug in an
+attribute must not change a verdict or abort a run, and an aborted run is the one whose
+steps a reader most wants to see."""
+evaluations = [
+    "test_a_step_that_raises_is_recorded_as_error_and_the_exception_goes_on",
+    "test_an_event_that_cannot_be_written_is_counted_and_fails_no_step",
+]
+
+[[intent]]
+id = "EVT-5"
+scope = "read_events, trace_text"
+invariant = """
+read_events leaves out a line that is no event and raises FileNotFoundError, naming the path
+and the version 0.25.0, when there is no event file. trace_text shows each event on one line,
+indented by its level, with its seconds, its name, a mark for a status other than ok and its
+attributes, a long value cut to 60 characters. An event whose parent is not among the events is
+shown at the top level, and depth limits the levels."""
+reason = """
+A run directory of an older version has no event file, and the reader must say so instead of
+showing an empty trace. A trace of one kind of event, for example the sessions, must still
+show every such event."""
+evaluations = [
+    "test_read_events_skips_foreign_lines_and_names_a_missing_file",
+    "test_trace_text_is_a_tree_with_seconds_names_and_attributes",
+]
+
+[[consumers]]
+ref = "tests/test_local.py"
+kind = "test"
+note = "reads the events of a regeneration"
