@@ -12,3 +12,12 @@ A run of lines of the bundle that comes from one node of the record graph.
 |--------|---------------------------------------|--------------------------------------------------------------------------------------|
 | node   | [str](`str`)                          | The id of the node, ``<kind>:<name>``, or ``""`` for the headings between the nodes. |
 | lines  | [tuple](`tuple`)\[[str](`str`), ...\] | The lines, without line ends.                                                        |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.context import Part
+
+part = Part("conventions", ("- convention: be nice",))
+print(part.node, len(part.lines))
+```
