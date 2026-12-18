@@ -1,0 +1,5 @@
+# events.EVENTS_FILE { #babregen.events.EVENTS_FILE }
+
+`events.EVENTS_FILE`
+
+The name of the event file in a run directory.

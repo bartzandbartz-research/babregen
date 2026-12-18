@@ -1,0 +1,30 @@
+# events.span { #babregen.events.span }
+
+```python
+events.span(name, /, **attributes)
+```
+
+Record a step in the open recording; without one, only run the block.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name         | Type               | Description                 | Default    |
+|--------------|--------------------|-----------------------------|------------|
+| name         | [str](`str`)       | What kind of step it is.    | _required_ |
+| **attributes | [object](`object`) | What is known at the start. | `{}`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                           | Description                                                                                                      |
+|--------|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+|        | [Generator](`collections.abc.Generator`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | Generator[dict[str, object]]: A context manager that gives the attributes; the step adds what it learns to them. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.events import span
+
+with span("pytest", tests=2) as attributes:
+    attributes["passed"] = 2
+print(attributes)
+```

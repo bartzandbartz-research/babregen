@@ -1,0 +1,37 @@
+# events.trace_text { #babregen.events.trace_text }
+
+```python
+events.trace_text(events, *, depth=None)
+```
+
+The events as a tree, one line for each step: seconds, name and attributes.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                               | Description                                         | Default    |
+|--------|----------------------------------------------------|-----------------------------------------------------|------------|
+| events | [list](`list`)\[[Event](`babregen.events.Event`)\] | The events of one run, as `read_events` gives them. | _required_ |
+| depth  | [int](`int`) \| None                               | How many levels to show; all when None.             | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                     |
+|--------|--------------|---------------------------------------------------------------------------------|
+| str    | [str](`str`) | The lines, each indented by its level, with a final newline; empty for no       |
+|        | [str](`str`) | event. An event whose parent is not among the events is shown at the top level. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.events import read_events, recording, span, trace_text
+
+with TemporaryDirectory() as tmp:
+    with recording(Path(tmp) / "events.jsonl"), span("run", unit="core.calc"):
+        with span("attempt", n=1):
+            pass
+    text = trace_text(read_events(Path(tmp)))
+    print([line.split()[1] for line in text.splitlines()])
+```

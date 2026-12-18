@@ -1,0 +1,102 @@
+# events.EventLog { #babregen.events.EventLog }
+
+```python
+events.EventLog(path)
+```
+
+The writer of one event file.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                   | Description                           |
+|--------|------------------------|---------------------------------------|
+| path   | [Path](`pathlib.Path`) | The file that is appended to.         |
+| failed | [int](`int`)           | The events that could not be written. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.events import EventLog, read_events
+
+with TemporaryDirectory() as tmp:
+    log = EventLog(Path(tmp) / "events.jsonl")
+    with log.span("run", unit="core.calc"):
+        with log.span("session", kind="generate") as attributes:
+            attributes["completion_tokens"] = 12
+    for found in read_events(Path(tmp) / "events.jsonl"):
+        print(found.id, found.parent, found.name, dict(found.attributes))
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [event](#babregen.events.EventLog.event) | Record a step that is over, or a moment. |
+| [span](#babregen.events.EventLog.span) | Record a step that takes time; the event is written when the step ends. |
+| [step](#babregen.events.EventLog.step) | Start one of several steps that follow each other, such as the attempts of a run. |
+
+### event { #babregen.events.EventLog.event }
+
+```python
+events.EventLog.event(name, seconds=0.0, /, **attributes)
+```
+
+Record a step that is over, or a moment.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+| Name         | Type               | Description                                         | Default    |
+|--------------|--------------------|-----------------------------------------------------|------------|
+| name         | [str](`str`)       | What kind of step it is.                            | _required_ |
+| seconds      | [float](`float`)   | How long it took, when another process measured it. | `0.0`      |
+| **attributes | [object](`object`) | What is known about it.                             | `{}`       |
+
+### span { #babregen.events.EventLog.span }
+
+```python
+events.EventLog.span(name, /, **attributes)
+```
+
+Record a step that takes time; the event is written when the step ends.
+
+A step that `step` opened inside this one and that is still open ends with it.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+| Name         | Type               | Description                 | Default    |
+|--------------|--------------------|-----------------------------|------------|
+| name         | [str](`str`)       | What kind of step it is.    | _required_ |
+| **attributes | [object](`object`) | What is known at the start. | `{}`       |
+
+#### Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                           | Description                                                                                                      |
+|--------|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+|        | [Generator](`collections.abc.Generator`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | Generator[dict[str, object]]: A context manager that gives the attributes; the step adds what it learns to them. |
+
+### step { #babregen.events.EventLog.step }
+
+```python
+events.EventLog.step(name, /, **attributes)
+```
+
+Start one of several steps that follow each other, such as the attempts of a run.
+
+The step ends when the next step starts, whatever its name, or when the step
+around it ends. A loop therefore records each of its rounds with one call.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+| Name         | Type               | Description                 | Default    |
+|--------------|--------------------|-----------------------------|------------|
+| name         | [str](`str`)       | What kind of step it is.    | _required_ |
+| **attributes | [object](`object`) | What is known at the start. | `{}`       |
+
+#### Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                              |
+|--------|----------------------------------------------------|--------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: The attributes; the step adds what it learns to them. |

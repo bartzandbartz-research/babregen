@@ -1,0 +1,34 @@
+# events.recording { #babregen.events.recording }
+
+```python
+events.recording(path)
+```
+
+Open a recording: until the block ends, `span` and `event` write to `path`.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                               | Default    |
+|--------|------------------------|-----------------------------------------------------------|------------|
+| path   | [Path](`pathlib.Path`) | The event file, usually ``<run directory>/events.jsonl``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                               | Description                                                                                   |
+|--------|------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+|        | [Generator](`collections.abc.Generator`)\[[EventLog](`babregen.events.EventLog`)\] | Generator[EventLog]: A context manager that gives the writer, for its count of failed writes. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.events import event, read_events, recording, span
+
+with TemporaryDirectory() as tmp:
+    with recording(Path(tmp) / "events.jsonl") as log:
+        with span("run"):
+            event("evaluation", 0.01, outcome="passed")
+    print([e.name for e in read_events(Path(tmp) / "events.jsonl")], log.failed)
+```

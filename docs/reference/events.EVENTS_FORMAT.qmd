@@ -1,0 +1,5 @@
+# events.EVENTS_FORMAT { #babregen.events.EVENTS_FORMAT }
+
+`events.EVENTS_FORMAT`
+
+The number of the form of an event line, written into the first event of a run.

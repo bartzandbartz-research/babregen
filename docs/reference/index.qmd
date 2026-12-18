@@ -51,7 +51,7 @@ The static check: architecture, units and decisions against the source tree.
 
 ## Reports and drafts
 
-Markdown reports, the regeneration bundle, the record graph, compaction candidates,
+Markdown reports, the regeneration bundle, the record graph, the events of a run, compaction candidates,
 unit drafts and the writers of records.
 
 
@@ -78,6 +78,16 @@ unit drafts and the writers of records.
 | [graph.Edge](graph.Edge.qmd#babregen.graph.Edge) | One edge of the record graph, from a node to a node it is built from or cites. |
 | [graph.Stale](graph.Stale.qmd#babregen.graph.Stale) | What changed for one unit since the hashes that a run recorded. |
 | [graph.GRAPH_FORMAT](graph.GRAPH_FORMAT.qmd#babregen.graph.GRAPH_FORMAT) | The number of the JSON form that `to_json` writes. |
+| [events.recording](events.recording.qmd#babregen.events.recording) | Open a recording: until the block ends, `span` and `event` write to `path`. |
+| [events.span](events.span.qmd#babregen.events.span) | Record a step in the open recording; without one, only run the block. |
+| [events.step](events.step.qmd#babregen.events.step) | Start one of several steps that follow each other, in the open recording. |
+| [events.event](events.event.qmd#babregen.events.event) | Record a finished step or a moment in the open recording, if there is one. |
+| [events.read_events](events.read_events.qmd#babregen.events.read_events) | The events of an event file, sorted by id. |
+| [events.trace_text](events.trace_text.qmd#babregen.events.trace_text) | The events as a tree, one line for each step: seconds, name and attributes. |
+| [events.Event](events.Event.qmd#babregen.events.Event) | One step of a run. |
+| [events.EventLog](events.EventLog.qmd#babregen.events.EventLog) | The writer of one event file. |
+| [events.EVENTS_FILE](events.EVENTS_FILE.qmd#babregen.events.EVENTS_FILE) | The name of the event file in a run directory. |
+| [events.EVENTS_FORMAT](events.EVENTS_FORMAT.qmd#babregen.events.EVENTS_FORMAT) | The number of the form of an event line, written into the first event of a run. |
 | [compact.compaction_report](compact.compaction_report.qmd#babregen.compact.compaction_report) | The sediment of the spec: what could be removed, merged or has to be re-examined. |
 | [compact.compaction_summary](compact.compaction_summary.qmd#babregen.compact.compaction_summary) | The summary line of ``babregen compact``. |
 | [write.scaffold_unit](write.scaffold_unit.qmd#babregen.write.scaffold_unit) | Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet. |

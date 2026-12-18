@@ -1,0 +1,39 @@
+# events.read_events { #babregen.events.read_events }
+
+```python
+events.read_events(path)
+```
+
+The events of an event file, sorted by id.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                             | Default    |
+|--------|------------------------|---------------------------------------------------------|------------|
+| path   | [Path](`pathlib.Path`) | An ``events.jsonl``, or a run directory that holds one. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                |
+|--------|----------------------------------------------------|----------------------------------------------------------------------------|
+|        | [list](`list`)\[[Event](`babregen.events.Event`)\] | list[Event]: The events. A line that is no event of this form is left out. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                     | Description                                                                                                     |
+|--------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+|        | [FileNotFoundError](`FileNotFoundError`) | If there is no event file; the message names the path and says that events are written from babregen 0.25.0 on. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.events import read_events, recording, span
+
+with TemporaryDirectory() as tmp:
+    with recording(Path(tmp) / "events.jsonl"), span("run", unit="core.calc"):
+        pass
+    print(read_events(Path(tmp))[0].name)
+```
