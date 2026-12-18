@@ -1,4 +1,35 @@
 
+## [0.29.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.28.1...v0.29.0) (2026-12-18)
+
+
+### Features
+
+* **report:** `babregen report` writes the report of a study in a new order. It opens with the section Summary: one paragraph, a table with one row for each research question and one each for the controls, the reproduction, the integrity of the archive and the deviations, and a grid with one mark for each run. A row has a status (`clear`, `look at this` or `not done`) and a finding with the counts of the files. Every sentence comes from a fixed rule. No model writes it.
+* **report:** the recommendations and the limits follow the summary. Then each research question has one section whose title starts with its name (`RQ1: Drafts of the unit records` to `RQ5: Changes and regeneration`). The deviations, the integrity, the order in time and the protocol with the freeze are parts of the section "The archive". The tables with one row for each run stand in an appendix.
+* **report:** a fifth research question, RQ5, is a term of the tool (`babregen.study.RESEARCH_QUESTIONS`). The report reads `DIR/change/<name>/stale.json`, the output of `babregen stale --format json` after a change of a record, and the run directories below it. Its section of RQ5 gives for each change the stale units that were expected, the units that the tool named, the changed nodes and the regenerated units with their verdict. The runs of a change are not runs of the study.
+* **plan:** the plan of a study may name the changes after the runs: `[[plan.changes]]` with `name` and `stale` (`babregen.studyplan.Change`). With the entry, a change that names other units than expected and a stale unit that was not regenerated are deviations. `babregen plan` prints the changes in one line.
+* **report:** the charts are `grid` (one mark for each run by unit and seed, the state told by the shape), `seconds` (one tick for each run, with the median), `mutation` (killed, and surviving by the verdict of the gate), `timeline` (the stages in time) and `categories`. A chart whose part has no data is not written.
+* **figures:** `babregen.figures` has the kinds `Grid`, `Strip` and `Spans` beside `Chart`. `chart_svg` and `chart_pdf` draw all four.
+* **report:** the page `REPORT.html` has a table of contents that leads to its sections, a shape before each status, and the tables of the appendix folded. It still loads nothing.
+* The decision record `report-layout` states the layout.
+
+
+### Changed
+
+* **report:** the report has ten sections in place of eleven, with other titles. The list of the research questions at the top of the report is gone. "What the results confirm" stands in the sections of RQ2 and RQ3.
+* **report:** the charts `runs`, `attempts` and `verdicts` are gone. `--figures DIR` deletes their files from `DIR`.
+* **report:** `--format json` prints `"format": 2`. A block may have the type `folded`, with `title` and `blocks`.
+* **tutorials:** the pages name the examples at the tag `babregen-v0.29.0`. Clause (14) of the protocol record says that the report is written once more after the third change, and the plan template names the three changes. The function `change` of the terminal page stores the log of a run with `~` in the place of the home directory.
+
+
+### Not in this release
+
+* The layout before is not kept. No option gives it.
+* babregen-slm has no step for the changes of clause (14). They are made in the terminal.
+* The new report was written for the archive of one study with 41 accepted runs and three changes, and for the studies of the tests. No study with a rejected run of a model was read with it.
+* The listing of the report after the changes and the changed line of the function `change` were not typed by a person.
+
+
 ## [0.28.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.28.0...v0.28.1) (2026-12-18)
 
 
