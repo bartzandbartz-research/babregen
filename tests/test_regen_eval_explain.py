@@ -42,6 +42,7 @@ RECORDS = {
     "architecture": "regen/architecture.toml",
     "unit": "regen/units/core.calc.toml",
     "decision": "regen/decisions/why-add.toml",
+    "evidence": "regen/evidence/2026-12-18-calc-c-1.toml",
 }
 
 
@@ -81,7 +82,7 @@ def found(repo: Path) -> set[str]:
 
 def test_every_check_id_has_an_explanation_and_no_other_id_has_one():
     assert list(EXPLANATIONS) == IDS
-    assert len(IDS) == 39
+    assert len(IDS) == 42
     for identifier, entry in EXPLANATIONS.items():
         assert entry.wrong.strip() and entry.right.strip() and entry.fix.strip()
         assert entry.wrong != entry.right, identifier
@@ -144,7 +145,9 @@ def test_every_example_loads_with_the_strict_loader(tmp_path):
     repo = make_sample_repo(tmp_path / "repo")
     assert set(EXAMPLES) == set(RECORDS)
     for kind, rel in RECORDS.items():
+        (repo / rel).parent.mkdir(exist_ok=True)
         (repo / rel).write_text(example_text(kind), encoding="utf-8")
+    assert load_spec(repo).evidence["2026-12-18-calc-c-1"].status == "observed"
     arch = load_architecture(repo / RECORDS["architecture"])
     unit = load_unit(repo / RECORDS["unit"], arch)
     decision = load_decision(repo / RECORDS["decision"])
@@ -157,6 +160,7 @@ def test_every_example_loads_with_the_strict_loader(tmp_path):
 def test_each_example_checks_clean_in_the_sample_repository(tmp_path, kind):
     repo = make_sample_repo(tmp_path / "repo")
     assert run_checks(load_spec(repo)) == []
+    (repo / RECORDS[kind]).parent.mkdir(exist_ok=True)
     (repo / RECORDS[kind]).write_text(example_text(kind), encoding="utf-8")
     assert run_checks(load_spec(repo)) == []
 
@@ -164,6 +168,7 @@ def test_each_example_checks_clean_in_the_sample_repository(tmp_path, kind):
 def test_the_three_examples_together_check_clean(tmp_path):
     repo = make_sample_repo(tmp_path / "repo")
     for kind, rel in RECORDS.items():
+        (repo / rel).parent.mkdir(exist_ok=True)
         (repo / rel).write_text(example_text(kind), encoding="utf-8")
     assert run_checks(load_spec(repo)) == []
 

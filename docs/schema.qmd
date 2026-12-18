@@ -2,7 +2,7 @@
 title: "Schema and check IDs"
 ---
 
-Everything `babregen` knows about a repository comes from three kinds of TOML files
+Everything `babregen` knows about a repository comes from four kinds of TOML files
 below `regen/`. This page describes them and every check ID the static check can report.
 It starts with the seven primitives that the records and the IDs are organised by.
 
@@ -18,7 +18,7 @@ stands at the top of the README:
 | intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `why --bundle` (section Intent) |
 | compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
 | evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
-| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `why --bundle` (section Provenance), `check` |
+| provenance | `regen/decisions/<id>.toml`; `regen/evidence/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV13` | `why --bundle` (section Provenance), `check` |
 | pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `check --measures` (column pace), `why --bundle` (the policy of the pace) |
 | deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `run` |
 | compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `check --compact` |
@@ -30,7 +30,7 @@ stands at the top of the README:
 from babregen import spec
 ```
 
-## The three file kinds
+## The four file kinds
 
 ::: {#def-architecture}
 
@@ -63,9 +63,21 @@ is the decision id.
 
 :::
 
+::: {#def-evidence}
+
+## Evidence record
+
+`regen/evidence/<id>.toml` holds one observation about an intent item of a unit: something
+that a running system or a user showed. An observation is no authority. It is no part of
+the regeneration bundle and no node of the record graph, so it changes no hash and no
+verdict. A person promotes an observation with a new intent item, a new evaluation or a new
+decision, and the record then names what it became. The directory may be missing.
+
+:::
+
 Loading is strict. A key that is not listed below, at any level (a unit record, an
 `[[intent]]` item, a `[[consumers]]` entry, a decision record, an `[[alternatives]]`
-entry, `architecture.toml` and its `[pace]` table), stops the tool with exit code 2; the
+entry, an evidence record, `architecture.toml` and its `[pace]` table), stops the tool with exit code 2; the
 message names the file, the key and its line, and a similar valid key when there is one.
 The type of every value is checked as well: a key of type list of str holds an array of
 strings (not a bare string, not a table), a key of type str holds a string, a date holds a
@@ -215,6 +227,23 @@ the repository), `commit:` (must be a commit of it), `KB:` (a knowledge-base ent
 `url:`. `KB:` and `url:` entries are recorded, never resolved: the check does not look at
 the machine it runs on.
 
+### `evidence/<id>.toml` {#sec-evidence}
+
+```{python}
+#| label: tbl-evidence-keys
+#| tbl-cap: "Keys of an evidence record, rendered from `babregen.spec.FIELDS`."
+#| echo: false
+keys_table("evidence")
+```
+
+The file stem is the id of the record. `babregen add evidence UNIT INTENT-ID` builds it from
+the date, the stem of the unit and the intent id, and adds a number when that name is taken.
+The status is `observed`, `promoted` or `dismissed`. A new record is `observed`. A person sets
+the other two in an editor: `promoted` with `became`, which names the intent item, the
+evaluation or the decision that the observation became, or `dismissed`. The check reports a
+record that names a unit or an intent item that does not exist (`PROV11`), an observed record
+past its `review_after` (`PROV12`) and a promoted record without `became` (`PROV13`).
+
 ### Vocabularies {#sec-vocabularies}
 
 The values below are read from `babregen.spec`, so this page cannot drift from the
@@ -326,6 +355,7 @@ Markdown("\n".join(rows))
 ```
 
 `PROV08` and `PROV09` need the run records of the unit; `PROV10` belongs to no unit.
+`PROV11` to `PROV13` are about the evidence records.
 `INTENT02` and `EVAL03` use the definition of coverage that `babregen check --measures` shows: an
 intent item is covered if and only if it names at least one evaluation and every
 evaluation it names is defined in an evaluation file of the unit (a top-level `test*`
@@ -688,7 +718,7 @@ CHANGELOG entry and a new minor version:
   `add decision --cite` puts the id of the new record at the end of the one-line list
   `decisions` of `regen/architecture.toml` and changes no other byte of that file;
 * that `babregen help` has an explanation for every check ID and `babregen help example` an
-  example record for each of the three record kinds.
+  example record for each record kind.
 
 * that a page is verifiable with the babregen that built it: `page_sha256` covers the wording
   and the markup of the page. `gate.toml` and `coding.toml` record `babregen_version`; with

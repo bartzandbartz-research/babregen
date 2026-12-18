@@ -27,7 +27,7 @@ refused).
 | [`unit`](#unit) | draft the record of a module and a first evaluation file | yes | a new record, a new test file |
 | [`redraft`](#redraft) | compare the draft of `unit` with the unit records of a commit | yes | no |
 | [`help`](#help) | explain a check ID, or print an example or the JSON Schema of a record kind | no | with `-o` |
-| [`add`](#add) | add a decision record, an intent item, a consumer or a deviation | yes | the record |
+| [`add`](#add) | add a decision record, an intent item, a consumer, a deviation or an observation | yes | the record |
 | [`coding`](#coding) | code the failures of rejected runs: briefs, a checked proposal, an offline page, the answers | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
 | [`run`](#run) | regenerate a unit with a local model, with the options of a profile | yes | a run directory |
@@ -202,6 +202,10 @@ directory or `run.toml` given with `--since`. Each node is then marked `same`, `
 ```{python}
 babregen("why", "core.calc")
 ```
+
+Below the nodes the command lists the open observations of the unit, the evidence records
+with the status `observed` ([`add evidence`](#add-evidence)). They are no nodes and have no
+hash.
 
 ### The bundle {#why-bundle}
 
@@ -592,7 +596,7 @@ babregen("help", "schema", "decision", head=10, rooted=False)
 ## add {#add}
 
 `babregen add KIND ...` adds one entry to the records. The kinds are `decision`, `intent`,
-`consumer` and `deviation`. Each kind has its own options, which `babregen add KIND --help`
+`consumer`, `deviation` and `evidence`. Each kind has its own options, which `babregen add KIND --help`
 lists.
 
 ### add decision {#add-decision}
@@ -700,6 +704,37 @@ apart from the deviations that the run records show. The file holds what only th
 knows, and a file that cannot be read gives one sentence and no error. A block that is written before the commit
 of the machine part is committed with the archive, and a later block gets a commit of its
 own. Since version 0.13.0.
+
+### add evidence {#add-evidence}
+
+`babregen add evidence UNIT INTENT-ID --origin O --statement S [--date D] [--review-after D]
+[--id ID] [--dry-run]` creates `regen/evidence/ID.toml`: one observation about an intent item
+of a unit. `--origin` says where the observation comes from, and `--statement` says what was
+observed. The record has the status `observed`. It is no part of the regeneration bundle, so
+it changes no run and no verdict ([schema](schema.qmd#sec-evidence)).
+
+```{python}
+babregen(
+    "add", "evidence", "core.calc", "C-1",
+    "--origin", "a report of a user",
+    "--statement", "add(2, True) returned 3. The caller expected an error.",
+    "--date", "2026-12-18", "--review-after", "2027-06-01",
+)
+print((root / "regen/evidence/2026-12-18-calc-c-1.toml").read_text(), end="")
+babregen("why", "core.calc")
+(root / "regen/evidence/2026-12-18-calc-c-1.toml").unlink()
+```
+
+The second output is the record. The third is `babregen why`, which lists the open
+observations of the unit below its nodes. Without `--id` the file name is the date, the stem
+of the unit and the intent id, with a number when that name is taken. The command never
+overwrites a file. An intent item that the unit does not have, and a `--review-after` that
+is not later than the date, are refused with exit code 2.
+
+When the observation is settled, a person edits the record: `status = "promoted"` with
+`became`, which names the intent item, the evaluation or the decision that it became, or
+`status = "dismissed"`. `babregen check` reports an observed record that is past its
+`review_after` as `PROV12`.
 
 ## coding {#coding}
 

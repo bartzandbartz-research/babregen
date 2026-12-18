@@ -15,6 +15,8 @@ public = [
     "DECISION_STATUSES",
     "Decision",
     "EVIDENCE_PREFIXES",
+    "EVIDENCE_STATUSES",
+    "Evidence",
     "FIELDS",
     "Field",
     "IntentItem",
@@ -28,6 +30,7 @@ public = [
     "hint",
     "load_architecture",
     "load_decision",
+    "load_evidence",
     "load_spec",
     "load_unit",
     "locate",
@@ -653,3 +656,26 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_start.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/commands/add_evidence.py"
+kind = "code"
+note = "the type of the spec that the handler of add evidence takes"
+
+[[intent]]
+id = "SPC-9"
+scope = "load_evidence, load_spec"
+invariant = """
+A file regen/evidence/<id>.toml is an evidence record: one observation about an intent item of a
+unit, with the required keys unit, intent, date, origin and statement, the status observed (the
+default), promoted or dismissed, and the optional keys review_after and became. load_spec reads
+every such file into RegenSpec.evidence under its file name, and a missing directory gives no
+record. A key outside the schema, an unknown status and a value of the wrong type are a
+SpecError."""
+reason = """
+An observation from a running system needs a place that is no intent item: what was seen is no
+promise yet. The strict schema keeps a typing error from hiding an observation."""
+evaluations = [
+    "test_an_evidence_record_is_loaded_with_its_defaults_and_by_its_file_name",
+    "test_an_evidence_record_outside_the_schema_is_an_error",
+]

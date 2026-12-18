@@ -351,6 +351,27 @@ def _(root: Path) -> None:
     put(root, "regen/runs/2026-10-01-calc/run.toml", "unit = \n")
 
 
+OBSERVED = (
+    'unit = "samplepkg.core.calc"\nintent = "C-1"\ndate = 2026-01-01\n'
+    'origin = "a report of a user"\nstatement = "add(2, True) returned 3."\n'
+)
+
+
+@fault("PROV11", "error")
+def _(root: Path) -> None:
+    put(root, "regen/evidence/seen.toml", OBSERVED.replace('"C-1"', '"C-9"'))
+
+
+@fault("PROV12", "warning")
+def _(root: Path) -> None:
+    put(root, "regen/evidence/seen.toml", OBSERVED + "review_after = 2026-01-02\n")
+
+
+@fault("PROV13", "error")
+def _(root: Path) -> None:
+    put(root, "regen/evidence/seen.toml", OBSERVED + 'status = "promoted"\n')
+
+
 @fault("PACE01", "error")
 def _(root: Path) -> None:
     add_unit(root, pace="")
@@ -549,7 +570,7 @@ def test_the_ids_emitted_by_the_source_are_the_ids_of_the_table():
         "INTENT": 2,
         "COMPILE": 8,
         "EVAL": 5,
-        "PROV": 10,
+        "PROV": 13,
         "PACE": 4,
         "DELETE": 3,
         "COMPACT": 7,
@@ -1632,3 +1653,70 @@ def test_prov08_names_the_parts_that_differ_when_the_run_recorded_its_nodes(root
     put_run(root, "2026-10-01-a", bundle=bundle, module=module)
     (found,) = findings_of(root)
     assert found.id == "PROV08" and "differs in" not in found.message
+
+
+# --- CHK-15: evidence records ------------------------------------------------------------
+
+SEEN = (
+    'unit = "samplepkg.core.calc"\nintent = "C-1"\ndate = 2026-12-01\n'
+    'origin = "a report of a user"\nstatement = "add(2, True) returned 3."\n'
+)
+WHERE = "regen/evidence/seen.toml"
+
+
+def evidence_findings(root: Path, text: str, today: date) -> list[tuple]:
+    put(root, WHERE, text)
+    found = [f for f in run_checks(load_spec(root), today=today) if f.path == WHERE]
+    return [(f.level, f.id, f.line) for f in found]
+
+
+def test_an_evidence_record_in_order_has_no_finding(root):
+    """CHK-15: an observation alone reports nothing and changes no other finding."""
+    before = run_checks(load_spec(root), today=date(2026, 12, 18))
+    assert evidence_findings(root, SEEN, date(2026, 12, 18)) == []
+    assert run_checks(load_spec(root), today=date(2026, 12, 18)) == before
+
+
+def test_evidence_that_names_nothing_known_is_prov11(root):
+    """CHK-15: an unknown unit and an unknown intent item are PROV11 at their key."""
+    day = date(2026, 12, 18)
+    wrong_item = SEEN.replace('"C-1"', '"C-9"')
+    assert evidence_findings(root, wrong_item, day) == [("error", "PROV11", 2)]
+    wrong_unit = SEEN.replace("core.calc", "core.calcs")
+    assert evidence_findings(root, wrong_unit, day) == [("error", "PROV11", 1)]
+    finding = next(f for f in run_checks(load_spec(root), today=day) if f.path == WHERE)
+    assert finding.suggestion == "samplepkg.core.calc"
+
+
+def test_observed_evidence_past_its_date_is_prov12_and_settled_evidence_is_not(root):
+    """CHK-15: only an observed record is due; the day itself is not past."""
+    due = SEEN + "review_after = 2026-12-10\n"
+    assert evidence_findings(root, due, date(2026, 12, 10)) == []
+    assert evidence_findings(root, due, date(2026, 12, 11)) == [
+        ("warning", "PROV12", 6)
+    ]
+    for status in ('status = "dismissed"\n', 'status = "promoted"\nbecame = "C-2"\n'):
+        assert evidence_findings(root, due + status, date(2027, 1, 1)) == []
+
+
+def test_promoted_evidence_that_became_nothing_is_prov13(root):
+    """CHK-15: a promoted record names what it became."""
+    day = date(2026, 12, 18)
+    promoted = SEEN + 'status = "promoted"\n'
+    assert evidence_findings(root, promoted, day) == [("error", "PROV13", 6)]
+    assert evidence_findings(root, promoted + 'became = " "\n', day) == [
+        ("error", "PROV13", 6)
+    ]
+    assert evidence_findings(root, promoted + 'became = "C-2"\n', day) == []
+
+
+def test_evidence_is_no_part_of_the_bundle_and_of_no_node(root):
+    """CHK-15: an observation is no authority: the bundle and the nodes do not change."""
+    name = "samplepkg.core.calc"
+    spec = load_spec(root)
+    before = (build_context(spec, name), unit_nodes(spec, name))
+    put(root, WHERE, SEEN)
+    spec = load_spec(root)
+    assert (
+        spec.evidence and (build_context(spec, name), unit_nodes(spec, name)) == before
+    )

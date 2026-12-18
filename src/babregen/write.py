@@ -40,7 +40,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
 
-from babregen.checks import Finding, check_decisions, check_unit
+from babregen.checks import Finding, check_decisions, check_evidence, check_unit
 from babregen.scan import (
     defined_evaluations,
     find_importers,
@@ -61,6 +61,7 @@ from babregen.spec import (
     hint,
     load_architecture,
     load_decision,
+    load_evidence,
     load_spec,
     load_unit,
     module_path,
@@ -72,6 +73,7 @@ from babregen.spec import (
 __all__ = [
     "Written",
     "add_consumer",
+    "add_evidence",
     "add_intent",
     "new_decision",
     "scaffold_unit",
@@ -938,6 +940,127 @@ def new_decision(
             else "cite it from an intent item (babregen add intent UNIT --decision "
             f"{decision_id}) or from `decisions` of architecture.toml, then run babregen check"
         ),
+    )
+
+
+def add_evidence(
+    spec: RegenSpec,
+    unit_name: str,
+    intent_id: str,
+    *,
+    origin: str,
+    statement: str,
+    observed_on: date | None = None,
+    review_after: date | None = None,
+    evidence_id: str | None = None,
+    dry_run: bool = False,
+) -> Written:
+    """Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``.
+
+    The record holds one observation about an intent item, with the status ``observed``.
+    It enters no regeneration bundle. An existing file is never overwritten.
+
+    Args:
+        spec: The loaded spec.
+        unit_name: The unit, by its dotted module name or a unique suffix.
+        intent_id: The id of one intent item of the unit.
+        origin: Where the observation comes from.
+        statement: What was observed.
+        observed_on: The date of the observation. Defaults to today (UTC).
+        review_after: Date after which the check reports the record as due.
+        evidence_id: The file name without ``.toml``. Defaults to the date, the stem of
+            the unit and the intent id, with a number when that name is taken.
+        dry_run: Return the text and write nothing.
+
+    Returns:
+        Written: The path, the text and, after a write, the findings about the record.
+
+    Raises:
+        SpecError: If the unit or the intent item does not exist, the id is not a file
+            name of a record, ``review_after`` is not later than the date, or the file
+            exists.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.write import add_evidence
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            done = add_evidence(
+                load_spec(root),
+                "core.calc",
+                "C-1",
+                origin="a report of a user",
+                statement="add(2, True) returned 3.",
+                dry_run=True,
+            )
+            print(done.path.name)
+            print(done.text)
+        ```
+    """
+    unit = resolve_unit(spec, unit_name)
+    ids = [item.id for item in unit.intent]
+    if intent_id not in ids:
+        raise SpecError(
+            f"unit '{unit.name}' has no intent item '{intent_id}'",
+            suggestion=similar(intent_id, ids),
+        )
+    when = observed_on or datetime.now(UTC).date()
+    if review_after is not None and review_after <= when:
+        raise SpecError(
+            f"review_after {review_after.isoformat()} must be later than the date of the "
+            f"observation, {when.isoformat()}"
+        )
+    folder = spec.root / "regen" / "evidence"
+    if evidence_id is None:
+        stem = unit.source.stem.rsplit(".", 1)[-1]
+        base = f"{when.isoformat()}-{stem}-{intent_id}".lower()
+        base = re.sub(r"[^a-z0-9]+", "-", base).strip("-")
+        evidence_id, number = base, 1
+        while (folder / f"{evidence_id}.toml").exists():
+            number += 1
+            evidence_id = f"{base}-{number}"
+    elif (
+        not _DECISION_ID.fullmatch(evidence_id)
+        or evidence_id.endswith(".toml")
+        or len(evidence_id) > _DECISION_ID_LENGTH
+    ):
+        raise SpecError(
+            f"'{evidence_id[:40]}' is not an evidence id: lower-case letters and digits, "
+            f"with ., - or _ between them, at most {_DECISION_ID_LENGTH} characters, and "
+            "not ending in .toml (it is the file name without .toml)"
+        )
+    values: dict[str, object] = {
+        "unit": unit.name,
+        "intent": intent_id,
+        "date": when,
+        "origin": origin,
+        "statement": statement,
+        "status": "observed",
+    }
+    if review_after:
+        values["review_after"] = review_after
+    fields = FIELDS["evidence"]
+    spdx = _header(spec)
+    header = [*spdx, ""] if spdx else []
+    block = "\n".join([*header, *_render(fields, values)]) + "\n"
+    path = folder / f"{evidence_id}.toml"
+    _holds(fields, _parse(block, path, "the new record"), values)
+    done = _create(path, block, path.name, load_evidence, dry_run)
+    return _result(
+        spec,
+        path,
+        done,
+        True,
+        lambda fresh: [
+            f for f in check_evidence(fresh) if f.path == _relative(spec, path)
+        ],
+        "when the observation is settled, set `status` to promoted (and name in `became` "
+        "the intent item, evaluation or decision it became) or to dismissed",
     )
 
 

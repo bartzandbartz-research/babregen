@@ -108,6 +108,13 @@ PINNED_CHECKS = [
         "the newest archived run of the unit replaced a different module (`module_sha256`)",
     ),
     ("PROV10", "warning", "a `run.toml` under `regen/runs/` does not parse"),
+    (
+        "PROV11",
+        "error",
+        "an evidence record names a unit or an intent item that does not exist",
+    ),
+    ("PROV12", "warning", "an observed evidence record is past `review_after`"),
+    ("PROV13", "error", "a promoted evidence record does not say what it became"),
     ("PACE01", "error", "a unit record declares no `pace`"),
     ("PACE02", "error", "a unit's `pace` is not `fast`, `medium` or `slow`"),
     ("PACE03", "error", "`[pace]` has no policy for a pace that a unit declares"),

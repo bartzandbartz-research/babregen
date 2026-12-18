@@ -79,6 +79,16 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     for node, what in state.items():
         if what == "removed":
             print(f"  {node:<{width}}  {'-':<12}  removed")
+    seen = [
+        e
+        for e in spec.evidence.values()
+        if e.unit == unit.name and e.status == "observed"
+    ]
+    if seen:
+        # An observation is no node: it is no part of the bundle and has no hash.
+        print(f"open observations (no part of the bundle): {len(seen)}")
+        for entry in sorted(seen, key=lambda e: e.id):
+            print(f"  {entry.intent}  {entry.date.isoformat()}  {entry.statement}")
     return 0
 
 

@@ -54,6 +54,7 @@ __all__ = [
     "Finding",
     "check_architecture",
     "check_decisions",
+    "check_evidence",
     "check_unit",
     "exit_code",
     "run_checks",
@@ -146,6 +147,21 @@ CHECKS: tuple[tuple[str, str, str], ...] = (
         "the newest archived run of the unit replaced a different module (`module_sha256`)",
     ),
     ("PROV10", "warning", "a `run.toml` under `regen/runs/` does not parse"),
+    (
+        "PROV11",
+        "error",
+        "an evidence record names a unit or an intent item that does not exist",
+    ),
+    (
+        "PROV12",
+        "warning",
+        "an observed evidence record is past `review_after`",
+    ),
+    (
+        "PROV13",
+        "error",
+        "a promoted evidence record does not say what it became",
+    ),
     ("PACE01", "error", "a unit record declares no `pace`"),
     ("PACE02", "error", "a unit's `pace` is not `fast`, `medium` or `slow`"),
     (
@@ -1147,6 +1163,93 @@ def check_decisions(spec: RegenSpec, today: date | None = None) -> list[Finding]
     return findings
 
 
+def check_evidence(spec: RegenSpec, today: date | None = None) -> list[Finding]:
+    """Check every evidence record: what it names, its review date and its promotion.
+
+    An evidence record is an observation. It enters no regeneration bundle, so these
+    checks keep the records in order and do not judge the code.
+
+    Args:
+        spec: The loaded spec.
+        today: Reference date for review deadlines. Defaults to today.
+
+    Returns:
+        list[Finding]: ``PROV11`` errors for a unit or an intent item that does not
+            exist, ``PROV12`` warnings for observed records past ``review_after`` and
+            ``PROV13`` errors for promoted records without ``became``.
+
+    Examples:
+        ```{python}
+        from datetime import date
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.checks import check_evidence
+        from babregen.explain import example_text
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "regen/evidence").mkdir()
+            record = root / "regen/evidence/2026-12-18-calc-c-1.toml"
+            record.write_text(example_text("evidence"), encoding="utf-8")
+            for finding in check_evidence(load_spec(root), today=date(2099, 1, 1)):
+                print(finding.id, finding.message)
+        ```
+    """
+    today = today or datetime.now(UTC).date()
+    findings: list[Finding] = []
+    for key in sorted(spec.evidence):
+        seen = spec.evidence[key]
+        where = seen.source.relative_to(spec.root).as_posix()
+
+        def at(id_: str, message: str, field: str, close: str | None = None):
+            line = locate(seen.source, field, top_level=True)  # noqa: B023
+            return _finding(id_, where, line, message, close)  # noqa: B023
+
+        unit = spec.units.get(seen.unit)
+        if unit is None:
+            findings.append(
+                at(
+                    "PROV11",
+                    f"unknown unit '{seen.unit}'",
+                    "unit",
+                    similar(seen.unit, spec.units),
+                )
+            )
+        elif seen.intent not in {item.id for item in unit.intent}:
+            findings.append(
+                at(
+                    "PROV11",
+                    f"unit '{seen.unit}' has no intent item '{seen.intent}'",
+                    "intent",
+                    similar(seen.intent, [item.id for item in unit.intent]),
+                )
+            )
+        if seen.status == "promoted" and not seen.became.strip():
+            findings.append(
+                at(
+                    "PROV13",
+                    "the record is promoted and names nothing in `became`",
+                    "status",
+                )
+            )
+        if (
+            seen.status == "observed"
+            and seen.review_after
+            and seen.review_after < today
+        ):
+            findings.append(
+                at(
+                    "PROV12",
+                    f"review was due {seen.review_after.isoformat()}: promote the "
+                    "observation, dismiss it, or move the date",
+                    "review_after",
+                )
+            )
+    return findings
+
+
 def run_checks(spec: RegenSpec, today: date | None = None) -> list[Finding]:
     """Run every check: architecture, all units, all decisions, all archived runs.
 
@@ -1159,7 +1262,8 @@ def run_checks(spec: RegenSpec, today: date | None = None) -> list[Finding]:
 
     Returns:
         list[Finding]: Errors first, then warnings. Within a level: the architecture,
-            the units sorted by name, the decisions, the run records.
+            the units sorted by name, the decisions, the evidence records, the run
+            records.
 
     Examples:
         ```{python}
@@ -1181,6 +1285,7 @@ def run_checks(spec: RegenSpec, today: date | None = None) -> list[Finding]:
     for name in sorted(spec.units):
         findings.extend(_check_unit(spec, spec.units[name], runs))
     findings.extend(check_decisions(spec, today))
+    findings.extend(check_evidence(spec, today))
     findings.extend(
         _finding(
             "PROV10",

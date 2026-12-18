@@ -14,6 +14,7 @@ public = [
     "Finding",
     "check_architecture",
     "check_decisions",
+    "check_evidence",
     "check_unit",
     "exit_code",
     "run_checks",
@@ -471,3 +472,25 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_start.py"
 kind = "test"
+
+[[intent]]
+id = "CHK-15"
+scope = "check_evidence, run_checks"
+invariant = """
+An evidence record that names a unit that does not exist, or an intent item that its unit does
+not have, is PROV11 (error) at the line of that key. An observed record whose review_after lies
+before today is PROV12 (warning), and a promoted or dismissed record is never due. A promoted
+record with an empty became is PROV13 (error). A record in order has no finding and changes no
+other finding. An evidence record is no part of the regeneration bundle and no node of the
+record graph, so it changes no hash."""
+reason = """
+An observation is no authority. If it entered the bundle, a model would read an unreviewed
+report as a requirement, and every observation would make its unit stale. The checks keep the
+observations from being forgotten or left pointing at an item that is gone."""
+evaluations = [
+    "test_an_evidence_record_in_order_has_no_finding",
+    "test_evidence_that_names_nothing_known_is_prov11",
+    "test_observed_evidence_past_its_date_is_prov12_and_settled_evidence_is_not",
+    "test_promoted_evidence_that_became_nothing_is_prov13",
+    "test_evidence_is_no_part_of_the_bundle_and_of_no_node",
+]

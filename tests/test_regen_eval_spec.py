@@ -31,11 +31,18 @@ pytestmark = pytest.mark.regen
 ARCHITECTURE = "regen/architecture.toml"
 UNIT = "regen/units/core.calc.toml"
 DECISION = "regen/decisions/why-add.toml"
+EVIDENCE = "regen/evidence/seen.toml"
 RECORD_FILES = {
     "architecture": ARCHITECTURE,
     "unit": UNIT,
     "decision": DECISION,
+    "evidence": EVIDENCE,
 }
+# The sample repository has no evidence record: the tests that walk the kinds write this one.
+SEEN = (
+    'unit = "samplepkg.core.calc"\nintent = "C-1"\ndate = 2026-12-18\n'
+    'origin = "a report of a user"\nstatement = "add(2, True) returned 3."\n'
+)
 
 
 @pytest.fixture()
@@ -44,7 +51,8 @@ def root(tmp_path: Path) -> Path:
 
 
 def test_fields_describes_the_three_record_kinds():
-    assert set(FIELDS) == {"architecture", "unit", "decision"}
+    # the name is kept, because the record of the unit names it: there are four kinds
+    assert set(FIELDS) == {"architecture", "unit", "decision", "evidence"}
     for fields in FIELDS.values():
         assert fields and all(isinstance(field, Field) for field in fields)
         keys = [field.key for field in fields]
@@ -65,7 +73,13 @@ def keys_of(fields, data: dict) -> None:
                 keys_of(field.items, item)
 
 
+def seen(root: Path) -> None:
+    (root / EVIDENCE).parent.mkdir(exist_ok=True)
+    (root / EVIDENCE).write_text(SEEN, encoding="utf-8")
+
+
 def test_the_records_of_the_sample_repository_use_only_keys_of_fields(root: Path):
+    seen(root)
     for kind, name in RECORD_FILES.items():
         data = tomllib.loads((root / name).read_text(encoding="utf-8"))
         assert set(data) <= {field.key for field in FIELDS[kind]}, kind
@@ -109,6 +123,7 @@ def required_cases():
 
 @pytest.mark.parametrize(("kind", "key"), list(required_cases()))
 def test_a_required_field_that_is_missing_is_an_error(root: Path, kind: str, key: str):
+    seen(root)
     name = RECORD_FILES[kind]
     path = root / name
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -396,3 +411,40 @@ def test_a_header_needs_the_name_and_the_end_of_the_line(root: Path):
     assert locate(path, "extra") is None  # not a header: something follows it
     assert locate(path, "more") == len(lines)  # a comment after a header is fine
     assert locate_name(path, "public", "add") == 3
+
+
+# --- SPC-9: evidence records -------------------------------------------------------------
+
+
+def test_an_evidence_record_is_loaded_with_its_defaults_and_by_its_file_name(root):
+    """SPC-9: a record below regen/evidence/ is part of the spec, under its file name."""
+    from datetime import date
+
+    assert load_spec(root).evidence == {}  # the directory may be missing
+    seen(root)
+    record = load_spec(root).evidence["seen"]
+    assert (record.id, record.unit, record.intent) == (
+        "seen",
+        "samplepkg.core.calc",
+        "C-1",
+    )
+    assert record.date == date(2026, 12, 18)
+    assert (record.status, record.review_after, record.became) == ("observed", None, "")
+    assert record.source == root / EVIDENCE
+
+
+@pytest.mark.parametrize(
+    ("line", "word"),
+    [
+        ('status = "seen"\n', "status"),
+        ('weight = "high"\n', "weight"),
+        ("review_after = 5\n", "review_after"),
+    ],
+)
+def test_an_evidence_record_outside_the_schema_is_an_error(root, line, word):
+    """SPC-9: an unknown status, an unknown key and a wrong type stop the load."""
+    seen(root)
+    (root / EVIDENCE).write_text(SEEN + line, encoding="utf-8")
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    assert word in str(caught.value) and "evidence record" in str(caught.value)

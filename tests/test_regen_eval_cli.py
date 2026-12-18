@@ -56,6 +56,7 @@ def test_every_command_of_the_parser_has_a_handler_and_says_whether_it_needs_the
         "add intent",
         "add consumer",
         "add deviation",
+        "add evidence",
     ]
     for name, parser in (commands | kinds).items():
         defaults = parser._defaults
@@ -83,7 +84,7 @@ def test_a_module_of_the_commands_package_is_registered_without_a_list():
 
 def test_the_schema_command_prints_the_schema_text(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    for kind in ("architecture", "unit", "decision"):
+    for kind in ("architecture", "unit", "decision", "evidence"):
         assert main(["help", "schema", kind]) == 0
         assert capsys.readouterr().out == schema_text(kind)
 
@@ -116,10 +117,13 @@ def test_an_unknown_kind_is_an_argument_error(capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == (
-        "babregen: no schema of 'run'; the kinds are: architecture, decision, unit\n"
+        "babregen: no schema of 'run'; the kinds are: architecture, decision, evidence, unit\n"
     )
     assert main(["help", "schema"]) == 2  # the kind is missing
-    assert "the kinds are: architecture, decision, unit" in capsys.readouterr().err
+    assert (
+        "the kinds are: architecture, decision, evidence, unit"
+        in capsys.readouterr().err
+    )
 
 
 def test_a_command_with_a_tree_still_gets_its_records(tmp_path, capsys):
@@ -335,7 +339,7 @@ def test_the_example_command_prints_the_record_without_a_tree(
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.chdir(tmp_path)
-    for kind in ("architecture", "unit", "decision"):
+    for kind in ("architecture", "unit", "decision", "evidence"):
         assert main(["help", "example", kind]) == 0
         assert capsys.readouterr().out == example_text(kind)
     # a wrong kind is an error of the input, no argument error any more
@@ -594,7 +598,7 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "trace",
     ]
     kinds = list(subparsers(subparsers(build_parser())["add"]))
-    assert kinds == ["decision", "intent", "consumer", "deviation"]
+    assert kinds == ["decision", "intent", "consumer", "deviation", "evidence"]
 
 
 def test_a_command_without_a_position_comes_last():

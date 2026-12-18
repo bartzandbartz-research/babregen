@@ -32,7 +32,8 @@ from babregen import (
     scaffold_unit,
     write_unit,
 )
-from babregen.spec import fold, load_decision, load_unit
+from babregen.spec import fold, load_decision, load_evidence, load_unit
+from babregen.write import add_evidence
 
 pytestmark = pytest.mark.regen
 
@@ -1131,3 +1132,57 @@ def test_a_directory_the_unit_record_and_a_second_spelling_are_not_consumers(rep
     ):
         add_consumer(spec, "core.calc", "docs/Guide.qmd")
     assert snapshot(repo) == before
+
+
+# --- WRT-11: add_evidence ----------------------------------------------------------------
+
+
+def test_add_evidence_writes_a_record_that_loads_and_names_the_item(repo):
+    """WRT-11: the record is created below regen/evidence/ under a name built from the
+    date, the unit and the item, and it loads as an observed record."""
+    done = add_evidence(
+        load_spec(repo),
+        "core.calc",
+        "C-1",
+        origin="a report of a user",
+        statement="add(2, True) returned 3.",
+        observed_on=date(2026, 12, 1),
+        review_after=date(2027, 6, 1),
+    )
+    assert done.path == repo / "regen/evidence/2026-12-01-calc-c-1.toml"
+    assert done.created and done.written and done.findings == ()
+    seen = load_evidence(done.path)
+    assert (seen.unit, seen.intent, seen.status) == (
+        "samplepkg.core.calc",
+        "C-1",
+        "observed",
+    )
+    assert seen.review_after == date(2027, 6, 1) and seen.became == ""
+    assert done.path.read_text(encoding="utf-8") == done.text
+    # a second observation of the same day gets a number and overwrites nothing
+    again = add_evidence(
+        load_spec(repo), "core.calc", "C-1", origin="o", statement="s",
+        observed_on=date(2026, 12, 1),
+    )  # fmt: skip
+    assert again.path.name == "2026-12-01-calc-c-1-2.toml"
+    assert load_evidence(done.path) == seen
+
+
+def test_add_evidence_refuses_what_it_cannot_place_and_writes_nothing(repo):
+    """WRT-11: an unknown item, a date that is not later, a bad id and an existing file
+    are refused, and a dry run writes nothing."""
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    given = {"origin": "o", "statement": "s", "observed_on": date(2026, 12, 1)}
+    with pytest.raises(SpecError, match="has no intent item 'C-9'"):
+        add_evidence(spec, "core.calc", "C-9", **given)
+    with pytest.raises(SpecError, match="must be later than the date"):
+        add_evidence(spec, "core.calc", "C-1", review_after=date(2026, 12, 1), **given)
+    with pytest.raises(SpecError, match="is not an evidence id"):
+        add_evidence(spec, "core.calc", "C-1", evidence_id="Seen.toml", **given)
+    dry = add_evidence(spec, "core.calc", "C-1", dry_run=True, **given)
+    assert not dry.written and tomllib.loads(dry.text)["status"] == "observed"
+    assert snapshot(repo) == before
+    add_evidence(spec, "core.calc", "C-1", evidence_id="seen", **given)
+    with pytest.raises(SpecError, match="already exists"):
+        add_evidence(load_spec(repo), "core.calc", "C-1", evidence_id="seen", **given)

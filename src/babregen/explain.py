@@ -73,6 +73,18 @@ _UNIT = "regen/units/core.calc.toml"
 _ARCH = "regen/architecture.toml"
 _DECISION = "regen/decisions/why-add.toml"
 _RUN = "regen/runs/2026-01-01-calc/run.toml"
+_EVIDENCE = "regen/evidence/2026-12-18-calc-c-1.toml"
+_SEEN = (
+    (
+        _EVIDENCE,
+        "",
+        (
+            'unit = "samplepkg.core.calc"\nintent = "C-1"\ndate = 2026-12-18\n'
+            'origin = "a report of a user"\nstatement = "add(2, True) returned 3."\n'
+            'status = "observed"\nreview_after = 2099-01-01\n'
+        ),
+    ),
+)
 
 # A second module of the package, imported by `calc`, for the checks about dependencies.
 _OTHER = (
@@ -343,6 +355,32 @@ EXPLANATIONS: dict[str, Explanation] = {
         "Repair the syntax of the run record, or restore it from git. The tool writes "
         "it, so a hand edit is the likely cause.",
         setup=((_RUN, "", 'unit = "core.calc"\n'),),
+    ),
+    "PROV11": Explanation(
+        _EVIDENCE,
+        'intent = "C-9"',
+        'intent = "C-1"',
+        "Name a unit by its dotted module name and one of its intent items by its id. "
+        "If the item was removed, dismiss the record or point it to the item that "
+        "replaced it.",
+        setup=_SEEN,
+    ),
+    "PROV12": Explanation(
+        _EVIDENCE,
+        "review_after = 2020-01-01",
+        "review_after = 2099-01-01",
+        "Decide what the observation means. Promote it with a new intent item, a new "
+        "evaluation or a new decision, dismiss it, or move review_after forward.",
+        setup=_SEEN,
+    ),
+    "PROV13": Explanation(
+        _EVIDENCE,
+        'status = "promoted"',
+        'status = "observed"',
+        "Name in `became` what the observation became: the id of an intent item, an "
+        "evaluation or the id of a decision record. An observation that became nothing "
+        "is `observed` or `dismissed`.",
+        setup=_SEEN,
     ),
     "PACE01": Explanation(
         _UNIT,
@@ -629,10 +667,34 @@ option = "keep a copy of the sum in every script"
 rejected_because = """
 the copies drift, and a fix would have to be made three times."""
 ''',
+    "evidence": '''\
+# regen/evidence/2026-12-18-calc-c-1.toml: an evidence record. It holds one observation
+# about an intent item of a unit: something a running system or a user showed. An
+# observation is no authority. It enters no regeneration bundle. The names are those of
+# the sample repository.
+
+unit = "samplepkg.core.calc"   # the dotted module name of the unit
+intent = "C-1"                 # the id of the intent item that the observation is about
+date = 2026-12-18
+
+# Where the observation comes from, and what was observed. Prose is folded: wrap it,
+# write no backslash.
+origin = "a report of a user of the command line"
+statement = """
+add(2, True) returned 3. The caller expected an error, because True is no number of
+items."""
+
+status = "observed"          # observed (the default), promoted or dismissed
+review_after = 2027-06-01    # the check warns when an observed record passes this date
+
+# A person promotes an observation with a new intent item, a new evaluation or a new
+# decision. Then the status is "promoted", and `became` names what it became.
+# became = "C-2"
+''',
 }
 """One complete, commented, valid record for each record kind.
 
-The keys are ``architecture``, ``unit`` and ``decision``; ``babregen help example KIND`` prints
+The keys are ``architecture``, ``unit``, ``decision`` and ``evidence``; ``babregen help example KIND`` prints
 the entry. Each loads with the strict loader.
 """
 
@@ -676,7 +738,7 @@ def example_text(kind: str) -> str:
     """The example record of a kind, as ``babregen help example`` prints it.
 
     Args:
-        kind: ``"architecture"``, ``"unit"`` or ``"decision"``.
+        kind: ``"architecture"``, ``"unit"``, ``"decision"`` or ``"evidence"``.
 
     Returns:
         str: One complete TOML record with comments and folded prose. It uses the names of

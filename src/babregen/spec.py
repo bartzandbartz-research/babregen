@@ -32,12 +32,14 @@ __all__ = [
     "CONSUMER_KINDS",
     "DECISION_STATUSES",
     "EVIDENCE_PREFIXES",
+    "EVIDENCE_STATUSES",
     "FIELDS",
     "PACES",
     "Alternative",
     "Architecture",
     "Consumer",
     "Decision",
+    "Evidence",
     "Field",
     "IntentItem",
     "RegenSpec",
@@ -49,6 +51,7 @@ __all__ = [
     "hint",
     "load_architecture",
     "load_decision",
+    "load_evidence",
     "load_spec",
     "load_unit",
     "locate",
@@ -64,6 +67,8 @@ __all__ = [
 PACES = ("fast", "medium", "slow")
 CONSUMER_KINDS = ("code", "test", "doc", "external")
 DECISION_STATUSES = ("active", "superseded", "expired")
+EVIDENCE_STATUSES = ("observed", "promoted", "dismissed")
+"""The statuses of an evidence record. A new record is ``observed``."""
 EVIDENCE_PREFIXES = ("file", "commit", "KB", "url")
 
 
@@ -398,6 +403,62 @@ class Architecture:
     source: Path
 
 
+@dataclass(frozen=True)
+class Evidence:
+    """An evidence record: one observation about an intent item of a unit.
+
+    An observation is no authority. It enters no regeneration bundle and changes no
+    verdict. A person promotes it with a new intent item, a new evaluation or a new
+    decision, and the record then names what it became.
+
+    Attributes:
+        id: File stem in ``regen/evidence/``.
+        unit: Dotted module name of the unit that the observation is about.
+        intent: Id of the intent item that the observation is about.
+        date: When the observation was made.
+        origin: Where the observation comes from: an incident, a log, a report of a user.
+        statement: What was observed.
+        status: ``observed``, ``promoted`` or ``dismissed``.
+        review_after: Date after which `check` reports an observed record as due.
+        became: What a promoted observation became: an intent id, an evaluation or a
+            decision id.
+        source: Path of the TOML file.
+
+    Examples:
+        ```{python}
+        from datetime import date
+        from pathlib import Path
+
+        from babregen.spec import Evidence
+
+        seen = Evidence(
+            id="2026-12-18-calc-c-1",
+            unit="samplepkg.core.calc",
+            intent="C-1",
+            date=date(2026, 12, 18),
+            origin="a report of a user",
+            statement="add(2, True) returned 3.",
+            status="observed",
+            review_after=None,
+            became="",
+            source=Path("regen/evidence/2026-12-18-calc-c-1.toml"),
+        )
+        print(seen.unit, seen.intent, seen.status)
+        ```
+    """
+
+    id: str
+    unit: str
+    intent: str
+    date: date
+    origin: str
+    statement: str
+    status: str
+    review_after: date | None
+    became: str
+    source: Path
+
+
 @dataclass
 class RegenSpec:
     """Everything under ``regen/``: the architecture, the units and the decisions.
@@ -407,6 +468,7 @@ class RegenSpec:
         architecture: The compilation target.
         units: Units by dotted module name.
         decisions: Decisions by id.
+        evidence: Evidence records by id.
 
     Examples:
         ```{python}
@@ -425,6 +487,7 @@ class RegenSpec:
     architecture: Architecture
     units: dict[str, Unit] = field(default_factory=dict)
     decisions: dict[str, Decision] = field(default_factory=dict)
+    evidence: dict[str, Evidence] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -742,12 +805,59 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             ),
         ),
     ),
+    "evidence": (
+        Field(
+            "unit",
+            "text",
+            required=True,
+            doc="Dotted module name of the unit that the observation is about.",
+        ),
+        Field(
+            "intent",
+            "text",
+            required=True,
+            doc="Id of the intent item that the observation is about.",
+        ),
+        Field("date", "date", required=True, doc="When the observation was made."),
+        Field(
+            "origin",
+            "text",
+            required=True,
+            prose=True,
+            doc="Where the observation comes from: an incident, a log, a report of a user.",
+        ),
+        Field(
+            "statement",
+            "text",
+            required=True,
+            prose=True,
+            doc="What was observed.",
+        ),
+        Field(
+            "status",
+            "text",
+            choices=EVIDENCE_STATUSES,
+            default="observed",
+            doc="observed (default), promoted or dismissed.",
+        ),
+        Field(
+            "review_after",
+            "date",
+            doc="Date after which the check reports an observed record as due.",
+        ),
+        Field(
+            "became",
+            "text",
+            doc="What a promoted observation became: an intent id, an evaluation or a decision id.",
+        ),
+    ),
 }
 
 _WHERE = {
     "architecture": "the architecture",
     "unit": "a unit record",
     "decision": "a decision record",
+    "evidence": "an evidence record",
 }
 
 
@@ -1660,6 +1770,38 @@ def load_decision(path: Path) -> Decision:
     )
 
 
+def load_evidence(path: Path) -> Evidence:
+    """Read one ``regen/evidence/<id>.toml`` evidence record.
+
+    Args:
+        path: Path of the file. Its stem is the id of the record.
+
+    Returns:
+        Evidence: The parsed record.
+
+    Raises:
+        SpecError: If a required field is missing, a key of the schema is unknown, a
+            date is malformed or the status is unknown.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.explain import example_text
+        from babregen.spec import load_evidence
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "2026-12-18-calc-c-1.toml"
+            path.write_text(example_text("evidence"), encoding="utf-8")
+            seen = load_evidence(path)
+            print(seen.id, seen.unit, seen.status)
+        ```
+    """
+    values = _read_record(path, "evidence")
+    return Evidence(id=path.stem, source=path, **values)
+
+
 def load_spec(root: Path | str) -> RegenSpec:
     """Read the whole ``regen/`` tree below `root`.
 
@@ -1695,6 +1837,8 @@ def load_spec(root: Path | str) -> RegenSpec:
         spec.units[unit.name] = unit
     for path in sorted((regen / "decisions").glob("*.toml")):
         spec.decisions[path.stem] = load_decision(path)
+    for path in sorted((regen / "evidence").glob("*.toml")):
+        spec.evidence[path.stem] = load_evidence(path)
     return spec
 
 

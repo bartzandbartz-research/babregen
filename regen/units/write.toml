@@ -8,10 +8,19 @@ unit record. All of them share one write protocol that only creates a file or ap
 complete block and never rewrites existing text. The one exception is add decision with
 cite, which adds the new id to the one-line list decisions of the architecture."""
 pace = "slow"
-public = ["Written", "add_consumer", "add_intent", "new_decision", "scaffold_unit", "write_unit"]
+public = [
+    "Written",
+    "add_consumer",
+    "add_evidence",
+    "add_intent",
+    "new_decision",
+    "scaffold_unit",
+    "write_unit",
+]
 depends_on = [
     "babregen.checks.Finding",
     "babregen.checks.check_decisions",
+    "babregen.checks.check_evidence",
     "babregen.checks.check_unit",
     "babregen.scan.defined_evaluations",
     "babregen.scan.find_importers",
@@ -326,3 +335,27 @@ note = "drafts the record of a unit with scaffold_unit"
 [[consumers]]
 ref = "src/babregen/commands/unit.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/add_evidence.py"
+kind = "code"
+note = "calls add_evidence for the command add evidence"
+
+[[intent]]
+id = "WRT-11"
+scope = "add_evidence"
+invariant = """
+add_evidence creates regen/evidence/<id>.toml for one intent item of a unit with the status
+observed, and the file loads with the strict loader. Without an id the name is the date, the
+stem of the unit and the intent id in lower case, with a number when that name is taken. An
+intent item that the unit does not have, a review_after that is not later than the date, an id
+that is no file name of a record and an existing file are a SpecError, and nothing is written. A
+dry run returns the text and writes nothing."""
+reason = """
+An observation is written in the moment it is made, often by someone who does not know the
+schema. The command takes the unit and the item, so the record cannot point at nothing, and it
+never overwrites an earlier observation."""
+evaluations = [
+    "test_add_evidence_writes_a_record_that_loads_and_names_the_item",
+    "test_add_evidence_refuses_what_it_cannot_place_and_writes_nothing",
+]

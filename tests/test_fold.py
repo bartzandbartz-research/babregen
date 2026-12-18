@@ -50,6 +50,8 @@ PROSE = {
     ("decision", None, "assumes"),
     ("decision", "alternatives", "option"),
     ("decision", "alternatives", "rejected_because"),
+    ("evidence", None, "origin"),
+    ("evidence", None, "statement"),
 }
 
 
