@@ -1,4 +1,28 @@
 
+## [0.26.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.25.0...v0.26.0) (2026-12-18)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([9cad571](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9cad57165e4257029389f45417fc7e84e2bcc36f))
+* **tutorials:** run the tutorials with the commands of the shorter path ([acb8486](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/acb848605618bb8d6a5f5b190319331ce32c016d))
+* **freeze:** executed pages of the shorter path ([85d13fa](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/85d13faefc48761ce366d6943036ee260d06aaa3))
+
+
+### Features
+
+* **BREAKING:** **cli:** twelve commands are removed without an alias: `new-unit`, `local`, `context`, `compact`, `measures`, `explain`, `example`, `schema`, `new-decision`, `add-intent`, `add-consumer` and `add-deviation`. The tool has 20 commands. ([9cdcaff](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/9cdcaff934517d49d4194233d5f12c0d64f20703))
+* **cli:** `babregen init` drafts `regen/architecture.toml` from the source tree. It never overwrites a file.
+* **cli:** `babregen unit MODULE` replaces `new-unit`. It also writes a first evaluation file with one failing test for each public name. `--pace` may be left out when the architecture declares one pace.
+* **cli:** `babregen next` names the next step of a project with its command.
+* **cli:** `babregen help [TOPIC [KIND]]` replaces `explain`, `example` and `schema`: `help ID`, `help example KIND` and `help schema KIND`.
+* **cli:** `babregen add decision|intent|consumer|deviation` replaces `new-decision`, `add-intent`, `add-consumer` and `add-deviation`.
+* **cli:** `babregen run UNIT [--profile NAME]` replaces `local`. The model, its hash, the context length and the protocol come from a profile of `regen/models.toml`, and an option of the command line takes precedence. `babregen help example profile` prints a profile. A protocol decision record is still required.
+* **cli:** `babregen check --compact` and `babregen check --measures` replace `compact` and `measures`. Each prints the check and then its section. The exit code is that of the check.
+* **cli:** `babregen why UNIT --bundle [-o FILE]` replaces `context`.
+* **cli:** `rescore` and `redraft` stay as commands.
+
+
 ## [0.25.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.24.0...v0.25.0) (2026-12-18)
 
 
