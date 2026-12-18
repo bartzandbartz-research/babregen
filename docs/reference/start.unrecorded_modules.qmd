@@ -1,0 +1,33 @@
+# start.unrecorded_modules { #babregen.start.unrecorded_modules }
+
+```python
+start.unrecorded_modules(spec)
+```
+
+The modules of the package that have no unit record, as dotted names.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description      | Default    |
+|--------|----------------------------------------|------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                                                    |
+|--------|--------------------------------|--------------------------------------------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: Sorted. A module without a public name and an ``__init__`` are left |
+| out    | [list](`list`)\[[str](`str`)\] | they have no contract to record.                                               |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.start import unrecorded_modules
+
+with TemporaryDirectory() as tmp:
+    print(unrecorded_modules(load_spec(make_sample_repo(Path(tmp) / "demo"))))
+```

@@ -4,5 +4,5 @@
 
 One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table.
 
-The key is the ID, for example ``EVAL03``; ``babregen explain ID`` prints the entry. Every ID
+The key is the ID, for example ``EVAL03``; ``babregen help ID`` prints the entry. Every ID
 of the table has an entry, and a test pins that.

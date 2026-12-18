@@ -7,7 +7,7 @@ cli.build_parser()
 Build the argument parser of the ``babregen`` command line.
 
 The parser is the single description of every command, option, default and help
-text, those of ``local`` included. Building it imports no driver.
+text, those of ``run`` included. Building it imports no driver.
 
 ## Returns {.doc-section .doc-section-returns}
 

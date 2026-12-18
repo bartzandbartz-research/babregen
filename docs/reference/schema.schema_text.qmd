@@ -14,9 +14,9 @@ The JSON text of the schema of `kind`: indent 2, a trailing newline, stable.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description                                                                                     |
-|--------|--------------|-------------------------------------------------------------------------------------------------|
-| str    | [str](`str`) | The text that ``babregen schema KIND`` prints and that the files below ``regen/schemas/`` hold. |
+| Name   | Type         | Description                                                                                          |
+|--------|--------------|------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | The text that ``babregen help schema KIND`` prints and that the files below ``regen/schemas/`` hold. |
 
 ## Raises {.doc-section .doc-section-raises}
 

@@ -1,0 +1,36 @@
+# start.write_evaluations { #babregen.start.write_evaluations }
+
+```python
+start.write_evaluations(spec, module)
+```
+
+Write the draft of `draft_evaluations` unless the file exists.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                             | Default    |
+|--------|----------------------------------------|---------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                        | _required_ |
+| module | [str](`str`)                           | Dotted module name, with or without the package prefix. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                                               |
+|--------|--------------------------------|---------------------------------------------------------------------------|
+|        | [Path](`pathlib.Path`) \| None | Path \| None: The file that was written, or None if it exists already; an |
+|        | [Path](`pathlib.Path`) \| None | existing file is never changed.                                           |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.start import write_evaluations
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    print(write_evaluations(load_spec(root), "core.calc"))
+    print(write_evaluations(load_spec(root), "app.main").name)
+```

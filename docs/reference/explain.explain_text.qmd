@@ -4,7 +4,7 @@
 explain.explain_text(check_id)
 ```
 
-The explanation of one check ID, as ``babregen explain`` prints it.
+The explanation of one check ID, as ``babregen help`` prints it.
 
 The text names the level and the condition of the check, a fragment that triggers it, the
 corrected fragment and the usual fix. The ID is accepted in lower case.

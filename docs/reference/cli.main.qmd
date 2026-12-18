@@ -14,9 +14,9 @@ Run the ``babregen`` command line.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-|--------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| int    | [int](`int`) | Exit code. 0 on success, 1 if ``check`` found errors (or warnings with ``--strict``) or ``deletion-test`` found gaps, or ``mutate`` left a mutant alive, or ``score`` or ``local`` did not accept the candidate by ``accept/2``, 2 on a malformed spec, an unknown unit, a ``new-unit`` module that is missing or already recorded, or a command that lacks a tool (``git``, ``lsof``) or refuses an option. Argument errors, also an unknown command, exit with status 2 through ``SystemExit``. |
+| Name   | Type         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+|--------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| int    | [int](`int`) | Exit code. 0 on success, 1 if ``check`` found errors (or warnings with ``--strict``) or ``deletion-test`` found gaps, or ``mutate`` left a mutant alive, or ``score`` or ``run`` did not accept the candidate by ``accept/2``, 2 on a malformed spec, an unknown unit, a ``unit`` module that is missing or already recorded, or a command that lacks a tool (``git``, ``lsof``) or refuses an option. Argument errors, also an unknown command, exit with status 2 through ``SystemExit``. |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -30,5 +30,5 @@ from babregen.cli import main
 with TemporaryDirectory() as tmp:
     root = make_sample_repo(Path(tmp) / "demo")
     print("exit", main(["--root", str(root), "check"]))
-    print("exit", main(["--root", str(root), "context", "nope"]))
+    print("exit", main(["--root", str(root), "why", "nope"]))
 ```

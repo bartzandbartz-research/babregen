@@ -4,18 +4,18 @@
 write.add_consumer(spec, unit, ref, *, kind=None, note='', dry_run=False)
 ```
 
-Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add-consumer``.
+Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add consumer``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name    | Type                                   | Description                                                                                                                                                                                                                               | Default    |
-|---------|----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
-| spec    | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                                                                                                                                          | _required_ |
-| unit    | [str](`str`)                           | A unit name or a unique suffix of it.                                                                                                                                                                                                     | _required_ |
-| ref     | [str](`str`)                           | A repository-relative path in its plain form, or, for kind ``external``, free text such as ``<repo>:<path>``.                                                                                                                             | _required_ |
-| kind    | [str](`str`) \| None                   | ``code``, ``test``, ``doc`` or ``external``. By default the rule of ``new-unit``: a file that is not Python is a ``doc``, a Python file below the source directory is ``code``, one below ``tests`` is a ``test``, any other is ``code``. | `None`     |
-| note    | [str](`str`)                           | What the consumer relies on (prose). Without it the block has no ``note``.                                                                                                                                                                | `''`       |
-| dry_run | [bool](`bool`)                         | Check everything and return the text, but write nothing.                                                                                                                                                                                  | `False`    |
+| Name    | Type                                   | Description                                                                                                                                                                                                                           | Default    |
+|---------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec    | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                                                                                                                                      | _required_ |
+| unit    | [str](`str`)                           | A unit name or a unique suffix of it.                                                                                                                                                                                                 | _required_ |
+| ref     | [str](`str`)                           | A repository-relative path in its plain form, or, for kind ``external``, free text such as ``<repo>:<path>``.                                                                                                                         | _required_ |
+| kind    | [str](`str`) \| None                   | ``code``, ``test``, ``doc`` or ``external``. By default the rule of ``unit``: a file that is not Python is a ``doc``, a Python file below the source directory is ``code``, one below ``tests`` is a ``test``, any other is ``code``. | `None`     |
+| note    | [str](`str`)                           | What the consumer relies on (prose). Without it the block has no ``note``.                                                                                                                                                            | `''`       |
+| dry_run | [bool](`bool`)                         | Check everything and return the text, but write nothing.                                                                                                                                                                              | `False`    |
 
 ## Returns {.doc-section .doc-section-returns}
 

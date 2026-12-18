@@ -1,0 +1,22 @@
+# start.Step { #babregen.start.Step }
+
+```python
+start.Step(why, command)
+```
+
+The next step of a project.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type         | Description                                         |
+|---------|--------------|-----------------------------------------------------|
+| why     | [str](`str`) | One sentence on the state that asks for the step.   |
+| command | [str](`str`) | The command to run, or empty when nothing is to do. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.start import Step
+
+print(Step("There is no regen/architecture.toml.", "babregen init"))
+```

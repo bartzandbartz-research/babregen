@@ -6,7 +6,7 @@ write.write_unit(spec, module, pace)
 
 Write the draft of `scaffold_unit` to disk, reload it and check it.
 
-This is the sequence behind ``babregen new-unit`` without ``--dry-run``: draft the
+This is the sequence behind ``babregen unit`` without ``--dry-run``: draft the
 record, load the draft with the strict loader, create the file in ``regen/units/``
 without overwriting one that exists, load the file that now exists and run the unit
 check on it, so the caller sees at once what is still open.

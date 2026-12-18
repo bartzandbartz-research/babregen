@@ -1,0 +1,37 @@
+# start.next_step { #babregen.start.next_step }
+
+```python
+start.next_step(root)
+```
+
+Read the state of the project at `root` and name the next step.
+
+The order is that of the work: the architecture file, a first unit record, a clean
+check, then the units whose records changed since their newest run.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description              | Default    |
+|--------|------------------------|--------------------------|------------|
+| root   | [Path](`pathlib.Path`) | The root of the project. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                          | Description                                                              |
+|--------|-------------------------------|--------------------------------------------------------------------------|
+| Step   | [Step](`babregen.start.Step`) | The reason and the command. The command is empty when the check is clean |
+|        | [Step](`babregen.start.Step`) | and no unit is stale.                                                    |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.start import next_step
+
+with TemporaryDirectory() as tmp:
+    print(next_step(Path(tmp)).command)
+    print(next_step(make_sample_repo(Path(tmp) / "demo")).command)
+```

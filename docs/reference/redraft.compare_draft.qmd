@@ -15,7 +15,7 @@ neither git nor a repository.
 |-------------|--------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|------------|
 | unit        | [str](`str`)                                                                   | Dotted module name of the unit.                                                                                              | _required_ |
 | record_text | [str](`str`)                                                                   | The unit record as the commit holds it.                                                                                      | _required_ |
-| draft_text  | [str](`str`)                                                                   | The draft that ``new-unit`` writes for the same module.                                                                      | _required_ |
+| draft_text  | [str](`str`)                                                                   | The draft that ``unit`` writes for the same module.                                                                          | _required_ |
 | findings    | [Sequence](`collections.abc.Sequence`)\[[Finding](`babregen.checks.Finding`)\] | The findings of the check that concern the draft, as `redraft` selects them: the ones that name the record file or the unit. | _required_ |
 | commit      | [str](`str`)                                                                   | The full hash of the commit, stored in the result.                                                                           | _required_ |
 

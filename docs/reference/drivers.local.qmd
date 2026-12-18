@@ -2,7 +2,7 @@
 
 `drivers.local`
 
-Regeneration with a local model in short sessions (``babregen local``).
+Regeneration with a local model in short sessions (``babregen run``).
 
 A deterministic driver splits the work into fresh model sessions. Each session
 receives only the context of its step, has its own output and time budget, and leaves
@@ -87,7 +87,7 @@ belongs in ``make guard``; what it archives can be judged again with ``babregen 
 
 Usage::
 
-    babregen local core.calc --model my-model --model-sha256 <64 hex digits> \
+    babregen run core.calc --model my-model --model-sha256 <64 hex digits> \
         --context-length 32768 --protocol <decision id> \
         --allow src/samplepkg/core/helpers.py
 
@@ -462,11 +462,11 @@ Regenerate one unit with a local model in short sessions and score the result.
 
 #### Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                                     | Description                                                                | Default    |
-|--------|----------------------------------------------------------|----------------------------------------------------------------------------|------------|
-| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                   | The loaded spec; its root is the repository.                               | _required_ |
-| unit   | [Unit](`babregen.spec.Unit`)                             | The unit to regenerate.                                                    | _required_ |
-| args   | [argparse](`argparse`).[Namespace](`argparse.Namespace`) | The parsed options of ``babregen local``, see `babregen.cli.build_parser`. | _required_ |
+| Name   | Type                                                     | Description                                                              | Default    |
+|--------|----------------------------------------------------------|--------------------------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                   | The loaded spec; its root is the repository.                             | _required_ |
+| unit   | [Unit](`babregen.spec.Unit`)                             | The unit to regenerate.                                                  | _required_ |
+| args   | [argparse](`argparse`).[Namespace](`argparse.Namespace`) | The parsed options of ``babregen run``, see `babregen.cli.build_parser`. | _required_ |
 
 #### Returns {.doc-section .doc-section-returns}
 
@@ -487,7 +487,7 @@ Regenerate one unit with a local model in short sessions and score the result.
 from babregen.cli import build_parser
 
 args = build_parser().parse_args(
-    ["local", "core.calc", "--model", "m", "--model-sha256", "0" * 64,
+    ["run", "core.calc", "--model", "m", "--model-sha256", "0" * 64,
      "--context-length", "4096", "--protocol", "my-protocol", "--canary"]
 )
 print(args.unit, args.canary, args.context_length)

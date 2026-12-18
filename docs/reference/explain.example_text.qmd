@@ -4,7 +4,7 @@
 explain.example_text(kind)
 ```
 
-The example record of a kind, as ``babregen example`` prints it.
+The example record of a kind, as ``babregen help example`` prints it.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

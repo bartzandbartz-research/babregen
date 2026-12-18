@@ -4,7 +4,7 @@
 measures.measures_document(spec)
 ```
 
-The measures of every unit as the document of ``babregen measures --format json``.
+The measures of every unit as the document of ``babregen check --measures --format json``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

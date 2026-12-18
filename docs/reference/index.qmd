@@ -51,7 +51,7 @@ The static check: architecture, units and decisions against the source tree.
 
 ## Reports and drafts
 
-Markdown reports, the regeneration bundle, the record graph, the events of a run, compaction candidates,
+Markdown reports, the regeneration bundle, the record graph, the events of a run, model profiles, the drafts of a new project, compaction candidates,
 unit drafts and the writers of records.
 
 
@@ -88,13 +88,28 @@ unit drafts and the writers of records.
 | [events.EventLog](events.EventLog.qmd#babregen.events.EventLog) | The writer of one event file. |
 | [events.EVENTS_FILE](events.EVENTS_FILE.qmd#babregen.events.EVENTS_FILE) | The name of the event file in a run directory. |
 | [events.EVENTS_FORMAT](events.EVENTS_FORMAT.qmd#babregen.events.EVENTS_FORMAT) | The number of the form of an event line, written into the first event of a run. |
+| [profiles.load_profiles](profiles.load_profiles.qmd#babregen.profiles.load_profiles) | The profiles of the project at `root`, by name; empty if the file does not exist. |
+| [profiles.choose_profile](profiles.choose_profile.qmd#babregen.profiles.choose_profile) | The profile `name` of the project, or the only one when no name is given. |
+| [profiles.fill_options](profiles.fill_options.qmd#babregen.profiles.fill_options) | The options of a run: the command line, then the profile, then the defaults. |
+| [profiles.profile_text](profiles.profile_text.qmd#babregen.profiles.profile_text) | The table of `profile` as it stands in ``regen/models.toml``. |
+| [profiles.Profile](profiles.Profile.qmd#babregen.profiles.Profile) | One table of ``regen/models.toml``. |
+| [profiles.PROFILES_FILE](profiles.PROFILES_FILE.qmd#babregen.profiles.PROFILES_FILE) | The path of the profiles, relative to the root of the project. |
+| [profiles.REQUIRED](profiles.REQUIRED.qmd#babregen.profiles.REQUIRED) | The options of a run that have no default: a profile or the command line gives them. |
+| [profiles.DEFAULTS](profiles.DEFAULTS.qmd#babregen.profiles.DEFAULTS) | The defaults of the options that a profile may set, by the name of the option. |
+| [start.draft_architecture](start.draft_architecture.qmd#babregen.start.draft_architecture) | The text of ``regen/architecture.toml`` for the tree at `root`. |
+| [start.write_architecture](start.write_architecture.qmd#babregen.start.write_architecture) | Write the draft of `draft_architecture`, with the directories of the records. |
+| [start.draft_evaluations](start.draft_evaluations.qmd#babregen.start.draft_evaluations) | The path and the text of a first evaluation file for `module`. |
+| [start.write_evaluations](start.write_evaluations.qmd#babregen.start.write_evaluations) | Write the draft of `draft_evaluations` unless the file exists. |
+| [start.unrecorded_modules](start.unrecorded_modules.qmd#babregen.start.unrecorded_modules) | The modules of the package that have no unit record, as dotted names. |
+| [start.next_step](start.next_step.qmd#babregen.start.next_step) | Read the state of the project at `root` and name the next step. |
+| [start.Step](start.Step.qmd#babregen.start.Step) | The next step of a project. |
 | [compact.compaction_report](compact.compaction_report.qmd#babregen.compact.compaction_report) | The sediment of the spec: what could be removed, merged or has to be re-examined. |
-| [compact.compaction_summary](compact.compaction_summary.qmd#babregen.compact.compaction_summary) | The summary line of ``babregen compact``. |
+| [compact.compaction_summary](compact.compaction_summary.qmd#babregen.compact.compaction_summary) | The summary line of ``babregen check --compact``. |
 | [write.scaffold_unit](write.scaffold_unit.qmd#babregen.write.scaffold_unit) | Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet. |
 | [write.write_unit](write.write_unit.qmd#babregen.write.write_unit) | Write the draft of `scaffold_unit` to disk, reload it and check it. |
-| [write.new_decision](write.new_decision.qmd#babregen.write.new_decision) | Create ``regen/decisions/<id>.toml``: the writer behind ``babregen new-decision``. |
-| [write.add_intent](write.add_intent.qmd#babregen.write.add_intent) | Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add-intent``. |
-| [write.add_consumer](write.add_consumer.qmd#babregen.write.add_consumer) | Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add-consumer``. |
+| [write.new_decision](write.new_decision.qmd#babregen.write.new_decision) | Create ``regen/decisions/<id>.toml``: the writer behind ``babregen add decision``. |
+| [write.add_intent](write.add_intent.qmd#babregen.write.add_intent) | Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add intent``. |
+| [write.add_consumer](write.add_consumer.qmd#babregen.write.add_consumer) | Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add consumer``. |
 | [write.Written](write.Written.qmd#babregen.write.Written) | What a writer did: the record, the text and, after a write, what is still open. |
 
 ## Measures
@@ -107,8 +122,8 @@ score (planted mutants; runs the evaluations, never part of `make guard`).
 | --- | --- |
 | [measures.unit_measures](measures.unit_measures.qmd#babregen.measures.unit_measures) | Measure the intent coverage and the specification size of one unit. |
 | [measures.measures_table](measures.measures_table.qmd#babregen.measures.measures_table) | Pace, intent coverage and specification size of every unit, as a Markdown table. |
-| [measures.measures_document](measures.measures_document.qmd#babregen.measures.measures_document) | The measures of every unit as the document of ``babregen measures --format json``. |
-| [measures.measure_units](measures.measure_units.qmd#babregen.measures.measure_units) | The measures of every unit, the rows of ``babregen measures``. |
+| [measures.measures_document](measures.measures_document.qmd#babregen.measures.measures_document) | The measures of every unit as the document of ``babregen check --measures --format json``. |
+| [measures.measure_units](measures.measure_units.qmd#babregen.measures.measure_units) | The measures of every unit, the rows of ``babregen check --measures``. |
 | [measures.UnitMeasures](measures.UnitMeasures.qmd#babregen.measures.UnitMeasures) | The pace, the coverage and the size of the specification of one unit. |
 | [mutation.mutation_score](mutation.mutation_score.qmd#babregen.mutation.mutation_score) | Run the unit's evaluations against every mutant of its module. |
 | [mutation.generate_mutants](mutation.generate_mutants.qmd#babregen.mutation.generate_mutants) | All mutants of a module, in source order. |
@@ -192,12 +207,12 @@ A minimal consistent repository for tests, examples and tutorials.
 | [commands.position](commands.position.qmd#babregen.commands.position) | Decorator that gives a ``register`` function its place in the order of ``--help``. |
 | [schema.json_schema](schema.json_schema.qmd#babregen.schema.json_schema) | The JSON Schema of one record kind, as a dict. |
 | [schema.schema_text](schema.schema_text.qmd#babregen.schema.schema_text) | The JSON text of the schema of `kind`: indent 2, a trailing newline, stable. |
-| [explain.explain_text](explain.explain_text.qmd#babregen.explain.explain_text) | The explanation of one check ID, as ``babregen explain`` prints it. |
-| [explain.example_text](explain.example_text.qmd#babregen.explain.example_text) | The example record of a kind, as ``babregen example`` prints it. |
+| [explain.explain_text](explain.explain_text.qmd#babregen.explain.explain_text) | The explanation of one check ID, as ``babregen help`` prints it. |
+| [explain.example_text](explain.example_text.qmd#babregen.explain.example_text) | The example record of a kind, as ``babregen help example`` prints it. |
 | [explain.Explanation](explain.Explanation.qmd#babregen.explain.Explanation) | The explanation of one check ID: a wrong fragment, the corrected one and the fix. |
 | [explain.EXPLANATIONS](explain.EXPLANATIONS.qmd#babregen.explain.EXPLANATIONS) | One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table. |
 | [explain.EXAMPLES](explain.EXAMPLES.qmd#babregen.explain.EXAMPLES) | One complete, commented, valid record for each record kind. |
-| [explain.TEMPLATES](explain.TEMPLATES.qmd#babregen.explain.TEMPLATES) | Templates of files that are no record: what ``babregen example`` prints for them. |
+| [explain.TEMPLATES](explain.TEMPLATES.qmd#babregen.explain.TEMPLATES) | Templates of files that are no record: what ``babregen help example`` prints for them. |
 
 ## Review
 
@@ -330,6 +345,6 @@ Non-deterministic: never part of `make guard`.
 
 | | |
 | --- | --- |
-| [drivers.local](drivers.local.qmd#babregen.drivers.local) | Regeneration with a local model in short sessions (``babregen local``). |
+| [drivers.local](drivers.local.qmd#babregen.drivers.local) | Regeneration with a local model in short sessions (``babregen run``). |
 | [drivers.summary.summarise](drivers.summary.summarise.qmd#babregen.drivers.summary.summarise) | Ask a local model for the summary of `report` (``POST /v1/chat/completions``). |
 | [drivers.summary.INSTRUCTION](drivers.summary.INSTRUCTION.qmd#babregen.drivers.summary.INSTRUCTION) | The system message of the request: what the summary holds and what it must not do. |

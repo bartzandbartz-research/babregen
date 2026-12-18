@@ -1,0 +1,47 @@
+# start.draft_evaluations { #babregen.start.draft_evaluations }
+
+```python
+start.draft_evaluations(spec, module)
+```
+
+The path and the text of a first evaluation file for `module`.
+
+The file imports the public names of the module, carries the marker
+``pytest.mark.regen`` and holds one test for each public name. Every test fails with
+the request to write it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                             | Default    |
+|--------|----------------------------------------|---------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                        | _required_ |
+| module | [str](`str`)                           | Dotted module name, with or without the package prefix. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                   | Description                                                                   |
+|--------|------------------------|-------------------------------------------------------------------------------|
+|        | [Path](`pathlib.Path`) | tuple[Path, str]: ``tests/test_regen_eval_<module>.py`` below the root, named |
+|        | [str](`str`)           | after the last part of the module name, and its text.                         |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                     | Description                                           |
+|--------|------------------------------------------|-------------------------------------------------------|
+|        | [FileNotFoundError](`FileNotFoundError`) | If the module has no file below the source directory. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.start import draft_evaluations
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    path, text = draft_evaluations(load_spec(root), "app.main")
+    print(path.relative_to(root))
+    print(text)
+```

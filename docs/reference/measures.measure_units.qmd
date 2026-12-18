@@ -4,7 +4,7 @@
 measures.measure_units(spec)
 ```
 
-The measures of every unit, the rows of ``babregen measures``.
+The measures of every unit, the rows of ``babregen check --measures``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

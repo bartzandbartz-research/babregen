@@ -20,7 +20,7 @@ write.new_decision(
 )
 ```
 
-Create ``regen/decisions/<id>.toml``: the writer behind ``babregen new-decision``.
+Create ``regen/decisions/<id>.toml``: the writer behind ``babregen add decision``.
 
 The file is created and never overwritten. The text is the SPDX header of the
 architecture, the keys that were given in the order of the schema, and one

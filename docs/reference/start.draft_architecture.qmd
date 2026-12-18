@@ -1,0 +1,46 @@
+# start.draft_architecture { #babregen.start.draft_architecture }
+
+```python
+start.draft_architecture(root, package=None, source_dir=None)
+```
+
+The text of ``regen/architecture.toml`` for the tree at `root`.
+
+The draft names the package and its source directory, lists every subpackage and
+top-level module with the subpackages that it imports today, lists the pairs that
+import each other as known cycles, and declares the pace ``slow``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                   | Description                                                 | Default    |
+|------------|------------------------|-------------------------------------------------------------|------------|
+| root       | [Path](`pathlib.Path`) | The root of the project.                                    | _required_ |
+| package    | [str](`str`) \| None   | The top-level package; found in the tree when None.         | `None`     |
+| source_dir | [str](`str`) \| None   | The directory that holds it; ``src`` or the root when None. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                              |
+|--------|--------------|--------------------------------------------------------------------------|
+| str    | [str](`str`) | The text of the file. It loads, and its edges match the imports exactly. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                           |
+|--------|------------------------------------------------------------|-------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If no package is found, or several and none is named. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import make_sample_repo
+from babregen.start import draft_architecture
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    text = draft_architecture(root)
+    print(text[text.index("[allowed]"):text.index("[pace]")])
+```

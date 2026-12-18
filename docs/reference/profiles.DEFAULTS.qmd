@@ -1,0 +1,5 @@
+# profiles.DEFAULTS { #babregen.profiles.DEFAULTS }
+
+`profiles.DEFAULTS`
+
+The defaults of the options that a profile may set, by the name of the option.

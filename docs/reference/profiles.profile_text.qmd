@@ -1,0 +1,28 @@
+# profiles.profile_text { #babregen.profiles.profile_text }
+
+```python
+profiles.profile_text(profile)
+```
+
+The table of `profile` as it stands in ``regen/models.toml``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                   | Description   | Default    |
+|---------|----------------------------------------|---------------|------------|
+| profile | [Profile](`babregen.profiles.Profile`) | The profile.  | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                         |
+|--------|--------------|---------------------------------------------------------------------|
+| str    | [str](`str`) | The TOML text, with a final newline. `load_profiles` reads it back. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.profiles import Profile, profile_text
+from babregen.studyplan import Generator
+
+print(profile_text(Profile("small", Generator(model="m", top_p=0.8), "p")), end="")
+```

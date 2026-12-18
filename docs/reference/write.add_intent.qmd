@@ -15,7 +15,7 @@ write.add_intent(
 )
 ```
 
-Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add-intent``.
+Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add intent``.
 
 The prose is given, never drafted: the loader rejects an empty required string, and a
 placeholder that passed it would pass in silence. Every evaluation must be defined in

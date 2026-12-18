@@ -4,7 +4,7 @@
 compact.compaction_summary(findings)
 ```
 
-The summary line of ``babregen compact``.
+The summary line of ``babregen check --compact``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
