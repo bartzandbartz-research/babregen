@@ -1,0 +1,12 @@
+{
+  "hash": "5c80de5aff6b36420041b656453b7f00",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: events.read_events\n---\n\n\n\n```python\nevents.read_events(path)\n```\n\nThe events of an event file, sorted by id.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description                                             | Default    |\n|--------|------------------------|---------------------------------------------------------|------------|\n| path   | [Path](`pathlib.Path`) | An ``events.jsonl``, or a run directory that holds one. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                                                                |\n|--------|----------------------------------------------------|----------------------------------------------------------------------------|\n|        | [list](`list`)\\[[Event](`babregen.events.Event`)\\] | list[Event]: The events. A line that is no event of this form is left out. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                     | Description                                                                                                     |\n|--------|------------------------------------------|-----------------------------------------------------------------------------------------------------------------|\n|        | [FileNotFoundError](`FileNotFoundError`) | If there is no event file; the message names the path and says that events are written from babregen 0.25.0 on. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#9d9a63c8 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.events import read_events, recording, span\n\nwith TemporaryDirectory() as tmp:\n    with recording(Path(tmp) / \"events.jsonl\"), span(\"run\", unit=\"core.calc\"):\n        pass\n    print(read_events(Path(tmp))[0].name)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nrun\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "events.read_events_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

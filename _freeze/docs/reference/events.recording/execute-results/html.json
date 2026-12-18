@@ -1,0 +1,12 @@
+{
+  "hash": "c846f509111e4f2b1dd4ba222682fa63",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: events.recording\n---\n\n\n\n```python\nevents.recording(path)\n```\n\nOpen a recording: until the block ends, `span` and `event` write to `path`.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description                                               | Default    |\n|--------|------------------------|-----------------------------------------------------------|------------|\n| path   | [Path](`pathlib.Path`) | The event file, usually ``<run directory>/events.jsonl``. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                                               | Description                                                                                   |\n|--------|------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|\n|        | [Generator](`collections.abc.Generator`)\\[[EventLog](`babregen.events.EventLog`)\\] | Generator[EventLog]: A context manager that gives the writer, for its count of failed writes. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#bf09063d .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.events import event, read_events, recording, span\n\nwith TemporaryDirectory() as tmp:\n    with recording(Path(tmp) / \"events.jsonl\") as log:\n        with span(\"run\"):\n            event(\"evaluation\", 0.01, outcome=\"passed\")\n    print([e.name for e in read_events(Path(tmp) / \"events.jsonl\")], log.failed)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['run', 'evaluation'] 0\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "events.recording_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

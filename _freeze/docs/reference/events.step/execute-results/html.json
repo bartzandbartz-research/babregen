@@ -1,0 +1,12 @@
+{
+  "hash": "c11ac0d0d33ac8ce9a1c82df571b22e9",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: events.step\n---\n\n\n\n```python\nevents.step(name, /, **attributes)\n```\n\nStart one of several steps that follow each other, in the open recording.\n\nThe step ends when the next step starts or when the step around it ends. Without a\nrecording the attributes are returned and nothing else happens.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name         | Type               | Description                 | Default    |\n|--------------|--------------------|-----------------------------|------------|\n| name         | [str](`str`)       | What kind of step it is.    | _required_ |\n| **attributes | [object](`object`) | What is known at the start. | `{}`       |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                               | Description                                                              |\n|--------|----------------------------------------------------|--------------------------------------------------------------------------|\n|        | [dict](`dict`)\\[[str](`str`), [object](`object`)\\] | dict[str, object]: The attributes; the step adds what it learns to them. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#cc59c42f .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.events import read_events, recording, span, step, trace_text\n\nwith TemporaryDirectory() as tmp:\n    with recording(Path(tmp) / \"events.jsonl\"), span(\"run\"):\n        for n in (1, 2):\n            step(\"attempt\", n=n)[\"wrote_module\"] = True\n    print([(e.name, e.parent) for e in read_events(Path(tmp))])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n[('run', 0), ('attempt', 1), ('attempt', 1)]\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "events.step_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

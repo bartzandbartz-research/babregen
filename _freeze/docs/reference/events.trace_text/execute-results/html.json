@@ -1,0 +1,12 @@
+{
+  "hash": "6324a78be0c6dc0e20e4ef7d32f65c13",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: events.trace_text\n---\n\n\n\n```python\nevents.trace_text(events, *, depth=None)\n```\n\nThe events as a tree, one line for each step: seconds, name and attributes.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                               | Description                                         | Default    |\n|--------|----------------------------------------------------|-----------------------------------------------------|------------|\n| events | [list](`list`)\\[[Event](`babregen.events.Event`)\\] | The events of one run, as `read_events` gives them. | _required_ |\n| depth  | [int](`int`) \\| None                               | How many levels to show; all when None.             | `None`     |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                     |\n|--------|--------------|---------------------------------------------------------------------------------|\n| str    | [str](`str`) | The lines, each indented by its level, with a final newline; empty for no       |\n|        | [str](`str`) | event. An event whose parent is not among the events is shown at the top level. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ac006e48 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.events import read_events, recording, span, trace_text\n\nwith TemporaryDirectory() as tmp:\n    with recording(Path(tmp) / \"events.jsonl\"), span(\"run\", unit=\"core.calc\"):\n        with span(\"attempt\", n=1):\n            pass\n    text = trace_text(read_events(Path(tmp)))\n    print([line.split()[1] for line in text.splitlines()])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['run', 'attempt']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "events.trace_text_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

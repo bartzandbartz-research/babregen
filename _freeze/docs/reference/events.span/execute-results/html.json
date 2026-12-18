@@ -1,0 +1,12 @@
+{
+  "hash": "fff0e83ec902c941bd0d5a98e75278fa",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: events.span\n---\n\n\n\n```python\nevents.span(name, /, **attributes)\n```\n\nRecord a step in the open recording; without one, only run the block.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name         | Type               | Description                 | Default    |\n|--------------|--------------------|-----------------------------|------------|\n| name         | [str](`str`)       | What kind of step it is.    | _required_ |\n| **attributes | [object](`object`) | What is known at the start. | `{}`       |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                                                           | Description                                                                                                      |\n|--------|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|\n|        | [Generator](`collections.abc.Generator`)\\[[dict](`dict`)\\[[str](`str`), [object](`object`)\\]\\] | Generator[dict[str, object]]: A context manager that gives the attributes; the step adds what it learns to them. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#fdbcd200 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.events import span\n\nwith span(\"pytest\", tests=2) as attributes:\n    attributes[\"passed\"] = 2\nprint(attributes)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{'tests': 2, 'passed': 2}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "events.span_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
