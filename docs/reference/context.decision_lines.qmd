@@ -1,0 +1,34 @@
+# context.decision_lines { #babregen.context.decision_lines }
+
+```python
+context.decision_lines(decision)
+```
+
+One decision record as the lines of the bundle: heading, fields, a blank line.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                 | Description          | Default    |
+|----------|--------------------------------------|----------------------|------------|
+| decision | [Decision](`babregen.spec.Decision`) | The decision record. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                              |
+|--------|--------------------------------|------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: The lines, without line ends. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.context import decision_lines
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    for key in sorted(spec.decisions)[:1]:
+        print(decision_lines(spec.decisions[key])[0])
+```

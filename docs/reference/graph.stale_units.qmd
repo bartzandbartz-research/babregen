@@ -1,0 +1,41 @@
+# graph.stale_units { #babregen.graph.stale_units }
+
+```python
+graph.stale_units(spec, recorded)
+```
+
+The units whose nodes differ from the hashes that their newest run recorded.
+
+A unit without an entry in `recorded` has no run to compare with and is not listed.
+A change inside the body of a dependency changes no node of the dependent unit,
+because the bundle holds the contract of a dependency and not its body.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                                                                     | Description                                           | Default    |
+|----------|--------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------|------------|
+| spec     | [RegenSpec](`babregen.spec.RegenSpec`)                                                                                   | The loaded spec.                                      | _required_ |
+| recorded | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\]\] | Unit name to the table ``[nodes]`` of its newest run. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                     | Description                                                                   |
+|--------|----------------------------------------------------------|-------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Stale](`babregen.graph.Stale`), ...\] | tuple[Stale, ...]: One entry for each unit with a difference, sorted by name. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.graph import stale_units, unit_nodes
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    then = dict(unit_nodes(spec, "core.calc"))
+    then["conventions"] = "0" * 64
+    for stale in stale_units(spec, {"core.calc": then}):
+        print(stale.unit, stale.changes)
+```

@@ -51,8 +51,8 @@ The static check: architecture, units and decisions against the source tree.
 
 ## Reports and drafts
 
-Markdown reports, the regeneration bundle, compaction candidates, unit drafts and the
-writers of records.
+Markdown reports, the regeneration bundle, the record graph, compaction candidates,
+unit drafts and the writers of records.
 
 
 | | |
@@ -61,6 +61,23 @@ writers of records.
 | [reports.DeletionResult](reports.DeletionResult.qmd#babregen.reports.DeletionResult) | The outcome of the deletion test of one unit. |
 | [context.public_contract](context.public_contract.qmd#babregen.context.public_contract) | The public contract of a unit: module docstring, signatures and docstrings, no bodies. |
 | [context.build_context](context.build_context.qmd#babregen.context.build_context) | The regeneration bundle of one unit, as Markdown. |
+| [context.bundle_parts](context.bundle_parts.qmd#babregen.context.bundle_parts) | The bundle of one unit as parts, each from one node of the record graph. |
+| [context.Part](context.Part.qmd#babregen.context.Part) | A run of lines of the bundle that comes from one node of the record graph. |
+| [context.decision_lines](context.decision_lines.qmd#babregen.context.decision_lines) | One decision record as the lines of the bundle: heading, fields, a blank line. |
+| [graph.unit_nodes](graph.unit_nodes.qmd#babregen.graph.unit_nodes) | The hash of every node of one unit, by node id. |
+| [graph.build_graph](graph.build_graph.qmd#babregen.graph.build_graph) | The record graph of the given units, or of every unit. |
+| [graph.changed_nodes](graph.changed_nodes.qmd#babregen.graph.changed_nodes) | The nodes whose hash differs between two tables of node hashes. |
+| [graph.recorded_nodes](graph.recorded_nodes.qmd#babregen.graph.recorded_nodes) | The node hashes that the newest run of each unit recorded. |
+| [graph.stale_units](graph.stale_units.qmd#babregen.graph.stale_units) | The units whose nodes differ from the hashes that their newest run recorded. |
+| [graph.regeneration_order](graph.regeneration_order.qmd#babregen.graph.regeneration_order) | The given units in an order in which every unit comes after the units it imports. |
+| [graph.to_json](graph.to_json.qmd#babregen.graph.to_json) | The graph as a JSON document with the keys ``format``, ``nodes`` and ``edges``. |
+| [graph.to_dot](graph.to_dot.qmd#babregen.graph.to_dot) | The graph in the DOT language of Graphviz. |
+| [graph.to_mermaid](graph.to_mermaid.qmd#babregen.graph.to_mermaid) | The graph as a Mermaid flowchart. |
+| [graph.Graph](graph.Graph.qmd#babregen.graph.Graph) | The record graph of a project or of some of its units. |
+| [graph.Node](graph.Node.qmd#babregen.graph.Node) | One node of the record graph. |
+| [graph.Edge](graph.Edge.qmd#babregen.graph.Edge) | One edge of the record graph, from a node to a node it is built from or cites. |
+| [graph.Stale](graph.Stale.qmd#babregen.graph.Stale) | What changed for one unit since the hashes that a run recorded. |
+| [graph.GRAPH_FORMAT](graph.GRAPH_FORMAT.qmd#babregen.graph.GRAPH_FORMAT) | The number of the JSON form that `to_json` writes. |
 | [compact.compaction_report](compact.compaction_report.qmd#babregen.compact.compaction_report) | The sediment of the spec: what could be removed, merged or has to be re-examined. |
 | [compact.compaction_summary](compact.compaction_summary.qmd#babregen.compact.compaction_summary) | The summary line of ``babregen compact``. |
 | [write.scaffold_unit](write.scaffold_unit.qmd#babregen.write.scaffold_unit) | Draft ``regen/units/<unit>.toml`` for a module that has no unit record yet. |

@@ -1,0 +1,40 @@
+# graph.recorded_nodes { #babregen.graph.recorded_nodes }
+
+```python
+graph.recorded_nodes(spec)
+```
+
+The node hashes that the newest run of each unit recorded.
+
+Every ``run.toml`` below ``regen/runs/`` is read. A run counts when its ``status``
+is ``completed`` and its table ``inputs`` has the lists ``nodes`` and
+``nodes_sha256`` of the same length. The newest run of a unit is the one with the
+greatest ``started``; equal times go by path. A file that does not parse is skipped:
+``babregen check`` reports it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description      | Default    |
+|--------|----------------------------------------|------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                                           | Description                                                                     |
+|--------|----------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [tuple](`tuple`)\[[str](`str`), [dict](`dict`)\[[str](`str`), [str](`str`)\]\]\] | dict[str, tuple[str, dict[str, str]]]: Unit name to the path of the run record, |
+|        | [dict](`dict`)\[[str](`str`), [tuple](`tuple`)\[[str](`str`), [dict](`dict`)\[[str](`str`), [str](`str`)\]\]\] | relative to the root, and its node hashes by node id.                           |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.graph import recorded_nodes
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(recorded_nodes(spec))
+```

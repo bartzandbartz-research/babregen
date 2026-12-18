@@ -1,0 +1,5 @@
+# graph.GRAPH_FORMAT { #babregen.graph.GRAPH_FORMAT }
+
+`graph.GRAPH_FORMAT`
+
+The number of the JSON form that `to_json` writes.

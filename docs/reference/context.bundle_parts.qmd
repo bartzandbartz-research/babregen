@@ -1,0 +1,49 @@
+# context.bundle_parts { #babregen.context.bundle_parts }
+
+```python
+context.bundle_parts(spec, name)
+```
+
+The bundle of one unit as parts, each from one node of the record graph.
+
+The lines of all parts, joined by line ends, are the bundle: `build_context` joins
+them and adds nothing. The nodes are ``unit`` (title, task and purpose), ``pace``,
+``allowed``, ``imports``, ``conventions``, ``open-choices``, one ``intent`` for each
+intent item, one ``decision`` for each decision that an intent item cites, ``contract``,
+one ``dependency`` for each entry of ``depends_on``, one ``evaluation`` for each
+evaluation file, and ``consumers``. A node that several units share has the same id
+and the same lines in each of them.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                               | Default    |
+|--------|----------------------------------------|-------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |
+| name   | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                              | Description                                       |
+|--------|---------------------------------------------------|---------------------------------------------------|
+|        | [list](`list`)\[[Part](`babregen.context.Part`)\] | list[Part]: The parts in the order of the bundle. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                     | Description                                                         |
+|--------|------------------------------------------|---------------------------------------------------------------------|
+|        | [FileNotFoundError](`FileNotFoundError`) | If an evaluation file or a module of ``depends_on`` does not exist. |
+|        | [SyntaxError](`SyntaxError`)             | If the module or a dependency does not parse.                       |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.context import bundle_parts
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print([part.node for part in bundle_parts(spec, "core.calc") if part.node])
+```

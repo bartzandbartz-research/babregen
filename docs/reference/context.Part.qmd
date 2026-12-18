@@ -1,0 +1,14 @@
+# context.Part { #babregen.context.Part }
+
+```python
+context.Part(node, lines)
+```
+
+A run of lines of the bundle that comes from one node of the record graph.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                                  | Description                                                                          |
+|--------|---------------------------------------|--------------------------------------------------------------------------------------|
+| node   | [str](`str`)                          | The id of the node, ``<kind>:<name>``, or ``""`` for the headings between the nodes. |
+| lines  | [tuple](`tuple`)\[[str](`str`), ...\] | The lines, without line ends.                                                        |

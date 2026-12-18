@@ -1,0 +1,14 @@
+# graph.Graph { #babregen.graph.Graph }
+
+```python
+graph.Graph(nodes, edges)
+```
+
+The record graph of a project or of some of its units.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                                                   | Description                                   |
+|--------|--------------------------------------------------------|-----------------------------------------------|
+| nodes  | [tuple](`tuple`)\[[Node](`babregen.graph.Node`), ...\] | The nodes, sorted by id.                      |
+| edges  | [tuple](`tuple`)\[[Edge](`babregen.graph.Edge`), ...\] | The edges, sorted by source, target and kind. |

@@ -1,0 +1,28 @@
+# graph.to_mermaid { #babregen.graph.to_mermaid }
+
+```python
+graph.to_mermaid(graph)
+```
+
+The graph as a Mermaid flowchart.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                            | Description   | Default    |
+|--------|---------------------------------|---------------|------------|
+| graph  | [Graph](`babregen.graph.Graph`) | The graph.    | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                        |
+|--------|--------------|--------------------------------------------------------------------|
+| str    | [str](`str`) | A ``flowchart LR`` with numbered node names and the ids as labels. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.graph import Edge, Graph, Node, to_mermaid
+
+graph = Graph((Node("a:x", "a", "00"), Node("b:y", "b", "11")), (Edge("a:x", "b:y", "includes"),))
+print(to_mermaid(graph))
+```

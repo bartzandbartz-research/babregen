@@ -1,0 +1,14 @@
+# graph.Stale { #babregen.graph.Stale }
+
+```python
+graph.Stale(unit, changes)
+```
+
+What changed for one unit since the hashes that a run recorded.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                                                    | Description                                                                                                                              |
+|---------|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| unit    | [str](`str`)                                                            | The name of the unit.                                                                                                                    |
+| changes | [tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], ...\] | Pairs ``(node id, state)``; the state is ``changed``, ``added`` (the node is new) or ``removed`` (the run had it, the project does not). |

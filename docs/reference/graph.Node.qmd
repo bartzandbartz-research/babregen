@@ -1,0 +1,15 @@
+# graph.Node { #babregen.graph.Node }
+
+```python
+graph.Node(id, kind, sha256)
+```
+
+One node of the record graph.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                                                                 |
+|--------|--------------|-----------------------------------------------------------------------------|
+| id     | [str](`str`) | The name of the node, ``<kind>:<name>`` (``decision:one-acceptance-rule``). |
+| kind   | [str](`str`) | The part of the name before the first colon.                                |
+| sha256 | [str](`str`) | The SHA-256 of the text of the node, as hex.                                |

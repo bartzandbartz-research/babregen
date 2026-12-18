@@ -1,0 +1,39 @@
+# graph.unit_nodes { #babregen.graph.unit_nodes }
+
+```python
+graph.unit_nodes(spec, name)
+```
+
+The hash of every node of one unit, by node id.
+
+The nodes are the parts of the bundle, the bundle itself (``bundle:<unit>``) and the
+module of the unit (``module:<path>``, the bytes of the file, absent when the file
+does not exist). The order is the order of the bundle, then bundle and module.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                               | Default    |
+|--------|----------------------------------------|-------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |
+| name   | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                         | Description                         |
+|--------|----------------------------------------------|-------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [str](`str`)\] | dict[str, str]: Node id to SHA-256. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.graph import unit_nodes
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    for node in unit_nodes(spec, "core.calc"):
+        print(node)
+```

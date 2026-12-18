@@ -1,20 +1,21 @@
 # judge.BaseInputs { #babregen.judge.BaseInputs }
 
 ```python
-judge.BaseInputs(unit, bundle, original, module_sha256, source_dir)
+judge.BaseInputs(unit, bundle, original, module_sha256, source_dir, nodes=())
 ```
 
 What the repository recorded about a unit at a commit.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name          | Type                         | Description                                                                  |
-|---------------|------------------------------|------------------------------------------------------------------------------|
-| unit          | [Unit](`babregen.spec.Unit`) | The unit as loaded at the commit: its evaluations, unit tests and consumers. |
-| bundle        | [str](`str`)                 | The regeneration bundle built from the commit.                               |
-| original      | [str](`str`)                 | The text of the unit's module at the commit.                                 |
-| module_sha256 | [str](`str`)                 | The SHA-256 of that module, as bytes.                                        |
-| source_dir    | [str](`str`)                 | The ``source_dir`` of the architecture at the commit.                        |
+| Name          | Type                                                                    | Description                                                                                                                   |
+|---------------|-------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| unit          | [Unit](`babregen.spec.Unit`)                                            | The unit as loaded at the commit: its evaluations, unit tests and consumers.                                                  |
+| bundle        | [str](`str`)                                                            | The regeneration bundle built from the commit.                                                                                |
+| original      | [str](`str`)                                                            | The text of the unit's module at the commit.                                                                                  |
+| module_sha256 | [str](`str`)                                                            | The SHA-256 of that module, as bytes.                                                                                         |
+| source_dir    | [str](`str`)                                                            | The ``source_dir`` of the architecture at the commit.                                                                         |
+| nodes         | [tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], ...\] | The nodes of the record graph behind the bundle at the commit, as pairs of node id and SHA-256 (`babregen.graph.unit_nodes`). |
 
 ## Examples {.doc-section .doc-section-examples}
 

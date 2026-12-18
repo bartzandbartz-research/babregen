@@ -1,0 +1,39 @@
+# graph.build_graph { #babregen.graph.build_graph }
+
+```python
+graph.build_graph(spec, names=None)
+```
+
+The record graph of the given units, or of every unit.
+
+A node that several units share (a decision, the conventions, the contract of a
+dependency) appears once. A decision that only the architecture cites is a node as
+well, with an edge from ``architecture``; it is in no bundle.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                           | Description                                          | Default    |
+|--------|----------------------------------------------------------------|------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                         | The loaded spec.                                     | _required_ |
+| names  | [Iterable](`collections.abc.Iterable`)\[[str](`str`)\] \| None | Unit names or unique suffixes; every unit when None. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                            | Description              |
+|--------|---------------------------------|--------------------------|
+| Graph  | [Graph](`babregen.graph.Graph`) | Nodes and edges, sorted. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.graph import build_graph
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    graph = build_graph(spec)
+    print(len(graph.nodes), len(graph.edges))
+```

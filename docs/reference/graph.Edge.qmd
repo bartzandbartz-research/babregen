@@ -1,0 +1,15 @@
+# graph.Edge { #babregen.graph.Edge }
+
+```python
+graph.Edge(source, target, kind)
+```
+
+One edge of the record graph, from a node to a node it is built from or cites.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                                                                                                                                                                                                                                                                      |
+|--------|--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| source | [str](`str`) | The id of the node that uses the other.                                                                                                                                                                                                                                          |
+| target | [str](`str`) | The id of the node that is used.                                                                                                                                                                                                                                                 |
+| kind   | [str](`str`) | ``includes`` (a bundle and one of its parts), ``cites`` (an intent item or the architecture and a decision), ``replaces`` (a bundle and the module that a candidate replaces) or ``contract-of`` (the contract of a dependency and the bundle of the unit that owns the module). |

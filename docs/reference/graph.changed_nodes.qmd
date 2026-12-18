@@ -1,0 +1,32 @@
+# graph.changed_nodes { #babregen.graph.changed_nodes }
+
+```python
+graph.changed_nodes(recorded, current)
+```
+
+The nodes whose hash differs between two tables of node hashes.
+
+The bundle node is left out when a part explains the difference: it changes
+whenever a part changes, and naming it then says nothing.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                               | Description                                       | Default    |
+|----------|--------------------------------------------------------------------|---------------------------------------------------|------------|
+| recorded | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] | Node id to SHA-256, as a run recorded it.         | _required_ |
+| current  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] | Node id to SHA-256, as `unit_nodes` gives it now. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                           | Description                                                                 |
+|--------|------------------------------------------------|-----------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), [str](`str`)\] | tuple[tuple[str, str], ...]: Pairs of node id and ``changed``, ``added`` or |
+|        | ...                                            | ``removed``, sorted by id.                                                  |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.graph import changed_nodes
+
+print(changed_nodes({"a:x": "1", "b:y": "2"}, {"a:x": "1", "b:y": "3", "c:z": "4"}))
+```
