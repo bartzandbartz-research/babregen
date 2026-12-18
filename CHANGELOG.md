@@ -1,4 +1,17 @@
 
+## [0.30.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.29.0...v0.30.0) (2026-12-19)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([c082dbe](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c082dbe2ef8524a2b22b321db50db921ecb1bbc3))
+
+
+### Features
+
+* **cli:** print the records and the runs as JSON documents ([8baa34d](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8baa34d311ec61c953eb77f9f1856002bc02a09f))
+
+
 ## [0.29.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.28.1...v0.29.0) (2026-12-18)
 
 
