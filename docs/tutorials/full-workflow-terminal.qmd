@@ -66,13 +66,22 @@ It holds the seven controls, all with the expected verdict, the mutation analysi
 both units, the canary, 41 accepted runs and their reproduction, a gate with three
 survivors and its three ratings, a practice coding of the control `fibonacci_binet`,
 the report and one deviation. @sec-fw-tested gives the numbers. The listings now name the tag
-`babregen-v0.18.0`. It differs from that state in the pin of babregen, the lock files,
+`babregen-v0.28.1`. It differs from that state in the pin of babregen, the lock files,
 the comments of one template, the table `[plan.generator]` of the plan template, which
 now also holds the sampling and the time limit of a scoring call, the new template
 `protocol.toml`, which is the protocol record as data, the file `agents.toml`, which has
 an entry for the proposer of the gate and names the model by the placeholder `{model}`,
-and the gate, which `babregen gate prepare` takes through one command instead of a
-script. The listings were not typed again with it.
+the gate, which `babregen gate prepare` takes through one command instead of a
+script, the names of the commands since release 0.26.0 (`babregen run`,
+`babregen add decision`), and clause (14) of the protocol record with @sec-fw-change.
+No person has typed the listings again with it.
+
+On 2026-12-18 a script ran the listings of @sec-fw-change with babregen 0.28.0, the
+examples of that release and the model of this page, after one run for each unit in
+place of the 41 runs of the study. The tool named no unit after the first change,
+`fibonacci` after the second and both units after the third. The three regenerated
+candidates were accepted, each in about 30 s, and the last check reported no finding.
+The gate, the coding and the report were not run before these listings in that test.
 
 The study found two defects of the page, which are repaired since then. The listing of
 the publication named the branch `archive/study-v2` and the tag `mathregen-study-v2`,
@@ -1463,6 +1472,176 @@ freeze, and the branch is pushed after each commit. A reader who left that secti
 can take it now: its listing pushes the whole branch and the tag. The server then shows
 the time of this push and not that of the freeze.
 
+## After the study {.unnumbered}
+
+## Change and regeneration {#sec-fw-change}
+
+The runs of the study regenerate each unit from records that do not change. A maintainer
+changes records. This section makes the three changes of clause (14) and asks the tool
+after each one which units are affected.
+
+::: {#def-fw-stale}
+
+## Stale, current
+
+A run record holds one hash for each part of the bundle that it judged: every intent
+item, every cited decision record, the conventions, the evaluation files and the rest.
+`babregen stale` computes these hashes anew and compares them with the newest run of
+each unit. A unit is *stale* if a hash differs, and *current* if none does. A stale
+unit is regenerated. `babregen why UNIT` lists the parts of one unit.
+
+:::
+
+The section comes after the report, so that no change touches the study itself. The
+changes are planned by clause (14) of the protocol record. They are therefore no
+deviation, and they need no new record and no new tag. Their runs lie in the folder
+`change/` of the archive, which `babregen rescore` and `babregen report` do not read.
+
+The first listing defines a function of the shell. It stores what the tool names in
+`stale.json`, regenerates every stale unit once with seed 1, commits the folder of the
+change, and asks the tool again. It needs the variables `A` and `GEN`
+(@sec-fw-variables) and holds in this terminal only. In a new terminal, type it again.
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+change() {
+    mkdir -p $A/change/$1
+    uv run babregen stale --order --format json > $A/change/$1/stale.json
+    uv run babregen stale --order
+    for unit in $(uv run python -c "import json, sys; print(*[e['unit'].rsplit('.', 1)[-1] for e in json.load(open(sys.argv[1]))['stale']])" $A/change/$1/stale.json); do
+        uv run babregen run $unit "${GEN[@]}" --seed 1 --out $A/change/$1/$unit > $A/change/$1/$unit.log 2>&1
+        echo "$1 $unit: exit $?"
+    done
+    git add $A/change/$1 && git commit -q -m "study: change $1, what was stale and the regenerated units"
+    uv run babregen stale
+}
+uv run babregen stale
+```
+
+The last line shows the state before the first change. Both units are current, because
+the runs of the study are the newest runs:
+
+```text
+stale: 0, current: 2, no run with node hashes: 0
+```
+
+### A record outside the bundle
+
+The first change adds an evidence record, an observation about the intent item FIB-3.
+An observation is no part of the bundle, so no unit should become stale.
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen add evidence fibonacci FIB-3 \
+    --origin "a caller, in a review of the package" \
+    --statement "fibonacci(numpy.int64(5)) raises TypeError, although the index is integral."
+git add regen/evidence && git commit -q -m "change 1: an observation about FIB-3"
+change 1-outside
+```
+
+The function prints the same line twice, before and after its loop, and starts no run:
+
+```text
+stale: 0, current: 2, no run with node hashes: 0
+stale: 0, current: 2, no run with node hashes: 0
+```
+
+### A record of one unit
+
+The second change adds the intent item FIB-4 to the unit `fibonacci`, with one new
+evaluation. Only `fibonacci` should become stale.
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+cat >> tests/test_regen_eval_fibonacci.py <<'PY'
+
+
+def test_a_large_index_needs_no_deep_recursion():
+    assert fibonacci(5000) % 1_000_000 == 863125
+PY
+uv run babregen add intent fibonacci \
+    --scope fibonacci \
+    --invariant "The function returns for a large index: \`fibonacci(5000)\` raises no \`RecursionError\`." \
+    --reason "An implementation that calls itself once for each index exceeds the recursion limit of Python near index 1000. Callers ask for indices far above it." \
+    --evaluation test_a_large_index_needs_no_deep_recursion \
+    --decision integers-only
+git add regen/units tests && git commit -q -m "change 2: the intent item FIB-4 and its evaluation"
+change 2-unit
+```
+
+`babregen add intent` reports a warning `PROV08` for `fibonacci`. It says the same as
+the next lines: the newest run judged another bundle. The function then prints the
+stale unit with the two parts that differ, the line of the run, and the new state:
+
+```text
+mathregen.fibonacci  (newest run: regen/runs/study/fibonacci-seed1-again-try1/run.toml)
+  changed: evaluation:tests/test_regen_eval_fibonacci.py
+  added: intent:mathregen.fibonacci#FIB-4
+stale: 1, current: 1, no run with node hashes: 0
+2-unit fibonacci: exit 0
+stale: 0, current: 2, no run with node hashes: 0
+```
+
+The run that the first line names is the newest run of the unit, here the repetition of
+clause (8). Exit 0 says that the regenerated candidate was accepted, and exit 1 that it was
+rejected. In both cases the unit is current again: its newest run has judged the
+bundle as it is now.
+
+### A record that the units share
+
+The third change adds one convention to the architecture file. The conventions are a
+part of every bundle, so both units should become stale.
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run python - <<'PY'
+from pathlib import Path
+
+path = Path("regen/architecture.toml")
+old = '    "arguments and results are Python ints; no floating-point arithmetic",\n'
+new = old + '    "every public function has type hints for its arguments and for its result",\n'
+text = path.read_text(encoding="utf-8")
+assert text.count(old) == 1, "the convention was not found once"
+path.write_text(text.replace(old, new), encoding="utf-8")
+PY
+git add regen/architecture.toml && git commit -q -m "change 3: one more convention"
+change 3-shared
+uv run babregen check --strict
+git status --short
+```
+
+```text
+mathregen.fibonacci  (newest run: regen/runs/study/change/2-unit/fibonacci/run.toml)
+  changed: conventions
+mathregen.primes  (newest run: regen/runs/study/primes-seed20-try1/run.toml)
+  changed: conventions
+stale: 2, current: 0, no run with node hashes: 0
+3-shared fibonacci: exit 0
+3-shared primes: exit 0
+stale: 0, current: 2, no run with node hashes: 0
+regen check: 2 units, 0 errors, 0 warnings
+```
+
+`git status --short` prints nothing. In a published study, push the branch now.
+
+### What the changes show
+
+The folder `$A/change` holds one folder for each change, with `stale.json` and one run
+directory for each regenerated unit (@tbl-fw-change). Compare the column of the stale
+units with what the tool named in your study.
+
+| change | what changes | stale units that clause (14) expects | runs |
+|:--|:--|:--|:--|
+| `1-outside` | an evidence record is added | none | 0 |
+| `2-unit` | the intent item FIB-4 and its evaluation are added | `fibonacci` | 1 |
+| `3-shared` | one convention is added | `fibonacci`, `primes` | 2 |
+
+: The three changes of clause (14). {#tbl-fw-change}
+
+The changes show that the tool tells three cases apart. They show nothing about a unit
+that imports another one: the two units of mathregen share records and no code. A
+regenerated candidate is judged and archived. It is not written into `src/`.
+
 ## Reference {.unnumbered}
 
 ## Shell variables {#sec-fw-variables}
@@ -1509,7 +1688,7 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.18.0 | the clone is not at the tag `babregen-v0.18.0` | clone again with `--branch babregen-v0.18.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.28.1 | the clone is not at the tag `babregen-v0.28.1` | clone again with `--branch babregen-v0.28.1`, then `uv sync` |
 | `babregen gate prepare`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen run` says `invalid choice: 'qwen4'` | babregen is older than the release of the tag, so the clone is not at the tag | the row above |
@@ -1600,7 +1779,9 @@ assert "uv run babregen gate prepare $G $A/mutation/primes.toml -- uv run python
 assert "{stage}" in tool("gate", "prepare", "--help") and "{dir}" in tool("gate", "prepare", "--help")
 helps = [top] + [tool(command, "--help") for command in sorted(used)]
 # `add` has one sub-command for each kind, and each has its own options.
-helps += [tool("add", kind, "--help") for kind in ("decision", "intent", "consumer", "deviation")]
+helps += [tool("add", kind, "--help") for kind in ("decision", "intent", "consumer", "deviation", "evidence")]
+# The changes of @sec-fw-change use the three commands of the record graph that a study needs.
+assert {"stale", "add", "run"} <= used and "babregen add evidence" in listings and "babregen add intent" in listings
 for group in ("gate", "coding"):
     helps += [tool(group, name, "--help") for name in sorted(steps[group])]
 known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
