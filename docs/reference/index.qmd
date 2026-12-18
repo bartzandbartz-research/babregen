@@ -336,12 +336,15 @@ recommendations from fixed rules, and the charts as SVG and PDF. Deterministic.
 | [study.report_markdown](study.report_markdown.qmd#babregen.study.report_markdown) | The report of a study as Markdown. |
 | [study.report_html](study.report_html.qmd#babregen.study.report_html) | The report of a study as one HTML page with the charts inside. |
 | [study.report_document](study.report_document.qmd#babregen.study.report_document) | The report of a study as the document of ``babregen report --format json``. |
-| [study.RESEARCH_QUESTIONS](study.RESEARCH_QUESTIONS.qmd#babregen.study.RESEARCH_QUESTIONS) | The four research questions of a study, by id. |
+| [study.RESEARCH_QUESTIONS](study.RESEARCH_QUESTIONS.qmd#babregen.study.RESEARCH_QUESTIONS) | The five research questions of a study, by id. |
 | [study.study_charts](study.study_charts.qmd#babregen.study.study_charts) | The charts of a study, by the name of their file. |
 | [study.model_summary](study.model_summary.qmd#babregen.study.model_summary) | Wrap the summary that a model wrote from `report`. |
 | [study.ModelSummary](study.ModelSummary.qmd#babregen.study.ModelSummary) | A summary of a report that a language model wrote, with what a reader must know. |
 | [figures.Chart](figures.Chart.qmd#babregen.figures.Chart) | A bar chart of counts: categories, and series that are stacked in each category. |
 | [figures.Series](figures.Series.qmd#babregen.figures.Series) | The counts of one shade of a chart, one for each category. |
+| [figures.Grid](figures.Grid.qmd#babregen.figures.Grid) | A table of marks: one cell for each row and column, with the states of the cell. |
+| [figures.Strip](figures.Strip.qmd#babregen.figures.Strip) | Values on one axis: a row of ticks for each name, one tick for each value. |
+| [figures.Spans](figures.Spans.qmd#babregen.figures.Spans) | Intervals on one axis: for each name one bar from its start to its end. |
 | [figures.chart_svg](figures.chart_svg.qmd#babregen.figures.chart_svg) | Draw `chart` as one SVG element. |
 | [figures.chart_pdf](figures.chart_pdf.qmd#babregen.figures.chart_pdf) | Draw `chart` as a PDF file of one page, for a figure of a paper. |
 

@@ -6,15 +6,16 @@ figures.chart_pdf(chart)
 
 Draw `chart` as a PDF file of one page, for a figure of a paper.
 
-The page has the size of the chart, 480 by 300 points. The marks are vectors and the
+The page has the size of the chart: 480 points wide, and 300 points high for a bar
+chart. A grid, a strip and spans are as high as their rows need. The marks are vectors and the
 text is text in the standard font Helvetica, so the figure scales without loss. The
 file holds no date and no identifier: the same chart gives the same bytes.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                              | Description   | Default    |
-|--------|-----------------------------------|---------------|------------|
-| chart  | [Chart](`babregen.figures.Chart`) | The chart.    | _required_ |
+| Name   | Type                                | Description   | Default    |
+|--------|-------------------------------------|---------------|------------|
+| chart  | [Figure](`babregen.figures.Figure`) | The chart.    | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 

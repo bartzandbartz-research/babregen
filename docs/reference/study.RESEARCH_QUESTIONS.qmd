@@ -2,6 +2,6 @@
 
 `study.RESEARCH_QUESTIONS`
 
-The four research questions of a study, by id.
+The five research questions of a study, by id.
 
 A section of the report that answers one opens with a line that names it.

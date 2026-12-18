@@ -1,0 +1,34 @@
+# figures.Grid { #babregen.figures.Grid }
+
+```python
+figures.Grid(title, x_label, rows, columns, states, cells)
+```
+
+A table of marks: one cell for each row and column, with the states of the cell.
+
+The shape of a mark tells its state, by the place of the state in `states`: the
+first is a dark square, the second a grey square, the third a white square with a
+cross, the fourth a white square with a bar, and a later one an empty white square.
+A cell with several states shows one mark for each, from the top. A cell without a
+state stays empty. The legend names the states that occur and no other.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                                                                    | Description                                                                   |
+|---------|-----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| title   | [str](`str`)                                                                            | The line above the grid.                                                      |
+| x_label | [str](`str`)                                                                            | The label below the names of the columns.                                     |
+| rows    | [tuple](`tuple`)\[[str](`str`), ...\]                                                   | The names of the rows, at the left.                                           |
+| columns | [tuple](`tuple`)\[[str](`str`), ...\]                                                   | The names of the columns, below the grid.                                     |
+| states  | [tuple](`tuple`)\[[str](`str`), ...\]                                                   | The names of the states, at most five.                                        |
+| cells   | [tuple](`tuple`)\[[tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), ...\], ...\], ...\] | For each row and each column the states of the cell, each a name of `states`. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.figures import Grid
+
+grid = Grid("Runs", "seed", ("fibonacci",), ("1", "2"),
+            ("accepted", "rejected"), ((("accepted",), ("rejected",)),))
+print(grid.rows, grid.columns, grid.cells[0][1])
+```

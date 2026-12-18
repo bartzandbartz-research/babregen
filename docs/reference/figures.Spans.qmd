@@ -1,0 +1,27 @@
+# figures.Spans { #babregen.figures.Spans }
+
+```python
+figures.Spans(title, x_label, rows, spans, notes=())
+```
+
+Intervals on one axis: for each name one bar from its start to its end.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                                                            | Description                                                                                             |
+|---------|---------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| title   | [str](`str`)                                                                    | The line above the bars.                                                                                |
+| x_label | [str](`str`)                                                                    | The label of the axis.                                                                                  |
+| rows    | [tuple](`tuple`)\[[str](`str`), ...\]                                           | The names of the rows.                                                                                  |
+| spans   | [tuple](`tuple`)\[[tuple](`tuple`)\[[float](`float`), [float](`float`)\], ...\] | The start and the end of each row, in the unit of the axis, not negative, the end not before the start. |
+| notes   | [tuple](`tuple`)\[[str](`str`), ...\]                                           | The text behind each bar, or ``()`` for none.                                                           |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.figures import Spans
+
+spans = Spans("Stages", "minutes", ("controls", "runs"),
+              ((0.0, 0.1), (1.9, 20.3)), ("5 s", "18.4 min"))
+print(spans.rows, spans.spans[1])
+```

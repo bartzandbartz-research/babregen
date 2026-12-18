@@ -1,0 +1,28 @@
+# figures.Strip { #babregen.figures.Strip }
+
+```python
+figures.Strip(title, x_label, rows, values)
+```
+
+Values on one axis: a row of ticks for each name, one tick for each value.
+
+The axis starts at zero. Behind the ticks of a row stand the number of its values
+and their median.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                                               | Description                           |
+|---------|--------------------------------------------------------------------|---------------------------------------|
+| title   | [str](`str`)                                                       | The line above the strips.            |
+| x_label | [str](`str`)                                                       | The label of the axis.                |
+| rows    | [tuple](`tuple`)\[[str](`str`), ...\]                              | The names of the rows.                |
+| values  | [tuple](`tuple`)\[[tuple](`tuple`)\[[float](`float`), ...\], ...\] | The values of each row, not negative. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.figures import Strip
+
+strip = Strip("Seconds of a run", "seconds", ("primes",), ((25.8, 32.7, 22.4),))
+print(strip.rows, len(strip.values[0]))
+```

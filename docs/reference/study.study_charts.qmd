@@ -6,11 +6,13 @@ study.study_charts(study)
 
 The charts of a study, by the name of their file.
 
-``runs`` counts the runs of each unit as accepted, rejected and aborted. ``attempts``
-counts the completed runs by the number of attempts they made. ``mutation`` counts
-the mutants of each unit as killed and surviving. ``verdicts`` counts the verdicts of
-the gate and ``categories`` the categories of the coding, by unit. A chart of a part
-that is not done has no bar and says "no data".
+``grid`` holds one mark for each run, by unit and seed: accepted at the first
+attempt, accepted after a repair, rejected, or aborted or without a module.
+``seconds`` holds one tick for the seconds of each run that records them, by unit.
+``mutation`` counts the mutants of each unit as killed, as surviving with each
+verdict of the gate, and as surviving without a verdict. ``timeline`` shows the
+stages of the study in time. ``categories`` counts the categories of the coding, by
+unit. A chart of a part that is not done is left out: no chart says "no data".
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -20,9 +22,9 @@ that is not done has no bar and says "no data".
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                              | Description                                                    |
-|--------|-------------------------------------------------------------------|----------------------------------------------------------------|
-|        | [dict](`dict`)\[[str](`str`), [Chart](`babregen.figures.Chart`)\] | dict[str, Chart]: The five charts, in the order of the report. |
+| Name   | Type                                                                | Description                                                               |
+|--------|---------------------------------------------------------------------|---------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [Figure](`babregen.figures.Figure`)\] | dict[str, Figure]: The charts that have data, in the order of the report. |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -37,6 +39,5 @@ with TemporaryDirectory() as tmp:
     root = make_sample_repo(Path(tmp) / "demo")
     (root / "regen" / "runs" / "study").mkdir(parents=True)
     study = read_study(load_spec(root), root / "regen" / "runs" / "study")
-    for name, chart in study_charts(study).items():
-        print(name, "-", chart.title)
+    print(sorted(study_charts(study)))
 ```

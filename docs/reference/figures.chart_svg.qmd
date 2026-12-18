@@ -12,9 +12,9 @@ be saved as a file or put into an HTML page as it is.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                              | Description   | Default    |
-|--------|-----------------------------------|---------------|------------|
-| chart  | [Chart](`babregen.figures.Chart`) | The chart.    | _required_ |
+| Name   | Type                                | Description   | Default    |
+|--------|-------------------------------------|---------------|------------|
+| chart  | [Figure](`babregen.figures.Figure`) | The chart.    | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 
