@@ -1,4 +1,26 @@
 
+## [0.28.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.28.0...v0.28.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **tutorials:** the pages of the full workflow, the exercises and the walkthrough named the examples at the tag `babregen-v0.18.0`, which installs babregen 0.18.0, while their listings use the command names of release 0.26.0. They now name the tag `babregen-v0.28.1`.
+
+
+### Documentation
+
+* **tutorials:** the protocol record of the full workflow has a clause (14). It plans three changes of the records after the report and names the units that `babregen stale` should then report: an evidence record (no unit), a new intent item of `fibonacci` (one unit), and a new convention (both units).
+* **tutorials:** the new section "Change and regeneration" of the terminal page makes the three changes. It stores the output of `babregen stale` below `regen/runs/study/change/` and regenerates every stale unit once.
+* **tutorials:** clause (1) now says "until the last run of clause (8) has ended", because the runs of clause (14) follow a commit.
+
+
+### Not in this release
+
+* No code of the package changed.
+* `babregen plan` and `babregen report` do not know the changes of clause (14). The folder `change/` is read by no command.
+* The listings of the new section were run by a script with one run for each unit in place of the 41 runs. No person has typed the pages with this release.
+
+
 ## [0.28.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.27.0...v0.28.0) (2026-12-18)
 
 
