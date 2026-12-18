@@ -1,7 +1,13 @@
 # spec.RegenSpec { #babregen.spec.RegenSpec }
 
 ```python
-spec.RegenSpec(root, architecture, units=dict(), decisions=dict())
+spec.RegenSpec(
+    root,
+    architecture,
+    units=dict(),
+    decisions=dict(),
+    evidence=dict(),
+)
 ```
 
 Everything under ``regen/``: the architecture, the units and the decisions.
@@ -14,6 +20,7 @@ Everything under ``regen/``: the architecture, the units and the decisions.
 | architecture | [Architecture](`babregen.spec.Architecture`)                         | The compilation target.      |
 | units        | [dict](`dict`)\[[str](`str`), [Unit](`babregen.spec.Unit`)\]         | Units by dotted module name. |
 | decisions    | [dict](`dict`)\[[str](`str`), [Decision](`babregen.spec.Decision`)\] | Decisions by id.             |
+| evidence     | [dict](`dict`)\[[str](`str`), [Evidence](`babregen.spec.Evidence`)\] | Evidence records by id.      |
 
 ## Examples {.doc-section .doc-section-examples}
 

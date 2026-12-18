@@ -18,9 +18,9 @@ one that does not parse is reported once, as ``PROV10``, at its own path.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                   | Description                                                                                                                             |
-|--------|--------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-|        | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | list[Finding]: Errors first, then warnings. Within a level: the architecture, the units sorted by name, the decisions, the run records. |
+| Name   | Type                                                   | Description                                                                                                                                                   |
+|--------|--------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | list[Finding]: Errors first, then warnings. Within a level: the architecture, the units sorted by name, the decisions, the evidence records, the run records. |
 
 ## Examples {.doc-section .doc-section-examples}
 

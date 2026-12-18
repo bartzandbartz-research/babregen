@@ -8,9 +8,9 @@ The example record of a kind, as ``babregen help example`` prints it.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type         | Description                                       | Default    |
-|--------|--------------|---------------------------------------------------|------------|
-| kind   | [str](`str`) | ``"architecture"``, ``"unit"`` or ``"decision"``. | _required_ |
+| Name   | Type         | Description                                                       | Default    |
+|--------|--------------|-------------------------------------------------------------------|------------|
+| kind   | [str](`str`) | ``"architecture"``, ``"unit"``, ``"decision"`` or ``"evidence"``. | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 

@@ -1,0 +1,43 @@
+# checks.check_evidence { #babregen.checks.check_evidence }
+
+```python
+checks.check_evidence(spec, today=None)
+```
+
+Check every evidence record: what it names, its review date and its promotion.
+
+An evidence record is an observation. It enters no regeneration bundle, so these
+checks keep the records in order and do not judge the code.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                             | Default    |
+|--------|----------------------------------------|---------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                        | _required_ |
+| today  | [date](`datetime.date`) \| None        | Reference date for review deadlines. Defaults to today. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                   | Description                                                                                                                                                                                                      |
+|--------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | list[Finding]: ``PROV11`` errors for a unit or an intent item that does not exist, ``PROV12`` warnings for observed records past ``review_after`` and ``PROV13`` errors for promoted records without ``became``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.checks import check_evidence
+from babregen.explain import example_text
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    (root / "regen/evidence").mkdir()
+    record = root / "regen/evidence/2026-12-18-calc-c-1.toml"
+    record.write_text(example_text("evidence"), encoding="utf-8")
+    for finding in check_evidence(load_spec(root), today=date(2099, 1, 1)):
+        print(finding.id, finding.message)
+```

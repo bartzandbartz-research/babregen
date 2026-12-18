@@ -4,5 +4,5 @@
 
 One complete, commented, valid record for each record kind.
 
-The keys are ``architecture``, ``unit`` and ``decision``; ``babregen help example KIND`` prints
+The keys are ``architecture``, ``unit``, ``decision`` and ``evidence``; ``babregen help example KIND`` prints
 the entry. Each loads with the strict loader.

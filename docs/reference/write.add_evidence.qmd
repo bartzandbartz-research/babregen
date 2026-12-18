@@ -1,0 +1,70 @@
+# write.add_evidence { #babregen.write.add_evidence }
+
+```python
+write.add_evidence(
+    spec,
+    unit_name,
+    intent_id,
+    *,
+    origin,
+    statement,
+    observed_on=None,
+    review_after=None,
+    evidence_id=None,
+    dry_run=False,
+)
+```
+
+Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``.
+
+The record holds one observation about an intent item, with the status ``observed``.
+It enters no regeneration bundle. An existing file is never overwritten.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name         | Type                                   | Description                                                                                                                           | Default    |
+|--------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec         | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                                      | _required_ |
+| unit_name    | [str](`str`)                           | The unit, by its dotted module name or a unique suffix.                                                                               | _required_ |
+| intent_id    | [str](`str`)                           | The id of one intent item of the unit.                                                                                                | _required_ |
+| origin       | [str](`str`)                           | Where the observation comes from.                                                                                                     | _required_ |
+| statement    | [str](`str`)                           | What was observed.                                                                                                                    | _required_ |
+| observed_on  | [date](`datetime.date`) \| None        | The date of the observation. Defaults to today (UTC).                                                                                 | `None`     |
+| review_after | [date](`datetime.date`) \| None        | Date after which the check reports the record as due.                                                                                 | `None`     |
+| evidence_id  | [str](`str`) \| None                   | The file name without ``.toml``. Defaults to the date, the stem of the unit and the intent id, with a number when that name is taken. | `None`     |
+| dry_run      | [bool](`bool`)                         | Return the text and write nothing.                                                                                                    | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name    | Type                                | Description                                                           |
+|---------|-------------------------------------|-----------------------------------------------------------------------|
+| Written | [Written](`babregen.write.Written`) | The path, the text and, after a write, the findings about the record. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                                                                                                            |
+|--------|----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the unit or the intent item does not exist, the id is not a file name of a record, ``review_after`` is not later than the date, or the file exists. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.write import add_evidence
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    done = add_evidence(
+        load_spec(root),
+        "core.calc",
+        "C-1",
+        origin="a report of a user",
+        statement="add(2, True) returned 3.",
+        dry_run=True,
+    )
+    print(done.path.name)
+    print(done.text)
+```
