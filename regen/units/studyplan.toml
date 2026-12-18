@@ -17,6 +17,7 @@ public = [
     "SETUP_FILES",
     "SOURCES",
     "VERDICTS",
+    "Change",
     "Control",
     "StudyPlan",
     "UiConfig",
@@ -216,6 +217,27 @@ evaluations = [
     "test_the_options_of_a_generator_are_accepted_by_local",
 ]
 decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+
+[[intent]]
+id = "PLAN-6"
+scope = "Change, StudyPlan.changes"
+invariant = """
+The tables [[plan.changes]] name the changes of the records that follow the runs of a study:
+each has the name of its directory below DIR/change/ and the list stale of the units that the
+change is expected to make stale, which may be empty. A change without stale, a name that is no
+name of a directory, a name that occurs twice, a unit that is no unit of the plan and an
+unknown key are refused with the name of the key. The changes are no runs of the plan. They
+survive a write, and plan_words says them in one line, which a plan without a change does not
+have."""
+reason = """
+The expectation of a change stood only in the prose of clause (14) of a protocol record, so the
+report could state what `babregen stale` named and not whether that was expected (mathregen
+study of 2026-12-18)."""
+evaluations = [
+    "test_the_plan_may_name_the_changes_after_the_runs",
+    "test_a_change_with_an_odd_value_is_refused_with_its_key",
+]
+decisions = ["report-layout"]
 
 [[consumers]]
 ref = "src/babregen/study.py"

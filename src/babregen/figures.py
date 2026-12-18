@@ -1,13 +1,16 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Bar charts of counts as SVG and as PDF, written with the standard library.
+"""Charts as SVG and as PDF, written with the standard library.
 
 A `Chart` holds categories on the horizontal axis and one `Series` of counts for each
-shade; the counts of a category are stacked. `chart_svg` and `chart_pdf` draw the same
-marks at the same places: both come from one layout, so a figure of a paper (PDF) and the
-figure of a page (SVG) cannot differ. The fills are greys with a black edge, every mark
-carries its number, and the total stands above each bar, so a chart reads without colour.
+shade; the counts of a category are stacked. A `Grid` holds one mark for each cell of a
+table of rows and columns, a `Strip` one tick for each value of a row on a common axis,
+and a `Spans` one bar from a start to an end for each row. `chart_svg` and `chart_pdf`
+draw the same marks at the same places: both come from one layout, so a figure of a
+paper (PDF) and the figure of a page (SVG) cannot differ. The fills are greys with a
+black edge. A bar carries its number, and the state of a mark of a grid is told by its
+shape, so a figure reads without colour.
 
 The PDF is one page of the size of the chart with the standard font Helvetica, which
 every PDF reader has: no font is embedded and no file is read. The text is limited to
@@ -20,7 +23,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
-__all__ = ["Chart", "Series", "chart_pdf", "chart_svg"]
+__all__ = [
+    "Chart",
+    "Figure",
+    "Grid",
+    "Series",
+    "Spans",
+    "Strip",
+    "chart_pdf",
+    "chart_svg",
+]
 
 WIDTH, HEIGHT = 480.0, 300.0
 _LEFT, _RIGHT, _TOP, _BOTTOM = 52.0, 14.0, 46.0, 74.0
@@ -86,6 +98,104 @@ class Chart:
 
 
 @dataclass(frozen=True)
+class Grid:
+    """A table of marks: one cell for each row and column, with the states of the cell.
+
+    The shape of a mark tells its state, by the place of the state in `states`: the
+    first is a dark square, the second a grey square, the third a white square with a
+    cross, the fourth a white square with a bar, and a later one an empty white square.
+    A cell with several states shows one mark for each, from the top. A cell without a
+    state stays empty. The legend names the states that occur and no other.
+
+    Attributes:
+        title (str): The line above the grid.
+        x_label (str): The label below the names of the columns.
+        rows (tuple[str, ...]): The names of the rows, at the left.
+        columns (tuple[str, ...]): The names of the columns, below the grid.
+        states (tuple[str, ...]): The names of the states, at most five.
+        cells (tuple[tuple[tuple[str, ...], ...], ...]): For each row and each column
+            the states of the cell, each a name of `states`.
+
+    Examples:
+        ```{python}
+        from babregen.figures import Grid
+
+        grid = Grid("Runs", "seed", ("fibonacci",), ("1", "2"),
+                    ("accepted", "rejected"), ((("accepted",), ("rejected",)),))
+        print(grid.rows, grid.columns, grid.cells[0][1])
+        ```
+    """
+
+    title: str
+    x_label: str
+    rows: tuple[str, ...]
+    columns: tuple[str, ...]
+    states: tuple[str, ...]
+    cells: tuple[tuple[tuple[str, ...], ...], ...]
+
+
+@dataclass(frozen=True)
+class Strip:
+    """Values on one axis: a row of ticks for each name, one tick for each value.
+
+    The axis starts at zero. Behind the ticks of a row stand the number of its values
+    and their median.
+
+    Attributes:
+        title (str): The line above the strips.
+        x_label (str): The label of the axis.
+        rows (tuple[str, ...]): The names of the rows.
+        values (tuple[tuple[float, ...], ...]): The values of each row, not negative.
+
+    Examples:
+        ```{python}
+        from babregen.figures import Strip
+
+        strip = Strip("Seconds of a run", "seconds", ("primes",), ((25.8, 32.7, 22.4),))
+        print(strip.rows, len(strip.values[0]))
+        ```
+    """
+
+    title: str
+    x_label: str
+    rows: tuple[str, ...]
+    values: tuple[tuple[float, ...], ...]
+
+
+@dataclass(frozen=True)
+class Spans:
+    """Intervals on one axis: for each name one bar from its start to its end.
+
+    Attributes:
+        title (str): The line above the bars.
+        x_label (str): The label of the axis.
+        rows (tuple[str, ...]): The names of the rows.
+        spans (tuple[tuple[float, float], ...]): The start and the end of each row, in
+            the unit of the axis, not negative, the end not before the start.
+        notes (tuple[str, ...]): The text behind each bar, or ``()`` for none.
+
+    Examples:
+        ```{python}
+        from babregen.figures import Spans
+
+        spans = Spans("Stages", "minutes", ("controls", "runs"),
+                      ((0.0, 0.1), (1.9, 20.3)), ("5 s", "18.4 min"))
+        print(spans.rows, spans.spans[1])
+        ```
+    """
+
+    title: str
+    x_label: str
+    rows: tuple[str, ...]
+    spans: tuple[tuple[float, float], ...]
+    notes: tuple[str, ...] = ()
+
+
+Figure = Chart | Grid | Strip | Spans
+"""A figure that `chart_svg` and `chart_pdf` draw."""
+
+
+@dataclass(frozen=True)
 class _Rect:
     x: float
     y: float
@@ -141,6 +251,187 @@ def _lines(name: str, room: float, size: float) -> list[str]:
     cuts = [i for i, c in enumerate(name) if c == " "]
     cut = min(cuts, key=lambda i: abs(i - len(name) / 2))
     return [name[:cut], name[cut + 1 :]]
+
+
+_Mark = _Rect | _Line | _Text
+_ROW = 22.0  # the height of a row of a grid, of a strip and of spans
+
+
+def _left(rows: tuple[str, ...]) -> float:
+    """The width of the margin that holds the names of the rows."""
+    return max([_LEFT, *(_width(_latin(r), 9.0) + 16.0 for r in rows)])
+
+
+def _axis(
+    marks: list[_Mark], x0: float, x1: float, y0: float, y1: float, top: float
+) -> float:
+    """Draw a horizontal axis from zero to at least `top`; return the points of one unit."""
+    whole = max(int(-(-top // 1)), 1)
+    step = _step(whole)
+    whole = -(-whole // step) * step
+    scale = (x1 - x0) / whole
+    for tick in range(0, whole + 1, step):
+        x = x0 + tick * scale
+        if tick:
+            marks.append(_Line(x, y0, x, y1, "#d0d0d0"))
+        marks.append(_Text(x, y0 + 12.0, str(tick), 9.0))
+    marks.append(_Line(x0, y0, x1, y0, "#000000"))
+    return scale
+
+
+def _grid_marks(grid: Grid) -> tuple[list[_Mark], float]:
+    if len(grid.states) > 5:
+        raise ValueError(f"a grid has at most five states, not {len(grid.states)}")
+    if len(grid.cells) != len(grid.rows) or any(
+        len(row) != len(grid.columns) for row in grid.cells
+    ):
+        raise ValueError("the cells of a grid do not match its rows and columns")
+    for row in grid.cells:
+        for cell in row:
+            for state in cell:
+                if state not in grid.states:
+                    raise ValueError(f"{state!r} is no state of the grid")
+    marks: list[_Mark] = [_Text(WIDTH / 2, 18.0, grid.title, 12.0)]
+    x0 = _left(grid.rows)
+    pitch = min(20.0, (WIDTH - _RIGHT - x0) / max(len(grid.columns), 1))
+    side = min(pitch - 4.0, 13.0)
+    y = _TOP - 8.0
+    used: list[str] = []
+    for name, row in zip(grid.rows, grid.cells, strict=True):
+        deep = max([len(cell) for cell in row] + [1])
+        height = max(_ROW, deep * (side + 3.0) + 6.0)
+        marks.append(_Text(x0 - 8.0, y + height / 2 + 3.0, name, 9.0, "end"))
+        for j, cell in enumerate(row):
+            cx = x0 + pitch * (j + 0.5)
+            top = y + (height - len(cell) * (side + 3.0) + 3.0) / 2
+            for k, state in enumerate(cell):
+                marks += _shape(
+                    grid.states.index(state),
+                    cx - side / 2,
+                    top + k * (side + 3.0),
+                    side,
+                )
+                if state not in used:
+                    used.append(state)
+        y += height
+    marks.append(_Line(x0, y + 2.0, x0 + pitch * len(grid.columns), y + 2.0, "#000000"))
+    for j, name in enumerate(grid.columns):
+        marks.append(_Text(x0 + pitch * (j + 0.5), y + 14.0, name, 8.0))
+    marks.append(
+        _Text(x0 + pitch * len(grid.columns) / 2, y + 30.0, grid.x_label, 10.0)
+    )
+    if not used:
+        marks.append(_Text(WIDTH / 2, (_TOP + y) / 2, "no data", 11.0))
+    x, y = x0, y + 44.0
+    for state in grid.states:
+        if state not in used:
+            continue
+        wide = 14.0 + _width(_latin(state), 9.0) + 16.0
+        if x + wide > WIDTH - 4.0 and x > x0:
+            x, y = x0, y + 16.0
+        marks += _shape(grid.states.index(state), x, y, 10.0)
+        marks.append(_Text(x + 14.0, y + 8.5, state, 9.0, "start"))
+        x += wide
+    return marks, y + 22.0
+
+
+def _shape(index: int, x: float, y: float, side: float) -> list[_Mark]:
+    """The mark of the state number `index` in a square at `(x, y)`."""
+    if index == 0:
+        return [_Rect(x, y, side, side, "#3a3a3a")]
+    if index == 1:
+        return [_Rect(x, y, side, side, "#bdbdbd")]
+    box: list[_Mark] = [_Rect(x, y, side, side, "#ffffff")]
+    if index == 2:
+        box += [
+            _Line(x, y, x + side, y + side, "#000000"),
+            _Line(x, y + side, x + side, y, "#000000"),
+        ]
+    elif index == 3:
+        box.append(_Rect(x + 2.0, y + side / 2 - 1.5, side - 4.0, 3.0, "#000000"))
+    return box
+
+
+def _median(values: tuple[float, ...]) -> float:
+    ordered = sorted(values)
+    half = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[half]
+    return (ordered[half - 1] + ordered[half]) / 2
+
+
+def _strip_marks(strip: Strip) -> tuple[list[_Mark], float]:
+    if len(strip.values) != len(strip.rows):
+        raise ValueError("the values of a strip do not match its rows")
+    if any(v < 0 for row in strip.values for v in row):
+        raise ValueError("a strip has a negative value")
+    marks: list[_Mark] = [_Text(WIDTH / 2, 18.0, strip.title, 12.0)]
+    x0, x1 = _left(strip.rows), WIDTH - 118.0
+    y1 = _TOP - 8.0
+    y0 = y1 + _ROW * max(len(strip.rows), 1) + 4.0
+    top = max([v for row in strip.values for v in row] + [1.0])
+    scale = _axis(marks, x0, x1, y0, y1, top)
+    marks.append(_Text((x0 + x1) / 2, y0 + 28.0, strip.x_label, 10.0))
+    if not any(strip.values):
+        marks.append(_Text((x0 + x1) / 2, (y0 + y1) / 2, "no data", 11.0))
+    for i, (name, row) in enumerate(zip(strip.rows, strip.values, strict=True)):
+        y = y1 + _ROW * (i + 0.5) + 2.0
+        marks.append(_Text(x0 - 8.0, y + 3.0, name, 9.0, "end"))
+        for value in row:
+            x = x0 + value * scale
+            marks.append(_Line(x, y - 6.0, x, y + 6.0, "#000000"))
+        if row:
+            x = x0 + _median(row) * scale
+            marks.append(_Rect(x - 2.0, y - 9.0, 4.0, 18.0, "#9a9a9a"))
+            note = f"n = {len(row)}, median {_median(row):.1f}"
+            marks.append(_Text(x1 + 8.0, y + 3.0, note, 9.0, "start"))
+    return marks, y0 + 40.0
+
+
+def _spans_marks(spans: Spans) -> tuple[list[_Mark], float]:
+    if len(spans.spans) != len(spans.rows) or (
+        spans.notes and len(spans.notes) != len(spans.rows)
+    ):
+        raise ValueError("the spans and the notes do not match the rows")
+    if any(a < 0 or b < a for a, b in spans.spans):
+        raise ValueError("a span starts below zero or ends before its start")
+    marks: list[_Mark] = [_Text(WIDTH / 2, 18.0, spans.title, 12.0)]
+    wide = max([_width(_latin(n), 9.0) for n in spans.notes] + [0.0])
+    x0, x1 = _left(spans.rows), WIDTH - _RIGHT - (wide + 8.0 if wide else 0.0)
+    y1 = _TOP - 8.0
+    y0 = y1 + _ROW * max(len(spans.rows), 1) + 4.0
+    top = max([b for _, b in spans.spans] + [1.0])
+    scale = _axis(marks, x0, x1, y0, y1, top)
+    marks.append(_Text((x0 + x1) / 2, y0 + 28.0, spans.x_label, 10.0))
+    if not spans.rows:
+        marks.append(_Text((x0 + x1) / 2, (y0 + y1) / 2, "no data", 11.0))
+    for i, (name, (start, end)) in enumerate(zip(spans.rows, spans.spans, strict=True)):
+        y = y1 + _ROW * (i + 0.5) + 2.0
+        marks.append(_Text(x0 - 8.0, y + 3.0, name, 9.0, "end"))
+        width = max((end - start) * scale, 2.0)
+        marks.append(_Rect(x0 + start * scale, y - 6.0, width, 12.0, "#9a9a9a"))
+        if spans.notes:
+            marks.append(
+                _Text(
+                    x0 + start * scale + width + 5.0,
+                    y + 3.0,
+                    spans.notes[i],
+                    9.0,
+                    "start",
+                )
+            )
+    return marks, y0 + 40.0
+
+
+def _marks(figure: Figure) -> tuple[list[_Mark], float]:
+    """Every mark of `figure` and the height of the figure."""
+    if isinstance(figure, Grid):
+        return _grid_marks(figure)
+    if isinstance(figure, Strip):
+        return _strip_marks(figure)
+    if isinstance(figure, Spans):
+        return _spans_marks(figure)
+    return _layout(figure), HEIGHT
 
 
 def _layout(chart: Chart) -> list[_Rect | _Line | _Text]:
@@ -209,7 +500,7 @@ def _number(value: float) -> str:
     return f"{value:.2f}".rstrip("0").rstrip(".")
 
 
-def chart_svg(chart: Chart) -> str:
+def chart_svg(chart: Figure) -> str:
     """Draw `chart` as one SVG element.
 
     The element has a ``viewBox`` and a fixed size in points, a ``<title>`` with the title
@@ -238,16 +529,17 @@ def chart_svg(chart: Chart) -> str:
         ```
     """
     n = _number
+    marks, height = _marks(chart)
     out = [
         (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{n(WIDTH)}pt" '
-            f'height="{n(HEIGHT)}pt" viewBox="0 0 {n(WIDTH)} {n(HEIGHT)}" role="img" '
+            f'height="{n(height)}pt" viewBox="0 0 {n(WIDTH)} {n(height)}" role="img" '
             'font-family="Helvetica, Arial, sans-serif">'
         ),
         f"<title>{escape(chart.title)}</title>",
-        f'<rect width="{n(WIDTH)}" height="{n(HEIGHT)}" fill="#ffffff"/>',
+        f'<rect width="{n(WIDTH)}" height="{n(height)}" fill="#ffffff"/>',
     ]
-    for mark in _layout(chart):
+    for mark in marks:
         if isinstance(mark, _Rect):
             out.append(
                 f'<rect x="{n(mark.x)}" y="{n(mark.y)}" width="{n(mark.w)}" '
@@ -278,7 +570,7 @@ def _rgb(colour: str) -> str:
     return " ".join(_number(int(colour[i : i + 2], 16) / 255) for i in (1, 3, 5))
 
 
-def _pdf_text(mark: _Text) -> str:
+def _pdf_text(mark: _Text, height: float) -> str:
     text = _latin(mark.text)
     shift = {"start": 0.0, "middle": 0.5, "end": 1.0}[mark.anchor] * _width(
         text, mark.size
@@ -287,7 +579,7 @@ def _pdf_text(mark: _Text) -> str:
         "\\" + c if c in "\\()" else c if 32 <= ord(c) <= 126 else f"\\{ord(c):03o}"
         for c in text
     )
-    n, y = _number, HEIGHT - mark.y
+    n, y = _number, height - mark.y
     if mark.turned:
         matrix = f"0 1 -1 0 {n(mark.x)} {n(y - shift)} Tm"
     else:
@@ -295,10 +587,11 @@ def _pdf_text(mark: _Text) -> str:
     return f"BT /F1 {n(mark.size)} Tf {_rgb(mark.fill)} rg {matrix} ({quoted}) Tj ET"
 
 
-def chart_pdf(chart: Chart) -> bytes:
+def chart_pdf(chart: Figure) -> bytes:
     """Draw `chart` as a PDF file of one page, for a figure of a paper.
 
-    The page has the size of the chart, 480 by 300 points. The marks are vectors and the
+    The page has the size of the chart: 480 points wide, and 300 points high for a bar
+    chart. A grid, a strip and spans are as high as their rows need. The marks are vectors and the
     text is text in the standard font Helvetica, so the figure scales without loss. The
     file holds no date and no identifier: the same chart gives the same bytes.
 
@@ -324,19 +617,20 @@ def chart_pdf(chart: Chart) -> bytes:
     """
     n = _number
     ops = ["0.6 w"]
-    for mark in _layout(chart):
+    marks, height = _marks(chart)
+    for mark in marks:
         if isinstance(mark, _Rect):
             ops.append(
                 f"{_rgb(mark.fill)} rg 0 0 0 RG {n(mark.x)} "
-                f"{n(HEIGHT - mark.y - mark.h)} {n(mark.w)} {n(mark.h)} re B"
+                f"{n(height - mark.y - mark.h)} {n(mark.w)} {n(mark.h)} re B"
             )
         elif isinstance(mark, _Line):
             ops.append(
-                f"{_rgb(mark.grey)} RG {n(mark.x1)} {n(HEIGHT - mark.y1)} m "
-                f"{n(mark.x2)} {n(HEIGHT - mark.y2)} l S"
+                f"{_rgb(mark.grey)} RG {n(mark.x1)} {n(height - mark.y1)} m "
+                f"{n(mark.x2)} {n(height - mark.y2)} l S"
             )
         else:
-            ops.append(_pdf_text(mark))
+            ops.append(_pdf_text(mark, height))
     stream = "\n".join(ops).encode("latin-1")
     title = "".join(
         "\\" + c if c in "\\()" else c if 32 <= ord(c) <= 126 else "?"
@@ -346,7 +640,7 @@ def chart_pdf(chart: Chart) -> bytes:
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         (
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {n(WIDTH)} {n(HEIGHT)}] "
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {n(WIDTH)} {n(height)}] "
             "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>"
         ).encode(),
         (

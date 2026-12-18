@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The report of a study opens with a summary and the recommendations, has one section for each of
+five research questions, shows each run as a mark, and keeps the tables by run in an appendix"""
+date = 2026-12-18
+status = "active"
+driver = """
+The report of the mathregen study of 2026-12-18 opened with a table of hashes. Its findings
+(what the results confirm, the recommendations, the limits) stood on the last pages, behind
+three tables with one row for each of 41 runs. Three of its five charts were one bar, because
+every run was accepted. The changes of clause (14) of the protocol and the fifth research
+question were not in the report at all."""
+decision = """
+(1) The order is Summary, Recommendations, Limits, RQ1 to RQ5, The archive, and an appendix with
+the tables for each run. (2) The summary is a table with one row for each question and each
+check, a status of three words (clear, look at this, not done) and a finding with counts. Every
+sentence comes from a fixed rule. No model writes it, and the optional summary by a model stays
+the last, marked section. (3) The charts are a grid with one mark for each run, the seconds of
+the runs as ticks, the mutants by outcome, the stages in time and the categories of the coding.
+A chart whose part has no data is not written, and the files of the three charts that are gone
+are deleted from a figures directory. The module figures gets the kinds Grid, Strip and Spans,
+with the state told by a shape. (4) The report reads DIR/change/ and answers RQ5. The expected
+stale units are data: [[plan.changes]] in regen/ui.toml. (5) The page has a table of contents
+that links to its own sections and folds the tables of the appendix. (6) The layout before is
+not kept: no option gives it. REPORT_FORMAT is 2, because the document has other sections and
+the new block type folded."""
+approved_by = "the plan of this layout was approved by the maintainer on 2026-12-18, in the session that built it. The plan named the first status word `as expected`; the word `clear` is a choice of that session and is open for the maintainer"
+evidence = [
+    "file:src/babregen/study.py",
+    "file:src/babregen/figures.py",
+    "file:src/babregen/studyplan.py",
+]

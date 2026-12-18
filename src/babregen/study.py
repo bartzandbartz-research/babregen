@@ -28,9 +28,15 @@ deviations are those that the files show, among them every difference from the p
 ``deviations.toml`` that a person recorded are listed apart. `report_document` gives
 them as data. `study_charts` gives the charts of these numbers.
 
-The four research questions of a study are `RESEARCH_QUESTIONS`. A section that answers
+The five research questions of a study are `RESEARCH_QUESTIONS`. A section that answers
 one opens with a line that names it: the drafts answer RQ1, the mutation analysis and the
-gate RQ2, the runs RQ3 and the coding RQ4. The report states them near its top.
+gate RQ2, the runs RQ3, the coding RQ4 and the changes after the runs RQ5.
+
+The report opens with a summary: one headline, a table with one line for each question
+and for the controls, the reproduction, the integrity of the archive and the deviations,
+and a grid with one mark for each run. The recommendations and the limits follow, then
+the details by question, the archive, and an appendix with the tables that hold one row
+for each run. Every sentence of the summary comes from a fixed rule on the files.
 
 Everything here is deterministic and reads only. The recommendations come from fixed
 rules: the consequences of a verdict and of a category are those of
@@ -55,13 +61,14 @@ import tomllib
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 from typing import TypedDict, TypeGuard
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, ExternalToolError
-from babregen.figures import Chart, Series, chart_svg
+from babregen.figures import Chart, Figure, Grid, Series, Spans, Strip, chart_svg
 from babregen.redraft import (
     DraftComparison,
     redraft,
@@ -84,7 +91,16 @@ from babregen.studyfacts import (
 )
 from babregen.studyplan import StudyPlan, load_ui
 
+CHANGES = "change"
+"""The directory of a study that holds the changes after the runs, one directory each."""
+
+STATUS_CLEAR, STATUS_LOOK, STATUS_OPEN = "clear", "look at this", "not done"
+"""The three words of the column ``status`` of the summary of a report."""
+
 __all__ = [
+    "CHANGES",
+    "DROPPED_CHARTS",
+    "GRID_STATES",
     "REPORT_FORMAT",
     "RESEARCH_QUESTIONS",
     "ModelSummary",
@@ -98,7 +114,7 @@ __all__ = [
     "study_charts",
 ]
 
-REPORT_FORMAT = 1
+REPORT_FORMAT = 2
 """The number of the JSON format of `report_document`."""
 
 RESEARCH_QUESTIONS = {
@@ -115,8 +131,12 @@ RESEARCH_QUESTIONS = {
         "records, with up to two repairs, under a protocol fixed in advance?"
     ),
     "RQ4": "What does a rejected run show about the records and about the generator?",
+    "RQ5": (
+        "When one record changes, does the tool name exactly the units that must be "
+        "regenerated, and are these units rebuilt and accepted again?"
+    ),
 }
-"""The four research questions of a study, by id.
+"""The five research questions of a study, by id.
 
 A section of the report that answers one opens with a line that names it.
 """
@@ -362,6 +382,16 @@ class _CategoryRow(TypedDict):
     seconds_final: int | None
 
 
+class _ChangeRow(TypedDict):
+    name: str
+    done: bool
+    expected: tuple[str, ...] | None
+    stale: tuple[str, ...]
+    current: tuple[str, ...]
+    nodes: tuple[str, ...]
+    runs: tuple[tuple[str, object], ...]
+
+
 class _AttemptRow(TypedDict):
     run: str
     unit: str
@@ -545,6 +575,12 @@ class Study:
             ``clause`` and ``text``. They are no part of `deviations`.
         recorded_note (str): One sentence that says that ``deviations.toml`` could not be
             read, and ``""`` when it could or does not exist.
+        changes (tuple[Mapping[str, object], ...]): The changes of the records after the
+            runs, from ``change/<name>/`` and from the plan: ``name``, ``done`` (whether
+            the directory holds a ``stale.json``), ``expected`` (the units that the plan
+            expects to be stale, or None), ``stale`` and ``current`` (the units as
+            ``babregen stale`` named them), ``nodes`` (the changed nodes) and ``runs``
+            (pairs of the unit and the verdict of each regeneration).
 
     Examples:
         ```{python}
@@ -592,6 +628,7 @@ class Study:
     freeze_note: str = ""
     recorded: tuple[_RecordedRow, ...] = ()
     recorded_note: str = ""
+    changes: tuple[_ChangeRow, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -939,8 +976,8 @@ def _plan_deviations(plan: StudyPlan, completed: Sequence[_RunRow]) -> list[str]
 
 
 def _plan_sentences(plan: StudyPlan | None, completed: int) -> tuple[str, str]:
-    """The sentence of the section Deviations about the plan, and the sentence of the
-    section Runs and reproduction about its repetitions (``""`` if there are none)."""
+    """The sentence of the part Deviations about the plan, and the sentence of the
+    part Runs and reproduction about its repetitions (``""`` if there are none)."""
     if plan is None or not plan.runs:
         return (
             (
@@ -1799,12 +1836,14 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         freeze_note=freeze_note,
         recorded=tuple(recorded),
         recorded_note=recorded_note,
+        changes=tuple(_changes(spec, path, plan)),
     )
     deviations = _deviations(
         study, records, decision is not None, cited, cited_now, plan
     )
     deviations += differences
     deviations += out_of_order
+    deviations += _change_deviations(study.changes)
     deviations += [
         f"the mutation analysis of {name} ran on a working tree with changes "
         "(dirty = true)"
@@ -1824,6 +1863,97 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
 
 
 # ------------------------------------------------------------------- rules: deviations
+
+
+def _changes(spec: RegenSpec, path: Path, plan: StudyPlan | None) -> list[_ChangeRow]:
+    """The changes after the runs: what ``babregen stale`` named and what was regenerated.
+
+    A directory ``change/<name>/`` with a ``stale.json`` is a change that was made. A
+    change that only the plan names is a row that is not done.
+    """
+    expected = {c.name: c.stale for c in plan.changes} if plan is not None else {}
+    base = path / CHANGES
+    folders = sorted(p for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
+    rows: list[_ChangeRow] = []
+    for folder in folders:
+        file = folder / "stale.json"
+        if not file.is_file():
+            continue
+        try:
+            data = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ConfigurationError(f"{file}: {exc}") from exc
+        stale = data.get("stale") if isinstance(data, dict) else None
+        current = data.get("current") if isinstance(data, dict) else None
+        if not isinstance(stale, list) or not isinstance(current, list):
+            raise ConfigurationError(
+                f"{file}: not the output of `babregen stale --format json`"
+            )
+        entries = [e for e in stale if isinstance(e, dict)]
+        rows.append(
+            {
+                "name": folder.name,
+                "done": True,
+                "expected": expected.get(folder.name),
+                "stale": tuple(sorted(str(e.get("unit", "")) for e in entries)),
+                "current": tuple(sorted(str(u) for u in current)),
+                "nodes": tuple(
+                    sorted(
+                        {
+                            f"{c.get('node', '')} ({c.get('state', '')})"
+                            for e in entries
+                            for c in _iterable(e.get("changes"))
+                            if isinstance(c, dict)
+                        }
+                    )
+                ),
+                "runs": tuple(
+                    (
+                        _full_unit(spec, str(record.get("unit", ""))),
+                        record.get("accepted"),
+                    )
+                    for _, record in _records(folder)
+                ),
+            }
+        )
+    made = {r["name"] for r in rows}
+    rows += [
+        {
+            "name": name,
+            "done": False,
+            "expected": units,
+            "stale": (),
+            "current": (),
+            "nodes": (),
+            "runs": (),
+        }
+        for name, units in expected.items()
+        if name not in made
+    ]
+    return sorted(rows, key=lambda r: r["name"])
+
+
+def _change_deviations(changes: Sequence[_ChangeRow]) -> list[str]:
+    """What the changes show against the plan and against their own rule."""
+    found = []
+    for change in changes:
+        if not change["done"]:
+            continue
+        expected = change["expected"]
+        if expected is not None and tuple(sorted(expected)) != change["stale"]:
+            found.append(
+                f"change {change['name']}: the plan expects "
+                f"{_series(sorted(expected)) or 'no unit'} to be stale, but `babregen "
+                f"stale` named {_series(change['stale']) or 'no unit'}"
+            )
+        ran = sorted(unit for unit, _ in change["runs"])
+        if ran != list(change["stale"]):
+            found.append(
+                f"change {change['name']}: the stale units are "
+                f"{_series(change['stale']) or 'none'}, but the regenerated units are "
+                f"{_series(ran) or 'none'}"
+            )
+    return found
 
 
 def _verdict_runs(study: Study) -> list[_RunRow]:
@@ -2592,7 +2722,7 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 + " from the protocol",
                 "name each of them where the results are written up, with its reason; "
                 "do not delete a run and do not move a tag",
-                "the section Deviations of this report",
+                "the part Deviations of the section The archive of this report",
             )
         )
     order = {
@@ -2606,20 +2736,36 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
 
 def _confirmed(study: Study) -> list[str]:
     """What the results confirm: the parts of the package that need no change."""
-    found: list[str] = []
+    return [text for _, text in _confirmed_parts(study)]
+
+
+def _confirmed_parts(study: Study) -> list[tuple[str, str]]:
+    """The lines of `_confirmed`, each with the part of the report that it belongs to:
+    ``controls``, ``runs`` or ``mutation``."""
+    found: list[tuple[str, str]] = []
     expected = [c for c in study.controls if c["expected"] is not None]
     if expected and all(c["accepted"] is c["expected"] for c in expected):
         good = sum(1 for c in expected if c["expected"] is True)
         found.append(
-            f"The {len(expected)} controls with an expectation behave as expected: "
-            f"{good} accepted, {len(expected) - good} rejected. The evaluations and the "
-            "judge tell a correct module from a faulty one."
+            (
+                "controls",
+                (
+                    f"The {len(expected)} controls with an expectation behave as expected: "
+                    f"{good} accepted, {len(expected) - good} rejected. The evaluations and "
+                    "the judge tell a correct module from a faulty one."
+                ),
+            )
         )
     verdicts = [r for r in study.runs if r["reproduction"] != "-"]
     if verdicts and all(r["reproduction"] == "reproduced" for r in verdicts):
         found.append(
-            f"All {len(verdicts)} runs with a verdict are reproduced: a second scoring "
-            "of the final candidate gives the same verdict and the same hash."
+            (
+                "runs",
+                (
+                    f"All {len(verdicts)} runs with a verdict are reproduced: a second "
+                    "scoring of the final candidate gives the same verdict and the same hash."
+                ),
+            )
         )
     by_run = _by_run(study)
     for unit in _units(study):
@@ -2627,9 +2773,14 @@ def _confirmed(study: Study) -> list[str]:
         good = [r for r in completed if r["accepted"] is True]
         if good:
             found.append(
-                f"{unit}: {len(good)} of {len(completed)} completed runs were accepted. "
-                "For these seeds the records and the evaluations were enough to "
-                "rebuild the module with this generator."
+                (
+                    "runs",
+                    (
+                        f"{unit}: {len(good)} of {len(completed)} completed runs were "
+                        "accepted. For these seeds the records and the evaluations were "
+                        "enough to rebuild the module with this generator."
+                    ),
+                )
             )
         candidates = [
             a
@@ -2643,18 +2794,21 @@ def _confirmed(study: Study) -> list[str]:
         if candidates and listed:
             names = ", ".join(f"`{t or f}`" for f, t in sorted(failing))
             found.append(
-                f"{unit}: "
-                + (
-                    f"{len(failing)} evaluation{'s' if len(failing) != 1 else ''} "
-                    f"({names}) fail{'' if len(failing) != 1 else 's'} in one or more "
-                    f"of the {len(candidates)} scored candidates, and every other "
-                    "evaluation passes in all of them. "
-                    if failing
-                    else f"every evaluation passes in all {len(candidates)} scored "
-                    "candidates. "
+                (
+                    "runs",
+                    f"{unit}: "
+                    + (
+                        f"{len(failing)} evaluation{'s' if len(failing) != 1 else ''} "
+                        f"({names}) fail{'' if len(failing) != 1 else 's'} in one or more "
+                        f"of the {len(candidates)} scored candidates, and every other "
+                        "evaluation passes in all of them. "
+                        if failing
+                        else f"every evaluation passes in all {len(candidates)} scored "
+                        "candidates. "
+                    )
+                    + "A passing evaluation says that the generator meets its promise, not "
+                    "that the evaluation is strong: the mutation analysis measures that.",
                 )
-                + "A passing evaluation says that the generator meets its promise, not "
-                "that the evaluation is strong: the mutation analysis measures that."
             )
         for mutation in study.mutation:
             if mutation["unit"] != unit or not mutation["planted"]:
@@ -2679,7 +2833,7 @@ def _confirmed(study: Study) -> list[str]:
                 )
             else:
                 continue
-            found.append(text)
+            found.append(("mutation", text))
     return found
 
 
@@ -2699,20 +2853,90 @@ def _short(units: Sequence[str]) -> tuple[str, ...]:
     return short if len(set(short)) == len(units) else tuple(units)
 
 
-def study_charts(study: Study) -> dict[str, Chart]:
+GRID_STATES = (
+    "accepted at the first attempt",
+    "accepted after a repair",
+    "rejected",
+    "aborted or without a module",
+)
+"""The states of a run in the chart ``grid``, in the order of their marks."""
+
+DROPPED_CHARTS = ("runs", "attempts", "verdicts")
+"""Names of charts that an earlier layout wrote and this one does not."""
+
+
+def _run_state(run: _RunRow) -> str:
+    if run["status"] != "completed" or run["accepted"] is None:
+        return GRID_STATES[3]
+    if run["accepted"] is False:
+        return GRID_STATES[2]
+    return GRID_STATES[0] if int(run["attempts"]) <= 1 else GRID_STATES[1]
+
+
+def _seed_key(seed: str) -> tuple[int, int, str]:
+    return (0, int(seed), "") if seed.lstrip("-").isdigit() else (1, 0, seed)
+
+
+def _moment(text: str) -> datetime | None:
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def _lasted(span: float) -> str:
+    """A duration in seconds as a short text."""
+    if span < 120:
+        return f"{span:.0f} s"
+    if span < 7200:
+        return f"{span / 60:.1f} min"
+    return f"{span / 3600:.1f} h"
+
+
+def _timeline(study: Study) -> Spans | None:
+    """The stages of `Study.order` as bars on one axis, or None if no stage has both times."""
+    stages = []
+    for row in study.order:
+        start, end = _moment(str(row["started"])), _moment(str(row["finished"]))
+        if start is not None and end is not None and end >= start:
+            stages.append((str(row["stage"]), start, end))
+    if not stages:
+        return None
+    first = min(start for _, start, _ in stages)
+    whole = max((end - first).total_seconds() for _, _, end in stages)
+    per, unit = (60.0, "minutes") if whole < 36000 else (3600.0, "hours")
+    return Spans(
+        "Stages of the study in time",
+        f"{unit} after the first record",
+        tuple(name for name, _, _ in stages),
+        tuple(
+            (
+                (start - first).total_seconds() / per,
+                (end - first).total_seconds() / per,
+            )
+            for _, start, end in stages
+        ),
+        tuple(_lasted((end - start).total_seconds()) for _, start, end in stages),
+    )
+
+
+def study_charts(study: Study) -> dict[str, Figure]:
     """The charts of a study, by the name of their file.
 
-    ``runs`` counts the runs of each unit as accepted, rejected and aborted. ``attempts``
-    counts the completed runs by the number of attempts they made. ``mutation`` counts
-    the mutants of each unit as killed and surviving. ``verdicts`` counts the verdicts of
-    the gate and ``categories`` the categories of the coding, by unit. A chart of a part
-    that is not done has no bar and says "no data".
+    ``grid`` holds one mark for each run, by unit and seed: accepted at the first
+    attempt, accepted after a repair, rejected, or aborted or without a module.
+    ``seconds`` holds one tick for the seconds of each run that records them, by unit.
+    ``mutation`` counts the mutants of each unit as killed, as surviving with each
+    verdict of the gate, and as surviving without a verdict. ``timeline`` shows the
+    stages of the study in time. ``categories`` counts the categories of the coding, by
+    unit. A chart of a part that is not done is left out: no chart says "no data".
 
     Args:
         study: The study.
 
     Returns:
-        dict[str, Chart]: The five charts, in the order of the report.
+        dict[str, Figure]: The charts that have data, in the order of the report.
 
     Examples:
         ```{python}
@@ -2726,109 +2950,84 @@ def study_charts(study: Study) -> dict[str, Chart]:
             root = make_sample_repo(Path(tmp) / "demo")
             (root / "regen" / "runs" / "study").mkdir(parents=True)
             study = read_study(load_spec(root), root / "regen" / "runs" / "study")
-            for name, chart in study_charts(study).items():
-                print(name, "-", chart.title)
+            print(sorted(study_charts(study)))
         ```
     """
     units = _units(study)
     short = _short(units)
-
-    def count(rows: Sequence[Row], unit: str, **where: object) -> int:
-        return sum(
-            1
-            for r in rows
-            if r["unit"] == unit and all(r[k] == v for k, v in where.items())
-        )
-
-    completed = _verdict_runs(study)
-    most = max([int(r["attempts"]) for r in completed] or [0])
-    tries = tuple(range(1, most + 1))
-    verdict_words = tuple(vocab.names(vocab.VERDICTS))
-    category_words = tuple(vocab.names(vocab.CATEGORIES))
-    return {
-        "runs": Chart(
-            "Runs of the generator by verdict",
-            "unit",
-            "runs",
+    charts: dict[str, Figure] = {}
+    if study.runs:
+        seeds = sorted({str(r["seed"]) for r in study.runs}, key=_seed_key)
+        charts["grid"] = Grid(
+            "Runs by unit and seed",
+            "seed",
             short,
-            (
-                Series(
-                    "accepted",
-                    tuple(count(completed, u, accepted=True) for u in units),
-                ),
-                Series(
-                    "rejected",
-                    tuple(count(completed, u, accepted=False) for u in units),
-                ),
-                Series(
-                    "aborted or without a module",
+            tuple(seeds),
+            GRID_STATES,
+            tuple(
+                tuple(
                     tuple(
-                        sum(
-                            1
-                            for r in study.runs
-                            if r["unit"] == u
-                            and (r["status"] != "completed" or r["accepted"] is None)
-                        )
-                        for u in units
-                    ),
-                ),
+                        _run_state(r)
+                        for r in study.runs
+                        if r["unit"] == unit and str(r["seed"]) == seed
+                    )
+                    for seed in seeds
+                )
+                for unit in units
             ),
-        ),
-        "attempts": Chart(
-            "Completed runs by the attempts they made",
-            "attempts",
-            "runs",
-            tuple(str(n) for n in tries),
-            (
-                Series(
-                    "accepted",
-                    tuple(
-                        sum(
-                            1 for r in completed if r["attempts"] == n and r["accepted"]
-                        )
-                        for n in tries
-                    ),
-                ),
-                Series(
-                    "rejected",
-                    tuple(
-                        sum(
-                            1
-                            for r in completed
-                            if r["attempts"] == n and r["accepted"] is False
-                        )
-                        for n in tries
-                    ),
-                ),
-            ),
-        ),
-        "mutation": Chart(
+        )
+    timed = [
+        tuple(
+            float(r["seconds"])
+            for r in study.runs
+            if r["unit"] == unit and r["seconds"] is not None
+        )
+        for unit in units
+    ]
+    if any(timed):
+        charts["seconds"] = Strip("Seconds of each run", "seconds", short, tuple(timed))
+    if study.mutation:
+        words = tuple(vocab.names(vocab.VERDICTS))
+
+        def judged(unit: str, word: str) -> int:
+            return sum(
+                1 for v in study.verdicts if v["unit"] == unit and v["verdict"] == word
+            )
+
+        rows = [str(m["unit"]) for m in study.mutation]
+        charts["mutation"] = Chart(
             "Mutants by outcome",
             "unit",
             "mutants",
-            _short([str(m["unit"]) for m in study.mutation]),
+            _short(rows),
             (
                 Series("killed", tuple(_int(m["killed"]) for m in study.mutation)),
+                *(
+                    Series(
+                        f"survived: {word}",
+                        tuple(judged(unit, word) for unit in rows),
+                    )
+                    for word in words
+                ),
                 Series(
-                    "survived",
-                    tuple(len(m["survivors"]) for m in study.mutation),
+                    "survived: no verdict",
+                    tuple(
+                        max(
+                            len(m["survivors"])
+                            - sum(judged(str(m["unit"]), w) for w in words),
+                            0,
+                        )
+                        for m in study.mutation
+                    ),
                 ),
             ),
-        ),
-        "verdicts": Chart(
-            "Verdicts of the gate on the surviving mutants",
-            "verdict",
-            "survivors",
-            verdict_words,
-            tuple(
-                Series(
-                    name,
-                    tuple(count(study.verdicts, u, verdict=w) for w in verdict_words),
-                )
-                for u, name in zip(units, short, strict=True)
-            ),
-        ),
-        "categories": Chart(
+        )
+    timeline = _timeline(study)
+    if timeline is not None:
+        charts["timeline"] = timeline
+    if study.categories:
+        category_words = tuple(vocab.names(vocab.CATEGORIES))
+        charts["categories"] = Chart(
             "Categories of the coding of the rejected runs",
             "category",
             "rejected runs",
@@ -2837,13 +3036,18 @@ def study_charts(study: Study) -> dict[str, Chart]:
                 Series(
                     name,
                     tuple(
-                        count(study.categories, u, category=w) for w in category_words
+                        sum(
+                            1
+                            for c in study.categories
+                            if c["unit"] == unit and c["category"] == word
+                        )
+                        for word in category_words
                     ),
                 )
-                for u, name in zip(units, short, strict=True)
+                for unit, name in zip(units, short, strict=True)
             ),
-        ),
-    }
+        )
+    return charts
 
 
 # -------------------------------------------------------------------------- the report
@@ -2856,9 +3060,18 @@ class _Heading:
     text: str
 
 
-_Block = str | list[str] | list[list[str]] | tuple[str, str] | _Heading
+@dataclass(frozen=True)
+class _Folded:
+    """Blocks that a page shows on demand: a title and what it opens to."""
+
+    title: str
+    blocks: list[_Block]
+
+
+_Block = str | list[str] | list[list[str]] | tuple[str, str] | _Heading | _Folded
 """A paragraph, a list of items, a table (the first row is the header), a figure as the
-pair of its chart name and its caption, or the heading of a part of a section."""
+pair of its chart name and its caption, the heading of a part of a section, or blocks
+that a page shows on demand."""
 
 
 def _is_table(block: list[str] | list[list[str]]) -> TypeGuard[list[list[str]]]:
@@ -3158,6 +3371,10 @@ def _sections(study: Study) -> list[_Section]:
     rejected = _rejected(study)
     other = [r for r in study.runs if r not in accepted and r not in rejected]
     units = _units(study)
+    charts = study_charts(study)
+
+    def figure(name: str, caption: str) -> list[_Block]:
+        return [(name, caption)] if name in charts else []
 
     def joined(
         values: Sequence[str | tuple[str, str]], empty: str = "not known"
@@ -3254,7 +3471,10 @@ def _sections(study: Study) -> list[_Section]:
                 ]
                 for m in study.mutation
             ],
-            ("mutation", "Mutants of each unit, killed and surviving."),
+            *figure(
+                "mutation",
+                "Mutants of each unit: killed, and surviving by the verdict of the gate.",
+            ),
             *_survivor_table(study),
         ]
         if study.mutation
@@ -3264,7 +3484,9 @@ def _sections(study: Study) -> list[_Section]:
     )
 
     runs: list[_Block]
+    appendix: list[_Block] = []
     if study.runs:
+        opinions = _opinion_tables(study, accepted)
         per_unit = [["unit", "runs", "accepted", "rejected", "aborted or no module",
                      "accepted of completed"]]  # fmt: skip
         for unit in units:
@@ -3291,8 +3513,11 @@ def _sections(study: Study) -> list[_Section]:
                 "them."
             ),
             _outcome_table(study),
-            ("runs", "Runs of the generator for each unit, by verdict."),
-            ("attempts", "Completed runs by the number of attempts they made."),
+            *figure(
+                "seconds",
+                "The seconds of each run, summed over its sessions. The grey bar marks "
+                "the median of a unit.",
+            ),
             "Canary: "
             + (
                 ", ".join(f"`{c['name']}` {c['status']}" for c in study.canaries)
@@ -3302,38 +3527,50 @@ def _sections(study: Study) -> list[_Section]:
             + f"{reproduced['reproduced']} reproduced, {reproduced['differs']} differ, "
             + f"{reproduced['not done']} not scored again.",
             *_repeat_blocks(study),
-            [
+            *opinions[2:],
+            "The appendix holds the tables with one row for each run.",
+        ]
+        appendix = [
+            _Folded(
+                "Runs: verdict, attempts, seconds, tokens and reproduction",
                 [
-                    "run",
-                    "unit",
-                    "seed",
-                    "status",
-                    "verdict",
-                    "attempts",
-                    "evaluations passed of run",
-                    "seconds",
-                    "input tokens",
-                    "output tokens",
-                    "reproduction",
-                ]
-            ]
-            + [
-                [
-                    str(r["name"]),
-                    str(r["unit"]),
-                    str(r["seed"]),
-                    str(r["status"]),
-                    _verdict(r["accepted"]),
-                    str(r["attempts"]),
-                    r["evaluations"],
-                    _shown(r["seconds"]),
-                    _shown(r["input_tokens"]),
-                    _shown(r["output_tokens"]),
-                    str(r["reproduction"]),
-                ]
-                for r in study.runs
-            ],
-            *_opinion_tables(study, accepted),
+                    [
+                        [
+                            "run",
+                            "unit",
+                            "seed",
+                            "status",
+                            "verdict",
+                            "attempts",
+                            "evaluations passed of run",
+                            "seconds",
+                            "input tokens",
+                            "output tokens",
+                            "reproduction",
+                        ]
+                    ]
+                    + [
+                        [
+                            str(r["name"]),
+                            str(r["unit"]),
+                            str(r["seed"]),
+                            str(r["status"]),
+                            _verdict(r["accepted"]),
+                            str(r["attempts"]),
+                            r["evaluations"],
+                            _shown(r["seconds"]),
+                            _shown(r["input_tokens"]),
+                            _shown(r["output_tokens"]),
+                            str(r["reproduction"]),
+                        ]
+                        for r in study.runs
+                    ]
+                ],
+            ),
+            _Folded(
+                "Runs: unit tests, dependents and the control",
+                list(opinions[:2]),
+            ),
         ]
     else:
         runs = [f"Not done: `{study.path}/` holds no run of `babregen run`."]
@@ -3359,7 +3596,6 @@ def _sections(study: Study) -> list[_Section]:
                 ]
                 for unit in sorted({str(v["unit"]) for v in study.verdicts})
             ],
-            ("verdicts", "Verdicts of the gate, by unit."),
             [["survivor", "verdict", "what it says"]]
             + [
                 [
@@ -3435,7 +3671,7 @@ def _sections(study: Study) -> list[_Section]:
                 "They include every pause and are a record, not a measure of effort. A "
                 "value that the files do not hold is shown as `-`."
             ),
-            ("categories", "Categories of the coding, by unit."),
+            *figure("categories", "Categories of the coding, by unit."),
             (
                 f"`babregen coding report {study.path}/coding` prints the answers of both "
                 "stages, the change that each asks for and, once the final answers are "
@@ -3535,13 +3771,11 @@ def _sections(study: Study) -> list[_Section]:
                 "harness."
             )
         ]
-    if study.confirmed:
-        recommendations.append(_Heading("What the results confirm"))
-        recommendations.append(
-            "These parts need no change. Each line is a count of this study and holds "
-            "for its units, its seeds and its generator."
-        )
-        recommendations.append(list(study.confirmed))
+    confirmed = _confirmed_parts(study)
+
+    def confirms(*parts: str) -> list[_Block]:
+        lines = [text for key, text in confirmed if key in parts]
+        return [_Heading("What the results confirm"), lines] if lines else []
 
     models = protocol["models"]
     limits: list[_Block] = [
@@ -3575,7 +3809,7 @@ def _sections(study: Study) -> list[_Section]:
                 "This report recomputes the SHA-256 of the kept module of each attempt, "
                 "of the final candidate, and of the archived `bundle.md` of each run. "
                 "It compares the hashes of the inputs and the environment of the "
-                "scoring across the records (section Integrity of the archive). It "
+                "scoring across the records (part Integrity of the archive). It "
                 "trusts every other number of the files. The gate, the coding, and the "
                 "reproduction are verified by `babregen gate check`, `babregen coding "
                 "check`, and `babregen rescore`."
@@ -3606,34 +3840,409 @@ def _sections(study: Study) -> list[_Section]:
         ]
 
     sections = [
-        _Section("Protocol and freeze", None, head),
-        _Section("Drafts of the unit records", "RQ1", drafted),
-        _Section("Controls", None, controls),
-        _Section("Mutation analysis", "RQ2", mutation),
-        _Section("Runs and reproduction", "RQ3", runs),
-        _Section("Gate on the surviving mutants", "RQ2", gate),
-        _Section("Coding of the rejected runs", "RQ4", coding),
-        _Section("Integrity of the archive", None, integrity),
-        _Section("Deviations", None, deviations),
+        _Section(
+            "Summary",
+            None,
+            [
+                *_summary_blocks(study),
+                *figure(
+                    "grid",
+                    "One mark for each run, by unit and seed. A seed with two marks was "
+                    "run twice.",
+                ),
+            ],
+        ),
         _Section("Recommendations", None, recommendations),
         _Section("Limits", None, limits),
+        _Section("RQ1: Drafts of the unit records", "RQ1", drafted),
+        _Section(
+            "RQ2: Mutation analysis and gate",
+            "RQ2",
+            [
+                *mutation,
+                _Heading("Gate on the surviving mutants"),
+                *gate,
+                *confirms("mutation"),
+            ],
+        ),
+        _Section(
+            "RQ3: Controls, runs and reproduction",
+            "RQ3",
+            [
+                _Heading("Controls"),
+                *controls,
+                _Heading("Runs and reproduction"),
+                *runs,
+                *confirms("controls", "runs"),
+            ],
+        ),
+        _Section("RQ4: Coding of the rejected runs", "RQ4", coding),
+        _Section("RQ5: Changes and regeneration", "RQ5", _change_blocks(study)),
+        _Section(
+            "The archive",
+            None,
+            [
+                _Heading("Deviations"),
+                *deviations,
+                _Heading("Integrity of the archive"),
+                *integrity,
+                *figure(
+                    "timeline",
+                    "The stages of the study from the first record. The text behind a "
+                    "bar is the time from its first start to its last end.",
+                ),
+                _Heading("Protocol and freeze"),
+                *head,
+            ],
+        ),
     ]
+    if appendix:
+        sections.append(_Section("Appendix: tables for each run", None, appendix))
     for section in sections:
         if section.question:
             section.blocks.insert(0, _asked(section.question))
-    sections[0].blocks.append(
-        "The study answers four research questions. Each section below that answers one "
-        "opens with a line that names it."
-    )
-    sections[0].blocks.append(
+    return sections
+
+
+def _status_of(*, done: bool, clear: bool) -> str:
+    return STATUS_OPEN if not done else STATUS_CLEAR if clear else STATUS_LOOK
+
+
+def _summary_rows(study: Study) -> list[list[str]]:
+    """One row of the summary for each research question and each check of the study:
+    the part, its status, its finding in one or two sentences, and the section."""
+    completed = _verdict_runs(study)
+    accepted = [r for r in completed if r["accepted"] is True]
+    rejected = _rejected(study)
+    aborted = len(study.runs) - len(completed)
+    rows: list[list[str]] = []
+
+    drafts = study.drafts
+    rows.append(
         [
-            f"{question}: {text} Answered in: "
-            + ", ".join(f"`{s.title}`" for s in sections if s.question == question)
-            + "."
-            for question, text in RESEARCH_QUESTIONS.items()
+            "RQ1: drafts of the records",
+            _status_of(done=bool(drafts), clear=True),
+            (
+                f"The tool drafts {sum(d.draft_intent_items for d in drafts)} of "
+                f"{sum(d.intent_items for d in drafts)} intent items and "
+                f"{sum(d.draft_lines for d in drafts)} of "
+                f"{sum(d.lines for d in drafts)} lines of the "
+                f"{_n(len(drafts), 'unit record', 'unit records')}. The rest is left to "
+                "the maintainer."
+                if drafts
+                else "The drafts were not compared with the records."
+            ),
+            "RQ1",
         ]
     )
-    return sections
+
+    planted = sum(_int(m["planted"]) for m in study.mutation)
+    killed = sum(_int(m["killed"]) for m in study.mutation)
+    survivors = _survivors(study)
+    judged = {(str(v["unit"]), str(v["id"])): str(v["verdict"]) for v in study.verdicts}
+    gaps = sum(1 for s in survivors if judged.get(s) == "gap")
+    open_survivors = sum(1 for s in survivors if s not in judged)
+    if not study.mutation:
+        mutation = "No mutation analysis was made."
+    elif not survivors:
+        mutation = f"The evaluations kill {killed} of {planted} mutants. None survives."
+    else:
+        counts = Counter(judged[s] for s in survivors if s in judged)
+        parts = [f"{counts[w]} {w}" for w in vocab.names(vocab.VERDICTS) if counts[w]]
+        if open_survivors:
+            parts.append(f"{open_survivors} without a verdict")
+        mutation = (
+            f"The evaluations kill {killed} of {planted} mutants. "
+            f"{_n(len(survivors), 'mutant survives', 'mutants survive')}: "
+            f"{', '.join(parts)}."
+        )
+    rows.append(
+        [
+            "RQ2: strength of the evaluations",
+            _status_of(
+                done=bool(study.mutation), clear=not gaps and not open_survivors
+            ),
+            mutation,
+            "RQ2",
+        ]
+    )
+
+    first = sum(1 for r in accepted if int(r["attempts"]) <= 1)
+    if study.runs:
+        runs = (
+            f"{len(accepted)} of {_n(len(completed), 'completed run', 'completed runs')} "
+            f"were accepted, {first} at the first attempt and {len(accepted) - first} "
+            f"after a repair. {_n(len(rejected), 'run was', 'runs were')} rejected."
+            + (
+                f" {_n(aborted, 'try has', 'tries have')} no verdict."
+                if aborted
+                else ""
+            )
+        )
+    else:
+        runs = "No run of the generator was made."
+    rows.append(
+        [
+            "RQ3: regeneration",
+            _status_of(done=bool(study.runs), clear=not rejected and not aborted),
+            runs,
+            "RQ3",
+        ]
+    )
+
+    if not rejected:
+        coding = (
+            "No run was rejected, so there is nothing to code."
+            if study.runs
+            else "No run of the generator was made."
+        )
+        coded = _status_of(done=bool(study.runs), clear=True)
+    elif study.coding == "complete":
+        counts = Counter(str(c["category"]) for c in study.categories)
+        coding = (
+            f"{_n(len(study.categories), 'rejected run was', 'rejected runs were')} "
+            "coded: "
+            + ", ".join(
+                f"{counts[w]} {w}" for w in vocab.names(vocab.CATEGORIES) if counts[w]
+            )
+            + "."
+        )
+        coded = STATUS_LOOK
+    else:
+        coding = (
+            f"{_n(len(rejected), 'rejected run waits', 'rejected runs wait')} for a "
+            "category."
+        )
+        coded = STATUS_OPEN
+    rows.append(["RQ4: rejected runs", coded, coding, "RQ4"])
+
+    made = [c for c in study.changes if c["done"]]
+    known = [c for c in made if c["expected"] is not None]
+    match = [c for c in known if tuple(sorted(c["expected"] or ())) == c["stale"]]
+    regenerated = [verdict for c in made for _, verdict in c["runs"]]
+    good = sum(1 for verdict in regenerated if verdict is True)
+    complete = all(sorted(u for u, _ in c["runs"]) == list(c["stale"]) for c in made)
+    left = len(study.changes) - len(made)
+    if not made:
+        changes = "No change of the records was made after the runs."
+    else:
+        changes = (
+            (
+                f"In {len(match)} of {_n(len(known), 'change', 'changes')} the tool "
+                "named the expected units as stale."
+                if known
+                else f"The tool was asked after {_n(len(made), 'change', 'changes')}. "
+                "The plan states no expectation."
+            )
+            + (
+                f" {good} of "
+                + _n(
+                    len(regenerated),
+                    "regenerated candidate was",
+                    "regenerated candidates were",
+                )
+                + " accepted."
+                if regenerated
+                else " No unit was regenerated."
+            )
+            + (
+                f" {_n(left, 'change of the plan was', 'changes of the plan were')} "
+                "not made."
+                if left
+                else ""
+            )
+        )
+    rows.append(
+        [
+            "RQ5: changes of the records",
+            _status_of(
+                done=bool(made) and len(made) == len(study.changes),
+                clear=bool(known)
+                and len(match) == len(made)
+                and good == len(regenerated)
+                and complete,
+            ),
+            changes,
+            "RQ5",
+        ]
+    )
+
+    expected = [c for c in study.controls if c["expected"] is not None]
+    right = sum(1 for c in expected if c["accepted"] is c["expected"])
+    rows.append(
+        [
+            "Controls",
+            _status_of(done=bool(expected), clear=right == len(expected)),
+            (
+                f"{right} of {_n(len(expected), 'control behaves', 'controls behave')} "
+                "as expected."
+                if expected
+                else "No control with an expectation was scored."
+            ),
+            "RQ3",
+        ]
+    )
+
+    again = Counter(str(r["reproduction"]) for r in study.runs)
+    scored = again["reproduced"] + again["differs"]
+    rows.append(
+        [
+            "Reproduction",
+            _status_of(
+                done=bool(scored), clear=not again["differs"] and not again["not done"]
+            ),
+            (
+                f"{again['reproduced']} of "
+                f"{_n(scored + again['not done'], 'verdict was', 'verdicts were')} "
+                f"reproduced, {again['differs']} differ, {again['not done']} "
+                "were not scored again."
+                if scored or again["not done"]
+                else "No verdict was scored again."
+            ),
+            "RQ3",
+        ]
+    )
+
+    checked = sum(r["checked"] for r in study.integrity)
+    differ = sum(r["differ"] for r in study.integrity)
+    rows.append(
+        [
+            "Integrity of the archive",
+            _status_of(done=bool(checked), clear=not differ),
+            (
+                f"{checked - differ} of {_n(checked, 'comparison', 'comparisons')} of "
+                f"hashes and values agree, {differ} differ."
+                if checked
+                else "The archive holds nothing to compare."
+            ),
+            "The archive",
+        ]
+    )
+
+    found, noted = len(study.deviations), len(study.recorded)
+    rows.append(
+        [
+            "Deviations from the protocol",
+            _status_of(done=True, clear=not found and not noted),
+            (
+                f"The files show {_n(found, 'deviation', 'deviations')}. A person "
+                f"recorded {noted}."
+            ),
+            "The archive",
+        ]
+    )
+    return rows
+
+
+def _summary_blocks(study: Study) -> list[_Block]:
+    """The headline and the status table of the summary."""
+    rows = _summary_rows(study)
+    look = [r[0] for r in rows if r[1] == STATUS_LOOK]
+    left = [r[0] for r in rows if r[1] == STATUS_OPEN]
+    completed = _verdict_runs(study)
+    accepted = sum(1 for r in completed if r["accepted"] is True)
+    headline = (
+        f"{accepted} of {_n(len(completed), 'completed run was', 'completed runs were')} "
+        "accepted."
+        if completed
+        else "The study holds no completed run."
+    )
+    if not look and not left:
+        headline += f" All {len(rows)} parts of the table below are clear."
+    else:
+        if look:
+            headline += (
+                f" {_n(len(look), 'part needs', 'parts need')} a look: {_series(look)}."
+            )
+        if left:
+            headline += (
+                f" {_n(len(left), 'part is', 'parts are')} not done: {_series(left)}."
+            )
+    by_priority = Counter(r.priority for r in study.recommendations)
+    if study.recommendations:
+        highest = next(p for p in _PRIORITIES if by_priority[p])
+        headline += (
+            f" The report gives "
+            f"{_n(len(study.recommendations), 'recommendation', 'recommendations')}, "
+            f"{by_priority[highest]} of them with the priority {highest}, which is the "
+            "highest that occurs."
+        )
+    else:
+        headline += " The report gives no recommendation."
+    return [
+        headline,
+        [["part", "status", "finding", "details in"], *rows],
+        (
+            f"`{STATUS_CLEAR}` says that the part is done and that no rule of this "
+            f"report asks for a look. `{STATUS_LOOK}` says that a count of the part is "
+            f"not the one that a study without findings shows. `{STATUS_OPEN}` says that "
+            "the files of the part are missing. Every sentence of this summary comes "
+            "from a fixed rule on the files, and no model wrote it."
+        ),
+    ]
+
+
+def _change_blocks(study: Study) -> list[_Block]:
+    """The changes after the runs: what the tool named and what was regenerated."""
+    if not study.changes:
+        return [
+            (
+                f"Not done: there is no `{study.path}/{CHANGES}/`, and the plan of "
+                "`regen/ui.toml` names no change."
+            )
+        ]
+
+    def units(names: Sequence[str] | None) -> str:
+        if names is None:
+            return "-"
+        return ", ".join(_short(names)) or "none"
+
+    table = [
+        [
+            "change",
+            "expected stale",
+            "named stale",
+            "changed nodes",
+            "regenerated",
+            "as expected",
+        ]
+    ]
+    for change in study.changes:
+        if not change["done"]:
+            table.append(
+                [change["name"], units(change["expected"]), "-", "-", "-", "not done"]
+            )
+            continue
+        expected = change["expected"]
+        table.append(
+            [
+                change["name"],
+                units(expected),
+                units(change["stale"]),
+                ", ".join(f"`{n}`" for n in change["nodes"]) or "none",
+                ", ".join(
+                    f"{_short([unit])[0]} {_verdict(verdict)}"
+                    for unit, verdict in change["runs"]
+                )
+                or "none",
+                (
+                    "-"
+                    if expected is None
+                    else "yes" if tuple(sorted(expected)) == change["stale"] else "NO"
+                ),
+            ]
+        )
+    return [
+        (
+            "A change is made on the records after the runs. `babregen stale` then names "
+            "the units of which a node of the bundle has another hash than in their "
+            "newest run, and each of these units is regenerated once. The output of the "
+            f"command and the runs lie in `{study.path}/{CHANGES}/<name>/`. The "
+            "expectation is that of the plan in `regen/ui.toml`. These runs are no part "
+            "of the runs of RQ3."
+        ),
+        table,
+    ]
 
 
 def _cell(text: str) -> str:
@@ -3655,6 +4264,30 @@ def _summary_tail(summary: ModelSummary) -> str:
             + ". Check each of them before it is used."
         )
     return "Every number of this summary occurs in the report."
+
+
+def _markdown_blocks(blocks: Sequence[_Block], figures: str | None) -> list[str]:
+    out: list[str] = []
+    for block in blocks:
+        if isinstance(block, _Heading):
+            out += [f"### {block.text}", ""]
+        elif isinstance(block, _Folded):
+            out += [f"### {block.title}", ""]
+            out += _markdown_blocks(block.blocks, figures)
+        elif isinstance(block, str):
+            out += [block, ""]
+        elif isinstance(block, tuple):
+            if figures is not None:
+                out += [f"![{block[1]}]({figures}/{block[0]}.svg)", ""]
+        elif _is_table(block):
+            rows = block
+            out.append("| " + " | ".join(_cell(c) for c in rows[0]) + " |")
+            out.append("|" + "|".join(":--" for _ in rows[0]) + "|")
+            out += ["| " + " | ".join(_cell(c) for c in row) + " |" for row in rows[1:]]
+            out.append("")
+        else:
+            out += [f"- {item}" for item in block] + [""]
+    return out
 
 
 def report_markdown(
@@ -3700,24 +4333,7 @@ def report_markdown(
     out = [f"# Report of the study `{study.path}`", ""]
     for section in _sections(study):
         out += [f"## {section.title}", ""]
-        for block in section.blocks:
-            if isinstance(block, _Heading):
-                out += [f"### {block.text}", ""]
-            elif isinstance(block, str):
-                out += [block, ""]
-            elif isinstance(block, tuple):
-                if figures is not None:
-                    out += [f"![{block[1]}]({figures}/{block[0]}.svg)", ""]
-            elif _is_table(block):
-                rows = block
-                out.append("| " + " | ".join(_cell(c) for c in rows[0]) + " |")
-                out.append("|" + "|".join(":--" for _ in rows[0]) + "|")
-                out += [
-                    "| " + " | ".join(_cell(c) for c in row) + " |" for row in rows[1:]
-                ]
-                out.append("")
-            else:
-                out += [f"- {item}" for item in block] + [""]
+        out += _markdown_blocks(section.blocks, figures)
     if summary is not None:
         out += [
             "## Summary written by a model",
@@ -3738,6 +4354,12 @@ def _block_data(block: _Block) -> dict[str, object]:
     """One block of a section as data, by the kind that `report_markdown` shows it as."""
     if isinstance(block, _Heading):
         return {"type": "heading", "text": block.text}
+    if isinstance(block, _Folded):
+        return {
+            "type": "folded",
+            "title": block.title,
+            "blocks": [_block_data(inner) for inner in block.blocks],
+        }
     if isinstance(block, str):
         return {"type": "text", "text": block}
     if isinstance(block, tuple):
@@ -3821,9 +4443,72 @@ code { font: .88em ui-monospace, Menlo, Consolas, monospace; background: #f2f2f2
        padding: 0 .2em; }
 figure { margin: 1rem 0; } figcaption { font-size: .88rem; color: #333; }
 svg { max-width: 100%; height: auto; border: 1px solid #ccc; }
+nav ol { columns: 2; font-size: .9rem; padding-left: 1.4rem; margin: .6rem 0 0; }
+details { margin: .8rem 0; } summary { cursor: pointer; font-weight: 600; }
+svg.mark { border: 0; vertical-align: -1px; } td.status { white-space: nowrap; }
+@media print { details > * { display: block; } nav { display: none; } }
 .model { border-left: 4px solid #666; padding-left: 1rem; }
 .note { font-size: .9rem; color: #333; }
 """
+
+
+_STATUS_MARKS = {
+    STATUS_CLEAR: '<rect x="1" y="1" width="10" height="10" fill="#3a3a3a"/>',
+    STATUS_LOOK: '<path d="M6 1 L11 11 L1 11 Z" fill="#ffffff" stroke="#000000"/>',
+    STATUS_OPEN: '<circle cx="6" cy="6" r="4.5" fill="#ffffff" stroke="#000000"/>',
+}
+"""The shape of each status of the summary: a filled square, a triangle, a circle."""
+
+
+def _html_cell(text: str, status: bool) -> str:
+    """A cell of a table; a cell of the column ``status`` gets the shape of its word."""
+    if status and text in _STATUS_MARKS:
+        return (
+            f'<svg class="mark" width="12" height="12" viewBox="0 0 12 12" '
+            f'aria-hidden="true">{_STATUS_MARKS[text]}</svg> {escape(text)}'
+        )
+    return _inline(text)
+
+
+def _html_blocks(blocks: Sequence[_Block], charts: Mapping[str, Figure]) -> list[str]:
+    out: list[str] = []
+    for block in blocks:
+        if isinstance(block, _Heading):
+            out.append(f"<h3>{_inline(block.text)}</h3>")
+        elif isinstance(block, _Folded):
+            out.append(f"<details>\n<summary>{_inline(block.title)}</summary>")
+            out += _html_blocks(block.blocks, charts)
+            out.append("</details>")
+        elif isinstance(block, str):
+            out.append(f"<p>{_inline(block)}</p>")
+        elif isinstance(block, tuple):
+            out.append(
+                f"<figure>\n{chart_svg(charts[block[0]])}"
+                f"<figcaption>{_inline(block[1])}</figcaption>\n</figure>"
+            )
+        elif _is_table(block):
+            rows = block
+            status = [cell == "status" for cell in rows[0]]
+            out.append("<table>")
+            out.append(
+                "<tr>" + "".join(f"<th>{_inline(c)}</th>" for c in rows[0]) + "</tr>"
+            )
+            for row in rows[1:]:
+                out.append(
+                    "<tr>"
+                    + "".join(
+                        f"<td{' class="status"' if is_status else ''}>"
+                        f"{_html_cell(c, is_status)}</td>"
+                        for c, is_status in zip(row, status, strict=False)
+                    )
+                    + "</tr>"
+                )
+            out.append("</table>")
+        else:
+            out.append("<ul>")
+            out += [f"<li>{_inline(str(item))}</li>" for item in block]
+            out.append("</ul>")
+    return out
 
 
 def _inline(text: str) -> str:
@@ -3879,37 +4564,16 @@ def report_html(study: Study, summary: ModelSummary | None = None) -> str:
         "<body>",
         f"<h1>{_inline(f'Report of the study `{study.path}`')}</h1>",
     ]
-    for section in _sections(study):
-        out.append(f"<h2>{escape(section.title)}</h2>")
-        for block in section.blocks:
-            if isinstance(block, _Heading):
-                out.append(f"<h3>{_inline(block.text)}</h3>")
-            elif isinstance(block, str):
-                out.append(f"<p>{_inline(block)}</p>")
-            elif isinstance(block, tuple):
-                out.append(
-                    f"<figure>\n{chart_svg(charts[block[0]])}"
-                    f"<figcaption>{_inline(block[1])}</figcaption>\n</figure>"
-                )
-            elif _is_table(block):
-                rows = block
-                out.append("<table>")
-                out.append(
-                    "<tr>"
-                    + "".join(f"<th>{_inline(c)}</th>" for c in rows[0])
-                    + "</tr>"
-                )
-                for row in rows[1:]:
-                    out.append(
-                        "<tr>"
-                        + "".join(f"<td>{_inline(c)}</td>" for c in row)
-                        + "</tr>"
-                    )
-                out.append("</table>")
-            else:
-                out.append("<ul>")
-                out += [f"<li>{_inline(str(item))}</li>" for item in block]
-                out.append("</ul>")
+    sections = _sections(study)
+    out.append('<nav aria-label="Sections"><ol>')
+    out += [
+        f'<li><a href="#s{n}">{escape(section.title)}</a></li>'
+        for n, section in enumerate(sections, start=1)
+    ]
+    out.append("</ol></nav>")
+    for n, section in enumerate(sections, start=1):
+        out.append(f'<h2 id="s{n}">{escape(section.title)}</h2>')
+        out += _html_blocks(section.blocks, charts)
     if summary is not None:
         note = _NOTE.format(
             model=summary.model, seed=summary.seed, sha=summary.report_sha256

@@ -66,7 +66,7 @@ It holds the seven controls, all with the expected verdict, the mutation analysi
 both units, the canary, 41 accepted runs and their reproduction, a gate with three
 survivors and its three ratings, a practice coding of the control `fibonacci_binet`,
 the report and one deviation. @sec-fw-tested gives the numbers. The listings now name the tag
-`babregen-v0.28.1`. It differs from that state in the pin of babregen, the lock files,
+`babregen-v0.29.0`. It differs from that state in the pin of babregen, the lock files,
 the comments of one template, the table `[plan.generator]` of the plan template, which
 now also holds the sampling and the time limit of a scoring call, the new template
 `protocol.toml`, which is the protocol record as data, the file `agents.toml`, which has
@@ -82,6 +82,14 @@ place of the 41 runs of the study. The tool named no unit after the first change
 `fibonacci` after the second and both units after the third. The three regenerated
 candidates were accepted, each in about 30 s, and the last check reported no finding.
 The gate, the coding and the report were not run before these listings in that test.
+
+On 2026-12-18 the report of release 0.29.0 was written for the archive of a study that
+the maintainer ran on 2026-12-18 with babregen 0.28.1 (the tag `mathregen-study-v8` and
+the three changes after it), in a copy to which the three entries `[[plan.changes]]` were
+added. It counts 41 accepted runs of 41 and no deviation, and its section of RQ5 states
+that the tool named the expected units in 3 of 3 changes and that the 3 regenerated
+candidates were accepted. The listing of @sec-fw-change-report and the line of the
+function `change` that replaces the home directory in a log were not typed by a person.
 
 The study found two defects of the page, which are repaired since then. The listing of
 the publication named the branch `archive/study-v2` and the tag `mathregen-study-v2`,
@@ -1368,30 +1376,41 @@ counts of the runs, the deviations and the recommendations. It writes three thin
 
 | file | what it is | for |
 |:--|:--|:--|
-| `regen/runs/study/REPORT.md` | the report as Markdown, eleven sections | the archive; the same files, base commit and babregen version give the same bytes |
-| `regen/runs/study/REPORT.html` | the same report as one page with five charts | reading; the page loads nothing |
-| `regen/runs/study/figures/<name>.svg` and `.pdf` | the charts `runs`, `attempts`, `mutation`, `verdicts`, `categories` | a paper; the PDF is a vector file in greys |
+| `regen/runs/study/REPORT.md` | the report as Markdown, ten sections | the archive; the same files, base commit and babregen version give the same bytes |
+| `regen/runs/study/REPORT.html` | the same report as one page with its charts | reading; the page loads nothing |
+| `regen/runs/study/figures/<name>.svg` and `.pdf` | the charts `grid`, `seconds`, `mutation`, `timeline` and, with a coding, `categories` | a paper; the PDF is a vector file in greys |
 
 : What `babregen report` writes. {#tbl-fw-report-files}
 
-Four sections go beyond the two reports of the human steps:
+The report is read from the top. Its first three sections are the result, the next five
+answer the research questions, and the last two are the evidence:
 
-- "Deviations" lists what the files show against a protocol: a unit and seed with two
-  completed runs, a protocol record whose `approved_by` is still a placeholder, a
-  citation of the record that was added after the freeze, a control against its
-  expectation, a run that is not reproduced, and every difference that the plan of
-  `regen/ui.toml` shows (a planned run that is missing, a run that the plan does not
-  name). The second run of seed 1 of `fibonacci` is no deviation, because the plan names
-  the repetition. The report states the deviations and does not judge them, and it lists
-  the blocks of `deviations.toml` apart from them.
-- "Integrity of the archive" recomputes the hashes of the bundles, the kept modules and
-  the final candidates, compares the hashes of the inputs and the environment of the
-  scoring across the records, and gives the order in time of the stages. A difference
-  is also a deviation.
+- "Summary" has one row for each research question and one each for the controls, the
+  reproduction, the integrity of the archive and the deviations. A row gives a status
+  (`clear`, `look at this` or `not done`), a finding with the counts of the files, and the
+  section with the details. Below the table a grid shows every run as one mark, by unit
+  and seed. Every sentence comes from a fixed rule, and no model wrote it.
 - "Recommendations" has one numbered entry for each thing to do, from fixed rules: the
   changes of @tbl-fw-follows with the files of the unit, the steps of the study that are
   left, and what the attempts of the runs show. @sec-fw-recommendations reads them.
 - "Limits" says what a study of this size cannot show.
+- The sections "RQ1" to "RQ5" open with their question. The section of RQ3 holds the sums
+  of the runs by unit. The section of RQ5 says "not done" until the changes of
+  @sec-fw-change are made.
+- "The archive" has four parts. "Deviations" lists what the files show against a
+  protocol: a unit and seed with two completed runs, a protocol record whose
+  `approved_by` is still a placeholder, a citation of the record that was added after the
+  freeze, a control against its expectation, a run that is not reproduced, and every
+  difference that the plan of `regen/ui.toml` shows (a planned run that is missing, a run
+  that the plan does not name). The second run of seed 1 of `fibonacci` is no deviation,
+  because the plan names the repetition. The report states the deviations and does not
+  judge them, and it lists the blocks of `deviations.toml` apart from them. "Integrity of
+  the archive" recomputes the hashes of the bundles, the kept modules and the final
+  candidates, and compares the hashes of the inputs and the environment of the scoring
+  across the records. A difference is also a deviation. "Order in time" gives the stages
+  as a table and as a chart.
+- "Appendix: tables for each run" holds the tables with one row for each run. The page
+  folds them, and a click opens one.
 
 A part that is not there is reported as "not done", so the command can also be run in
 the middle of a study to see what is left. A study without a rejected run has no coding,
@@ -1453,9 +1472,10 @@ new tag: do not repeat a run of this study and do not move its tag. After a chan
 intent item or of a docstring, `babregen check` reports PROV08 for the unit until it is
 run again, which is the reminder that the archived runs describe the old bundle.
 
-The last part of the section, "What the results confirm", lists what needs no change:
-the controls that behaved as expected, the runs that were reproduced, the evaluations
-that every candidate passed, and the mutants that the evaluations killed.
+The sections of RQ2 and RQ3 each end with the part "What the results confirm". It lists
+what needs no change: the controls that behaved as expected, the runs that were
+reproduced, the evaluations that every candidate passed, and the mutants that the
+evaluations killed.
 
 ### What the study can claim
 
@@ -1495,11 +1515,14 @@ unit is regenerated. `babregen why UNIT` lists the parts of one unit.
 The section comes after the report, so that no change touches the study itself. The
 changes are planned by clause (14) of the protocol record. They are therefore no
 deviation, and they need no new record and no new tag. Their runs lie in the folder
-`change/` of the archive, which `babregen rescore` and `babregen report` do not read.
+`change/` of the archive. `babregen rescore` does not read it. `babregen report` reads
+it for the section of RQ5 and counts none of its runs as a run of the study
+(@sec-fw-change-report).
 
 The first listing defines a function of the shell. It stores what the tool names in
 `stale.json`, regenerates every stale unit once with seed 1, commits the folder of the
-change, and asks the tool again. It needs the variables `A` and `GEN`
+change, and asks the tool again. The log of a run is stored with `~` in the place of the
+home directory, so that the archive holds no path of this machine. It needs the variables `A` and `GEN`
 (@sec-fw-variables) and holds in this terminal only. In a new terminal, type it again.
 
 ```bash
@@ -1509,8 +1532,9 @@ change() {
     uv run babregen stale --order --format json > $A/change/$1/stale.json
     uv run babregen stale --order
     for unit in $(uv run python -c "import json, sys; print(*[e['unit'].rsplit('.', 1)[-1] for e in json.load(open(sys.argv[1]))['stale']])" $A/change/$1/stale.json); do
-        uv run babregen run $unit "${GEN[@]}" --seed 1 --out $A/change/$1/$unit > $A/change/$1/$unit.log 2>&1
+        uv run babregen run $unit "${GEN[@]}" --seed 1 --out $A/change/$1/$unit > $A/change/$1/$unit.raw 2>&1
         echo "$1 $unit: exit $?"
+        sed "s|$HOME|~|g" $A/change/$1/$unit.raw > $A/change/$1/$unit.log && rm $A/change/$1/$unit.raw
     done
     git add $A/change/$1 && git commit -q -m "study: change $1, what was stale and the regenerated units"
     uv run babregen stale
@@ -1638,6 +1662,31 @@ units with what the tool named in your study.
 
 : The three changes of clause (14). {#tbl-fw-change}
 
+### The report after the changes {#sec-fw-change-report}
+
+The plan of the study names the three changes with the units that each should make stale
+(`[[plan.changes]]` in `templates/study/plan.toml`). Write the report again. Its section
+of RQ5 now compares what the tool named with the plan:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen report $A --html --figures $A/figures
+git add $A/REPORT.md $A/REPORT.html $A/figures
+git commit -q -m "study: the report after the changes"
+```
+
+```text
+| change | expected stale | named stale | changed nodes | regenerated | as expected |
+|:--|:--|:--|:--|:--|:--|
+| 1-outside | none | none | none | none | yes |
+| 2-unit | fibonacci | fibonacci | `evaluation:tests/test_regen_eval_fibonacci.py (changed)`, `intent:mathregen.fibonacci#FIB-4 (added)` | fibonacci accepted | yes |
+| 3-shared | fibonacci, primes | fibonacci, primes | `conventions (changed)` | fibonacci accepted, primes accepted | yes |
+```
+
+The row of RQ5 in the summary changes from `not done` to `clear`, and every other number
+of the report stays as it was. A `NO` in the last column is a deviation: the tool named
+other units than the plan expects, or a stale unit was not regenerated.
+
 The changes show that the tool tells three cases apart. They show nothing about a unit
 that imports another one: the two units of mathregen share records and no code. A
 regenerated candidate is judged and archived. It is not written into `src/`.
@@ -1688,7 +1737,7 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.28.1 | the clone is not at the tag `babregen-v0.28.1` | clone again with `--branch babregen-v0.28.1`, then `uv sync` |
+| `uv run babregen --version` prints a version below 0.29.0 | the clone is not at the tag `babregen-v0.29.0` | clone again with `--branch babregen-v0.29.0`, then `uv sync` |
 | `babregen gate prepare`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen run` says `invalid choice: 'qwen4'` | babregen is older than the release of the tag, so the clone is not at the tag | the row above |

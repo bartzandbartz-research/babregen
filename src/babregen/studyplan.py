@@ -34,6 +34,7 @@ __all__ = [
     "SOURCES",
     "TEMPLATES",
     "VERDICTS",
+    "Change",
     "Control",
     "Generator",
     "StudyPlan",
@@ -74,6 +75,43 @@ file, and the log of the test suite."""
 SOURCES = ("module", "docstring")
 """What the interface can make the candidate of a control from: the module of the unit
 as HEAD holds it, or the docstring of that module alone."""
+
+
+@dataclass(frozen=True)
+class Change:
+    """One change of the records after the runs, with the units it must make stale.
+
+    A study makes the change, asks ``babregen stale`` and regenerates what it names. The
+    output and the runs lie in ``<study>/change/<name>/``.
+
+    Attributes:
+        name (str): The name of the directory of the change, such as ``2-unit``.
+        stale (tuple[str, ...]): The units that the protocol expects to be stale after
+            the change; empty if it expects none.
+
+    Examples:
+        ```{python}
+        from babregen.studyplan import Change
+
+        print(Change("2-unit", ("mathregen.fibonacci",)))
+        ```
+    """
+
+    name: str
+    stale: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _PROTOCOL.fullmatch(self.name):
+            raise ValueError(
+                f"plan: change {self.name!r} is not the name of a directory"
+            )
+        for unit in self.stale:
+            if not isinstance(unit, str) or not _NAME.fullmatch(unit):
+                raise ValueError(
+                    f"plan: change {self.name}: {unit!r} is not a dotted name"
+                )
+        if len(set(self.stale)) != len(self.stale):
+            raise ValueError(f"plan: change {self.name} lists a unit twice")
 
 
 @dataclass(frozen=True)
@@ -248,6 +286,8 @@ class StudyPlan:
             repeats once, each as unit and seed. They come after the runs.
         generator (Generator | None): The generator of the runs; ``None`` if the plan
             leaves it open.
+        changes (tuple[Change, ...]): The changes of the records that the study makes
+            after its runs, each with the units that it must make stale.
 
     """
 
@@ -260,8 +300,18 @@ class StudyPlan:
     setup: tuple[str, ...] = ()
     repetitions: tuple[tuple[str, int], ...] = ()
     generator: Generator | None = None
+    changes: tuple[Change, ...] = ()
 
     def __post_init__(self) -> None:
+        names = [c.name for c in self.changes]
+        if len(set(names)) != len(names):
+            raise ValueError("plan: changes names a change twice")
+        for change in self.changes:
+            for unit in change.stale:
+                if unit not in self.units:
+                    raise ValueError(
+                        f"plan: change {change.name}: {unit} is no unit of the plan"
+                    )
         for name in self.setup:
             if not isinstance(name, str) or not _PROTOCOL.fullmatch(name):
                 raise ValueError(f"plan: setup: {name!r} is not the name of a file")
@@ -509,6 +559,16 @@ def plan_words(plan: StudyPlan) -> list[str]:
                 if getattr(made, key) is not None
             )
         )
+    if plan.changes:
+        lines.append(
+            f"changes after the runs: {len(plan.changes)}: "
+            + "; ".join(
+                f"{change.name} makes "
+                + (", ".join(change.stale) if change.stale else "no unit")
+                + " stale"
+                for change in plan.changes
+            )
+        )
     return lines
 
 
@@ -529,7 +589,9 @@ _PLAN_KEYS: dict[str, type] = {
     "setup": list,
     "repetitions": list,
     "generator": dict,
+    "changes": list,
 }
+_CHANGE_KEYS: dict[str, type] = {"name": str, "stale": list}
 _GENERATOR_KEYS: dict[str, type] = {
     "model": str,
     "model_sha256": str,
@@ -582,6 +644,17 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
                 f"{path}: a repetition of plan.repetitions lacks {', '.join(missing)}"
             )
         repetitions.append((entry["unit"], entry["seed"]))
+    changes = []
+    for entry in table.get("changes", []):
+        if not isinstance(entry, dict):
+            raise ConfigurationError(f"{path}: plan.changes must be an array of tables")
+        strict_keys(path, entry, _CHANGE_KEYS, "plan.changes.")
+        missing = [key for key in _CHANGE_KEYS if key not in entry]
+        if missing:
+            raise ConfigurationError(
+                f"{path}: a change of plan.changes lacks {', '.join(missing)}"
+            )
+        changes.append(Change(entry["name"], tuple(entry["stale"])))
     return StudyPlan(
         tuple(controls),
         tuple(table.get("units", [])),
@@ -592,6 +665,7 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
         tuple(table.get("setup", [])),
         tuple(repetitions),
         _generator(path, table["generator"]) if "generator" in table else None,
+        tuple(changes),
     )
 
 
@@ -670,6 +744,13 @@ def _dump_plan(plan: StudyPlan) -> str:
             "[[plan.repetitions]]",
             f"unit = {toml_string(unit)}",
             f"seed = {seed}",
+        ]
+    for change in plan.changes:
+        lines += [
+            "",
+            "[[plan.changes]]",
+            f"name = {toml_string(change.name)}",
+            f"stale = [{', '.join(toml_string(u) for u in change.stale)}]",
         ]
     return "\n".join(lines) + "\n"
 

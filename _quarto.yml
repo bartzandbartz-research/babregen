@@ -627,6 +627,12 @@ website:
                 file: docs/reference/figures.Chart.qmd
               - text: "Series"
                 file: docs/reference/figures.Series.qmd
+              - text: "Grid"
+                file: docs/reference/figures.Grid.qmd
+              - text: "Strip"
+                file: docs/reference/figures.Strip.qmd
+              - text: "Spans"
+                file: docs/reference/figures.Spans.qmd
               - text: "chart_svg"
                 file: docs/reference/figures.chart_svg.qmd
               - text: "chart_pdf"
@@ -953,6 +959,9 @@ quartodoc:
         - study.ModelSummary
         - figures.Chart
         - figures.Series
+        - figures.Grid
+        - figures.Strip
+        - figures.Spans
         - figures.chart_svg
         - figures.chart_pdf
     - title: "Drivers"

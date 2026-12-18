@@ -329,22 +329,53 @@ every attempt of a run and compares the environment as well.
 
 `babregen report DIR [--format {text,json}] [--out FILE] [--html] [--figures DIR] [--summary-model MODEL]`
 reads a study directory below `regen/runs/` and writes one report, by default `DIR/REPORT.md`.
-The report has eleven sections: the protocol and the freeze, the drafts of the unit records, the
-controls, the mutation analysis, the runs and their reproduction, the gate, the coding, the
-integrity of the archive, the deviations from the protocol, the recommendations, and the
-limits. A part that is missing is reported as "not done", so the command also says what is left in an
-unfinished study.
+The report has ten sections in three parts (@tbl-report-sections). The first part is for a
+reader who wants the result: a summary, the recommendations and the limits. The second part
+answers the research questions, one section for each. The third part is the evidence: the
+archive and an appendix with the tables that have one row for each run. A part that is
+missing is reported as "not done", so the command also says what is left in an unfinished
+study.
 
-The four research questions of a study are terms of the tool (`babregen.study.RESEARCH_QUESTIONS`).
-The section on the protocol lists them with the sections that answer them, and each of those
-sections opens with a line that names its question:
-
-| question | what it asks | the sections that answer it |
+| no. | section | what it holds |
 |:--|:--|:--|
-| RQ1 | which part of a unit record the tool can draft, and which part is left to the maintainer | the drafts of the unit records |
-| RQ2 | whether the durable evaluations notice a wrong implementation, and what the surviving mutants mean | the mutation analysis, the gate |
-| RQ3 | whether a local model can rebuild a deleted module from the records, under a fixed protocol | the runs and their reproduction |
-| RQ4 | what a rejected run shows about the records and the generator | the coding |
+| 1 | Summary | one paragraph, a table with the status of each part, and the grid of the runs |
+| 2 | Recommendations | the table by priority and one part for each place |
+| 3 | Limits | what the counts do not say |
+| 4 | RQ1: Drafts of the unit records | the drafts against the records at the base commit |
+| 5 | RQ2: Mutation analysis and gate | the mutants, the survivors and their verdicts |
+| 6 | RQ3: Controls, runs and reproduction | the controls, the sums of the runs by unit, the repetitions, the reproduction |
+| 7 | RQ4: Coding of the rejected runs | the categories of the rejected runs |
+| 8 | RQ5: Changes and regeneration | the changes of the records after the runs |
+| 9 | The archive | the deviations, the integrity, the order in time, the protocol and the freeze |
+| 10 | Appendix: tables for each run | the tables with one row for each run |
+
+: The sections of the report. {#tbl-report-sections}
+
+The summary has one row for each research question and one each for the controls, the
+reproduction, the integrity of the archive and the deviations. A row gives a status, a
+finding in one or two sentences with the counts of the files, and the section with the
+details. The status is one of three words (@tbl-report-status). Every sentence of the summary
+comes from a fixed rule. No model writes it.
+
+| status | what it says | mark in the page |
+|:--|:--|:--|
+| `clear` | the part is done and no rule asks for a look | a filled square |
+| `look at this` | a count of the part is not the one that a study without findings shows: a surviving mutant, a rejected run, a try without a verdict, a control against its expectation, a verdict that was not reproduced, a difference, a deviation | a triangle |
+| `not done` | the files of the part are missing | an empty circle |
+
+: The status of a part in the summary. {#tbl-report-status}
+
+The five research questions of a study are terms of the tool
+(`babregen.study.RESEARCH_QUESTIONS`). The section of a question carries its name in the
+title and opens with a line that states the question:
+
+| question | what it asks |
+|:--|:--|
+| RQ1 | which part of a unit record the tool can draft, and which part is left to the maintainer |
+| RQ2 | whether the durable evaluations notice a wrong implementation, and what the surviving mutants mean |
+| RQ3 | whether a local model can rebuild a deleted module from the records, under a fixed protocol |
+| RQ4 | what a rejected run shows about the records and the generator |
+| RQ5 | whether the tool names exactly the units that must be regenerated when one record changes, and whether these units are rebuilt and accepted |
 
 : The research questions in the report. {#tbl-report-questions}
 
@@ -357,7 +388,8 @@ other findings. If the runs name no base commit or more than one, if the reposit
 the base commit, or if the project is in no git repository, the section says so in one
 sentence and shows no table.
 
-The section on the runs holds the numbers that any study needs, from `run.toml`. The
+The section on the runs holds the sums that any study needs, from `run.toml`, and the
+appendix holds the rows. The
 table of the runs is sorted by unit, then by seed as a number, then by name, and shows for
 each run the evaluations that passed of those that ran in each attempt (`8/10, 10/10`), the
 seconds, and the input and output tokens, summed over the sessions. A table by unit counts
@@ -371,7 +403,7 @@ The mutation analysis adds the evaluations that pass on the unchanged module and
 that the time limit killed, and lists each surviving mutant with its line, operator, original
 and changed code. A value that a record does not hold is shown as `-`, never as 0.
 
-If `regen/ui.toml` holds the plan of the study with units and seeds, the section on the
+If `regen/ui.toml` holds the plan of the study with units and seeds, the part on the
 deviations compares the completed runs with it. A planned run without a completed run, a
 seed with more completed runs than the plan names, and a completed run that the plan does
 not name are deviations. A second completed run of a seed that the plan names as a
@@ -391,7 +423,27 @@ files do not hold is shown as `-`. The proposal of the model is not in this repo
 once the final answers are taken in, [`coding report`](review.qmd) prints the answers beside
 it, as `babregen coding intake` does after the last intake.
 
-The section on the integrity of the archive recomputes the SHA-256 of the archived
+The section on the changes reads the directory `change/` below the study directory. Each
+change of a record after the runs has one directory there, `change/<name>/`. It holds
+`stale.json`, the output of `babregen stale --format json` after the change, and one run
+directory for each unit that was regenerated. The table of the section gives for each
+change the units that were expected to be stale, the units that the tool named, the nodes
+that it named as changed, and the regenerated units with their verdict. The expectation is
+data of the plan:
+
+```toml
+[[plan.changes]]
+name = "2-unit"
+stale = ["mathregen.fibonacci"]
+```
+
+A change that names other units than the plan expects is a deviation, and so is a stale unit
+that was not regenerated. Without the entry in the plan the row shows what the tool named
+and no expectation. The runs of a change are not runs of the study, so the counts of the
+runs do not change. A study writes its report before the changes, as the protocol
+requires, and once more after them.
+
+The part on the integrity of the archive recomputes the SHA-256 of the archived
 `bundle.md` of each run, of the kept module of each attempt and of the final candidate, and
 compares them with `inputs.bundle_sha256`, `attempt.sha256` and `final.sha256`. It checks
 that the runs of a unit record one `inputs.bundle_sha256` and one `inputs.module_sha256`,
@@ -407,8 +459,8 @@ runs, the reproduction and the ratings of the gate (`gate/rating-*.toml`), and a
 begins before the previous one has ended is a deviation. The report opens nothing below a
 directory named `sealed` or `proposals`.
 
-The section on the deviations lists the blocks of `deviations.toml` (see
-[`add deviation`](#add-deviation)) apart from the deviations that the files show. The section
+The part on the deviations lists the blocks of `deviations.toml` (see
+[`add deviation`](#add-deviation)) apart from the deviations that the files show. The part
 on the protocol and the freeze counts the files outside the study directory that changed
 between the base commit and `HEAD`, as a fact and not as a deviation, or says in one sentence
 that this was not checked (no git repository, no base commit, more than one, or an unknown
@@ -424,6 +476,8 @@ The command finds the files by their place:
 |:--|:--|:--|
 | `<run>/run.toml` | a run of the generator, or the canary | `babregen run` |
 | `<run>/evaluations-<n>.txt` | the evaluations that the candidate of attempt n fails | `babregen run` |
+| `change/<name>/stale.json` | what the tool named as stale after a change of a record | `babregen stale --format json` |
+| `change/<name>/<run>/run.toml` | the regeneration of a stale unit | `babregen run` |
 | `<run>/<module>-<n>.py` | the candidate of attempt n | `babregen run` |
 | `<run>/sessions.jsonl` | the replies of the generator | `babregen run` |
 | `<run>/events.jsonl` | the steps of the run with their seconds | `babregen run`, `babregen score` |
@@ -445,7 +499,7 @@ the same base commit and the same version of babregen give the same bytes. The d
 whether a case was planned: a unit and seed with two completed runs, more than one base
 commit or generator, a protocol record without an approver or without a citation at the
 base commit, a missing canary. A report is no check of the study: it recomputes the hashes of
-the section on the integrity of the archive and trusts the other numbers of the files.
+the part on the integrity of the archive and trusts the other numbers of the files.
 `gate check`, `coding check` and `rescore` verify the gate, the coding and the
 reproduction.
 
@@ -470,7 +524,7 @@ no change.
 | generator | attempts without a candidate, by their class (`no_module`, `unchanged`, ...) | the runs, and for `no_module` whether the fences of the reply match |
 | generator | attempts with `fence_lengths`: the module was read from a reply that ends with a fence of another length | the pairs of lengths and the runs; nothing is required |
 | code | a survivor with the verdict `equivalent` | the line and the change of the mutant, the reason of the rater; nothing is required |
-| report | deviations | the section of the deviations |
+| report | deviations | the part on the deviations |
 
 : The rules behind the recommendations of `babregen report`. {#tbl-report-rules}
 
@@ -493,13 +547,26 @@ report_text = (root / "regen" / "runs" / "demo" / "REPORT.md").read_text(encodin
 print("\n".join(line for line in report_text.splitlines() if line.startswith(("## ", "Not done"))))
 ```
 
-`--html` also writes `REPORT.html`, one page with five charts as SVG and the tables of
-their numbers. The page loads nothing and can be archived as one file. `--figures DIR`
-writes every chart as `.svg` and as `.pdf` for a paper: `runs`, `attempts`, `mutation`,
-`verdicts` and `categories`. The PDF is a vector file in the standard font Helvetica, drawn
-with the standard library; the fills are greys and every mark carries its number. A PNG is
-not written; `pdftocairo -png -r 300 runs.pdf runs` makes one from the PDF. If `DIR` lies
-below the report, the Markdown report shows the figures.
+`--html` also writes `REPORT.html`, one page with the charts as SVG and the tables of
+their numbers. The page opens with a table of contents that leads to its sections, and the
+tables of the appendix are folded until a click opens them. The page loads nothing and can
+be archived as one file. `--figures DIR` writes every chart as `.svg` and as `.pdf` for a
+paper (@tbl-report-charts). A chart whose part has no data is not written. The PDF is a
+vector file in the standard font Helvetica, drawn with the standard library. The fills are
+greys, and the grid tells the state of a run by the shape of its mark, so the charts read in
+a greyscale print. A PNG is not written; `pdftocairo -png -r 300 grid.pdf grid` makes one
+from the PDF. If `DIR` lies below the report, the Markdown report shows the figures. The
+command deletes the files `runs`, `attempts` and `verdicts` of an earlier layout from `DIR`.
+
+| chart | what it shows | written if |
+|:--|:--|:--|
+| `grid` | one mark for each run, by unit and seed: accepted at the first attempt, accepted after a repair, rejected, aborted or without a module | the study has a run |
+| `seconds` | one tick for each run on an axis of seconds, one row for each unit, with the median | a run records its seconds |
+| `mutation` | the mutants of each unit: killed, and surviving by the verdict of the gate | a mutation analysis was made |
+| `timeline` | the stages of the study in time | a stage records its start and its end |
+| `categories` | the categories of the coding by unit | a rejected run was coded |
+
+: The charts of `babregen report`. {#tbl-report-charts}
 
 `--summary-model MODEL` adds a last section that a model of a local server writes from the
 text of the report (`--endpoint`, default `http://127.0.0.1:1234`; only a local address is

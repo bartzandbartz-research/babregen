@@ -18,6 +18,8 @@ from babregen import load_spec, studyfacts, studyplan
 from babregen._tools import ConfigurationError
 from babregen.redraft import redraft, redraft_cells, redraft_lines
 from babregen.study import (
+    DROPPED_CHARTS,
+    GRID_STATES,
     REPORT_FORMAT,
     RESEARCH_QUESTIONS,
     model_summary,
@@ -269,9 +271,13 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     assert empty.runs == empty.controls == empty.mutation == ()
     assert empty.deviations == () and empty.recommendations == ()
     text = report_markdown(empty)
-    assert (
-        text.count("Not done:") == 6
-    )  # drafts, controls, mutation, runs, gate, coding
+    # drafts, mutation, gate, controls, runs, coding, changes
+    assert text.count("Not done:") == 7
+    # the summary says the same in its column of the status
+    summary = sections_of(text)["Summary"]
+    assert summary.count("| not done |") == 8 and summary.count("| clear |") == 1
+    assert "The study holds no completed run. 8 parts are not done: " in summary
+    assert "![" not in report_markdown(empty, "figures")  # no chart without data
 
     make_study(repo)
     for rel in ("gate/verdicts.toml", "coding/answers-final.toml"):
@@ -348,7 +354,7 @@ def test_a_control_or_a_reproduction_that_fails_is_a_deviation_of_the_harness(re
     edit(
         repo,
         f"{STUDY}/rescore/calc-seed2-try1/run.toml",
-        f'sha256 = "{sha("x = \'a2\'\n")}"',
+        f'sha256 = "{sha("x = 'a2'\n")}"',
         'sha256 = "zz"',
     )
     edit(
@@ -644,20 +650,8 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     make_study(repo)
     study = read(repo)
     text = report_markdown(study)
-    assert text == report_markdown(read(repo)) and text.endswith(".\n")
-    assert [line[3:] for line in text.splitlines() if line.startswith("## ")] == [
-        "Protocol and freeze",
-        "Drafts of the unit records",
-        "Controls",
-        "Mutation analysis",
-        "Runs and reproduction",
-        "Gate on the surviving mutants",
-        "Coding of the rejected runs",
-        "Integrity of the archive",
-        "Deviations",
-        "Recommendations",
-        "Limits",
-    ]
+    assert text == report_markdown(read(repo)) and text.endswith("|\n")
+    assert [line[3:] for line in text.splitlines() if line.startswith("## ")] == TITLES
     assert str(repo) not in text and not re.search(
         r"20\d\d-\d\d-\d\dT(?!(?:08|09|10|11):0)", text
     )
@@ -684,8 +678,13 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         "Specification: the records and the durable evaluations",
         "Generator and protocol",
         "Code: the module of a unit",
-        "What the results confirm",
     ]
+    assert (
+        text.index("## Summary")
+        < text.index("## Recommendations")
+        < text.index("## Limits")
+        < text.index("## RQ1: ")
+    )
     for wanted in (
         f"| R1 | high | specification | regen/units/core.calc.toml, {EVALUATIONS} |",
         "| R5 | low | code | src/samplepkg/core/calc.py |",
@@ -700,34 +699,54 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         "No rule of this report names a finding for: harness, study, report.",
     ):
         assert wanted in text, wanted
-    order = [line[2:4] for line in text.splitlines() if line.startswith("| R")]
+    order = re.findall(r"^\| (R\d) ", text, flags=re.MULTILINE)
     assert order == ["R1", "R2", "R3", "R4", "R5"]  # high first: R1 to R4, then low
     with_figures = report_markdown(study, "figures")
-    assert with_figures.count("](figures/") == 5
+    assert with_figures.count("](figures/") == 4
     assert (
-        "![Mutants of each unit, killed and surviving.](figures/mutation.svg)"
-        in with_figures
+        "![Mutants of each unit: killed, and surviving by the verdict of the gate.]"
+        "(figures/mutation.svg)" in with_figures
     )
 
 
 def test_the_charts_count_what_the_tables_count(repo):
     make_study(repo)
     charts = study_charts(read(repo))
-    assert list(charts) == ["runs", "attempts", "mutation", "verdicts", "categories"]
+    # no run of the fixture records its seconds, so the chart of the seconds is left out
+    assert list(charts) == ["grid", "mutation", "timeline", "categories"]
     values = lambda name: {s.name: s.values for s in charts[name].series}
-    assert charts["runs"].categories == ("calc",)
-    assert values("runs") == {
-        "accepted": (2,),
-        "rejected": (1,),
-        "aborted or without a module": (1,),
+    grid = charts["grid"]
+    assert (grid.rows, grid.columns, grid.states) == (
+        ("calc",),
+        ("1", "2", "3", "4"),
+        GRID_STATES,
+    )
+    assert grid.cells == (tuple((state,) for state in GRID_STATES),)
+    assert values("mutation") == {
+        "killed": (1,),
+        "survived: gap": (1,),
+        "survived: output": (0,),
+        "survived: equivalent": (1,),
+        "survived: no verdict": (0,),
     }
-    assert charts["attempts"].categories == ("1", "2", "3")
-    assert values("attempts") == {"accepted": (1, 1, 0), "rejected": (0, 0, 1)}
-    assert values("mutation") == {"killed": (1,), "survived": (2,)}
-    assert charts["verdicts"].categories == ("gap", "output", "equivalent")
-    assert values("verdicts") == {"calc": (1, 0, 1)}
+    timeline = charts["timeline"]
+    assert timeline.rows == ("controls", "canary", "runs", "reproduction")
+    assert timeline.spans[0] == (0.0, 1.0) and timeline.notes[0] == "60 s"
     assert charts["categories"].categories[0] == "missing knowledge"
     assert values("categories") == {"calc": (1, 0, 0, 0, 0)}
+    assert DROPPED_CHARTS == ("runs", "attempts", "verdicts")
+
+
+def test_a_second_run_of_a_seed_is_a_second_mark_and_the_seconds_are_ticks(repo):
+    study_dir = make_study(repo)
+    shutil.copytree(study_dir / "calc-seed1-try1", study_dir / "calc-seed1-again-try1")
+    for name, seconds in (("calc-seed1-try1", 12.5), ("calc-seed1-again-try1", 20.0)):
+        with (study_dir / name / "run.toml").open("a", encoding="utf-8") as file:
+            file.write(f"\n[[session]]\nseconds = {seconds}\n")
+    charts = study_charts(read(repo))
+    assert charts["grid"].cells[0][0] == (GRID_STATES[0], GRID_STATES[0])
+    assert charts["seconds"].rows == ("calc",)
+    assert sorted(charts["seconds"].values[0]) == [12.5, 20.0]
 
 
 def test_the_page_is_one_file_that_loads_nothing(repo):
@@ -735,15 +754,22 @@ def test_the_page_is_one_file_that_loads_nothing(repo):
     study = read(repo)
     page = report_html(study)
     assert page.startswith("<!DOCTYPE html>") and page == report_html(study)
-    assert page.count("<svg") == 5 and page.count("<figcaption>") == 5
+    # four charts, and one mark for each of the nine rows of the summary
+    assert page.count("<figcaption>") == 4 and page.count("<figure>") == 4
+    assert page.count('<svg class="mark"') == 9 and page.count("<svg") == 13
     assert not re.search(r"<script|<link|<img|src=|@import|url\(", page)
-    assert 'href="' not in page
-    assert page.count("<h2>") == 11 and "<code>regen/runs/study</code>" in page
+    # the only links lead to the sections of the page itself
+    assert re.findall(r'href="([^"]*)"', page) == [f"#s{n}" for n in range(1, 11)]
+    assert page.count("<h2 ") == 10 and "<code>regen/runs/study</code>" in page
     assert "<td>2 of 3</td>" in page
+    # the summary opens the page, and the tables by run are folded
+    assert page.index('<h2 id="s1">Summary</h2>') < page.index("<table>")
+    assert page.count("<details>") == page.count("</details>") == 2
+    assert page.index("<details>") > page.index(">Appendix: tables for each run</h2>")
     # the page holds the recommendations of the Markdown report, part by part
     text = report_markdown(study)
-    # three parts of the recommendations and the heading "Order in time"
-    assert page.count("<h3>") == text.count("\n### ") == 4
+    # the two tables of the appendix are parts in the Markdown and folded in the page
+    assert page.count("<h3>") == text.count("\n### ") - 2 == 11
     assert (
         len(re.findall(r"<p>R\d", page))
         == len(re.findall(r"\nR\d", text))
@@ -778,7 +804,7 @@ def test_a_model_summary_is_marked_and_its_unknown_numbers_are_listed(repo):
     assert "It is not part of the deterministic report and it may be wrong" in tail
     assert "do not occur in the report: 50, 1,5, 77." in tail
     page = report_html(study, summary)
-    assert page.count("<h2>") == 12 and '<div class="model">' in page
+    assert page.count("<h2") == 11 and '<div class="model">' in page
     assert "do not occur in the report: 50, 1,5, 77." in page
     clean = model_summary(report, "Of 4 runs 2 were accepted.", "m", 1)
     assert clean.unknown_numbers == ()
@@ -905,19 +931,43 @@ def test_a_mutation_file_that_counts_other_survivors_than_it_lists_is_a_deviatio
 
 # --- the research questions and the drafts of the unit records -------------------------
 
-ANSWERS = {
-    "Drafts of the unit records": "RQ1",
-    "Mutation analysis": "RQ2",
-    "Gate on the surviving mutants": "RQ2",
-    "Runs and reproduction": "RQ3",
-    "Coding of the rejected runs": "RQ4",
-}
+TITLES = [
+    "Summary",
+    "Recommendations",
+    "Limits",
+    "RQ1: Drafts of the unit records",
+    "RQ2: Mutation analysis and gate",
+    "RQ3: Controls, runs and reproduction",
+    "RQ4: Coding of the rejected runs",
+    "RQ5: Changes and regeneration",
+    "The archive",
+    "Appendix: tables for each run",
+]
+"""The sections of the report of a study that has runs, in their order."""
+
+ANSWERS = {title: title[:3] for title in TITLES if title.startswith("RQ")}
 
 
 def sections_of(text: str) -> dict[str, str]:
-    """The Markdown report cut at its second-level headings: title to body."""
+    """The Markdown report cut at its headings: title to body.
+
+    A section is found by its title, with and without the question that it answers
+    (``RQ1: Drafts of the unit records`` and ``Drafts of the unit records``). A part of
+    a section is found by its heading; its body ends at the next part of the section,
+    except that the part ``Integrity of the archive`` includes ``Order in time``.
+    """
     parts = re.split(r"^## (.*)$", text, flags=re.MULTILINE)
-    return dict(zip(parts[1::2], parts[2::2], strict=True))
+    found = dict(zip(parts[1::2], parts[2::2], strict=True))
+    for title, body in list(found.items()):
+        found.setdefault(re.sub(r"^RQ\d: ", "", title), body)
+        inner = re.split(r"^### (.*)$", body, flags=re.MULTILINE)
+        for heading, part in zip(inner[1::2], inner[2::2], strict=True):
+            found.setdefault(heading, part)
+        if "### Order in time" in body:
+            found["Integrity of the archive"] = body.split(
+                "### Integrity of the archive\n"
+            )[1].split("### Protocol and freeze")[0]
+    return found
 
 
 def committed_study(repo: Path) -> Path:
@@ -926,7 +976,7 @@ def committed_study(repo: Path) -> Path:
     return repo
 
 
-def test_the_four_research_questions_are_terms_of_the_tool():
+def test_the_five_research_questions_are_terms_of_the_tool():
     assert RESEARCH_QUESTIONS == {
         "RQ1": (
             "Which part of a unit record can the tool draft from the code and which part "
@@ -941,6 +991,10 @@ def test_the_four_research_questions_are_terms_of_the_tool():
             "records, with up to two repairs, under a protocol fixed in advance?"
         ),
         "RQ4": "What does a rejected run show about the records and about the generator?",
+        "RQ5": (
+            "When one record changes, does the tool name exactly the units that must be "
+            "regenerated, and are these units rebuilt and accepted again?"
+        ),
     }
 
 
@@ -949,20 +1003,9 @@ def test_a_section_that_answers_a_question_names_it_and_no_other_section_does(
 ):
     study = read(committed_study(git_repo))
     text = report_markdown(study)
-    sections = sections_of(text)
-    assert list(sections) == [
-        "Protocol and freeze",
-        "Drafts of the unit records",
-        "Controls",
-        "Mutation analysis",
-        "Runs and reproduction",
-        "Gate on the surviving mutants",
-        "Coding of the rejected runs",
-        "Integrity of the archive",
-        "Deviations",
-        "Recommendations",
-        "Limits",
-    ]
+    parts = re.split(r"^## (.*)$", text, flags=re.MULTILINE)
+    sections = dict(zip(parts[1::2], parts[2::2], strict=True))
+    assert list(sections) == TITLES and len(ANSWERS) == len(RESEARCH_QUESTIONS) == 5
     for title, body in sections.items():
         lines = [x for x in body.splitlines() if x.startswith("Research question ")]
         if title in ANSWERS:
@@ -976,7 +1019,7 @@ def test_a_section_that_answers_a_question_names_it_and_no_other_section_does(
         else:
             assert lines == [], title
     page = report_html(study)
-    for title, question in ANSWERS.items():
+    for question in ANSWERS.values():
         assert (
             f"<p>Research question {question}: {RESEARCH_QUESTIONS[question]}</p>"
             in page
@@ -984,22 +1027,55 @@ def test_a_section_that_answers_a_question_names_it_and_no_other_section_does(
     assert page.count("<p>Research question ") == len(ANSWERS)
 
 
-def test_the_head_of_the_report_lists_the_questions_with_the_sections_that_answer_them(
-    git_repo,
-):
+def test_the_summary_has_one_row_for_each_question_and_each_check(git_repo):
     study = read(committed_study(git_repo))
-    head = sections_of(report_markdown(study))["Protocol and freeze"]
-    items = [x for x in head.splitlines() if x.startswith("- RQ")]
-    assert items == [
-        f"- RQ1: {RESEARCH_QUESTIONS['RQ1']} Answered in: `Drafts of the unit records`.",
-        (
-            f"- RQ2: {RESEARCH_QUESTIONS['RQ2']} Answered in: `Mutation analysis`, "
-            "`Gate on the surviving mutants`."
-        ),
-        f"- RQ3: {RESEARCH_QUESTIONS['RQ3']} Answered in: `Runs and reproduction`.",
-        f"- RQ4: {RESEARCH_QUESTIONS['RQ4']} Answered in: `Coding of the rejected runs`.",
+    summary = sections_of(report_markdown(study))["Summary"]
+    rows = [strip_cells(x) for x in summary.splitlines() if x.startswith("| ")]
+    assert rows[0] == ["part", "status", "finding", "details in"]
+    assert [(r[0], r[3]) for r in rows[1:]] == [
+        ("RQ1: drafts of the records", "RQ1"),
+        ("RQ2: strength of the evaluations", "RQ2"),
+        ("RQ3: regeneration", "RQ3"),
+        ("RQ4: rejected runs", "RQ4"),
+        ("RQ5: changes of the records", "RQ5"),
+        ("Controls", "RQ3"),
+        ("Reproduction", "RQ3"),
+        ("Integrity of the archive", "The archive"),
+        ("Deviations from the protocol", "The archive"),
     ]
-    assert "<li>RQ1: " in report_html(study)
+    assert {r[1] for r in rows[1:]} <= {"clear", "look at this", "not done"}
+    by_part = {r[0]: r[1:3] for r in rows[1:]}
+    assert by_part["RQ2: strength of the evaluations"] == [
+        "look at this",
+        "The evaluations kill 1 of 3 mutants. 2 mutants survive: 1 gap, 1 equivalent.",
+    ]
+    assert by_part["RQ3: regeneration"] == [
+        "look at this",
+        (
+            "2 of 3 completed runs were accepted, 1 at the first attempt and 1 after a "
+            "repair. 1 run was rejected. 1 try has no verdict."
+        ),
+    ]
+    assert by_part["RQ4: rejected runs"] == [
+        "look at this",
+        "1 rejected run was coded: 1 missing knowledge.",
+    ]
+    assert by_part["Controls"] == ["clear", "2 of 2 controls behave as expected."]
+    assert by_part["Reproduction"][0] == "clear"
+    assert by_part["RQ5: changes of the records"][0] == "not done"
+    # the headline counts the rows by their status and names the recommendations
+    headline = summary.strip().splitlines()[0]
+    assert headline.startswith(
+        "2 of 3 completed runs were accepted. 3 parts need a look: RQ2: strength of "
+        "the evaluations, RQ3: regeneration, and RQ4: rejected runs. 1 part is not "
+        "done: RQ5: changes of the records. The report gives "
+    )
+    assert "with the priority high, which is the highest that occurs." in headline
+    assert "no model wrote it" in summary
+    # in the page each status has its shape before its word
+    page = report_html(study)
+    assert page.count("</svg> look at this</td>") == 3
+    assert page.count("</svg> not done</td>") == 1 and "<path d=" in page
 
 
 def test_the_drafts_of_the_records_are_compared_at_the_base_commit(git_repo):
@@ -1062,7 +1138,7 @@ def test_a_study_without_a_base_commit_has_one_sentence_and_no_table(repo):
 
 
 def sections_of_html(page: str) -> str:
-    return page.split("<h2>Drafts of the unit records</h2>")[1].split("<h2>")[0]
+    return page.split(">RQ1: Drafts of the unit records</h2>")[1].split("<h2")[0]
 
 
 def test_a_study_with_two_base_commits_has_one_sentence_and_no_table(git_repo):
@@ -1137,27 +1213,23 @@ def test_the_document_holds_the_sections_of_the_markdown_as_data(git_repo):
     study = read(repo)
     document = report_document(study)
     assert list(document) == ["format", "study", "research_questions", "sections"]
-    assert document["format"] == REPORT_FORMAT == 1 and document["study"] == STUDY
+    assert document["format"] == REPORT_FORMAT == 2 and document["study"] == STUDY
     assert document["research_questions"] == RESEARCH_QUESTIONS
     sections = document["sections"]
-    assert [list(s) for s in sections] == [["title", "question", "blocks"]] * 11
+    assert [list(s) for s in sections] == [["title", "question", "blocks"]] * 10
     assert [(s["title"], s["question"]) for s in sections] == [
-        ("Protocol and freeze", None),
-        ("Drafts of the unit records", "RQ1"),
-        ("Controls", None),
-        ("Mutation analysis", "RQ2"),
-        ("Runs and reproduction", "RQ3"),
-        ("Gate on the surviving mutants", "RQ2"),
-        ("Coding of the rejected runs", "RQ4"),
-        ("Integrity of the archive", None),
-        ("Deviations", None),
-        ("Recommendations", None),
-        ("Limits", None),
+        (title, ANSWERS.get(title)) for title in TITLES
     ]
     assert json.loads(json.dumps(document)) == document
     kinds = {b["type"] for s in sections for b in s["blocks"]}
-    assert kinds == {"text", "list", "table", "heading", "chart"}
+    assert kinds == {"text", "list", "table", "heading", "chart", "folded"}
+    folded = [b for s in sections for b in s["blocks"] if b["type"] == "folded"]
+    assert [list(b) for b in folded] == [["type", "title", "blocks"]] * 2
+    assert all(
+        s["title"].startswith("Appendix") for s in sections if folded[0] in s["blocks"]
+    )
     keys = {
+        "folded": ["type", "title", "blocks"],
         "text": ["type", "text"],
         "heading": ["type", "text"],
         "list": ["type", "items"],
@@ -1175,19 +1247,27 @@ def test_the_document_holds_the_sections_of_the_markdown_as_data(git_repo):
             }
     # the same cells as the tables of the Markdown, in the same order
     marked = sections_of(report_markdown(study, "figures"))
+
+    def flat(blocks):
+        return [
+            inner
+            for b in blocks
+            for inner in (flat(b["blocks"]) if b["type"] == "folded" else [b])
+        ]
+
     for s in sections:
         body = marked[s["title"]]
-        tables = [b for b in s["blocks"] if b["type"] == "table"]
+        tables = [b for b in flat(s["blocks"]) if b["type"] == "table"]
         rows = [strip_cells(x) for x in body.splitlines() if x.startswith("| ")]
         expected = [row for b in tables for row in (b["header"], *b["rows"])]
         assert rows == expected, s["title"]
         items = [x[2:] for x in body.splitlines() if x.startswith("- ")]
         assert items == [
-            i for b in s["blocks"] if b["type"] == "list" for i in b["items"]
+            i for b in flat(s["blocks"]) if b["type"] == "list" for i in b["items"]
         ]
-        texts = [b["text"] for b in s["blocks"] if b["type"] == "text"]
+        texts = [b["text"] for b in flat(s["blocks"]) if b["type"] == "text"]
         assert all(t in body for t in texts)
-        charts = [b for b in s["blocks"] if b["type"] == "chart"]
+        charts = [b for b in flat(s["blocks"]) if b["type"] == "chart"]
         assert re.findall(r"!\[(.*)\]\(figures/(.*)\.svg\)", body) == [
             (c["caption"], c["name"]) for c in charts
         ]
@@ -2310,7 +2390,7 @@ def test_the_coding_section_shows_the_own_answer_the_final_answer_and_the_second
     (table,) = [
         block
         for section in report_document(study)["sections"]
-        if section["title"] == "Coding of the rejected runs"
+        if section["title"] == "RQ4: Coding of the rejected runs"
         for block in section["blocks"]
         if block["type"] == "table"
     ]
@@ -2358,3 +2438,162 @@ def test_a_coding_without_an_own_answer_or_a_time_shows_a_dash(repo):
         "| calc-seed3-try1 | samplepkg.core.calc | missing knowledge | "
         "missing knowledge, high | no | - | - |"
     ) in report_markdown(study)
+
+
+# ------------------------------------------------------------ changes after the runs
+
+
+def change(root: Path, name: str, stale=(), runs=None, nodes=("conventions",)) -> None:
+    """The directory of one change: what `babregen stale` printed, and the runs."""
+    folder = root / STUDY / "change" / name
+    folder.mkdir(parents=True)
+    data = {
+        "format": 1,
+        "stale": [
+            {
+                "unit": unit,
+                "run": f"{STUDY}/calc-seed1-try1/run.toml",
+                "changes": [{"node": node, "state": "changed"} for node in nodes],
+            }
+            for unit in stale
+        ],
+        "current": [] if stale else [UNIT],
+        "no_run": [],
+    }
+    (folder / "stale.json").write_text(json.dumps(data), encoding="utf-8")
+    for unit in stale if runs is None else runs:
+        shutil.copytree(
+            root / STUDY / "calc-seed1-try1", folder / unit.rsplit(".", 1)[-1]
+        )
+
+
+def planned_changes(root: Path, **expected) -> None:
+    plan = studyplan.StudyPlan(
+        units=(UNIT,),
+        seeds=(1, 2, 3),
+        changes=tuple(
+            studyplan.Change(name.replace("_", "-"), tuple(units))
+            for name, units in expected.items()
+        ),
+    )
+    studyplan.write_ui(root, studyplan.UiConfig(study="study", plan=plan))
+
+
+def test_the_changes_after_the_runs_are_read_and_compared_with_the_plan(repo):
+    make_study(repo)
+    planned_changes(repo, a_outside=(), b_unit=(UNIT,))
+    before = read(repo)
+    # a change that only the plan names is a row that is not done
+    assert [(c["name"], c["done"]) for c in before.changes] == [
+        ("a-outside", False),
+        ("b-unit", False),
+    ]
+    change(repo, "a-outside")
+    change(repo, "b-unit", (UNIT,))
+    study = read(repo)
+    assert [dict(c) for c in study.changes] == [
+        {
+            "name": "a-outside",
+            "done": True,
+            "expected": (),
+            "stale": (),
+            "current": (UNIT,),
+            "nodes": (),
+            "runs": (),
+        },
+        {
+            "name": "b-unit",
+            "done": True,
+            "expected": (UNIT,),
+            "stale": (UNIT,),
+            "current": (),
+            "nodes": ("conventions (changed)",),
+            "runs": ((UNIT, True),),
+        },
+    ]
+    # the runs of a change are no runs of the study, and a change is no deviation
+    assert len(study.runs) == len(before.runs) == 4
+    assert study.deviations == before.deviations
+    text = report_markdown(study)
+    section = sections_of(text)["RQ5: Changes and regeneration"]
+    assert section.strip().splitlines()[0] == (
+        f"Research question RQ5: {RESEARCH_QUESTIONS['RQ5']}"
+    )
+    assert (
+        "| change | expected stale | named stale | changed nodes | regenerated | "
+        "as expected |"
+    ) in section
+    assert "| a-outside | none | none | none | none | yes |" in section
+    assert (
+        "| b-unit | calc | calc | `conventions (changed)` | calc accepted | yes |"
+        in (section)
+    )
+    assert (
+        "| RQ5: changes of the records | clear | In 2 of 2 changes the tool named the "
+        "expected units as stale. 1 of 1 regenerated candidate was accepted. | RQ5 |"
+    ) in text
+
+
+def test_a_change_that_names_other_units_than_the_plan_is_a_deviation(repo):
+    make_study(repo)
+    planned_changes(repo, a_outside=(), b_unit=(UNIT,))
+    change(
+        repo, "a-outside", (UNIT,), runs=()
+    )  # stale against the plan, and not rebuilt
+    study = read(repo)
+    assert study.deviations[-2:] == (
+        (
+            "change a-outside: the plan expects no unit to be stale, but `babregen "
+            f"stale` named {UNIT}"
+        ),
+        (
+            f"change a-outside: the stale units are {UNIT}, but the regenerated units "
+            "are none"
+        ),
+    )
+    text = report_markdown(study)
+    assert "| a-outside | none | calc | `conventions (changed)` | none | NO |" in text
+    assert "| b-unit | calc | - | - | - | not done |" in text
+    # one change is left, so the part is not done
+    assert (
+        "| RQ5: changes of the records | not done | In 0 of 1 change the tool named "
+        "the expected units as stale. No unit was regenerated. 1 change of the plan "
+        "was not made. | RQ5 |"
+    ) in text
+
+
+def test_changes_without_a_plan_are_shown_without_an_expectation(repo):
+    make_study(repo)
+    change(repo, "b-unit", (UNIT,))
+    study = read(repo)
+    assert study.changes[0]["expected"] is None and study.deviations == ()
+    text = report_markdown(study)
+    assert "| b-unit | - | calc | `conventions (changed)` | calc accepted | - |" in text
+    assert (
+        "| RQ5: changes of the records | look at this | The tool was asked after 1 "
+        "change. The plan states no expectation. 1 of 1 regenerated candidate was "
+        "accepted. | RQ5 |"
+    ) in text
+    # a file that is not the output of the command is an error, not a silent row
+    (repo / STUDY / "change" / "b-unit" / "stale.json").write_text("[]")
+    with pytest.raises(ConfigurationError, match="not the output of `babregen stale"):
+        read(repo)
+
+
+def test_the_tables_by_run_stand_in_the_appendix_and_the_sections_keep_the_sums(repo):
+    make_study(repo)
+    text = report_markdown(read(repo))
+    sections = sections_of(text)
+    appendix = sections["Appendix: tables for each run"]
+    runs = sections["RQ3: Controls, runs and reproduction"]
+    row = "| calc-seed1-try1 | samplepkg.core.calc | 1 | completed | accepted |"
+    assert row in appendix and row not in runs
+    assert appendix.count("| calc-seed") == 8  # four runs in each of the two tables
+    assert "| all | 4 | 2 | 1 | 1 | 2 of 3 |" in runs and "calc-seed" not in runs.split(
+        "### What the results confirm"
+    )[0].replace("calc-seed3-try1", "")
+    assert "The appendix holds the tables with one row for each run." in runs
+    # a study without a run has no appendix
+    shutil.rmtree(repo / STUDY)
+    (repo / STUDY).mkdir()
+    assert "## Appendix" not in report_markdown(read(repo))

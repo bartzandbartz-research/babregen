@@ -480,7 +480,8 @@ stability contract below.
   and `sections`. A section has `title`, `question` (an id such as `RQ1`, or null) and
   `blocks`, the blocks of the Markdown report in the same order. A block has the key `type`:
   `text` and `heading` carry `text`, `list` carries `items`, `table` carries `header` and
-  `rows` as lists of strings, and `chart` carries `name` and `caption`. The command prints
+  `rows` as lists of strings, `chart` carries `name` and `caption`, and `folded` carries
+  `title` and `blocks`, the blocks that the page folds. `format` is 2. The command prints
   to stdout and writes no file, so it refuses `--out`, `--html`, `--figures` and
   `--summary-model` with exit code 2.
 

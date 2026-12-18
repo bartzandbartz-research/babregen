@@ -6,15 +6,19 @@
 
 summary = """
 The reader of a study directory and the writer of its report (`babregen report`): the numbers
-of the controls, the mutation analysis, the runs, the gate and the coding, the deviations
+of the controls, the mutation analysis, the runs, the gate, the coding and the changes after the
+runs, the deviations
 from the protocol that the files show and those that a person recorded, the hashes of the
 archive that it recomputes, recommendations from fixed rules with their evidence,
-what the results confirm, the charts, and the draft of each unit record against the record at
-the base commit. It names the four research questions of a study and the sections that
+what the results confirm, a summary with the status of each part, the charts, and the draft of each unit record against the record at
+the base commit. It names the five research questions of a study and the sections that
 answer them, and gives the report as Markdown, as a page and as data. It is deterministic,
 writes nothing into the project and calls no model."""
 pace = "slow"
 public = [
+    "CHANGES",
+    "DROPPED_CHARTS",
+    "GRID_STATES",
     "REPORT_FORMAT",
     "RESEARCH_QUESTIONS",
     "ModelSummary",
@@ -190,24 +194,31 @@ decisions = ["study-report"]
 id = "STU-5"
 scope = "report_markdown, report_html, study_charts"
 invariant = """
-The report has eleven sections in a fixed order, holds no time of its writing and no absolute
-path, and is the same text for the same files. The section of the recommendations numbers them
-R1, R2 and so on, lists them in a table by priority, and gives each place a part with the
-finding, the evidence, what to do, how to check and the files of each recommendation; it names
-the places without a finding and ends with what the results confirm. The HTML page holds the
-same parts. The five charts (runs, attempts, mutation,
-verdicts, categories) count what the tables count. The Markdown shows a chart from a file only
-when a figures directory is given. The HTML page holds the five charts as SVG elements, escapes
-every text of a file and loads nothing: no script, no link, no image."""
+The report has ten sections in a fixed order: Summary, Recommendations, Limits, one section for
+each of RQ1 to RQ5, The archive, and the appendix with the tables for each run, which a study
+without a run does not have. It holds no time of its writing and no absolute path, and is the
+same text for the same files. The section of the recommendations numbers them R1, R2 and so on,
+lists them in a table by priority, and gives each place a part with the finding, the evidence,
+what to do, how to check and the files of each recommendation; it names the places without a
+finding. What the results confirm stands in the sections of RQ2 and RQ3. The HTML page holds
+the same parts. study_charts gives the charts whose part has data and no other: grid (one mark
+for each run by unit and seed, a second run of a seed as a second mark), seconds (one tick for
+each run that records them), mutation (killed, and surviving by the verdict of the gate),
+timeline (the stages in time) and categories. They count what the tables count.
+DROPPED_CHARTS names the charts of the layout before. The Markdown shows a chart from a file
+only when a figures directory is given. The HTML page holds the charts as SVG elements,
+escapes every text of a file and loads nothing: no script, no image, and no link but those of
+its table of contents to its own sections."""
 reason = """
 A report that is archived with a study must be reproducible from the files and readable without
 a network."""
 evaluations = [
     "test_the_report_is_deterministic_and_holds_every_section_and_number",
     "test_the_charts_count_what_the_tables_count",
+    "test_a_second_run_of_a_seed_is_a_second_mark_and_the_seconds_are_ticks",
     "test_the_page_is_one_file_that_loads_nothing",
 ]
-decisions = ["study-report"]
+decisions = ["study-report", "report-layout"]
 
 [[intent]]
 id = "STU-6"
@@ -269,27 +280,25 @@ decisions = ["report-shares-the-study-rules"]
 id = "STU-11"
 scope = "RESEARCH_QUESTIONS, report_markdown, report_html"
 invariant = """
-RESEARCH_QUESTIONS maps RQ1 to RQ4 to the four research questions of a study, with the texts
-that the tool gives. A section of the report that answers a question opens with one line,
-`Research question RQn: <text>`, in the Markdown and in the page: Drafts of the unit records
-answers RQ1, Mutation analysis and Gate on the surviving mutants answer RQ2, Runs and
-reproduction answers RQ3 and Coding of the rejected runs answers RQ4. No other section names a
-question. Protocol and freeze ends with a list of the four questions, each with the sections
-that answer it."""
+RESEARCH_QUESTIONS maps RQ1 to RQ5 to the five research questions of a study, with the texts
+that the tool gives. Each question has one section, whose title starts with its name: `RQ1:
+Drafts of the unit records`, `RQ2: Mutation analysis and gate`, `RQ3: Controls, runs and
+reproduction`, `RQ4: Coding of the rejected runs` and `RQ5: Changes and regeneration`. The
+section opens with one line, `Research question RQn: <text>`, in the Markdown and in the page.
+No other section names a question."""
 reason = """
-The article states four questions and the report is where their answers are read. A question
+The article states five questions and the report is where their answers are read. A question
 that only the article holds cannot be checked against the sections, and a line in the wrong
 section sends the reader to numbers that do not answer it."""
 evaluations = [
-    "test_the_four_research_questions_are_terms_of_the_tool",
+    "test_the_five_research_questions_are_terms_of_the_tool",
     "test_a_section_that_answers_a_question_names_it_and_no_other_section_does",
-    "test_the_head_of_the_report_lists_the_questions_with_the_sections_that_answer_them",
 ]
-decisions = ["study-report"]
+decisions = ["study-report", "report-layout"]
 
 [[intent]]
 id = "STU-12"
-scope = "read_study, Study.drafts, Study.drafts_note, the section Drafts of the unit records"
+scope = "read_study, Study.drafts, Study.drafts_note, the section RQ1: Drafts of the unit records"
 invariant = """
 read_study compares the units of the study with their drafts at the base commit, with
 babregen.redraft, in a temporary worktree, and keeps the rows in Study.drafts. The report shows
@@ -329,7 +338,8 @@ invariant = """
 report_document gives the sections of the report as data: the integer REPORT_FORMAT, the study
 directory, RESEARCH_QUESTIONS and the sections in the order of the Markdown. A section has
 title, question (an id or None) and blocks. A block has the key type: text and heading carry
-text, list carries items, table carries header and rows, chart carries name and caption. The
+text, list carries items, table carries header and rows, chart carries name and caption, and
+folded carries title and blocks. REPORT_FORMAT is 2. The
 blocks, the cells and the order are those that report_markdown shows, with the cells not escaped
 for Markdown."""
 reason = """
@@ -430,7 +440,7 @@ whose unit and seed the plan does not name. The plan names two completed runs fo
 it lists as a repetition, so the second one is no deviation, gives no recommendation of the
 place report and is said in one sentence of the section on the runs. An aborted run counts
 nowhere. Without a plan, or with a plan that names no run, a unit and seed with more than one
-completed run stays a deviation. One sentence of the section Deviations says whether the runs
+completed run stays a deviation. One sentence of the part Deviations says whether the runs
 were compared with a plan."""
 reason = """
 The protocol repeats one seed on purpose, and a report that lists this repetition as a
@@ -470,7 +480,7 @@ decisions = ["study-report"]
 
 [[intent]]
 id = "STU-20"
-scope = "Study.integrity, Study.differences, the section Integrity of the archive"
+scope = "Study.integrity, Study.differences, the part Integrity of the archive"
 invariant = """
 The report recomputes the SHA-256 of the bytes of the archived bundle.md of each run, of the
 kept module <module>-<n>.py of each attempt that wrote a module, and of the kept final
@@ -508,7 +518,7 @@ decisions = ["study-report"]
 id = "STU-21"
 scope = "Study.recorded, Study.order, the sections Deviations and Integrity of the archive"
 invariant = """
-If the study directory holds deviations.toml, the section Deviations lists its blocks (id,
+If the study directory holds deviations.toml, the part Deviations lists its blocks (id,
 clause, text) under a line that says a person recorded them, apart from the deviations that
 the files show, and they are no part of Study.deviations. A file that cannot be read gives one
 sentence and no error. The section Integrity of the archive gives for the controls, the
@@ -531,9 +541,9 @@ decisions = ["study-report"]
 
 [[intent]]
 id = "STU-22"
-scope = "Study.freeze, Study.freeze_note, the section Protocol and freeze"
+scope = "Study.freeze, Study.freeze_note, the part Protocol and freeze"
 invariant = """
-The section Protocol and freeze lists, with their number, the files outside the study
+The part Protocol and freeze of the section The archive lists, with their number, the files outside the study
 directory that changed between the one base commit of the study and HEAD (at most 30 of them
 by name), and says that this is a fact that the protocol record judges. It is no deviation. If
 the files name no base commit or more than one, the study directory is not inside the
@@ -582,3 +592,74 @@ evaluations = [
     "test_a_coding_without_an_own_answer_or_a_time_shows_a_dash",
 ]
 decisions = ["report-shows-both-answers"]
+
+[[intent]]
+id = "STU-24"
+scope = "the section Summary"
+invariant = """
+The report opens with the section Summary. Its table has one row for each of RQ1 to RQ5 and one
+each for the controls, the reproduction, the integrity of the archive and the deviations from
+the protocol, with the columns part, status, finding and details in. The status is one of three
+words: `not done` if the files of the part are missing, `look at this` if a count of the part is
+not the one that a study without findings shows (a surviving mutant, a rejected run, a try
+without a verdict, a coded run, a control against its expectation, a verdict that was not
+reproduced, a difference, a deviation, a change that named other units than expected), and
+`clear` otherwise. The finding is a sentence from a fixed rule with the counts of the files.
+The first sentence counts the accepted runs, the next ones name the parts by their status, and
+the last one counts the recommendations and names the highest priority. The section says that
+no model wrote it. In the page each status has a shape before its word (a filled square, a
+triangle, an empty circle), so that it reads without colour."""
+reason = """
+The report of the mathregen study (2026-12-18) opened with a table of hashes and stated its
+findings on the last pages, after three tables with one row for each of 41 runs. A reader who
+wants the result must find it on the first page, and a summary that a model writes could not be
+archived as a result of the study."""
+evaluations = [
+    "test_the_summary_has_one_row_for_each_question_and_each_check",
+    "test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended",
+]
+decisions = ["report-layout"]
+
+[[intent]]
+id = "STU-25"
+scope = "CHANGES, read_study, Study.changes, the section RQ5: Changes and regeneration"
+invariant = """
+read_study reads the changes after the runs from DIR/change/<name>/: stale.json holds the output
+of `babregen stale --format json` after the change, and each directory below with a run.toml is
+the regeneration of one unit. A change that the plan names and the directory does not hold is a
+row that is not done. A row gives the units that the plan expects to be stale, the units that
+the tool named, the nodes that it named as changed, and the regenerated units with their
+verdict. The runs of a change are no runs of the study: the counts of RQ3 do not change. If
+the plan names the change, two findings are deviations: the tool named other units than
+expected, and the regenerated units are not the stale ones. Without a plan the row has no
+expectation and the summary says so. A stale.json that is not the output of the command is a
+ConfigurationError."""
+reason = """
+The fifth research question of a study asks whether a change of one record names exactly the
+units that must be regenerated. The first study with changes (mathregen, 2026-12-18) kept the
+answers of the tool in a directory that the report did not read, so RQ5 was answered by hand."""
+evaluations = [
+    "test_the_changes_after_the_runs_are_read_and_compared_with_the_plan",
+    "test_a_change_that_names_other_units_than_the_plan_is_a_deviation",
+    "test_changes_without_a_plan_are_shown_without_an_expectation",
+]
+decisions = ["report-layout"]
+
+[[intent]]
+id = "STU-26"
+scope = "the section Appendix: tables for each run, report_html, report_document"
+invariant = """
+The tables with one row for each run stand in the last section, the appendix, and the section of
+RQ3 holds the sums by unit and one sentence that names the appendix. In the Markdown each table
+of the appendix is a part with a heading. In the page it is folded (a details element) and
+opens on a click. In the document it is a block of the type folded with a title and its
+blocks."""
+reason = """
+With 41 runs the three tables by run filled most of the report and stood between the reader and
+the sections after them. The rows are evidence that must stay in the archived report."""
+evaluations = [
+    "test_the_tables_by_run_stand_in_the_appendix_and_the_sections_keep_the_sums",
+    "test_the_page_is_one_file_that_loads_nothing",
+    "test_the_document_holds_the_sections_of_the_markdown_as_data",
+]
+decisions = ["report-layout"]

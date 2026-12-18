@@ -527,3 +527,67 @@ def test_the_options_of_a_generator_are_accepted_by_local(sampling):
         assert (args.temperature, args.top_p, args.top_k) == (0.7, 0.8, 20)
         assert args.score_timeout == 120
     assert config.Generator().options() == []
+
+
+CHANGES = """
+[[plan.changes]]
+name = "1-outside"
+stale = []
+
+[[plan.changes]]
+name = "2-unit"
+stale = ["samplepkg.core.calc"]
+"""
+
+
+def test_the_plan_may_name_the_changes_after_the_runs(tmp_path):
+    """The report compares what `babregen stale` names after a change with what the
+    protocol expects. Without the key the expectation is prose that no step can read."""
+    _ui(tmp_path, HEAD + PLAN + CHANGES)
+    plan = config.load_ui(tmp_path).plan
+    assert plan.changes == (
+        config.Change("1-outside", ()),
+        config.Change("2-unit", ("samplepkg.core.calc",)),
+    )
+    assert plan.planned == 3  # a regeneration after a change is no run of the plan
+    assert config.plan_words(plan)[-1] == (
+        "changes after the runs: 2: 1-outside makes no unit stale; 2-unit makes "
+        "samplepkg.core.calc stale"
+    )
+    # the file keeps the key when it is written again
+    config.write_ui(tmp_path, config.UiConfig(study="study", plan=plan))
+    assert config.load_ui(tmp_path).plan == plan
+    assert "[[plan.changes]]" in (tmp_path / "regen/ui.toml").read_text()
+    # a plan without the key names no change and says nothing about one
+    _ui(tmp_path, HEAD + PLAN)
+    bare = config.load_ui(tmp_path).plan
+    assert bare.changes == () and not config.plan_words(bare)[-1].startswith("changes")
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (CHANGES.replace('"samplepkg.core.calc"', '"a.b"'), "a.b is no unit of the plan"),
+        (CHANGES.replace('"2-unit"', '"1-outside"'), "changes names a change twice"),
+        (CHANGES.replace('"2-unit"', '"../x"'), "is not the name of a directory"),
+        (CHANGES.replace("stale = []\n", ""), "a change of plan.changes lacks stale"),
+        (CHANGES.replace("stale = []", 'stale = "none"'),
+         "plan.changes.stale must be an array"),
+        (CHANGES.replace("stale = []", "stale = []\nseed = 1"),
+         "unknown key plan.changes.'seed'"),
+        ("changes = [1]\n", "plan.changes must be an array of tables"),
+    ],
+)  # fmt: skip
+def test_a_change_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said):
+    _ui(
+        tmp_path,
+        HEAD
+        + PLAN.replace(
+            "tries = 2\n",
+            "tries = 2\n" + text if text.startswith("changes") else "tries = 2\n",
+        )
+        + ("" if text.startswith("changes") else text),
+    )
+    with pytest.raises(ConfigurationError) as caught:
+        config.load_ui(tmp_path)
+    assert said in str(caught.value)

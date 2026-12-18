@@ -422,6 +422,7 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     """Run ``babregen report``; the driver is imported only for ``--summary-model``."""
     from babregen.figures import chart_pdf, chart_svg
     from babregen.study import (
+        DROPPED_CHARTS,
         model_summary,
         read_study,
         report_document,
@@ -453,7 +454,14 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     figures = None
     if args.figures is not None:
         args.figures.mkdir(parents=True, exist_ok=True)
-        for name, chart in study_charts(study).items():
+        charts = study_charts(study)
+        for (
+            old
+        ) in DROPPED_CHARTS:  # of an earlier layout: the report shows them no more
+            for suffix in (".svg", ".pdf"):
+                if old not in charts:
+                    (args.figures / f"{old}{suffix}").unlink(missing_ok=True)
+        for name, chart in charts.items():
             (args.figures / f"{name}.svg").write_text(
                 chart_svg(chart), encoding="utf-8"
             )

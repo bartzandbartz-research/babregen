@@ -681,28 +681,29 @@ def test_report_writes_the_report_the_page_and_the_figures_and_reads_only(
     after = sorted(p for p in root.rglob("*") if p.is_file())
     assert after == sorted([*before, study / "REPORT.md"])
     figures = study / "figures"
+    figures.mkdir()
+    (figures / "runs.svg").write_text("<svg/>")  # a chart of an earlier layout
+    (figures / "notes.txt").write_text("kept")
     code = main(
         ["--root", str(root), "report", str(study), "--html", "--figures", str(figures)]
     )
     assert code == 0
+    # only the chart of the part that is done, and no chart of an earlier layout
     names = sorted(p.name for p in figures.iterdir())
-    assert names == sorted(
-        f"{n}.{e}"
-        for n in ("runs", "attempts", "mutation", "verdicts", "categories")
-        for e in ("svg", "pdf")
-    )
+    assert names == ["mutation.pdf", "mutation.svg", "notes.txt"]
     assert (figures / "mutation.pdf").read_bytes().startswith(b"%PDF-1.4")
     text = (study / "REPORT.md").read_text()
     assert "](figures/mutation.svg)" in text
     assert (
         text.replace(
-            "![Mutants of each unit, killed and surviving.](figures/mutation.svg)\n\n",
+            "![Mutants of each unit: killed, and surviving by the verdict of the gate.]"
+            "(figures/mutation.svg)\n\n",
             "",
         )
         == first.decode()
     )
     # the page shows the chart of the one part that is done
-    assert (study / "REPORT.html").read_text().count("<svg") == 1
+    assert (study / "REPORT.html").read_text().count("<figure>") == 1
     # another place for the report, and figures that do not lie below it
     other = tmp_path / "out" / "r.md"
     code = main(
