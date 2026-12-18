@@ -1,4 +1,21 @@
 
+## [0.27.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.26.0...v0.27.0) (2026-12-18)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([2fa399c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2fa399c0aa7e0481f75c5abc8e3ec98590d1079b))
+* **freeze:** executed pages of the evidence records ([cc49c2f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/cc49c2f619daff671addb0cc366fdc97f35cc787))
+
+
+### Features
+
+* **spec:** a fourth record kind. A file `regen/evidence/<id>.toml` is an evidence record: one observation about an intent item of a unit, with the keys `unit`, `intent`, `date`, `origin`, `statement`, `status` (`observed`, `promoted` or `dismissed`), `review_after` and `became`. An observation is no part of the regeneration bundle and no node of the record graph, so it changes no hash and no verdict. ([aab1dd2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/aab1dd22d02c13b481c4ba4b76bb6cf7f8516b0e))
+* **cli:** `babregen add evidence UNIT INTENT-ID --origin O --statement S [--date D] [--review-after D] [--id ID] [--dry-run]` creates a record and never overwrites one.
+* **checks:** three new IDs. `PROV11` (error): an evidence record names a unit or an intent item that does not exist. `PROV12` (warning): an observed record is past `review_after`. `PROV13` (error): a promoted record does not say what it became.
+* **cli:** `babregen why UNIT` lists the open observations of the unit below its nodes. `babregen help example evidence` and `babregen help schema evidence` print the example and the schema.
+
+
 ## [0.26.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.25.0...v0.26.0) (2026-12-18)
 
 
