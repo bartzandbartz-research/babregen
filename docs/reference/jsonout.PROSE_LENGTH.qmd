@@ -1,0 +1,5 @@
+# jsonout.PROSE_LENGTH { #babregen.jsonout.PROSE_LENGTH }
+
+`jsonout.PROSE_LENGTH`
+
+A string value of a record that is longer than this many characters counts as prose.

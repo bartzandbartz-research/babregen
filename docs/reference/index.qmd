@@ -68,6 +68,7 @@ unit drafts and the writers of records.
 | [context.public_contract](context.public_contract.qmd#babregen.context.public_contract) | The public contract of a unit: module docstring, signatures and docstrings, no bodies. |
 | [context.build_context](context.build_context.qmd#babregen.context.build_context) | The regeneration bundle of one unit, as Markdown. |
 | [context.bundle_parts](context.bundle_parts.qmd#babregen.context.bundle_parts) | The bundle of one unit as parts, each from one node of the record graph. |
+| [context.bundle_section](context.bundle_section.qmd#babregen.context.bundle_section) | One section of a regeneration bundle: its heading line and the lines below it. |
 | [context.Part](context.Part.qmd#babregen.context.Part) | A run of lines of the bundle that comes from one node of the record graph. |
 | [context.decision_lines](context.decision_lines.qmd#babregen.context.decision_lines) | One decision record as the lines of the bundle: heading, fields, a blank line. |
 | [graph.unit_nodes](graph.unit_nodes.qmd#babregen.graph.unit_nodes) | The hash of every node of one unit, by node id. |
@@ -171,6 +172,7 @@ Judge a candidate module by the acceptance rule `accept/1` and record the run
 | [judge.Tally](judge.Tally.qmd#babregen.judge.Tally) | Counts of one pytest run, or of the dependents of a unit. |
 | [judge.evaluate](judge.evaluate.qmd#babregen.judge.evaluate) | Run `tests` like `run_pytest`, counting a timeout as one error. |
 | [judge.run_pytest](judge.run_pytest.qmd#babregen.judge.run_pytest) | Run `tests` in `worktree` against its source directory. |
+| [judge.collect_evaluations](judge.collect_evaluations.qmd#babregen.judge.collect_evaluations) | The number of durable evaluations that pytest collects in each of `files`. |
 | [judge.run_dependents](judge.run_dependents.qmd#babregen.judge.run_dependents) | Run the unit's dependents against the module in `worktree`. |
 | [judge.scratch_worktree](judge.scratch_worktree.qmd#babregen.judge.scratch_worktree) | A detached worktree of `rev` in which the unit's module is deleted or replaced. |
 | [judge.base_commit](judge.base_commit.qmd#babregen.judge.base_commit) | The full SHA of ``HEAD``, if the working tree is clean. |
@@ -209,6 +211,9 @@ A minimal consistent repository for tests, examples and tutorials.
 | [cli.CRASH_CODE](cli.CRASH_CODE.qmd#babregen.cli.CRASH_CODE) | The exit code after an exception that no command expected (``EX_SOFTWARE``). |
 | [jsonout.check_document](jsonout.check_document.qmd#babregen.jsonout.check_document) | The document of a check: the format number, the summary and the findings. |
 | [jsonout.error_document](jsonout.error_document.qmd#babregen.jsonout.error_document) | The document of records that do not load: the format number and the error. |
+| [jsonout.records_document](jsonout.records_document.qmd#babregen.jsonout.records_document) | The records of a repository as the document of ``babregen records``. |
+| [jsonout.clauses](jsonout.clauses.qmd#babregen.jsonout.clauses) | The numbered clauses of a text such as the decision of a protocol record. |
+| [jsonout.PROSE_LENGTH](jsonout.PROSE_LENGTH.qmd#babregen.jsonout.PROSE_LENGTH) | A string value of a record that is longer than this many characters counts as prose. |
 | [commands.add_command](commands.add_command.qmd#babregen.commands.add_command) | Add one command to the sub-parsers and return its parser. |
 | [commands.registrars](commands.registrars.qmd#babregen.commands.registrars) | The ``register`` function of every module of this package that has one. |
 | [commands.order](commands.order.qmd#babregen.commands.order) | The `registers` in the order of their ``position`` (then of their module and name). |
@@ -283,6 +288,8 @@ and the steps of the coding and of the gate.
 | [review.runs.dependents_failures](review.runs.dependents_failures.qmd#babregen.review.runs.dependents_failures) | The lines ``FAIL ...`` of ``dependents.txt``, without the word ``FAIL``. |
 | [review.runs.candidate_file](review.runs.candidate_file.qmd#babregen.review.runs.candidate_file) | The kept module of attempt `n` (``<stem>-<n>.py``), or ``None``. |
 | [review.runs.file_at](review.runs.file_at.qmd#babregen.review.runs.file_at) | The text of a project file at `commit`, wherever the project lies in its repository. |
+| [review.runs.runs_document](review.runs.runs_document.qmd#babregen.review.runs.runs_document) | The run directories below `directory` as the document of ``babregen runs``. |
+| [review.runs.session_replies](review.runs.session_replies.qmd#babregen.review.runs.session_replies) | The replies of the model in the sessions of a run, in the order of the log. |
 | [review.coding.start](review.coding.start.qmd#babregen.review.coding.start) | Open a coding: write the manifest, the two briefs and ``proposals/``. |
 | [review.coding.check](review.coding.check.qmd#babregen.review.coding.check) | Verify what exists of a coding: the proposals, both pages and both answers files. |
 | [review.coding.page](review.coding.page.qmd#babregen.review.coding.page) | Write the page of the next stage: ``coding-own.html`` or ``coding-final.html``. |

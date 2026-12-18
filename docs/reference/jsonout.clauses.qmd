@@ -1,0 +1,33 @@
+# jsonout.clauses { #babregen.jsonout.clauses }
+
+```python
+jsonout.clauses(text)
+```
+
+The numbered clauses of a text such as the decision of a protocol record.
+
+A clause begins with its number in parentheses, a title that starts with a capital
+letter, and a colon: ``(3) Controls: ...``. The numbers count from 1 without a gap. A
+number in parentheses inside a sentence, as in ``the model of clause (6) through``,
+begins no clause, because no title with a colon follows it.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                                                  | Default    |
+|--------|--------------|--------------------------------------------------------------|------------|
+| text   | [str](`str`) | The text. Line breaks and runs of blanks count as one blank. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                                                                                                                                                                                           |
+|--------|----------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``preamble`` (the text before the first clause) and ``clauses``, a list of ``n``, ``title`` and ``text`` in the order of the numbers. The text of a clause begins with its number and ends before the next clause. A text without a clause (1) gives the whole text as the preamble and no clause. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.jsonout import clauses
+
+found = clauses("A study. (1) Freeze: the tag v1. (2) Units: both, see (1).")
+print(found["preamble"], [(c["n"], c["title"]) for c in found["clauses"]])
+```

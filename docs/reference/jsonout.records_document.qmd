@@ -1,0 +1,38 @@
+# jsonout.records_document { #babregen.jsonout.records_document }
+
+```python
+jsonout.records_document(spec)
+```
+
+The records of a repository as the document of ``babregen records``.
+
+The document holds every record as its file states it, not as the loader folds it,
+with the facts that follow from the file and from the module of a unit. A report
+reads it in place of the TOML files.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description      | Default    |
+|--------|----------------------------------------|------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|--------|----------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: ``format`` (the integer `FORMAT`), ``package``, ``source_dir``, ``architecture``, ``units`` (by the stem of the record file, in the order of the unit names) and ``decisions`` (by id). Each record has ``path``, ``lines``, ``characters``, ``strings`` (the number of string values), ``wrapped_strings`` (those with a line break inside), ``prose_characters`` (the characters of the string values longer than `PROSE_LENGTH`), ``multiline_strings`` and ``values`` (the loaded table, a date as its ISO text). A unit has also ``unit`` (the dotted name), ``module`` (the path of its module), ``functions`` (``name``, ``first`` and ``last`` line of every function of the module, nested ones included) and ``code_lines`` (the distinct lines of the function bodies without docstrings and comment lines, stripped and sorted). A decision has also ``preamble`` and ``clauses`` of its decision text, as `clauses` returns them. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.jsonout import records_document
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    document = records_document(spec)
+    print(list(document["units"]), list(document["decisions"]))
+```
