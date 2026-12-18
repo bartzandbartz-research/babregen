@@ -19,14 +19,22 @@ What changed, and what a document has to do instead (the rest is unchanged):
 * The text of a finding about a wrong evaluation or decision name gains
   ``; a similar name exists: 'X'`` where a similar name exists, and ``PROV01`` and ``EVAL03`` are at
   the line of the name, not of the item.
-* ``new-unit`` says ``then run babregen check`` and its draft has two more comment lines.
+* ``unit`` says ``then run babregen check`` and its draft has two more comment lines.
 * A record that was wrapped with backslashes is converted; the bundle bytes do not change.
 * ``scaffold`` is ``write`` (``babregen.write``; ``scaffold_unit`` and ``write_unit`` keep their names).
 * The decision records ``pilot-protocol`` and ``rerun-protocol`` of the study, and ``regen/runs/`` of
   the study, are not in babregen; ``regen-tool-spotregen`` is ``regen-tool-babregen``.
-* The units that depend on ``scan`` are five (``write`` joined), the commands are 15, not 9.
-* ``--template`` of ``local`` has a third choice, ``qwen4``, from babregen 0.7.0 on. A document
+* The units that depend on ``scan`` are six (``write`` and ``start`` joined).
+* ``--template`` of ``run`` has a third choice, ``qwen4``, from babregen 0.7.0 on. A document
   that compares the choices with ``["chatml", "mistral"]`` has to name the third one.
+* babregen 0.26.0 renames and merges commands, without aliases; the commands are 20:
+  ``new-unit`` is ``unit`` (``--pace`` is optional, and a dry run also prints the first
+  evaluation file where none exists), ``local`` is ``run``, ``context UNIT [-o FILE]`` is
+  ``why UNIT --bundle [-o FILE]``, ``compact`` is ``check --compact`` and ``measures`` is
+  ``check --measures`` (a section after the output of check, with the exit code of check).
+* ``run`` has no required option in the parser any more: ``--model``, ``--model-sha256``,
+  ``--context-length`` and ``--protocol`` may come from a profile (``babregen.profiles.REQUIRED``),
+  and the default of ``--endpoint`` is in ``babregen.profiles.DEFAULTS``, not in ``cli.py``.
 """
 
 from __future__ import annotations
@@ -65,15 +73,15 @@ SRC = ROOT / "src" / "babregen"
 COMMAND_LINES = [
     ["check"],
     ["check", "--strict"],
-    ["new-unit", "fibonacci", "--pace", "fast"],
-    ["new-unit", "factorial", "--pace", "fast"],
-    ["new-unit", "core.calc", "--pace", "slow", "--dry-run"],
+    ["unit", "fibonacci", "--pace", "fast"],
+    ["unit", "factorial", "--pace", "fast"],
+    ["unit", "core.calc", "--pace", "slow", "--dry-run"],
     ["deletion-test", "fibonacci"],
     ["deletion-test", "factorial"],
-    ["context", "fibonacci"],
-    ["context", "fibonacci", "-o", "bundle.md"],
-    ["measures"],
-    ["compact"],
+    ["why", "fibonacci", "--bundle"],
+    ["why", "fibonacci", "--bundle", "-o", "bundle.md"],
+    ["check", "--measures"],
+    ["check", "--compact"],
     ["mutate", "fibonacci", "--timeout", "10"],
     ["mutate", "primes", "--timeout", "5"],
     [
@@ -93,7 +101,7 @@ COMMAND_LINES = [
         "d",
     ],
     [
-        "local",
+        "run",
         "fibonacci",
         "--model",
         "qwen/qwen3-coder-30b",
@@ -119,7 +127,7 @@ COMMAND_LINES = [
         "1",
     ],
     [  # the archive runs of babregen-examples with Qwen4, from babregen 0.7.0 on
-        "local",
+        "run",
         "fibonacci",
         "--model",
         "qwen4-35b-a3b",
@@ -145,7 +153,7 @@ COMMAND_LINES = [
         "1",
     ],
     [
-        "local",
+        "run",
         "fibonacci",
         "--model",
         "m",
@@ -295,7 +303,7 @@ def test_the_bundle_and_the_importers_behave_as_the_report_probes_them(tmp_path)
 # --- the command lines -------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("line", COMMAND_LINES, ids=lambda line: " ".join(line[:3]))
+@pytest.mark.parametrize("line", COMMAND_LINES, ids=lambda line: " ".join(line[:4]))
 def test_every_command_line_of_the_documents_parses(line):
     args = build_parser().parse_args(line)
     assert args.command == line[0] and callable(args.handler)
@@ -326,19 +334,13 @@ def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
         elif line.strip():
             described[last] += " " + line.strip()
     assert list(described) == names
-    assert {
-        "check",
-        "deletion-test",
-        "context",
-        "compact",
-        "measures",
-        "mutate",
-        "score",
-    } <= set(names)
-    assert {"new-unit", "local"} <= set(names)  # the nine of 0.15 are all there
-    assert (
-        len(names) == 26
-    )  # explain, example, new-decision, add-intent, add-consumer, schema, coding, gate, rescore, plan, add-deviation, redraft, graph, why, stale, trace
+    assert {"check", "deletion-test", "mutate", "score"} <= set(names)
+    # the other five of 0.15 under their names of 0.26.0: context is `why --bundle`,
+    # compact and measures are sections of check
+    assert {"unit", "run", "why"} <= set(names)
+    assert not {"context", "compact", "measures", "new-unit", "local"} & set(names)
+    # init, next, help, add, coding, gate, rescore, report, plan, redraft, graph, stale, trace
+    assert len(names) == 20
 
 
 def test_the_options_that_the_report_asserts_exist():
@@ -353,7 +355,10 @@ def test_the_options_that_the_report_asserts_exist():
         assert option in commands["score"]._option_string_actions
     for option in ("--out", "--timeout"):
         assert option in commands["mutate"]._option_string_actions
-    assert "-o" in commands["context"]._option_string_actions
+    for option in ("--bundle", "-o"):
+        assert option in commands["why"]._option_string_actions
+    for option in ("--compact", "--measures"):
+        assert option in commands["check"]._option_string_actions
 
 
 def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
@@ -374,9 +379,36 @@ def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
         for name, kw in option.items()
         if "required" in kw and ast.literal_eval(kw["required"])
     )
-    assert required == ["--context-length", "--model", "--model-sha256", "--protocol"]
+    # No option is required by the parser since 0.26.0, and an option that a profile may
+    # set has no default in cli.py: both are stated in profiles.py.
+    assert required == []
+    profiles = {
+        (
+            node.targets[0].id if isinstance(node, ast.Assign) else node.target.id
+        ): node.value
+        for node in ast.parse((SRC / "profiles.py").read_text(encoding="utf-8")).body
+        if isinstance(node, (ast.Assign, ast.AnnAssign))
+    }
+    assert ast.literal_eval(profiles["REQUIRED"]) == (
+        "model",
+        "model_sha256",
+        "context_length",
+        "protocol",
+    )
+    filled = ast.literal_eval(profiles["DEFAULTS"])
+    assert filled == {
+        "endpoint": "http://127.0.0.1:1234",
+        "template": "chatml",
+        "reasoning": "off",
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+    }
+    for name in (*profiles["REQUIRED"].elts, *profiles["DEFAULTS"].keys):
+        kw = option["--" + name.value.replace("_", "-")]
+        assert "default" not in kw and "required" not in kw, name.value
     assert default("--failure-chars") == 12000 and default("--report-tokens") == 4096
-    assert default("--seed") == 1 and default("--endpoint") == "http://127.0.0.1:1234"
+    assert default("--seed") == 1 and filled["endpoint"] == "http://127.0.0.1:1234"
     assert default("--max-tokens") == 8192 and default("--session-timeout") == 900.0
     assert ast.literal_eval(option["--reasoning"]["choices"]) == ["off", "on", "none"]
     # the report reads the first two; qwen4 came with babregen 0.7.0
@@ -386,7 +418,11 @@ def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
         "qwen4",
     ]
     assert {"--allow", "--host", "--canary", "--out", "--attempts"} <= set(option)
-    assert option["--score-timeout"]["default"].id == "DEFAULT_TIMEOUT"
+    # the handler gives --score-timeout its default after the profile had its say
+    assert "default" not in option["--score-timeout"]
+    assert "args.score_timeout = DEFAULT_TIMEOUT" in (SRC / "cli.py").read_text(
+        encoding="utf-8"
+    )
     assert re.search(
         r"^DEFAULT_TIMEOUT = 120\.0$",
         (SRC / "_tools.py").read_text(encoding="utf-8"),
@@ -493,7 +529,7 @@ def test_a_pace_change_reports_every_unit_that_depends_on_the_unit(own):
     }
     found = {Path(path).stem for path, _, id_, _ in findings(out) if id_ == "PACE04"}
     assert code == 1 and found == depending
-    assert depending == {"checks", "context", "measures", "reports", "write"}
+    assert depending == {"checks", "context", "measures", "reports", "start", "write"}
 
 
 def test_a_planted_import_has_the_findings_that_the_report_counts(own):
@@ -518,14 +554,14 @@ def test_a_planted_import_has_the_findings_that_the_report_counts(own):
 
 def test_a_name_outside_the_contract_is_a_delete03_at_the_importer(own):
     edit(
-        own / "src/babregen/commands/context.py",
+        own / "src/babregen/commands/why.py",
         "from babregen.context import build_context",
         "from babregen.context import _stubs, build_context",
     )
     code, out = regen(own, "check")
     hits = [(p, m) for p, _, i, m in findings(out) if i == "DELETE03"]
     assert code == 1 and len(hits) == 1
-    assert hits[0][0].endswith("/commands/context.py") and "'_stubs'" in hits[0][1]
+    assert hits[0][0].endswith("/commands/why.py") and "'_stubs'" in hits[0][1]
 
 
 def test_a_sediment_in_depends_on_is_one_compact04(own):
@@ -539,9 +575,12 @@ def test_a_sediment_in_depends_on_is_one_compact04(own):
         text[text.index("depends_on") : text.index("]", text.index("depends_on")) + 1],
         'depends_on = ["babregen.spec", "babregen.sample"]',
     )
-    _, out = regen(own, "compact")
-    lines = [m for _, _, i, m in findings(out) if i == "COMPACT04"]
+    _, out = regen(own, "check", "--compact")
+    # the candidates are a section after the output of check, which has the finding too
+    check, section = out.split("\ncompaction candidates:\n")
+    lines = [m for _, _, i, m in findings(section) if i == "COMPACT04"]
     assert len(lines) == 1 and "babregen.sample" in lines[0]
+    assert [m for _, _, i, m in findings(check) if i == "COMPACT04"] == lines
 
 
 def test_the_draft_of_every_unit_loads_with_the_keys_the_report_reads(own):
@@ -550,10 +589,18 @@ def test_the_draft_of_every_unit_loads_with_the_keys_the_report_reads(own):
         record = unit.source
         kept = record.read_text(encoding="utf-8")
         record.unlink()
-        code, out = regen(own, "new-unit", name, "--pace", unit.pace, "--dry-run")
+        code, out = regen(own, "unit", name, "--pace", unit.pace, "--dry-run")
         record.write_text(kept, encoding="utf-8")
         assert code == 0, (name, out)
-        draft = tomllib.loads(out)
+        # since 0.26.0 the first evaluation file follows where none has the name
+        # tests/test_regen_eval_<last part of the module>.py
+        record_draft, mark, evaluations = out.partition("\n# tests/test_regen_eval_")
+        if mark:
+            assert evaluations.splitlines()[0].endswith(".py (would be written):")
+            assert not (
+                own / "tests" / f"test_regen_eval_{name.rsplit('.', 1)[1]}.py"
+            ).exists()
+        draft = tomllib.loads(record_draft)
         assert {"public", "depends_on", "unit_tests", "evaluations", "pace"} <= set(
             draft
         )
@@ -570,13 +617,13 @@ def test_the_deletion_test_lists_every_dependent_once(own):
 
 def test_a_bundle_quotes_the_policy_of_the_pace_and_a_bad_request_is_a_user_error(own):
     spec = load_spec(own)
-    code, bundle = regen(own, "context", "context")
+    code, bundle = regen(own, "why", "context", "--bundle")
     policy = spec.architecture.pace_policy[spec.units["babregen.context"].pace]
     assert code == 0 and f"Pace: slow ({policy})." in bundle
-    code, out = regen(own, "context", "no-such-unit")
+    code, out = regen(own, "why", "no-such-unit", "--bundle")
     assert code == 2 and "unknown unit" in out and "# Regeneration bundle" not in out
     (own / spec.units["babregen.context"].evaluations[0]).unlink()
-    code, out = regen(own, "context", "context")
+    code, out = regen(own, "why", "context", "--bundle")
     assert code == 2 and "does not exist" in out and "# Regeneration bundle" not in out
 
 

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Every command that writes a record: ``new-unit``, ``new-decision``, ``add-intent``, ``add-consumer``.
+"""Every command that writes a record: ``unit``, ``add decision``, ``add intent``, ``add consumer``.
 
 A writer either creates a file or appends one complete ``[[...]]`` block to a record; it
 never rewrites existing text, so comments, layout and line endings stay as they are. All
@@ -521,11 +521,11 @@ def _no_duplicates(option: str, values: Sequence[str]) -> None:
             raise SpecError(f"{option} '{value}' is given twice")
 
 
-# --- new-unit -------------------------------------------------------------------------------
+# --- unit -------------------------------------------------------------------------------
 
 
 def _kind_of(ref: str, source_dir: str) -> str:
-    """The kind of a consumer file: the rule of ``new-unit`` and of ``add-consumer``.
+    """The kind of a consumer file: the rule of ``unit`` and of ``add consumer``.
 
     A file that is not Python is a ``doc``, a Python file below the source directory is
     ``code``, one below ``tests`` is a ``test``, any other is ``code``.
@@ -639,7 +639,7 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
         header
         + [""] * bool(header)
         + [
-            f"# Drafted by `babregen new-unit` on {datetime.now(UTC).date().isoformat()}. Review every field;",
+            f"# Drafted by `babregen unit` on {datetime.now(UTC).date().isoformat()}. Review every field;",
             "# `babregen check` fails with INTENT01 until the first [[intent]] item is written.",
             "",
             _prose("summary", summary),
@@ -655,7 +655,7 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
             "",
             '# Intent: what must stay true for any implementation, and why. Ask "what would a',
             '# competent stranger get wrong?" and turn every incident that touched the module into',
-            "# an item with an evaluation and a decision record. `babregen add-intent` appends one.",
+            "# an item with an evaluation and a decision record. `babregen add intent` appends one.",
             "#",
             "# [[intent]]",
             f'# id = "{leaf[:3].upper()}-1"',
@@ -678,7 +678,7 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
         "",
         '# Add what the tree cannot show as kind = "external": downstream files',
         '# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).',
-        "# `babregen add-consumer` appends a consumer; say in its note what it relies on.",
+        "# `babregen add consumer` appends a consumer; say in its note what it relies on.",
     ]
     return target, "\n".join(lines) + "\n"
 
@@ -686,7 +686,7 @@ def scaffold_unit(spec: RegenSpec, module: str, pace: str) -> tuple[Path, str]:
 def write_unit(spec: RegenSpec, module: str, pace: str) -> Written:
     """Write the draft of `scaffold_unit` to disk, reload it and check it.
 
-    This is the sequence behind ``babregen new-unit`` without ``--dry-run``: draft the
+    This is the sequence behind ``babregen unit`` without ``--dry-run``: draft the
     record, load the draft with the strict loader, create the file in ``regen/units/``
     without overwriting one that exists, load the file that now exists and run the unit
     check on it, so the caller sees at once what is still open.
@@ -741,7 +741,7 @@ def write_unit(spec: RegenSpec, module: str, pace: str) -> Written:
     )
 
 
-# --- new-decision ---------------------------------------------------------------------------
+# --- add decision ---------------------------------------------------------------------------
 
 
 def _repository_path(
@@ -796,7 +796,7 @@ def new_decision(
     cite: bool = False,
     dry_run: bool = False,
 ) -> Written:
-    """Create ``regen/decisions/<id>.toml``: the writer behind ``babregen new-decision``.
+    """Create ``regen/decisions/<id>.toml``: the writer behind ``babregen add decision``.
 
     The file is created and never overwritten. The text is the SPDX header of the
     architecture, the keys that were given in the order of the schema, and one
@@ -935,7 +935,7 @@ def new_decision(
             f"it is cited in `decisions` of {_relative(spec, spec.architecture.source)}; "
             "run babregen check"
             if cite
-            else "cite it from an intent item (babregen add-intent UNIT --decision "
+            else "cite it from an intent item (babregen add intent UNIT --decision "
             f"{decision_id}) or from `decisions` of architecture.toml, then run babregen check"
         ),
     )
@@ -1014,7 +1014,7 @@ def _cited(spec: RegenSpec, decision_id: str) -> tuple[Path, bytes, bytes] | Non
     return real, new_text.encode("utf-8"), old
 
 
-# --- add-intent and add-consumer ------------------------------------------------------------
+# --- add intent and add consumer ------------------------------------------------------------
 
 
 def _next_intent_id(unit: Unit) -> str:
@@ -1024,7 +1024,7 @@ def _next_intent_id(unit: Unit) -> str:
     ``CAL-`` and ``CALC-`` are two prefixes. The dominant one is the most common (the first
     seen on a tie); its number is the highest of its items plus one, with the zeros that the
     highest one had. With no item that has such an id, the prefix is the first three letters
-    of the module name in upper case, as ``new-unit`` suggests.
+    of the module name in upper case, as ``unit`` suggests.
     """
     counts: Counter[str] = Counter()
     highest: dict[str, str] = {}
@@ -1093,7 +1093,7 @@ def add_intent(
     decisions: Sequence[str] = (),
     dry_run: bool = False,
 ) -> Written:
-    """Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add-intent``.
+    """Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add intent``.
 
     The prose is given, never drafted: the loader rejects an empty required string, and a
     placeholder that passed it would pass in silence. Every evaluation must be defined in
@@ -1191,7 +1191,7 @@ def add_intent(
     if not evaluations:
         next_ = "write the evaluation and name it in `evaluations` of the item, then run babregen check"
     elif not decisions:
-        next_ = "write the decision record behind the item (babregen new-decision), then run babregen check"
+        next_ = "write the decision record behind the item (babregen add decision), then run babregen check"
     else:
         next_ = "run babregen check"
     return _append_to_unit(spec, target, "intent", item, next_, dry_run)
@@ -1206,7 +1206,7 @@ def add_consumer(
     note: str = "",
     dry_run: bool = False,
 ) -> Written:
-    """Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add-consumer``.
+    """Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add consumer``.
 
     Args:
         spec: The loaded spec.
@@ -1214,7 +1214,7 @@ def add_consumer(
         ref: A repository-relative path in its plain form, or, for kind ``external``, free
             text such as ``<repo>:<path>``.
         kind: ``code``, ``test``, ``doc`` or ``external``. By default the rule of
-            ``new-unit``: a file that is not Python is a ``doc``, a Python file below the
+            ``unit``: a file that is not Python is a ``doc``, a Python file below the
             source directory is ``code``, one below ``tests`` is a ``test``, any other
             is ``code``.
         note: What the consumer relies on (prose). Without it the block has no ``note``.

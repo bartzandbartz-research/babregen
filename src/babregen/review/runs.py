@@ -3,7 +3,7 @@
 
 """Read a run directory for review: the record, the final attempt and the failures.
 
-A run directory is what ``babregen score`` or ``babregen local`` wrote. This module reads
+A run directory is what ``babregen score`` or ``babregen run`` wrote. This module reads
 it and nothing else: ``run.toml``, the failing evaluations that the runner printed into
 ``evaluations-<n>.txt`` after the line `SUMMARY`, the dependents that failed, and the
 list of files. It never judges and never writes.

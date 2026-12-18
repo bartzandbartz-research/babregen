@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""What ``babregen new-unit`` drafts, compared with the unit record that a commit holds.
+"""What ``babregen unit`` drafts, compared with the unit record that a commit holds.
 
 ``babregen redraft`` answers one question for each unit: how much of the record can the
 tool derive from the tree? It checks the commit out into a throw-away worktree, deletes the
@@ -148,7 +148,7 @@ def compare_draft(
     Args:
         unit: Dotted module name of the unit.
         record_text: The unit record as the commit holds it.
-        draft_text: The draft that ``new-unit`` writes for the same module.
+        draft_text: The draft that ``unit`` writes for the same module.
         findings: The findings of the check that concern the draft, as `redraft` selects
             them: the ones that name the record file or the unit.
         commit: The full hash of the commit, stored in the result.

@@ -748,9 +748,7 @@ def test_the_first_item_gets_the_prefix_of_new_unit(repo):
     )
     assert not load_spec(repo).units[UNIT_NAME].intent
     done = add_intent(load_spec(repo), "core.calc", **INTENT_ARGS)
-    assert (
-        'id = "CAL-1"' in done.text
-    )  # the first three letters of the module, as new-unit
+    assert 'id = "CAL-1"' in done.text  # the first three letters of the module, as unit
     assert unit_item(repo, "CAL-1").scope == "add"
 
 

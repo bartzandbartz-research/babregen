@@ -1017,7 +1017,7 @@ def test_the_drafts_of_the_records_are_compared_at_the_base_commit(git_repo):
     assert f"- {UNIT}: errors INTENT01. Warnings COMPACT05 (1)." in section
     for sentence in (
         "is deleted on a temporary checkout of the base commit",
-        "`babregen new-unit` drafts it anew",
+        "`babregen unit` drafts it anew",
         "compared with the record field by field",
         "No model and no person takes part",
         "the working tree is not changed",

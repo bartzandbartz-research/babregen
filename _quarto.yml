@@ -108,7 +108,7 @@ website:
           - text: "Measures"
             file: docs/tutorials/measures.qmd
           - text: "Draft a unit"
-            file: docs/tutorials/new-unit.qmd
+            file: docs/tutorials/unit.qmd
           - text: "Vectors as durable evaluations"
             file: docs/tutorials/vectors.qmd
       - text: "Scoring and regeneration"
@@ -253,6 +253,36 @@ website:
                 file: docs/reference/events.EVENTS_FILE.qmd
               - text: "EVENTS_FORMAT"
                 file: docs/reference/events.EVENTS_FORMAT.qmd
+              - text: "profiles.load_profiles"
+                file: docs/reference/profiles.load_profiles.qmd
+              - text: "profiles.choose_profile"
+                file: docs/reference/profiles.choose_profile.qmd
+              - text: "profiles.fill_options"
+                file: docs/reference/profiles.fill_options.qmd
+              - text: "profiles.profile_text"
+                file: docs/reference/profiles.profile_text.qmd
+              - text: "profiles.Profile"
+                file: docs/reference/profiles.Profile.qmd
+              - text: "profiles.PROFILES_FILE"
+                file: docs/reference/profiles.PROFILES_FILE.qmd
+              - text: "profiles.REQUIRED"
+                file: docs/reference/profiles.REQUIRED.qmd
+              - text: "profiles.DEFAULTS"
+                file: docs/reference/profiles.DEFAULTS.qmd
+              - text: "start.draft_architecture"
+                file: docs/reference/start.draft_architecture.qmd
+              - text: "start.write_architecture"
+                file: docs/reference/start.write_architecture.qmd
+              - text: "start.draft_evaluations"
+                file: docs/reference/start.draft_evaluations.qmd
+              - text: "start.write_evaluations"
+                file: docs/reference/start.write_evaluations.qmd
+              - text: "start.unrecorded_modules"
+                file: docs/reference/start.unrecorded_modules.qmd
+              - text: "start.next_step"
+                file: docs/reference/start.next_step.qmd
+              - text: "start.Step"
+                file: docs/reference/start.Step.qmd
               - text: "compaction_report"
                 file: docs/reference/compact.compaction_report.qmd
               - text: "compaction_summary"
@@ -646,7 +676,7 @@ quartodoc:
         - scan.find_importers
     - title: "Reports and drafts"
       desc: |
-        Markdown reports, the regeneration bundle, the record graph, the events of a run, compaction candidates,
+        Markdown reports, the regeneration bundle, the record graph, the events of a run, model profiles, the drafts of a new project, compaction candidates,
         unit drafts and the writers of records.
       contents:
         - reports.deletion_test
@@ -680,6 +710,21 @@ quartodoc:
         - events.EventLog
         - events.EVENTS_FILE
         - events.EVENTS_FORMAT
+        - profiles.load_profiles
+        - profiles.choose_profile
+        - profiles.fill_options
+        - profiles.profile_text
+        - profiles.Profile
+        - profiles.PROFILES_FILE
+        - profiles.REQUIRED
+        - profiles.DEFAULTS
+        - start.draft_architecture
+        - start.write_architecture
+        - start.draft_evaluations
+        - start.write_evaluations
+        - start.unrecorded_modules
+        - start.next_step
+        - start.Step
         - compact.compaction_report
         - compact.compaction_summary
         - write.scaffold_unit

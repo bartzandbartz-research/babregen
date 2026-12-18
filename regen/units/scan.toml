@@ -165,7 +165,7 @@ top-level defs, classes, type aliases and plain-name assignment targets; public_
 gives the names that a module offers: the strings of its last top-level `__all__` when
 that is a list or tuple of strings (annotated or not), else its top-level defs, classes
 and UPPER_CASE constants (plain-name targets of assignments, annotated or not) that do
-not begin with an underscore, in module order and once each, so that new-unit and the
+not begin with an underscore, in module order and once each, so that unit and the
 contract of a dependency (CTX-8) apply one rule; is_literal is true when
 `ast.literal_eval` accepts the expression; evaluation_lines maps every
 top-level `test*` function and every `test*` method of a top-level `Test*` class
@@ -247,7 +247,7 @@ and the measures use."""
 reason = """
 EVAL03, COMPACT05 and the coverage of `measures` must agree on what is defined. With
 three definitions an intent item that named `TestK::test_k` passed `babregen check` and
-counted 0 of 1 in `babregen measures`: the report of coverage contradicted the check it
+counted 0 of 1 in `babregen check --measures`: the report of coverage contradicted the check it
 is meant to summarise."""
 evaluations = [
     "test_defined_evaluations_maps_each_name_to_its_file_and_line",
@@ -284,7 +284,7 @@ note = "the deletion test lists spec_importers as the blast radius"
 [[consumers]]
 ref = "src/babregen/write.py"
 kind = "code"
-note = "new-unit drafts depends_on with imports_of, public with public_names and the consumers with find_importers; add-intent refuses an evaluation that defined_evaluations does not list"
+note = "unit drafts depends_on with imports_of, public with public_names and the consumers with find_importers; add intent refuses an evaluation that defined_evaluations does not list"
 
 [[consumers]]
 ref = "tests/test_downstream_surface.py"
@@ -292,3 +292,7 @@ kind = "test"
 note = """
 pins that find_importers follows re-exports and not references by string, and that
 defined_evaluations lists the evaluations of the sample"""
+
+[[consumers]]
+ref = "src/babregen/start.py"
+kind = "code"

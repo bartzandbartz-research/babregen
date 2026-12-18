@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The first steps of a project: a draft of regen/architecture.toml from the source tree, a
+first evaluation file with one failing test for each public name of a module, and the step
+that comes next in a project with its command. A draft is a start that a person reviews."""
+pace = "slow"
+public = [
+    "Step",
+    "draft_architecture",
+    "draft_evaluations",
+    "next_step",
+    "unrecorded_modules",
+    "write_architecture",
+    "write_evaluations",
+]
+depends_on = [
+    "babregen._tools",
+    "babregen.checks.run_checks",
+    "babregen.graph",
+    "babregen.scan",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_start.py"]
+unit_tests = ["tests/test_path_cli.py"]
+
+[[consumers]]
+ref = "src/babregen/commands/init.py"
+kind = "code"
+note = "babregen init writes the draft of the architecture file"
+
+[[consumers]]
+ref = "src/babregen/commands/unit.py"
+kind = "code"
+note = "babregen unit writes the first evaluation file of a module"
+
+[[consumers]]
+ref = "src/babregen/commands/next.py"
+kind = "code"
+note = "babregen next prints the next step"
+
+[[intent]]
+id = "STA-1"
+scope = "draft_architecture, write_architecture"
+invariant = """
+The draft names the package and its source directory, found in src or in the root when they
+are not given, and lists every subpackage and top-level module with exactly the subpackages
+that it imports. Two that import each other are a known cycle. The written file loads, and
+check_architecture finds nothing in it. Several packages without a name, and no package,
+raise ConfigurationError. An architecture file that exists is never overwritten."""
+reason = """
+The architecture file was the first file that a new user wrote from an empty page, and the
+check refused it until every edge was right. A draft that the check accepts turns this into
+a review. An overwritten file would lose the edges that a person removed on purpose."""
+evaluations = [
+    "test_the_draft_lists_every_subpackage_with_the_imports_of_today",
+    "test_the_written_architecture_loads_and_passes_its_check",
+    "test_a_cycle_between_subpackages_is_drafted_as_a_known_cycle",
+    "test_the_package_is_found_or_must_be_named",
+    "test_an_architecture_file_is_never_overwritten",
+]
+
+[[intent]]
+id = "STA-2"
+scope = "draft_evaluations, write_evaluations"
+invariant = """
+The first evaluation file of a module is tests/test_regen_eval_<last part of the module
+name>.py. It carries the marker pytest.mark.regen, imports the public names of the module and
+holds one test for each of them, and every test fails. A file that exists is never changed."""
+reason = """
+A test that passes before a person has written it would accept any candidate, so a draft must
+fail. The file name is the one that the draft of the unit record looks for, so the record
+names the file without an edit."""
+evaluations = [
+    "test_the_first_evaluation_file_has_a_failing_test_for_each_public_name",
+    "test_an_evaluation_file_that_exists_is_never_changed",
+]
+
+[[intent]]
+id = "STA-3"
+scope = "next_step, unrecorded_modules"
+invariant = """
+next_step names one step and its command, in the order of the work: babregen init without an
+architecture file, babregen unit for the first module without a record while no unit is
+recorded, babregen help with the id of the first error while the check has errors, and
+babregen run for the first unit that is stale or has no run. With a clean check and current
+units the command is empty. The function writes nothing."""
+reason = """
+A new user does not know which of the commands comes next, and a wrong first command ends in
+an error about a file that does not exist yet. One answer that is always a command that
+exists replaces the reading of a tutorial for this question."""
+evaluations = [
+    "test_next_step_follows_the_order_of_the_work",
+    "test_next_step_names_the_first_error_of_the_check",
+]

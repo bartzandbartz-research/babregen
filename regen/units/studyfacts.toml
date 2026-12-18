@@ -111,7 +111,7 @@ id = "FACTS-3"
 scope = "read_deviations, DEVIATIONS"
 invariant = """
 read_deviations reads the file DEVIATIONS (deviations.toml) of a study directory as babregen
-add-deviation writes it: the blocks [[deviation]] with an id, the number of the clause and a
+add deviation writes it: the blocks [[deviation]] with an id, the number of the clause and a
 text, in the order of the file. A file that does not exist holds no block. A file that is not
 valid TOML, holds another key or block, or lacks one of the three keys or has one of another
 type is a ConfigurationError that names the file. The command and babregen report read the file

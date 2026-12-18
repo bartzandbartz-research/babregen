@@ -50,7 +50,7 @@ note = ""
 
 # Add what the tree cannot show as kind = "external": downstream files
 # (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
-# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+# `babregen add consumer` appends a consumer; say in its note what it relies on.
 
 [[intent]]
 id = "STU-1"
@@ -294,7 +294,7 @@ invariant = """
 read_study compares the units of the study with their drafts at the base commit, with
 babregen.redraft, in a temporary worktree, and keeps the rows in Study.drafts. The report shows
 them as the table of redraft_cells, the line of check IDs of each unit and three sentences that
-say what the comparison is: the record is deleted on a checkout of the base commit, new-unit
+say what the comparison is: the record is deleted on a checkout of the base commit, unit
 drafts it anew, the draft is compared field by field, no model and no person takes part and the
 working tree is not changed. If the runs name no base commit or more than one, if the project is
 in no git repository or git cannot be run, if the repository does not know the base commit, or

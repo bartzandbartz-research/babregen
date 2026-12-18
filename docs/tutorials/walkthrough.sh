@@ -194,11 +194,11 @@ run "cat regen/architecture.toml"
 expect 0 "babregen check"
 
 section "A unit record, drafted by the tool"
-expect 0 "babregen new-unit fibonacci --pace fast"
+expect 0 "babregen unit fibonacci --pace fast"
 run "cat regen/units/fibonacci.toml"
 expect 1 "babregen check"
 note "What a check ID means:"
-expect 0 "babregen explain INTENT01"
+expect 0 "babregen help INTENT01"
 
 section "Evaluations and intent"
 add tests/test_regen_eval_fibonacci.py
@@ -223,7 +223,7 @@ note "Help in the editor: the JSON Schema of every kind of record, and the file 
     "each schema to its records."
 run "mkdir regen/schemas"
 for kind in architecture unit decision; do
-    expect 0 "babregen schema $kind -o regen/schemas/$kind.schema.json"
+    expect 0 "babregen help schema $kind -o regen/schemas/$kind.schema.json"
 done
 add .taplo.toml .vscode
 run "sed -n '7,\$p' .taplo.toml"
@@ -238,8 +238,8 @@ reset
 note "The fix: drop the import, and declare the script as a consumer of primes. The" \
     "command appends the block; --dry-run prints it and writes nothing."
 run "printf 'from mathregen.primes import nth_prime\n\nprint([nth_prime(n) for n in range(1, 21)])\n' > scripts/first_primes.py"
-expect 0 "babregen add-consumer primes scripts/first_primes.py --note 'prints the first twenty primes' --dry-run"
-expect 0 "babregen add-consumer primes scripts/first_primes.py --note 'prints the first twenty primes'"
+expect 0 "babregen add consumer primes scripts/first_primes.py --note 'prints the first twenty primes' --dry-run"
+expect 0 "babregen add consumer primes scripts/first_primes.py --note 'prints the first twenty primes'"
 expect 0 "babregen check"
 reset
 note "A misspelled evaluation name in intent item FIB-3:"
@@ -252,14 +252,14 @@ reset
 section "The deletion test"
 expect 0 "babregen deletion-test fibonacci"
 note "The bundle, the input of an author who writes the module again: its headings,"
-run "babregen context fibonacci > ../bundle.md && grep '^#' ../bundle.md"
+run "babregen why --bundle fibonacci > ../bundle.md && grep '^#' ../bundle.md"
 note "its public contract, where the body of the function is replaced by ...,"
 run "sed -n '/^## Public contract/,/^## Durable evaluations/p' ../bundle.md | sed '\$d'"
 note "and the loop of the implementation, which is in the module but not in the bundle:"
 run "grep -c 'previous + current' src/mathregen/fibonacci.py ../bundle.md"
 
 section "How good are the evaluations?"
-expect 0 "babregen measures"
+expect 0 "babregen check --measures"
 expect 0 "babregen mutate fibonacci --timeout 10"
 note "Suppose the evaluation for bool had been forgotten:"
 run "sed -i.bak '/def test_a_bool_index_raises_type_error/,\$d' tests/test_regen_eval_fibonacci.py && rm tests/test_regen_eval_fibonacci.py.bak"
@@ -284,7 +284,7 @@ run "grep -E '^(accepted|rule|unit_tests_(passed|errors)) =' ../runs/primes_siev
 
 note "" "A candidate written by a model. The model run is not repeated here. It was made once," \
     "with commands of the form" \
-    "    babregen local UNIT --model M --model-sha256 H --context-length N --protocol ID ..." \
+    "    babregen run UNIT --model M --model-sha256 H --context-length N --protocol ID ..." \
     "The active protocol record, which the runs name:"
 run "sed -n '1,25p' regen/decisions/regen-protocol-qwen4-0-11.toml"
 note "The archive of the runs, in mathregen/regen/runs of the examples. It holds three sets:" \
@@ -328,7 +328,7 @@ note "An allowed import that fibonacci does not use, and a README that no longer
 edit regen/architecture.toml 'fibonacci = []' 'fibonacci = ["primes"]'
 edit README.md nth_prime p
 edit README.md mathregen.primes "the second module"
-expect 0 "babregen compact"
+expect 0 "babregen check --compact"
 expect 1 "babregen check --strict" "tail -n 1"
 reset
 note "The guard of the package: the strict check next to the linter, before every push."
@@ -341,12 +341,12 @@ expect 1 "babregen check"
 note "A place in the architecture, a drafted record, and an evaluation file with one test:"
 run "sed -i.bak 's/^primes = \[\]\$/&\\
 factorial = []/' regen/architecture.toml && rm regen/architecture.toml.bak"
-expect 0 "babregen new-unit factorial --pace fast" "tail -n 2"
+expect 0 "babregen unit factorial --pace fast" "tail -n 2"
 run "printf 'import pytest\n\nfrom mathregen.factorial import factorial\n\npytestmark = pytest.mark.regen\n\n\ndef test_the_empty_product_is_one():\n    assert factorial(0) == 1\n' > tests/test_regen_eval_factorial.py"
 edit regen/units/factorial.toml 'evaluations = []' 'evaluations = ["tests/test_regen_eval_factorial.py"]'
 note "A decision record and an intent item, written by commands. First a dry run:"
-decision="babregen new-decision empty-product --title 'factorial(0) is 1' --driver 'A loop that starts at the wrong value returns 0 for every n.' --decision 'factorial(0) == 1, the empty product.' --approved-by maintainer"
-intent="babregen add-intent factorial --scope factorial --invariant 'factorial(0) == 1' --reason 'The empty product is 1, and a loop that starts at 0 returns 0 for every n.' --decision empty-product"
+decision="babregen add decision empty-product --title 'factorial(0) is 1' --driver 'A loop that starts at the wrong value returns 0 for every n.' --decision 'factorial(0) == 1, the empty product.' --approved-by maintainer"
+intent="babregen add intent factorial --scope factorial --invariant 'factorial(0) == 1' --reason 'The empty product is 1, and a loop that starts at 0 returns 0 for every n.' --decision empty-product"
 expect 0 "$decision --dry-run"
 expect 0 "$decision"
 note "The intent item, at first with a typo in the name of the evaluation:"

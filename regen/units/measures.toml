@@ -6,7 +6,7 @@ Two measures of a unit's specification: intent coverage (the share of intent ite
 name evaluations the unit defines) and specification size (the lines of the unit record,
 of the decision records its intent cites and of its evaluation files, against the lines
 of the implementation). It reads files and runs nothing. The Markdown table of
-`babregen measures` is a contract, because reports and golden files compare it."""
+`babregen check --measures` is a contract, because reports and golden files compare it."""
 pace = "slow"
 public = [
     "FORMAT",
@@ -117,11 +117,6 @@ kind = "code"
 note = "re-exports the four public names"
 
 [[consumers]]
-ref = "src/babregen/commands/measures.py"
-kind = "code"
-note = "the command `babregen measures` prints the table"
-
-[[consumers]]
 ref = "tests/test_regen_eval_checks.py"
 kind = "test"
 note = ""
@@ -133,7 +128,7 @@ note = "golden tables of the clean and the broken repository"
 
 [[intent]]
 id = "MSR-5"
-scope = "measures_document, FORMAT, babregen measures --format json"
+scope = "measures_document, FORMAT, babregen check --measures --format json"
 invariant = """
 The document is a dict with the keys format (the integer 1), units and total. Each unit object,
 and the total object, holds every value of UnitMeasures under stable keys, in this order: unit,
@@ -158,3 +153,7 @@ decisions = ["measures-provenance"]
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = "reads the document of measures_document and compares it with the command"
+
+[[consumers]]
+ref = "src/babregen/commands/check.py"
+kind = "code"

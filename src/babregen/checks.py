@@ -645,7 +645,7 @@ def check_unit(spec: RegenSpec, unit: Unit) -> list[Finding]:
             ``PROV09`` when the newest archived run under ``regen/runs/`` judged another
             bundle or module than the current one. ``INTENT02`` and ``EVAL03`` read the
             evaluations from `babregen.scan.defined_evaluations`, the definition that
-            ``babregen measures`` uses for coverage. A module that is missing
+            ``babregen check --measures`` uses for coverage. A module that is missing
             (``COMPILE05``) or does not parse (``COMPILE01``, which `check_architecture`
             reports too) ends the check of the unit after the checks of its record (pace,
             intent, coverage).

@@ -1,19 +1,19 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen new-decision ID ...``: create ``regen/decisions/ID.toml``."""
+"""``babregen add decision ID ...``: create ``regen/decisions/ID.toml``."""
 
 from __future__ import annotations
 
 import argparse
 from datetime import date
 
-from babregen.commands import add_command, position
+from babregen.commands import add_command
 from babregen.commands._output import print_exact
 from babregen.spec import DECISION_STATUSES, RegenSpec, SpecError
 from babregen.write import new_decision
 
-__all__ = ["register"]
+__all__ = ["register_kind"]
 
 
 def _iso_date(text: str) -> date:
@@ -54,12 +54,11 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
-@position(13)
-def register(sub: argparse._SubParsersAction) -> None:
-    """Add the ``new-decision`` command."""
+def register_kind(sub: argparse._SubParsersAction) -> None:
+    """Add the ``add decision`` command."""
     command = add_command(
         sub,
-        "new-decision",
+        "decision",
         _run,
         help="create regen/decisions/ID.toml from the options (never overwrites)",
     )

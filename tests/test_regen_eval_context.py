@@ -809,7 +809,7 @@ def test_the_bundle_carries_the_contracts_of_its_dependencies(root: Path):
     assert "def extra" not in section and "check(" in section  # only the unit's
     assert section.count("def check(") == 1  # the import in names has no stub
     assert "def fn(a, b=2):" in section and "class Klass:" in section
-    # A module without `__all__` shows its public constants as `public` does for new-unit.
+    # A module without `__all__` shows its public constants as `public` does for unit.
     assert (
         "CONST = 1" in section and "_PRIVATE" not in section and "lower" not in section
     )

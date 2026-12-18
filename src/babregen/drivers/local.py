@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Regeneration with a local model in short sessions (``babregen local``).
+"""Regeneration with a local model in short sessions (``babregen run``).
 
 A deterministic driver splits the work into fresh model sessions. Each session
 receives only the context of its step, has its own output and time budget, and leaves
@@ -86,7 +86,7 @@ belongs in ``make guard``; what it archives can be judged again with ``babregen 
 
 Usage::
 
-    babregen local core.calc --model my-model --model-sha256 <64 hex digits> \\
+    babregen run core.calc --model my-model --model-sha256 <64 hex digits> \\
         --context-length 32768 --protocol <decision id> \\
         --allow src/samplepkg/core/helpers.py
 """
@@ -572,7 +572,7 @@ class Session:
         """Remember the options and the log file.
 
         Args:
-            args: The parsed options of ``babregen local``.
+            args: The parsed options of ``babregen run``.
             log: The ``sessions.jsonl`` file to append to.
         """
         self.args = args
@@ -1409,7 +1409,7 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
     Args:
         spec: The loaded spec; its root is the repository.
         unit: The unit to regenerate.
-        args: The parsed options of ``babregen local``, see `babregen.cli.build_parser`.
+        args: The parsed options of ``babregen run``, see `babregen.cli.build_parser`.
 
     Returns:
         int: 0 if `babregen.judge.accept` accepts the final module, 1 if not, 2 if the
@@ -1432,7 +1432,7 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
         from babregen.cli import build_parser
 
         args = build_parser().parse_args(
-            ["local", "core.calc", "--model", "m", "--model-sha256", "0" * 64,
+            ["run", "core.calc", "--model", "m", "--model-sha256", "0" * 64,
              "--context-length", "4096", "--protocol", "my-protocol", "--canary"]
         )
         print(args.unit, args.canary, args.context_length)

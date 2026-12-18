@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""What ``babregen explain ID`` and ``babregen example KIND`` print.
+"""What ``babregen help ID`` and ``babregen help example KIND`` print.
 
 The texts are data: `EXPLANATIONS` holds one `Explanation` per check ID and `EXAMPLES` one
 complete, commented record per record kind. Both use the names of the sample repository
@@ -130,7 +130,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         _INTENT,
         "Write at least one [[intent]] item: scope, invariant, reason, and the "
         "evaluations that check it. Ask what a competent stranger would get wrong. "
-        "`babregen add-intent UNIT` appends the block.",
+        "`babregen add intent UNIT` appends the block.",
     ),
     "INTENT02": Explanation(
         _UNIT,
@@ -263,7 +263,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         'decisions = ["why-ad"]',
         'decisions = ["why-add"]',
         "Correct the id (the finding names a similar one), or write the decision record "
-        "with `babregen new-decision ID`. The id is the file name without `.toml`.",
+        "with `babregen add decision ID`. The id is the file name without `.toml`.",
     ),
     "PROV02": Explanation(
         _ARCH,
@@ -318,7 +318,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         'bundle_sha256 = "sha256 of the bundle of an earlier day"',
         'bundle_sha256 = "<sha256 of the current bundle>"',
         "The records changed after the newest archived run. Its verdict is evidence of "
-        "its day only: regenerate the unit (`babregen local`) or score a candidate "
+        "its day only: regenerate the unit (`babregen run`) or score a candidate "
         "(`babregen score`) to get a run that judged the current bundle. Only a "
         'record with status = "completed", a unit that is the record stem of a '
         "unit and a hash under [inputs] is read; any other record that parses is "
@@ -377,14 +377,14 @@ EXPLANATIONS: dict[str, Explanation] = {
         "# no [[consumers]] entry for src/samplepkg/app/main.py",
         _MAIN_CONSUMER,
         "Declare the file as a consumer, with a note that says what it relies on: "
-        "`babregen add-consumer UNIT REF`. A dependent that is not declared is outside "
+        "`babregen add consumer UNIT REF`. A dependent that is not declared is outside "
         "the blast radius of a regeneration.",
     ),
     "DELETE02": Explanation(
         _UNIT,
         'ref = "docs/guides.qmd"',
         'ref = "docs/guide.qmd"',
-        "Correct the path (`babregen add-consumer` suggests a similar one), or delete the "
+        "Correct the path (`babregen add consumer` suggests a similar one), or delete the "
         "entry if the file is gone.",
     ),
     "DELETE03": Explanation(
@@ -457,7 +457,7 @@ EXPLANATIONS: dict[str, Explanation] = {
 }
 """One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table.
 
-The key is the ID, for example ``EVAL03``; ``babregen explain ID`` prints the entry. Every ID
+The key is the ID, for example ``EVAL03``; ``babregen help ID`` prints the entry. Every ID
 of the table has an entry, and a test pins that.
 """
 
@@ -469,7 +469,7 @@ def _indent(text: str) -> str:
 
 
 def explain_text(check_id: str) -> str:
-    """The explanation of one check ID, as ``babregen explain`` prints it.
+    """The explanation of one check ID, as ``babregen help`` prints it.
 
     The text names the level and the condition of the check, a fragment that triggers it, the
     corrected fragment and the usual fix. The ID is accepted in lower case.
@@ -632,7 +632,7 @@ the copies drift, and a fix would have to be made three times."""
 }
 """One complete, commented, valid record for each record kind.
 
-The keys are ``architecture``, ``unit`` and ``decision``; ``babregen example KIND`` prints
+The keys are ``architecture``, ``unit`` and ``decision``; ``babregen help example KIND`` prints
 the entry. Each loads with the strict loader.
 """
 
@@ -669,11 +669,11 @@ timeout_s = 900
 # because whoever drew and sealed the proposals does not rate.
 """,
 }
-"""Templates of files that are no record: what ``babregen example`` prints for them."""
+"""Templates of files that are no record: what ``babregen help example`` prints for them."""
 
 
 def example_text(kind: str) -> str:
-    """The example record of a kind, as ``babregen example`` prints it.
+    """The example record of a kind, as ``babregen help example`` prints it.
 
     Args:
         kind: ``"architecture"``, ``"unit"`` or ``"decision"``.

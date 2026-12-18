@@ -1,18 +1,18 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen add-intent UNIT ...``: append one ``[[intent]]`` block to a unit record."""
+"""``babregen add intent UNIT ...``: append one ``[[intent]]`` block to a unit record."""
 
 from __future__ import annotations
 
 import argparse
 
-from babregen.commands import add_command, position
+from babregen.commands import add_command
 from babregen.commands._output import print_exact
 from babregen.spec import RegenSpec
 from babregen.write import add_intent
 
-__all__ = ["register"]
+__all__ = ["register_kind"]
 
 
 def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
@@ -34,12 +34,11 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
-@position(14)
-def register(sub: argparse._SubParsersAction) -> None:
-    """Add the ``add-intent`` command."""
+def register_kind(sub: argparse._SubParsersAction) -> None:
+    """Add the ``add intent`` command."""
     command = add_command(
         sub,
-        "add-intent",
+        "intent",
         _run,
         help="append one [[intent]] block to the record of a unit",
     )

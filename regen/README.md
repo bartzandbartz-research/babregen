@@ -37,12 +37,12 @@ and the modules of `commands` have none, as `drivers` and `mutation` have none.
 | `units/review.gate.toml` | `babregen.review.gate`, the gate on surviving mutants | `tests/test_regen_eval_review_gate.py`, `tests/test_regen_eval_review_gate_check.py`, `tests/test_regen_eval_review_gate_git.py` | `tests/test_cli_gate.py` |
 | `units/_git.toml` | `babregen._git`, the one function that starts git and its time limits | `tests/test_regen_eval__git.py` | none |
 | `units/figures.toml` | `babregen.figures`, bar charts of counts as SVG and as PDF | `tests/test_regen_eval_figures.py` | none |
-| `units/redraft.toml` | `babregen.redraft`, the draft of `new-unit` against the unit record of a commit | `tests/test_regen_eval_redraft.py` | `tests/test_redraft.py` |
+| `units/redraft.toml` | `babregen.redraft`, the draft of `unit` against the unit record of a commit | `tests/test_regen_eval_redraft.py` | `tests/test_redraft.py` |
 | `units/study.toml` | `babregen.study`, the reader of a study directory and the writer of its report | `tests/test_regen_eval_study.py` | none |
 | `units/studyfacts.toml` | `babregen.studyfacts`, the facts of a study, counted against its plan | `tests/test_regen_eval_studyfacts.py` | none |
 | `units/studyplan.toml` | `babregen.studyplan`, the tracked file of a study, `regen/ui.toml` | `tests/test_regen_eval_studyplan.py` | none |
 
-`babregen measures` shows that every intent item of every unit is covered.
+`babregen check --measures` shows that every intent item of every unit is covered.
 
 **Narrowing `depends_on`.** An entry is narrowed to `module.name` only when the unit
 touches nothing else of that module, and a generator that gets the bundle alone must see the
@@ -70,7 +70,7 @@ nothing; `scan` builds on `spec`; `checks`, `context`, `measures`, `write`, `exp
 `jsonout`, `schema` and `reports` build on `spec` and, where they need it, on `scan` and
 `checks` (`checks` hashes the bundle of `context` to compare it with archived runs); `judge`
 judges a candidate and `mutation` runs pytest through it; only `cli` imports `mutation` and
-the drivers, inside the `local` command, and every other command is a module of `commands`;
+the drivers, inside the `run` command, and every other command is a module of `commands`;
 the subpackage `review` builds on `spec`, `judge` and `_tools` and only the commands `coding` and
 `gate` import it.
 No import cycle is accepted. `[pace]` holds the verification policy of each pace.
@@ -97,7 +97,7 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 | `browser-interface` | a browser interface in the package, standard library only |
 | `interface-moves-to-babregen-slm` | the browser interface moves to the package babregen-slm; babregen is a command line tool |
 | `bundle-names-keys` | the bundle and the prompts call every object by one name |
-| `cite-edits-one-line` | `new-decision --cite` may add one id to the one-line list `decisions` of the architecture |
+| `cite-edits-one-line` | `add decision --cite` may add one id to the one-line list `decisions` of the architecture |
 | `git-has-one-starter`, `git-calls-have-a-time-limit` | babregen starts git in one function of `_git`, with a time limit |
 | `study-report`, `report-checks-the-archive`, `report-shares-the-study-rules` | `babregen report` reads a study directory, recomputes the hashes of the archive and counts with the rules of `studyfacts` |
 | `drafts-are-compared-in-the-report` | the tool compares the draft of a unit record with the record |
@@ -105,7 +105,7 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 
 ## Runs
 
-`runs/` holds the runs that `babregen local`, `babregen score` and `babregen mutate`
+`runs/` holds the runs that `babregen run`, `babregen score` and `babregen mutate`
 archive. It does not exist in this tree: the runs of spotregen 0.15.0 stay in the spotregen
 repository (tag `v0.15.0`) and those of the studies of babregen on branches (`archive/v1`).
 A `run.toml` binds its verdict to the bundle and module it judged, so `babregen check`

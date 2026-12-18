@@ -6,41 +6,46 @@
 Subcommands, in the order of ``--help``::
 
     babregen --version                   # print the installed version
-    babregen check [--strict] [--format {text,json}]   # the static check
+    babregen init [--package NAME] [--source-dir DIR] [--dry-run]
+                                          # draft regen/architecture.toml from the tree
+    babregen check [--strict] [--compact] [--measures] [--format {text,json}]
+                                          # the static check, with two optional sections
+    babregen next                        # what to do next, with the command for it
     babregen deletion-test UNIT          # blast radius and knowledge gaps
-    babregen context UNIT [-o FILE]      # regeneration bundle, no bodies
-    babregen compact                     # compaction candidates
-    babregen measures [--format {text,json}]   # pace, coverage and specification size
     babregen mutate UNIT [...]           # mutation score (planted mutants)
     babregen score UNIT FILE [...]       # judge a candidate module (accept/2)
-    babregen new-unit MODULE --pace P [--dry-run]
-    babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID
+    babregen unit MODULE [--pace P] [--dry-run]
+                                          # draft a unit record and a first evaluation file
+    babregen run UNIT [--profile NAME] [...]
                                           # a local model server in short sessions
-    babregen schema KIND [-o FILE]       # JSON Schema of a record kind
-    babregen explain ID                  # what a check means, with a wrong and a right fragment
-    babregen example KIND                # one complete, commented record
-    babregen new-decision ID --title T --driver T --decision T --approved-by NAME
-    babregen add-intent UNIT --scope T --invariant T --reason T
-    babregen add-consumer UNIT REF [--kind K] [--note T]
+    babregen help [ID | example KIND | schema KIND] [-o FILE]
+                                          # a check ID, a commented record, a JSON Schema
+    babregen add decision ID --title T --driver T --decision T --approved-by NAME
+    babregen add intent UNIT --scope T --invariant T --reason T
+    babregen add consumer UNIT REF [--kind K] [--note T]
+    babregen add deviation DIR --clause N --text T [--id ID]
     babregen coding STEP ...             # code why rejected runs failed, on offline pages
     babregen gate STEP ...               # rate surviving mutants blind, in three stages
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
     babregen report DIR [--format {text,json}] [--html] [--figures DIR] [--summary-model M]
                                           # what a study directory holds, with recommendations
     babregen plan [FILE]                 # show the plan of a study in regen/ui.toml, or write it
-    babregen add-deviation DIR --clause N --text T [--id ID]
-                                          # one block of deviations.toml of a study
     babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]
-                                          # the draft of new-unit against the records of a commit
+                                          # the draft of unit against the records of a commit
+    babregen graph [UNIT ...] [--format {json,dot,mermaid}] [-o FILE]
+    babregen why UNIT [--since RUN] [--bundle [-o FILE]]
+                                          # the nodes behind a bundle, or the bundle
+    babregen stale [--order] [--format {text,json}]
+    babregen trace RUN [--depth N] [--name NAME] [--format {text,json}]
 
 Every command is one module of `babregen.commands` with a ``register`` function, except
-three that this module registers itself: ``mutate`` and ``local`` import `babregen.mutation`
-and `babregen.drivers`, which the architecture lets only ``cli`` import, and ``local`` keeps its
-options here so that building the parser and printing ``babregen local --help`` import no
+three that this module registers itself: ``mutate`` and ``run`` import `babregen.mutation`
+and `babregen.drivers`, which the architecture lets only ``cli`` import, and ``run`` keeps its
+options here so that building the parser and printing ``babregen run --help`` import no
 driver. ``report`` is the third: its report is deterministic (`babregen.study`), and only its
 option ``--summary-model`` imports a driver. `build_parser` puts the commands in the order above (`babregen.commands.order`), and
 `USER_ERRORS` lists the exceptions that exit with code 2. The core commands are deterministic
-and belong in ``make guard``. The driver ``babregen local`` regenerates a unit with an LLM;
+and belong in ``make guard``. The driver ``babregen run`` regenerates a unit with an LLM;
 it is non-deterministic and never belongs in ``make guard``; its module is imported only when
 the command runs. ``babregen mutate`` runs the evaluations once per planted mutant, and
 ``babregen score`` judges one candidate: they are deterministic but slow, and do not belong in
@@ -62,6 +67,7 @@ from babregen._tools import DEFAULT_TIMEOUT, ConfigurationError, ExternalToolErr
 from babregen.commands import add_command, order, position, registrars
 from babregen.commands._output import write_file
 from babregen.jsonout import error_document
+from babregen.profiles import choose_profile, fill_options
 from babregen.spec import (
     RegenSpec,
     SpecError,
@@ -92,14 +98,15 @@ propagates with its traceback."""
 
 @position(9)
 def _add_local(sub: argparse._SubParsersAction) -> None:
-    """Register ``babregen local`` and every option of the driver.
+    """Register ``babregen run`` and every option of the driver.
 
     The options are defined here, not by the driver, so that building the parser and
-    printing ``babregen local --help`` import no driver module.
+    printing ``babregen run --help`` import no driver module. An option that a profile
+    may set has no default here: `profiles.fill_options` gives it one.
     """
     local = add_command(
         sub,
-        "local",
+        "run",
         _local,
         help="regenerate a unit with a local model in short sessions (non-deterministic)",
         # The first paragraph of the purpose in drivers/local.py, copied because this
@@ -112,33 +119,36 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         "bundle and the scoring are those of HEAD.",
     )
     local.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
-    local.add_argument("--model", required=True, help="model identifier in LM Studio")
+    local.add_argument(
+        "--profile",
+        metavar="NAME",
+        help="a profile of regen/models.toml: the model, its hash, the context length, "
+        "the protocol and the settings of the generator; an option given here takes "
+        "precedence (default: the profile of the file if it holds exactly one)",
+    )
+    local.add_argument("--model", help="model identifier in LM Studio")
     local.add_argument(
         "--model-sha256",
-        required=True,
         metavar="HEX",
         help="SHA-256 of the model file (of the manifest of a model folder, see "
         "docs/drivers.qmd), 64 hexadecimal digits; recorded in run.toml, not verified",
     )
     local.add_argument(
         "--context-length",
-        required=True,
         type=int,
         metavar="N",
         help="context length the server loaded the model with; recorded in run.toml",
     )
     local.add_argument(
         "--protocol",
-        required=True,
         metavar="ID",
         help="id of the active decision record in regen/decisions/ that fixes the "
         "protocol of the run",
     )
     local.add_argument(
         "--endpoint",
-        default="http://127.0.0.1:1234",
         help="URL of the LM Studio server; only a local address is accepted "
-        "(default: %(default)s)",
+        "(default: http://127.0.0.1:1234)",
     )
     local.add_argument(
         "--allow",
@@ -166,7 +176,6 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
     local.add_argument(
         "--reasoning",
         choices=["off", "on", "none"],
-        default="off",
         help="off: append an empty think block to the prompt; on: open the think block, "
         "the answer is the reply after </think>; none: append nothing (the model has "
         "no reasoning mode)",
@@ -176,7 +185,6 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         # keep in sync with drivers.local.TEMPLATES (cli may not import the driver);
         # tests/test_cli.py::test_local_template_choices_are_the_templates_of_the_driver
         choices=["chatml", "mistral", "qwen4"],
-        default="chatml",
         help="prompt format: chatml (Qwen3.x), mistral (Devstral, needs --reasoning "
         "none) or qwen4 (Qwen4, needs --reasoning off)",
     )
@@ -191,7 +199,6 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
     local.add_argument(
         "--score-timeout",
         type=float,
-        default=DEFAULT_TIMEOUT,
         help="seconds each scoring call (a pytest run, a dependent check) may take, "
         "positive and finite; a run that exceeds it is killed and counts as a failed "
         "evaluation run",
@@ -205,20 +212,17 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
     local.add_argument(
         "--temperature",
         type=float,
-        default=0.7,
-        help="sampling temperature (default: %(default)s)",
+        help="sampling temperature (default: 0.7)",
     )
     local.add_argument(
         "--top-p",
         type=float,
-        default=0.8,
-        help="nucleus sampling threshold (default: %(default)s)",
+        help="nucleus sampling threshold (default: 0.8)",
     )
     local.add_argument(
         "--top-k",
         type=int,
-        default=20,
-        help="number of most likely tokens sampled from (default: %(default)s)",
+        help="number of most likely tokens sampled from (default: 20)",
     )
     local.add_argument(
         "--seed",
@@ -240,7 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser of the ``babregen`` command line.
 
     The parser is the single description of every command, option, default and help
-    text, those of ``local`` included. Building it imports no driver.
+    text, those of ``run`` included. Building it imports no driver.
 
     Returns:
         argparse.ArgumentParser: The parser, with the command in ``command``.
@@ -301,11 +305,20 @@ def _register_mutate(sub: argparse._SubParsersAction) -> None:
 
 
 def _local(args: argparse.Namespace, spec: RegenSpec) -> int:
-    """Run ``babregen local``; the driver module is imported only here."""
+    """Run ``babregen run``; the driver module is imported only here.
+
+    The options that were not given are filled from the profile and then from the
+    defaults, so the driver gets every option as before.
+    """
     # Imported here: lazy for the user, static for `babregen check`
     # (regen/architecture.toml lets only cli import the drivers).
     from babregen.drivers.local import run_local
 
+    profile = choose_profile(spec.root, args.profile)
+    for key, value in fill_options(vars(args), profile).items():
+        setattr(args, key, value)
+    if args.score_timeout is None:
+        args.score_timeout = DEFAULT_TIMEOUT
     return run_local(spec, resolve_unit(spec, args.unit), args)
 
 
@@ -495,8 +508,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     Returns:
         int: Exit code. 0 on success, 1 if ``check`` found errors (or warnings with
             ``--strict``) or ``deletion-test`` found gaps, or ``mutate`` left a mutant
-            alive, or ``score`` or ``local`` did not accept the candidate by
-            ``accept/2``, 2 on a malformed spec, an unknown unit, a ``new-unit`` module
+            alive, or ``score`` or ``run`` did not accept the candidate by
+            ``accept/2``, 2 on a malformed spec, an unknown unit, a ``unit`` module
             that is missing or already recorded, or a command that lacks a tool
             (``git``, ``lsof``) or refuses an option. Argument errors, also an unknown
             command, exit with status 2 through ``SystemExit``.
@@ -512,7 +525,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         with TemporaryDirectory() as tmp:
             root = make_sample_repo(Path(tmp) / "demo")
             print("exit", main(["--root", str(root), "check"]))
-            print("exit", main(["--root", str(root), "context", "nope"]))
+            print("exit", main(["--root", str(root), "why", "nope"]))
         ```
     """
     args = build_parser().parse_args(argv)

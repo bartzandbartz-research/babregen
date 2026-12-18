@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-Every command that writes a record: new-unit drafts a unit record from the tree, and
-new-decision, add-intent and add-consumer create a decision record or append one block to a
+Every command that writes a record: unit drafts a unit record from the tree, and
+add decision, add intent and add consumer create a decision record or append one block to a
 unit record. All of them share one write protocol that only creates a file or appends one
-complete block and never rewrites existing text. The one exception is new-decision with
+complete block and never rewrites existing text. The one exception is add decision with
 cite, which adds the new id to the one-line list decisions of the architecture."""
 pace = "slow"
 public = ["Written", "add_consumer", "add_intent", "new_decision", "scaffold_unit", "write_unit"]
@@ -29,7 +29,7 @@ scope = "scaffold_unit"
 invariant = """
 The draft of a module is filled in from the tree: the first paragraph of the module
 docstring as summary, public_names as public, the package imports as depends_on, and every
-file that references the module as a consumer of the kind that add-consumer infers (test
+file that references the module as a consumer of the kind that add consumer infers (test
 files named after the module are unit_tests, and `tests/test_regen_eval_<module>.py` is
 listed as an evaluation and not as a consumer). It names neither the unit nor its path, loads
 with the strict loader and fails the check only with INTENT01, so that a scaffold never
@@ -210,7 +210,7 @@ invariant = """
 The default id of a new intent item is the dominant PREFIX- of the existing ids with the
 highest number of that prefix plus one, with the zeros of the highest; a prefix that is the
 beginning of another prefix is not the same prefix; with no such item the prefix is the
-first three letters of the module name in upper case, as new-unit suggests. An id that
+first three letters of the module name in upper case, as unit suggests. An id that
 exists, an evaluation that no evaluation file of the unit defines and a decision that does
 not exist are refused, all wrong names at once, each with a similar name when there is one.
 When the unit lists no evaluation file, an evaluation is refused with one message that says
@@ -234,7 +234,7 @@ decisions = ["writers-only-append"]
 id = "WRT-8"
 scope = "add_consumer"
 invariant = """
-A consumer gets the kind that new-unit infers (a file that is not Python is a doc, Python
+A consumer gets the kind that unit infers (a file that is not Python is a doc, Python
 below the source directory is code, below tests a test, any other code) unless a kind is
 given; an external consumer is free text. A ref that is already declared (as a consumer, an
 evaluation file or a unit test) is refused, and so is the same file in another spelling (a case-insensitive file system, a link), a ref
@@ -262,7 +262,7 @@ After a write a writer reports `wrote PATH` (relative to the root) and one `next
 in this order, and then, only when there are findings, the line `still open (babregen
 check will report):` and the findings of the check for that record (check_unit for a unit
 record, the findings of the file for a decision record). The findings are those that the
-check reports for the file that now exists, not a second check. new-unit reports in the
+check reports for the file that now exists, not a second check. unit reports in the
 same way as the other writers."""
 reason = """
 The author should see at once what happened and what to do next, and then what is still
@@ -271,11 +271,6 @@ reads as a failure of the write, and an `error` line after a command that exits 
 no introduction."""
 evaluations = ["test_the_report_is_wrote_then_next_then_the_findings"]
 decisions = ["writers-only-append"]
-
-[[consumers]]
-ref = "src/babregen/commands/new_unit.py"
-kind = "code"
-note = "the new-unit command prints scaffold_unit(...)[1] for --dry-run, and for a write the report of the Written that write_unit returns"
 
 [[consumers]]
 ref = "src/babregen/commands/new_decision.py"
@@ -315,7 +310,7 @@ changes against spotregen 0.15.0"""
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = """
-compares the bytes that add-intent --dry-run prints with the text that add_intent returns for
+compares the bytes that add intent --dry-run prints with the text that add_intent returns for
 the same arguments"""
 
 [[consumers]]
@@ -327,3 +322,7 @@ note = "names `scaffold_unit`, `write_unit` and the module that replaced `scaffo
 ref = "src/babregen/redraft.py"
 kind = "code"
 note = "drafts the record of a unit with scaffold_unit"
+
+[[consumers]]
+ref = "src/babregen/commands/unit.py"
+kind = "code"

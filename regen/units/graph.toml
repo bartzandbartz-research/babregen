@@ -182,3 +182,7 @@ note = "archives a run with the hashes of unit_nodes"
 ref = "CHANGELOG.md"
 kind = "doc"
 note = "the section of 0.24.0 names the module and its commands"
+
+[[consumers]]
+ref = "src/babregen/start.py"
+kind = "code"

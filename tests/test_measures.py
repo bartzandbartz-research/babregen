@@ -146,8 +146,11 @@ def test_the_table_has_the_columns_of_the_adr_and_a_total_row(repo, capsys):
         == "| samplepkg.core.calc | fast | 1/1 | 1 | 2 | 10 | 23 | 9 | 9 | 41 | 4.1 |"
     )
     assert lines[4] == "| total | - | 1/1 | 1 | 5 | 18 | 37 | 9 | 9 | 55 | 3.1 |"
-    assert main(["--root", str(repo), "measures"]) == 0
-    assert capsys.readouterr().out == table + "\n"
+    # the table is a section of check, after its output and with its exit code
+    code = main(["--root", str(repo), "check"])
+    check = capsys.readouterr().out
+    assert main(["--root", str(repo), "check", "--measures"]) == code
+    assert capsys.readouterr().out == check + "\nmeasures:\n" + table + "\n"
 
 
 def test_the_table_has_a_total_row_for_one_unit_too(repo):

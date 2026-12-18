@@ -14,12 +14,12 @@ Run these three commands once, in the root of your repository, and commit the re
 
 ```bash
 mkdir -p regen/schemas
-babregen schema architecture -o regen/schemas/architecture.schema.json
-babregen schema unit -o regen/schemas/unit.schema.json
-babregen schema decision -o regen/schemas/decision.schema.json
+babregen help schema architecture -o regen/schemas/architecture.schema.json
+babregen help schema unit -o regen/schemas/unit.schema.json
+babregen help schema decision -o regen/schemas/decision.schema.json
 ```
 
-`babregen schema` needs no `regen/` tree and prints deterministic JSON, so the files change
+`babregen help schema` needs no `regen/` tree and prints deterministic JSON, so the files change
 only when babregen changes the schema (`babregen.spec.FIELDS`). Run the commands again after
 an upgrade. Then copy three files from the babregen repository (the links give the raw files):
 
@@ -61,8 +61,8 @@ The snippets work in TOML files. Type `intent`, `consumer`, `decision` or `alter
 press Tab. A snippet fills the key names and the parts that every record has; it does not
 put a placeholder into the record, because the loader rejects an empty required string.
 The same blocks can be written from the command line, with the text as options and the names
-checked before anything is written: `babregen add-intent`, `babregen add-consumer` and
-`babregen new-decision` (see [Commands](commands.qmd)).
+checked before anything is written: `babregen add intent`, `babregen add consumer` and
+`babregen add decision` (see [Commands](commands.qmd)).
 
 ## Checking the schemas without an editor
 

@@ -83,7 +83,7 @@ def test_draft_header_names_babregen_and_is_dated(repo):
     (repo / "tests/test_regen_eval_calc.py").unlink()  # none to name: a comment says so
     _, text = scaffold_unit(load_spec(repo), "core.calc", "fast")
     assert re.search(
-        r"^# Drafted by `babregen new-unit` on \d{4}-\d\d-\d\d\. ", text, re.MULTILINE
+        r"^# Drafted by `babregen unit` on \d{4}-\d\d-\d\d\. ", text, re.MULTILINE
     )
     assert "# `babregen check` fails with INTENT01" in text
     assert "regen.py" not in text
@@ -131,7 +131,7 @@ def test_a_draft_without_spdx_lines_has_no_leading_blank_line(repo):
         encoding="utf-8",
     )
     _, text = scaffold_unit(load_spec(repo), "core.calc", "fast")
-    assert text.startswith("# Drafted by `babregen new-unit`")
+    assert text.startswith("# Drafted by `babregen unit`")
     assert "SPDX" not in text
 
 

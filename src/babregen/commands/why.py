@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen why UNIT [--since RUN]``: the nodes behind the bundle of one unit."""
+"""``babregen why UNIT [--since RUN] [--bundle [-o FILE]]``.
+
+The nodes behind the bundle of one unit, or with ``--bundle`` the bundle itself.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +14,8 @@ from pathlib import Path
 
 from babregen._tools import ConfigurationError
 from babregen.commands import add_command, position
+from babregen.commands._output import write_file
+from babregen.context import build_context
 from babregen.graph import changed_nodes, recorded_nodes, unit_nodes
 from babregen.spec import RegenSpec, resolve_unit
 
@@ -41,6 +46,16 @@ def _nodes_of_run(path: Path) -> dict[str, str]:
 
 
 def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
+    if args.output and not args.bundle:
+        raise ConfigurationError("-o/--output needs --bundle")
+    if args.bundle:
+        bundle = build_context(spec, args.unit)
+        if args.output:
+            write_file(args.output, bundle)
+            print(f"wrote {args.output}")
+        else:
+            print(bundle, end="")
+        return 0
     unit = resolve_unit(spec, args.unit)
     current = unit_nodes(spec, unit.name)
     recorded: dict[str, str] | None = None
@@ -83,4 +98,18 @@ def register(sub: argparse._SubParsersAction) -> None:
         default=None,
         metavar="RUN",
         help="a run directory or its run.toml (default: the newest run of the unit)",
+    )
+    command.add_argument(
+        "--bundle",
+        action="store_true",
+        help="print the regeneration bundle of the unit, the text that the nodes form, "
+        "in place of the list of nodes",
+    )
+    command.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="with --bundle: write the bundle to FILE instead of stdout",
     )

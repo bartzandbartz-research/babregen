@@ -86,7 +86,7 @@ commit removes the archive of the model runs. With the archive in place, the che
 warns after every change to a record that the newest run judged another state
 (@exr-local comes back to this).
 
-`babregen score` and `babregen local` judge against the last commit, so the project
+`babregen score` and `babregen run` judge against the last commit, so the project
 must lie in a git repository. A subfolder of a repository, as here, is fine. Without git
 you can download the ZIP of the tag from the GitLab page of the repository (Code,
 Download source code). Then run `git init`, `git add -A` and `git commit` in the
@@ -171,9 +171,9 @@ uv run babregen check
 ```
 
 (a) Which check ID is reported, and to which primitive does it belong? Let the tool
-explain it: `uv run babregen explain` with the ID.
+explain it: `uv run babregen help` with the ID.
 (b) Repair the record, not the script: declare the script as a consumer of the unit
-`primes` with `uv run babregen add-consumer`. Use `--dry-run` first, then run the check
+`primes` with `uv run babregen add consumer`. Use `--dry-run` first, then run the check
 again.
 (c) Return to the last commit.
 
@@ -190,15 +190,15 @@ regen/units/primes.toml:1: error DELETE01 scripts/first_primes.py depends on the
 regen check: 2 units, 1 errors, 0 warnings
 ```
 
-`uv run babregen explain DELETE01` prints the condition, a wrong and a corrected
+`uv run babregen help DELETE01` prints the condition, a wrong and a corrected
 fragment, and the fix.
 
 (b) The dry run prints the block, the second call appends it to
 `regen/units/primes.toml`:
 
 ```bash
-uv run babregen add-consumer primes scripts/first_primes.py --note "prints the first twenty primes" --dry-run
-uv run babregen add-consumer primes scripts/first_primes.py --note "prints the first twenty primes"
+uv run babregen add consumer primes scripts/first_primes.py --note "prints the first twenty primes" --dry-run
+uv run babregen add consumer primes scripts/first_primes.py --note "prints the first twenty primes"
 ```
 
 ```toml
@@ -293,7 +293,7 @@ In `regen/units/fibonacci.toml`, change the evaluation
 
 ```bash
 uv run babregen check
-uv run babregen explain EVAL03
+uv run babregen help EVAL03
 uv run babregen check --format json
 git restore .
 ```
@@ -354,7 +354,7 @@ Tutorial: [The deletion test](step-by-step.qmd#sec-deletion).
 
 ```bash
 uv run babregen deletion-test primes
-uv run babregen context primes > ../../bundle-primes.md
+uv run babregen why --bundle primes > ../../bundle-primes.md
 grep '^#' ../../bundle-primes.md
 grep -c 'candidate += 1' src/mathregen/primes.py ../../bundle-primes.md
 ```
@@ -410,7 +410,7 @@ assert sb.read("tests/test_regen_eval_primes.py").strip() in bundle
 Tutorial: [How good are the evaluations?](step-by-step.qmd#sec-measures)
 
 ```bash
-uv run babregen measures
+uv run babregen check --measures
 ```
 
 (a) What is the intent coverage of each unit? Why is it not code coverage?
@@ -585,7 +585,7 @@ Write a module `../../fibonacci_mine.py` without looking at
 `src/mathregen/fibonacci.py`. Use the bundle as your only source:
 
 ```bash
-uv run babregen context fibonacci > ../../bundle-fibonacci.md
+uv run babregen why --bundle fibonacci > ../../bundle-fibonacci.md
 ```
 
 Score your module as in @exr-score. If it is rejected, read `evaluations-1.txt` in the
@@ -607,7 +607,7 @@ Tutorial: [Compaction and the guard](step-by-step.qmd#sec-compaction).
 In `regen/architecture.toml`, change `fibonacci = []` to `fibonacci = ["primes"]`.
 
 ```bash
-uv run babregen compact
+uv run babregen check --compact
 uv run babregen check; echo $?
 uv run babregen check --strict; echo $?
 git restore .
@@ -652,9 +652,9 @@ sb.reset()
 Tutorial: [Help in the editor](step-by-step.qmd#sec-editor).
 
 ```bash
-uv run babregen schema unit | diff - regen/schemas/unit.schema.json
+uv run babregen help schema unit | diff - regen/schemas/unit.schema.json
 echo $?
-uv run babregen example unit
+uv run babregen help example unit
 ```
 
 (a) What does the exit code of `diff` say about the file in `regen/schemas/`?
@@ -669,7 +669,7 @@ does the editor mark? Run `uv run babregen check` as well and compare.
 
 ## Schemas for the editor
 
-(a) 0: the file is the output of `babregen schema unit`. The same holds for
+(a) 0: the file is the output of `babregen help schema unit`. The same holds for
 `architecture` and `decision`.
 (b) `.taplo.toml`, with one rule for each kind of record.
 (c) The editor marks both lines while you type: `quick` is not one of `fast`, `medium`
@@ -710,14 +710,14 @@ every step. The commands of steps 5 and 6 are the subject of the tutorial
 
 1. Write the module with `__all__ = ["factorial"]`, a docstring and the function.
 2. Give the module a place in `[allowed]` of `regen/architecture.toml`.
-3. Draft the record: `uv run babregen new-unit factorial --pace fast`.
+3. Draft the record: `uv run babregen unit factorial --pace fast`.
 4. Write `tests/test_regen_eval_factorial.py` with `pytestmark = pytest.mark.regen`.
    Decide first what a competent stranger would get wrong: what is `factorial(0)`, and
    what happens for a negative number, a `bool` and a `float`? Name the file under
    `evaluations` in `regen/units/factorial.toml`.
 5. Is a choice made that no decision record covers yet? If so, create the record with
-   `uv run babregen new-decision`, with `--dry-run` first.
-6. Append the intent items with `uv run babregen add-intent`, again with `--dry-run`
+   `uv run babregen add decision`, with `--dry-run` first.
+6. Append the intent items with `uv run babregen add intent`, again with `--dry-run`
    first. Every item names its evaluations and a decision record.
 7. Run the evaluations, the deletion test and the mutation analysis:
 
@@ -745,7 +745,7 @@ src/mathregen/factorial.py: error COMPILE03 subpackage 'factorial' is not listed
 ```
 
 After step 2 (the line `factorial = []` under `[allowed]`) the check is clean. In step 3
-the draft fails it on purpose, and `new-unit` prints the finding itself:
+the draft fails it on purpose, and `unit` prints the finding itself:
 
 ```text
 regen/units/factorial.toml:4: error INTENT01 declares no intent item (a unit without intent cannot be regenerated)
@@ -757,17 +757,17 @@ choice, the value of the empty product, so it gets a decision record. The second
 covered by the existing record `integers-only`.
 
 ```bash
-uv run babregen new-decision empty-product --title "factorial(0) is 1" \
+uv run babregen add decision empty-product --title "factorial(0) is 1" \
     --driver "The product of no factors needs a value, and a loop that starts at 0 returns 0 for every n." \
     --decision "factorial(0) == 1, the empty product, so that factorial(n) == n * factorial(n - 1) holds from n = 1 on." \
     --approved-by maintainer
-uv run babregen add-intent factorial --scope "factorial(n) for n >= 0" \
+uv run babregen add intent factorial --scope "factorial(n) for n >= 0" \
     --invariant "factorial(0) == 1 and factorial(n) == n * factorial(n - 1) for n >= 1, as an exact int" \
     --reason "The empty product is 1. A loop that starts at the wrong value returns 0 for every n." \
     --evaluation test_the_empty_product_is_one \
     --evaluation test_every_value_is_n_times_the_value_before_it \
     --decision empty-product
-uv run babregen add-intent factorial --scope "arguments outside the domain" \
+uv run babregen add intent factorial --scope "arguments outside the domain" \
     --invariant "A negative int raises ValueError. A bool and every value that is not an int raise TypeError." \
     --reason "factorial(True) and factorial(-1) would return 1 and hide the mistake of the caller." \
     --evaluation test_a_negative_argument_raises_value_error \
@@ -813,7 +813,7 @@ code, out = sb.run("babregen", "check")
 assert code == 1 and out.splitlines()[0] == solution("factorial")[0]
 sb.edit("regen/architecture.toml", "primes = []", "primes = []\nfactorial = []")
 assert sb.run("babregen", "check") == (0, "regen check: 2 units, 0 errors, 0 warnings\n")
-code, out = sb.run("babregen", "new-unit", "factorial", "--pace", "fast")
+code, out = sb.run("babregen", "unit", "factorial", "--pace", "fast")
 assert code == 0 and solution("factorial")[1] in out.splitlines()
 code, out = sb.run("babregen", "check")
 assert code == 1 and solution("factorial")[1] in out.splitlines()
@@ -896,19 +896,19 @@ model, and a clean working tree. Read the decision record
 `regen/decisions/regen-protocol-qwen4-0-11.toml` first: it fixes the procedure, and its
 id is a required option. It is the active record. The two records beside it,
 `regen-protocol-qwen4.toml` and `regen-protocol.toml`, are superseded, and
-`babregen local` refuses a superseded record. The page [Scoring and regeneration](../drivers.qmd) describes the
+`babregen run` refuses a superseded record. The page [Scoring and regeneration](../drivers.qmd) describes the
 driver and its options.
 
 Replace the three values in angle brackets. The hash is the SHA-256 that identifies the
 files of your model; the command records it and cannot verify it. Leave out
-`--template` and `--reasoning` unless your model needs them (`uv run babregen local
+`--template` and `--reasoning` unless your model needs them (`uv run babregen run
 --help`).
 
 ```bash
-uv run babregen local fibonacci --model <model> --model-sha256 <sha256> \
+uv run babregen run fibonacci --model <model> --model-sha256 <sha256> \
     --context-length <length> --protocol regen-protocol-qwen4-0-11 --canary
 
-uv run babregen local fibonacci --model <model> --model-sha256 <sha256> \
+uv run babregen run fibonacci --model <model> --model-sha256 <sha256> \
     --context-length <length> --protocol regen-protocol-qwen4-0-11 \
     --attempts 3 --seed 1
 ```
@@ -941,7 +941,7 @@ tag.
 
 (e) The check reports the warning `PROV08`: the bundle that the newest run judged is no
 longer the bundle that a generator would receive. The verdict of the run is evidence of
-its day only. `uv run babregen explain PROV08` says what to do.
+its day only. `uv run babregen help PROV08` says what to do.
 
 :::
 

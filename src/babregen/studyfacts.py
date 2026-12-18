@@ -261,7 +261,7 @@ _DEVIATION_KEYS: dict[str, type] = {"id": str, "clause": int, "text": str}
 
 
 def read_deviations(path: Path) -> list[dict]:
-    """The ``[[deviation]]`` blocks of the file `path`, as ``babregen add-deviation`` writes them.
+    """The ``[[deviation]]`` blocks of the file `path`, as ``babregen add deviation`` writes them.
 
     Args:
         path: The file, usually ``<study>/deviations.toml``; it need not exist.

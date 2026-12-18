@@ -126,7 +126,7 @@ How to work through the archive:
    terminal of VS Code is fine.
 2. In the terminal, change to `~/workspace/babregen-examples`.
 3. Copy each listing of @sec-archive into the terminal, step by step. Step 4 is the dry
-   run: it only prints the three calls of `babregen local`.
+   run: it only prints the three calls of `babregen run`.
 4. After step 8 (commit, tag, push), go back to `~/workspace/babregen` and render the
    page (step 9).
 
@@ -189,13 +189,13 @@ command (@tbl-primitives). The rest of this page meets them one by one.
 
 | primitive | question it answers | where it is recorded | check IDs | command |
 |:--|:--|:--|:--|:--|
-| intent | What must stay true and why? | `[[intent]]` of a unit record | `INTENT` | `context` |
+| intent | What must stay true and why? | `[[intent]]` of a unit record | `INTENT` | `why --bundle` |
 | compilation | Which architecture must the code fit into? | `regen/architecture.toml`, `public` and `depends_on` of a unit record | `COMPILE` | `check` |
 | evaluation | How is a replacement judged? | evaluation files with the marker `regen` | `EVAL` | `mutate`, `score` |
-| provenance | Why is the system this way? | `regen/decisions/<id>.toml`, hashes in the `run.toml` of a run | `PROV` | `context`, `check` |
-| pace | How fast may this layer change? | `pace` of a unit record, policy in `[pace]` | `PACE` | `measures`, `context` |
-| deletion | Who notices if it is gone? | `[[consumers]]` of a unit record | `DELETE` | `deletion-test`, `score`, `local` |
-| compaction | What can be removed? | none of its own: findings on the other records | `COMPACT` | `compact` |
+| provenance | Why is the system this way? | `regen/decisions/<id>.toml`, hashes in the `run.toml` of a run | `PROV` | `why --bundle`, `check` |
+| pace | How fast may this layer change? | `pace` of a unit record, policy in `[pace]` | `PACE` | `check --measures`, `why --bundle` |
+| deletion | Who notices if it is gone? | `[[consumers]]` of a unit record | `DELETE` | `deletion-test`, `score`, `run` |
+| compaction | What can be removed? | none of its own: findings on the other records | `COMPACT` | `check --compact` |
 
 : The seven primitives and their place in babregen. {#tbl-primitives}
 
@@ -352,7 +352,7 @@ directory. There are no units yet, and the imports in `src/` respect `[allowed]`
 
 :::
 
-## A unit record, drafted by the tool {#sec-new-unit}
+## A unit record, drafted by the tool {#sec-unit}
 
 ::: {#def-unit}
 
@@ -368,14 +368,14 @@ rebuilt, the record is what survives.
 
 :::
 
-`babregen new-unit` drafts a record from what the tree can tell.
+`babregen unit` drafts a record from what the tree can tell.
 
-::: {#exm-new-unit}
+::: {#exm-unit}
 
 ## The draft for `fibonacci`
 
 ```{python}
-sb.babregen("new-unit", "fibonacci", "--pace", "fast")
+sb.babregen("unit", "fibonacci", "--pace", "fast")
 sb.show("regen/units/fibonacci.toml")
 ```
 
@@ -410,12 +410,12 @@ to, here intent. The exit code is 1: the check fails.
 
 ## What a check ID means
 
-`babregen explain ID` prints the condition of a check, a wrong and a corrected fragment
+`babregen help ID` prints the condition of a check, a wrong and a corrected fragment
 of a record, and the usual fix. The fragments use the names of the sample repository of
 babregen, not those of `mathregen`.
 
 ```{python}
-sb.babregen("explain", "INTENT01")
+sb.babregen("help", "INTENT01")
 ```
 
 :::
@@ -423,7 +423,7 @@ sb.babregen("explain", "INTENT01")
 ```{python}
 #| echo: false
 assert sb.last[0] == 0 and sb.last[1].startswith("INTENT01 (error)")
-assert "babregen add-intent" in sb.last[1]
+assert "babregen add intent" in sb.last[1]
 ```
 
 The command needs no `regen/` tree, so it works before the first record exists. It is the
@@ -561,13 +561,13 @@ sb.pytest("-q", "-m", "regen")
 ### Help in the editor {#sec-editor}
 
 The records are TOML files that are written by hand, so the editor should know their
-schema. `babregen schema KIND` prints the JSON Schema of a record kind (`architecture`,
+schema. `babregen help schema KIND` prints the JSON Schema of a record kind (`architecture`,
 `unit` or `decision`). The example keeps the three schemas in `regen/schemas/`.
 
 ```{python}
 (sb.root / "regen" / "schemas").mkdir()
 for kind in ("architecture", "unit", "decision"):
-    sb.babregen("schema", kind, "-o", f"regen/schemas/{kind}.schema.json")
+    sb.babregen("help", "schema", kind, "-o", f"regen/schemas/{kind}.schema.json")
 ```
 
 ```{python}
@@ -652,7 +652,7 @@ assert sorted(ids) == ["COMPILE02", "COMPILE07", "DELETE01", "DELETE01"] and sb.
 know that `scripts/first_primes.py` has to keep working. The fix for the script is to
 declare it; the fix for the import is to remove it.
 
-The block of a consumer need not be typed. `babregen add-consumer` appends it to the
+The block of a consumer need not be typed. `babregen add consumer` appends it to the
 record. It infers the kind from the path and refuses a path that does not exist.
 `--dry-run` prints the block and writes nothing:
 
@@ -664,8 +664,8 @@ sb.write(
     "print([nth_prime(n) for n in range(1, 21)])\n",
 )
 note = "prints the first twenty primes"
-sb.babregen("add-consumer", "primes", "scripts/first_primes.py", "--note", note, "--dry-run")
-sb.babregen("add-consumer", "primes", "scripts/first_primes.py", "--note", note)
+sb.babregen("add", "consumer", "primes", "scripts/first_primes.py", "--note", note, "--dry-run")
+sb.babregen("add", "consumer", "primes", "scripts/first_primes.py", "--note", note)
 sb.babregen("check")
 ```
 
@@ -770,14 +770,14 @@ implementation. The verdict is the exit code: 0 for regenerable.
 
 This verdict is a precondition for an attempt, not its result. Components 3 and 4 are
 the subject of @sec-regeneration: `babregen score` judges a given candidate, and
-`babregen local` deletes, rebuilds and judges.
+`babregen run` deletes, rebuilds and judges.
 
 ::: {#def-bundle}
 
 ## Regeneration bundle
 
 The *bundle* of a unit is the document that an author receives in order to write the
-module again. `babregen context` assembles it from the records as a single Markdown
+module again. `babregen why --bundle` assembles it from the records as a single Markdown
 file. It is the whole input that describes the unit to an author. Of the module it keeps
 the public contract, that is signatures and docstrings. It contains no implementation,
 neither of the unit nor of a module the unit may import. The only code it copies in full
@@ -823,7 +823,7 @@ what a model sees in @sec-local, and nothing else.
 ## The measures of both units
 
 ```{python}
-sb.babregen("measures")
+sb.babregen("check", "--measures")
 ```
 
 :::
@@ -1061,7 +1061,7 @@ with the code, and only the durable evaluations judge.
 
 ### A candidate written by a model {#sec-local}
 
-`babregen local` does the same with a language model as the author. A driver sends the
+`babregen run` does the same with a language model as the author. A driver sends the
 bundle to a model that a local server such as LM Studio serves on this machine, takes
 the module from the reply, and judges it with the same rule. If evaluations fail, the
 failures go back to the model for a repair, up to `--attempts` times. Before the first
@@ -1083,7 +1083,7 @@ sb.show(f"regen/decisions/{protocol_id()}.toml", 1, 25)
 ```{python}
 #| echo: false
 # The command lines below are built from the run records and compared with the decision
-# record and with `babregen local --help`.
+# record and with `babregen run --help`.
 records = [record for _, record in run_records()]
 assert [r["protocol"] for r in records] == ["canary", "regeneration", "regeneration"]
 assert protocol_id() == "regen-protocol-qwen4-0-11"
@@ -1135,9 +1135,9 @@ common = (
 )
 inner = common.replace("\n    ", "\n        ")
 commands = (
-    f"babregen local fibonacci {common} --canary\n\n"
+    f"babregen run fibonacci {common} --canary\n\n"
     f"for unit in fibonacci primes; do\n"
-    f"    babregen local $unit {inner} \\\n        {sampling}\n"
+    f"    babregen run $unit {inner} \\\n        {sampling}\n"
     f"done"
 )
 options = sb.capture("local", "--help")
@@ -1540,7 +1540,7 @@ uv lock --upgrade-package babregen && uv sync
 uv run babregen --version
 ```
 
-`babregen new-decision` writes the record, and `--cite` adds its id to `decisions` of
+`babregen add decision` writes the record, and `--cite` adds its id to `decisions` of
 the architecture file:
 
 ```{python}
@@ -1554,7 +1554,7 @@ import textwrap
 
 active = records[1]["protocol_record"]
 written = tomllib.loads((MATHREGEN / f"regen/decisions/{active}.toml").read_text())
-call = ["new-decision", active]
+call = ["add", "decision", active]
 for key in ("title", "driver", "decision"):
     call += [f"--{key}", fold(written[key])]
 call += ["--approved-by", written["approved_by"], "--date", written["date"].isoformat()]
@@ -1572,7 +1572,7 @@ assert code == 0, out
 for rel in (f"regen/decisions/{active}.toml", "regen/architecture.toml"):
     assert maker.read(rel) == (MATHREGEN / rel).read_text(), rel
 
-parts = [f"new-decision {active}"]
+parts = [f"add decision {active}"]
 for option, value in zip(call[2::2], call[3::2]):
     if shlex.quote(value) == value:
         parts.append(f"    {option} {value}")
@@ -1700,7 +1700,7 @@ lms server start
 
 Step 2e checks what the server offers. The first command lists the loaded model with
 its context length, which must be 32768. The second asks the server as the driver will:
-the identifier `qwen4-35b-a3b` must be in the reply, or `babregen local` refuses to
+the identifier `qwen4-35b-a3b` must be in the reply, or `babregen run` refuses to
 start.
 
 ```bash
@@ -1720,13 +1720,13 @@ MODEL=(--model qwen4-35b-a3b
 RUN=(--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --seed 1)
 ```
 
-Step 4 is a dry run. `babregen local` has no option for one, so the shell prints the
+Step 4 is a dry run. `babregen run` has no option for one, so the shell prints the
 three calls with `echo` and starts nothing. Read them against the record:
 
 ```bash
-echo uv run babregen local fibonacci "${MODEL[@]}" --canary
+echo uv run babregen run fibonacci "${MODEL[@]}" --canary
 for unit in fibonacci primes; do
-    echo uv run babregen local $unit "${MODEL[@]}" "${RUN[@]}"
+    echo uv run babregen run $unit "${MODEL[@]}" "${RUN[@]}"
 done
 ```
 
@@ -1734,7 +1734,7 @@ Step 5 is the canary. It needs a few seconds and shows a wrong model name, a ser
 that does not answer or a record that is not active before a run is spent:
 
 ```bash
-uv run babregen local fibonacci "${MODEL[@]}" --canary
+uv run babregen run fibonacci "${MODEL[@]}" --canary
 grep -A3 "^\[canary\]" regen/runs/$(date -u +%F)-canary-qwen4*/run.toml
 grep "^remotes" regen/runs/$(date -u +%F)-canary-qwen4*/run.toml
 ```
@@ -1746,9 +1746,9 @@ Step 6 makes the two runs, one after the other. Each takes less than a minute wi
 model:
 
 ```bash
-uv run babregen local fibonacci "${MODEL[@]}" "${RUN[@]}"
+uv run babregen run fibonacci "${MODEL[@]}" "${RUN[@]}"
 echo "exit $?"
-uv run babregen local primes "${MODEL[@]}" "${RUN[@]}"
+uv run babregen run primes "${MODEL[@]}" "${RUN[@]}"
 echo "exit $?"
 grep -H "^status\|^accepted\|^babregen_version" regen/runs/*/run.toml
 ```
@@ -1809,7 +1809,7 @@ repeated, so a new record and new runs were added, as the steps above say, with 
 files moved, and the comments of the template `agents.toml` name the command that now
 approves the agents, with the tag `babregen-v0.12.0`. Release 0.12.1 has the source of
 0.12.0, and the tag `babregen-v0.12.1` moves the two lock files to it. Release 0.13.0
-adds the table `[plan.generator]` and the command `add-deviation`, and the tag
+adds the table `[plan.generator]` and the command `add deviation`, and the tag
 `babregen-v0.13.0` moves the lock files and names the generator in the plan template of
 the study. The runs of the active record are
 those of 0.11.0, as their records say. An archived run is never changed and never removed: the runs of 2026-12-02 and of
@@ -1825,7 +1825,7 @@ archive is then the truth, and the text is rewritten to say what the runs show.
 
 Knowledge goes stale. A consumer stops using a unit, an allowed import is never used, a
 decision is cited by nothing. The check reports such things as warnings of the family
-`COMPACT`, and `babregen compact` lists only them.
+`COMPACT`, and `babregen check --compact` lists only them.
 
 ::: {#exm-compact}
 
@@ -1838,7 +1838,7 @@ it no longer mentions the primes.
 sb.edit("regen/architecture.toml", "fibonacci = []", 'fibonacci = ["primes"]')
 readme = sb.read("README.md")
 sb.write("README.md", readme.replace("nth_prime", "p").replace("mathregen.primes", "the second module"))
-sb.babregen("compact")
+sb.babregen("check", "--compact")
 ```
 
 :::
@@ -1862,7 +1862,7 @@ sb.reset()
 
 The last step is to make the check a habit. `mathregen` runs it in `make guard`, with
 `--strict`, next to the linter. The check is deterministic and takes a fraction of a
-second, so it belongs before every push. `mutate`, `score` and `local` do not: they run
+second, so it belongs before every push. `mutate`, `score` and `run` do not: they run
 tests or call a model, and they are for the moments when a unit is examined or
 replaced.
 
@@ -1915,16 +1915,16 @@ assert sb.last[0] == 1 and "error COMPILE03" in sb.last[1]
 
 1. Add `factorial = []` to `[allowed]` in `regen/architecture.toml`, and `"factorial"` to
    the list of `"__init__"` if the package re-exports the name (@sec-architecture).
-2. Run `babregen new-unit factorial --pace fast` (@sec-new-unit). A module that other
+2. Run `babregen unit factorial --pace fast` (@sec-unit). A module that other
    units import would declare `slow`; the policy of that pace asks for a decision record
    with every change, and a slow unit may not depend on a fast one.
 3. Write `tests/test_regen_eval_factorial.py` with the marker `regen`, and name the file
    under `evaluations` of the record (@sec-evaluations). The questions are the same as
    before: what is `factorial(0)`, and what happens for a negative number, a `bool`, a
    `float`?
-4. Record a new choice with `babregen new-decision`. `integers-only` already covers the
+4. Record a new choice with `babregen add decision`. `integers-only` already covers the
    argument type, so a new record is needed only for a new choice (@sec-decisions).
-5. Append the intent items with `babregen add-intent`, each with its evaluations and
+5. Append the intent items with `babregen add intent`, each with its evaluations and
    decisions.
 6. Run `babregen check`, `babregen deletion-test factorial` and
    `babregen mutate factorial`, and commit (@sec-deletion, @sec-measures).
@@ -1937,7 +1937,7 @@ have `--dry-run` ([Write the records](write-records.qmd) treats them in full). W
 ```{python}
 #| echo: false
 sb.edit("regen/architecture.toml", "primes = []", "primes = []\nfactorial = []")
-sb.capture("new-unit", "factorial", "--pace", "fast")
+sb.capture("unit", "factorial", "--pace", "fast")
 sb.write(
     "tests/test_regen_eval_factorial.py",
     "import pytest\n\nfrom mathregen.factorial import factorial\n\n"
@@ -1961,7 +1961,7 @@ first, as a dry run.
 
 ```{python}
 decision = [
-    "new-decision", "empty-product",
+    "add", "decision", "empty-product",
     "--title", "factorial(0) is 1",
     "--driver", "A loop that starts at the wrong value returns 0 for every n.",
     "--decision", "factorial(0) == 1, the empty product.",
@@ -1976,7 +1976,7 @@ item follows, at first with a typo in the name of the evaluation.
 ```{python}
 sb.capture(*decision)
 intent = [
-    "add-intent", "factorial",
+    "add", "intent", "factorial",
     "--scope", "factorial",
     "--invariant", "factorial(0) == 1",
     "--reason", "The empty product is 1, and a loop that starts at 0 returns 0 for every n.",
@@ -1987,7 +1987,7 @@ sb.babregen(*intent, "--evaluation", "test_the_empty_product_is_1")
 
 ```{python}
 #| echo: false
-assert sb.last[0] == 2 and "[[intent]]" not in sb.read("regen/units/factorial.toml").split("# `babregen add-consumer`")[1]
+assert sb.last[0] == 2 and "[[intent]]" not in sb.read("regen/units/factorial.toml").split("# `babregen add consumer`")[1]
 ```
 
 ```{python}
@@ -2035,12 +2035,12 @@ carries the stage out.
 
 | stage | commands | on this page | in the full workflow |
 |:--|:--|:--|:--|
-| freeze | `git`, `uv`, `babregen new-decision`, `git tag` | decision records in @sec-decisions, the command in @sec-third | [The protocol and the freeze](full-workflow-setup.qmd#sec-fw-freeze) |
-| drafts of the records (optional) | `babregen new-unit --dry-run` | @sec-new-unit | [Drafts of the records](full-workflow-setup.qmd#sec-fw-drafts) |
+| freeze | `git`, `uv`, `babregen add decision`, `git tag` | decision records in @sec-decisions, the command in @sec-third | [The protocol and the freeze](full-workflow-setup.qmd#sec-fw-freeze) |
+| drafts of the records (optional) | `babregen unit --dry-run` | @sec-unit | [Drafts of the records](full-workflow-setup.qmd#sec-fw-drafts) |
 | controls | `babregen score` | @sec-regeneration | [Controls](full-workflow-terminal.qmd#sec-fw-controls) |
 | mutation analysis | `babregen mutate` | @sec-measures | [Mutation analysis](full-workflow-terminal.qmd#sec-fw-mutation) |
-| setup and canary | `shasum`, `pytest`, `babregen local --canary` | @sec-archive | [Setup and canary](full-workflow-terminal.qmd#sec-fw-canary) |
-| runs | `babregen local` | @sec-local | [The runs](full-workflow-terminal.qmd#sec-fw-runs) |
+| setup and canary | `shasum`, `pytest`, `babregen run --canary` | @sec-archive | [Setup and canary](full-workflow-terminal.qmd#sec-fw-canary) |
+| runs | `babregen run` | @sec-local | [The runs](full-workflow-terminal.qmd#sec-fw-runs) |
 | reproduction | `babregen rescore` | one candidate, with `score`, in @exm-rescore | [Reproduction](full-workflow-terminal.qmd#sec-fw-rescore) |
 | gate on the surviving mutants | `babregen gate` | not shown | [The gate on the surviving mutants](full-workflow-terminal.qmd#sec-fw-gate) |
 | coding of the rejected runs | `babregen coding` | not shown | [The coding of the rejected runs](full-workflow-terminal.qmd#sec-fw-coding) |
@@ -2057,7 +2057,7 @@ first is the generator. The full workflow names one tested model. Its section
 [The model](full-workflow-setup.qmd#sec-fw-models) says which places change for another
 one.
 [Scoring and regeneration](../drivers.qmd) lists the templates and the reasoning modes
-of `babregen local` and defines the hash of a model that is a folder. The second is the
+of `babregen run` and defines the hash of a model that is a folder. The second is the
 agents of the gate and of the coding. In the full workflow they are scripts that call
 the local model. `gate start` and `coding start` write a brief for each agent, so a
 fresh agent session that is told to follow its brief can take the place of a script.
@@ -2070,26 +2070,26 @@ files that each step writes.
 | step | command | primitive |
 |:--|:--|:--|
 | state the shape of the package | edit `regen/architecture.toml` | compilation, pace |
-| draft a unit record | `babregen new-unit MODULE --pace P` | deletion |
-| write evaluations and intent | edit `tests/test_regen_eval_*.py`; `babregen add-intent UNIT ...` or edit `regen/units/*.toml` | evaluation, intent |
-| declare a consumer | `babregen add-consumer UNIT REF` | deletion |
-| record the reasons | `babregen new-decision ID ...` or edit `regen/decisions/*.toml` | provenance |
-| get help in the editor | `babregen schema KIND`, `.taplo.toml` | all |
+| draft a unit record | `babregen unit MODULE --pace P` | deletion |
+| write evaluations and intent | edit `tests/test_regen_eval_*.py`; `babregen add intent UNIT ...` or edit `regen/units/*.toml` | evaluation, intent |
+| declare a consumer | `babregen add consumer UNIT REF` | deletion |
+| record the reasons | `babregen add decision ID ...` or edit `regen/decisions/*.toml` | provenance |
+| get help in the editor | `babregen help schema KIND`, `.taplo.toml` | all |
 | check records against the tree | `babregen check [--strict] [--format json]` | all |
-| understand a finding | `babregen explain ID` | all |
+| understand a finding | `babregen help ID` | all |
 | check the preconditions of a deletion | `babregen deletion-test UNIT` | deletion |
-| see what an author would receive | `babregen context UNIT` | intent, provenance |
-| measure intent coverage and specification size | `babregen measures` | pace, intent |
+| see what an author would receive | `babregen why --bundle UNIT` | intent, provenance |
+| measure intent coverage and specification size | `babregen check --measures` | pace, intent |
 | test the evaluations | `babregen mutate UNIT` | evaluation |
 | judge a candidate | `babregen score UNIT FILE` | evaluation, deletion |
-| regenerate with a local model | `babregen local UNIT ...` | deletion, provenance |
-| find stale knowledge | `babregen compact` | compaction |
+| regenerate with a local model | `babregen run UNIT ...` | deletion, provenance |
+| find stale knowledge | `babregen check --compact` | compaction |
 
 : The steps of this tutorial. {#tbl-summary}
 
 The three kinds of TOML files and every check ID are on the page
 [Schema and check IDs](../schema.qmd), every command with an example on the page
-[Commands](../commands.qmd), and the options of `score` and `local` on the page
+[Commands](../commands.qmd), and the options of `score` and `run` on the page
 [Scoring and regeneration](../drivers.qmd). The commands that write a record have a
 tutorial of their own, [Write the records](write-records.qmd). To type the commands of
 this page yourself, take the [exercise sheet](step-by-step-exercises.qmd); to watch them

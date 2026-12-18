@@ -191,15 +191,15 @@ invariant = """
 The table [plan.generator] names the generator of the runs of a study: the model, the SHA-256 of
 the model file, the context length, the template and the reasoning mode. Every key is optional,
 and a table that is left out leaves the generator open. A key that is there holds a value: an
-empty string, a template or a reasoning mode that babregen local does not know, a hash that is
+empty string, a template or a reasoning mode that babregen run does not know, a hash that is
 not 64 hexadecimal digits, a context length below 1 and an unknown key are refused with the name
 of the key. The table survives a write, a plan file gives the same generator, and plan_words
 says it in one line, with open for a value that is left out. TEMPLATES holds the templates of
 the driver. It may also name the sampling: temperature, top_p, top_k and score_timeout, each
-optional and refused outside the range that babregen local accepts for its option
+optional and refused outside the range that babregen run accepts for its option
 (sampling_problem states the ranges for both), and a bool is no number. A table without them is
 read as before and written back unchanged. Generator.options gives the generator as the
-arguments of babregen local."""
+arguments of babregen run."""
 reason = """
 The sampling of clause (6) of a protocol record could not be named, so a tool that starts runs
 from the plan relied on the defaults of local matching the protocol by luck. The template and the reasoning mode of the runs stood only in the prose of the protocol record.
@@ -225,3 +225,11 @@ kind = "code"
 ref = "tests/test_regen_eval_study.py"
 kind = "test"
 note = "writes the plan that the report reads"
+
+[[consumers]]
+ref = "src/babregen/profiles.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_profiles.py"
+kind = "test"

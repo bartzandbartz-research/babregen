@@ -243,7 +243,7 @@ is a module or package of the source tree, the one top-level def, class or assig
 of its `public`; for any other module or package, the names that `public_names` gives (SCN-8)
 and it defines (a name that it only imports has no stub): those of its last literal
 `__all__`, or, when it has none, its top-level functions, classes and UPPER_CASE
-constants whose names do not begin with an underscore, the rule by which `new-unit`
+constants whose names do not begin with an underscore, the rule by which `unit`
 fills `public`; `__all__ += [...]` is not read. A package shows what its `__init__.py` defines, not what it re-exports. Within an entry the stubs follow the order of the module. They are rendered
 by the rules of CTX-1 and CTX-7, so no body, no class-level value and no other
 statement of the dependency reaches the bundle, and neither does its module docstring.
@@ -284,11 +284,6 @@ note = "re-exports build_context and public_contract as the programmatic interfa
 ref = "src/babregen/checks.py"
 kind = "code"
 note = "hashes the bundle and compares it with bundle_sha256 of the newest archived run (PROV08, CHK-8)"
-
-[[consumers]]
-ref = "src/babregen/commands/context.py"
-kind = "code"
-note = "`babregen context` prints the bundle or writes it with -o"
 
 [[consumers]]
 ref = "src/babregen/judge.py"
@@ -351,3 +346,7 @@ bundle outside every part could change with no node to name, and a decision that
 two ways would have two hashes for one record."""
 evaluations = ["test_the_bundle_is_its_parts_and_a_decision_part_is_decision_lines"]
 decisions = ["runs-bind-to-hashes"]
+
+[[consumers]]
+ref = "src/babregen/commands/why.py"
+kind = "code"

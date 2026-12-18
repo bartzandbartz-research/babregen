@@ -5,7 +5,7 @@ summary = """
 The judge of a candidate module: it copies the candidate into a scratch worktree of a
 base commit in which the original was deleted, runs the unit's evaluations, then its unit
 tests and its dependents, decides by the one acceptance rule accept/2 and writes run.toml.
-It is shared by `babregen score`, `babregen local` and the mutation analysis, and it
+It is shared by `babregen score`, `babregen run` and the mutation analysis, and it
 calls no model."""
 pace = "slow"
 public = [
@@ -85,7 +85,7 @@ the repository. Every phase of scoring (the evaluations, the
 unit tests, the dependents) starts from a pristine tree: a fresh worktree of the base
 commit with only the candidate module placed, so that nothing a candidate writes while it
 runs (a consumer, a conftest.py, a test file) reaches a later phase. The same holds for
-every attempt of `babregen local`."""
+every attempt of `babregen run`."""
 reason = """
 A scoring run that edits the working tree can destroy uncommitted work or make the next
 run judge another tree; a worktree left behind accumulates in the repository's git
@@ -127,7 +127,7 @@ A verdict that depends on the caller's environment or on hash randomisation cann
 reproduced from the archived candidate. A plugin installed in the scoring environment is
 part of the environment: pytest-randomly reshuffles with a time-based seed, and addopts=
 alone does not stop it. The price is that an evaluation may not need a plugin. The
-failure text of `local` goes into the next prompt: a random temporary directory name in
+failure text of `run` goes into the next prompt: a random temporary directory name in
 it makes the prompt differ from run to run for the same seed. An evaluation that needs a
 tool outside /usr/bin:/bin was skipped in every scoring; with the whole PATH of the caller
 the verdict would depend on what else is installed, so only the declared tools are added,
@@ -270,11 +270,11 @@ taken over the sorted lines `name==version` (the name in lower case, every run o
 `_` and `.` as one `-`), joined by newlines, so it changes when a distribution is added,
 removed or has another version. It raises ExternalToolError when the interpreter cannot
 be run, has no pytest, or does not answer in time: there is no "unknown", and `score` and
-`local` refuse before anything is created."""
+`run` refuse before anything is created."""
 reason = """
 Every run is bound to the commit it judged: a record with a short or a marked base, or a
 bundle taken from a tree that differs from that commit, cannot be reproduced from its
-base.commit, and `babregen local` and `babregen mutate` must write the same facts as
+base.commit, and `babregen run` and `babregen mutate` must write the same facts as
 `babregen score`. A broken scoring environment that is recorded as "unknown" turns
 every verdict into a verdict about the machine; the mutable .venv is only evidence if
 what it held is hashed."""
@@ -306,11 +306,11 @@ dependents) returns the [final] table with exactly the keys of run_keys for `fin
 that score and local write it the same way. In the same way attempt_counts(evaluations)
 returns the keys evaluations_* of an attempt that wrote a module, control_table(evaluations,
 dependents) the table control and tool_table(python, pytest, packages_sha256, timeout) the
-table tool, each with exactly the keys of run_keys and in their order. `local` has the further keys host,
+table tool, each with exactly the keys of run_keys and in their order. `run` has the further keys host,
 abort_class, report_error and the table control, and no key `served`. The table control
 holds evaluations_passed, evaluations_failed, evaluations_errors, evaluations_skipped,
 dependents_passed and dependents_failed: the counts of the evaluations and of the dependents on the original module
-at the base, which must pass before the first session. An attempt of `local` whose reply
+at the base, which must pass before the first session. An attempt of `run` whose reply
 closed its code block with a fence of another length than the opening fence has the key
 fence_lengths (condition mismatch). docs/schema.qmd renders RUN_KEYS."""
 reason = """
@@ -512,7 +512,7 @@ the optional index lock, so reading it writes nothing below .git. The refusal of
 names up to five paths of the project without the prefix of the project inside its repository,
 and a staged rename gives two whole paths: the one that went and the one that came."""
 reason = """
-babregen score and babregen local run beside the work of a person. A git status that refreshes
+babregen score and babregen run run beside the work of a person. A git status that refreshes
 the index takes index.lock, and a commit that starts in that moment fails. The own reader of git
 status took the old path of a rename for an entry with a state and cut its first three letters
 when the third was a blank."""

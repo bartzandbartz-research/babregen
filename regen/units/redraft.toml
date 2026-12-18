@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The draft of `babregen new-unit` against the unit record that a commit holds, one unit at a
+The draft of `babregen unit` against the unit record that a commit holds, one unit at a
 time: the commit is checked out into a throw-away worktree, the record is deleted, drafted
 again with the pace of the record and checked, and the two texts are compared field by field.
 It measures how much of a record the tool derives from the tree and what is left to the
@@ -154,7 +154,7 @@ note = "the command `babregen redraft` prints the table or the document of redra
 
 # Add what the tree cannot show as kind = "external": downstream files
 # (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
-# `babregen add-consumer` appends a consumer; say in its note what it relies on.
+# `babregen add consumer` appends a consumer; say in its note what it relies on.
 
 [[consumers]]
 ref = "src/babregen/study.py"

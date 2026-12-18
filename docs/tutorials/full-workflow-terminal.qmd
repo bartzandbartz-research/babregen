@@ -131,7 +131,7 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 | M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
 | O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
 | P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
-| G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen local` |
+| G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen run` |
 | J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
 
 : The roles of @fig-fw-workflow. {#tbl-fw-roles}
@@ -169,7 +169,7 @@ The stages 4 to 8 are the machine part of the study. This page types them in a t
 
 The order of this page differs from the figure in one point. The figure draws the gate
 as a branch of the mutation analysis, before the runs. Here the gate comes after the
-runs. The reason is git: `babregen local` judges against the last commit. The gate
+runs. The reason is git: `babregen run` judges against the last commit. The gate
 commits after each of its steps. If the gate came first, the runs would not have the
 commit of the freeze as their base (@sec-fw-start).
 
@@ -241,7 +241,7 @@ base.
 ::: {.callout-important}
 ## Nothing is committed between the freeze and the last run
 
-`babregen local` records the last commit as the base of a run and refuses a working tree
+`babregen run` records the last commit as the base of a run and refuses a working tree
 with a change in a tracked file. New files below `regen/runs/` are allowed. The stages
 of @sec-fw-controls to @sec-fw-rescore therefore write below `regen/runs/study/` and
 commit nothing, so every run has the commit of the tag as its base. One commit follows
@@ -300,7 +300,7 @@ curl -s http://127.0.0.1:1234/v1/models
 
 The second `lms ps` must show the row of the model with `CONTEXT` 32768 and `PARALLEL`
 1. The reply of `curl` is a list that must hold the identifier. This is what
-`babregen local` asks the server before a run.
+`babregen run` asks the server before a run.
 
 ::: {.callout-warning}
 ## `lms load` never replaces a loaded model
@@ -459,18 +459,18 @@ takes. Qwen4 can reason before it answers. The driver cannot use that with LM St
 the server leaves the tag that ends the reasoning out of the text of a reply, so the
 driver could not tell where the answer starts.
 
-`babregen local` has no option for a dry run. The shell prints the calls with `echo`
+`babregen run` has no option for a dry run. The shell prints the calls with `echo`
 and starts nothing. Read them against the record before the first real call:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-echo uv run babregen local fibonacci "${GEN[@]}" --canary --out $A/canary
+echo uv run babregen run fibonacci "${GEN[@]}" --canary --out $A/canary
 for unit in fibonacci primes; do
     for seed in $(seq 1 20); do
-        echo uv run babregen local $unit "${GEN[@]}" --seed $seed --out $A/$unit-seed$seed-try1
+        echo uv run babregen run $unit "${GEN[@]}" --seed $seed --out $A/$unit-seed$seed-try1
     done
 done
-echo uv run babregen local fibonacci "${GEN[@]}" --seed 1 --out $A/fibonacci-seed1-again-try1
+echo uv run babregen run fibonacci "${GEN[@]}" --seed 1 --out $A/fibonacci-seed1-again-try1
 ```
 
 The listing prints 42 lines: the canary, 40 runs and the repeated run. They are the
@@ -489,7 +489,7 @@ read the original module does not regenerate it.
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-uv run babregen local fibonacci "${GEN[@]}" --canary --out $A/canary > $A/canary.log 2>&1
+uv run babregen run fibonacci "${GEN[@]}" --canary --out $A/canary > $A/canary.log 2>&1
 echo "exit $?"
 grep -A3 "^\[canary\]" $A/canary/run.toml
 grep "^remotes" $A/canary/run.toml
@@ -505,7 +505,7 @@ no run of this generator starts. If the command ends with exit code 2 and no dir
 ## The runs {#sec-fw-runs}
 
 These are the boxes "local UNIT", "rebuild, repairs" and "acceptance rule". For one
-run, `babregen local` builds the *regeneration bundle* of the unit (the records, without
+run, `babregen run` builds the *regeneration bundle* of the unit (the records, without
 the module), sends it to the generator, and judges the candidate that comes back. If
 the candidate is rejected, the model gets the failures and repairs it, up to the number
 of `--attempts`. The original module is never shown to the model. No candidate is
@@ -521,7 +521,7 @@ for unit in fibonacci primes; do
     for seed in $(seq 1 20); do
         name=$unit-seed$seed-try1
         if [ -e $A/$name ]; then echo "$name: exists, skipped"; continue; fi
-        uv run babregen local $unit "${GEN[@]}" --seed $seed --out $A/$name > $A/$name.log 2>&1
+        uv run babregen run $unit "${GEN[@]}" --seed $seed --out $A/$name > $A/$name.log 2>&1
         echo "$name: exit $?"
     done
 done
@@ -529,7 +529,7 @@ name=fibonacci-seed1-again-try1
 if [ -e $A/$name ]; then
     echo "$name: exists, skipped"
 else
-    uv run babregen local fibonacci "${GEN[@]}" --seed 1 --out $A/$name > $A/$name.log 2>&1
+    uv run babregen run fibonacci "${GEN[@]}" --seed 1 --out $A/$name > $A/$name.log 2>&1
     echo "$name: exit $?"
 fi
 grep -H "^status\|^accepted" $A/*-try*/run.toml
@@ -568,7 +568,7 @@ It starts the second try only if the first one was aborted:
 cd ~/regen-study/babregen-examples/mathregen
 name=primes-seed3-try2
 if grep -q -s '^status = "aborted"' $A/primes-seed3-try1/run.toml; then
-    uv run babregen local primes "${GEN[@]}" --seed 3 --out $A/$name > $A/$name.log 2>&1
+    uv run babregen run primes "${GEN[@]}" --seed 3 --out $A/$name > $A/$name.log 2>&1
     echo "$name: exit $?"
 else
     echo "primes-seed3-try1 is not aborted: no second try"
@@ -633,7 +633,7 @@ deviation, with your values in the place of the two of the options:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-uv run babregen add-deviation $A --clause 8 --text "What the clause says, what happened, and when."
+uv run babregen add deviation $A --clause 8 --text "What the clause says, what happened, and when."
 ```
 
 The command appends one block to `$A/deviations.toml` and prints its id:
@@ -744,8 +744,8 @@ regen check: 2 units, 0 errors, 1 warnings
 ```
 
 It says that the protocol record `my-study` exists but that nothing cites it. The cause
-is that `new-decision` was typed without the option `--cite` at the freeze, so
-`regen/architecture.toml` does not name `my-study`. The runs are not affected. `babregen local` read the record by its
+is that `add decision` was typed without the option `--cite` at the freeze, so
+`regen/architecture.toml` does not name `my-study`. The runs are not affected. `babregen run` read the record by its
 name, and every `run.toml` names it (`protocol_record = "my-study"`) and the commit of
 the freeze. The record itself is unchanged, so the freeze still holds. What is missing
 is the citation, and it is added now, in a commit of its own that says so:
@@ -770,7 +770,7 @@ Do not move the tag `my-study-v1` and do not repeat a run: the runs are bound to
 commit of the tag, and the late commit is part of the history of the study. Then commit
 the archive, as the text around this note says.
 
-Any other finding has an identifier of its own. `uv run babregen explain <ID>` prints
+Any other finding has an identifier of its own. `uv run babregen help <ID>` prints
 what it means and how it is repaired. Do not commit the archive with `--strict` failing:
 the gate and the coding start from this state.
 
@@ -1504,7 +1504,7 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | what you see | cause | what to do |
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
-| `babregen local` ends with exit code 2 and writes no run directory; the log names a changed file | a tracked file differs from the last commit | `git status --short`; undo the change with `git restore <file>`, or, before the freeze, commit it |
+| `babregen run` ends with exit code 2 and writes no run directory; the log names a changed file | a tracked file differs from the last commit | `git status --short`; undo the change with `git restore <file>`, or, before the freeze, commit it |
 | the log says that the model is not offered by the server | the identifier of `--model` is not loaded | `lms ps`; load the model (@sec-fw-start) |
 | the log names the decision record | `--protocol` names no active record, or the record is not cited | the setup is not finished: repeat the listings of [its freeze](full-workflow-setup.qmd#sec-fw-freeze) |
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
@@ -1512,8 +1512,8 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | `uv run babregen --version` prints a version below 0.18.0 | the clone is not at the tag `babregen-v0.18.0` | clone again with `--branch babregen-v0.18.0`, then `uv sync` |
 | `babregen gate prepare`, `babregen gate start` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
-| `babregen local` says `invalid choice: 'qwen4'` | babregen is older than the release of the tag, so the clone is not at the tag | the row above |
-| `babregen local` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
+| `babregen run` says `invalid choice: 'qwen4'` | babregen is older than the release of the tag, so the clone is not at the tag | the row above |
+| `babregen run` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
 | a run with another template ends with `no_module` in every attempt, and the replies in `sessions.jsonl` hold reasoning and answer without a tag between them | `--reasoning on` with a model whose server leaves the end tag of the reasoning out of the reply | the template `qwen4` with `--reasoning off` |
 | `gate page` prints `pushed = false` | the branch has no upstream | nothing; the page records it |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `babregen gate prepare` again with the same arguments; the reply is in the log `sealed/propose-<stage>.log`, which you open only after the last rating; if it happens again, take another proposer |
@@ -1533,7 +1533,7 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 In every other case the log of the command is the place to look: each listing of the
 machine part writes one beside its output directory, for example
 `regen/runs/study/canary.log`.
-`uv run babregen explain <ID>` explains the identifier of a finding of `babregen check`,
+`uv run babregen help <ID>` explains the identifier of a finding of `babregen check`,
 for example `COMPACT06`.
 
 ## What was tested with the model and the helper scripts {#sec-fw-tested}

@@ -12,32 +12,26 @@ refused).
 
 | command | what it does | needs `regen/` | writes |
 |:--|:--|:--|:--|
-| [`check`](#check) | validate `regen/` against the source tree | yes | no |
+| [`init`](#init) | draft `regen/architecture.toml` from the source tree | no | the file |
+| [`check`](#check) | validate `regen/` against the source tree, with the compaction candidates and the measures on request | yes | no |
+| [`next`](#next) | what to do next in this project, with the command for it | no | no |
 | [`deletion-test`](#deletion-test) | blast radius and knowledge gaps of one unit | yes | no |
-| [`context`](#context) | the regeneration bundle of one unit | yes | with `-o` |
 | [`graph`](#graph) | the record graph: the nodes behind the bundles, with their hashes | yes | with `-o` |
-| [`why`](#why) | the nodes behind the bundle of one unit, and which changed since a run | yes | no |
+| [`why`](#why) | the nodes behind the bundle of one unit, and which changed since a run; with `--bundle` the bundle | yes | with `-o` |
 | [`stale`](#stale) | the units that changed since their newest run, and the order to regenerate them | yes | no |
-| [`trace`](#trace) | the steps of one run as a tree, each with its seconds and attributes | yes | no |
-| [`compact`](#compact) | compaction candidates | yes | no |
-| [`measures`](#measures) | pace, coverage and specification size | yes | no |
 | [`mutate`](#mutate) | mutation score of one unit | yes | with `--out` |
 | [`score`](#score) | judge a candidate module by `accept/2` | yes | a run directory |
 | [`rescore`](#rescore) | score the final candidate of every archived run again | yes | with `--out` |
+| [`trace`](#trace) | the steps of one run as a tree, each with its seconds and attributes | no | no |
 | [`report`](#report) | what a study directory holds, with deviations and recommendations | yes | the report |
-| [`new-unit`](#new-unit) | draft the record of a module | yes | a new record |
-| [`redraft`](#redraft) | compare the draft of `new-unit` with the unit records of a commit | yes | no |
-| [`schema`](#schema) | the JSON Schema of a record kind | no | with `-o` |
-| [`explain`](#explain) | what a check ID means | no | no |
-| [`example`](#example) | one complete, commented record | no | no |
-| [`new-decision`](#new-decision) | create a decision record | yes | a new record |
-| [`add-intent`](#add-intent) | append an intent item to a unit record | yes | the record |
-| [`add-consumer`](#add-consumer) | append a consumer to a unit record | yes | the record |
+| [`unit`](#unit) | draft the record of a module and a first evaluation file | yes | a new record, a new test file |
+| [`redraft`](#redraft) | compare the draft of `unit` with the unit records of a commit | yes | no |
+| [`help`](#help) | explain a check ID, or print an example or the JSON Schema of a record kind | no | with `-o` |
+| [`add`](#add) | add a decision record, an intent item, a consumer or a deviation | yes | the record |
 | [`coding`](#coding) | code the failures of rejected runs: briefs, a checked proposal, an offline page, the answers | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
-| [`local`](#local) | regenerate a unit with a local model | yes | a run directory |
+| [`run`](#run) | regenerate a unit with a local model, with the options of a profile | yes | a run directory |
 | [`plan`](#plan) | the plan of a study in `regen/ui.toml`: show it, or write it from a plan file | yes | `regen/ui.toml` |
-| [`add-deviation`](#add-deviation) | append one deviation from the protocol to `deviations.toml` of a study | yes | `deviations.toml` |
 
 : The commands. {#tbl-commands}
 
@@ -88,12 +82,30 @@ def babregen(*args, keep=None, head=None, rooted=True):
     print(f"[exit {done.returncode}]")
 ```
 
+## init {#init}
+
+`babregen init [--package NAME] [--source-dir DIR] [--dry-run]` drafts
+`regen/architecture.toml` from the source tree and creates `regen/units` and
+`regen/decisions`. The draft names the package and its source directory, lists every
+subpackage and top-level module with the subpackages that it imports today, lists two
+that import each other as a known cycle, and declares the pace `slow`. The package is
+found in `src` or in the root. `--package` and `--source-dir` name it when the tree
+holds several. The file loads and passes the check of the architecture. The command needs
+no `regen/` tree, and it never overwrites the file. Its last line names the next command.
+
+The example prints the draft for the sample repository, which has an architecture file
+already, so nothing is written:
+
+```{python}
+babregen("init", "--dry-run", head=12)
+```
+
 ## check {#check}
 
 `babregen check [--strict] [--format {text,json}]` compares the records with the source tree
 and prints one line per finding, `{path}:{line}: {level} {id} {message}`, and a summary.
 `--strict` also fails on warnings. `--format json` prints one document instead (see [JSON
-output](schema.qmd#sec-json)). The IDs are explained by [`explain`](#explain).
+output](schema.qmd#sec-json)). The IDs are explained by [`help`](#help-id).
 
 A strict check and an archive of runs in the working tree do not go together. Once a run
 is archived under `regen/runs/`, every edit of the module gives `PROV09` and every edit of
@@ -107,6 +119,47 @@ babregen("check")
 babregen("check", "--format", "json", head=9)
 ```
 
+### The compaction candidates {#check-compact}
+
+`babregen check --compact` adds a section after the findings, under the line
+`compaction candidates:`. It lists what the records carry that nothing needs any more:
+unused edges, stale cycles, evaluations that no intent item names, decisions that nothing
+cites. The exit code stays that of the check. With `--format json` the document gets the
+key `compact`, a list of these lines.
+
+```{python}
+babregen("check", "--compact")
+```
+
+### The measures {#check-measures}
+
+`babregen check --measures` adds a section under the line `measures:` with one row for
+each unit: the pace, the intent coverage and the size of the specification against the
+code. With `--format json` the document of the check gets the key `measures`. Its value
+has the keys `format`, `units` and `total`, and for each unit and for the total every
+value of the table under a stable key (see [JSON output](schema.qmd#sec-json-others)).
+
+```{python}
+babregen("check", "--measures")
+```
+
+```{python}
+babregen("check", "--measures", "--format", "json", keep=lambda x: x.startswith(("  \"measures\"", "    \"format\"", "    \"total\"")))
+```
+
+## next {#next}
+
+`babregen next` reads the state of the project and names the next step with its command.
+The order is that of the work. Without an architecture file the step is `babregen init`.
+While no unit is recorded it is `babregen unit` for the first module that has a public
+name. While the check has errors it is `babregen help` with the id of the first error.
+After that it is `babregen run` for the first unit whose records changed since its newest
+run, or that has no run. The command needs no `regen/` tree, writes nothing, and exits 0.
+
+```{python}
+babregen("next")
+```
+
 ## deletion-test {#deletion-test}
 
 `babregen deletion-test UNIT` lists everything that depends on the unit (its blast radius)
@@ -115,15 +168,6 @@ exit code is 0 when the unit is regenerable.
 
 ```{python}
 babregen("deletion-test", "core.calc")
-```
-
-## context {#context}
-
-`babregen context UNIT [-o FILE]` prints the bundle that a model would receive to write the
-unit again: the records and the stubs of its dependencies, never the bodies.
-
-```{python}
-babregen("context", "core.calc", head=14)
 ```
 
 ## graph {#graph}
@@ -159,6 +203,16 @@ directory or `run.toml` given with `--since`. Each node is then marked `same`, `
 babregen("why", "core.calc")
 ```
 
+### The bundle {#why-bundle}
+
+`babregen why UNIT --bundle [-o FILE]` prints the bundle in place of the list of nodes:
+the text that a model receives to write the unit again. It holds the records and the
+stubs of the dependencies, never the bodies. `-o` writes it to a file.
+
+```{python}
+babregen("why", "--bundle", "core.calc", head=14)
+```
+
 ## stale {#stale}
 
 `babregen stale [--order] [--format {text,json}]` lists the units whose nodes differ from
@@ -174,30 +228,6 @@ check` gives the warnings `PROV08` and `PROV09` for the same runs.
 
 ```{python}
 babregen("stale")
-```
-
-## compact {#compact}
-
-`babregen compact` lists what the records carry that nothing needs any more: unused edges,
-stale cycles, evaluations that no intent item names, decisions that nothing cites.
-
-```{python}
-babregen("compact")
-```
-
-## measures {#measures}
-
-`babregen measures [--format {text,json}]` shows, for every unit, the pace, the intent coverage
-and the size of the specification against the code. `--format json` prints one document with
-the keys `format`, `units` and `total`, and for each unit and for the total every value of the
-table under a stable key (see [JSON output](schema.qmd#sec-json-others)).
-
-```{python}
-babregen("measures")
-```
-
-```{python}
-babregen("measures", "--format", "json", head=18)
 ```
 
 ## mutate {#mutate}
@@ -266,7 +296,7 @@ For a study the call names the archive and keeps the new runs in it:
 
 `babregen trace RUN [--depth N] [--name NAME] [--format {text,json}]` prints the events
 of one run as a tree. `RUN` is a run directory or its `events.jsonl`. `babregen score`
-and `babregen local` write this file from 0.25.0 on (`babregen.events`): one line for
+and `babregen run` write this file from 0.25.0 on (`babregen.events`): one line for
 each step, with its parent, its start, its seconds and its attributes. The steps of a
 scoring are `evaluations`, `unit_tests` and `dependents`. A regeneration has one step
 `attempt` for each attempt, with its `session` and the `pytest` call on the candidate,
@@ -313,7 +343,7 @@ sections opens with a line that names its question:
 : The research questions in the report. {#tbl-report-questions}
 
 The section on the drafts compares the unit records of the study with the drafts that
-`babregen new-unit` makes, as [`babregen redraft`](#redraft) does, at the base commit of the
+`babregen unit` makes, as [`babregen redraft`](#redraft) does, at the base commit of the
 study. `read_study` makes the comparison, about 6 seconds for each unit, so that the report
 stays a function of the study. The same files, the same base commit and the same version
 of babregen give the same bytes, because a newer version may draft other records or raise
@@ -372,7 +402,7 @@ begins before the previous one has ended is a deviation. The report opens nothin
 directory named `sealed` or `proposals`.
 
 The section on the deviations lists the blocks of `deviations.toml` (see
-[`add-deviation`](#add-deviation)) apart from the deviations that the files show. The section
+[`add deviation`](#add-deviation)) apart from the deviations that the files show. The section
 on the protocol and the freeze counts the files outside the study directory that changed
 between the base commit and `HEAD`, as a fact and not as a deviation, or says in one sentence
 that this was not checked (no git repository, no base commit, more than one, or an unknown
@@ -386,18 +416,18 @@ The command finds the files by their place:
 
 | place below `DIR` | what it holds | written by |
 |:--|:--|:--|
-| `<run>/run.toml` | a run of the generator, or the canary | `babregen local` |
-| `<run>/evaluations-<n>.txt` | the evaluations that the candidate of attempt n fails | `babregen local` |
-| `<run>/<module>-<n>.py` | the candidate of attempt n | `babregen local` |
-| `<run>/sessions.jsonl` | the replies of the generator | `babregen local` |
-| `<run>/events.jsonl` | the steps of the run with their seconds | `babregen local`, `babregen score` |
-| `<run>/report.md` | the gap report of the generator | `babregen local` |
+| `<run>/run.toml` | a run of the generator, or the canary | `babregen run` |
+| `<run>/evaluations-<n>.txt` | the evaluations that the candidate of attempt n fails | `babregen run` |
+| `<run>/<module>-<n>.py` | the candidate of attempt n | `babregen run` |
+| `<run>/sessions.jsonl` | the replies of the generator | `babregen run` |
+| `<run>/events.jsonl` | the steps of the run with their seconds | `babregen run`, `babregen score` |
+| `<run>/report.md` | the gap report of the generator | `babregen run` |
 | `controls/<name>/run.toml` | a control; `-positive` must be accepted, `-negative` rejected, and the plan of `regen/ui.toml` says so before the name does | `babregen score --out` |
 | `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |
-| `<run>/bundle.md` | the bundle that the run was given | `babregen local` |
+| `<run>/bundle.md` | the bundle that the run was given | `babregen run` |
 | `rescore/<run>/run.toml` | a run scored again | `babregen rescore --out` |
 | `gate/rating-<stage>.toml` | only the times `rated_at` of the ratings | `babregen gate intake` |
-| `deviations.toml` | the deviations that a person recorded | `babregen add-deviation` |
+| `deviations.toml` | the deviations that a person recorded | `babregen add deviation` |
 | `gate/verdicts.toml` | the verdicts on the surviving mutants | `babregen gate intake` |
 | `coding/answers-final.toml` | the categories of the rejected runs | `babregen coding intake` |
 | `coding/answers-own.toml` | the own answers, given before the proposal was shown | `babregen coding intake` |
@@ -467,26 +497,31 @@ below the report, the Markdown report shows the figures.
 
 `--summary-model MODEL` adds a last section that a model of a local server writes from the
 text of the report (`--endpoint`, default `http://127.0.0.1:1234`; only a local address is
-accepted, as for `local`). This part is not deterministic. The section says so: it names
+accepted, as for `run`). This part is not deterministic. The section says so: it names
 the model, the seed and the SHA-256 of the text that the model got, and it ends with every
 number of the summary that does not stand in the report. The sections above it are the
 same bytes as without the option. If the request fails, the command exits 2 and an
 earlier report stays as it was.
 
-## new-unit {#new-unit}
+## unit {#unit}
 
-`babregen new-unit MODULE --pace P [--dry-run]` drafts `regen/units/<unit>.toml` from the
-tree. See [Draft a unit](tutorials/new-unit.qmd).
+`babregen unit MODULE [--pace P] [--dry-run]` drafts `regen/units/<unit>.toml` from the
+tree. If the module has no evaluation file yet, the command also writes
+`tests/test_regen_eval_<module>.py` with the marker `pytest.mark.regen` and one test for
+each public name. Every such test fails until it is written, so a draft never accepts a
+candidate. `--pace` may be left out when the architecture declares exactly one pace. A
+module that has a record is refused before any file is written, and no existing file is
+changed. See [Draft a unit](tutorials/unit.qmd).
 
 ```{python}
-babregen("new-unit", "app.main", "--pace", "fast", "--dry-run", keep=lambda x: not x.startswith("# Drafted"), head=12)
+babregen("unit", "app.main", "--pace", "fast", "--dry-run", keep=lambda x: not x.startswith("# Drafted"), head=12)
 ```
 
 ## redraft {#redraft}
 
 `babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]` asks how much of a unit
 record the tool can derive from the tree. For each unit it drafts the record again, as
-`new-unit` does with the pace of the record, and compares the draft with the record that
+`unit` does with the pace of the record, and compares the draft with the record that
 the commit holds. Without a unit name every unit of the commit is compared. A unit is named
 by its full name or a unique suffix. `--at` names the commit and defaults to `HEAD`.
 
@@ -517,40 +552,52 @@ babregen("redraft", "core.calc", "--format", "json", head=14)
 The exit code is 0 when the comparison could be made. An unknown unit, a commit that does
 not exist and a project outside a git repository exit with 2.
 
-## schema {#schema}
+## help {#help}
 
-`babregen schema {architecture,unit,decision} [-o FILE]` prints the JSON Schema of a record
-kind, derived from `babregen.spec.FIELDS`. It needs no `regen/` tree. See
-[Editor support](editor.qmd).
+`babregen help [TOPIC [KIND]] [-o FILE]` explains a check, prints an example of a record,
+or prints the JSON Schema of a record kind. Without a topic it lists what it can show. It
+needs no `regen/` tree.
 
-```{python}
-babregen("schema", "decision", head=10, rooted=False)
-```
+### A check ID {#help-id}
 
-## explain {#explain}
-
-`babregen explain ID` prints, for a check ID, its level and condition, a wrong and a corrected
+`babregen help ID` prints, for a check ID, its level and condition, a wrong and a corrected
 fragment of a record and the usual fix. The ID may be in lower case; an unknown ID exits 2
 with a suggestion. It needs no `regen/` tree.
 
 ```{python}
-babregen("explain", "eval03", rooted=False)
-babregen("explain", "eval3", rooted=False)
+babregen("help", "eval03", rooted=False)
+babregen("help", "eval3", rooted=False)
 ```
 
-## example {#example}
+### An example of a record {#help-example}
 
-`babregen example {agents,architecture,decision,unit}` prints one complete, valid, commented record
+`babregen help example {agents,architecture,decision,unit}` prints one complete, valid, commented record
 that uses the names of the sample repository, with folded prose; `agents` prints the template of
 `regen/agents.toml`, which is no record. It needs no `regen/` tree.
 
 ```{python}
-babregen("example", "decision", head=14, rooted=False)
+babregen("help", "example", "decision", head=14, rooted=False)
 ```
 
-## new-decision {#new-decision}
+### The JSON Schema of a record kind {#help-schema}
 
-`babregen new-decision ID --title T --driver T --decision T --approved-by NAME [options]`
+`babregen help schema {architecture,unit,decision} [-o FILE]` prints the JSON Schema of a record
+kind, derived from `babregen.spec.FIELDS`. It needs no `regen/` tree. See
+[Editor support](editor.qmd).
+
+```{python}
+babregen("help", "schema", "decision", head=10, rooted=False)
+```
+
+## add {#add}
+
+`babregen add KIND ...` adds one entry to the records. The kinds are `decision`, `intent`,
+`consumer` and `deviation`. Each kind has its own options, which `babregen add KIND --help`
+lists.
+
+### add decision {#add-decision}
+
+`babregen add decision ID --title T --driver T --decision T --approved-by NAME [options]`
 creates `regen/decisions/ID.toml` and never overwrites a file. The id is the file name
 without `.toml`: lower-case letters and digits with `.`, `-` or `_` between them, at most 100
 characters. `--status` (`active`, `superseded` or `expired`), `--review-after` and `--assumes`
@@ -559,7 +606,7 @@ characters. `--status` (`active`, `superseded` or `expired`), `--review-after` a
 everything before it writes, and `--dry-run` prints the text that would be created.
 
 A record must be cited, or the check reports it with the warning `COMPACT06`. A record of
-one unit is cited from an intent item (`add-intent --decision ID`). A record that holds for
+one unit is cited from an intent item (`add intent --decision ID`). A record that holds for
 the whole package is cited from the list `decisions` of `regen/architecture.toml`:
 `--cite` adds the id to this list, so no editor is needed. Only the line of the list
 changes. The list must be written on one line; if it is not, the command says so and
@@ -567,7 +614,7 @@ writes nothing.
 
 ```{python}
 babregen(
-    "new-decision", "why-sub",
+    "add", "decision", "why-sub",
     "--title", "Subtraction is provided",
     "--driver", "A user asked for it.",
     "--decision", "Provide sub next to add.",
@@ -577,7 +624,7 @@ babregen(
     "--dry-run",
 )
 babregen(
-    "new-decision", "why-sub",
+    "add", "decision", "why-sub",
     "--title", "Subtraction is provided",
     "--driver", "A user asked for it.",
     "--decision", "Provide sub next to add.",
@@ -586,9 +633,9 @@ babregen(
 )
 ```
 
-## add-intent {#add-intent}
+### add intent {#add-intent}
 
-`babregen add-intent UNIT --scope T --invariant T --reason T [--id ID] [--evaluation NAME]...
+`babregen add intent UNIT --scope T --invariant T --reason T [--id ID] [--evaluation NAME]...
 [--decision ID]...` appends one `[[intent]]` block to the record of the unit. The prose is
 given, never drafted. Every evaluation must be defined in an evaluation file of the unit and
 every decision must exist; all wrong names are reported at once, each with a similar name.
@@ -596,29 +643,63 @@ The default id is the dominant `PREFIX-` of the unit with the next number.
 
 ```{python}
 babregen(
-    "add-intent", "core.calc",
+    "add", "intent", "core.calc",
     "--scope", "add", "--invariant", "add(0, x) == x", "--reason", "zero is the identity",
     "--evaluation", "test_ad", "--decision", "why-sub",
 )
 babregen(
-    "add-intent", "core.calc",
+    "add", "intent", "core.calc",
     "--scope", "add", "--invariant", "add(0, x) == x", "--reason", "zero is the identity",
     "--evaluation", "test_add", "--decision", "why-sub",
 )
 ```
 
-## add-consumer {#add-consumer}
+### add consumer {#add-consumer}
 
-`babregen add-consumer UNIT REF [--kind {code,test,doc,external}] [--note T]` appends one
-`[[consumers]]` block. Without `--kind` the kind is inferred as `new-unit` does: a file that
+`babregen add consumer UNIT REF [--kind {code,test,doc,external}] [--note T]` appends one
+`[[consumers]]` block. Without `--kind` the kind is inferred as `unit` does: a file that
 is not Python is a `doc`, Python below the source directory is `code`, below `tests` a `test`,
 any other `code`. `REF` must be a plain repository path that exists, unless the kind is
 `external`; one that is already declared is refused.
 
 ```{python}
-babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "runs add on its argument")
+babregen("add", "consumer", "core.calc", "scripts/use_it.py", "--note", "runs add on its argument")
 babregen("check", "--strict")
 ```
+
+### add deviation {#add-deviation}
+
+`babregen add deviation DIR --clause N --text T [--id ID] [--dry-run]` appends one
+deviation from the protocol record to `DIR/deviations.toml`, where `DIR` is the study
+directory. A deviation is entered when it occurs: a run that was started twice, a step in
+another order, a defect of the tool.
+
+```{python}
+(root / "regen" / "runs" / "study").mkdir(parents=True, exist_ok=True)
+babregen(
+    "add", "deviation", "regen/runs/study", "--clause", "8",
+    "--text", "Clause 8 allows three tries. The model server was down at the second try.",
+)
+print((root / "regen/runs/study/deviations.toml").read_text(), end="")
+(root / "regen/runs/study/deviations.toml").unlink()
+```
+
+The second output is the file: the block that the command appended.
+
+`--clause` is the number of the clause that the deviation concerns. `--text` says what the
+clause says, what happened and when, and runs of white space become one space, so the
+text is one line. The id counts the blocks of the file, `D1`, `D2` and so on, unless
+`--id` names one, and an id that the file holds is refused. A block with the clause and the
+text of an earlier block is refused as well, so a command that is called twice enters the
+deviation once. An earlier block stays byte
+for byte as it is. A file that holds anything but such blocks is refused and left as it
+is. `--dry-run` prints the block and writes nothing.
+
+[`report`](#report) lists the blocks of the file under the section on the deviations,
+apart from the deviations that the run records show. The file holds what only the person
+knows, and a file that cannot be read gives one sentence and no error. A block that is written before the commit
+of the machine part is committed with the archive, and a later block gets a commit of its
+own. Since version 0.13.0.
 
 ## coding {#coding}
 
@@ -711,15 +792,36 @@ babregen("gate", "start", "regen/runs/study/gate", "regen/runs/study/mutants.tom
 babregen("gate", "check", "regen/runs/study/gate")
 ```
 
-## local {#local}
+## run {#run}
 
-`babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID` regenerates
-a unit with a model that LM Studio serves on this machine, from a clean working tree, and
-archives the run under `regen/runs/`. It is not deterministic and needs a model server, so
-this page shows only its options; see [Scoring and regeneration](drivers.qmd).
+`babregen run UNIT [--profile NAME]` regenerates a unit with a model that LM Studio serves
+on this machine, from a clean working tree, and archives the run under `regen/runs/`. It
+is not deterministic and needs a model server, so this page shows only its options; see
+[Scoring and regeneration](drivers.qmd).
+
+A run needs the model, the SHA-256 of its file, the context length and the protocol
+record. They come from a profile, a table of the tracked file `regen/models.toml`:
+
+```toml
+[small]
+model = "qwen3-coder-30b"
+model_sha256 = "<64 hexadecimal digits>"
+context_length = 32768
+protocol = "study-protocol"
+template = "chatml"
+temperature = 0.7
+```
+
+The keys are those of the generator of a study plan (`model`, `model_sha256`,
+`context_length`, `template`, `reasoning`, `temperature`, `top_p`, `top_k`,
+`score_timeout`), and `protocol` and `endpoint`. An unknown key is an error.
+`--profile` names the table. It may be left out when the file holds exactly one. An
+option on the command line takes precedence over the profile, and the profile over the
+default of the option. Without a profile the four values are options: `--model`,
+`--model-sha256`, `--context-length` and `--protocol`.
 
 ```{python}
-babregen("local", "--help", head=8)
+babregen("run", "--help", head=8)
 ```
 
 ## plan {#plan}
@@ -799,17 +901,17 @@ score_timeout = 120
 ```
 
 Each of its keys may be left out, and a value that is left out is open. `template` is one
-of the templates of [`local`](#local), `reasoning` is `off`, `on` or `none`, and
+of the templates of [`run`](#local), `reasoning` is `off`, `on` or `none`, and
 `model_sha256` is the SHA-256 of the model file as 64 hexadecimal digits. The four keys
 `temperature`, `top_p`, `top_k` and `score_timeout` are the options `--temperature`,
-`--top-p`, `--top-k` and `--score-timeout` of `local`, in the ranges that `local` accepts
+`--top-p`, `--top-k` and `--score-timeout` of `run`, in the ranges that `run` accepts
 for them: a temperature that is finite and not negative, a top-p above 0 and at most 1, a
 top-k that is a whole number and not negative, and a time limit in seconds that is
 positive and finite. A bool is no number. A plan written by babregen 0.14 has none of them
 and is read as before. The function `babregen.studyplan.Generator.options` gives the
-generator as the arguments of `local`, so a tool that starts runs from the plan does not
+generator as the arguments of `run`, so a tool that starts runs from the plan does not
 build the list by hand. The command
-`local` does not read the table: its options decide what a run uses. The table is data
+`run` does not read the table: its options decide what a run uses. The table is data
 for a tool that fills the options in and compares them, such as the interface of
 babregen-slm. Since version 0.13.0.
 
@@ -856,38 +958,4 @@ babregen("plan", "plan.toml", "--protocol", "why-add", "--study", "study")
 (root / "plan.toml").unlink()
 (root / "regen" / "ui.toml").unlink()
 ```
-
-## add-deviation {#add-deviation}
-
-`babregen add-deviation DIR --clause N --text T [--id ID] [--dry-run]` appends one
-deviation from the protocol record to `DIR/deviations.toml`, where `DIR` is the study
-directory. A deviation is entered when it occurs: a run that was started twice, a step in
-another order, a defect of the tool.
-
-```{python}
-(root / "regen" / "runs" / "study").mkdir(parents=True, exist_ok=True)
-babregen(
-    "add-deviation", "regen/runs/study", "--clause", "8",
-    "--text", "Clause 8 allows three tries. The model server was down at the second try.",
-)
-print((root / "regen/runs/study/deviations.toml").read_text(), end="")
-(root / "regen/runs/study/deviations.toml").unlink()
-```
-
-The second output is the file: the block that the command appended.
-
-`--clause` is the number of the clause that the deviation concerns. `--text` says what the
-clause says, what happened and when, and runs of white space become one space, so the
-text is one line. The id counts the blocks of the file, `D1`, `D2` and so on, unless
-`--id` names one, and an id that the file holds is refused. A block with the clause and the
-text of an earlier block is refused as well, so a command that is called twice enters the
-deviation once. An earlier block stays byte
-for byte as it is. A file that holds anything but such blocks is refused and left as it
-is. `--dry-run` prints the block and writes nothing.
-
-[`report`](#report) lists the blocks of the file under the section on the deviations,
-apart from the deviations that the run records show. The file holds what only the person
-knows, and a file that cannot be read gives one sentence and no error. A block that is written before the commit
-of the machine part is committed with the archive, and a later block gets a commit of its
-own. Since version 0.13.0.
 

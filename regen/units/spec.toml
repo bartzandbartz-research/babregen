@@ -143,7 +143,7 @@ decisions = ["prose-is-folded"]
 id = "SPC-5"
 scope = "scaffold_unit"
 invariant = """
-The draft that `babregen new-unit` writes holds its summary wrapped over lines without a
+The draft that `babregen unit` writes holds its summary wrapped over lines without a
 backslash at a line end, never breaks a word at a hyphen or inside a word, and loads to
 the paragraph it was made from."""
 reason = """
@@ -388,11 +388,6 @@ kind = "code"
 note = "calls or imports `RegenSpec`"
 
 [[consumers]]
-ref = "src/babregen/commands/schema.py"
-kind = "code"
-note = "calls or imports `FIELDS`, `RegenSpec`"
-
-[[consumers]]
 ref = "src/babregen/schema.py"
 kind = "code"
 note = "calls or imports `FIELDS`, `Field`"
@@ -421,16 +416,6 @@ note = "asserts on `SpecError`, `load_spec`"
 ref = "src/babregen/explain.py"
 kind = "code"
 note = "raises SpecError with a suggestion built by similar for an unknown ID or kind, so that the command line prints the hint and exits with code 2"
-
-[[consumers]]
-ref = "src/babregen/commands/explain.py"
-kind = "code"
-note = "relies on the SpecError of explain_text being a user error that main prints and maps to exit code 2"
-
-[[consumers]]
-ref = "src/babregen/commands/example.py"
-kind = "code"
-note = "declares the command with needs_spec False and takes its choices from EXAMPLES; it reads no record"
 
 [[consumers]]
 ref = "tests/test_regen_eval_explain.py"
@@ -480,33 +465,10 @@ kind = "code"
 note = "receives the loaded RegenSpec from main and passes it to run_checks and check_document"
 
 [[consumers]]
-ref = "src/babregen/commands/compact.py"
-kind = "code"
-note = "receives the loaded RegenSpec from main and passes it to compaction_report"
-
-[[consumers]]
-ref = "src/babregen/commands/context.py"
-kind = "code"
-note = """
-receives the loaded RegenSpec from main and passes it, with the unit name, to build_context"""
-
-[[consumers]]
 ref = "src/babregen/commands/deletion_test.py"
 kind = "code"
 note = """
 receives the loaded RegenSpec from main and passes it, with the unit name, to deletion_test"""
-
-[[consumers]]
-ref = "src/babregen/commands/measures.py"
-kind = "code"
-note = "receives the loaded RegenSpec from main and passes it to measures_table"
-
-[[consumers]]
-ref = "src/babregen/commands/new_unit.py"
-kind = "code"
-note = """
-takes the choices of --pace from PACES and passes the loaded RegenSpec to scaffold_unit and
-write_unit"""
 
 [[consumers]]
 ref = "src/babregen/commands/score.py"
@@ -667,3 +629,27 @@ kind = "test"
 ref = "tests/test_graph_cli.py"
 kind = "test"
 note = "loads the sample repository"
+
+[[consumers]]
+ref = "src/babregen/commands/help.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/next.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/unit.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/start.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_path_cli.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_start.py"
+kind = "test"

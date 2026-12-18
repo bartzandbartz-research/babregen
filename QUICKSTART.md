@@ -25,7 +25,7 @@ judges any implementation of the module through its public names and carries the
 
 ```bash
 mkdir acme && cd acme
-mkdir -p src/acme tests regen
+mkdir -p src/acme tests
 cat > src/acme/__init__.py <<'EOF'
 """Acme."""
 EOF
@@ -50,39 +50,36 @@ def test_clamp_limits_the_value():
 EOF
 ```
 
-The architecture record is the one file that you write by hand. It names the package, the
-directory that holds it, which subpackage or module may import which, and what a change at
-each pace needs. `babregen example architecture` prints a complete, commented model, and
-`babregen explain ID` explains a check ID. Prose in a record is wrapped over several lines and
-needs no backslash.
+`babregen init` drafts the architecture record from the tree. The record names the
+package, the directory that holds it, which subpackage or module imports which, and what a
+change at each pace needs. Review the draft: remove an edge that should not exist, and the
+check names the import that uses it. `babregen help example architecture` prints a
+complete, commented model, and `babregen help ID` explains a check ID. Prose in a record is
+wrapped over several lines and needs no backslash.
 
 ```bash
-cat > regen/architecture.toml <<'EOF'
-package = "acme"
-source_dir = "src"
-
-[allowed]
-"__init__" = []
-util = []
-
-[pace]
-fast = "ordinary tests and a clean babregen check"
-EOF
+babregen init
 babregen check
 ```
 
 ```
+wrote regen/architecture.toml
+next: babregen unit acme.util
 regen check: 0 units, 0 errors, 0 warnings
 ```
 
-Nothing is recorded yet. `new-unit` drafts the record of a module from the tree: the
+At any time `babregen next` names the next step and its command.
+
+Nothing is recorded yet. `unit` drafts the record of a module from the tree: the
 summary from its docstring, the public names, the imports and the files that use it. The
 evaluation file `tests/test_regen_eval_util.py` is listed under `evaluations`, because it
 carries the name the durable evaluations of a unit have. The draft fails the check until
-the first intent item is written, so it never passes unreviewed.
+the first intent item is written, so it never passes unreviewed. A module without an
+evaluation file gets a first one from `unit`, with a test for each public name that fails
+until it is written.
 
 ```bash
-babregen new-unit util --pace fast
+babregen unit util
 ```
 
 ```
@@ -98,11 +95,11 @@ says why the module is the way it is. Both commands take the prose as options, c
 name before they write, and create or append without touching existing text:
 
 ```bash
-babregen new-decision why-clamp --title "Values are clamped in one place" \
+babregen add decision why-clamp --title "Values are clamped in one place" \
     --driver "Three modules had their own copy of the range check." \
     --decision "acme.util.clamp is the only place that limits a value." \
     --approved-by maintainer
-babregen add-intent util --scope clamp --invariant "clamp(v, lo, hi) lies between lo and hi" \
+babregen add intent util --scope clamp --invariant "clamp(v, lo, hi) lies between lo and hi" \
     --reason "Callers use the result as an index." \
     --evaluation test_clamp_limits_the_value --decision why-clamp
 babregen check
@@ -110,7 +107,7 @@ babregen check
 
 ```
 wrote regen/decisions/why-clamp.toml
-next: cite it from an intent item (babregen add-intent UNIT --decision why-clamp) or from `decisions` of architecture.toml, then run babregen check
+next: cite it from an intent item (babregen add intent UNIT --decision why-clamp) or from `decisions` of architecture.toml, then run babregen check
 still open (babregen check will report):
 regen/decisions/why-clamp.toml:1: warning COMPACT06 no intent item references this decision
 wrote regen/units/util.toml
@@ -118,10 +115,10 @@ next: run babregen check
 regen check: 1 units, 0 errors, 0 warnings
 ```
 
-The warning after `new-decision` went away when the intent item cited the decision. A wrong
+The warning after `add decision` went away when the intent item cited the decision. A wrong
 name is refused with the likely one: `--evaluation test_clamp_limit_the_value` ends with
 `a similar name exists: 'test_clamp_limits_the_value'` and writes nothing. The unit is
-regenerable: `babregen deletion-test util` says so, and `babregen context util` prints the
+regenerable: `babregen deletion-test util` says so, and `babregen why --bundle util` prints the
 bundle that a model would receive to write it again. Leave the directory before the next step:
 
 ```bash
@@ -184,12 +181,12 @@ rm /tmp/babregen-demo/src/samplepkg/core/bad.py
 
 DELETE01 says that `scripts/use_it.py` uses the unit without being declared. A consumer that
 the unit record does not know is a gap in the blast radius: if the unit were regenerated,
-nobody would know to re-run the script. Declare it with `add-consumer`, which appends
+nobody would know to re-run the script. Declare it with `add consumer`, which appends
 one `[[consumers]]` block to the unit record `regen/units/core.calc.toml`, infers the kind
 from the path, and prints what the check says about the record afterwards:
 
 ```bash
-babregen --root /tmp/babregen-demo add-consumer core.calc scripts/use_it.py --note "example script"
+babregen --root /tmp/babregen-demo add consumer core.calc scripts/use_it.py --note "example script"
 ```
 
 ```
@@ -200,7 +197,7 @@ regen/units/core.calc.toml:21: warning COMPACT07 consumer docs/guide.qmd no long
 ```
 
 The command never rewrites what is in the record, checks that the file exists and that it is not
-declared yet, and has `--dry-run` to show the block first. `babregen explain DELETE01` says what
+declared yet, and has `--dry-run` to show the block first. `babregen help DELETE01` says what
 the finding meant.
 
 COMPACT07 is the opposite case: `docs/guide.qmd` is declared as a consumer, but the page no
@@ -233,7 +230,7 @@ babregen --root /tmp/babregen-demo deletion-test samplepkg.core.calc
 Before step 4 the verdict read "NOT regenerable yet" with one gap, the undeclared script.
 Now it reads "regenerable", and the blast radius lists four dependents, all declared: the
 application module, the documentation page, the evaluation file and the script. The
-command `babregen context samplepkg.core.calc` prints the bundle a model would receive to
+command `babregen why --bundle samplepkg.core.calc` prints the bundle a model would receive to
 write the unit again, without the implementation.
 
 ## 7. Mutate
@@ -263,14 +260,14 @@ The job takes about a second on the sample. Both survivors sit in the private fu
 
 ## Where to go next
 
-* `babregen compact` lists compaction candidates (the stale consumer of step 4 showed up
-  there before the fix), and `babregen measures` shows pace, intent coverage and specification
+* `babregen check --compact` lists compaction candidates (the stale consumer of step 4 showed up
+  there before the fix), and `babregen check --measures` shows pace, intent coverage and specification
   size per unit, slow units first.
 * `babregen check --format json` prints the findings as one JSON document for CI, with the
   suggestion of a similar name as a field of its own.
 * An editor that reads a JSON Schema completes the keys of a record and marks a wrong one while
   you type: [Editor support](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/editor.html).
-* `babregen score` judges a candidate module, and `babregen local` regenerates a unit with a
+* `babregen score` judges a candidate module, and `babregen run` regenerates a unit with a
   model that LM Studio serves on this machine. `local` starts from a clean working tree,
   needs the options `--model-sha256`, `--context-length` and `--protocol` (an active decision
   record), and archives the run under `regen/runs/`; every archived candidate can be scored

@@ -371,3 +371,27 @@ note = "raises ConfigurationError for a run record without node hashes"
 ref = "src/babregen/commands/trace.py"
 kind = "code"
 note = "trace raises ConfigurationError for a run without events"
+
+[[consumers]]
+ref = "src/babregen/commands/help.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/unit.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/profiles.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/start.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_profiles.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_start.py"
+kind = "test"

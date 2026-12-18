@@ -16,6 +16,7 @@ depends_on = [
     "babregen.figures",
     "babregen.jsonout",
     "babregen.mutation",
+    "babregen.profiles",
     "babregen.spec",
     "babregen.study",
 ]
@@ -46,7 +47,7 @@ invariant = """
 Every command registers itself through one function that adds its parser and sets its
 handler, and a module of the babregen.commands package that defines `register` is found
 without a list. Adding a command adds a file and does not change cli.py. Only `mutate` and
-`local`, which import modules that only cli may import, are registered by cli.py."""
+`run`, which import modules that only cli may import, are registered by cli.py."""
 reason = """
 Several commands are written at the same time. A central list or an if chain in one
 file is where they would collide."""
@@ -58,11 +59,11 @@ decisions = ["regen-tool-babregen"]
 
 [[intent]]
 id = "CLI-3"
-scope = "main, babregen schema, babregen context"
+scope = "main, babregen help schema, babregen why --bundle"
 invariant = """
-`babregen schema {architecture,unit,decision}` prints the schema of that kind (the text of
+`babregen help schema {architecture,unit,decision}` prints the schema of that kind (the text of
 schema_text) and exits 0; with -o FILE it writes the file and prints its name. An unknown
-kind is an argument error. `-o FILE` of `schema` and of `context` creates the directories
+kind is an argument error. `-o FILE` of `help` and of `why --bundle` creates the directories
 above FILE when they do not exist."""
 reason = """
 The committed schema files and the editor read this output, so it must not depend on
@@ -107,13 +108,13 @@ decisions = ["regen-tool-babregen"]
 
 [[intent]]
 id = "CLI-5"
-scope = "main, babregen explain, babregen example"
+scope = "main, babregen help, babregen help example"
 invariant = """
-`babregen explain ID` prints the explanation of the check ID (the text of explain_text) and
+`babregen help ID` prints the explanation of the check ID (the text of explain_text) and
 exits 0, also when the ID is in lower case; an unknown ID exits 2 with the error on stderr
-and a similar ID as suggestion. `babregen example {architecture,unit,decision}` prints the
+and a similar ID as suggestion. `babregen help example {architecture,unit,decision}` prints the
 example record (the text of example_text) and exits 0; an unknown kind is an argument error.
-Neither needs a regen/ tree, and `--root` is ignored by them and by `schema`."""
+Neither needs a regen/ tree, and `--root` is ignored by them."""
 reason = """
 The two commands teach the format to someone who has no repository yet, or whose records do
 not load; they must not depend on the tree they explain."""
@@ -128,16 +129,14 @@ decisions = ["regen-tool-babregen"]
 id = "CLI-7"
 scope = "build_parser"
 invariant = """
-The commands are listed by --help in a deliberate order: check, deletion-test, context,
-compact, measures, mutate, score, new-unit, local, then schema, explain, example,
-new-decision, add-intent, add-consumer, coding, gate, rescore, report, plan, add-deviation,
-redraft, graph, why, stale and trace. A command sets its place with the number register.position, commands.order
+The commands are listed by --help in a deliberate order: init, check, next, deletion-test,
+mutate, score, unit, run, help, add, coding, gate, rescore, report, plan, redraft, graph,
+why, stale and trace. A command sets its place with the number register.position, commands.order
 sorts by it (then by module and name), and a command without a position comes last."""
 reason = """
-The nine commands of spotregen keep the order that its documents and tutorial show, and
-the new ones follow in the order they were added (coding and gate, the two human steps of
-the review, came with 0.2.0); an order by file name would put them
-in the alphabet."""
+The first commands are those of the path of a new project, in the order of the work: init,
+check, next. The others keep the order in which they were added, which the documents show.
+An order by file name would put them in the alphabet."""
 evaluations = [
     "test_the_commands_are_listed_in_a_deliberate_order",
     "test_a_command_without_a_position_comes_last",
@@ -172,7 +171,7 @@ note = "asserts on `main`"
 [[consumers]]
 ref = "tests/test_regen_eval_studyplan.py"
 kind = "test"
-note = "asserts that the options of a plan generator are accepted by the parser of `local`, from `build_parser`"
+note = "asserts that the options of a plan generator are accepted by the parser of `run`, from `build_parser`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_checks.py"
@@ -196,11 +195,11 @@ note = "asserts on `main`"
 
 [[intent]]
 id = "CLI-6"
-scope = "main, babregen new-decision, babregen add-intent, babregen add-consumer"
+scope = "main, babregen add decision, babregen add intent, babregen add consumer"
 invariant = """
 The three writers take their text as options and never prompt. Each prints `wrote PATH` and one
 `next:` line, then, when the check has findings for the record, `still open (babregen check
-will report):` and the findings, and exits 0; so does new-unit. new-decision with --cite
+will report):` and the findings, and exits 0; so does unit. add decision with --cite
 prints the two lines only, and its `next:` line says that the record is cited. With --dry-run each
 prints exactly the text that would be created or appended, byte for byte and also where
 standard output translates line ends, and writes nothing. Every refusal (an
@@ -323,7 +322,7 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_cli_add_deviation.py"
 kind = "test"
-note = "runs add-deviation through main"
+note = "runs add deviation through main"
 
 [[intent]]
 id = "CLI-11"
@@ -360,7 +359,7 @@ note = "runs the command through main and reads its exit code and its output"
 id = "CLI-12"
 scope = "measures --format, report --format"
 invariant = """
-babregen measures --format json prints the document of measures_document with an indent of 2,
+babregen check --measures --format json prints the document of measures_document with an indent of 2,
 and without the option or with text the table. babregen report DIR --format json prints the
 document of report_document to stdout with an indent of 2 and writes no file, so it refuses
 --out, --html, --figures and --summary-model with exit code 2 and an error that names the
@@ -387,3 +386,7 @@ note = "runs graph, why and stale through main"
 ref = "tests/test_trace_cli.py"
 kind = "test"
 note = "runs score and trace through main"
+
+[[consumers]]
+ref = "tests/test_path_cli.py"
+kind = "test"

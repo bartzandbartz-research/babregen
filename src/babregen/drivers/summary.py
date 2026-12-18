@@ -8,7 +8,7 @@ machine and returns what the model wrote. It is non-deterministic and never belo
 ``make guard``. The report itself is made without it (`babregen.study`), and the text that
 comes back is wrapped by `babregen.study.model_summary`, which names the model and lists
 the numbers that the report does not hold. The endpoint must be local, by the rule of
-``babregen local``: the text of a study does not leave the machine.
+``babregen run``: the text of a study does not leave the machine.
 """
 
 from __future__ import annotations

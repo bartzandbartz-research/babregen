@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen add-deviation DIR``: append one block to ``deviations.toml`` of a study.
+"""``babregen add deviation DIR``: append one block to ``deviations.toml`` of a study.
 
 A deviation from the protocol record is entered when it occurs, as one ``[[deviation]]``
 block of ``<study>/deviations.toml`` with an id, the number of the clause and what
@@ -22,12 +22,12 @@ from pathlib import Path
 
 import babregen.studyplan as config
 from babregen._tools import ConfigurationError
-from babregen.commands import add_command, position
+from babregen.commands import add_command
 from babregen.commands._output import print_exact
 from babregen.spec import RegenSpec, SpecError, toml_string
 from babregen.studyfacts import DEVIATIONS, read_deviations
 
-__all__ = ["append", "register"]
+__all__ = ["append", "register_kind"]
 
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 
@@ -130,12 +130,11 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
-@position(22)
-def register(sub: argparse._SubParsersAction) -> None:
-    """Add the ``add-deviation`` command."""
+def register_kind(sub: argparse._SubParsersAction) -> None:
+    """Add the ``add deviation`` command."""
     command = add_command(
         sub,
-        "add-deviation",
+        "deviation",
         _run,
         help="append one deviation from the protocol to deviations.toml of a study",
         description="Append one [[deviation]] block to DIR/deviations.toml: an id, the "

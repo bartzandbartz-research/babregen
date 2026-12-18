@@ -15,13 +15,13 @@ stands at the top of the README:
 
 | primitive | record artefact | IDs | command |
 |:--|:--|:--|:--|
-| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `context` (section Intent) |
+| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `why --bundle` (section Intent) |
 | compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
 | evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
-| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `context` (section Provenance), `check` |
-| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `measures` (column pace), `context` (the policy of the pace) |
-| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `local` |
-| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `compact` |
+| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `why --bundle` (section Provenance), `check` |
+| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `check --measures` (column pace), `why --bundle` (the policy of the pace) |
+| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `run` |
+| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `check --compact` |
 
 : The seven primitives. {#tbl-primitives}
 
@@ -208,7 +208,7 @@ reason (why the invariant matters).
 keys_table("decision")
 ```
 
-The file stem is the decision id. `babregen new-decision` accepts an id of lower-case
+The file stem is the decision id. `babregen add decision` accepts an id of lower-case
 letters and digits with `.`, `-` or `_` between them, at most 100 characters, that does not end
 in `.toml`; the loader reads every stem. Evidence entries start with `file:` (must exist in
 the repository), `commit:` (must be a commit of it), `KB:` (a knowledge-base entry) or
@@ -326,13 +326,13 @@ Markdown("\n".join(rows))
 ```
 
 `PROV08` and `PROV09` need the run records of the unit; `PROV10` belongs to no unit.
-`INTENT02` and `EVAL03` use the definition of coverage that `babregen measures` shows: an
+`INTENT02` and `EVAL03` use the definition of coverage that `babregen check --measures` shows: an
 intent item is covered if and only if it names at least one evaluation and every
 evaluation it names is defined in an evaluation file of the unit (a top-level `test*`
 function, or a `test*` method of a `Test*` class, named `TestK::test_k`). So the covered
 items are exactly the items without `INTENT02` or `EVAL03`, for a unit whose module is
 missing as well.
-`babregen compact` prints exactly the `COMPACT` findings of `babregen check`, so
+`babregen check --compact` prints exactly the `COMPACT` findings of `babregen check`, so
 compaction loses nothing by being a filter.
 
 ## JSON output {#sec-json}
@@ -403,7 +403,7 @@ trailing newline and the same ASCII rule. Each has the integer `format` first, a
 prints the error document above and exits with 2. Their formats are not listed in the
 stability contract below.
 
-* `babregen measures --format json` has the keys `format`, `units` and `total`. A unit and
+* `babregen check --measures --format json` has the keys `format`, `units` and `total`. A unit and
   the total are objects with the keys `unit`, `pace`, `intent_items`, `covered_items`,
   `decisions`, `consumers`, `implementation_lines`, `unit_record_lines`, `decision_lines`,
   `evaluation_lines`, `intent_coverage`, `specification_lines` and `ratio`, in this order.
@@ -425,11 +425,11 @@ stability contract below.
 |:--|:--|:--|:--|
 | `check` | no error (with `--strict`: no finding) | an error, or a warning with `--strict` | spec or argument error |
 | `deletion-test` | the report says `Verdict: regenerable` | any other verdict | spec, unit or argument error |
-| `context`, `compact`, `measures`, `new-unit` | success | | spec, unit or argument error |
+| `why`, `unit`, `init`, `next`, `help` | success | | spec, unit or argument error |
 | `report` | the report was written, or with `--format json` printed | | the directory does not exist, a file in it is not TOML, an argument error, or `--format json` with an option that writes a file or asks a model |
 | `redraft` | the comparison was made | | unknown unit, a commit that does not exist, no git repository, or a spec or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
-| `score`, `local` | `accept/2` accepts the candidate: its evaluations pass (at least one, none failed, errored or skipped) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
+| `score`, `run` | `accept/2` accepts the candidate: its evaluations pass (at least one, none failed, errored or skipped) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
 | `coding`, `gate` (every step) | the step succeeded, or `check` found no problem | content that was checked fails: a quote, a number, a hash, a chain, or a format or vocabulary error in a file that an agent wrote or that was downloaded from a page | an argument or spec error, a missing file, a step taken out of order, a target file that exists |
 
 : Exit codes. Exit 2 covers a malformed record (including invalid TOML), an unknown unit, a missing `regen/architecture.toml` and argparse errors. {#tbl-exit}
@@ -440,11 +440,11 @@ start with `babregen:`.
 
 ## Run records
 
-`babregen score` and `babregen local` write a `run.toml` per run, into a run directory
+`babregen score` and `babregen run` write a `run.toml` per run, into a run directory
 below `regen/runs/` (see [Scoring and regeneration](drivers.qmd) for the files of the
 directory). Its field `protocol` names the procedure that produced the run: `score` for
-`babregen score`, `regeneration` for `babregen local` and `canary` for
-`babregen local --canary`. The decision record that fixes the protocol of a
+`babregen score`, `regeneration` for `babregen run` and `canary` for
+`babregen run --canary`. The decision record that fixes the protocol of a
 regeneration or canary is `protocol_record`. A run record is read as babregen writes it and
 in no other form; the keys that `babregen check` requires of a run are `unit` (the stem of
 the unit record), `status` (`completed`), `started` (`YYYY-MM-DDTHH:MM:SSZ`) and a table
@@ -666,7 +666,7 @@ CHANGELOG entry and a new minor version:
 * the acceptance rule `accept/2`. Release 0.17.0 replaced `accept/1`, which did not count a
   skipped evaluation: a run that records `accept/1` was accepted without regard to skips,
   and `babregen rescore` judges it by `accept/2`;
-* the Markdown of `deletion-test` and `measures`;
+* the Markdown of `deletion-test` and of `check --measures`;
 * the keys of `run.toml` (`babregen.judge.RUN_KEYS`), which include `babregen_version`.
   Release 0.7.0 added the key `fence_lengths` of an attempt, release 0.9.0 the key
   `attempts` of the table `generator`, release 0.17.0 the keys `evaluations_skipped` of an
@@ -685,9 +685,9 @@ CHANGELOG entry and a new minor version:
   ([its form](#sec-failing-evaluations));
 * the rule that a command that writes records only creates a file or appends one complete
   `[[...]]` block, and never rewrites existing text. Release 0.10.0 added one exception:
-  `new-decision --cite` puts the id of the new record at the end of the one-line list
+  `add decision --cite` puts the id of the new record at the end of the one-line list
   `decisions` of `regen/architecture.toml` and changes no other byte of that file;
-* that `babregen explain` has an explanation for every check ID and `babregen example` an
+* that `babregen help` has an explanation for every check ID and `babregen help example` an
   example record for each of the three record kinds.
 
 * that a page is verifiable with the babregen that built it: `page_sha256` covers the wording
@@ -696,6 +696,6 @@ CHANGELOG entry and a new minor version:
   prints a note that names the version needed for the page comparison, and `page` and
   `intake` refuse (exit 2).
 
-Not part of the contract: message texts, the texts of `explain` and `example`, line
+Not part of the contract: message texts, the texts of `help`, line
 numbers and the look of the pages of the two human steps (their markup, style and script).
 A new key needs a release of its own, because the schema is strict.

@@ -327,7 +327,7 @@ def run_records() -> list[tuple[Path, dict]]:
 
 
 def run_dir(unit: str) -> Path:
-    """The directory of the archived `babregen local` run of one unit."""
+    """The directory of the archived `babregen run` run of one unit."""
     found = [
         path
         for path, record in run_records()

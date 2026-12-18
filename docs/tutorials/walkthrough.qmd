@@ -135,7 +135,7 @@ excerpt("A unit record, drafted by the tool")
 ```{python}
 #| echo: false
 drafted = sections["A unit record, drafted by the tool"]
-assert "$ babregen new-unit fibonacci --pace fast\nwrote regen/units/fibonacci.toml\n" in drafted
+assert "$ babregen unit fibonacci --pace fast\nwrote regen/units/fibonacci.toml\n" in drafted
 assert drafted.count("error INTENT01") == 2 and "INTENT01 (error)" in drafted
 assert re.findall(r"^\[exit (\d)\]$", drafted, flags=re.MULTILINE) == ["0", "1", "0"]
 assert f"$ babregen --version\nbabregen {babregen.__version__}\n[exit 0]\n" in sections["The package skeleton"]
@@ -185,7 +185,7 @@ for title, body in sections.items():
 ```{python}
 #| echo: false
 # Every section of the tutorial that runs a command has a section of the script with the
-# same title, in the same order, and the script uses every command but `local`, `example`,
+# same title, in the same order, and the script uses every command but `run`, `example`,
 # `plan`, `rescore` and `report` (steps of the study) and the two commands that need a person: `gate`
 # and `coding`.
 # The study of the tutorial is a procedure for a person with a model server, two agent
@@ -203,7 +203,7 @@ assert known - called == {"local", "example", "gate", "coding", "plan", "rescore
 The section "The idea" of the tutorial runs no command and has no counterpart. The
 section [A study from the freeze to the archive](step-by-step.qmd#sec-study) has none
 either: it is a procedure for a person with a model server, two agent sessions and a
-browser, and the tutorial does not run it. Seven commands are not run: `plan`, `rescore` and `report`, which belong to that study, `local`, which
+browser, and the tutorial does not run it. Seven commands are not run: `plan`, `rescore` and `report`, which belong to that study, `run`, which
 needs a model server, `gate` and `coding`, which need a person in a browser
 ([The two human steps](../review.qmd) describes them), and `example`, which the tutorial does not use ([Commands](../commands.qmd)
 shows it).
@@ -218,8 +218,8 @@ example. Files are shown with `cat` and `sed`, and the output is not shortened, 
 directory, where the tutorial writes `<repo>` and `<tmp>`. The records that the tool
 drafts carry the date of the run.
 
-The commands that write a record are run as in the tutorial: `add-consumer` for the
-undeclared script, `new-decision` and `add-intent` for the third function, each with
+The commands that write a record are run as in the tutorial: `add consumer` for the
+undeclared script, `add decision` and `add intent` for the third function, each with
 `--dry-run` first or with a refused name ([Write the records](write-records.qmd)).
 
 The model run is not repeated. It needs a local model server such as LM Studio, and a

@@ -3,7 +3,7 @@
 
 summary = """
 The JSON Schema of the three record kinds, derived from spec.FIELDS, for editors that
-complete keys and mark mistakes. `babregen schema KIND` prints it; the files below
+complete keys and mark mistakes. `babregen help schema KIND` prints it; the files below
 regen/schemas/ are the committed output."""
 pace = "slow"
 public = ["json_schema", "schema_text"]
@@ -101,11 +101,10 @@ evaluations = [
 decisions = ["regen-tool-babregen"]
 
 [[consumers]]
-ref = "src/babregen/commands/schema.py"
-kind = "code"
-note = "calls or imports `schema_text`"
-
-[[consumers]]
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = "asserts on `schema_text`"
+
+[[consumers]]
+ref = "src/babregen/commands/help.py"
+kind = "code"

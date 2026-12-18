@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The texts of `babregen explain ID` and `babregen example KIND`, as data: one explanation
+The texts of `babregen help ID` and `babregen help example KIND`, as data: one explanation
 for each of the 39 check IDs (a wrong fragment, the corrected fragment, the usual fix) and
 one complete, commented record for each record kind. Both use the names of the sample
 repository, so the tests can run them."""
@@ -85,16 +85,10 @@ evaluations = [
 decisions = ["regen-tool-babregen"]
 
 [[consumers]]
-ref = "src/babregen/commands/explain.py"
-kind = "code"
-note = "prints explain_text(id) and relies on its SpecError, which carries the similar ID, to give exit code 2 for an unknown ID"
-
-[[consumers]]
-ref = "src/babregen/commands/example.py"
-kind = "code"
-note = "takes the choices of its kind argument from the keys of EXAMPLES and prints example_text(kind)"
-
-[[consumers]]
 ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 note = "compares the output of the explain and example commands with explain_text and example_text, and relies on the suggestion of the SpecError for an unknown ID"
+
+[[consumers]]
+ref = "src/babregen/commands/help.py"
+kind = "code"

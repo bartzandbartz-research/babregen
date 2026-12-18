@@ -1179,7 +1179,11 @@ def test_a_missing_or_invalid_pace_loads_and_is_pace01_or_pace02(
     capsys.readouterr()
     assert main(["--root", str(root), "check"]) == 1
     assert "PACE02" in capsys.readouterr().out
-    assert main(["--root", str(root), "measures"]) == 0
+    # the measures are a section of check and have its exit code
+    assert main(["--root", str(root), "check", "--measures"]) == 1
+    check, measures = capsys.readouterr().out.split("\nmeasures:\n")
+    assert "PACE02" in check and "PACE02" not in measures
+    assert "| samplepkg.core.calc | warp |" in measures
 
 
 def test_a_pace_without_a_policy_is_pace03_once_per_pace(root: Path):
@@ -1401,12 +1405,18 @@ def test_compaction_report_is_the_compact_findings_of_run_checks(root: Path):
 def test_the_compact_command_prints_exactly_the_compact_lines_of_check(
     root: Path, capsys: pytest.CaptureFixture[str]
 ):
-    """CHK-11: the same lines, then `regen compact: N candidates`."""
+    """CHK-11: the same lines, then `regen compact: N candidates`.
+
+    Since 0.26.0 the command is the section ``--compact`` of check: the output of check,
+    an empty line, ``compaction candidates:`` and the lines of the command of before.
+    """
     put_compact_faults(root)
-    main(["--root", str(root), "check"])
+    code = main(["--root", str(root), "check"])
     check_lines = capsys.readouterr().out.splitlines()
-    assert main(["--root", str(root), "compact"]) == 0
-    compact_lines = capsys.readouterr().out.splitlines()
+    assert main(["--root", str(root), "check", "--compact"]) == code
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[: len(check_lines) + 2] == [*check_lines, "", "compaction candidates:"]
+    compact_lines = lines[len(check_lines) + 2 :]
     wanted = [line for line in check_lines if " warning COMPACT" in line]
     assert len(wanted) == 3
     assert compact_lines == [*wanted, "regen compact: 3 candidates"]

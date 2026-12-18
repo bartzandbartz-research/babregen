@@ -40,20 +40,20 @@ def babregen(*args, head=None):
 
 ## See a record before you write one
 
-`babregen example KIND` prints one complete, valid, commented record of a kind
+`babregen help example KIND` prints one complete, valid, commented record of a kind
 (`architecture`, `unit` or `decision`). It needs no `regen/` tree, so it works in an empty
 directory.
 
 ```{python}
-done = babregen("example", "unit", head=16)
+done = babregen("help", "example", "unit", head=16)
 assert done.returncode == 0
 ```
 
-A check ID that you do not know is explained by `babregen explain ID`: its level, the
+A check ID that you do not know is explained by `babregen help ID`: its level, the
 condition, a wrong and a corrected fragment, and the usual fix.
 
 ```{python}
-done = babregen("explain", "INTENT02", head=12)
+done = babregen("help", "INTENT02", head=12)
 assert done.returncode == 0
 ```
 
@@ -106,7 +106,7 @@ assert "COMPACT05" in done.stdout and done.returncode == 0
 
 ## Record the decision
 
-`babregen new-decision ID` creates `regen/decisions/ID.toml`. The id is the file name without
+`babregen add decision ID` creates `regen/decisions/ID.toml`. The id is the file name without
 `.toml`: lower-case letters and digits, with `.`, `-` or `_` between them. The date is today
 unless `--date` is given. `--dry-run` prints the record and writes nothing.
 
@@ -119,9 +119,9 @@ options = [
     "--evidence", "file:src/samplepkg/core/calc.py",
     "--date", "2026-11-28",
 ]
-done = babregen("new-decision", "why-sub", *options, "--dry-run")
+done = babregen("add", "decision", "why-sub", *options, "--dry-run")
 assert not (root / "regen/decisions/why-sub.toml").exists()
-done = babregen("new-decision", "why-sub", *options)
+done = babregen("add", "decision", "why-sub", *options)
 assert (root / "regen/decisions/why-sub.toml").is_file()
 ```
 
@@ -130,7 +130,7 @@ about the new file. The decision is not cited yet, and the next step cites it.
 
 ## Write the intent item and read a suggestion
 
-`babregen add-intent UNIT` appends one `[[intent]]` block. You give the prose as options; the
+`babregen add intent UNIT` appends one `[[intent]]` block. You give the prose as options; the
 tool never drafts it. It checks that every evaluation is defined in an evaluation file of the
 unit and that every decision exists. A name that matches nothing is refused with the name it
 probably meant, and nothing is written:
@@ -143,7 +143,7 @@ item = [
     "--decision", "why-sub",
 ]
 before = unit.read_text()
-done = babregen("add-intent", "core.calc", *item, "--evaluation", "test_sbu")
+done = babregen("add", "intent", "core.calc", *item, "--evaluation", "test_sbu")
 assert done.returncode == 2 and "a similar name exists: 'test_sub'" in done.stderr
 assert unit.read_text() == before
 ```
@@ -152,7 +152,7 @@ The same suffix, `; a similar name exists: 'X'`, ends a finding of `babregen che
 name that you wrote by hand. With the corrected name the item is appended:
 
 ```{python}
-done = babregen("add-intent", "core.calc", *item, "--evaluation", "test_sub")
+done = babregen("add", "intent", "core.calc", *item, "--evaluation", "test_sub")
 assert done.returncode == 0 and unit.read_text().startswith(before)
 done = babregen("check")
 assert done.returncode == 0 and "0 errors, 0 warnings" in done.stdout
@@ -160,7 +160,7 @@ assert done.returncode == 0 and "0 errors, 0 warnings" in done.stdout
 
 ## Declare a consumer
 
-A script that uses the unit is a consumer. `babregen add-consumer UNIT REF` appends one
+A script that uses the unit is a consumer. `babregen add consumer UNIT REF` appends one
 `[[consumers]]` block and infers the kind from the path (`--kind` overrides it). `REF` must
 exist, unless the kind is `external`.
 
@@ -169,7 +169,7 @@ exist, unless the kind is `external`.
 (root / "scripts" / "use_it.py").write_text("from samplepkg.core import calc\n")
 done = babregen("check")
 assert "DELETE01" in done.stdout and done.returncode == 1
-done = babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "runs sub")
+done = babregen("add", "consumer", "core.calc", "scripts/use_it.py", "--note", "runs sub")
 done = babregen("check", "--strict")
 assert done.returncode == 0
 ```
@@ -179,4 +179,4 @@ assert done.returncode == 0
 Set up the editor, so that keys are completed and a wrong one is marked while you type
 ([Editor support](../editor.qmd)). Use `babregen check --format json` in CI ([Check a
 repository](check.qmd#sec-json)). Draft the record of a module that has none with
-`babregen new-unit` ([Draft a unit](new-unit.qmd)).
+`babregen unit` ([Draft a unit](unit.qmd)).

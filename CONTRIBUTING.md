@@ -32,7 +32,7 @@ make test-fast       # tests without the slow end-to-end tests
 * Every command is one module of `babregen.commands` with a `register` function and a
   `@position(n)` that fixes its place in `--help`. Two commands are registered by `cli.py`
   itself: `mutate` and `local` import modules that only `cli` may import, and the options of
-  `local` are defined there, so that building the parser and `babregen local --help` load no
+  `local` are defined there, so that building the parser and `babregen run --help` load no
   driver module.
 * `babregen.review` is the engine of the two human steps (`coding` and `gate`). It builds on
   `_tools`, `judge` and `spec` only, and only the commands `coding` and `gate` import it. Its

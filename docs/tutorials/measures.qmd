@@ -31,7 +31,7 @@ def babregen(*args):
 ```
 
 Three measures describe how well a unit is specified. Two are read from the files, the
-third runs the evaluations. The table of `babregen measures` also shows the pace, the
+third runs the evaluations. The table of `babregen check --measures` also shows the pace, the
 number of decision records the intent cites and the number of declared consumers, so it is
 the one overview of the units.
 
@@ -50,7 +50,7 @@ the one overview of the units.
 * Mutation score: the share of planted mutants of the unit's module that its
   evaluations kill.
 
-`babregen measures` prints the first two for every unit, slow units first, with a total
+`babregen check --measures` prints the first two for every unit, slow units first, with a total
 row, and always exits 0. It has no options and runs nothing. `babregen mutate UNIT`
 measures the third: it exits 0 if every mutant is killed and 1
 otherwise.
@@ -62,7 +62,7 @@ otherwise.
 ## Coverage and size
 
 ```{python}
-done = babregen("measures")
+done = babregen("check", "--measures")
 assert done.returncode == 0
 ```
 
@@ -110,4 +110,4 @@ imports, `__all__` and `if TYPE_CHECKING:` blocks are left alone. The mutated mo
 written with `ast.unparse`, so comments do not survive; behaviour does.
 :::
 
-Next: [draft a unit](new-unit.qmd).
+Next: [draft a unit](unit.qmd).

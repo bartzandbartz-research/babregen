@@ -125,6 +125,12 @@ def test_every_babregen_command_and_option_in_a_shell_example_exists(page: str):
         name = tokens[0].rstrip(";")
         assert name in commands, line
         known = set(commands[name]._option_string_actions)
+        # a command with sub-commands, such as `add intent`: the options of that one too
+        for action in commands[name]._actions:
+            if isinstance(action, argparse._SubParsersAction) and len(tokens) > 1:
+                inner = action.choices.get(tokens[1])
+                assert inner is not None or tokens[1].isupper(), line
+                known |= set(inner._option_string_actions) if inner else set()
         for option in re.findall(r"(?<![\w-])--[a-z][a-z0-9-]*", " ".join(tokens)):
             assert option in known, (line, option)
 
@@ -224,7 +230,8 @@ def test_the_first_example_of_the_quickstart_gives_the_output_it_shows(tmp_path:
     )
     done = run(
         root,
-        "add-consumer",
+        "add",
+        "consumer",
         "core.calc",
         "scripts/use_it.py",
         "--note",

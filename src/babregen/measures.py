@@ -199,7 +199,7 @@ def _total_measures(rows: Iterable[UnitMeasures]) -> UnitMeasures:
 
 
 def measure_units(spec: RegenSpec) -> list[UnitMeasures]:
-    """The measures of every unit, the rows of ``babregen measures``.
+    """The measures of every unit, the rows of ``babregen check --measures``.
 
     Args:
         spec: The loaded spec.
@@ -228,7 +228,7 @@ def measure_units(spec: RegenSpec) -> list[UnitMeasures]:
 
 
 def _measure_cells(measures: UnitMeasures) -> tuple[str, ...]:
-    """The cells of one row of the measures table, as ``babregen measures`` prints them.
+    """The cells of one row of the measures table, as ``babregen check --measures`` prints them.
 
     Args:
         measures: One unit from `unit_measures`, or the sum from `_total_measures`.
@@ -302,7 +302,7 @@ def _measure_object(measures: UnitMeasures) -> dict[str, object]:
 
 
 def measures_document(spec: RegenSpec) -> dict[str, object]:
-    """The measures of every unit as the document of ``babregen measures --format json``.
+    """The measures of every unit as the document of ``babregen check --measures --format json``.
 
     Args:
         spec: The loaded spec.

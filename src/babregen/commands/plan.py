@@ -75,7 +75,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     if args.protocol is not None and protocol not in spec.decisions:
         raise SpecError(
             f"--protocol: regen/decisions/{protocol}.toml does not exist; write the "
-            "record first (babregen new-decision)",
+            "record first (babregen add decision)",
             suggestion=similar(protocol, spec.decisions),
         )
     study = current.study if args.study is None else args.study

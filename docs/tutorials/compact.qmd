@@ -35,7 +35,7 @@ def babregen(*args, drop=None):
 
 ## Compaction
 
-Knowledge accumulates sediment. `babregen compact` is a filter of `babregen check`: it
+Knowledge accumulates sediment. `babregen check --compact` is a filter of `babregen check`: it
 prints exactly the findings whose ID starts with `COMPACT`, and nothing is lost by it.
 They are a listed subpackage that does not exist (`COMPACT01`), an allowed edge that no
 import uses (`COMPACT02`), a known cycle that is gone (`COMPACT03`), an unused
@@ -51,7 +51,7 @@ The command always exits 0.
 ## Nothing to compact
 
 ```{python}
-done = babregen("compact")
+done = babregen("check", "--compact")
 assert done.returncode == 0 and "0 candidates" in done.stdout
 ```
 
@@ -68,7 +68,7 @@ assert done.returncode == 0 and "0 candidates" in done.stdout
 decision = root / "regen" / "decisions" / "why-add.toml"
 orphan = root / "regen" / "decisions" / "orphan.toml"
 orphan.write_text(decision.read_text().replace("Addition is needed", "An orphan"))
-done = babregen("compact")
+done = babregen("check", "--compact")
 assert done.returncode == 0
 assert "COMPACT06" in done.stdout and "COMPACT07" in done.stdout
 ```
@@ -78,10 +78,10 @@ assert "COMPACT06" in done.stdout and "COMPACT07" in done.stdout
 ::: {.callout-tip}
 ## Reviews
 
-The same lines appear as warnings in `babregen check`; `compact` shows only them. A
+The same lines appear as warnings in `babregen check`; the section of `--compact` shows them once more, with a summary. A
 decision past its review date (`PROV06`) and an archived run that judged another bundle or
 module (`PROV08`, `PROV09`) are warnings of `check`, but they are provenance and not
-sediment, so `compact` does not list them. Run `compact` before a release, and turn each line into an edit of the spec or a deliberate
+sediment, so the section does not list them. Run `check --compact` before a release, and turn each line into an edit of the spec or a deliberate
 decision to keep it.
 :::
 

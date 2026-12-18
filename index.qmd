@@ -23,18 +23,18 @@ directory.
   It is deterministic, belongs in `make guard`, and prints text or, for CI,
   `--format json`.
 * Writers that create a record or append one block without rewriting existing text:
-  `new-unit`, `new-decision`, `add-intent` and `add-consumer`. Prose in a record is wrapped
+  `unit`, `add decision`, `add intent` and `add consumer`. Prose in a record is wrapped
   over several lines with no backslash (see [the schema](docs/schema.qmd#sec-prose)).
 * Help while writing: `explain ID` says what a check means, `example KIND` prints one
   complete record, and `schema KIND` gives an editor the JSON Schema of the records (see
   [Editor support](docs/editor.qmd)).
-* Reports: `deletion-test`, `context` (the regeneration bundle) and `compact`.
-* Measures: `measures` (intent coverage and specification size) and `mutate`
+* Reports: `deletion-test`, `why --bundle` (the regeneration bundle) and `check --compact`.
+* Measures: `check --measures` (intent coverage and specification size) and `mutate`
   (mutation score: the evaluations run against planted mutants; slow, never part
   of `make guard`). See [the tutorial](docs/tutorials/measures.qmd).
 * `score` and one driver. `babregen score` judges a candidate module for a unit by
-  the acceptance rule `accept/2`; `babregen local` regenerates a unit with a local model.
-  Neither belongs in `make guard`, and `local` is not deterministic
+  the acceptance rule `accept/2`; `babregen run` regenerates a unit with a local model.
+  Neither belongs in `make guard`, and `run` is not deterministic
   (see [scoring and regeneration](docs/drivers.qmd)).
 * The two human steps of a study, `coding` and `gate`: a person codes why rejected runs
   were rejected, and rates surviving mutants with a sealed plant, each on an offline page
@@ -102,12 +102,12 @@ Break something and the check says what and where:
 babregen("check")
 ```
 
-A file outside the declared consumers depends on the unit (`DELETE01`). `babregen explain
-DELETE01` says what that means. The fix is a record, and `add-consumer` writes it without an
+A file outside the declared consumers depends on the unit (`DELETE01`). `babregen help
+DELETE01` says what that means. The fix is a record, and `add consumer` writes it without an
 editor:
 
 ```{python}
-babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "example script")
+babregen("add", "consumer", "core.calc", "scripts/use_it.py", "--note", "example script")
 babregen("check")
 ```
 

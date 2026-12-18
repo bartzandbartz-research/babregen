@@ -496,7 +496,7 @@ def _local_parser():
 
     parser = build_parser()
     (sub,) = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
-    return sub.choices["local"]
+    return sub.choices["run"]
 
 
 @pytest.mark.parametrize("sampling", [True, False])

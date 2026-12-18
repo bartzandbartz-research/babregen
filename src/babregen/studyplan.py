@@ -4,7 +4,7 @@
 """The plan of a study: the tracked file ``regen/ui.toml``, loaded strictly.
 
 ``regen/ui.toml`` belongs to the project and is committed: the default
-protocol of ``local``, the study directory and the plan of a study. The command
+protocol of ``run``, the study directory and the plan of a study. The command
 ``babregen plan`` writes it, through `write_ui`, and so does the graphical interface of the
 package babregen-slm. It is not a record. It is read against a fixed table of keys: an
 unknown key, a wrong type or a value out of range is a `ConfigurationError` that names the
@@ -54,7 +54,7 @@ FORMAT = 1
 """The number both files start with, as ``format = 1``."""
 
 DEFAULT_PROTOCOL = "regen-protocol"
-"""The default ``--protocol`` of ``local``: the id of a decision record."""
+"""The default ``--protocol`` of ``run``: the id of a decision record."""
 
 RESERVED = ("mutate", "gate", "coding", "context", "schemas")
 """The directories below ``regen/runs/`` that the interface fills without a study; none of
@@ -113,10 +113,10 @@ class Control:
 
 
 TEMPLATES = ("chatml", "mistral", "qwen4")
-"""The prompt formats of ``babregen local``; a test keeps them equal to those of the driver."""
+"""The prompt formats of ``babregen run``; a test keeps them equal to those of the driver."""
 
 REASONING = ("off", "on", "none")
-"""The reasoning modes of ``babregen local``."""
+"""The reasoning modes of ``babregen run``."""
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -140,7 +140,7 @@ class Generator:
         top_p (float | None): The nucleus sampling threshold, above 0 and at most 1.
         top_k (int | None): The number of most likely tokens sampled from, not negative.
         score_timeout (float | None): The seconds that one scoring call may take, the
-            ``--score-timeout`` of ``local``: positive and finite.
+            ``--score-timeout`` of ``run``: positive and finite.
 
     """
 
@@ -184,9 +184,9 @@ class Generator:
                 raise ValueError(f"plan: generator: {key} {problem}, got {value}")
 
     def options(self) -> list[str]:
-        """The generator as the arguments of ``babregen local``.
+        """The generator as the arguments of ``babregen run``.
 
-        The options come in the order of the help of ``local``: the model, its hash, the
+        The options come in the order of the help of ``run``: the model, its hash, the
         context length, the template, the reasoning mode, the time limit of a scoring
         call and the sampling. A value that is open is left out.
 
@@ -312,7 +312,7 @@ class UiConfig:
     """The content of ``regen/ui.toml``.
 
     Attributes:
-        protocol (str): The default ``--protocol`` of ``local``.
+        protocol (str): The default ``--protocol`` of ``run``.
         study (str): The name of the study directory below ``regen/runs/``; ``""`` if the
             project has none. With a study, the steps of the interface write into the
             places that ``babregen report`` reads.

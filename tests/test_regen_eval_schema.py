@@ -196,7 +196,7 @@ def test_the_committed_schemas_are_the_output_of_the_command(capsys):
     from babregen.cli import main
 
     for kind in KINDS:
-        assert main(["schema", kind]) == 0
+        assert main(["help", "schema", kind]) == 0
         printed = capsys.readouterr().out
         committed = (ROOT / "regen/schemas" / f"{kind}.schema.json").read_text("utf-8")
         assert printed == committed == schema_text(kind)

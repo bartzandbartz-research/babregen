@@ -255,7 +255,7 @@ def test_the_record_of_the_commit_is_compared_and_it_defaults_to_head(repo):
 
 
 def test_units_are_taken_in_the_order_given_and_each_record_is_restored(repo, capsys):
-    main(["--root", str(repo), "new-unit", "app.main", "--pace", "fast"])
+    main(["--root", str(repo), "unit", "app.main", "--pace", "fast"])
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "second unit")
     capsys.readouterr()

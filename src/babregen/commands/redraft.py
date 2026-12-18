@@ -36,7 +36,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         "redraft",
         _run,
         needs_spec=False,
-        help="compare the draft of new-unit with the unit records of a commit",
+        help="compare the draft of unit with the unit records of a commit",
         description="For each unit, draft its record again in a temporary worktree of a "
         "commit and compare the draft with the record that the commit holds. The working "
         "tree is not changed. No model runs.",

@@ -1165,7 +1165,8 @@ def test_base_inputs_are_read_at_the_commit_not_from_the_working_tree(repo):
     assert found.bundle.startswith("# Regeneration bundle: samplepkg.core.calc")
     git(repo, "checkout", "--", ".")
     written = repo.parent / "bundle.md"
-    assert main(["--root", str(repo), "context", "core.calc", "-o", str(written)]) == 0
+    argv = ["--root", str(repo), "why", "core.calc", "--bundle", "-o", str(written)]
+    assert main(argv) == 0
     assert found.bundle == written.read_text(encoding="utf-8")
     with pytest.raises(SpecError):
         judge_module.base_inputs(repo, commit, "nope")
@@ -1570,10 +1571,10 @@ def test_without_a_repository_or_a_commit_the_error_says_so_and_what_to_do(
 def test_the_other_commands_work_in_a_subfolder(repo, mono, tmp_path, capsys):
     for argv in (
         ["check", "--strict"],
-        ["context", "core.calc"],
+        ["why", "core.calc", "--bundle"],
         ["deletion-test", "core.calc"],
-        ["measures"],
-        ["compact"],
+        ["check", "--measures"],
+        ["check", "--compact"],
     ):
         assert main(["--root", str(repo), *argv]) == 0, argv
         top = capsys.readouterr()

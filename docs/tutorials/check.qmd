@@ -76,14 +76,14 @@ done = babregen("check")
 assert done.returncode == 1 and "DELETE01" in done.stdout
 ```
 
-A finding line is `{path}:{line}: {level} {id} {message}`. `babregen explain DELETE01` says what
+A finding line is `{path}:{line}: {level} {id} {message}`. `babregen help DELETE01` says what
 the ID means. The fix is to declare the script as a consumer of the unit or to remove the
-import. `add-consumer` appends the `[[consumers]]` block and infers the kind from the path:
+import. `add consumer` appends the `[[consumers]]` block and infers the kind from the path:
 
 :::
 
 ```{python}
-done = babregen("add-consumer", "core.calc", "scripts/use_it.py", "--note", "demo")
+done = babregen("add", "consumer", "core.calc", "scripts/use_it.py", "--note", "demo")
 done = babregen("check")
 assert done.returncode == 0
 ```

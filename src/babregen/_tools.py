@@ -122,7 +122,7 @@ def require_timeout(value: float, option: str) -> float:
 def sampling_problem(key: str, value: float) -> str | None:
     """What is wrong with `value` as the sampling value `key`, or ``None``.
 
-    The one statement of the ranges: the options of ``babregen local`` and the keys of
+    The one statement of the ranges: the options of ``babregen run`` and the keys of
     the table ``[plan.generator]`` of the plan of a study are refused by it, so the two
     cannot drift.
 

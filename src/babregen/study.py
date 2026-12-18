@@ -6,7 +6,7 @@
 A study is a directory below ``regen/runs/`` in which the steps of a protocol leave their
 files. `read_study` reads them by their place:
 
-- ``DIR/<run>/run.toml``: a run of ``babregen local``; one with the protocol ``canary`` is
+- ``DIR/<run>/run.toml``: a run of ``babregen run``; one with the protocol ``canary`` is
   a canary. Next to it, ``evaluations-<n>.txt`` names the evaluations that the candidate
   of attempt n fails, ``<module>-<n>.py`` is that candidate, ``sessions.jsonl`` holds the
   replies of the generator, and ``report.md`` is its gap report;
@@ -541,7 +541,7 @@ class Study:
         freeze_note (str): One sentence that says why the freeze was not checked, and
             ``""`` when it was.
         recorded (tuple[Mapping[str, object], ...]): The deviations that a person
-            recorded in ``deviations.toml`` (``babregen add-deviation``): ``id``,
+            recorded in ``deviations.toml`` (``babregen add deviation``): ``id``,
             ``clause`` and ``text``. They are no part of `deviations`.
         recorded_note (str): One sentence that says that ``deviations.toml`` could not be
             read, and ``""`` when it could or does not exist.
@@ -1990,7 +1990,7 @@ _CLASSES = {
     "syntax_error": "the module of the reply does not compile",
     "unchanged": "a repair returned the module that it was shown, byte for byte",
 }
-"""What each ``candidate_class`` of ``babregen local`` says."""
+"""What each ``candidate_class`` of ``babregen run`` says."""
 
 _NEW_STUDY = (
     "new runs belong to a new protocol record; the runs of this study stay as they are"
@@ -2015,7 +2015,7 @@ def _unit_files(spec: RegenSpec, unit: str, place: str) -> str:
         files = [Path(known.source).name, *known.evaluations]
         return "regen/units/" + ", ".join(files)
     if place == "generator":
-        return "the options of `babregen local` in the protocol record"
+        return "the options of `babregen run` in the protocol record"
     if place == "harness":
         return "the driver or the judge (report it to babregen)"
     return "-"
@@ -2261,7 +2261,7 @@ def _no_candidate(study: Study) -> list[Recommendation]:
         if any(a["candidate_class"] for a in by_run.get(str(r["name"]), []))
     ]
     evidence = [
-        f"`{word}` ({times}): {_CLASSES.get(word, 'a class of `babregen local`')}"
+        f"`{word}` ({times}): {_CLASSES.get(word, 'a class of `babregen run`')}"
         for word, times in sorted(classes.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
     replies = [a["fences"] for a in lost if a["fences"]]
@@ -2312,7 +2312,7 @@ def _no_candidate(study: Study) -> list[Recommendation]:
                 else ""
             ),
             action,
-            "the options of `babregen local` in the protocol record; `sessions.jsonl` "
+            "the options of `babregen run` in the protocol record; `sessions.jsonl` "
             "of the runs",
             "high" if rejected else "medium",
             tuple(evidence),
@@ -3336,7 +3336,7 @@ def _sections(study: Study) -> list[_Section]:
             *_opinion_tables(study, accepted),
         ]
     else:
-        runs = [f"Not done: `{study.path}/` holds no run of `babregen local`."]
+        runs = [f"Not done: `{study.path}/` holds no run of `babregen run`."]
 
     gate: list[_Block]
     if study.gate == "complete":
@@ -3587,7 +3587,7 @@ def _sections(study: Study) -> list[_Section]:
         drafted = [
             (
                 "The record of each unit is deleted on a temporary checkout of the base "
-                "commit, `babregen new-unit` drafts it anew, and the draft is compared "
+                "commit, `babregen unit` drafts it anew, and the draft is compared "
                 "with the record field by field. No model and no person takes part, and "
                 "the working tree is not changed."
             ),

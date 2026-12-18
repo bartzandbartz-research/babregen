@@ -162,7 +162,7 @@ print(finding["path"], finding["line"], finding["id"], finding["suggestion"])
 
 ## Run records
 
-`babregen score` and `babregen local` write the key `babregen_version` where spotregen
+`babregen score` and `babregen run` write the key `babregen_version` where spotregen
 wrote `spotregen_version`. A run record is read as babregen writes it and in no other form:
 the tolerance for the old shapes of 0.12 is gone (a `date` instead of `started`, a dotted
 unit name). The archived runs of spotregen are not carried over; they stay evidence in the
@@ -173,13 +173,13 @@ spotregen repository. The keys are listed on the [schema page](schema.qmd#run-re
 The module `babregen.scaffold` is `babregen.write`, which also holds the three new writers.
 `scaffold_unit` and `write_unit` keep their names and are importable from `babregen`;
 `write_unit` returns a `Written`, as the three new writers do, not a tuple. The
-drafts of `new-unit` carry two more comment lines. `Finding` has a sixth field,
+drafts of `unit` carry two more comment lines. `Finding` has a sixth field,
 `suggestion`, and `SpecError` has the attributes `detail` and `suggestion`.
 
 ## New commands
 
-`explain ID` and `example KIND` teach the format and need no `regen/` tree. `new-decision`,
-`add-intent` and `add-consumer` write a record without an editor: they create a file or
+`explain ID` and `example KIND` teach the format and need no `regen/` tree. `add decision`,
+`add intent` and `add consumer` write a record without an editor: they create a file or
 append one complete block, check the names first, never rewrite existing text and have
 `--dry-run`. `schema KIND` prints the JSON Schema for the
 [editor](editor.qmd). `check --format json` is for CI. All of them are on the

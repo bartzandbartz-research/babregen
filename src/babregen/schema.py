@@ -7,7 +7,7 @@ Editors that read a JSON Schema (Taplo, Even Better TOML) complete the keys of a
 and mark unknown keys, wrong types and values outside a vocabulary. The schema is not a
 second description of the records: every property, type, required key, vocabulary and
 description comes from `FIELDS`, and a test compares the committed files with the output
-of `babregen schema`. Only the keywords that draft-04 and draft-07 share are used:
+of `babregen help schema`. Only the keywords that draft-04 and draft-07 share are used:
 ``$schema``, ``title``, ``description``, ``type``, ``properties``, ``required``,
 ``additionalProperties``, ``items``, ``enum``, ``minLength``, ``minItems``,
 ``maxItems`` and ``minProperties``.
@@ -129,7 +129,7 @@ def schema_text(kind: str) -> str:
         kind: ``"architecture"``, ``"unit"`` or ``"decision"``.
 
     Returns:
-        str: The text that ``babregen schema KIND`` prints and that the files below
+        str: The text that ``babregen help schema KIND`` prints and that the files below
             ``regen/schemas/`` hold.
 
     Raises:

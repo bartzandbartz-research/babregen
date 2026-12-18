@@ -140,7 +140,7 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 | M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
 | O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
 | P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
-| G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen local` |
+| G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen run` |
 | J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
 
 : The roles of @fig-fw-workflow. {#tbl-fw-roles}
@@ -164,7 +164,7 @@ names it as the proposer (@sec-fw-models).
 |:--|:--|:--|:--|:--|:--|
 | 1 | tools, model, clone | @sec-fw-tools to @sec-fw-first-check | (before the figure) | M | 1 h, mostly downloads |
 | 2 | helper scripts and freeze | @sec-fw-scripts, @sec-fw-freeze | check; approve the protocol | J1, M2 | 15 min |
-| 3 | drafts of the records | @sec-fw-drafts | new-unit --dry-run | M, a box without a label | 1 min |
+| 3 | drafts of the records | @sec-fw-drafts | unit --dry-run | M, a box without a label | 1 min |
 | 4 to 11 | the study, from the controls to the results | the page [in a terminal](full-workflow-terminal.qmd) | score to coding check | M3 to M7, J2 to J4, G1, G2, O1, P1, P2 | see there |
 
 : The stages of the tutorial. The stages 1 to 3 are this page. The times are those of a machine with Apple silicon and are meant as an order of magnitude. {#tbl-fw-stages}
@@ -223,7 +223,7 @@ this page both are one model, which runs in LM Studio on this machine.
 
 | role | used in | how it is called |
 |:--|:--|:--|
-| generator | the canary and the runs | `babregen local`, with the template `qwen4` and without reasoning |
+| generator | the canary and the runs | `babregen run`, with the template `qwen4` and without reasoning |
 | proposer | the gate and the coding | the helper scripts, through the chat endpoint of the server |
 | summary of the report | the report of the study | `babregen report --summary-model` |
 
@@ -259,7 +259,7 @@ The machine of the tests has 128 GB.
 
 Another generator works too, if every place of this tutorial that names the model, its
 template, its context length or its hash gets the values of that model.
-`uv run babregen local --help` says which `--template` and `--reasoning` exist. A
+`uv run babregen run --help` says which `--template` and `--reasoning` exist. A
 machine with less memory can take smaller models, for example `qwen/qwen3-coder-30b`
 (17 GB, an MLX build) as generator with `--template chatml --reasoning none`, and
 `qwen3.8-27b` (16 GB) as proposer. They were not tested with this release. Another proposer needs no change of the page: the scripts take its identifier
@@ -281,7 +281,7 @@ curl -s http://127.0.0.1:1234/v1/models
 
 The second `lms ps` must show the row of the model with `CONTEXT` 32768 and `PARALLEL`
 1. The reply of `curl` is a list that must hold the identifier. This is what
-`babregen local` asks the server before a run.
+`babregen run` asks the server before a run.
 
 ::: {.callout-warning}
 ## `lms load` never replaces a loaded model
@@ -501,7 +501,7 @@ base.
 
 :::
 
-This is the box "approve the protocol" of the figure. `babregen local` refuses to start
+This is the box "approve the protocol" of the figure. `babregen run` refuses to start
 without an active decision record. The active record of the tag,
 `regen-protocol-qwen4-0-11`, describes one run for each unit. The study gets a record of its
 own, `my-study`. The command writes it. The approver is the name that git has for you
@@ -517,7 +517,7 @@ echo "$MODEL $SHA $(git config user.name)"
 if [ -z "$MODEL" ] || [ ${#SHA} -ne 64 ]; then
     echo "MODEL or SHA is not set: set both as in the section Shell variables, then type this listing again"
 else
-uv run babregen new-decision my-study \
+uv run babregen add decision my-study \
     --title "A study on mathregen: one local model, twenty seeds for each unit, one rater" \
     --driver "A reader repeats the study on mathregen without a hosted assistant. \
 The protocol is fixed before the first run." \
@@ -616,7 +616,7 @@ uv run babregen plan templates/study/plan.toml --protocol my-study --study study
   twenty seeds, the three tries and the one repetition of clause (8). Its table
   `[plan.generator]` repeats the generator of clause (6): the model, the hash of the
   model file, the context length, the template, the reasoning mode, the sampling and the
-  time limit of a scoring call. `babregen local` does not read that table. The graphical
+  time limit of a scoring call. `babregen run` does not read that table. The graphical
   interface of babregen-slm counts the stages of the study against the plan, starts every
   run with the values of the table and compares them with the model server. If your model
   file has another hash than @sec-fw-hash names,
@@ -650,7 +650,7 @@ model file and the log of the test suite, which the page of the study writes wit
 commands as well.
 
 The file is written now because it must be part of the commit of the freeze:
-`babregen local` refuses a changed tracked file, and a later commit would move the base
+`babregen run` refuses a changed tracked file, and a later commit would move the base
 of the runs.
 
 Then check the records and stage the files:
@@ -686,7 +686,7 @@ tag, and says so in the report.
 ::: {.callout-important}
 ## Nothing is committed between the freeze and the last run
 
-`babregen local` records the last commit as the base of a run and refuses a working tree
+`babregen run` records the last commit as the base of a run and refuses a working tree
 with a change in a tracked file. New files below `regen/runs/` are allowed. The stages
 from the controls to the reproduction therefore write below `regen/runs/study/` and
 commit nothing, so every run has the commit of the tag as its base. One commit follows
@@ -782,7 +782,7 @@ A reader who did not publish leaves these lines out. `gate page` then records
 
 ## Drafts of the records {#sec-fw-drafts}
 
-This is the dashed box `new-unit --dry-run` of the figure. It is no step of the path and
+This is the dashed box `unit --dry-run` of the figure. It is no step of the path and
 may be left out. It shows how much of a unit record the tool recovers from the source
 tree alone. A git worktree of the tag is the throw-away copy. The global option
 `--root` points the command at it:
@@ -792,7 +792,7 @@ cd ~/regen-study/babregen-examples/mathregen
 git worktree add --detach ../../mathregen-draft my-study-v1
 for unit in fibonacci primes; do
     rm ../../mathregen-draft/mathregen/regen/units/$unit.toml
-    uv run babregen --root ../../mathregen-draft/mathregen new-unit $unit --pace fast --dry-run \
+    uv run babregen --root ../../mathregen-draft/mathregen unit $unit --pace fast --dry-run \
         > /tmp/$unit-draft.toml
     diff /tmp/$unit-draft.toml regen/units/$unit.toml
 done
@@ -866,15 +866,15 @@ that the first push set, and leaves it empty otherwise.
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
 | `uv run babregen --version` prints a version below 0.18.0 | the clone is not at the tag `babregen-v0.18.0` | clone again with `--branch babregen-v0.18.0`, then `uv sync` |
-| `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `new-decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
-| `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `new-decision` was not run | run the listing with `new-decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
+| `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `add decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
+| `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `add decision` was not run | run the listing with `add decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
 | a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
 | a push to `publish` is rejected with "already exists" or "fetch first" | `ARCHIVE` or `PUBLISHED_TAG` names an archive that the server holds already, for example an earlier study of babregen-examples | list the taken names with the `git ls-remote` of @sec-fw-publish, set both variables to a free number, and push again; never force the push |
 | `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.18.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.18.0` |
 
 : Common problems. {#tbl-fw-trouble}
 
-`uv run babregen explain <ID>` explains the identifier of a finding of `babregen check`,
+`uv run babregen help <ID>` explains the identifier of a finding of `babregen check`,
 for example `COMPACT06`.
 
 ## The helper scripts in full {#sec-fw-listings}
@@ -924,13 +924,13 @@ commands = set(re.search(r"\{([a-z,-]+)\}", top).group(1).split(","))
 used = set(re.findall(r"babregen (?:--root \S+ )?([a-z][a-z-]*)", listings))
 assert used <= commands, used - commands
 # The boxes of the figure that this page takes have a listing.
-assert {"check", "new-unit", "new-decision"} <= used
+assert {"check", "unit", "add", "decision"} <= used
 # No step of the gate or of the coding is typed on this page. Clause (5) names the one command
 # that operates the gate, and the gate has this subcommand.
 assert re.findall(r"babregen (?:gate|coding) [a-z]+", listings) == ["babregen gate prepare"]
 assert "operator is the command babregen gate prepare." in " ".join(PAGE.replace("\\\n", " ").split())
 assert "prepare" in tool("gate", "--help")
-# Clause (6) of the protocol record names options of `local`, which no listing of this page calls.
+# Clause (6) of the protocol record names options of `run`, which no listing of this page calls.
 helps = [top] + [tool(command, "--help") for command in sorted(used | {"local"})]
 known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
 for name in ("propose_gate.py", "propose_coding.py"):
@@ -969,7 +969,7 @@ assert all(f"({n}) " in clause for n in range(1, 14)) and f"({13 + 1}) " not in 
 assert "is entered in regen/runs/study/deviations.toml when it occurs" in clause
 # The template of the protocol record says what the listing of @sec-fw-freeze says, so the two cannot drift.
 protocol = tomllib.loads((TEMPLATES / "protocol.toml").read_text(encoding="utf-8"))
-listing = next(block for block in blocks if "babregen new-decision my-study" in block).replace("\\\n", "")
+listing = next(block for block in blocks if "babregen add decision my-study" in block).replace("\\\n", "")
 
 
 def option(name: str) -> str:

@@ -7,7 +7,7 @@ A candidate module is copied into a scratch git worktree of a base commit in whi
 original was deleted. The unit's evaluations judge it, then its unit tests and its
 dependents inside the repository, each phase in a worktree of its own. `accept` decides
 by the one acceptance rule ``accept/1`` and `write_run_toml` records the run.
-`babregen score` calls `score`, ``babregen local`` and the mutation analysis use the
+`babregen score` calls `score`, ``babregen run`` and the mutation analysis use the
 same helpers. Nothing here calls a model, and nothing here imports a driver.
 """
 
@@ -632,7 +632,7 @@ def _normalise(text: str, cwd: Path) -> str:
 
     The worktree lies in a random temporary directory, and pytest, the tests and the
     interpreter print names, numbers and addresses that differ from run to run. None
-    of them may reach the failure text that `babregen local` puts into the repair
+    of them may reach the failure text that `babregen run` puts into the repair
     prompt, nor a file of the run directory: the same candidate would give a different
     text every time. In this order: the path of `cwd` (also as the system spells it)
     becomes `WORKTREE`; a temporary root becomes ``<tmp>``; the numbered directory of

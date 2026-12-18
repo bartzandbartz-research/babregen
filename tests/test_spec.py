@@ -446,8 +446,8 @@ def test_a_wrong_type_exits_2_on_the_command_line(repo, capsys):
     from babregen.cli import main
 
     set_key(repo, ARCH_FILE, "doc_globs", '"docs/*.qmd"')
-    for command in ("check", "measures"):
-        assert main(["--root", str(repo), command]) == 2
+    for argv in (["check"], ["check", "--measures"]):
+        assert main(["--root", str(repo), *argv]) == 2
     err = capsys.readouterr().err
     assert "architecture.toml:" in err and "an array of strings" in err
     assert "Traceback" not in err

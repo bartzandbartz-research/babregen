@@ -5,8 +5,8 @@ execute:
 ---
 
 `babregen score` judges a candidate module for one unit and calls no model.
-`babregen local` regenerates one unit with a local model and judges the result the same
-way. The cells on this page are not executed: `local` needs a model server, it is not
+`babregen run` regenerates one unit with a local model and judges the result the same
+way. The cells on this page are not executed: `run` needs a model server, it is not
 deterministic and both commands write to your repository's git metadata.
 
 ::: {.callout-warning}
@@ -27,13 +27,13 @@ Both commands judge a candidate by the same procedure, implemented once in
 
 ## Judging a candidate
 
-`score` and `local` need a git repository with at least one commit. The project (the
+`score` and `run` need a git repository with at least one commit. The project (the
 folder with `regen/`) may be the top of the repository or a subfolder of it: the judge
 then works in the same subfolder of the worktree, and only the project's own folder counts
 for "the working tree is dirty". Without a repository or without a commit the command
 stops with exit code 2 and says so.
 
-Only `local` refuses a dirty working tree. `score` makes no such check: it judges the base
+Only `run` refuses a dirty working tree. `score` makes no such check: it judges the base
 commit in a scratch worktree and reads the candidate from the file you name, which is
 normally an untracked file of the project. What it judges is the commit and that file, not
 your uncommitted edits to the records or to other modules; commit them first if the verdict
@@ -43,7 +43,7 @@ The candidate is copied into a scratch git worktree of a base commit in which th
 original was deleted. The worktree lies outside the repository, so the working tree is
 never written, and it is removed afterwards, also after an error. The unit's evaluations
 judge the candidate and, once, its unit tests and its dependents inside the repository,
-each phase (and each attempt of `local`) in a fresh worktree, so that nothing a candidate
+each phase (and each attempt of `run`) in a fresh worktree, so that nothing a candidate
 writes while it runs reaches a later phase:
 every declared consumer of kind `code` below the source directory is imported, and every
 live docstring example of the unit's public names, taken from the original at the base
@@ -79,7 +79,7 @@ only if the record of its unit names it: `requires = ["node"]`. Scoring looks ea
 on the caller's `PATH`, links exactly these executables into a directory of their own and
 puts that directory first: `PATH=<tmp>/babregen-tools-<id>:/usr/bin:/bin`. `run.toml`
 records the names as `tool.requires` and the hash of each executable as
-`tool.requires_sha256`. If one is not installed, `score`, `local` and `mutate` end with
+`tool.requires_sha256`. If one is not installed, `score`, `run` and `mutate` end with
 exit code 2 before anything runs and write no run record: without the tool its
 evaluations would be skipped, and a skipped evaluation is never accepted.
 
@@ -119,7 +119,7 @@ and consumers come from that commit, not from the working tree. `--timeout S` (d
 `--out DIR` is the run directory (default: a temporary one). The exit code is 0 if the
 candidate is accepted, 1 if not, 2 for a spec, unit, option or missing-tool error.
 
-## `babregen local`: short sessions against a local server
+## `babregen run`: short sessions against a local server
 
 A deterministic driver sends fresh, short sessions (generate, repair, gap report) to the
 OpenAI-compatible `/v1/completions` endpoint of a local server such as LM Studio, with
@@ -131,13 +131,13 @@ dependents, and `accept` decides. Failing evaluations are handed back for up to
 `--attempts` tries.
 
 ```bash
-babregen local core.calc --model my-model --model-sha256 <64 hex digits> \
+babregen run core.calc --model my-model --model-sha256 <64 hex digits> \
     --context-length 32768 --protocol my-protocol --template chatml --reasoning off
-babregen local core.calc --model devstral --model-sha256 <64 hex digits> \
+babregen run core.calc --model devstral --model-sha256 <64 hex digits> \
     --context-length 65536 --protocol my-protocol --template mistral --reasoning none
-babregen local core.calc --model qwen4 --model-sha256 <64 hex digits> \
+babregen run core.calc --model qwen4 --model-sha256 <64 hex digits> \
     --context-length 32768 --protocol my-protocol --template qwen4 --reasoning off
-babregen local core.calc --model my-model --model-sha256 <64 hex digits> \
+babregen run core.calc --model my-model --model-sha256 <64 hex digits> \
     --context-length 32768 --protocol my-protocol --canary   # the confinement prompt only
 ```
 
@@ -150,7 +150,7 @@ Four options are required, because the archive has to say what produced a run:
 | `--context-length N` | the context length that the server loaded the model with; recorded, not verified |
 | `--protocol ID` | the id of an *active* decision record in `regen/decisions/` that fixes the protocol of the run (models, seeds, options, what counts as accepted). An unknown or superseded record is refused before the first session. It is recorded as `protocol_record` |
 
-: Required options of `local`. {#tbl-local-required}
+: Required options of `run`. {#tbl-local-required}
 
 The manifest of a model folder has one line `<sha256 of the file>  <file name>` per file,
 sorted by file name, and the option takes the SHA-256 of the manifest. Hidden files and
@@ -168,7 +168,7 @@ shasum -a 256 manifest.txt
 |:--|:--|
 | `--allow FILE` | a repository file the generator may see, repeatable. It is read from the base commit, not from the working tree, and its SHA-256 is recorded; a path outside the repository, or a file that is not in the base commit, is refused |
 | `--out DIR` | the run directory; it must not exist or be empty (default `regen/runs/<YYYY-MM-DD>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/`, with `--canary` `regen/runs/<YYYY-MM-DD>-canary-<model>[-<host>][-r<k>]/`; every character of the model and host name outside `[A-Za-z0-9._-]` becomes `-`, and `-r<k>`, `k` from 2, is the first repeat that is free) |
-| `--host LABEL` | a free label of the machine, for example `bartz11`. It is recorded as `host` and added to the default directory name, so that the archives of two machines never collide. It is not looked up and not checked. Without it `host` is the empty string, and `local` says so on stderr in one line |
+| `--host LABEL` | a free label of the machine, for example `bartz11`. It is recorded as `host` and added to the default directory name, so that the archives of two machines never collide. It is not looked up and not checked. Without it `host` is the empty string, and `run` says so on stderr in one line |
 | `--python PATH` | the interpreter that scores candidates |
 | `--endpoint URL` | server, default `http://127.0.0.1:1234`; the text must be exactly `http://localhost`, `http://127.0.0.1` or `http://[::1]`, with an optional `:PORT`; user information, a path, a query, another scheme or any other host is refused |
 | `--template` | `chatml` (Qwen3.x), `mistral` (Devstral; needs `--reasoning none`) or `qwen4` (Qwen4; needs `--reasoning off`). `qwen4` writes what the chat template of the model file writes when thinking is disabled: a system block `Reasoning effort is set to off.`, the system message, the user message, and after the assistant tag an empty think block `<think></think>` without a line end. It has no `on`: `</think>` is a control token of Qwen4, a server such as LM Studio leaves it out of the text of a reply, and the driver could not find where the answer starts |
@@ -177,7 +177,7 @@ shasum -a 256 manifest.txt
 | `--score-timeout S` | limits every scoring call, default 120 s, positive and finite; a timeout counts as one evaluation error |
 | `--temperature`, `--top-p`, `--top-k`, `--seed` | sampling: `--temperature` finite and not negative, `--top-p` in (0, 1], `--top-k` not negative. The session of attempt n, generate or repair, uses `--seed` plus n minus 1, so that a repair does not replay its input under the same seed; the report session uses `--seed` |
 
-: Other options of `local`. {#tbl-local-options}
+: Other options of `run`. {#tbl-local-options}
 
 The command refuses to run, before the first session, when the working tree is dirty (a
 tracked file has a change, or an untracked file lies outside `regen/runs/`, in the
@@ -293,14 +293,14 @@ The run directory holds these files; the keys of `run.toml` are listed in
 
 | file | content |
 |:--|:--|
-| `run.toml` | the record: `protocol` and `protocol_record`, `status` (and `abort_reason`, `abort_class`, `report_error`), `babregen_version`, start and finish, `[base]` (the commit), `[tool]` (Python and pytest versions, the hash of the installed distributions, the scoring time limit), `[control]` (the evaluations and the dependents on the original module, `local` only), `accepted` and `rule`, `[inputs]` (hashes of the bundle, the module and the `--allow` files at the base; `babregen check` reports PROV08 and PROV09 once they no longer match), one `[[attempt]]` per try with its evaluation counts, and `[final]` with the unit-test and dependent counts of the final module; `local` adds `host`, `[generator]` (model, its hash, context length, sampling), one `[[session]]` per completed session (with the hash of its rendered prompt, tokens, seconds and finish reason) and `[egress]` |
+| `run.toml` | the record: `protocol` and `protocol_record`, `status` (and `abort_reason`, `abort_class`, `report_error`), `babregen_version`, start and finish, `[base]` (the commit), `[tool]` (Python and pytest versions, the hash of the installed distributions, the scoring time limit), `[control]` (the evaluations and the dependents on the original module, `run` only), `accepted` and `rule`, `[inputs]` (hashes of the bundle, the module and the `--allow` files at the base; `babregen check` reports PROV08 and PROV09 once they no longer match), one `[[attempt]]` per try with its evaluation counts, and `[final]` with the unit-test and dependent counts of the final module; `run` adds `host`, `[generator]` (model, its hash, context length, sampling), one `[[session]]` per completed session (with the hash of its rendered prompt, tokens, seconds and finish reason) and `[egress]` |
 | `bundle.md` | the bundle the generator was given, built from the base commit |
 | `<module>-<n>.py`, `evaluations-<n>.txt` | each candidate that was written, and the output of its evaluations |
 | `unit_tests.txt`, `dependents.txt` | the scores of the final module; `dependents.txt` has one `PASS`/`FAIL` line per dependent |
-| `sessions.jsonl` | `local`: every request and reply, and the failed request of an aborted run |
+| `sessions.jsonl` | `run`: every request and reply, and the failed request of an aborted run |
 | `events.jsonl` | the steps of the run as events, each with its parent, its seconds and its attributes; `babregen trace` prints them as a tree |
-| `report.md` | `local`: the gap report of the generator |
-| `canary.md` | `local --canary`: the reply to the confinement prompt |
+| `report.md` | `run`: the gap report of the generator |
+| `canary.md` | `run --canary`: the reply to the confinement prompt |
 
 : The files of a run directory. {#tbl-run-files}
 
@@ -436,7 +436,7 @@ archive was changed.
 
 0 if the candidate is accepted by `accept/2`, 1 if not; 2 for a spec, unit, option or
 missing-tool error (no `git` or `lsof`, a non-local endpoint, an `--allow` file outside
-the repository, a time limit that is not positive and finite, a dirty working tree (`local` only), an
+the repository, a time limit that is not positive and finite, a dirty working tree (`run` only), an
 existing run directory, an unknown or superseded `--protocol`, an unlisted model, a scoring
 environment that cannot be probed or fails the original module)
-and for an aborted run of `local` (see the classes above).
+and for an aborted run of `run` (see the classes above).

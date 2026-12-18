@@ -49,7 +49,7 @@ def compaction_report(spec: RegenSpec) -> list[Finding]:
 
 
 def compaction_summary(findings: Sequence[Finding]) -> str:
-    """The summary line of ``babregen compact``.
+    """The summary line of ``babregen check --compact``.
 
     Args:
         findings: The result of `compaction_report`.

@@ -35,7 +35,7 @@ def babregen(*args, drop=None):
 
 ## The regeneration bundle
 
-`babregen context UNIT` writes everything a generator needs and nothing it must not
+`babregen why --bundle UNIT` writes everything a generator needs and nothing it must not
 copy: the architecture (allowed imports, conventions, open choices, pace policy), the
 unit's purpose and intent, the decisions behind it, the *public contract* (signatures
 and docstrings, no bodies), the *contracts of its dependencies*, the source of its
@@ -136,12 +136,12 @@ of the record, not an option of the command.
 ```{python}
 import hashlib
 
-babregen("context", "core.calc", "-o", "bundle.md")
+babregen("why", "--bundle", "core.calc", "-o", "bundle.md")
 data = (root / "bundle.md").read_bytes()
 print(hashlib.sha256(data).hexdigest()[:16], len(data), "bytes")
 ```
 
-The bundle is deterministic Markdown. `babregen score` and `babregen local` record its SHA-256
+The bundle is deterministic Markdown. `babregen score` and `babregen run` record its SHA-256
 (`bundle_sha256` in `run.toml`), so a run can be tied to the exact input it was given.
 A release that changes the bytes of the bundle says so (it is part of the stability
 contract), and `babregen check` then reports `PROV08` for the archived runs of the units

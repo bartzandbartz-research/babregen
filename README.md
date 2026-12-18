@@ -13,7 +13,7 @@ knowledge that lives outside its implementation.
 * It never imports the modules it describes; it reads the source with `ast`.
 * A deterministic static check, `babregen check`, for CI and `make guard`, with text or
   JSON output.
-* Commands that write records without rewriting them, `explain` and `example` that teach
+* Commands that write records without rewriting them, and `help`, which teaches
   the format, reports, measures, a judge for a candidate module and one driver for a local
   model.
 
@@ -34,23 +34,23 @@ uv add --dev babregen
 ## The first records in ten minutes
 
 In a project with `src/acme/util.py` and an evaluation in `tests/test_regen_eval_util.py`,
-write the architecture record once (`babregen example architecture` prints a model), then let
-the commands write the rest:
+let the commands draft and write the records:
 
 ```bash
-babregen new-unit util --pace fast
-babregen new-decision why-clamp --title "Values are clamped in one place" \
+babregen init
+babregen unit util
+babregen add decision why-clamp --title "Values are clamped in one place" \
     --driver "Three modules had their own copy of the range check." \
     --decision "acme.util.clamp is the only place that limits a value." \
     --approved-by maintainer
-babregen add-intent util --scope clamp --invariant "clamp(v, lo, hi) lies between lo and hi" \
+babregen add intent util --scope clamp --invariant "clamp(v, lo, hi) lies between lo and hi" \
     --reason "Callers use the result as an index." \
     --evaluation test_clamp_limits_the_value --decision why-clamp
 babregen check
 ```
 
 A finding names the file, the line and, when one exists, the name you probably meant, and
-`babregen explain ID` says what an ID means. Prose in a record is wrapped over several lines
+`babregen help ID` says what an ID means. Prose in a record is wrapped over several lines
 and needs no backslash. The complete walk-through, with a project that you build and a
 sample repository that you break and repair, is the
 [Quickstart](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/QUICKSTART.md).
@@ -58,22 +58,27 @@ sample repository that you break and repair, is the
 ## Commands
 
 ```bash
-babregen check [--strict] [--format json]  # the static check: exit 1 on errors
+babregen init [--package NAME] [--dry-run]   # draft regen/architecture.toml from the source tree
+babregen next                        # what to do next in this project, with the command for it
+babregen check [--strict] [--compact] [--measures] [--format json]
+                                     # the static check: exit 1 on errors; on request the
+                                     # compaction candidates and the measures of every unit
+babregen unit MODULE [--pace P] [--dry-run]  # draft a unit record and a first evaluation file
+babregen add decision ID --title T --driver T --decision T --approved-by NAME [--dry-run]
+babregen add intent UNIT --scope T --invariant T --reason T [--evaluation NAME]... [--dry-run]
+babregen add consumer UNIT REF [--kind K] [--note T] [--dry-run]
+babregen help ID                     # what a check means: a wrong and a right fragment, the fix
+babregen help example KIND           # one complete, commented record of a kind
+babregen help schema KIND [-o FILE]  # JSON Schema of architecture, unit or decision, for editors
 babregen deletion-test UNIT          # blast radius and knowledge gaps
-babregen context UNIT [-o FILE]      # regeneration bundle, no bodies
-babregen compact                     # compaction candidates
-babregen measures [--format json]    # pace, intent coverage and specification size
+babregen why UNIT [--bundle] [-o FILE]  # the nodes behind the bundle of a unit, or the bundle
+babregen stale [--order]             # the units that changed since their newest run
+babregen graph [UNIT ...]            # the record graph, as JSON, DOT or Mermaid
 babregen mutate UNIT [--out FILE]    # mutation score: planted mutants
-babregen new-unit MODULE --pace P [--dry-run]
-babregen new-decision ID --title T --driver T --decision T --approved-by NAME [--dry-run]
-babregen add-intent UNIT --scope T --invariant T --reason T [--evaluation NAME]... [--dry-run]
-babregen add-consumer UNIT REF [--kind K] [--note T] [--dry-run]
-babregen explain ID                  # what a check means: a wrong and a right fragment, the fix
-babregen example KIND                # one complete, commented record of a kind
-babregen schema KIND [-o FILE]       # JSON Schema of architecture, unit or decision, for editors
 babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, unit tests, dependents
-babregen local UNIT --model M --model-sha256 HEX --context-length N --protocol ID [...]
-                                      # regenerate with a local LM Studio model
+babregen run UNIT [--profile NAME]   # regenerate a unit with a local model; the profile of
+                                     # regen/models.toml names the model and the protocol
+babregen trace RUN                   # the steps of one run as a tree, with their seconds
 babregen coding start DIR RUN...     # code why rejected runs were rejected: steps start,
 babregen coding check DIR [RUN]      #   check, page, intake and report; the rater answers on
 babregen coding page DIR             #   two offline pages: own answer, then final answer
@@ -92,10 +97,10 @@ babregen plan [FILE] [--protocol ID] [--study NAME]
                                      # the plan of a study in regen/ui.toml: show it, or write it
 babregen report DIR [--format json] [--html] [--figures DIR] [--summary-model M]
                                      # what a study directory holds, with recommendations
-babregen add-deviation DIR --clause N --text T [--id ID]
+babregen add deviation DIR --clause N --text T [--id ID]
                                      # one block of deviations.toml of a study
 babregen redraft [UNIT ...] [--at COMMIT] [--format json]
-                                     # the draft of new-unit against the records of a commit
+                                     # the draft of unit against the records of a commit
 ```
 
 `--root DIR` selects the repository (default: search upwards for
@@ -114,7 +119,7 @@ babregen is a command line tool. The graphical interface is the separate package
 babregen-slm (`babregen-slm start`), which shows the same steps as pages in a browser and
 calls these commands.
 
-`score`, `local` and `mutate` need a git repository with a commit; the project (the folder
+`score`, `run` and `mutate` need a git repository with a commit; the project (the folder
 with `regen/`) may be the repository itself or a subfolder of it. A git call that
 does not answer within 60 seconds (600 for the checkout of the scoring worktree) ends the
 command with exit code 2.
@@ -132,13 +137,13 @@ table of checks, so this table cannot go stale.
 
 | primitive | record artefact | IDs | command |
 |:--|:--|:--|:--|
-| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `context` (section Intent) |
+| intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `why --bundle` (section Intent) |
 | compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
 | evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
-| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `context` (section Provenance), `check` |
-| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `measures` (column pace), `context` (the policy of the pace) |
-| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `local` |
-| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `compact` |
+| provenance | `regen/decisions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV10` | `why --bundle` (section Provenance), `check` |
+| pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `check --measures` (column pace), `why --bundle` (the policy of the pace) |
+| deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `run` |
+| compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `check --compact` |
 
 ## Documentation and links
 

@@ -835,10 +835,26 @@ def run_local(
     context_length="32768",
 ):
     # An explicit dead endpoint: no test may ever reach a real model server.
-    argv = ["--root", str(repo), "local", unit, "--model", model]
+    argv = ["--root", str(repo), "run", unit, "--model", model]
     argv += ["--model-sha256", sha, "--context-length", context_length]
     argv += ["--protocol", protocol, "--endpoint", "http://127.0.0.1:9"]
     return main([*argv, *extra])
+
+
+def handed(repo, monkeypatch, *options):
+    """The options of ``run`` as the handler of the command hands them to the driver.
+
+    The parser leaves an option open that a profile may set; the handler fills it from
+    the profile or the default before it calls ``run_local``, which is replaced here.
+    """
+    seen = []
+    with monkeypatch.context() as patch:
+        patch.setattr(local, "run_local", lambda spec, unit, args: seen.append(args))
+        argv = ["run", "core.calc", "--model", "m", "--model-sha256", SHA]
+        argv += ["--protocol", "p", "--context-length", "1"]
+        main(["--root", str(repo), *argv, *options])
+    (args,) = seen
+    return args
 
 
 def test_non_local_endpoint_is_refused_before_any_request(repo, capsys):
@@ -889,11 +905,9 @@ def test_an_endpoint_that_is_not_plainly_local_is_refused(repo, capsys, endpoint
         "http://[::1]:1234",
     ],
 )
-def test_a_plainly_local_endpoint_is_accepted(endpoint):
-    args = build_parser().parse_args(
-        ["local", "u", "--model", "m", "--model-sha256", SHA, "--protocol", "p"]
-        + ["--context-length", "1", "--endpoint", endpoint]
-    )
+def test_a_plainly_local_endpoint_is_accepted(repo, monkeypatch, endpoint):
+    args = handed(repo, monkeypatch, "--endpoint", endpoint)
+    assert args.endpoint == endpoint
     local._require_options(args)
     host, port = local._address(endpoint)
     assert host in local.LOCAL_HOSTS and 0 < port < 65536
@@ -951,13 +965,10 @@ def test_the_budgets_and_the_sampling_options_are_checked(
     assert message in capsys.readouterr().err
 
 
-def test_the_edge_values_of_the_budgets_are_accepted():
-    parser = build_parser()
-    base = ["local", "u", "--model", "m", "--model-sha256", SHA, "--protocol", "p"]
-    base += ["--context-length", "1"]
-    args = parser.parse_args(
-        [*base, "--attempts=1", "--top-p=1", "--temperature=0", "--top-k=0"]
-    )
+def test_the_edge_values_of_the_budgets_are_accepted(repo, monkeypatch):
+    edges = ["--attempts=1", "--top-p=1", "--temperature=0", "--top-k=0"]
+    args = handed(repo, monkeypatch, *edges)
+    assert (args.attempts, args.top_p, args.temperature, args.top_k) == (1, 1, 0, 0)
     local._require_options(args)
 
 
@@ -988,12 +999,15 @@ def test_unreachable_endpoint_and_unknown_unit_exit_2(git_repo, capsys):
     assert "outside the repository" in capsys.readouterr().err
 
 
-def test_score_timeout_has_a_default_and_an_option():
+def test_score_timeout_has_a_default_and_an_option(repo, monkeypatch):
     parser = build_parser()
-    base = ["local", "u", "--model", "m", "--model-sha256", SHA, "--protocol", "p"]
+    base = ["run", "u", "--model", "m", "--model-sha256", SHA, "--protocol", "p"]
     base += ["--context-length", "1"]
-    assert parser.parse_args(base).score_timeout == DEFAULT_TIMEOUT
+    # the parser leaves it open (a profile may set it); the handler gives the default
+    assert parser.parse_args(base).score_timeout is None
     assert parser.parse_args([*base, "--score-timeout", "5"]).score_timeout == 5
+    assert handed(repo, monkeypatch).score_timeout == DEFAULT_TIMEOUT
+    assert handed(repo, monkeypatch, "--score-timeout", "5").score_timeout == 5
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "-inf"])

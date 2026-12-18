@@ -282,8 +282,8 @@ scope = "run_checks, compaction_report"
 invariant = """
 Compaction is a filter, not a second check: compaction_report(spec) returns exactly the
 findings of run_checks(spec) whose ID starts with COMPACT, in their order, and
-`babregen compact` prints exactly their lines followed by `regen compact: N candidates`.
-The COMPACT lines of `babregen check` and the lines of `babregen compact` are the same."""
+`babregen check --compact` prints exactly their lines followed by `regen compact: N candidates`.
+The COMPACT lines of `babregen check` and the lines of `babregen check --compact` are the same."""
 reason = """
 A compaction report that is its own check can drop or add what check reports and make the
 sediment of the record invisible; by construction nothing is lost."""
@@ -319,7 +319,7 @@ id = "CHK-13"
 scope = "check_unit"
 invariant = """
 EVAL03 and COMPACT05 use the one definition of the evaluations a unit defines,
-scan.defined_evaluations, which `babregen measures` also uses. An intent item is
+scan.defined_evaluations, which `babregen check --measures` also uses. An intent item is
 covered if and only if it names at least one evaluation and every evaluation it names is
 defined; so, for every unit of every repository, the covered items are exactly the items
 without an INTENT02 finding and without an EVAL03 finding, and an item that names
@@ -463,3 +463,11 @@ note = "runs run_checks on the draft and reads the fields of Finding"
 ref = "tests/test_regen_eval_redraft.py"
 kind = "test"
 note = "builds Finding values for the split of errors and warnings"
+
+[[consumers]]
+ref = "src/babregen/start.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_start.py"
+kind = "test"

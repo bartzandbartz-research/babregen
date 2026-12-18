@@ -336,7 +336,7 @@ def names_of(source: str) -> list[str]:
 
 def test_public_names_are_the_literal_all_or_the_public_definitions():
     """SCN-8: the last literal `__all__` of strings, else public defs, classes and
-    UPPER_CASE constants, in module order, once each; the one rule of new-unit and context.
+    UPPER_CASE constants, in module order, once each; the one rule of unit and context.
     """
     assert names_of('__all__ = ["b", "a"]\ndef c(): ...\n') == ["b", "a"]
     assert names_of('__all__ = ("a",)\n__all__ = ["z"]\n') == ["z"]

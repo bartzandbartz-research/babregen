@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+Model profiles: the tracked file regen/models.toml, loaded strictly. A profile names the
+model, the hash of its file, the context length, the prompt format, the sampling and the
+protocol record of the runs, so that babregen run takes one name in place of these options."""
+pace = "slow"
+public = [
+    "DEFAULTS",
+    "PROFILES_FILE",
+    "REQUIRED",
+    "Profile",
+    "choose_profile",
+    "fill_options",
+    "load_profiles",
+    "profile_text",
+]
+depends_on = ["babregen._tools", "babregen.studyplan.Generator"]
+evaluations = ["tests/test_regen_eval_profiles.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "babregen run fills the options that were not given from the profile"
+
+[[intent]]
+id = "PRO-1"
+scope = "load_profiles, profile_text"
+invariant = """
+A profile is one table of regen/models.toml with the keys of a generator of a study plan,
+protocol and endpoint. A file that does not exist gives no profile. A table with an unknown
+key or a value out of range, and an entry that is no table, raise ConfigurationError with the
+path and the key. load_profiles reads back what profile_text writes."""
+reason = """
+The file is committed and decides which model a run records. A key with a typing error that
+was skipped would start a run with a default in place of the value that the project fixed."""
+evaluations = [
+    "test_a_profile_is_a_table_with_the_keys_of_a_generator_and_a_protocol",
+    "test_an_unknown_key_or_a_wrong_value_names_the_file_and_the_key",
+    "test_profile_text_is_read_back",
+]
+
+[[intent]]
+id = "PRO-2"
+scope = "choose_profile"
+invariant = """
+A named profile must exist. Without a name the only profile of the file is chosen, no profile
+gives None, and several profiles raise ConfigurationError. Both errors list the names."""
+reason = """
+A project with one model should need no option at all. With several models a silent choice of
+the first would record runs under a model that the user did not name."""
+evaluations = ["test_the_only_profile_is_chosen_and_several_need_a_name"]
+
+[[intent]]
+id = "PRO-3"
+scope = "fill_options"
+invariant = """
+An option of the command line takes precedence over the profile, and the profile over the
+default of DEFAULTS. An option of REQUIRED that neither gives raises ConfigurationError, which
+names every missing option. A key that is no option of a profile is returned unchanged."""
+reason = """
+A run of a study overrides one value, for example the seed or the temperature, and keeps the
+rest of the profile. The model, its hash, the context length and the protocol identify a run
+and have no default that could be right."""
+evaluations = [
+    "test_the_command_line_wins_over_the_profile_and_the_profile_over_the_default",
+    "test_a_required_option_that_nothing_gives_is_named",
+]

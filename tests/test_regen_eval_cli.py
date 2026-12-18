@@ -33,7 +33,7 @@ def subparsers(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentPa
 
 def test_a_command_that_needs_no_tree_runs_without_regen(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)  # no regen/ here or above
-    assert main(["schema", "unit"]) == 0
+    assert main(["help", "schema", "unit"]) == 0
     assert capsys.readouterr().out == schema_text("unit")
 
 
@@ -45,13 +45,28 @@ def test_a_command_that_needs_the_tree_fails_without_it(tmp_path, monkeypatch, c
 
 def test_every_command_of_the_parser_has_a_handler_and_says_whether_it_needs_the_tree():
     commands = subparsers(build_parser())
-    assert "check" in commands and "schema" in commands
-    for name, parser in commands.items():
+    assert "check" in commands and "help" in commands
+    # `add` has no handler of its own: each of its kinds is a command with one
+    kinds = {
+        f"add {kind}": parser
+        for kind, parser in subparsers(commands.pop("add")).items()
+    }
+    assert list(kinds) == [
+        "add decision",
+        "add intent",
+        "add consumer",
+        "add deviation",
+    ]
+    for name, parser in (commands | kinds).items():
         defaults = parser._defaults
         assert callable(defaults["handler"]), name
         assert isinstance(defaults["needs_spec"], bool), name
-    assert commands["schema"]._defaults["needs_spec"] is False
+    assert commands["help"]._defaults["needs_spec"] is False
     assert commands["check"]._defaults["needs_spec"] is True
+    without_a_tree = {
+        n for n, p in (commands | kinds).items() if not p._defaults["needs_spec"]
+    }
+    assert without_a_tree == {"init", "next", "help", "redraft", "trace"}
 
 
 def test_a_module_of_the_commands_package_is_registered_without_a_list():
@@ -61,7 +76,7 @@ def test_a_module_of_the_commands_package_is_registered_without_a_list():
     for register in registrars():
         register(sub)
     names = list(sub.choices)
-    assert "schema" in names
+    assert "help" in names and "add" in names
     add_command(sub, "extra", lambda args, spec: 0, needs_spec=False)
     assert parser.parse_args(["extra"]).needs_spec is False
 
@@ -69,13 +84,13 @@ def test_a_module_of_the_commands_package_is_registered_without_a_list():
 def test_the_schema_command_prints_the_schema_text(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     for kind in ("architecture", "unit", "decision"):
-        assert main(["schema", kind]) == 0
+        assert main(["help", "schema", kind]) == 0
         assert capsys.readouterr().out == schema_text(kind)
 
 
 def test_the_schema_command_writes_a_file_with_o(tmp_path, capsys):
     target = tmp_path / "unit.schema.json"
-    assert main(["schema", "unit", "-o", str(target)]) == 0
+    assert main(["help", "schema", "unit", "-o", str(target)]) == 0
     assert target.read_text(encoding="utf-8") == schema_text("unit")
     assert f"wrote {target}" in capsys.readouterr().out
     assert json.loads(target.read_text(encoding="utf-8"))["type"] == "object"
@@ -83,21 +98,28 @@ def test_the_schema_command_writes_a_file_with_o(tmp_path, capsys):
 
 def test_o_creates_the_directories_above_the_file(tmp_path, capsys):
     schema = tmp_path / "regen" / "schemas" / "unit.json"
-    assert main(["schema", "unit", "-o", str(schema)]) == 0
+    assert main(["help", "schema", "unit", "-o", str(schema)]) == 0
     assert schema.read_text(encoding="utf-8") == schema_text("unit")
     assert capsys.readouterr().out == f"wrote {schema}\n"
     root = make_sample_repo(tmp_path / "demo")
     bundle = tmp_path / "out" / "deep" / "bundle.md"
-    assert main(["--root", str(root), "context", "core.calc", "-o", str(bundle)]) == 0
+    argv = ["--root", str(root), "why", "core.calc", "--bundle", "-o", str(bundle)]
+    assert main(argv) == 0
     assert bundle.read_text(encoding="utf-8").startswith("# Regeneration bundle: ")
     assert capsys.readouterr().out == f"wrote {bundle}\n"
 
 
 def test_an_unknown_kind_is_an_argument_error(capsys):
-    with pytest.raises(SystemExit) as exc:
-        main(["schema", "run"])
-    assert exc.value.code == 2
-    assert "invalid choice" in capsys.readouterr().err
+    # the name is that of the record regen/units/cli.toml; since 0.26.0 the kind is
+    # checked by the command, so the error is one of the input (exit 2, no usage text)
+    assert main(["help", "schema", "run"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == (
+        "babregen: no schema of 'run'; the kinds are: architecture, decision, unit\n"
+    )
+    assert main(["help", "schema"]) == 2  # the kind is missing
+    assert "the kinds are: architecture, decision, unit" in capsys.readouterr().err
 
 
 def test_a_command_with_a_tree_still_gets_its_records(tmp_path, capsys):
@@ -291,10 +313,10 @@ def test_the_explain_command_prints_the_explanation_without_a_tree(
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.chdir(tmp_path)  # no regen/ here or above
-    assert main(["explain", "EVAL03"]) == 0
+    assert main(["help", "EVAL03"]) == 0
     first = capsys.readouterr().out
     assert first.startswith("EVAL03 (error): ")
-    assert main(["explain", "eval03"]) == 0
+    assert main(["help", "eval03"]) == 0
     assert capsys.readouterr().out == first
 
 
@@ -302,7 +324,7 @@ def test_the_explain_command_fails_with_a_suggestion_for_an_unknown_id(
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.chdir(tmp_path)
-    assert main(["explain", "EVAL3"]) == 2
+    assert main(["help", "EVAL3"]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.startswith("babregen: unknown check ID 'EVAL3'")
@@ -314,11 +336,15 @@ def test_the_example_command_prints_the_record_without_a_tree(
 ):
     monkeypatch.chdir(tmp_path)
     for kind in ("architecture", "unit", "decision"):
-        assert main(["example", kind]) == 0
+        assert main(["help", "example", kind]) == 0
         assert capsys.readouterr().out == example_text(kind)
-    with pytest.raises(SystemExit) as raised:
-        main(["example", "nothing"])
-    assert raised.value.code == 2
+    # a wrong kind is an error of the input, no argument error any more
+    assert main(["help", "example", "nothing"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith(
+        "babregen: no example of 'nothing'; the kinds are: agents, architecture, "
+    )
 
 
 def run_writer(repo, capsys, *args):
@@ -332,7 +358,7 @@ def test_new_decision_with_cite_prints_two_lines_and_leaves_nothing_open(
 ):
     repo = make_sample_repo(tmp_path / "repo")
     args = (
-        "new-decision", "why-sub", "--title", "Subtraction", "--driver", "asked",
+        "add", "decision", "why-sub", "--title", "Subtraction", "--driver", "asked",
         "--decision", "provide sub", "--approved-by", "maintainer", "--cite",
     )  # fmt: skip
     code, out, err = run_writer(repo, capsys, *args)
@@ -353,7 +379,8 @@ def test_the_three_writers_print_wrote_next_and_the_findings(tmp_path, capsys):
     code, out, err = run_writer(
         repo,
         capsys,
-        "new-decision",
+        "add",
+        "decision",
         "why-sub",
         "--title",
         "Subtraction",
@@ -379,7 +406,8 @@ def test_the_three_writers_print_wrote_next_and_the_findings(tmp_path, capsys):
     code, out, _ = run_writer(
         repo,
         capsys,
-        "add-intent",
+        "add",
+        "intent",
         "core.calc",
         "--scope",
         "add",
@@ -396,7 +424,8 @@ def test_the_three_writers_print_wrote_next_and_the_findings(tmp_path, capsys):
     code, out, _ = run_writer(
         repo,
         capsys,
-        "add-consumer",
+        "add",
+        "consumer",
         "core.calc",
         "scripts/use_it.py",
         "--note",
@@ -415,7 +444,8 @@ def test_a_writer_dry_run_prints_the_text_and_writes_nothing(tmp_path, capsys):
     code, out, _ = run_writer(
         repo,
         capsys,
-        "add-intent",
+        "add",
+        "intent",
         "core.calc",
         "--scope",
         "s",
@@ -429,7 +459,8 @@ def test_a_writer_dry_run_prints_the_text_and_writes_nothing(tmp_path, capsys):
     code, out, _ = run_writer(
         repo,
         capsys,
-        "new-decision",
+        "add",
+        "decision",
         "why-sub",
         "--title",
         "t",
@@ -443,7 +474,7 @@ def test_a_writer_dry_run_prints_the_text_and_writes_nothing(tmp_path, capsys):
     )
     assert code == 0 and out.startswith("title = ") and "wrote" not in out
     code, out, _ = run_writer(
-        repo, capsys, "add-consumer", "core.calc", "README.md", "--dry-run"
+        repo, capsys, "add", "consumer", "core.calc", "README.md", "--dry-run"
     )
     assert code == 2  # README.md does not exist in the sample repository
     assert {p: p.read_bytes() for p in repo.rglob("*.toml")} == before
@@ -455,7 +486,8 @@ def test_a_refusal_of_a_writer_exits_2_with_the_message_on_stderr(tmp_path, caps
     code, out, err = run_writer(
         repo,
         capsys,
-        "add-intent",
+        "add",
+        "intent",
         "core.calc",
         "--scope",
         "s",
@@ -470,11 +502,11 @@ def test_a_refusal_of_a_writer_exits_2_with_the_message_on_stderr(tmp_path, caps
     assert err.startswith("babregen: evaluation 'test_ad' is not defined")
     assert err.rstrip().endswith("a similar name exists: 'test_add'")
     code, _, err = run_writer(
-        repo, capsys, "add-consumer", "core.calc", "docs/guide.qmd"
+        repo, capsys, "add", "consumer", "core.calc", "docs/guide.qmd"
     )
     assert code == 2 and "already declared" in err
     with pytest.raises(SystemExit) as raised:  # an argument error, as everywhere
-        main(["--root", str(repo), "new-decision", "why-sub", "--date", "yesterday"])
+        main(["--root", str(repo), "add", "decision", "why-sub", "--date", "yesterday"])
     assert raised.value.code == 2
 
 
@@ -483,7 +515,8 @@ def test_unequal_alternatives_and_reasons_exit_2(tmp_path, capsys):
     code, out, err = run_writer(
         repo,
         capsys,
-        "new-decision",
+        "add",
+        "decision",
         "why-sub",
         "--title",
         "t",
@@ -517,13 +550,14 @@ def test_no_writer_reads_standard_input(tmp_path, capsys, monkeypatch):
     with pytest.raises(
         SystemExit
     ) as raised:  # a missing option is an error, not a prompt
-        main(["--root", str(repo), "add-intent", "core.calc", "--scope", "s"])
+        main(["--root", str(repo), "add", "intent", "core.calc", "--scope", "s"])
     assert raised.value.code == 2
     capsys.readouterr()
     code, _, _ = run_writer(
         repo,
         capsys,
-        "add-intent",
+        "add",
+        "intent",
         "core.calc",
         "--scope",
         "s",
@@ -538,33 +572,29 @@ def test_no_writer_reads_standard_input(tmp_path, capsys, monkeypatch):
 def test_the_commands_are_listed_in_a_deliberate_order():
     names = list(subparsers(build_parser()))
     assert names == [
+        "init",
         "check",
+        "next",
         "deletion-test",
-        "context",
-        "compact",
-        "measures",
         "mutate",
         "score",
-        "new-unit",
-        "local",
-        "schema",
-        "explain",
-        "example",
-        "new-decision",
-        "add-intent",
-        "add-consumer",
+        "unit",
+        "run",
+        "help",
+        "add",
         "coding",
         "gate",
         "rescore",
         "report",
         "plan",
-        "add-deviation",
         "redraft",
         "graph",
         "why",
         "stale",
         "trace",
     ]
+    kinds = list(subparsers(subparsers(build_parser())["add"]))
+    assert kinds == ["decision", "intent", "consumer", "deviation"]
 
 
 def test_a_command_without_a_position_comes_last():
@@ -597,7 +627,8 @@ def test_a_dry_run_prints_the_bytes_of_the_text_even_where_stdout_translates_new
         [
             "--root",
             str(repo),
-            "add-intent",
+            "add",
+            "intent",
             "core.calc",
             "--scope",
             "s",
@@ -858,7 +889,7 @@ def test_plan_reads_the_plan_from_standard_input_and_previews_with_dry_run(
             ("plan", "PLAN", "--study", "study", "--protocol", "why-ad"),
             (
                 "--protocol: regen/decisions/why-ad.toml does not exist; write the record "
-                "first (babregen new-decision); a similar name exists: 'why-add'"
+                "first (babregen add decision); a similar name exists: 'why-add'"
             ),
         ),
         (("plan", "--study", "gate"), "is not the name of a study directory"),
@@ -1013,7 +1044,7 @@ def test_run_gives_the_exit_code_of_a_command(tmp_path, monkeypatch, capsys):
 
 def test_a_file_that_cannot_be_written_is_an_error_of_the_input(tmp_path, capsys):
     (tmp_path / "taken").mkdir()
-    assert main(["schema", "unit", "-o", str(tmp_path / "taken")]) == 2
+    assert main(["help", "schema", "unit", "-o", str(tmp_path / "taken")]) == 2
     assert "cannot write the file" in capsys.readouterr().err
 
 
@@ -1040,16 +1071,26 @@ def test_measures_prints_the_document_with_format_json_and_the_table_without(
 
     root = make_sample_repo(tmp_path / "demo")
     spec = load_spec(root)
-    assert main(["--root", str(root), "measures", "--format", "json"]) == 0
+    # the measures are a section of check: the key "measures" of its document
+    assert main(["--root", str(root), "check", "--format", "json"]) == 0
+    check = json.loads(capsys.readouterr().out)
+    assert "measures" not in check
+    assert main(["--root", str(root), "check", "--measures", "--format", "json"]) == 0
     out = capsys.readouterr().out
-    assert json.loads(out) == measures_document(spec)
-    assert out == json.dumps(measures_document(spec), indent=2) + "\n"
-    assert main(["--root", str(root), "measures"]) == 0
-    assert capsys.readouterr().out == measures_table(spec) + "\n"
-    assert main(["--root", str(root), "measures", "--format", "text"]) == 0
-    assert capsys.readouterr().out == measures_table(spec) + "\n"
+    assert json.loads(out)["measures"] == measures_document(spec)
+    document = {**check, "measures": measures_document(spec)}
+    assert list(json.loads(out)) == list(document)
+    assert out == json.dumps(document, indent=2) + "\n"
+    assert main(["--root", str(root), "check"]) == 0
+    check = capsys.readouterr().out
+    section = check + "\nmeasures:\n" + measures_table(spec) + "\n"
+    assert main(["--root", str(root), "check", "--measures"]) == 0
+    assert capsys.readouterr().out == section
+    assert main(["--root", str(root), "check", "--measures", "--format", "text"]) == 0
+    assert capsys.readouterr().out == section
     # a project without records: the error document of every JSON command
-    assert main(["--root", str(tmp_path), "measures", "--format", "json"]) == 2
+    argv = ["--root", str(tmp_path), "check", "--measures", "--format", "json"]
+    assert main(argv) == 2
     assert list(json.loads(capsys.readouterr().out)) == ["format", "error"]
 
 
