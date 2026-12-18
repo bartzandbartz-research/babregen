@@ -1,4 +1,21 @@
 
+## [0.25.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.24.0...v0.25.0) (2026-12-18)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([220be04](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/220be04c04ca1202cf948ccfab3678373e2824b7))
+* refresh freeze cache for the events ([d1050ac](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d1050ac30c6193b9717ab9d56ade2726e3648b67))
+
+
+### Features
+
+* **events:** the new module `babregen.events` records the steps of a run. `recording` opens an event file, and `span`, `step` and `event` write one JSON line for each step, with its parent, its start, its seconds and its attributes. Without a recording they do nothing. Writing an event never fails a step. ([974559e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/974559ec99290ebc28174d3e34894f1a0f83eba3))
+* **events:** `babregen score` and `babregen local` write `events.jsonl` into the run directory. A scoring has the steps `evaluations`, `unit_tests` and `dependents`. A regeneration has one step for each attempt, with its session and its call of pytest, then `unit_tests`, `dependents`, `report` and `verdict`. Below a call of pytest there is one event for each test, with its outcome and the seconds that pytest measured.
+* **events:** `babregen trace RUN [--depth N] [--name NAME] [--format {text,json}]` prints the events of a run as a tree. A run directory of an older version has no event file, and the command says so and exits 2.
+* **events:** the events are telemetry. The verdict and its counts stay in `run.toml`, no check reads an event, and `sessions.jsonl` keeps the requests and replies. Nothing is removed.
+
+
 ## [0.24.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.23.1...v0.24.0) (2026-12-18)
 
 

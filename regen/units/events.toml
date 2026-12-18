@@ -134,3 +134,8 @@ evaluations = [
 ref = "tests/test_local.py"
 kind = "test"
 note = "reads the events of a regeneration"
+
+[[consumers]]
+ref = "CHANGELOG.md"
+kind = "doc"
+note = "the section of 0.25.0 names the module and its functions"
