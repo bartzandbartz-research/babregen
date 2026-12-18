@@ -21,7 +21,12 @@ from pathlib import Path
 import pytest
 
 from babregen import load_spec, make_sample_repo
-from babregen.context import build_context, dependency_stubs, public_contract
+from babregen.context import (
+    build_context,
+    bundle_section,
+    dependency_stubs,
+    public_contract,
+)
 from babregen.spec import SpecError
 
 pytestmark = pytest.mark.regen
@@ -1254,3 +1259,24 @@ def test_the_bundle_is_its_parts_and_a_decision_part_is_decision_lines(root: Pat
     for key, decision in spec.decisions.items():
         if f"decision:{key}" in by_node:
             assert by_node[f"decision:{key}"] == tuple(decision_lines(decision))
+
+
+def test_a_section_of_the_bundle_runs_from_its_heading_to_the_next_heading(tmp_path):
+    spec = load_spec(make_sample_repo(tmp_path / "demo"))
+    bundle = build_context(spec, "samplepkg.core.calc")
+    lines = bundle.splitlines(keepends=True)
+    heads = [n for n, line in enumerate(lines) if line.startswith(("## ", "### "))]
+    assert len(heads) > 3
+    for first, last in zip(heads, [*heads[1:], len(lines)], strict=True):
+        assert bundle_section(bundle, lines[first].rstrip()) == "".join(
+            lines[first:last]
+        )
+    # the beginning of a heading is enough, and the first match counts
+    assert bundle_section(bundle, "## Intent").startswith("## Intent")
+    assert "\n### " not in bundle_section(bundle, "## Intent")
+    # every line of the bundle from the first heading on lies in exactly one section
+    assert "".join(bundle_section(bundle, lines[n].rstrip()) for n in heads) == "".join(
+        lines[heads[0] :]
+    )
+    with pytest.raises(ValueError, match="no heading that starts with '## Nothing'"):
+        bundle_section(bundle, "## Nothing")

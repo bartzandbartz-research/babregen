@@ -23,6 +23,8 @@ refused).
 | [`score`](#score) | judge a candidate module by `accept/2` | yes | a run directory |
 | [`rescore`](#rescore) | score the final candidate of every archived run again | yes | with `--out` |
 | [`trace`](#trace) | the steps of one run as a tree, each with its seconds and attributes | no | no |
+| [`records`](#records) | the records as their files state them and the facts that follow from them, as one JSON document | yes | no |
+| [`runs`](#runs) | the run records below a directory with their attempts, as one JSON document | no | no |
 | [`report`](#report) | what a study directory holds, with deviations and recommendations | yes | the report |
 | [`unit`](#unit) | draft the record of a module and a first evaluation file | yes | a new record, a new test file |
 | [`redraft`](#redraft) | compare the draft of `unit` with the unit records of a commit | yes | no |
@@ -219,6 +221,15 @@ stubs of the dependencies, never the bodies. `-o` writes it to a file.
 babregen("why", "--bundle", "core.calc", head=14)
 ```
 
+With `--section HEADING` the command prints one section of the bundle: the heading line
+that starts with `HEADING` and the lines up to the next heading. The option may be given
+several times, and the sections are printed in the order of the options. A heading that
+the bundle does not have is an error with exit code 2.
+
+```{python}
+babregen("why", "--bundle", "core.calc", "--section", "## Public contract")
+```
+
 ## stale {#stale}
 
 `babregen stale [--order] [--format {text,json}]` lists the units whose nodes differ from
@@ -324,6 +335,76 @@ babregen("trace", "regen/runs/demo/first", "--depth", "2")
 
 [Scoring and regeneration](drivers.qmd#sec-rescore) has a longer script, which scores
 every attempt of a run and compares the environment as well.
+
+## records {#records}
+
+`babregen records [--collect]` prints the records of the repository as one JSON document.
+A report that is built on babregen reads this document in place of the TOML files. The
+document has the keys `format`, `package`, `source_dir`, `architecture`, `units` and
+`decisions`. The units are keyed by the stem of their record file and the decisions by
+their id.
+
+Every record has its `path`, its `values` and what an author typed. The `values` are
+the table as the file states it. They are not folded, and a date is its ISO text. The
+counts are `lines`, `characters`, `strings`, `wrapped_strings`, `multiline_strings` and
+`prose_characters`, the characters of the string values longer than 80 characters.
+
+A unit has also its dotted name in `unit` and the path of its module in `module`. It lists
+the `functions` of the module with their first and last line, and the `code_lines` of the
+function bodies without docstrings and comment lines. A decision has also the `preamble`
+and the `clauses` of its decision text. A clause begins with its number in parentheses, a
+title and a colon, as in the protocol record of a study.
+
+With `--collect` the document has the key `evaluations`: for each evaluation file the
+number of durable evaluations that pytest collects in it. The command then starts pytest
+once and runs no test.
+
+```{python}
+babregen("records", head=6)
+```
+
+A program reads the document by its keys:
+
+```{python}
+import json
+
+done = subprocess.run(
+    [sys.executable, "-m", "babregen", "--root", str(root), "records", "--collect"],
+    capture_output=True, text=True, check=True,
+)
+document = json.loads(done.stdout)
+unit = document["units"]["core.calc"]
+print(list(document))
+print(unit["unit"], unit["module"], unit["functions"])
+print(document["evaluations"])
+```
+
+## runs {#runs}
+
+`babregen runs DIR [--replies]` prints the run directories below `DIR` as one JSON
+document. `DIR` is a directory whose subdirectories hold a `run.toml`, for example the
+archive of a study or its folder `controls`. The command needs no `regen/` tree.
+
+The document has the keys `format`, `directory` and `runs`, sorted by name. A run has its
+`name`, its `record` (the `run.toml` as written), the number of its `final_attempt` and
+its `attempts`. An attempt has its number `n`, the list `failing` with the kind and the
+node id of each failing evaluation, and `evaluations_pass`. That value is true if the
+attempt wrote a module, at least one evaluation passed, and none failed or ended in an
+error. With `--replies` a run also lists the replies of its sessions, in the order of
+`sessions.jsonl`.
+
+```{python}
+babregen("runs", "regen/runs/demo", head=6)
+```
+
+```{python}
+done = subprocess.run(
+    [sys.executable, "-m", "babregen", "runs", str(root / "regen/runs/demo")],
+    capture_output=True, text=True, check=True,
+)
+document = json.loads(done.stdout)
+print([(r["name"], r["final_attempt"], r["attempts"]) for r in document["runs"]])
+```
 
 ## report {#report}
 

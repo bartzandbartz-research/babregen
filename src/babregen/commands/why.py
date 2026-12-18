@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen why UNIT [--since RUN] [--bundle [-o FILE]]``.
+"""``babregen why UNIT [--since RUN] [--bundle [--section HEADING] [-o FILE]]``.
 
 The nodes behind the bundle of one unit, or with ``--bundle`` the bundle itself.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 from babregen._tools import ConfigurationError
 from babregen.commands import add_command, position
 from babregen.commands._output import write_file
-from babregen.context import build_context
+from babregen.context import build_context, bundle_section
 from babregen.graph import changed_nodes, recorded_nodes, unit_nodes
 from babregen.spec import RegenSpec, resolve_unit
 
@@ -48,8 +48,15 @@ def _nodes_of_run(path: Path) -> dict[str, str]:
 def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
     if args.output and not args.bundle:
         raise ConfigurationError("-o/--output needs --bundle")
+    if args.section and not args.bundle:
+        raise ConfigurationError("--section needs --bundle")
     if args.bundle:
         bundle = build_context(spec, args.unit)
+        if args.section:
+            try:
+                bundle = "".join(bundle_section(bundle, head) for head in args.section)
+            except ValueError as exc:
+                raise ConfigurationError(str(exc)) from None
         if args.output:
             write_file(args.output, bundle)
             print(f"wrote {args.output}")
@@ -129,6 +136,14 @@ def register(sub: argparse._SubParsersAction) -> None:
         action="store_true",
         help="print the regeneration bundle of the unit, the text that the nodes form, "
         "in place of the list of nodes",
+    )
+    command.add_argument(
+        "--section",
+        action="append",
+        default=[],
+        metavar="HEADING",
+        help="with --bundle: print only the section whose heading line starts with "
+        "HEADING, up to the next heading; may be given several times",
     )
     command.add_argument(
         "-o",

@@ -340,7 +340,7 @@ def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
     assert {"unit", "run", "why"} <= set(names)
     assert not {"context", "compact", "measures", "new-unit", "local"} & set(names)
     # init, next, help, add, coding, gate, rescore, report, plan, redraft, graph, stale, trace
-    assert len(names) == 20
+    assert len(names) == 22
 
 
 def test_the_options_that_the_report_asserts_exist():

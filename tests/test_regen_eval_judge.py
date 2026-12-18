@@ -1804,3 +1804,30 @@ def test_the_command_rescore_prints_the_lines_and_maps_errors_to_exit_2(
     )
     assert main(["rescore", "regen/units"]) == 2
     assert "no run.toml here" in capsys.readouterr().err
+
+
+def test_the_evaluations_of_a_file_are_counted_without_running_them(tmp_path: Path):
+    from babregen.judge import collect_evaluations
+
+    root = make_sample_repo(tmp_path / "demo")
+    spec = load_spec(root)
+    file = spec.units["samplepkg.core.calc"].evaluations[0]
+    before = collect_evaluations(root, [file], PY, "src")
+    assert list(before) == [file] and before[file] >= 1
+    path = root / file
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        + "\n\n@pytest.mark.regen\n@pytest.mark.parametrize('n', [1, 2, 3])\n"
+        "def test_cases(n):\n    raise SystemExit('collected, never run')\n",
+        encoding="utf-8",
+    )
+    # a parametrised evaluation counts once for each case
+    assert collect_evaluations(root, [file], PY, "src") == {file: before[file] + 3}
+    assert collect_evaluations(root, [], PY, "src") == {}
+    # a test without the marker `regen` is no durable evaluation
+    other = "tests/test_nothing_here.py"
+    (root / other).write_text("def test_plain():\n    assert True\n", encoding="utf-8")
+    assert collect_evaluations(root, [other, file], PY, "src") == {
+        other: 0,
+        file: before[file] + 3,
+    }

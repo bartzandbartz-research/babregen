@@ -60,6 +60,7 @@ __all__ = [
     "attempt_counts",
     "base_commit",
     "base_inputs",
+    "collect_evaluations",
     "control_table",
     "evaluate",
     "final_table",
@@ -760,6 +761,82 @@ def _communicate(
     return subprocess.CompletedProcess(
         list(command), proc.returncode, _normalise(out, cwd), _normalise(err, cwd)
     )
+
+
+def collect_evaluations(
+    root: Path,
+    files: Sequence[str],
+    python: Path,
+    source_dir: str,
+    timeout: float = 120,
+) -> dict[str, int]:
+    """The number of durable evaluations that pytest collects in each of `files`.
+
+    The call is ``pytest -m regen --collect-only -q`` in `root`, with the source directory
+    on ``PYTHONPATH``, without the options of the project and without a cache. A
+    parametrised evaluation counts once for each of its cases. Nothing is run.
+
+    Args:
+        root: The repository root.
+        files: Evaluation files, relative to `root`.
+        python: Interpreter to run pytest with.
+        source_dir: Directory (relative to `root`) that holds the package.
+        timeout: Seconds the collection may take.
+
+    Returns:
+        dict[str, int]: The count for every file of `files`, in their order; 0 for a file
+            in which pytest collects no evaluation.
+
+    Raises:
+        ExternalToolError: If the collection takes longer than `timeout`.
+
+    Examples:
+        ```{python}
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.judge import collect_evaluations
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            files = spec.units["samplepkg.core.calc"].evaluations
+            print(collect_evaluations(spec.root, files, Path(sys.executable), "src"))
+        ```
+    """
+    counts = dict.fromkeys(files, 0)
+    if not counts:
+        return counts
+    command = [
+        str(python), "-m", "pytest", "-m", "regen", "--collect-only", "-q",
+        "--color=no", "-p", "no:cacheprovider", "-o", "addopts=", *counts,
+    ]  # fmt: skip
+    env = dict(
+        os.environ,
+        PYTHONPATH=str(root / source_dir),
+        PYTHONDONTWRITEBYTECODE="1",
+        NO_COLOR="1",
+    )
+    try:
+        out = subprocess.run(
+            command,
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        ).stdout
+    except subprocess.TimeoutExpired:
+        raise ExternalToolError(
+            f"pytest did not collect the evaluations within {timeout:g} seconds"
+        ) from None
+    for line in out.splitlines():
+        file = line.split("::", 1)[0]
+        if "::" in line and file in counts:
+            counts[file] += 1
+    return counts
 
 
 def run_pytest(

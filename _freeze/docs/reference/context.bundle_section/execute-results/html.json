@@ -1,0 +1,12 @@
+{
+  "hash": "628101d5d92e3455ad254875a9c42055",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: context.bundle_section\n---\n\n\n\n```python\ncontext.bundle_section(bundle, heading)\n```\n\nOne section of a regeneration bundle: its heading line and the lines below it.\n\nA section begins with the first line that starts with `heading` and ends before the\nnext heading line of the bundle, a line that starts with ``## `` or ``### ``. The\nsection ``## Intent`` is therefore the heading and the text before the first intent\nitem, and ``### <id>`` is one intent item or one decision.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name    | Type         | Description                                               | Default    |\n|---------|--------------|-----------------------------------------------------------|------------|\n| bundle  | [str](`str`) | The bundle, as `build_context` returns it.                | _required_ |\n| heading | [str](`str`) | The beginning of the heading line, with its number signs. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                         |\n|--------|--------------|-----------------------------------------------------|\n| str    | [str](`str`) | The lines of the section, each with its line break. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                       | Description                                     |\n|--------|----------------------------|-------------------------------------------------|\n|        | [ValueError](`ValueError`) | If no line of the bundle starts with `heading`. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#19340759 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import build_context, load_spec, make_sample_repo\nfrom babregen.context import bundle_section\n\nwith TemporaryDirectory() as tmp:\n    spec = load_spec(make_sample_repo(Path(tmp) / \"demo\"))\n    bundle = build_context(spec, \"samplepkg.core.calc\")\n    print(bundle_section(bundle, \"## Public contract\").splitlines()[0])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n## Public contract (signatures and docstrings, no bodies)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "context.bundle_section_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

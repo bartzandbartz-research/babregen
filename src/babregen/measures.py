@@ -35,6 +35,20 @@ __all__ = [
 FORMAT = 1
 """The number of the JSON format of `measures_document`."""
 
+_HEADER = (
+    "unit",
+    "pace",
+    "coverage",
+    "decisions",
+    "consumers",
+    "code",
+    "record",
+    "decision lines",
+    "evaluation lines",
+    "spec",
+    "ratio",
+)  # the columns of the table of `measures_table`
+
 _PACE_ORDER = {pace: rank for rank, pace in enumerate(reversed(PACES))}  # slow first
 
 
@@ -281,10 +295,7 @@ def measures_table(spec: RegenSpec) -> str:
         ```
     """
     rows = measure_units(spec)
-    head = (
-        "| unit | pace | coverage | decisions | consumers | code | record "
-        "| decision lines | evaluation lines | spec | ratio |"
-    )
+    head = "| " + " | ".join(_HEADER) + " |"
     lines = [head, "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for row in [*rows, _total_measures(rows)]:
         lines.append("| " + " | ".join(_measure_cells(row)) + " |")
@@ -316,7 +327,9 @@ def measures_document(spec: RegenSpec) -> dict[str, object]:
             ``evaluation_lines``, and the derived values ``intent_coverage`` (a number
             from 0 to 1), ``specification_lines`` and ``ratio``. The object ``total``
             has the unit name ``total``, the pace None, the sums of the counts and the
-            shares of the sums.
+            shares of the sums. ``table`` holds the table of `measures_table` as data:
+            ``header`` (the names of the columns) and ``rows`` (the cells as that table
+            prints them, one row for each unit and the row ``total``).
 
     Examples:
         ```{python}
@@ -340,4 +353,10 @@ def measures_document(spec: RegenSpec) -> dict[str, object]:
         "format": FORMAT,
         "units": [_measure_object(row) for row in rows],
         "total": total,
+        "table": {
+            "header": list(_HEADER),
+            "rows": [
+                list(_measure_cells(row)) for row in [*rows, _total_measures(rows)]
+            ],
+        },
     }

@@ -213,6 +213,8 @@ website:
                 file: docs/reference/context.build_context.qmd
               - text: "bundle_parts"
                 file: docs/reference/context.bundle_parts.qmd
+              - text: "bundle_section"
+                file: docs/reference/context.bundle_section.qmd
               - text: "Part"
                 file: docs/reference/context.Part.qmd
               - text: "decision_lines"
@@ -327,6 +329,8 @@ website:
                 file: docs/reference/judge.evaluate.qmd
               - text: "run_pytest"
                 file: docs/reference/judge.run_pytest.qmd
+              - text: "collect_evaluations"
+                file: docs/reference/judge.collect_evaluations.qmd
               - text: "run_dependents"
                 file: docs/reference/judge.run_dependents.qmd
               - text: "scratch_worktree"
@@ -381,6 +385,12 @@ website:
                 file: docs/reference/jsonout.check_document.qmd
               - text: "error_document"
                 file: docs/reference/jsonout.error_document.qmd
+              - text: "records_document"
+                file: docs/reference/jsonout.records_document.qmd
+              - text: "clauses"
+                file: docs/reference/jsonout.clauses.qmd
+              - text: "PROSE_LENGTH"
+                file: docs/reference/jsonout.PROSE_LENGTH.qmd
               - text: "add_command"
                 file: docs/reference/commands.add_command.qmd
               - text: "registrars"
@@ -519,6 +529,10 @@ website:
                     file: docs/reference/review.runs.candidate_file.qmd
                   - text: "file_at"
                     file: docs/reference/review.runs.file_at.qmd
+                  - text: "runs_document"
+                    file: docs/reference/review.runs.runs_document.qmd
+                  - text: "session_replies"
+                    file: docs/reference/review.runs.session_replies.qmd
               - section: "review.coding"
                 contents:
                   - text: "start"
@@ -712,6 +726,7 @@ quartodoc:
         - context.public_contract
         - context.build_context
         - context.bundle_parts
+        - context.bundle_section
         - context.Part
         - context.decision_lines
         - graph.unit_nodes
@@ -803,6 +818,7 @@ quartodoc:
         - judge.Tally
         - judge.evaluate
         - judge.run_pytest
+        - judge.collect_evaluations
         - judge.run_dependents
         - judge.scratch_worktree
         - judge.base_commit
@@ -834,6 +850,9 @@ quartodoc:
         - cli.CRASH_CODE
         - jsonout.check_document
         - jsonout.error_document
+        - jsonout.records_document
+        - jsonout.clauses
+        - jsonout.PROSE_LENGTH
         - commands.add_command
         - commands.registrars
         - commands.order
@@ -904,6 +923,8 @@ quartodoc:
         - review.runs.dependents_failures
         - review.runs.candidate_file
         - review.runs.file_at
+        - review.runs.runs_document
+        - review.runs.session_replies
         - review.coding.start
         - review.coding.check
         - review.coding.page

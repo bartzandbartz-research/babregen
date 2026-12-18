@@ -17,6 +17,7 @@ public = [
     "attempt_counts",
     "base_commit",
     "base_inputs",
+    "collect_evaluations",
     "control_table",
     "evaluate",
     "final_table",
@@ -360,6 +361,22 @@ evaluations = [
 ]
 decisions = ["one-acceptance-rule"]
 
+[[intent]]
+id = "JDG-16"
+scope = "collect_evaluations"
+invariant = """
+collect_evaluations returns for every given file the number of durable evaluations that pytest
+collects in it, in the order of the files. The call collects with the marker regen and runs
+nothing. A parametrised evaluation counts once for each case, a test without the marker does
+not count, and a file without an evaluation has the count 0. No file gives an empty result
+without a call of pytest."""
+reason = """
+The number of evaluations of a unit is the number that a run record reports as passed. A report
+that states it counted with a pytest call of its own, which can differ from the call of the
+tool in its options and its path (records-and-runs-as-json)."""
+evaluations = ["test_the_evaluations_of_a_file_are_counted_without_running_them"]
+decisions = ["records-and-runs-as-json"]
+
 [[consumers]]
 ref = "src/babregen/commands/rescore.py"
 kind = "code"
@@ -544,3 +561,8 @@ decisions = ["git-calls-have-a-time-limit"]
 ref = "src/babregen/redraft.py"
 kind = "code"
 note = "opens the throw-away worktree of the commit with scratch_worktree"
+
+[[consumers]]
+ref = "src/babregen/commands/records.py"
+kind = "code"
+note = "counts the evaluations for `babregen records --collect`"

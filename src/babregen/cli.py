@@ -33,10 +33,12 @@ Subcommands, in the order of ``--help``::
     babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]
                                           # the draft of unit against the records of a commit
     babregen graph [UNIT ...] [--format {json,dot,mermaid}] [-o FILE]
-    babregen why UNIT [--since RUN] [--bundle [-o FILE]]
+    babregen why UNIT [--since RUN] [--bundle [--section HEADING] [-o FILE]]
                                           # the nodes behind a bundle, or the bundle
     babregen stale [--order] [--format {text,json}]
     babregen trace RUN [--depth N] [--name NAME] [--format {text,json}]
+    babregen records [--collect]         # the records and their facts, as JSON
+    babregen runs DIR [--replies]        # the run records below DIR, as JSON
 
 Every command is one module of `babregen.commands` with a ``register`` function, except
 three that this module registers itself: ``mutate`` and ``run`` import `babregen.mutation`

@@ -3,10 +3,18 @@
 
 summary = """
 The JSON documents of `babregen check --format json`: the findings with their
-suggestions and a summary, or the error that stopped the records from loading. Both carry
-the number of the format."""
+suggestions and a summary, or the error that stopped the records from loading. Also the
+document of `babregen records`: the records as their files state them, with the facts that
+follow from them. All carry the number of the format."""
 pace = "slow"
-public = ["FORMAT", "check_document", "error_document"]
+public = [
+    "FORMAT",
+    "PROSE_LENGTH",
+    "check_document",
+    "clauses",
+    "error_document",
+    "records_document",
+]
 depends_on = ["babregen.checks.Finding", "babregen.spec.SpecError", "babregen.spec.RegenSpec"]
 evaluations = ["tests/test_regen_eval_jsonout.py"]
 unit_tests = []
@@ -63,6 +71,52 @@ evaluations = [
 ]
 decisions = ["regen-tool-babregen", "jsonout-provenance"]
 
+[[intent]]
+id = "JSN-3"
+scope = "records_document, PROSE_LENGTH"
+invariant = """
+The document of the records has the keys format, package, source_dir, architecture, units and
+decisions, in this order. The units are keyed by the stem of their record file and the decisions
+by their id. Every record has path, lines, characters, strings, wrapped_strings,
+prose_characters, multiline_strings and values. The values are the table as the file states
+it, not folded, with a date as its ISO text. prose_characters counts the characters of the
+string values longer than PROSE_LENGTH, which is 80. A unit has also its dotted name, the path
+of its module, the functions of the module with their first and last line, and the distinct
+code lines of the function bodies without docstrings and comment lines. A module that does not
+parse gives no function and no code line. The document survives a round trip through JSON."""
+reason = """
+A report that is built on babregen read the TOML files itself and derived the path of a module,
+the function of a line and the share of prose with code of its own. Such code repeats rules of
+the tool and drifts from them. The document gives a report one place to read
+(records-and-runs-as-json)."""
+evaluations = [
+    "test_the_records_document_holds_every_record_as_its_file_states_it",
+    "test_the_records_document_counts_what_an_author_typed",
+    "test_the_records_document_names_the_functions_and_the_code_lines_of_a_module",
+]
+decisions = ["records-and-runs-as-json"]
+
+[[intent]]
+id = "JSN-4"
+scope = "clauses"
+invariant = """
+A clause of a text begins with its number in parentheses, a title that starts with a capital
+letter, and a colon. The numbers count from 1 without a gap. A number in parentheses that no
+such title follows begins no clause, so a reference to a clause inside a sentence stays in its
+clause. The text before the first clause is the preamble. Line breaks and runs of blanks count
+as one blank, and the preamble and the clauses, joined by a blank, give the text back. A text
+without a clause 1 is all preamble."""
+reason = """
+The protocol record of a study states its rules as numbered clauses in one prose field. A
+report quotes a clause by its number, and the deviations of a study name one. A split by the
+number alone breaks at the first sentence that refers to another clause
+(records-and-runs-as-json)."""
+evaluations = [
+    "test_the_clauses_of_a_text_begin_with_a_number_a_title_and_a_colon",
+    "test_a_text_without_a_first_clause_is_all_preamble",
+]
+decisions = ["records-and-runs-as-json"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"
@@ -72,3 +126,8 @@ note = "calls or imports `check_document`, `error_document`"
 ref = "src/babregen/commands/check.py"
 kind = "code"
 note = "prints check_document of the findings for --format json"
+
+[[consumers]]
+ref = "src/babregen/commands/records.py"
+kind = "code"
+note = "prints records_document for `babregen records`"

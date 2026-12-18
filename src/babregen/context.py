@@ -27,7 +27,14 @@ from babregen.spec import (
     resolve_unit,
 )
 
-__all__ = ["Part", "build_context", "bundle_parts", "decision_lines", "public_contract"]
+__all__ = [
+    "Part",
+    "build_context",
+    "bundle_parts",
+    "bundle_section",
+    "decision_lines",
+    "public_contract",
+]
 
 
 _ELLIPSIS = ast.Constant(Ellipsis)
@@ -564,3 +571,50 @@ def build_context(spec: RegenSpec, name: str) -> str:
     """
     lines = [line for part in bundle_parts(spec, name) for line in part.lines]
     return "\n".join(lines) + "\n"
+
+
+def bundle_section(bundle: str, heading: str) -> str:
+    """One section of a regeneration bundle: its heading line and the lines below it.
+
+    A section begins with the first line that starts with `heading` and ends before the
+    next heading line of the bundle, a line that starts with ``## `` or ``### ``. The
+    section ``## Intent`` is therefore the heading and the text before the first intent
+    item, and ``### <id>`` is one intent item or one decision.
+
+    Args:
+        bundle: The bundle, as `build_context` returns it.
+        heading: The beginning of the heading line, with its number signs.
+
+    Returns:
+        str: The lines of the section, each with its line break.
+
+    Raises:
+        ValueError: If no line of the bundle starts with `heading`.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import build_context, load_spec, make_sample_repo
+        from babregen.context import bundle_section
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            bundle = build_context(spec, "samplepkg.core.calc")
+            print(bundle_section(bundle, "## Public contract").splitlines()[0])
+        ```
+    """
+    lines = bundle.splitlines(keepends=True)
+    first = next((n for n, line in enumerate(lines) if line.startswith(heading)), None)
+    if first is None:
+        raise ValueError(f"the bundle has no heading that starts with {heading!r}")
+    last = next(
+        (
+            n
+            for n in range(first + 1, len(lines))
+            if lines[n].startswith(("## ", "### "))
+        ),
+        len(lines),
+    )
+    return "".join(lines[first:last])

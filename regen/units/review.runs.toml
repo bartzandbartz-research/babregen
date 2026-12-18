@@ -19,10 +19,35 @@ public = [
     "failing_evaluations",
     "file_at",
     "read_run",
+    "runs_document",
+    "session_replies",
 ]
 depends_on = ["babregen._git", "babregen._tools", "babregen.judge"]
 evaluations = ["tests/test_regen_eval_review_runs.py"]
 unit_tests = []
+
+[[intent]]
+id = "RUN-6"
+scope = "runs_document, session_replies"
+invariant = """
+The document of the runs has the keys format (the integer 1), directory and runs. The runs are
+the subdirectories with a run.toml, sorted by name. A run has name, record, final_attempt and
+attempts, and with the option replies also replies. The record is the run.toml as written. An
+attempt has n, evaluations_pass and failing. evaluations_pass is true if the attempt wrote a
+module, at least one evaluation passed and none failed or ended in an error. failing lists the
+kind and the node id of each failing evaluation of evaluations-<n>.txt in the order printed.
+session_replies gives the replies of sessions.jsonl in the order of the log, the text of a
+completion or the content of a chat message, and leaves out a line that is no session with a
+reply. A path that is no directory is refused."""
+reason = """
+A report on a study reads the attempts, the failing evaluations and the replies of every run.
+Read from the files by the report, the rules for a passing attempt and for the block of failing
+evaluations exist twice (records-and-runs-as-json)."""
+evaluations = [
+    "test_the_runs_document_lists_the_runs_of_a_directory",
+    "test_an_attempt_passes_if_it_wrote_a_module_and_no_evaluation_failed",
+]
+decisions = ["records-and-runs-as-json"]
 
 [[consumers]]
 ref = "src/babregen/review/coding.py"
@@ -144,3 +169,8 @@ evaluation and broke another. The coding page shows each evaluation of each atte
 read the outcomes from the file that the judge wrote and not compute them again."""
 evaluations = ["test_the_outcomes_of_an_attempt_are_the_progress_lines_of_pytest"]
 decisions = ["review-pages", "coding-page-rows"]
+
+[[consumers]]
+ref = "src/babregen/commands/runs.py"
+kind = "code"
+note = "prints runs_document for `babregen runs`"

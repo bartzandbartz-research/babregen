@@ -29,6 +29,8 @@ from babregen.review.runs import (
     failing_evaluations,
     file_at,
     read_run,
+    runs_document,
+    session_replies,
 )
 
 pytestmark = pytest.mark.regen
@@ -247,3 +249,78 @@ def test_the_outcomes_of_an_attempt_are_the_progress_lines_of_pytest(tmp_path: P
     assert evaluation_outcomes(read_run(copy)) == "..F.s.E.xX"
     (copy / "evaluations-1.txt").write_text("ImportError: no module\n")
     assert evaluation_outcomes(read_run(copy)) == ""
+
+
+def test_the_runs_document_lists_the_runs_of_a_directory(tmp_path: Path):
+    import json
+    import tomllib
+
+    shutil.copytree(RUN, tmp_path / "study" / "b-run")
+    shutil.copytree(RUN, tmp_path / "study" / "a-run")
+    (tmp_path / "study" / "notes").mkdir()  # no run.toml: no run
+    (tmp_path / "study" / "a-run" / "sessions.jsonl").write_text(
+        '{"reply": {"choices": [{"text": "first"}]}}\n'
+        "not json\n"
+        '{"reply": {"choices": [{"message": {"content": "second"}}]}}\n',
+        encoding="utf-8",
+    )
+    document = runs_document(tmp_path / "study")
+    assert list(document) == ["format", "directory", "runs"]
+    assert document["format"] == 1
+    assert [r["name"] for r in document["runs"]] == ["a-run", "b-run"]
+    run = document["runs"][0]
+    assert list(run) == ["name", "record", "final_attempt", "attempts"]
+    loaded = tomllib.loads((RUN / "run.toml").read_text(encoding="utf-8"))
+    assert run["record"] == loaded  # as written
+    assert run["final_attempt"] == read_run(RUN).final_attempt == 1
+    failures = evaluation_failures(read_run(RUN))
+    assert failures and run["attempts"] == [
+        {
+            "n": 1,
+            "evaluations_pass": False,
+            "failing": [{"kind": f.kind, "nodeid": f.nodeid} for f in failures],
+        }
+    ]
+    assert json.loads(json.dumps(document)) == document
+    with_replies = runs_document(tmp_path / "study", replies=True)["runs"]
+    assert with_replies[0]["replies"] == ["first", "second"]
+    assert with_replies[1]["replies"] == []
+    assert session_replies(tmp_path / "study" / "a-run") == ("first", "second")
+    with pytest.raises(ConfigurationError, match="not a directory"):
+        runs_document(tmp_path / "missing")
+
+
+def test_an_attempt_passes_if_it_wrote_a_module_and_no_evaluation_failed(
+    tmp_path: Path,
+):
+    def attempt(n, wrote, passed, failed, errors):
+        return (
+            f"[[attempt]]\nn = {n}\nwrote_module = {str(wrote).lower()}\n"
+            f"evaluations_passed = {passed}\nevaluations_failed = {failed}\n"
+            f"evaluations_errors = {errors}\n"
+        )
+
+    run = tmp_path / "study" / "run"
+    run.mkdir(parents=True)
+    (run / "run.toml").write_text(
+        'unit = "calc"\nprotocol = "regeneration"\nstatus = "completed"\n'
+        '[base]\ncommit = "'
+        + "a" * 40
+        + '"\n[final]\nattempt = 4\n'
+        + attempt(1, False, 0, 0, 0)
+        + attempt(2, True, 3, 1, 0)
+        + attempt(3, True, 3, 0, 1)
+        + attempt(4, True, 3, 0, 0)
+        + attempt(5, True, 0, 0, 0),
+        encoding="utf-8",
+    )
+    found = runs_document(tmp_path / "study")["runs"][0]
+    assert [a["evaluations_pass"] for a in found["attempts"]] == [
+        False,
+        False,
+        False,
+        True,
+        False,
+    ]
+    assert found["final_attempt"] == 4
+    assert all(a["failing"] == [] for a in found["attempts"])

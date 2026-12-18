@@ -13,6 +13,7 @@ public = [
     "Part",
     "build_context",
     "bundle_parts",
+    "bundle_section",
     "decision_lines",
     "dependency_stubs",
     "public_contract",
@@ -274,6 +275,21 @@ evaluations = [
     "test_the_line_of_imports_names_modules_and_names_apart",
 ]
 decisions = ["regen-tool-babregen", "pilot-gaps-0.13"]
+
+[[intent]]
+id = "CTX-10"
+scope = "bundle_section"
+invariant = """
+A section of a bundle begins with the first line that starts with the given heading and ends
+before the next line that starts with two or three number signs and a blank. The sections of
+all heading lines, joined, are the bundle from its first heading on. A heading that no line
+starts with raises a ValueError that names it."""
+reason = """
+A reader who follows one intent item through a bundle needs the item, the decision that it
+cites and the contract, not the whole text. Cutting them out by hand repeats the rule of the
+headings outside the module that writes them (records-and-runs-as-json)."""
+evaluations = ["test_a_section_of_the_bundle_runs_from_its_heading_to_the_next_heading"]
+decisions = ["records-and-runs-as-json"]
 
 [[consumers]]
 ref = "src/babregen/__init__.py"

@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The records and the runs are printed as JSON documents, so that a report on a study defines no
+function that the tool could provide"""
+date = 2026-12-19
+status = "active"
+driver = """
+The article on babregen is an executable document. An audit of 2026-12-19 found 46 functions in
+it and 14 in its helper module. Twenty-three of them repeated rules of the tool: they loaded the
+record files, derived the path of a module, split a protocol record into clauses, counted the
+collected evaluations, parsed the text of a check, decided whether an attempt passes, and cut
+sections out of a bundle."""
+decision = """
+(1) The command babregen records prints the architecture file, the unit records and the decision
+records as their files state them, with the facts that follow from them: the module of a unit,
+its functions and the code lines of their bodies, the clauses of a decision text, and what an
+author typed. With --collect it adds the number of durable evaluations in each evaluation file.
+(2) The command babregen runs DIR prints the run records below a directory with their attempts,
+the failing evaluations of each attempt, and with --replies the replies of the sessions. (3)
+The option --section of babregen why --bundle prints one section of a bundle. (4) The document
+of babregen check --measures --format json holds the cells of the table. (5) A report calls
+these commands, asserts and formats. A function that reads records, parses a command or derives
+a measure belongs to the tool."""
+approved_by = "the maintainer asked for this move and for release 0.30.0 on 2026-12-19, in the session that built it"
+evidence = [
+    "file:src/babregen/jsonout.py",
+    "file:src/babregen/review/runs.py",
+    "file:src/babregen/commands/records.py",
+    "file:src/babregen/commands/runs.py",
+]

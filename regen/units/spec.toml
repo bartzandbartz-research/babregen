@@ -705,3 +705,13 @@ evaluations = [
     "test_a_suggestion_record_outside_the_schema_is_an_error",
 ]
 decisions = ["suggestions-are-accepted-by-a-person"]
+
+[[consumers]]
+ref = "src/babregen/commands/records.py"
+kind = "code"
+note = "the type of the loaded records"
+
+[[consumers]]
+ref = "src/babregen/commands/runs.py"
+kind = "code"
+note = "the type of the loaded records"

@@ -11,8 +11,10 @@ list of files. It never judges and never writes.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
@@ -32,6 +34,8 @@ __all__ = [
     "failing_evaluations",
     "file_at",
     "read_run",
+    "runs_document",
+    "session_replies",
 ]
 
 SUMMARY = "babregen: failing evaluations"
@@ -528,3 +532,133 @@ def file_at(root: Path, commit: str, path: str) -> str:
     if done.returncode != 0:
         raise ConfigurationError(f"{path}: not in the repository at {commit}")
     return done.stdout
+
+
+def session_replies(path: Path) -> tuple[str, ...]:
+    """The replies of the model in the sessions of a run, in the order of the log.
+
+    Args:
+        path: A run directory. Its ``sessions.jsonl`` holds one session in each line.
+
+    Returns:
+        tuple[str, ...]: The text of each reply: the completion text, or the content of
+            the message for a chat reply. Empty if the run has no session log. A line that
+            is no session with a reply is left out.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.review.runs import session_replies
+
+        line = '{"reply": {"choices": [{"text": "def f(): ..."}]}}'
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "sessions.jsonl").write_text(line + "\\n")
+            print(session_replies(Path(tmp)))
+        ```
+    """
+    file = path / "sessions.jsonl"
+    if not file.is_file():
+        return ()
+    found: list[str] = []
+    for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            choice = json.loads(line)["reply"]["choices"][0]
+            text = choice.get("text") or choice["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            continue
+        if isinstance(text, str):
+            found.append(text)
+    return tuple(found)
+
+
+def _plain(value: object) -> object:
+    """A loaded TOML value as JSON holds it: a date or a time is its ISO text."""
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
+def runs_document(directory: Path, *, replies: bool = False) -> dict[str, object]:
+    """The run directories below `directory` as the document of ``babregen runs``.
+
+    A report reads the document in place of the files of the runs. It holds each run
+    record as it is written and what follows from the files next to it.
+
+    Args:
+        directory: A directory whose subdirectories with a ``run.toml`` are the runs,
+            such as a study directory or its ``controls``.
+        replies: Whether each run also lists the replies of its sessions.
+
+    Returns:
+        dict[str, object]: ``format`` (the integer 1), ``directory`` and ``runs``, sorted by
+            name. A run has ``name``, ``record`` (the loaded ``run.toml``, a date or a time
+            as its ISO text), ``final_attempt`` (the number of the attempt of the final
+            module, or None) and ``attempts``. An attempt has ``n``, ``evaluations_pass``
+            (it wrote a module, at least one evaluation passed, and none failed or ended
+            in an error) and ``failing`` (``kind`` and ``nodeid`` of each failing
+            evaluation of its ``evaluations-<n>.txt``, in the order printed). With
+            `replies` a run has ``replies``, as `session_replies` returns them.
+
+    Raises:
+        ConfigurationError: If `directory` is no directory, or a ``run.toml`` below it
+            is no run record.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.review.runs import runs_document
+
+        record = (
+            'unit = "calc"\\nprotocol = "score"\\nstatus = "completed"\\n'
+            '[base]\\ncommit = "' + "a" * 40 + '"\\n[final]\\nattempt = 1\\n'
+            "[[attempt]]\\nn = 1\\nwrote_module = true\\nevaluations_passed = 3\\n"
+        )
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "calc-1").mkdir()
+            (Path(tmp) / "calc-1" / "run.toml").write_text(record)
+            print(runs_document(Path(tmp))["runs"][0]["attempts"])
+        ```
+    """
+    if not directory.is_dir():
+        raise ConfigurationError(f"{directory}: not a directory")
+    runs: list[dict[str, object]] = []
+    for path in sorted(p for p in directory.iterdir() if (p / "run.toml").is_file()):
+        run = read_run(path)
+        attempts: list[dict[str, object]] = []
+        for attempt in run.attempts:
+            file = path / f"evaluations-{attempt.n}.txt"
+            text = (
+                file.read_text(encoding="utf-8", errors="replace")
+                if file.is_file()
+                else ""
+            )
+            attempts.append(
+                {
+                    "n": attempt.n,
+                    "evaluations_pass": attempt.wrote_module
+                    and attempt.evaluations_passed > 0
+                    and not (attempt.evaluations_failed or attempt.evaluations_errors),
+                    "failing": [
+                        {"kind": failure.kind, "nodeid": failure.nodeid}
+                        for failure in failing_evaluations(text)
+                    ],
+                }
+            )
+        entry: dict[str, object] = {
+            "name": run.name,
+            "record": _plain(run.record),
+            "final_attempt": run.final_attempt,
+            "attempts": attempts,
+        }
+        if replies:
+            entry["replies"] = list(session_replies(path))
+        runs.append(entry)
+    return {"format": 1, "directory": directory.as_posix(), "runs": runs}

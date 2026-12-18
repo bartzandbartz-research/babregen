@@ -130,7 +130,8 @@ note = "golden tables of the clean and the broken repository"
 id = "MSR-5"
 scope = "measures_document, FORMAT, babregen check --measures --format json"
 invariant = """
-The document is a dict with the keys format (the integer 1), units and total. Each unit object,
+The document is a dict with the keys format (the integer 1), units, total and table. The table
+holds the header and the rows of the Markdown table as lists of cells. Each unit object,
 and the total object, holds every value of UnitMeasures under stable keys, in this order: unit,
 pace, intent_items, covered_items, decisions, consumers, implementation_lines,
 unit_record_lines, decision_lines, evaluation_lines, intent_coverage, specification_lines and
@@ -146,6 +147,7 @@ evaluations = [
     "test_the_document_holds_every_value_of_every_unit_and_the_total",
     "test_the_document_orders_the_units_like_the_table_and_shares_the_sums",
     "test_a_unit_without_a_pace_has_an_empty_pace_in_the_document",
+    "test_the_document_holds_the_cells_of_the_table",
 ]
 decisions = ["measures-provenance"]
 

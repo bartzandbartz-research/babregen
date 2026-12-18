@@ -140,7 +140,7 @@ SAMPLE_OBJECT = {
 
 def test_the_document_holds_every_value_of_every_unit_and_the_total(repo):
     document = measures_document(load_spec(repo))
-    assert list(document) == ["format", "units", "total"]
+    assert list(document) == ["format", "units", "total", "table"]
     assert document["format"] == FORMAT == 1
     assert document["units"] == [SAMPLE_OBJECT]
     assert list(document["units"][0]) == list(
@@ -288,3 +288,15 @@ def test_the_total_row_sums_the_counts_and_takes_the_share_of_the_sums(repo):
     for column in (3, 4, 5, 6, 7, 8, 9):
         assert int(total[column]) == int(zeta[column]) + int(calc[column])
     assert total[10] == f"{int(total[9]) / int(total[5]):.1f}"
+
+
+def test_the_document_holds_the_cells_of_the_table(repo):
+    spec = load_spec(repo)
+    table = measures_document(spec)["table"]
+    lines = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in measures_table(spec).splitlines()
+    ]
+    assert table["header"] == lines[0]
+    assert table["rows"] == lines[2:]
+    assert table["rows"][-1][0] == "total" and len(table["rows"]) == 2
