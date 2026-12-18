@@ -1284,7 +1284,7 @@ def check_suggestions(spec: RegenSpec) -> list[Finding]:
             root = make_sample_repo(Path(tmp) / "demo")
             (root / "regen/suggestions").mkdir()
             record = root / "regen/suggestions/2026-12-18-calc.toml"
-            text = example_text("suggestion") + 'status = "accepted"\n'
+            text = example_text("suggestion") + 'status = "accepted"\\n'
             record.write_text(text, encoding="utf-8")
             for finding in check_suggestions(load_spec(root)):
                 print(finding.id, finding.message)
