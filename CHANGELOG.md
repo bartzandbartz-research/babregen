@@ -1,4 +1,12 @@
 
+## [0.23.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.23.0...v0.23.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* the texts name babregen-slm start, and regen/README.md lists all records ([4b2757f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4b2757f05bd39293028628736c064f5fd474ec6b))
+
+
 ## [0.23.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.22.1...v0.23.0) (2026-12-17)
 
 
