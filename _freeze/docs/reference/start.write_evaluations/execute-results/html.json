@@ -1,0 +1,12 @@
+{
+  "hash": "0112f4b03b962622ed41f07e74785e37",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: start.write_evaluations\n---\n\n\n\n```python\nstart.write_evaluations(spec, module)\n```\n\nWrite the draft of `draft_evaluations` unless the file exists.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description                                             | Default    |\n|--------|----------------------------------------|---------------------------------------------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                        | _required_ |\n| module | [str](`str`)                           | Dotted module name, with or without the package prefix. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                                                               |\n|--------|--------------------------------|---------------------------------------------------------------------------|\n|        | [Path](`pathlib.Path`) \\| None | Path \\| None: The file that was written, or None if it exists already; an |\n|        | [Path](`pathlib.Path`) \\| None | existing file is never changed.                                           |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#468ce13f .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.start import write_evaluations\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    print(write_evaluations(load_spec(root), \"core.calc\"))\n    print(write_evaluations(load_spec(root), \"app.main\").name)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nNone\ntest_regen_eval_main.py\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "start.write_evaluations_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

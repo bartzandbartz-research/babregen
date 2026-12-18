@@ -1,0 +1,12 @@
+{
+  "hash": "aad265cde845dbe369b3e38b26a7f716",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: start.unrecorded_modules\n---\n\n\n\n```python\nstart.unrecorded_modules(spec)\n```\n\nThe modules of the package that have no unit record, as dotted names.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                   | Description      | Default    |\n|--------|----------------------------------------|------------------|------------|\n| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                                                                    |\n|--------|--------------------------------|--------------------------------------------------------------------------------|\n|        | [list](`list`)\\[[str](`str`)\\] | list[str]: Sorted. A module without a public name and an ``__init__`` are left |\n| out    | [list](`list`)\\[[str](`str`)\\] | they have no contract to record.                                               |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#3bec18f2 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import load_spec, make_sample_repo\nfrom babregen.start import unrecorded_modules\n\nwith TemporaryDirectory() as tmp:\n    print(unrecorded_modules(load_spec(make_sample_repo(Path(tmp) / \"demo\"))))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['samplepkg.app.main']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "start.unrecorded_modules_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

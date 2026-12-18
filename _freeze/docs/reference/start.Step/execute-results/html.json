@@ -1,0 +1,12 @@
+{
+  "hash": "56b328108cd124ad374d9f4bdcad2f49",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: start.Step\n---\n\n\n\n```python\nstart.Step(why, command)\n```\n\nThe next step of a project.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name    | Type         | Description                                         |\n|---------|--------------|-----------------------------------------------------|\n| why     | [str](`str`) | One sentence on the state that asks for the step.   |\n| command | [str](`str`) | The command to run, or empty when nothing is to do. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#49886981 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.start import Step\n\nprint(Step(\"There is no regen/architecture.toml.\", \"babregen init\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nStep(why='There is no regen/architecture.toml.', command='babregen init')\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "start.Step_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
