@@ -1,4 +1,30 @@
 
+## [0.28.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.27.0...v0.28.0) (2026-12-18)
+
+
+### Features
+
+* **spec:** a fifth record kind, the suggestion record `regen/suggestions/<id>.toml`. It holds one intent item that a model, a tool or a person suggests for a unit: `unit`, `date`, `origin`, `scope`, `invariant`, `reason`, a `status` (`suggested`, `accepted` or `rejected`) and `became`. A suggestion is no authority. It is no part of the regeneration bundle and no node of the record graph, so it changes no hash and no verdict ([aba1473](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/aba1473796028088d04fde20d14db9818c80b965))
+* **cli:** `babregen add suggestion UNIT --origin O --scope T --invariant T --reason T [--date D] [--id ID] [--dry-run]` creates a record and never overwrites one.
+* **cli:** `babregen add intent UNIT --suggestion ID` accepts exactly one suggestion. A prose option that is given replaces the suggested text. The command appends the intent item to the unit record and then `status = "accepted"` and `became` to the suggestion. No existing text changes, and no command accepts several suggestions.
+* **checks:** two new IDs. `PROV14` (error): a suggestion record names a unit that does not exist. `PROV15` (error): the status and `became` of a suggestion record disagree.
+* **cli:** `babregen why UNIT` lists the intent items that began as a suggestion, each with the origin of its record, and the open suggestions of the unit.
+* **cli:** `babregen help example suggestion` and `babregen help schema suggestion` print the example and the JSON Schema.
+* The decision record `suggestions-are-accepted-by-a-person` states the rule.
+
+
+### Changed
+
+* **cli:** `--scope`, `--invariant` and `--reason` of `babregen add intent` are checked by the writer and no longer by the argument parser. A missing one is still exit code 2, now with one sentence that names what is missing. `babregen.write.add_intent` takes them as optional keywords and has the new keyword `suggestion`.
+
+
+### Not in this release
+
+* babregen asks no model. A suggestion comes from a person, a tool or babregen-slm 0.12.0 (`babregen-slm suggest`).
+* A suggestion is rejected by appending `status = "rejected"` in an editor. There is no command for it.
+* `babregen report` does not list which intent items began as a suggestion. `babregen why` does.
+
+
 ## [0.27.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.26.0...v0.27.0) (2026-12-18)
 
 
