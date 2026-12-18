@@ -1284,6 +1284,8 @@ def test_run_keys_select_the_keys_of_a_protocol_and_an_outcome():
         "module_sha256",
         "allowed",
         "allowed_sha256",
+        "nodes",
+        "nodes_sha256",
         "candidate_sha256",
     )
     regeneration = run_keys("regeneration", "completed", "final", "wrote")

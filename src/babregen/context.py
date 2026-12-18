@@ -369,6 +369,14 @@ class Part:
         node: The id of the node, ``<kind>:<name>``, or ``""`` for the headings between
             the nodes.
         lines: The lines, without line ends.
+
+    Examples:
+        ```{python}
+        from babregen.context import Part
+
+        part = Part("conventions", ("- convention: be nice",))
+        print(part.node, len(part.lines))
+        ```
     """
 
     node: str

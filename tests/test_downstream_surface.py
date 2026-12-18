@@ -337,8 +337,8 @@ def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
     } <= set(names)
     assert {"new-unit", "local"} <= set(names)  # the nine of 0.15 are all there
     assert (
-        len(names) == 22
-    )  # explain, example, new-decision, add-intent, add-consumer, schema, coding, gate, rescore, plan, add-deviation, redraft
+        len(names) == 25
+    )  # explain, example, new-decision, add-intent, add-consumer, schema, coding, gate, rescore, plan, add-deviation, redraft, graph, why, stale
 
 
 def test_the_options_that_the_report_asserts_exist():
@@ -513,7 +513,7 @@ def test_a_planted_import_has_the_findings_that_the_report_counts(own):
     on_cycle = {name for pair in cycles for name in pair}
     assert ("checks", "scan") in cycles and len(cycles) == count("COMPILE04")
     assert len(cycles) == len(on_cycle) * (len(on_cycle) - 1) // 2
-    assert on_cycle == {"checks", "context", "scan"}
+    assert on_cycle == {"checks", "context", "graph", "scan"}
 
 
 def test_a_name_outside_the_contract_is_a_delete03_at_the_importer(own):

@@ -15,6 +15,9 @@ refused).
 | [`check`](#check) | validate `regen/` against the source tree | yes | no |
 | [`deletion-test`](#deletion-test) | blast radius and knowledge gaps of one unit | yes | no |
 | [`context`](#context) | the regeneration bundle of one unit | yes | with `-o` |
+| [`graph`](#graph) | the record graph: the nodes behind the bundles, with their hashes | yes | with `-o` |
+| [`why`](#why) | the nodes behind the bundle of one unit, and which changed since a run | yes | no |
+| [`stale`](#stale) | the units that changed since their newest run, and the order to regenerate them | yes | no |
 | [`compact`](#compact) | compaction candidates | yes | no |
 | [`measures`](#measures) | pace, coverage and specification size | yes | no |
 | [`mutate`](#mutate) | mutation score of one unit | yes | with `--out` |
@@ -137,6 +140,10 @@ bundle of the unit that owns the module (`contract-of`). A node that several uni
 is one node. The JSON form has the keys `format`, `nodes` and `edges`; `dot` is for
 Graphviz and `mermaid` for a Mermaid flowchart. The same project gives the same bytes.
 
+```{python}
+babregen("graph", "core.calc", "--format", "mermaid")
+```
+
 ## why {#why}
 
 `babregen why UNIT [--since RUN]` lists the nodes behind the bundle of one unit in the
@@ -146,6 +153,10 @@ compared with those that a run recorded (`inputs.nodes` and `inputs.nodes_sha256
 directory or `run.toml` given with `--since`. Each node is then marked `same`, `changed`,
 `added` or `removed`. A run record that was written before 0.24.0 has no node hashes; with
 `--since` the command says so, names the version that wrote the record and exits 2.
+
+```{python}
+babregen("why", "core.calc")
+```
 
 ## stale {#stale}
 
@@ -159,6 +170,10 @@ regenerate them: every unit after the units that its `depends_on` names, and uni
 import each other last. The last line counts the stale units, the current ones and the
 units that have no run with node hashes. The command reports and exits 0; `babregen
 check` gives the warnings `PROV08` and `PROV09` for the same runs.
+
+```{python}
+babregen("stale")
+```
 
 ## compact {#compact}
 

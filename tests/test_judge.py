@@ -304,6 +304,20 @@ PINNED_RUN_KEYS = [
         "always",
         "their SHA-256 at the base, in the same order",
     ),
+    (
+        "inputs",
+        "nodes",
+        ("regeneration", "score"),
+        "always",
+        "the nodes of the record graph behind the bundle, with bundle and module",
+    ),
+    (
+        "inputs",
+        "nodes_sha256",
+        ("regeneration", "score"),
+        "always",
+        "their SHA-256 at the base, in the same order",
+    ),
     ("inputs", "candidate_sha256", ("score",), "always", "SHA-256 of the candidate"),
     (
         "egress",
