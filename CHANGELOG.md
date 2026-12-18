@@ -1,4 +1,22 @@
 
+## [0.24.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.23.1...v0.24.0) (2026-12-18)
+
+
+### Documentation
+
+* **api:** regenerate quartodoc reference stubs ([5cb39fe](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5cb39fe47e3a444589388a08de86bd0aff7f5cc4))
+* **api:** regenerate quartodoc reference stubs ([16cbc7e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/16cbc7e31825561d363f5506c2c5343a3f725c7f))
+* refresh freeze cache for the record graph ([ff74e93](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ff74e93cd98e50fd66b0728058ad51f26c418d0d))
+
+
+### Features
+
+* **graph:** the new module `babregen.graph` derives the record graph of a project from its records and files. A node is a part of the bundle of a unit, the bundle or the module, with an id `<kind>:<name>` and the SHA-256 of its text. Nothing is stored. ([802e421](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/802e42190eeda204b588ede578cab03e984ff1e6))
+* **graph:** `babregen graph [UNIT ...] [--format {json,dot,mermaid}] [-o FILE]` writes the graph. `babregen why UNIT [--since RUN]` lists the nodes behind the bundle of a unit and marks those that changed since its newest run or since the given run. `babregen stale [--order] [--format {text,json}]` lists the units whose nodes differ from those of their newest run, with `--order` in the order in which to regenerate them. A change inside a body of a dependency marks no dependent, because a bundle holds the contract of a dependency and not its body.
+* **context:** `build_context` joins the parts of the new `context.bundle_parts`, each from one node. The bytes of every bundle stay as they were, so the `bundle_sha256` of every archived run stays valid.
+* **judge:** a run record gains `inputs.nodes` and `inputs.nodes_sha256`, the ids and hashes of the nodes at the base commit. With them `PROV08` names the parts that differ. A run record written before 0.24.0 has neither list and is read as before.
+
+
 ## [0.23.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.23.0...v0.23.1) (2026-12-17)
 
 

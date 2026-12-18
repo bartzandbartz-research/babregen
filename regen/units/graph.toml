@@ -177,3 +177,8 @@ note = "archives runs with the hashes of unit_nodes"
 ref = "tests/test_regen_eval_checks.py"
 kind = "test"
 note = "archives a run with the hashes of unit_nodes"
+
+[[consumers]]
+ref = "CHANGELOG.md"
+kind = "doc"
+note = "the section of 0.24.0 names the module and its commands"
