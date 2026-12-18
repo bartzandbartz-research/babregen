@@ -1,0 +1,60 @@
+# spec.Suggestion { #babregen.spec.Suggestion }
+
+```python
+spec.Suggestion(
+    id,
+    unit,
+    date,
+    origin,
+    scope,
+    invariant,
+    reason,
+    status,
+    became,
+    source,
+)
+```
+
+A suggestion record: one intent item that somebody suggests for a unit.
+
+A suggestion is no authority. It enters no regeneration bundle and changes no verdict.
+A person accepts it with ``babregen add intent UNIT --suggestion ID``, which appends the
+intent item to the unit record, and the suggestion then names the item it became.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name      | Type                                    | Description                                                                 |
+|-----------|-----------------------------------------|-----------------------------------------------------------------------------|
+| id        | [str](`str`)                            | File stem in ``regen/suggestions/``.                                        |
+| unit      | [str](`str`)                            | Dotted module name of the unit that the suggestion is for.                  |
+| date      | [date](`babregen.spec.Suggestion.date`) | When the suggestion was made.                                               |
+| origin    | [str](`str`)                            | Who or what made the suggestion: a model with its prompt, a person, a tool. |
+| scope     | [str](`str`)                            | Where the suggested requirement applies.                                    |
+| invariant | [str](`str`)                            | What must remain true, as suggested.                                        |
+| reason    | [str](`str`)                            | Why the invariant matters, as suggested.                                    |
+| status    | [str](`str`)                            | ``suggested``, ``accepted`` or ``rejected``.                                |
+| became    | [str](`str`)                            | The id of the intent item that an accepted suggestion became.               |
+| source    | [Path](`pathlib.Path`)                  | Path of the TOML file.                                                      |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from datetime import date
+from pathlib import Path
+
+from babregen.spec import Suggestion
+
+draft = Suggestion(
+    id="2026-12-18-calc",
+    unit="samplepkg.core.calc",
+    date=date(2026, 12, 18),
+    origin="a local model",
+    scope="add",
+    invariant="add(x, 0) == x",
+    reason="zero is the identity",
+    status="suggested",
+    became="",
+    source=Path("regen/suggestions/2026-12-18-calc.toml"),
+)
+print(draft.unit, draft.status)
+```

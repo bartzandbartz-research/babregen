@@ -7,6 +7,7 @@ spec.RegenSpec(
     units=dict(),
     decisions=dict(),
     evidence=dict(),
+    suggestions=dict(),
 )
 ```
 
@@ -14,13 +15,14 @@ Everything under ``regen/``: the architecture, the units and the decisions.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name         | Type                                                                 | Description                  |
-|--------------|----------------------------------------------------------------------|------------------------------|
-| root         | [Path](`pathlib.Path`)                                               | Repository root.             |
-| architecture | [Architecture](`babregen.spec.Architecture`)                         | The compilation target.      |
-| units        | [dict](`dict`)\[[str](`str`), [Unit](`babregen.spec.Unit`)\]         | Units by dotted module name. |
-| decisions    | [dict](`dict`)\[[str](`str`), [Decision](`babregen.spec.Decision`)\] | Decisions by id.             |
-| evidence     | [dict](`dict`)\[[str](`str`), [Evidence](`babregen.spec.Evidence`)\] | Evidence records by id.      |
+| Name         | Type                                                                     | Description                  |
+|--------------|--------------------------------------------------------------------------|------------------------------|
+| root         | [Path](`pathlib.Path`)                                                   | Repository root.             |
+| architecture | [Architecture](`babregen.spec.Architecture`)                             | The compilation target.      |
+| units        | [dict](`dict`)\[[str](`str`), [Unit](`babregen.spec.Unit`)\]             | Units by dotted module name. |
+| decisions    | [dict](`dict`)\[[str](`str`), [Decision](`babregen.spec.Decision`)\]     | Decisions by id.             |
+| evidence     | [dict](`dict`)\[[str](`str`), [Evidence](`babregen.spec.Evidence`)\]     | Evidence records by id.      |
+| suggestions  | [dict](`dict`)\[[str](`str`), [Suggestion](`babregen.spec.Suggestion`)\] | Suggestion records by id.    |
 
 ## Examples {.doc-section .doc-section-examples}
 

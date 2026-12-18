@@ -1,0 +1,41 @@
+# spec.load_suggestion { #babregen.spec.load_suggestion }
+
+```python
+spec.load_suggestion(path)
+```
+
+Read one ``regen/suggestions/<id>.toml`` suggestion record.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description                                         | Default    |
+|--------|------------------------|-----------------------------------------------------|------------|
+| path   | [Path](`pathlib.Path`) | Path of the file. Its stem is the id of the record. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name       | Type                                     | Description        |
+|------------|------------------------------------------|--------------------|
+| Suggestion | [Suggestion](`babregen.spec.Suggestion`) | The parsed record. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                                                                     |
+|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If a required field is missing, a key of the schema is unknown, the date is malformed or the status is unknown. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.explain import example_text
+from babregen.spec import load_suggestion
+
+with TemporaryDirectory() as tmp:
+    path = Path(tmp) / "2026-12-18-calc.toml"
+    path.write_text(example_text("suggestion"), encoding="utf-8")
+    draft = load_suggestion(path)
+    print(draft.id, draft.unit, draft.status)
+```

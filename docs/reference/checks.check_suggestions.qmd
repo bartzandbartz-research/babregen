@@ -1,0 +1,38 @@
+# checks.check_suggestions { #babregen.checks.check_suggestions }
+
+```python
+checks.check_suggestions(spec)
+```
+
+Check every suggestion record: the unit it names and what an accepted one became.
+
+    A suggestion is no authority. It enters no regeneration bundle, so these checks keep
+    the records in order and do not judge the code.
+
+    Args:
+        spec: The loaded spec.
+
+    Returns:
+        list[Finding]: ``PROV14`` errors for a unit that does not exist and ``PROV15``
+            errors for an accepted record whose ``became`` names no intent item of the
+            unit, and for a record that names one without being accepted.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.checks import check_suggestions
+        from babregen.explain import example_text
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "regen/suggestions").mkdir()
+            record = root / "regen/suggestions/2026-12-18-calc.toml"
+            text = example_text("suggestion") + 'status = "accepted"
+'
+            record.write_text(text, encoding="utf-8")
+            for finding in check_suggestions(load_spec(root)):
+                print(finding.id, finding.message)
+        ```

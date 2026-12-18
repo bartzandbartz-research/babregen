@@ -5,22 +5,29 @@ write.add_intent(
     spec,
     unit,
     *,
-    scope,
-    invariant,
-    reason,
+    scope=None,
+    invariant=None,
+    reason=None,
     item_id=None,
     evaluations=(),
     decisions=(),
+    suggestion=None,
     dry_run=False,
 )
 ```
 
 Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add intent``.
 
-The prose is given, never drafted: the loader rejects an empty required string, and a
-placeholder that passed it would pass in silence. Every evaluation must be defined in
-an evaluation file of the unit and every decision must exist; all wrong names are
-reported at once, each with a similar name when there is one.
+The prose is given, never drafted by this package: the loader rejects an empty
+required string, and a placeholder that passed it would pass in silence. Every
+evaluation must be defined in an evaluation file of the unit and every decision must
+exist; all wrong names are reported at once, each with a similar name when there is
+one.
+
+With `suggestion` the call accepts one suggestion record of the unit. A prose value that
+is not given is taken from the suggestion, and a given one replaces it. After the item
+is appended, the status ``accepted`` and the id of the item are appended to the
+suggestion. One call accepts one suggestion.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -28,12 +35,13 @@ reported at once, each with a similar name when there is one.
 |-------------|--------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
 | spec        | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.                                                                                                                                                                                      | _required_ |
 | unit        | [str](`str`)                                           | A unit name or a unique suffix of it, as ``resolve_unit`` takes.                                                                                                                                      | _required_ |
-| scope       | [str](`str`)                                           | Where the requirement applies (prose).                                                                                                                                                                | _required_ |
-| invariant   | [str](`str`)                                           | What must remain true, whatever the implementation (prose).                                                                                                                                           | _required_ |
-| reason      | [str](`str`)                                           | Why the invariant matters (prose).                                                                                                                                                                    | _required_ |
+| scope       | [str](`str`) \| None                                   | Where the requirement applies (prose). Required without `suggestion`.                                                                                                                                 | `None`     |
+| invariant   | [str](`str`) \| None                                   | What must remain true, whatever the implementation (prose). Required without `suggestion`.                                                                                                            | `None`     |
+| reason      | [str](`str`) \| None                                   | Why the invariant matters (prose). Required without `suggestion`.                                                                                                                                     | `None`     |
 | item_id     | [str](`str`) \| None                                   | The id of the item. By default the dominant ``PREFIX-`` of the existing ids plus the highest number plus one; with no such item, the first three letters of the module name in upper case and ``-1``. | `None`     |
 | evaluations | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Test functions in the evaluation files of the unit.                                                                                                                                                   | `()`       |
 | decisions   | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Ids of decision records.                                                                                                                                                                              | `()`       |
+| suggestion  | [str](`str`) \| None                                   | The id of a suggestion record of the unit that this item accepts.                                                                                                                                     | `None`     |
 | dry_run     | [bool](`bool`)                                         | Check everything and return the text, but write nothing.                                                                                                                                              | `False`    |
 
 ## Returns {.doc-section .doc-section-returns}
@@ -44,9 +52,9 @@ reported at once, each with a similar name when there is one.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                   | Description                                                                                                                                                                                                     |
-|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [SpecError](`babregen.spec.SpecError`) | If the unit or an evaluation or a decision is unknown, the id exists, the record keeps its intent as an inline array, a prose value holds a blank line, a name holds a line break or the result would not load. |
+| Name   | Type                                   | Description                                                                                                                                                                                                                                                                                                                 |
+|--------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the unit or an evaluation or a decision is unknown, the id exists, the record keeps its intent as an inline array, a prose value holds a blank line, a name holds a line break, the result would not load, a prose value is missing, or the suggestion is unknown, belongs to another unit or is not suggested any more. |
 
 ## Examples {.doc-section .doc-section-examples}
 
