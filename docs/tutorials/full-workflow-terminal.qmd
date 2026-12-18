@@ -1590,7 +1590,7 @@ commands = set(re.search(r"\{([a-z,-]+)\}", top).group(1).split(","))
 used = set(re.findall(r"babregen (?:--root \S+ )?([a-z][a-z-]*)", listings))
 assert used <= commands, used - commands
 # Every box of the figure that this page takes has a listing.
-assert {"check", "score", "mutate", "local", "rescore", "gate", "coding", "report"} <= used
+assert {"check", "score", "mutate", "run", "rescore", "gate", "coding", "report"} <= used
 steps = {group: set(re.findall(rf"babregen {group} ([a-z]+)", listings)) for group in ("gate", "coding")}
 assert steps["gate"] == {"prepare", "page", "intake", "check", "report"}, steps["gate"]
 assert steps["coding"] == {"start", "page", "intake", "check", "report"}, steps["coding"]
@@ -1599,6 +1599,8 @@ assert "prepare" in steps["gate"] and "prepare" in tool("gate", "--help")
 assert "uv run babregen gate prepare $G $A/mutation/primes.toml -- uv run python $A/propose_gate.py {stage} {dir} --model $PROPOSER" in listings
 assert "{stage}" in tool("gate", "prepare", "--help") and "{dir}" in tool("gate", "prepare", "--help")
 helps = [top] + [tool(command, "--help") for command in sorted(used)]
+# `add` has one sub-command for each kind, and each has its own options.
+helps += [tool("add", kind, "--help") for kind in ("decision", "intent", "consumer", "deviation")]
 for group in ("gate", "coding"):
     helps += [tool(group, name, "--help") for name in sorted(steps[group])]
 known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))

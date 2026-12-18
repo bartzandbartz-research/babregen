@@ -790,7 +790,7 @@ is the evaluation files.
 ## The bundle of `fibonacci`
 
 ```{python}
-bundle = sb.capture("context", "fibonacci")
+bundle = sb.capture("why", "--bundle", "fibonacci")
 print(*[line for line in bundle.splitlines() if line.startswith("#")], sep="\n")
 ```
 
@@ -830,7 +830,7 @@ sb.babregen("check", "--measures")
 
 ```{python}
 #| echo: false
-rows = {r.split("|")[1].strip(): [c.strip() for c in r.split("|")] for r in sb.last[1].splitlines()[2:]}
+rows = {r.split("|")[1].strip(): [c.strip() for c in r.split("|")] for r in sb.last[1].split("measures:\n")[1].splitlines()[2:]}
 assert rows["mathregen.fibonacci"][3] == rows["mathregen.primes"][3] == "3/3"
 assert 3.5 <= float(rows["total"][-2]) <= 4.5
 ```
@@ -1140,7 +1140,7 @@ commands = (
     f"    babregen run $unit {inner} \\\n        {sampling}\n"
     f"done"
 )
-options = sb.capture("local", "--help")
+options = sb.capture("run", "--help")
 for option in sorted(set(re.findall(r"--[a-z0-9-]+", commands))):
     assert f"  {option}" in options or f"[{option}" in options, option
 for value in (gen["template"], reasoning):
@@ -1573,7 +1573,7 @@ for rel in (f"regen/decisions/{active}.toml", "regen/architecture.toml"):
     assert maker.read(rel) == (MATHREGEN / rel).read_text(), rel
 
 parts = [f"add decision {active}"]
-for option, value in zip(call[2::2], call[3::2]):
+for option, value in zip(call[3::2], call[4::2]):
     if shlex.quote(value) == value:
         parts.append(f"    {option} {value}")
         continue

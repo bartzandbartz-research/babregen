@@ -50,7 +50,7 @@ durable evaluations and its consumers. The sections come in this order; a unit w
 
 ```{python}
 done = subprocess.run(
-    [sys.executable, "-m", "babregen", "context", "core.calc"],
+    [sys.executable, "-m", "babregen", "why", "--bundle", "core.calc"],
     cwd=root,
     capture_output=True,
     text=True,
@@ -103,7 +103,7 @@ record.write_text(
     record.read_text().replace("depends_on = []", 'depends_on = ["samplepkg.core.limits"]')
 )
 done = subprocess.run(
-    [sys.executable, "-m", "babregen", "context", "core.calc"],
+    [sys.executable, "-m", "babregen", "why", "--bundle", "core.calc"],
     cwd=root,
     capture_output=True,
     text=True,

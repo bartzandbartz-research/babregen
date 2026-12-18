@@ -135,7 +135,7 @@ excerpt("A unit record, drafted by the tool")
 ```{python}
 #| echo: false
 drafted = sections["A unit record, drafted by the tool"]
-assert "$ babregen unit fibonacci --pace fast\nwrote regen/units/fibonacci.toml\n" in drafted
+assert "$ babregen unit fibonacci --pace fast\nwrote tests/test_regen_eval_fibonacci.py\nwrote regen/units/fibonacci.toml\n" in drafted
 assert drafted.count("error INTENT01") == 2 and "INTENT01 (error)" in drafted
 assert re.findall(r"^\[exit (\d)\]$", drafted, flags=re.MULTILINE) == ["0", "1", "0"]
 assert f"$ babregen --version\nbabregen {babregen.__version__}\n[exit 0]\n" in sections["The package skeleton"]
@@ -185,9 +185,9 @@ for title, body in sections.items():
 ```{python}
 #| echo: false
 # Every section of the tutorial that runs a command has a section of the script with the
-# same title, in the same order, and the script uses every command but `run`, `example`,
-# `plan`, `rescore` and `report` (steps of the study) and the two commands that need a person: `gate`
-# and `coding`.
+# same title, in the same order. The script does not use `run`, `plan`, `rescore` and
+# `report` (steps of the study), the two commands that need a person, `gate` and `coding`,
+# and `init`, `next`, `redraft`, `graph`, `stale` and `trace`.
 # The study of the tutorial is a procedure for a person with a model server, two agent
 # sessions and a browser. The tutorial does not run it, and the script does not either.
 unscripted = ("The idea", "A study from the freeze to the archive", "Summary")
@@ -197,16 +197,17 @@ called = set(re.findall(r"^\$ babregen ([a-z][a-z-]*)", log, flags=re.MULTILINE)
 usage = subprocess.run([sys.executable, "-m", "babregen", "--help"], capture_output=True, text=True, check=True).stdout
 known = set(re.search(r"\{([a-z,-]+)\}", usage).group(1).split(","))
 assert len(known) > 10
-assert known - called == {"local", "example", "gate", "coding", "plan", "rescore", "report"}, known - called
+unused = {"run", "gate", "coding", "plan", "rescore", "report", "init", "next", "redraft", "graph", "stale", "trace"}
+assert known - called == unused, known - called
 ```
 
 The section "The idea" of the tutorial runs no command and has no counterpart. The
 section [A study from the freeze to the archive](step-by-step.qmd#sec-study) has none
 either: it is a procedure for a person with a model server, two agent sessions and a
-browser, and the tutorial does not run it. Seven commands are not run: `plan`, `rescore` and `report`, which belong to that study, `run`, which
+browser, and the tutorial does not run it. Twelve commands are not run: `plan`, `rescore` and `report`, which belong to that study, `run`, which
 needs a model server, `gate` and `coding`, which need a person in a browser
-([The two human steps](../review.qmd) describes them), and `example`, which the tutorial does not use ([Commands](../commands.qmd)
-shows it).
+([The two human steps](../review.qmd) describes them), and `init`, `next`, `redraft`, `graph`, `stale` and `trace`, which the tutorial does not use ([Commands](../commands.qmd)
+shows them).
 
 ## How it differs from the tutorial
 

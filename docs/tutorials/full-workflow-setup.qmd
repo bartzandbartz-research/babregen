@@ -924,14 +924,16 @@ commands = set(re.search(r"\{([a-z,-]+)\}", top).group(1).split(","))
 used = set(re.findall(r"babregen (?:--root \S+ )?([a-z][a-z-]*)", listings))
 assert used <= commands, used - commands
 # The boxes of the figure that this page takes have a listing.
-assert {"check", "unit", "add", "decision"} <= used
+assert {"check", "unit", "add"} <= used
 # No step of the gate or of the coding is typed on this page. Clause (5) names the one command
 # that operates the gate, and the gate has this subcommand.
 assert re.findall(r"babregen (?:gate|coding) [a-z]+", listings) == ["babregen gate prepare"]
 assert "operator is the command babregen gate prepare." in " ".join(PAGE.replace("\\\n", " ").split())
 assert "prepare" in tool("gate", "--help")
 # Clause (6) of the protocol record names options of `run`, which no listing of this page calls.
-helps = [top] + [tool(command, "--help") for command in sorted(used | {"local"})]
+helps = [top] + [tool(command, "--help") for command in sorted(used | {"run"})]
+# `add` has one sub-command for each kind, and each has its own options.
+helps += [tool("add", kind, "--help") for kind in ("decision", "intent", "consumer", "deviation")]
 known = set(re.findall(r"--[a-z][a-z0-9-]+", "\n".join(helps)))
 for name in ("propose_gate.py", "propose_coding.py"):
     ast.parse((SCRIPTS / name).read_text(encoding="utf-8"))

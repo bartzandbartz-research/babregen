@@ -222,7 +222,7 @@ sb.write(
 code, out = sb.run("babregen", "check")
 assert code == 1
 shown("consumer", out)
-code, out = sb.run("babregen", "explain", "DELETE01")
+code, out = sb.run("babregen", "help", "DELETE01")
 assert code == 0 and "Wrong" in out and "Right" in out and "Fix:" in out
 dry, real = commands("consumer")
 code, out = sb.run("babregen", *dry)
@@ -335,7 +335,7 @@ sb.edit(
 code, out = sb.run("babregen", "check")
 assert code == 1
 shown("typo", out)
-assert sb.run("babregen", "explain", "EVAL03")[0] == 0
+assert sb.run("babregen", "help", "EVAL03")[0] == 0
 doc = json.loads(sb.run("babregen", "check", "--format", "json")[1])
 first = doc["findings"][0]
 assert set(first) == {"path", "line", "level", "id", "message", "suggestion"}
@@ -395,7 +395,7 @@ assert dependents == [
 record = tomllib.loads(sb.read("regen/units/primes.toml"))
 assert sorted(c["ref"] for c in record["consumers"]) == dependents[:3]
 assert record["unit_tests"] + record["evaluations"] == dependents[3:]
-bundle = sb.run("babregen", "context", "primes")[1]
+bundle = sb.run("babregen", "why", "--bundle", "primes")[1]
 assert sb.read("src/mathregen/primes.py").count("candidate += 1") == 1
 assert "candidate += 1" not in bundle
 assert sb.read("tests/test_regen_eval_primes.py").strip() in bundle
@@ -432,8 +432,9 @@ lines of code, a ratio of 4.4.
 
 ```{python}
 #| echo: false
-code, out = sb.run("babregen", "measures")
-rows = {r.split("|")[1].strip(): [c.strip() for c in r.split("|")[2:-1]] for r in out.splitlines()[2:]}
+code, out = sb.run("babregen", "check", "--measures")
+table = out.split("measures:\n")[1].splitlines()[2:]
+rows = {r.split("|")[1].strip(): [c.strip() for c in r.split("|")[2:-1]] for r in table}
 assert rows["mathregen.fibonacci"][1] == rows["mathregen.primes"][1] == "3/3"
 assert rows["mathregen.fibonacci"][4:] == ["36", "69", "43", "46", "158", "4.4"]
 ```
@@ -636,8 +637,8 @@ accumulate unnoticed.
 ```{python}
 #| echo: false
 sb.edit("regen/architecture.toml", "fibonacci = []", 'fibonacci = ["primes"]')
-code, out = sb.run("babregen", "compact")
-assert out.splitlines() == solution("compact")
+code, out = sb.run("babregen", "check", "--compact")
+assert out.split("compaction candidates:\n")[1].splitlines() == solution("compact")
 assert sb.run("babregen", "check")[0] == 0 and sb.run("babregen", "check", "--strict")[0] == 1
 assert "babregen check --strict" in sb.read("Makefile")
 sb.reset()
@@ -682,14 +683,14 @@ evaluation of @exr-typo. That stays the work of the check.
 ```{python}
 #| echo: false
 for kind in ("architecture", "unit", "decision"):
-    code, out = sb.run("babregen", "schema", kind)
+    code, out = sb.run("babregen", "help", "schema", kind)
     assert code == 0 and out == sb.read(f"regen/schemas/{kind}.schema.json"), kind
 taplo = tomllib.loads(sb.read(".taplo.toml"))
 assert len(taplo["rule"]) == 3
 schema = json.loads(sb.read("regen/schemas/unit.schema.json"))
 assert schema["properties"]["pace"]["enum"] == ["fast", "medium", "slow"]
 assert "owner" not in schema["properties"] and schema["additionalProperties"] is False
-assert sb.run("babregen", "example", "unit")[0] == 0
+assert sb.run("babregen", "help", "example", "unit")[0] == 0
 sb.edit("regen/units/fibonacci.toml", 'pace = "fast"', 'pace = "quick"\nowner = "me"')
 assert sb.run("babregen", "check")[0] != 0
 sb.reset()
@@ -979,7 +980,7 @@ for unit, (directory, r) in earlier.items():
     assert f"FAILED tests/test_regen_eval_{unit}.py::test_a_bool_index_raises_type_error" in second
 assert earlier["fibonacci"][1]["accepted"] is True and earlier["fibonacci"][1]["final"]["attempt"] == 3
 assert earlier["primes"][1]["accepted"] is False
-options = sb.run("babregen", "local", "--help")[1]
+options = sb.run("babregen", "run", "--help")[1]
 local = PAGE.split("::: {#exr-local}")[1].split("\n:::\n")[0]
 for option in sorted(set(re.findall(r"--[a-z0-9-]+", local)) - {"--help"}):
     assert f"  {option}" in options or f"[{option}" in options, option
@@ -991,5 +992,5 @@ archive = Clone()
 archive.edit("regen/units/fibonacci.toml", "hides a mistake", "conceals a mistake")
 code, out = archive.run("babregen", "check")
 assert code == 0 and out.count("warning PROV08") == 1
-assert archive.run("babregen", "explain", "PROV08")[0] == 0
+assert archive.run("babregen", "help", "PROV08")[0] == 0
 ```
