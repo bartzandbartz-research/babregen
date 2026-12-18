@@ -199,6 +199,40 @@ website:
                 file: docs/reference/context.public_contract.qmd
               - text: "build_context"
                 file: docs/reference/context.build_context.qmd
+              - text: "bundle_parts"
+                file: docs/reference/context.bundle_parts.qmd
+              - text: "Part"
+                file: docs/reference/context.Part.qmd
+              - text: "decision_lines"
+                file: docs/reference/context.decision_lines.qmd
+              - text: "unit_nodes"
+                file: docs/reference/graph.unit_nodes.qmd
+              - text: "build_graph"
+                file: docs/reference/graph.build_graph.qmd
+              - text: "changed_nodes"
+                file: docs/reference/graph.changed_nodes.qmd
+              - text: "recorded_nodes"
+                file: docs/reference/graph.recorded_nodes.qmd
+              - text: "stale_units"
+                file: docs/reference/graph.stale_units.qmd
+              - text: "regeneration_order"
+                file: docs/reference/graph.regeneration_order.qmd
+              - text: "to_json"
+                file: docs/reference/graph.to_json.qmd
+              - text: "to_dot"
+                file: docs/reference/graph.to_dot.qmd
+              - text: "to_mermaid"
+                file: docs/reference/graph.to_mermaid.qmd
+              - text: "Graph"
+                file: docs/reference/graph.Graph.qmd
+              - text: "Node"
+                file: docs/reference/graph.Node.qmd
+              - text: "Edge"
+                file: docs/reference/graph.Edge.qmd
+              - text: "Stale"
+                file: docs/reference/graph.Stale.qmd
+              - text: "GRAPH_FORMAT"
+                file: docs/reference/graph.GRAPH_FORMAT.qmd
               - text: "compaction_report"
                 file: docs/reference/compact.compaction_report.qmd
               - text: "compaction_summary"
@@ -592,13 +626,30 @@ quartodoc:
         - scan.find_importers
     - title: "Reports and drafts"
       desc: |
-        Markdown reports, the regeneration bundle, compaction candidates, unit drafts and the
-        writers of records.
+        Markdown reports, the regeneration bundle, the record graph, compaction candidates,
+        unit drafts and the writers of records.
       contents:
         - reports.deletion_test
         - reports.DeletionResult
         - context.public_contract
         - context.build_context
+        - context.bundle_parts
+        - context.Part
+        - context.decision_lines
+        - graph.unit_nodes
+        - graph.build_graph
+        - graph.changed_nodes
+        - graph.recorded_nodes
+        - graph.stale_units
+        - graph.regeneration_order
+        - graph.to_json
+        - graph.to_dot
+        - graph.to_mermaid
+        - graph.Graph
+        - graph.Node
+        - graph.Edge
+        - graph.Stale
+        - graph.GRAPH_FORMAT
         - compact.compaction_report
         - compact.compaction_summary
         - write.scaffold_unit

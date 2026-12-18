@@ -1529,6 +1529,8 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
                 "module_sha256": at_base.module_sha256,
                 "allowed": list(args.allow),
                 "allowed_sha256": [digest for _, _, digest in allowed_texts],
+                "nodes": [node for node, _ in at_base.nodes],
+                "nodes_sha256": [digest for _, digest in at_base.nodes],
             }
             status = _regenerate(
                 root,

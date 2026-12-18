@@ -24,6 +24,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.context import build_context, dependency_stubs
+from babregen.graph import changed_nodes, unit_nodes
 from babregen.scan import (
     defined_evaluations,
     imports_with_lines,
@@ -538,6 +539,28 @@ def _latest_run(runs: list[_Run], unit: Unit) -> _Run | None:
     )
 
 
+def _changed_parts(spec: RegenSpec, unit: Unit, inputs: dict) -> str:
+    """The nodes of the bundle that differ from those the run recorded, as a clause.
+
+    Empty for a run that recorded no nodes (a run made before 0.24.0).
+    """
+    ids, digests = inputs.get("nodes"), inputs.get("nodes_sha256")
+    if not (
+        isinstance(ids, list)
+        and isinstance(digests, list)
+        and len(ids) == len(digests)
+        and ids
+    ):
+        return ""
+    recorded = dict(zip(ids, digests, strict=True))
+    changes = [
+        f"{node} ({state})"
+        for node, state in changed_nodes(recorded, unit_nodes(spec, unit.name))
+        if not node.startswith(("module:", "bundle:"))
+    ]
+    return f" (differs in: {', '.join(changes)})" if changes else ""
+
+
 def _stale_run(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
     """``PROV08`` and ``PROV09`` when the newest archived run judged another bundle or module.
 
@@ -577,7 +600,8 @@ def _stale_run(spec: RegenSpec, unit: Unit, runs: list[_Run]) -> list[Finding]:
                     rel,
                     locate(spec.root / rel, "bundle_sha256"),
                     f"{unit.name}: the newest archived run (started {started}) judged a "
-                    "different bundle: its verdict is evidence of that day only",
+                    "different bundle: its verdict is evidence of that day only"
+                    + _changed_parts(spec, unit, inputs),
                 )
             )
     module_hash = inputs.get("module_sha256")

@@ -9,7 +9,14 @@ durable evaluations and the consumers. The bundle is blind (no implementation of
 unit or of a dependency reaches it) and byte-stable (archived runs record its SHA-256
 and the check compares it), so both are contracts."""
 pace = "slow"
-public = ["build_context", "dependency_stubs", "public_contract"]
+public = [
+    "Part",
+    "build_context",
+    "bundle_parts",
+    "decision_lines",
+    "dependency_stubs",
+    "public_contract",
+]
 depends_on = [
     "babregen.scan.is_literal",
     "babregen.scan.public_names",
@@ -319,3 +326,28 @@ unknown unit, and that a wrapped record gives the same bundle as a folded one"""
 ref = "tests/test_records_of_the_units.py"
 kind = "test"
 note = "builds the bundles of reports, measures and jsonout from the records of this repository and asserts that they show the types the modules read"
+
+[[consumers]]
+ref = "src/babregen/graph.py"
+kind = "code"
+note = "the nodes of a unit are the parts of bundle_parts; a decision node is decision_lines"
+
+[[consumers]]
+ref = "tests/test_regen_eval_graph.py"
+kind = "test"
+note = "compares the joined parts with the bundle"
+
+[[intent]]
+id = "CTX-9"
+scope = "bundle_parts, decision_lines, Part, build_context"
+invariant = """
+The bundle is its parts: the lines of all parts of bundle_parts, joined by line ends and ended
+by one, are the text of build_context. A part names its node as <kind>:<name>, no node occurs
+twice in a bundle, the first node is the unit, and the headings between the sections belong to
+no node. The part of a decision holds exactly the lines of decision_lines for that record."""
+reason = """
+The record graph hashes each part as one node, and a run records those hashes. Text of the
+bundle outside every part could change with no node to name, and a decision that is rendered in
+two ways would have two hashes for one record."""
+evaluations = ["test_the_bundle_is_its_parts_and_a_decision_part_is_decision_lines"]
+decisions = ["runs-bind-to-hashes"]

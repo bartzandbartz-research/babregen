@@ -638,3 +638,32 @@ note = "finds the root with find_repo_root and takes no spec of the working tree
 ref = "tests/test_regen_eval_redraft.py"
 kind = "test"
 note = "expects SpecError for an unknown unit"
+
+[[consumers]]
+ref = "src/babregen/graph.py"
+kind = "code"
+note = "reads units, decisions and the architecture to build the record graph"
+
+[[consumers]]
+ref = "src/babregen/commands/graph.py"
+kind = "code"
+note = "the command graph takes the loaded spec"
+
+[[consumers]]
+ref = "src/babregen/commands/stale.py"
+kind = "code"
+note = "the command stale takes the loaded spec"
+
+[[consumers]]
+ref = "src/babregen/commands/why.py"
+kind = "code"
+note = "the command why resolves its unit with resolve_unit"
+
+[[consumers]]
+ref = "tests/test_regen_eval_graph.py"
+kind = "test"
+
+[[consumers]]
+ref = "tests/test_graph_cli.py"
+kind = "test"
+note = "loads the sample repository"

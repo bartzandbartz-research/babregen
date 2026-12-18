@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import dataclasses
 import hashlib
+import json
 import re
 import shutil
 from collections.abc import Callable
@@ -44,6 +45,7 @@ from babregen.checks import (
 )
 from babregen.cli import main
 from babregen.compact import compaction_report
+from babregen.graph import unit_nodes
 
 pytestmark = pytest.mark.regen
 
@@ -1598,3 +1600,25 @@ def test_a_wrong_name_is_placed_at_the_line_of_the_name_in_a_multi_line_array(
         line_of(root, CALC_RECORD, '"test_first"'),
         line_of(root, CALC_RECORD, '"test_second"'),
     ]
+
+
+def test_prov08_names_the_parts_that_differ_when_the_run_recorded_its_nodes(root: Path):
+    """CHK-8: with `inputs.nodes` the message names the differing parts, else none."""
+    nodes = unit_nodes(load_spec(root), UNIT)
+    bundle, module = hashes(root)
+    text = (
+        'unit = "core.calc"\nstarted = "2026-10-01T10:00:00Z"\nstatus = "completed"\n'
+        f'\n[inputs]\nbundle_sha256 = "{bundle}"\nmodule_sha256 = "{module}"\n'
+        f"nodes = {json.dumps(list(nodes))}\n"
+        f"nodes_sha256 = {json.dumps(list(nodes.values()))}\n"
+    )
+    put(root, "regen/runs/2026-10-01-a/run.toml", text)
+    assert ids(root) == []
+    swap(root, DECISION, "provide add", "provide add, always")
+    (found,) = findings_of(root)
+    assert found.id == "PROV08"
+    assert found.message.endswith("(differs in: decision:why-add (changed))")
+    # A run without the lists is compared as before, and no part is named.
+    put_run(root, "2026-10-01-a", bundle=bundle, module=module)
+    (found,) = findings_of(root)
+    assert found.id == "PROV08" and "differs in" not in found.message

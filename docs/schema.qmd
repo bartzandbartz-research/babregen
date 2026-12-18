@@ -486,7 +486,13 @@ recorded for review and never affect `accepted`. `babregen score UNIT <candidate
 
 The `[inputs]` table binds the run to what it judged: `bundle_sha256` is the SHA-256 of
 the bundle that the generator received and `module_sha256` that of the module it
-replaced, both as they are at `[base] commit`. `babregen check` parses every `run.toml`
+replaced, both as they are at `[base] commit`. `nodes` and `nodes_sha256` are two lists
+of the same length: the ids of the nodes of the record graph behind the bundle
+(`babregen.graph.unit_nodes`: every part of the bundle, the bundle and the module) and
+their SHA-256, also at the base. With them `PROV08` names the parts that differ, and
+`babregen why` and `babregen stale` compare the project with the run. A run that was
+written before 0.24.0 has neither list; it is read as before and no part is named.
+`babregen check` parses every `run.toml`
 under `regen/runs/` once, at any depth. Only a run record that babregen wrote is read for
 `PROV08` and `PROV09`: its `status` is exactly `"completed"` (an aborted run and a
 record without a `status` are ignored), its `unit` equals the record stem of a unit

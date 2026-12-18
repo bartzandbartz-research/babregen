@@ -560,6 +560,9 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "plan",
         "add-deviation",
         "redraft",
+        "graph",
+        "why",
+        "stale",
     ]
 
 

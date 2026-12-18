@@ -3,8 +3,9 @@
 
 """The regeneration bundle of one unit: everything a generator needs, no bodies.
 
-The bundle is deterministic Markdown. Archived runs record its SHA-256 as
-``bundle_sha256``, so its bytes are a stability contract.
+The bundle is deterministic Markdown, joined from parts that each come from one node of
+the record graph (`bundle_parts`). A run records the SHA-256 of the bundle as
+``bundle_sha256`` and the SHA-256 of every part in its table ``[nodes]``.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import ast
 import copy
 from collections import Counter
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from babregen.scan import is_literal, public_names
@@ -25,7 +27,7 @@ from babregen.spec import (
     resolve_unit,
 )
 
-__all__ = ["build_context", "public_contract"]
+__all__ = ["Part", "build_context", "bundle_parts", "decision_lines", "public_contract"]
 
 
 _ELLIPSIS = ast.Constant(Ellipsis)
@@ -321,7 +323,29 @@ def public_contract(spec: RegenSpec, name: str) -> str:
     return _join(blocks)
 
 
-def _decision_markdown(decision: Decision) -> list[str]:
+def decision_lines(decision: Decision) -> list[str]:
+    """One decision record as the lines of the bundle: heading, fields, a blank line.
+
+    Args:
+        decision: The decision record.
+
+    Returns:
+        list[str]: The lines, without line ends.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.context import decision_lines
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            for key in sorted(spec.decisions)[:1]:
+                print(decision_lines(spec.decisions[key])[0])
+        ```
+    """
     lines = [f"### {decision.id}: {decision.title}", ""]
     lines.append(
         f"- status: {decision.status}, date {decision.date.isoformat()}, approved by {decision.approved_by}"
@@ -335,6 +359,167 @@ def _decision_markdown(decision: Decision) -> list[str]:
     for assumption in decision.assumes:
         lines.append(f"- assumes: {assumption}")
     return lines + [""]
+
+
+@dataclass(frozen=True)
+class Part:
+    """A run of lines of the bundle that comes from one node of the record graph.
+
+    Attributes:
+        node: The id of the node, ``<kind>:<name>``, or ``""`` for the headings between
+            the nodes.
+        lines: The lines, without line ends.
+    """
+
+    node: str
+    lines: tuple[str, ...]
+
+
+def bundle_parts(spec: RegenSpec, name: str) -> list[Part]:
+    """The bundle of one unit as parts, each from one node of the record graph.
+
+    The lines of all parts, joined by line ends, are the bundle: `build_context` joins
+    them and adds nothing. The nodes are ``unit`` (title, task and purpose), ``pace``,
+    ``allowed``, ``imports``, ``conventions``, ``open-choices``, one ``intent`` for each
+    intent item, one ``decision`` for each decision that an intent item cites, ``contract``,
+    one ``dependency`` for each entry of ``depends_on``, one ``evaluation`` for each
+    evaluation file, and ``consumers``. A node that several units share has the same id
+    and the same lines in each of them.
+
+    Args:
+        spec: The loaded spec.
+        name: Dotted module name, or its unique suffix.
+
+    Returns:
+        list[Part]: The parts in the order of the bundle.
+
+    Raises:
+        FileNotFoundError: If an evaluation file or a module of ``depends_on`` does not exist.
+        SyntaxError: If the module or a dependency does not parse.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.context import bundle_parts
+
+        with TemporaryDirectory() as tmp:
+            spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+            print([part.node for part in bundle_parts(spec, "core.calc") if part.node])
+        ```
+    """
+    unit = resolve_unit(spec, name)
+    arch = spec.architecture
+    sub = unit.name.split(".")[1] if unit.name.count(".") else "__init__"
+    if not unit.pace:
+        pace_line = "Pace: none declared."
+    elif unit.pace not in PACES:
+        pace_line = f"Pace: {unit.pace} (not a valid pace)."
+    else:
+        pace_line = f"Pace: {unit.pace} ({arch.pace_policy.get(unit.pace, '')})."
+    parts: list[Part] = []
+
+    def add(node: str, lines: list[str]) -> None:
+        parts.append(Part(node, tuple(lines)))
+
+    add(
+        f"unit:{unit.name}",
+        [
+            f"# Regeneration bundle: {unit.name}",
+            "",
+            (
+                f"Write `{unit.path}` from scratch. You do not get the current implementation. "
+                "Keep every public name and signature of the contract below, satisfy every "
+                "intent item, and import nothing outside `depends_on`."
+            ),
+            "",
+            "## Purpose",
+            "",
+            unit.summary,
+            "",
+        ],
+    )
+    add(f"pace:{unit.pace or 'none'}", [pace_line, ""])
+    add("", ["## Architecture (compilation target)", ""])
+    add(
+        f"allowed:{sub}",
+        [
+            f"- `allowed`, what `{sub}` may import: {', '.join(arch.allowed.get(sub, ())) or 'nothing inside the package'}"
+        ],
+    )
+    add(
+        f"imports:{unit.name}",
+        [
+            f"- `depends_on`, what this unit may import: {_import_phrase(spec, unit.depends_on)}"
+        ],
+    )
+    if arch.conventions:
+        add("conventions", [f"- convention: {c}" for c in arch.conventions])
+    if arch.open_choices:
+        add("open-choices", [f"- open choice: {c}" for c in arch.open_choices])
+    add("", ["", "## Intent", ""])
+    for item in unit.intent:
+        lines = [
+            f"### {item.id}",
+            "",
+            f"- scope: {item.scope}",
+            f"- invariant: {item.invariant}",
+            f"- reason: {item.reason}",
+            f"- evaluations: {', '.join(item.evaluations)}",
+        ]
+        if item.decisions:
+            lines.append(f"- decisions: {', '.join(item.decisions)}")
+        add(f"intent:{unit.name}#{item.id}", lines + [""])
+    decisions = sorted({d for item in unit.intent for d in item.decisions})
+    if decisions:
+        add("", ["## Provenance", ""])
+        for key in decisions:
+            if key in spec.decisions:
+                add(f"decision:{key}", decision_lines(spec.decisions[key]))
+    add(
+        "",
+        ["## Public contract (signatures and docstrings, no bodies)", "", "```python"],
+    )
+    add(f"contract:{unit.name}", [public_contract(spec, unit.name).rstrip()])
+    add("", ["```", ""])
+    if unit.depends_on:
+        add("", ["## Contracts of dependencies", ""])
+        for entry in dict.fromkeys(unit.depends_on):
+            _, module, leaf = _locate_entry(spec, entry)
+            lines = [f"### {entry if leaf is None else f'{leaf} (from {module})'}", ""]
+            stubs = dependency_stubs(spec, entry)
+            if stubs:
+                lines += ["```python", _join(stubs).rstrip(), "```", ""]
+            else:
+                lines += ["No public name.", ""]
+            add(f"dependency:{entry}", lines)
+    add("", ["## Durable evaluations", ""])
+    for rel in unit.evaluations:
+        path = spec.root / rel
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"unit {unit.name}: evaluation file {rel} does not exist"
+            )
+        add(
+            f"evaluation:{rel}",
+            [
+                f"`{rel}`",
+                "",
+                "```python",
+                path.read_text(encoding="utf-8").rstrip(),
+                "```",
+                "",
+            ],
+        )
+    add("", ["## Consumers (must keep working)", ""])
+    if unit.consumers:
+        add(
+            f"consumers:{unit.name}",
+            [f"- `{c.ref}` ({c.kind}): {c.note}" for c in unit.consumers],
+        )
+    return parts
 
 
 def build_context(spec: RegenSpec, name: str) -> str:
@@ -369,86 +554,5 @@ def build_context(spec: RegenSpec, name: str) -> str:
             print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
         ```
     """
-    unit = resolve_unit(spec, name)
-    arch = spec.architecture
-    sub = unit.name.split(".")[1] if unit.name.count(".") else "__init__"
-    if not unit.pace:
-        pace_line = "Pace: none declared."
-    elif unit.pace not in PACES:
-        pace_line = f"Pace: {unit.pace} (not a valid pace)."
-    else:
-        pace_line = f"Pace: {unit.pace} ({arch.pace_policy.get(unit.pace, '')})."
-    lines = [f"# Regeneration bundle: {unit.name}", ""]
-    lines += [
-        (
-            f"Write `{unit.path}` from scratch. You do not get the current implementation. "
-            "Keep every public name and signature of the contract below, satisfy every "
-            "intent item, and import nothing outside `depends_on`."
-        ),
-        "",
-        "## Purpose",
-        "",
-        unit.summary,
-        "",
-        pace_line,
-        "",
-        "## Architecture (compilation target)",
-        "",
-        f"- `allowed`, what `{sub}` may import: {', '.join(arch.allowed.get(sub, ())) or 'nothing inside the package'}",
-        f"- `depends_on`, what this unit may import: {_import_phrase(spec, unit.depends_on)}",
-    ]
-    lines += [f"- convention: {c}" for c in arch.conventions]
-    lines += [f"- open choice: {c}" for c in arch.open_choices]
-    lines += ["", "## Intent", ""]
-    for item in unit.intent:
-        lines += [
-            f"### {item.id}",
-            "",
-            f"- scope: {item.scope}",
-            f"- invariant: {item.invariant}",
-            f"- reason: {item.reason}",
-            f"- evaluations: {', '.join(item.evaluations)}",
-        ]
-        if item.decisions:
-            lines.append(f"- decisions: {', '.join(item.decisions)}")
-        lines.append("")
-    decisions = sorted({d for item in unit.intent for d in item.decisions})
-    if decisions:
-        lines += ["## Provenance", ""]
-        for key in decisions:
-            if key in spec.decisions:
-                lines += _decision_markdown(spec.decisions[key])
-    lines += [
-        "## Public contract (signatures and docstrings, no bodies)",
-        "",
-        "```python",
-    ]
-    lines += [public_contract(spec, unit.name).rstrip(), "```", ""]
-    if unit.depends_on:
-        lines += ["## Contracts of dependencies", ""]
-        for entry in dict.fromkeys(unit.depends_on):
-            _, module, leaf = _locate_entry(spec, entry)
-            lines += [f"### {entry if leaf is None else f'{leaf} (from {module})'}", ""]
-            stubs = dependency_stubs(spec, entry)
-            if stubs:
-                lines += ["```python", _join(stubs).rstrip(), "```", ""]
-            else:
-                lines += ["No public name.", ""]
-    lines += ["## Durable evaluations", ""]
-    for rel in unit.evaluations:
-        path = spec.root / rel
-        if not path.is_file():
-            raise FileNotFoundError(
-                f"unit {unit.name}: evaluation file {rel} does not exist"
-            )
-        lines += [
-            f"`{rel}`",
-            "",
-            "```python",
-            path.read_text(encoding="utf-8").rstrip(),
-            "```",
-            "",
-        ]
-    lines += ["## Consumers (must keep working)", ""]
-    lines += [f"- `{c.ref}` ({c.kind}): {c.note}" for c in unit.consumers]
+    lines = [line for part in bundle_parts(spec, name) for line in part.lines]
     return "\n".join(lines) + "\n"

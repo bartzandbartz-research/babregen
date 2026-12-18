@@ -1226,3 +1226,31 @@ def test_an_unknown_or_ambiguous_unit_yields_no_bundle(root: Path):
     assert build_context(spec, "core.calc").startswith(
         "# Regeneration bundle: samplepkg.core.calc\n"
     )
+
+
+def test_the_bundle_is_its_parts_and_a_decision_part_is_decision_lines(root: Path):
+    """CTX-9: the parts joined are the bundle; headings belong to no node."""
+    from babregen.context import Part, bundle_parts, decision_lines
+
+    rich(root)
+    spec = load_spec(root)
+    parts = bundle_parts(spec, "core.calc")
+    assert all(isinstance(part, Part) for part in parts)
+    joined = "\n".join(line for part in parts for line in part.lines) + "\n"
+    assert joined == build_context(spec, "core.calc")
+    named = [part.node for part in parts if part.node]
+    assert len(named) == len(set(named))
+    assert named[0] == "unit:samplepkg.core.calc"
+    headings = [line for part in parts if not part.node for line in part.lines]
+    assert "## Intent" in headings and "## Durable evaluations" in headings
+    assert not [
+        line
+        for part in parts
+        if part.node
+        for line in part.lines
+        if line.startswith("## ") and not part.node.startswith(("unit:", "evaluation:"))
+    ]
+    by_node = {part.node: part.lines for part in parts}
+    for key, decision in spec.decisions.items():
+        if f"decision:{key}" in by_node:
+            assert by_node[f"decision:{key}"] == tuple(decision_lines(decision))

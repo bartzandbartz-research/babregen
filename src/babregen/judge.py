@@ -47,6 +47,7 @@ from babregen._tools import (
     write_atomic,
 )
 from babregen.context import build_context
+from babregen.graph import unit_nodes
 from babregen.spec import RegenSpec, Unit, load_spec, resolve_unit, toml_string
 
 __all__ = [
@@ -249,6 +250,20 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
     (
         "inputs",
         "allowed_sha256",
+        _JUDGED,
+        "always",
+        "their SHA-256 at the base, in the same order",
+    ),
+    (
+        "inputs",
+        "nodes",
+        _JUDGED,
+        "always",
+        "the nodes of the record graph behind the bundle, with bundle and module",
+    ),
+    (
+        "inputs",
+        "nodes_sha256",
         _JUDGED,
         "always",
         "their SHA-256 at the base, in the same order",
@@ -1740,6 +1755,9 @@ class BaseInputs:
         original (str): The text of the unit's module at the commit.
         module_sha256 (str): The SHA-256 of that module, as bytes.
         source_dir (str): The ``source_dir`` of the architecture at the commit.
+        nodes (tuple[tuple[str, str], ...]): The nodes of the record graph behind the
+            bundle at the commit, as pairs of node id and SHA-256
+            (`babregen.graph.unit_nodes`).
 
     Examples:
         ```{python}
@@ -1754,6 +1772,7 @@ class BaseInputs:
     original: str
     module_sha256: str
     source_dir: str
+    nodes: tuple[tuple[str, str], ...] = ()
 
 
 def base_inputs(root: Path, commit: str, name: str) -> BaseInputs:
@@ -1808,6 +1827,7 @@ def base_inputs(root: Path, commit: str, name: str) -> BaseInputs:
             original=raw.decode("utf-8"),
             module_sha256=hashlib.sha256(raw).hexdigest(),
             source_dir=spec.architecture.source_dir,
+            nodes=tuple(unit_nodes(spec, unit.name).items()),
         )
 
 
@@ -1951,6 +1971,8 @@ def score(
             "module_sha256": at_base.module_sha256,
             "allowed": [],
             "allowed_sha256": [],
+            "nodes": [node for node, _ in at_base.nodes],
+            "nodes_sha256": [digest for _, digest in at_base.nodes],
             "candidate_sha256": candidate_sha256,
         },
         "attempt": [

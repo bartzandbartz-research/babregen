@@ -130,8 +130,8 @@ scope = "build_parser"
 invariant = """
 The commands are listed by --help in a deliberate order: check, deletion-test, context,
 compact, measures, mutate, score, new-unit, local, then schema, explain, example,
-new-decision, add-intent, add-consumer, coding, gate, rescore, report, plan, add-deviation
-and redraft. A command sets its place with the number register.position, commands.order
+new-decision, add-intent, add-consumer, coding, gate, rescore, report, plan, add-deviation,
+redraft, graph, why and stale. A command sets its place with the number register.position, commands.order
 sorts by it (then by module and name), and a command without a position comes last."""
 reason = """
 The nine commands of spotregen keep the order that its documents and tutorial show, and
@@ -377,3 +377,8 @@ evaluations = [
     "test_report_with_format_json_names_every_refused_option",
 ]
 decisions = ["study-report"]
+
+[[consumers]]
+ref = "tests/test_graph_cli.py"
+kind = "test"
+note = "runs graph, why and stale through main"

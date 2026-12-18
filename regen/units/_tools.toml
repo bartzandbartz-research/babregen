@@ -361,3 +361,8 @@ note = "read_deviations raises ConfigurationError for a deviations file that is 
 ref = "tests/test_regen_eval_studyfacts.py"
 kind = "test"
 note = "expects ConfigurationError for a deviations file that is not valid"
+
+[[consumers]]
+ref = "src/babregen/commands/why.py"
+kind = "code"
+note = "raises ConfigurationError for a run record without node hashes"

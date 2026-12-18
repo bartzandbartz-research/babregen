@@ -24,6 +24,8 @@ depends_on = [
     "babregen._tools",
     "babregen.context.build_context",
     "babregen.context.dependency_stubs",
+    "babregen.graph.changed_nodes",
+    "babregen.graph.unit_nodes",
     "babregen.scan.defined_evaluations",
     "babregen.scan.imports_with_lines",
     "babregen.scan.is_regen_marked",
@@ -193,7 +195,10 @@ units are ignored. The newest run by `started` is compared with the current unit
 that started together are ordered by their path, the later path being the newer.
 PROV08 is reported when its bundle_sha256 differs from
 the hash of the current bundle, PROV09 when its module_sha256 differs from the hash of
-the current module, each naming the run and its start. The bundle that is hashed holds
+the current module, each naming the run and its start. When the run recorded the nodes
+of its bundle (`nodes` and `nodes_sha256` of its inputs), the message of PROV08 ends with
+the parts that differ and their state; a run without them is compared as before and names
+no part. The bundle that is hashed holds
 the contracts of the unit's dependencies (CTX-8), so a change of one of them is a
 PROV08; a bundle that cannot be built gives no PROV08, and a finding reports each cause:
 EVAL01 for an evaluation file that is missing, COMPILE01 for a dependency that does not
@@ -206,6 +211,7 @@ a new run would be provenance that lies. A record that cannot be read must be re
 once, not guessed at and not repeated for every unit."""
 evaluations = [
     "test_the_newest_run_of_the_unit_is_compared",
+    "test_prov08_names_the_parts_that_differ_when_the_run_recorded_its_nodes",
     "test_an_aborted_run_and_a_run_without_hashes_are_ignored",
     "test_a_run_without_a_readable_started_is_the_oldest_not_the_newest",
     "test_only_the_started_that_babregen_writes_is_read",

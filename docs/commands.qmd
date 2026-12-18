@@ -122,6 +122,44 @@ unit again: the records and the stubs of its dependencies, never the bodies.
 babregen("context", "core.calc", head=14)
 ```
 
+## graph {#graph}
+
+`babregen graph [UNIT ...] [--format {json,dot,mermaid}] [-o FILE]` writes the record graph
+of the given units, or of all units. The graph is derived from the records and files, and
+nothing is stored. A node is a part of the bundle of a unit, the bundle or the module of
+the unit, and it has an id `<kind>:<name>` and the SHA-256 of its text. The kinds are
+`unit`, `pace`, `allowed`, `imports`, `conventions`, `open-choices`, `intent`, `decision`,
+`contract`, `dependency`, `evaluation`, `consumers`, `bundle` and `module`, and
+`architecture` for the decisions that the architecture cites. An edge goes from a bundle
+to each of its parts (`includes`) and to its module (`replaces`), from an intent item or
+the architecture to a decision (`cites`), and from the contract of a dependency to the
+bundle of the unit that owns the module (`contract-of`). A node that several units share
+is one node. The JSON form has the keys `format`, `nodes` and `edges`; `dot` is for
+Graphviz and `mermaid` for a Mermaid flowchart. The same project gives the same bytes.
+
+## why {#why}
+
+`babregen why UNIT [--since RUN]` lists the nodes behind the bundle of one unit in the
+order of the bundle, each with the first twelve characters of its hash. The nodes are
+compared with those that a run recorded (`inputs.nodes` and `inputs.nodes_sha256` of its
+`run.toml`): the newest completed run of the unit below `regen/runs/`, or the run
+directory or `run.toml` given with `--since`. Each node is then marked `same`, `changed`,
+`added` or `removed`. A run record that was written before 0.24.0 has no node hashes; with
+`--since` the command says so, names the version that wrote the record and exits 2.
+
+## stale {#stale}
+
+`babregen stale [--order] [--format {text,json}]` lists the units whose nodes differ from
+those that their newest completed run recorded, with the run and the nodes that differ.
+A change of a decision marks the units that cite it. A change inside a body of a module
+marks that unit only, by its `module` node, because the bundle of a dependent holds the
+contract of the module and not its body. A changed signature marks the dependents by
+their `dependency` node. `--order` lists the stale units in the order in which to
+regenerate them: every unit after the units that its `depends_on` names, and units that
+import each other last. The last line counts the stale units, the current ones and the
+units that have no run with node hashes. The command reports and exits 0; `babregen
+check` gives the warnings `PROV08` and `PROV09` for the same runs.
+
 ## compact {#compact}
 
 `babregen compact` lists what the records carry that nothing needs any more: unused edges,

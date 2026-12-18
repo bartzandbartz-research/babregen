@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""``babregen why UNIT [--since RUN]``: the nodes behind the bundle of one unit."""
+
+from __future__ import annotations
+
+import argparse
+import tomllib
+from pathlib import Path
+
+from babregen._tools import ConfigurationError
+from babregen.commands import add_command, position
+from babregen.graph import changed_nodes, recorded_nodes, unit_nodes
+from babregen.spec import RegenSpec, resolve_unit
+
+__all__ = ["register"]
+
+
+def _nodes_of_run(path: Path) -> dict[str, str]:
+    """The node hashes of the run record `path` (a ``run.toml`` or its directory)."""
+    file = path / "run.toml" if path.is_dir() else path
+    try:
+        data = tomllib.loads(file.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigurationError(
+            f"{file}: cannot read the run record ({exc})"
+        ) from None
+    inputs = data.get("inputs")
+    ids = inputs.get("nodes") if isinstance(inputs, dict) else None
+    digests = inputs.get("nodes_sha256") if isinstance(inputs, dict) else None
+    if not (
+        isinstance(ids, list) and isinstance(digests, list) and len(ids) == len(digests)
+    ):
+        version = data.get("babregen_version", "an unknown version")
+        raise ConfigurationError(
+            f"{file}: the run record has no node hashes; it was written by babregen "
+            f"{version}, and node hashes are written from 0.24.0 on"
+        )
+    return dict(zip(ids, digests, strict=True))
+
+
+def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
+    unit = resolve_unit(spec, args.unit)
+    current = unit_nodes(spec, unit.name)
+    recorded: dict[str, str] | None = None
+    source = ""
+    if args.since:
+        recorded, source = _nodes_of_run(args.since), str(args.since)
+    else:
+        newest = recorded_nodes(spec).get(unit.name)
+        if newest is not None:
+            source, recorded = newest
+    state = dict(changed_nodes(recorded, current)) if recorded is not None else {}
+    print(f"{unit.name}: {len(current)} nodes")
+    if recorded is None:
+        print("compared with: no run with node hashes")
+    else:
+        print(f"compared with: {source}")
+    width = max(len(node) for node in current)
+    for node, digest in current.items():
+        mark = state.get(node, "same" if recorded is not None else "")
+        print(f"  {node:<{width}}  {digest[:12]}  {mark}".rstrip())
+    for node, what in state.items():
+        if what == "removed":
+            print(f"  {node:<{width}}  {'-':<12}  removed")
+    return 0
+
+
+@position(25)
+def register(sub: argparse._SubParsersAction) -> None:
+    """Add the ``why`` command."""
+    command = add_command(
+        sub,
+        "why",
+        _run,
+        help="the nodes behind the bundle of one unit, and which changed since a run",
+    )
+    command.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
+    command.add_argument(
+        "--since",
+        type=Path,
+        default=None,
+        metavar="RUN",
+        help="a run directory or its run.toml (default: the newest run of the unit)",
+    )

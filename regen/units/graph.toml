@@ -1,0 +1,179 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The record graph of a project: the nodes behind the bundle of a unit, the hash of each
+node, the units whose nodes changed since their newest run, and the order in which to
+regenerate them. The graph is derived from the records and files; nothing is stored. A
+node is a part of a bundle, the bundle or the module, and its hash is the SHA-256 of its
+text, so the hashes that a run records are a contract."""
+pace = "slow"
+public = [
+    "GRAPH_FORMAT",
+    "Edge",
+    "Graph",
+    "Node",
+    "Stale",
+    "build_graph",
+    "changed_nodes",
+    "recorded_nodes",
+    "regeneration_order",
+    "stale_units",
+    "to_dot",
+    "to_json",
+    "to_mermaid",
+    "unit_nodes",
+]
+depends_on = ["babregen.context", "babregen.spec"]
+evaluations = ["tests/test_regen_eval_graph.py"]
+unit_tests = ["tests/test_graph_cli.py"]
+
+[[consumers]]
+ref = "src/babregen/checks.py"
+kind = "code"
+note = "PROV08 names the nodes that differ from those of the newest run"
+
+[[consumers]]
+ref = "src/babregen/commands/graph.py"
+kind = "code"
+note = "the command `babregen graph` writes the graph"
+
+[[consumers]]
+ref = "src/babregen/commands/stale.py"
+kind = "code"
+note = "the command `babregen stale` lists the stale units and their order"
+
+[[consumers]]
+ref = "src/babregen/commands/why.py"
+kind = "code"
+note = "the command `babregen why` lists the nodes of a unit"
+
+[[consumers]]
+ref = "src/babregen/judge.py"
+kind = "code"
+note = "`base_inputs` takes the node hashes at the base commit for the run record"
+
+[[intent]]
+id = "GRA-1"
+scope = "unit_nodes"
+invariant = """
+The nodes of a unit are the named parts of its bundle in the order of the bundle, then the
+bundle (bundle:<unit>) and the module (module:<path>). The hash of a part is the SHA-256 of its
+lines joined by line ends, the hash of the bundle is the SHA-256 of the bundle text, and the
+hash of the module is the SHA-256 of the bytes of the file. The parts joined are the bundle, and
+no node id occurs twice in a unit. Two calls on the same files give the same ids and hashes."""
+reason = """
+A run records these hashes, and a later reader names the node that changed by comparing them. A
+node that is not a part of the bundle, or a part that is no node, would let the bundle change
+with no node to name, and a hash that depends on the call would mark every unit as changed."""
+evaluations = [
+    "test_the_parts_of_a_bundle_are_the_nodes_of_its_unit",
+    "test_the_nodes_of_the_sample_unit_are_pinned",
+    "test_two_calls_give_the_same_hashes_and_the_same_bytes",
+]
+decisions = ["runs-bind-to-hashes"]
+
+[[intent]]
+id = "GRA-2"
+scope = "unit_nodes, build_graph"
+invariant = """
+A node that several units share (the conventions, the open choices, a decision, an allowed list,
+a pace) has the same id and the same hash in each of them, and the graph holds it once. The
+nodes of a graph are sorted by id, the edges by source, target and kind."""
+reason = """
+One record must be one node, or a change of that record would show as several changes with
+different names. Sorted output makes two graphs comparable line by line."""
+evaluations = ["test_a_shared_node_has_one_hash_in_every_unit"]
+decisions = ["runs-bind-to-hashes"]
+
+[[intent]]
+id = "GRA-3"
+scope = "changed_nodes, stale_units"
+invariant = """
+changed_nodes compares two tables of node hashes and gives each differing node with changed,
+added or removed, sorted by id; the bundle node is left out when a part or the module differs,
+and two equal tables give nothing. stale_units lists exactly the units whose current nodes
+differ from the recorded ones: a changed decision marks the units that cite it and no other, a
+change inside a body of a dependency marks only the unit of that module (its module node), and a
+changed signature of a dependency marks the dependents by their dependency node. A unit with no
+recorded table, and a recorded table of a unit that the project does not have, are not listed."""
+reason = """
+The use of the graph is to regenerate what a change touches and nothing else. A unit that is
+marked without cause costs a model run, and a unit that is missed keeps a verdict that no longer
+holds. The bundle holds the contract of a dependency and not its body, so a body may change
+freely."""
+evaluations = [
+    "test_a_changed_decision_marks_exactly_the_units_that_cite_it",
+    "test_a_change_inside_a_body_of_a_dependency_marks_no_dependent",
+    "test_changed_nodes_names_changed_added_and_removed_parts",
+    "test_a_unit_without_recorded_hashes_is_not_listed",
+]
+decisions = ["runs-bind-to-hashes"]
+
+[[intent]]
+id = "GRA-4"
+scope = "recorded_nodes"
+invariant = """
+For each unit the node hashes of its newest run are read from regen/runs: a run counts when its
+status is completed, its unit is the stem of the unit record and its table inputs has the lists
+nodes and nodes_sha256 of equal length. The newest run has the greatest started, and equal times
+go by path. A run record that does not parse, an aborted run and a run without node hashes are
+skipped."""
+reason = """
+The comparison must use the hashes of the run whose verdict is cited. An aborted run judged
+nothing, and a run of an older version recorded no nodes: counting either would compare against
+the wrong evidence."""
+evaluations = ["test_recorded_nodes_reads_the_newest_completed_run_of_each_unit"]
+decisions = ["runs-bind-to-hashes"]
+
+[[intent]]
+id = "GRA-5"
+scope = "regeneration_order"
+invariant = """
+Every unit comes after the units that its depends_on names, units with no order between them are
+sorted by name, and a subset is ordered among itself. Units that import each other in a cycle
+are still all listed, after the others, sorted by name."""
+reason = """
+A unit that is regenerated before its dependency is judged against a contract that the next run
+may change. The order must be the same on every call, so that two machines regenerate in the
+same sequence, and a cycle must not lose a unit."""
+evaluations = ["test_the_order_puts_a_unit_after_the_units_it_imports"]
+decisions = ["runs-bind-to-hashes"]
+
+[[intent]]
+id = "GRA-6"
+scope = "build_graph, to_json, to_dot, to_mermaid"
+invariant = """
+The graph has an edge includes from the bundle of a unit to each of its parts, replaces to its
+module, cites from an intent item to each decision it names, and contract-of from the contract
+of a dependency to the bundle of the unit that owns the module; every edge joins two nodes of
+the graph. A decision that only the architecture cites is a node with an edge cites from the
+node architecture and is part of no bundle. The JSON form has the keys format (GRAPH_FORMAT, 1),
+nodes (id, kind, sha256) and edges (source, target, kind); the DOT and Mermaid forms have one
+line for each node and each edge and escape a double quote."""
+reason = """
+Other tools read the three forms, so their shape is a contract with a format number. An edge to
+a missing node breaks a viewer, and a decision of the architecture that looked like a part of a
+bundle would mark units as stale whose bundle did not change."""
+evaluations = [
+    "test_the_graph_has_an_edge_for_every_part_and_every_citation",
+    "test_a_decision_that_only_the_architecture_cites_is_a_node_outside_every_bundle",
+    "test_the_json_form_is_pinned",
+    "test_the_dot_and_mermaid_forms_are_pinned",
+]
+decisions = ["runs-bind-to-hashes"]
+
+[[consumers]]
+ref = "docs/schema.qmd"
+kind = "doc"
+note = "names unit_nodes as the source of inputs.nodes of a run record"
+
+[[consumers]]
+ref = "tests/test_graph_cli.py"
+kind = "test"
+note = "archives runs with the hashes of unit_nodes"
+
+[[consumers]]
+ref = "tests/test_regen_eval_checks.py"
+kind = "test"
+note = "archives a run with the hashes of unit_nodes"
