@@ -32,11 +32,13 @@ ARCHITECTURE = "regen/architecture.toml"
 UNIT = "regen/units/core.calc.toml"
 DECISION = "regen/decisions/why-add.toml"
 EVIDENCE = "regen/evidence/seen.toml"
+SUGGESTION = "regen/suggestions/draft.toml"
 RECORD_FILES = {
     "architecture": ARCHITECTURE,
     "unit": UNIT,
     "decision": DECISION,
     "evidence": EVIDENCE,
+    "suggestion": SUGGESTION,
 }
 # The sample repository has no evidence record: the tests that walk the kinds write this one.
 SEEN = (
@@ -50,9 +52,15 @@ def root(tmp_path: Path) -> Path:
     return make_sample_repo(tmp_path / "demo")
 
 
+SUGGESTED = (
+    'unit = "samplepkg.core.calc"\ndate = 2026-12-18\norigin = "a local model"\n'
+    'scope = "add"\ninvariant = "add(x, 0) == x"\nreason = "zero is the identity"\n'
+)
+
+
 def test_fields_describes_the_three_record_kinds():
-    # the name is kept, because the record of the unit names it: there are four kinds
-    assert set(FIELDS) == {"architecture", "unit", "decision", "evidence"}
+    # the name is kept, because the record of the unit names it: there are five kinds
+    assert set(FIELDS) == {"architecture", "unit", "decision", "evidence", "suggestion"}
     for fields in FIELDS.values():
         assert fields and all(isinstance(field, Field) for field in fields)
         keys = [field.key for field in fields]
@@ -76,6 +84,8 @@ def keys_of(fields, data: dict) -> None:
 def seen(root: Path) -> None:
     (root / EVIDENCE).parent.mkdir(exist_ok=True)
     (root / EVIDENCE).write_text(SEEN, encoding="utf-8")
+    (root / SUGGESTION).parent.mkdir(exist_ok=True)
+    (root / SUGGESTION).write_text(SUGGESTED, encoding="utf-8")
 
 
 def test_the_records_of_the_sample_repository_use_only_keys_of_fields(root: Path):
@@ -448,3 +458,40 @@ def test_an_evidence_record_outside_the_schema_is_an_error(root, line, word):
     with pytest.raises(SpecError) as caught:
         load_spec(root)
     assert word in str(caught.value) and "evidence record" in str(caught.value)
+
+
+# --- SPC-10: suggestion records ------------------------------------------------------------
+
+
+def test_a_suggestion_record_is_loaded_with_its_defaults_and_by_its_file_name(root):
+    """SPC-10: a record below regen/suggestions/ is part of the spec, under its file name."""
+    from datetime import date
+
+    assert load_spec(root).suggestions == {}  # the directory may be missing
+    seen(root)
+    record = load_spec(root).suggestions["draft"]
+    assert (record.id, record.unit, record.date) == (
+        "draft",
+        "samplepkg.core.calc",
+        date(2026, 12, 18),
+    )
+    assert (record.scope, record.invariant, record.reason) == (
+        "add",
+        "add(x, 0) == x",
+        "zero is the identity",
+    )
+    assert (record.status, record.became) == ("suggested", "")
+    assert record.source == root / SUGGESTION
+
+
+@pytest.mark.parametrize(
+    ("line", "word"),
+    [('status = "open"\n', "status"), ('weight = "high"\n', "weight")],
+)
+def test_a_suggestion_record_outside_the_schema_is_an_error(root, line, word):
+    """SPC-10: an unknown status and an unknown key stop the load."""
+    seen(root)
+    (root / SUGGESTION).write_text(SUGGESTED + line, encoding="utf-8")
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    assert word in str(caught.value) and "suggestion record" in str(caught.value)

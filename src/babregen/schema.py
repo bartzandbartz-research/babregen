@@ -28,6 +28,7 @@ _TITLES = {
     "unit": "regen/units/<stem>.toml of babregen",
     "decision": "regen/decisions/<id>.toml of babregen",
     "evidence": "regen/evidence/<id>.toml of babregen",
+    "suggestion": "regen/suggestions/<id>.toml of babregen",
 }
 
 

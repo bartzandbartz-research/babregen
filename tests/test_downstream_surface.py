@@ -217,7 +217,7 @@ def test_the_names_that_the_documents_import_exist():
     for name in ("build_context", "find_importers", "load_spec", "make_sample_repo"):
         assert callable(getattr(babregen, name))
     assert callable(scan.defined_evaluations) and hasattr(context, "_stubs")
-    assert isinstance(CHECKS, tuple) and len(CHECKS) == 42
+    assert isinstance(CHECKS, tuple) and len(CHECKS) == 44
     assert (
         json.loads(json.dumps(CHECKS))[0][0] == "INTENT01"
     )  # the report dumps CHECKS as JSON

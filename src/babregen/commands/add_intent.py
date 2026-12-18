@@ -22,6 +22,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
         scope=args.scope,
         invariant=args.invariant,
         reason=args.reason,
+        suggestion=args.suggestion,
         item_id=args.id,
         evaluations=args.evaluation,
         decisions=args.decision,
@@ -43,13 +44,29 @@ def register_kind(sub: argparse._SubParsersAction) -> None:
         help="append one [[intent]] block to the record of a unit",
     )
     command.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
-    command.add_argument("--scope", required=True, help="where the requirement applies")
+    command.add_argument(
+        "--suggestion",
+        default=None,
+        metavar="ID",
+        help="accept the suggestion record ID of the unit: its prose is the default of "
+        "--scope, --invariant and --reason, and the record is marked as accepted",
+    )
+    command.add_argument(
+        "--scope",
+        default=None,
+        help="where the requirement applies (required without --suggestion)",
+    )
     command.add_argument(
         "--invariant",
-        required=True,
-        help="what must remain true, whatever the implementation",
+        default=None,
+        help="what must remain true, whatever the implementation (required without "
+        "--suggestion)",
     )
-    command.add_argument("--reason", required=True, help="why the invariant matters")
+    command.add_argument(
+        "--reason",
+        default=None,
+        help="why the invariant matters (required without --suggestion)",
+    )
     command.add_argument(
         "--id",
         default=None,

@@ -131,6 +131,8 @@ website:
                 file: docs/reference/spec.load_decision.qmd
               - text: "load_evidence"
                 file: docs/reference/spec.load_evidence.qmd
+              - text: "load_suggestion"
+                file: docs/reference/spec.load_suggestion.qmd
               - text: "find_repo_root"
                 file: docs/reference/spec.find_repo_root.qmd
               - text: "resolve_unit"
@@ -149,6 +151,8 @@ website:
                 file: docs/reference/spec.Decision.qmd
               - text: "Evidence"
                 file: docs/reference/spec.Evidence.qmd
+              - text: "Suggestion"
+                file: docs/reference/spec.Suggestion.qmd
               - text: "Alternative"
                 file: docs/reference/spec.Alternative.qmd
               - text: "Field"
@@ -187,6 +191,8 @@ website:
                 file: docs/reference/checks.check_decisions.qmd
               - text: "check_evidence"
                 file: docs/reference/checks.check_evidence.qmd
+              - text: "check_suggestions"
+                file: docs/reference/checks.check_suggestions.qmd
               - text: "Finding"
                 file: docs/reference/checks.Finding.qmd
               - text: "exit_code"
@@ -305,6 +311,8 @@ website:
                 file: docs/reference/write.add_consumer.qmd
               - text: "add_evidence"
                 file: docs/reference/write.add_evidence.qmd
+              - text: "add_suggestion"
+                file: docs/reference/write.add_suggestion.qmd
               - text: "Written"
                 file: docs/reference/write.Written.qmd
           - section: "Judge"
@@ -650,6 +658,7 @@ quartodoc:
         - spec.load_unit
         - spec.load_decision
         - spec.load_evidence
+        - spec.load_suggestion
         - spec.find_repo_root
         - spec.resolve_unit
         - spec.RegenSpec
@@ -659,6 +668,7 @@ quartodoc:
         - spec.Consumer
         - spec.Decision
         - spec.Evidence
+        - spec.Suggestion
         - spec.Alternative
         - spec.Field
         - spec.SpecError
@@ -681,6 +691,7 @@ quartodoc:
         - checks.check_unit
         - checks.check_decisions
         - checks.check_evidence
+        - checks.check_suggestions
         - checks.Finding
         - checks.exit_code
         - checks.summary_line
@@ -744,6 +755,7 @@ quartodoc:
         - write.add_intent
         - write.add_consumer
         - write.add_evidence
+        - write.add_suggestion
         - write.Written
     - title: "Measures"
       desc: |

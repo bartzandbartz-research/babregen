@@ -85,6 +85,19 @@ _SEEN = (
         ),
     ),
 )
+_SUGGESTION = "regen/suggestions/2026-12-18-calc.toml"
+_DRAFTED = (
+    (
+        _SUGGESTION,
+        "",
+        (
+            'unit = "samplepkg.core.calc"\ndate = 2026-12-18\n'
+            'origin = "a local model"\nscope = "add"\n'
+            'invariant = "add(x, 0) == x"\nreason = "zero is the identity"\n'
+            'status = "suggested"\n'
+        ),
+    ),
+)
 
 # A second module of the package, imported by `calc`, for the checks about dependencies.
 _OTHER = (
@@ -381,6 +394,23 @@ EXPLANATIONS: dict[str, Explanation] = {
         "evaluation or the id of a decision record. An observation that became nothing "
         "is `observed` or `dismissed`.",
         setup=_SEEN,
+    ),
+    "PROV14": Explanation(
+        _SUGGESTION,
+        'unit = "samplepkg.core.calcs"',
+        'unit = "samplepkg.core.calc"',
+        "Name the unit by its dotted module name. If the unit is gone, set the status of "
+        "the suggestion to rejected or delete the record.",
+        setup=_DRAFTED,
+    ),
+    "PROV15": Explanation(
+        _SUGGESTION,
+        'status = "accepted"',
+        'status = "suggested"',
+        "Accept a suggestion with `babregen add intent UNIT --suggestion ID`. The command "
+        "appends the intent item to the unit record and then the status and `became` to "
+        "the suggestion. A record that is suggested or rejected names nothing in `became`.",
+        setup=_DRAFTED,
     ),
     "PACE01": Explanation(
         _UNIT,
@@ -691,10 +721,36 @@ review_after = 2027-06-01    # the check warns when an observed record passes th
 # decision. Then the status is "promoted", and `became` names what it became.
 # became = "C-2"
 ''',
+    "suggestion": '''\
+# regen/suggestions/2026-12-18-calc.toml: a suggestion record. It holds one intent item that
+# somebody suggests for a unit: a model, a tool or a person. A suggestion is no authority. It
+# enters no regeneration bundle. The names are those of the sample repository.
+
+unit = "samplepkg.core.calc"   # the dotted module name of the unit
+date = 2026-12-18
+
+# Who or what made the suggestion. For a model: its name and the hash of its prompt.
+origin = "a local model, prompt sha256 0f3a"
+
+# The three prose keys of an intent item, as suggested. Prose is folded: wrap it, write no
+# backslash.
+scope = "add"
+invariant = """
+add(x, 0) returns x for every number x."""
+reason = """
+Callers add an empty batch to a running total and expect the total to stay."""
+
+# The status is suggested (the default), accepted or rejected, and it stands at the end of the
+# file. A person accepts with `babregen add intent UNIT --suggestion ID`: the command appends
+# the intent item to the unit record and the two lines below to this file. A person rejects
+# by writing status = "rejected" here.
+# status = "accepted"
+# became = "C-2"
+''',
 }
 """One complete, commented, valid record for each record kind.
 
-The keys are ``architecture``, ``unit``, ``decision`` and ``evidence``; ``babregen help example KIND`` prints
+The keys are ``architecture``, ``unit``, ``decision``, ``evidence`` and ``suggestion``; ``babregen help example KIND`` prints
 the entry. Each loads with the strict loader.
 """
 
@@ -738,7 +794,8 @@ def example_text(kind: str) -> str:
     """The example record of a kind, as ``babregen help example`` prints it.
 
     Args:
-        kind: ``"architecture"``, ``"unit"``, ``"decision"`` or ``"evidence"``.
+        kind: ``"architecture"``, ``"unit"``, ``"decision"``, ``"evidence"`` or
+            ``"suggestion"``.
 
     Returns:
         str: One complete TOML record with comments and folded prose. It uses the names of

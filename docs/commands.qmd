@@ -27,7 +27,7 @@ refused).
 | [`unit`](#unit) | draft the record of a module and a first evaluation file | yes | a new record, a new test file |
 | [`redraft`](#redraft) | compare the draft of `unit` with the unit records of a commit | yes | no |
 | [`help`](#help) | explain a check ID, or print an example or the JSON Schema of a record kind | no | with `-o` |
-| [`add`](#add) | add a decision record, an intent item, a consumer, a deviation or an observation | yes | the record |
+| [`add`](#add) | add a decision record, an intent item, a consumer, a deviation, an observation or a suggestion | yes | the record |
 | [`coding`](#coding) | code the failures of rejected runs: briefs, a checked proposal, an offline page, the answers | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on three offline pages, with a sealed plant | yes | a review directory |
 | [`run`](#run) | regenerate a unit with a local model, with the options of a profile | yes | a run directory |
@@ -205,7 +205,9 @@ babregen("why", "core.calc")
 
 Below the nodes the command lists the open observations of the unit, the evidence records
 with the status `observed` ([`add evidence`](#add-evidence)). They are no nodes and have no
-hash.
+hash. It also lists the intent items that began as a suggestion, each with the id and the origin
+of its suggestion record, and the suggestions that are still open
+([`add suggestion`](#add-suggestion)).
 
 ### The bundle {#why-bundle}
 
@@ -596,7 +598,7 @@ babregen("help", "schema", "decision", head=10, rooted=False)
 ## add {#add}
 
 `babregen add KIND ...` adds one entry to the records. The kinds are `decision`, `intent`,
-`consumer`, `deviation` and `evidence`. Each kind has its own options, which `babregen add KIND --help`
+`consumer`, `deviation`, `evidence` and `suggestion`. Each kind has its own options, which `babregen add KIND --help`
 lists.
 
 ### add decision {#add-decision}
@@ -640,8 +642,10 @@ babregen(
 ### add intent {#add-intent}
 
 `babregen add intent UNIT --scope T --invariant T --reason T [--id ID] [--evaluation NAME]...
-[--decision ID]...` appends one `[[intent]]` block to the record of the unit. The prose is
-given, never drafted. Every evaluation must be defined in an evaluation file of the unit and
+[--decision ID]... [--suggestion ID]` appends one `[[intent]]` block to the record of the unit.
+The prose is given, never drafted by babregen. With `--suggestion` the command accepts one
+suggestion record ([`add suggestion`](#add-suggestion)), and the three prose options are optional.
+Every evaluation must be defined in an evaluation file of the unit and
 every decision must exist; all wrong names are reported at once, each with a similar name.
 The default id is the dominant `PREFIX-` of the unit with the next number.
 
@@ -735,6 +739,43 @@ When the observation is settled, a person edits the record: `status = "promoted"
 `became`, which names the intent item, the evaluation or the decision that it became, or
 `status = "dismissed"`. `babregen check` reports an observed record that is past its
 `review_after` as `PROV12`.
+
+### add suggestion {#add-suggestion}
+
+`babregen add suggestion UNIT --origin O --scope T --invariant T --reason T [--date D] [--id ID]
+[--dry-run]` creates `regen/suggestions/ID.toml`: one intent item that somebody suggests for the
+unit. `--origin` says who or what made the suggestion. For a model that is its name and the hash
+of its prompt. The record has the status `suggested`. It is no part of the regeneration bundle,
+so it changes no run and no verdict ([schema](schema.qmd#sec-suggestions)).
+
+```{python}
+babregen(
+    "add", "suggestion", "core.calc",
+    "--origin", "a local model, prompt sha256 0f3a",
+    "--scope", "add",
+    "--invariant", "add(x, 0) returns x for every number x.",
+    "--reason", "Callers add an empty batch to a running total.",
+    "--date", "2026-12-18",
+)
+babregen("why", "core.calc")
+babregen(
+    "add", "intent", "core.calc", "--suggestion", "2026-12-18-calc",
+    "--reason", "A caller adds an empty batch and expects the total to stay.",
+    "--dry-run",
+)
+(root / "regen/suggestions/2026-12-18-calc.toml").unlink()
+```
+
+The second output is `babregen why`, which lists the open suggestion below the nodes. The third
+is the acceptance as a dry run: `babregen add intent UNIT --suggestion ID` takes the scope, the
+invariant and the reason from the suggestion, and an option that is given replaces the suggested
+text. Without `--dry-run` the command appends the intent item to the unit record. It then
+appends `status = "accepted"` and `became`, the id of the new item, to the suggestion. One call
+accepts one suggestion, and no command accepts several. A suggestion of another unit and a
+suggestion that is accepted or rejected are refused with exit code 2.
+
+A person rejects a suggestion by appending `status = "rejected"` to the record in an editor.
+Since version 0.28.0.
 
 ## coding {#coding}
 

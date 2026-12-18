@@ -55,6 +55,7 @@ __all__ = [
     "check_architecture",
     "check_decisions",
     "check_evidence",
+    "check_suggestions",
     "check_unit",
     "exit_code",
     "run_checks",
@@ -161,6 +162,12 @@ CHECKS: tuple[tuple[str, str, str], ...] = (
         "PROV13",
         "error",
         "a promoted evidence record does not say what it became",
+    ),
+    ("PROV14", "error", "a suggestion record names a unit that does not exist"),
+    (
+        "PROV15",
+        "error",
+        "the status and `became` of a suggestion record disagree",
     ),
     ("PACE01", "error", "a unit record declares no `pace`"),
     ("PACE02", "error", "a unit's `pace` is not `fast`, `medium` or `slow`"),
@@ -1250,6 +1257,90 @@ def check_evidence(spec: RegenSpec, today: date | None = None) -> list[Finding]:
     return findings
 
 
+def check_suggestions(spec: RegenSpec) -> list[Finding]:
+    """Check every suggestion record: the unit it names and what an accepted one became.
+
+    A suggestion is no authority. It enters no regeneration bundle, so these checks keep
+    the records in order and do not judge the code.
+
+    Args:
+        spec: The loaded spec.
+
+    Returns:
+        list[Finding]: ``PROV14`` errors for a unit that does not exist and ``PROV15``
+            errors for an accepted record whose ``became`` names no intent item of the
+            unit, and for a record that names one without being accepted.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.checks import check_suggestions
+        from babregen.explain import example_text
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            (root / "regen/suggestions").mkdir()
+            record = root / "regen/suggestions/2026-12-18-calc.toml"
+            text = example_text("suggestion") + 'status = "accepted"\n'
+            record.write_text(text, encoding="utf-8")
+            for finding in check_suggestions(load_spec(root)):
+                print(finding.id, finding.message)
+        ```
+    """
+    findings: list[Finding] = []
+    for key in sorted(spec.suggestions):
+        draft = spec.suggestions[key]
+        where = draft.source.relative_to(spec.root).as_posix()
+
+        def at(id_: str, message: str, field: str, close: str | None = None):
+            line = locate(draft.source, field, top_level=True)  # noqa: B023
+            return _finding(id_, where, line, message, close)  # noqa: B023
+
+        unit = spec.units.get(draft.unit)
+        if unit is None:
+            findings.append(
+                at(
+                    "PROV14",
+                    f"unknown unit '{draft.unit}'",
+                    "unit",
+                    similar(draft.unit, spec.units),
+                )
+            )
+            continue
+        ids = [item.id for item in unit.intent]
+        became = draft.became.strip()
+        if draft.status == "accepted" and not became:
+            findings.append(
+                at(
+                    "PROV15",
+                    "the record is accepted and names no intent item in `became`",
+                    "status",
+                )
+            )
+        elif draft.status == "accepted" and became not in ids:
+            findings.append(
+                at(
+                    "PROV15",
+                    f"unit '{draft.unit}' has no intent item '{became}'",
+                    "became",
+                    similar(became, ids),
+                )
+            )
+        elif draft.status != "accepted" and became:
+            findings.append(
+                at(
+                    "PROV15",
+                    f"the record is {draft.status} and names '{became}' in `became`: "
+                    "only an accepted suggestion became an intent item",
+                    "became",
+                )
+            )
+    return findings
+
+
 def run_checks(spec: RegenSpec, today: date | None = None) -> list[Finding]:
     """Run every check: architecture, all units, all decisions, all archived runs.
 
@@ -1262,8 +1353,8 @@ def run_checks(spec: RegenSpec, today: date | None = None) -> list[Finding]:
 
     Returns:
         list[Finding]: Errors first, then warnings. Within a level: the architecture,
-            the units sorted by name, the decisions, the evidence records, the run
-            records.
+            the units sorted by name, the decisions, the evidence records, the suggestion
+            records, the run records.
 
     Examples:
         ```{python}
@@ -1286,6 +1377,7 @@ def run_checks(spec: RegenSpec, today: date | None = None) -> list[Finding]:
         findings.extend(_check_unit(spec, spec.units[name], runs))
     findings.extend(check_decisions(spec, today))
     findings.extend(check_evidence(spec, today))
+    findings.extend(check_suggestions(spec))
     findings.extend(
         _finding(
             "PROV10",

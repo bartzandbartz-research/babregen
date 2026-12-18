@@ -57,6 +57,7 @@ def test_every_command_of_the_parser_has_a_handler_and_says_whether_it_needs_the
         "add consumer",
         "add deviation",
         "add evidence",
+        "add suggestion",
     ]
     for name, parser in (commands | kinds).items():
         defaults = parser._defaults
@@ -84,7 +85,7 @@ def test_a_module_of_the_commands_package_is_registered_without_a_list():
 
 def test_the_schema_command_prints_the_schema_text(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    for kind in ("architecture", "unit", "decision", "evidence"):
+    for kind in ("architecture", "unit", "decision", "evidence", "suggestion"):
         assert main(["help", "schema", kind]) == 0
         assert capsys.readouterr().out == schema_text(kind)
 
@@ -117,11 +118,11 @@ def test_an_unknown_kind_is_an_argument_error(capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == (
-        "babregen: no schema of 'run'; the kinds are: architecture, decision, evidence, unit\n"
+        "babregen: no schema of 'run'; the kinds are: architecture, decision, evidence, suggestion, unit\n"
     )
     assert main(["help", "schema"]) == 2  # the kind is missing
     assert (
-        "the kinds are: architecture, decision, evidence, unit"
+        "the kinds are: architecture, decision, evidence, suggestion, unit"
         in capsys.readouterr().err
     )
 
@@ -339,7 +340,7 @@ def test_the_example_command_prints_the_record_without_a_tree(
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.chdir(tmp_path)
-    for kind in ("architecture", "unit", "decision", "evidence"):
+    for kind in ("architecture", "unit", "decision", "evidence", "suggestion"):
         assert main(["help", "example", kind]) == 0
         assert capsys.readouterr().out == example_text(kind)
     # a wrong kind is an error of the input, no argument error any more
@@ -551,10 +552,12 @@ def test_no_writer_reads_standard_input(tmp_path, capsys, monkeypatch):
 
     monkeypatch.setattr("sys.stdin", Closed())
     repo = make_sample_repo(tmp_path / "repo")
-    with pytest.raises(
-        SystemExit
-    ) as raised:  # a missing option is an error, not a prompt
-        main(["--root", str(repo), "add", "intent", "core.calc", "--scope", "s"])
+    # a missing option is an error, not a prompt
+    call = ["--root", str(repo), "add", "intent", "core.calc", "--scope", "s"]
+    assert main(call) == 2
+    assert "needs invariant, reason" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as raised:
+        main(["--root", str(repo), "add", "suggestion", "core.calc", "--scope", "s"])
     assert raised.value.code == 2
     capsys.readouterr()
     code, _, _ = run_writer(
@@ -598,7 +601,14 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "trace",
     ]
     kinds = list(subparsers(subparsers(build_parser())["add"]))
-    assert kinds == ["decision", "intent", "consumer", "deviation", "evidence"]
+    assert kinds == [
+        "decision",
+        "intent",
+        "consumer",
+        "deviation",
+        "evidence",
+        "suggestion",
+    ]
 
 
 def test_a_command_without_a_position_comes_last():

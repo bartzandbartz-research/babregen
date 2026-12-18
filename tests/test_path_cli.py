@@ -86,7 +86,7 @@ def test_help_explains_a_check_and_prints_examples_and_schemas(tmp_path, capsys)
     listed = capsys.readouterr().out
     assert (
         "babregen help ID" in listed
-        and "architecture, decision, evidence, profile, unit" in listed
+        and "architecture, decision, evidence, profile, suggestion, unit" in listed
     )
     assert main(["help", "eval03"]) == 0
     assert capsys.readouterr().out.startswith("EVAL03")

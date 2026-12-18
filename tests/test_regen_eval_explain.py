@@ -43,6 +43,7 @@ RECORDS = {
     "unit": "regen/units/core.calc.toml",
     "decision": "regen/decisions/why-add.toml",
     "evidence": "regen/evidence/2026-12-18-calc-c-1.toml",
+    "suggestion": "regen/suggestions/2026-12-18-calc.toml",
 }
 
 
@@ -82,7 +83,7 @@ def found(repo: Path) -> set[str]:
 
 def test_every_check_id_has_an_explanation_and_no_other_id_has_one():
     assert list(EXPLANATIONS) == IDS
-    assert len(IDS) == 42
+    assert len(IDS) == 44
     for identifier, entry in EXPLANATIONS.items():
         assert entry.wrong.strip() and entry.right.strip() and entry.fix.strip()
         assert entry.wrong != entry.right, identifier
@@ -148,6 +149,7 @@ def test_every_example_loads_with_the_strict_loader(tmp_path):
         (repo / rel).parent.mkdir(exist_ok=True)
         (repo / rel).write_text(example_text(kind), encoding="utf-8")
     assert load_spec(repo).evidence["2026-12-18-calc-c-1"].status == "observed"
+    assert load_spec(repo).suggestions["2026-12-18-calc"].status == "suggested"
     arch = load_architecture(repo / RECORDS["architecture"])
     unit = load_unit(repo / RECORDS["unit"], arch)
     decision = load_decision(repo / RECORDS["decision"])

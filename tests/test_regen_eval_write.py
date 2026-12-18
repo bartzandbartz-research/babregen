@@ -29,11 +29,12 @@ from babregen import (
     check_unit,
     load_spec,
     new_decision,
+    run_checks,
     scaffold_unit,
     write_unit,
 )
-from babregen.spec import fold, load_decision, load_evidence, load_unit
-from babregen.write import add_evidence
+from babregen.spec import fold, load_decision, load_evidence, load_suggestion, load_unit
+from babregen.write import add_evidence, add_suggestion
 
 pytestmark = pytest.mark.regen
 
@@ -1186,3 +1187,88 @@ def test_add_evidence_refuses_what_it_cannot_place_and_writes_nothing(repo):
     add_evidence(spec, "core.calc", "C-1", evidence_id="seen", **given)
     with pytest.raises(SpecError, match="already exists"):
         add_evidence(load_spec(repo), "core.calc", "C-1", evidence_id="seen", **given)
+
+
+# --- WRT-12: add_suggestion and the acceptance of a suggestion ------------------------------
+
+DRAFT = {
+    "origin": "a local model",
+    "scope": "add",
+    "invariant": "add(x, 0) == x",
+    "reason": "zero is the identity",
+    "suggested_on": date(2026, 12, 1),
+}
+
+
+def test_add_suggestion_writes_a_suggested_record_and_changes_no_unit(repo):
+    """WRT-12: the record is created below regen/suggestions/, loads as suggested, carries
+    no status line, and no unit record changes."""
+    units = {p: p.read_bytes() for p in (repo / "regen/units").iterdir()}
+    done = add_suggestion(load_spec(repo), "core.calc", **DRAFT)
+    assert done.path == repo / "regen/suggestions/2026-12-01-calc.toml"
+    assert done.created and done.written and done.findings == ()
+    draft = load_suggestion(done.path)
+    assert (draft.unit, draft.status, draft.became) == (
+        "samplepkg.core.calc",
+        "suggested",
+        "",
+    )
+    assert "status" not in tomllib.loads(done.text)
+    assert {p: p.read_bytes() for p in (repo / "regen/units").iterdir()} == units
+    again = add_suggestion(load_spec(repo), "core.calc", **DRAFT)
+    assert again.path.name == "2026-12-01-calc-2.toml"
+    assert load_suggestion(done.path) == draft
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="is not a suggestion id"):
+        add_suggestion(
+            load_spec(repo), "core.calc", suggestion_id="Draft.toml", **DRAFT
+        )
+    dry = add_suggestion(load_spec(repo), "core.calc", dry_run=True, **DRAFT)
+    assert not dry.written and snapshot(repo) == before
+
+
+def test_add_intent_accepts_one_suggestion_and_appends_to_both_records(repo):
+    """WRT-12: the item takes the prose of the suggestion unless it is given, and the
+    suggestion gets the status accepted and the id of the item, by appending only."""
+    made = add_suggestion(load_spec(repo), "core.calc", **DRAFT)
+    old = made.path.read_text(encoding="utf-8")
+    done = add_intent(
+        load_spec(repo),
+        "core.calc",
+        suggestion="2026-12-01-calc",
+        reason="zero is the identity of the sum",
+    )
+    spec = load_spec(repo)
+    item = spec.units["samplepkg.core.calc"].intent[-1]
+    assert (item.scope, item.invariant, item.reason) == (
+        "add",
+        "add(x, 0) == x",
+        "zero is the identity of the sum",
+    )
+    assert done.written and item.id in done.text
+    now = made.path.read_text(encoding="utf-8")
+    assert now == old + f'status = "accepted"\nbecame = "{item.id}"\n'
+    assert spec.suggestions["2026-12-01-calc"].became == item.id
+    assert not [f for f in run_checks(spec) if f.path.startswith("regen/suggestions")]
+
+
+def test_a_suggestion_that_cannot_be_accepted_changes_nothing(repo):
+    """WRT-12: an unknown suggestion, one of another unit, one that is settled and a dry
+    run write nothing, and an item without prose and without a suggestion is refused."""
+    add_suggestion(load_spec(repo), "core.calc", suggestion_id="one", **DRAFT)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="unknown suggestion 'two'"):
+        add_intent(load_spec(repo), "core.calc", suggestion="two")
+    with pytest.raises(SpecError, match="needs invariant, reason"):
+        add_intent(load_spec(repo), "core.calc", scope="add")
+    dry = add_intent(load_spec(repo), "core.calc", suggestion="one", dry_run=True)
+    assert not dry.written and "add(x, 0) == x" in dry.text
+    assert snapshot(repo) == before
+    path = repo / "regen/suggestions/one.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8") + 'status = "rejected"\n', encoding="utf-8"
+    )
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="is rejected"):
+        add_intent(load_spec(repo), "core.calc", suggestion="one")
+    assert snapshot(repo) == before

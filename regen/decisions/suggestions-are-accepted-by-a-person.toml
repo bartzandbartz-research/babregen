@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+A suggested intent item is a record of its own, and only a person makes it an intent item"""
+date = 2026-12-18
+status = "active"
+driver = """
+Writing intent items from an empty page is the costliest step for a new user, and Fowler asks
+that a specification be made easy. A model can draft items, but a drafted item that entered a
+unit record unseen would be read as a requirement by the next regeneration, and nobody could
+tell later which items a person wrote. babregen-slm removed its draft commands in release 0.3.0
+for that reason. The owner decided on 2026-12-18 that drafting comes back in a narrow form."""
+decision = """
+A suggested intent item is a suggestion record, regen/suggestions/<id>.toml, with an origin and the
+status suggested, accepted or rejected. It is no part of the regeneration bundle and no node of
+the record graph, so it changes no hash and no verdict. Only babregen writes records: babregen
+add suggestion creates the record, and babregen add intent with the option suggestion accepts
+exactly one suggestion, with the prose that the person may change in the same call. Acceptance
+appends the intent item to the unit record and the status and the id of the item to the
+suggestion, so the write protocol stays append-only. No command accepts several suggestions at once.
+The decision protects this: every intent item of a unit record was accepted by a person, and the
+records show which items began as a suggestion and where the suggestion came from."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-18"
+evidence = [
+    "file:src/babregen/write.py",
+    "file:src/babregen/checks.py",
+    "file:regen/decisions/writers-only-append.toml",
+]
+assumes = [
+    "a person reads a suggestion before accepting it",
+    """
+    a study that needs intent written by a person leaves out the items that a suggestion record
+    names in became""",
+]
+review_after = 2027-06-18
+
+[[alternatives]]
+option = "the model writes intent items into the unit record, marked as drafts"
+rejected_because = """
+a draft in the unit record is part of the bundle, so a model would regenerate against text that
+nobody reviewed"""
+
+[[alternatives]]
+option = "a field origin in the intent item"
+rejected_because = """
+the field would change the bundle of every unit that has a drafted item, and the origin is no
+requirement"""
+
+[[alternatives]]
+option = "a command that accepts all open suggestions of a unit"
+rejected_because = "accepting in bulk is how a plausible but wrong item passes unread"
