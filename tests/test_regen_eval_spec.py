@@ -465,9 +465,7 @@ def test_an_evidence_record_may_name_no_intent_item(root):
     intent is an error."""
     seen(root)
     text = "".join(
-        line
-        for line in SEEN.splitlines(keepends=True)
-        if not line.startswith("intent")
+        line for line in SEEN.splitlines(keepends=True) if not line.startswith("intent")
     )
     assert text != SEEN
     (root / EVIDENCE).write_text(text, encoding="utf-8")
