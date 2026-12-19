@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # ADR 0003: a live layer for babregen, feasibility study
 
-- Status: proposed, 2026-12-19. The study is done. The decisions of section 8 are open.
+- Status: proposed, 2026-12-19. The study and its follow-up (section 10) are done. The
+  decisions of section 8 are open.
 - Scope: no release. A prototype on the branch `feat/live-reader` of babregen-slm and the
   experiment on the branch `feat/live-consumer` of babregen-examples (`mathregen/live/`).
 - Does not change: the records, the bundle, the commands and the zero runtime dependencies
@@ -31,8 +32,12 @@ The verdict has three parts.
 3. On the two units of the study the layer found nothing that the durable evaluations do
    not find. Run on a schedule against the package with a fault, they found all 9 faults and
    named the intent item through the unit record, without a model and without a value of a
-   consumer. The live layer earns its cost only where production shows inputs that no
-   evaluation holds. The study did not test that case.
+   consumer. The follow-up of section 10 looked for faults that the durable evaluations
+   miss and found none in six units: of 117 mutants 6 survive, and none of them changes
+   what a caller sees under an intent item. The 7 regenerated modules that passed the gate
+   agree with the original on every call that was tried. On these units the live layer has
+   nothing to find. It can earn its cost only where production shows a behaviour that no
+   intent item states, and there the pipeline has no record to write.
 
 ## 2. Context
 
@@ -183,8 +188,7 @@ Feasible under condition C, with these limits.
 ## 7. Deviations from the plan of the study
 
 - The faults are written by hand. The plan named the mutants that survive
-  `babregen.mutation`. Those would test what the durable layer misses, which is the
-  question that section 6 leaves open.
+  `babregen.mutation`. Section 10 looks at those.
 - Variant a was not run. Its risk is taken from the sources [8, 9] and from the injection
   control. The prototype gives the model no tool and reads its reply against a closed list,
   so it does not use pi, which the plan named.
@@ -192,8 +196,9 @@ Feasible under condition C, with these limits.
 
 ## 8. Open decisions
 
-1. Whether to go on. The next study would use the surviving mutants and a consumer with
-   inputs that no evaluation holds.
+1. Whether to go on. Section 10 leaves one case for a live layer: behaviour that no
+   intent item states. A next study would need a unit with such behaviour and a real
+   consumer, and decision 3 comes first.
 2. Whether variant d becomes a documented practice first. It needs no code.
 3. An observation without an intent item: a new status, a suggestion record, or nothing.
 4. A key of the evidence record for the trace and the span, now part of `origin`.
@@ -209,8 +214,60 @@ Feasible under condition C, with these limits.
   in `cli.py`, `tests/test_live.py`, the entry in `regen/architecture.toml`.
 - babregen-examples, branch `feat/live-consumer`, `mathregen/live/`: `live_consumer.py`,
   `faults.json`, `run_experiment.py`, `run_evaluations.py`, `score.py`, `results.jsonl`,
-  `traces/`.
-- Nothing is committed on either branch.
+  `traces/`, and for section 10 `mutation/` and the two scripts `compare_regenerated_*.py`.
+
+## 10. Follow-up: what the durable evaluations leave
+
+Section 6 left open what a live layer adds to the durable layer. A fault that it could add
+must pass the durable evaluations and still change what a caller sees. Two sources of such
+faults were searched on the six units of mathregen and spanregen.
+
+Surviving mutants. `babregen mutate` (babregen 0.29.0) planted 117 mutants and the durable
+evaluations killed 111.
+
+| unit | planted | killed | survivors |
+|---|---|---|---|
+| mathregen.fibonacci | 11 | 11 | 0 |
+| mathregen.primes | 31 | 28 | 3 |
+| spanregen.span | 20 | 19 | 1 |
+| spanregen.spanset | 14 | 13 | 1 |
+| spanregen.algebra | 27 | 26 | 1 |
+| spanregen.notation | 14 | 14 | 0 |
+
+Each survivor was compared with the original at the public names of its unit: the three of
+primes on 1,507 calls, the three of spanregen on 40,000 random calls. Five survivors agree
+with the original on every call. They change a private helper or a comparison in a way that
+no caller can see. The sixth, in `Span.__contains__`, returns `None` in place of `False`.
+`k in span` is the same, and only a direct call of the method shows the difference. No
+intent item states the type of that result, and the model judged the call as `conforms`.
+
+Regenerated modules. The archived runs hold 10 modules that a local model wrote from the
+bundle. Each was compared with the original on 3,017 calls (fibonacci), 1,216 calls (primes)
+or 60,126 random calls (spanregen).
+
+| | modules | agree on every call |
+|---|---|---|
+| accepted by the gate | 7 | 7 |
+| rejected by the gate | 3 | 1 |
+
+The two rejected modules that differ hold faults that a small model made and no person
+wrote: `nth_prime(True)` returns 2, and `parse` reads a text in quotes. The pipeline of
+section 4, asked under condition C, found the first (`PRI-3, violates`) and missed the
+second (`NOT-2, conforms`). The three calls of the original that were asked as controls were
+judged `conforms`.
+
+What follows.
+
+- On these units no fault was found that passes the durable evaluations and changes what a
+  caller sees under an intent item. The live layer would have run without a finding.
+- The one difference that a caller can see lies outside every intent item. This is the case
+  in which production can teach something, and it is the case that the pipeline cannot
+  record, because an evidence record needs an intent item (decision 3 of section 8).
+- The gate rejected both modules with a real fault. The live pipeline found one of the two.
+  As a judge it is weaker than the evaluations that the project already has.
+- The limits of section 6 hold here too: six small units without state, input or output,
+  one model, and calls that a script chose. A unit that depends on the world outside, on
+  load or on data that drifts was not studied.
 
 ## Sources
 
