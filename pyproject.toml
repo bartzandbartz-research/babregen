@@ -1,6 +1,6 @@
 [project]
 name = "babregen"
-version = "0.30.0"
+version = "0.31.0"
 description = "Regenerative Software tooling, the successor of spotregen: check intent, evaluations and provenance of regenerable units, and drive regeneration"
 readme = "README.md"
 license = "AGPL-3.0-or-later"

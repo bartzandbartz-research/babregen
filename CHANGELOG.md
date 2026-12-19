@@ -1,4 +1,25 @@
 
+## [0.31.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.30.0...v0.31.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* **docs:** the page on production reads the failed evaluations without colour codes ([f2ae89a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/f2ae89ad1822cb6d9592a15085cba760697812c9))
+
+
+### Documentation
+
+* **adr:** the feasibility study of a live layer (ADR 0003) ([0982cd9](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0982cd970e6255c9e45ca3e10c74e7155659ed6d))
+* **adr:** the follow-up of the study of the live layer ([c3465a3](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c3465a337804aedd645729db77835459be0cc77d))
+* **api:** regenerate quartodoc reference stubs ([c896c46](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c896c46316019287efad909f5d0ef570b82f54c0))
+* **freeze:** executed pages of the observation without an intent item ([206cc32](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/206cc32a7ad8527ef73224ab8d3f9e518a30a727))
+
+
+### Features
+
+* **evidence:** an observation may name no intent item ([62035a7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/62035a7190a66a879198b0e73b0ff0affbbd17e5))
+
+
 ## [0.30.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.29.0...v0.30.0) (2026-12-19)
 
 
