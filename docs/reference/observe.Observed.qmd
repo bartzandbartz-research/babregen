@@ -1,0 +1,29 @@
+# observe.Observed { #babregen.observe.Observed }
+
+```python
+observe.Observed(package, tallies, failures, unjudged, output, from_path=False)
+```
+
+What one run of the durable evaluations against an installed package showed.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name      | Type                                                            | Description                                                                                                                           |
+|-----------|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
+| package   | [Installed](`babregen.observe.Installed`)                       | The package that was observed.                                                                                                        |
+| tallies   | [dict](`dict`)\[[str](`str`), [Tally](`babregen.judge.Tally`)\] | The counts of the run of each unit, by unit name, in the order of the run.                                                            |
+| failures  | [tuple](`tuple`)\[[Failure](`babregen.observe.Failure`), ...\]  | The failed evaluations, one entry for each unit and intent item.                                                                      |
+| unjudged  | [tuple](`tuple`)\[[str](`str`), ...\]                           | The units whose run had an error outside an evaluation: a collection error, a missing pytest, a timeout. Nothing is known about them. |
+| output    | [dict](`dict`)\[[str](`str`), [str](`str`)\]                    | The output of the run of each unit, by unit name.                                                                                     |
+| from_path | [bool](`bool`)                                                  | Whether a directory was named for the package. False when the package of the environment was observed.                                |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.judge import Tally
+from babregen.observe import Installed, Observed
+
+package = Installed("samplepkg", "/venv/lib/samplepkg/__init__.py", "1.2.0", False)
+seen = Observed(package, {"samplepkg.core.calc": Tally(1, 0, 0)}, (), (), {})
+print(seen.exit_code)
+```

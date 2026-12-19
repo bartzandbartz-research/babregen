@@ -1,0 +1,46 @@
+# observe.installed_package { #babregen.observe.installed_package }
+
+```python
+observe.installed_package(spec, python, path=None)
+```
+
+Ask an interpreter where it imports the package of the project from.
+
+The interpreter is started in an empty directory, with `path` as its only
+``PYTHONPATH``, so the answer does not depend on the directory of the caller.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                                                                                             | Default    |
+|--------|----------------------------------------|-------------------------------------------------------------------------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                        | _required_ |
+| python | [Path](`pathlib.Path`)                 | The interpreter of the environment that is observed.                                                                    | _required_ |
+| path   | [Path](`pathlib.Path`) \| None         | A directory that holds the package, put before the environment. ``None`` observes what is installed in the environment. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name      | Type                                      | Description                               |
+|-----------|-------------------------------------------|-------------------------------------------|
+| Installed | [Installed](`babregen.observe.Installed`) | The place and the version of the package. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                        |
+|--------|------------------------------------------------------------|--------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the interpreter cannot be started or does not find the package. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.observe import installed_package
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    seen = installed_package(load_spec(root), Path(sys.executable), root / "src")
+    print(seen.package, seen.in_source_tree)
+```

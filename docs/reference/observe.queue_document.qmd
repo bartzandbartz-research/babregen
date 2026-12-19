@@ -1,0 +1,53 @@
+# observe.queue_document { #babregen.observe.queue_document }
+
+```python
+observe.queue_document(spec, *, status='observed', unit=None, today=None)
+```
+
+The evidence records as the queue that a person works through.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                   | Description                                                                                                          | Default      |
+|--------|----------------------------------------|----------------------------------------------------------------------------------------------------------------------|--------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                     | _required_   |
+| status | [str](`str`) \| None                   | The status of the records that are listed: ``observed``, ``promoted`` or ``dismissed``. ``None`` lists every record. | `'observed'` |
+| unit   | [str](`str`) \| None                   | List and count only the records of this unit, by its name or a unique suffix.                                        | `None`       |
+| today  | [date](`datetime.date`) \| None        | The day that the ages are counted to. Defaults to today (UTC).                                                       | `None`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                              |
+|--------|----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: The keys ``format``, ``today``, ``counts`` (the number of records for each status, whatever `status` says) and ``observations``. An observation holds the keys of its record, its ``id`` and ``path``, ``days`` (from the date of the observation to the day it was settled, or to `today` for an observed record) and ``due`` (observed and past ``review_after``). The observations are sorted by date, then by id. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description             |
+|--------|----------------------------------------|-------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the unit is unknown. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.observe import queue_document
+from babregen.write import add_evidence
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    add_evidence(
+        load_spec(root),
+        "core.calc",
+        origin="a report of a user",
+        statement="add(2, True) returned 3.",
+        observed_on=date(2026, 12, 18),
+    )
+    queue = queue_document(load_spec(root), today=date(2026, 12, 20))
+    print(queue["counts"])
+    print(queue["observations"][0]["days"])
+```

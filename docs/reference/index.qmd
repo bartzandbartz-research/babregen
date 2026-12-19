@@ -119,7 +119,28 @@ unit drafts and the writers of records.
 | [write.add_consumer](write.add_consumer.qmd#babregen.write.add_consumer) | Append one ``[[consumers]]`` block to a unit record: the writer behind ``babregen add consumer``. |
 | [write.add_evidence](write.add_evidence.qmd#babregen.write.add_evidence) | Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``. |
 | [write.add_suggestion](write.add_suggestion.qmd#babregen.write.add_suggestion) | Create ``regen/suggestions/<id>.toml``: the writer behind ``babregen add suggestion``. |
+| [write.promote_evidence](write.promote_evidence.qmd#babregen.write.promote_evidence) | Mark an observed evidence record as promoted: ``babregen observe promote``. |
+| [write.dismiss_evidence](write.dismiss_evidence.qmd#babregen.write.dismiss_evidence) | Mark an observed evidence record as dismissed: ``babregen observe dismiss``. |
 | [write.Written](write.Written.qmd#babregen.write.Written) | What a writer did: the record, the text and, after a write, what is still open. |
+
+## Observations
+
+The part of the third layer of the evaluation suite that needs no model: the run
+of the durable evaluations against the package that is installed, the evidence
+records of a failed run, and the queue that a person works through.
+
+
+| | |
+| --- | --- |
+| [observe.observe_run](observe.observe_run.qmd#babregen.observe.observe_run) | Run the durable evaluations of `units` against the package that is installed. |
+| [observe.write_failures](observe.write_failures.qmd#babregen.observe.write_failures) | Write one evidence record for each failure whose signal no record holds. |
+| [observe.queue_document](observe.queue_document.qmd#babregen.observe.queue_document) | The evidence records as the queue that a person works through. |
+| [observe.installed_package](observe.installed_package.qmd#babregen.observe.installed_package) | Ask an interpreter where it imports the package of the project from. |
+| [observe.signal_key](observe.signal_key.qmd#babregen.observe.signal_key) | The stable key of failed evaluations of one unit under one intent item. |
+| [observe.Observed](observe.Observed.qmd#babregen.observe.Observed) | What one run of the durable evaluations against an installed package showed. |
+| [observe.Failure](observe.Failure.qmd#babregen.observe.Failure) | The failed durable evaluations of one unit under one intent item. |
+| [observe.Installed](observe.Installed.qmd#babregen.observe.Installed) | The package that an interpreter imports: where it lies and which version it has. |
+| [observe.QUEUE_FORMAT](observe.QUEUE_FORMAT.qmd#babregen.observe.QUEUE_FORMAT) | The number of the layout of the document that `queue_document` returns. |
 
 ## Measures
 

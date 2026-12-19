@@ -11,6 +11,9 @@ spec.Evidence(
     status,
     review_after,
     became,
+    signal,
+    settled,
+    reason,
     source,
 )
 ```
@@ -25,18 +28,21 @@ decision, and the record then names what it became.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name         | Type                                          | Description                                                                                                                        |
-|--------------|-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| id           | [str](`str`)                                  | File stem in ``regen/evidence/``.                                                                                                  |
-| unit         | [str](`str`)                                  | Dotted module name of the unit that the observation is about.                                                                      |
-| intent       | [str](`str`)                                  | Id of the intent item that the observation is about. Empty when no intent item of the unit states the behaviour that was observed. |
-| date         | [date](`babregen.spec.Evidence.date`)         | When the observation was made.                                                                                                     |
-| origin       | [str](`str`)                                  | Where the observation comes from: an incident, a log, a report of a user.                                                          |
-| statement    | [str](`str`)                                  | What was observed.                                                                                                                 |
-| status       | [str](`str`)                                  | ``observed``, ``promoted`` or ``dismissed``.                                                                                       |
-| review_after | [date](`babregen.spec.Evidence.date`) \| None | Date after which `check` reports an observed record as due.                                                                        |
-| became       | [str](`str`)                                  | What a promoted observation became: an intent id, an evaluation or a decision id.                                                  |
-| source       | [Path](`pathlib.Path`)                        | Path of the TOML file.                                                                                                             |
+| Name         | Type                                          | Description                                                                                                                                                 |
+|--------------|-----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| id           | [str](`str`)                                  | File stem in ``regen/evidence/``.                                                                                                                           |
+| unit         | [str](`str`)                                  | Dotted module name of the unit that the observation is about.                                                                                               |
+| intent       | [str](`str`)                                  | Id of the intent item that the observation is about. Empty when no intent item of the unit states the behaviour that was observed.                          |
+| date         | [date](`babregen.spec.Evidence.date`)         | When the observation was made.                                                                                                                              |
+| origin       | [str](`str`)                                  | Where the observation comes from: an incident, a log, a report of a user.                                                                                   |
+| statement    | [str](`str`)                                  | What was observed.                                                                                                                                          |
+| status       | [str](`str`)                                  | ``observed``, ``promoted`` or ``dismissed``.                                                                                                                |
+| review_after | [date](`babregen.spec.Evidence.date`) \| None | Date after which `check` reports an observed record as due.                                                                                                 |
+| became       | [str](`str`)                                  | What a promoted observation became: an intent id, an evaluation, a decision id, or the commit or the address of a repair (``commit:<sha>``, ``url:<url>``). |
+| signal       | [str](`str`)                                  | The stable key of the signal that a tool wrote the record for. A tool writes a signal once. Empty for a record that a person wrote.                         |
+| settled      | [date](`babregen.spec.Evidence.date`) \| None | When the record was promoted or dismissed.                                                                                                                  |
+| reason       | [str](`str`)                                  | Why the record was dismissed, or a note on what it became.                                                                                                  |
+| source       | [Path](`pathlib.Path`)                        | Path of the TOML file.                                                                                                                                      |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -56,6 +62,9 @@ seen = Evidence(
     status="observed",
     review_after=None,
     became="",
+    signal="",
+    settled=None,
+    reason="",
     source=Path("regen/evidence/2026-12-18-calc-c-1.toml"),
 )
 print(seen.unit, seen.intent, seen.status)

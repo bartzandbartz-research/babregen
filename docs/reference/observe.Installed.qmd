@@ -1,0 +1,25 @@
+# observe.Installed { #babregen.observe.Installed }
+
+```python
+observe.Installed(package, place, version, in_source_tree)
+```
+
+The package that an interpreter imports: where it lies and which version it has.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name           | Type           | Description                                                                                              |
+|----------------|----------------|----------------------------------------------------------------------------------------------------------|
+| package        | [str](`str`)   | The name of the top-level package.                                                                       |
+| place          | [str](`str`)   | The file of the package as the interpreter finds it.                                                     |
+| version        | [str](`str`)   | The version of the installed distribution. Empty when the package is a plain directory without metadata. |
+| in_source_tree | [bool](`bool`) | Whether the place lies in the source tree of the repository.                                             |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.observe import Installed
+
+seen = Installed("samplepkg", "/venv/lib/samplepkg/__init__.py", "1.2.0", False)
+print(seen.label)
+```

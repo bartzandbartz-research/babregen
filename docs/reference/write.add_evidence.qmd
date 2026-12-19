@@ -11,13 +11,15 @@ write.add_evidence(
     observed_on=None,
     review_after=None,
     evidence_id=None,
+    signal=None,
     dry_run=False,
 )
 ```
 
 Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``.
 
-The record holds one observation about a unit, with the status ``observed``. It
+The record holds one observation about a unit. It has no ``status`` line, which
+means ``observed``, so that settling the record appends to it. It
 names the intent item that the observation is about, or none when no intent item of
 the unit states the behaviour that was observed. It enters no regeneration bundle.
 An existing file is never overwritten.
@@ -34,6 +36,7 @@ An existing file is never overwritten.
 | observed_on  | [date](`datetime.date`) \| None        | The date of the observation. Defaults to today (UTC).                                                                                                     | `None`     |
 | review_after | [date](`datetime.date`) \| None        | Date after which the check reports the record as due.                                                                                                     | `None`     |
 | evidence_id  | [str](`str`) \| None                   | The file name without ``.toml``. Defaults to the date, the stem of the unit and the intent id (when one is given), with a number when that name is taken. | `None`     |
+| signal       | [str](`str`) \| None                   | The stable key of the signal, when a tool writes the record. The caller decides whether a signal that a record holds is written again.                    | `None`     |
 | dry_run      | [bool](`bool`)                         | Return the text and write nothing.                                                                                                                        | `False`    |
 
 ## Returns {.doc-section .doc-section-returns}

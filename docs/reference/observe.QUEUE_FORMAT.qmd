@@ -1,0 +1,5 @@
+# observe.QUEUE_FORMAT { #babregen.observe.QUEUE_FORMAT }
+
+`observe.QUEUE_FORMAT`
+
+The number of the layout of the document that `queue_document` returns.

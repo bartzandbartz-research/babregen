@@ -7,7 +7,8 @@ start.next_step(root)
 Read the state of the project at `root` and name the next step.
 
 The order is that of the work: the architecture file, a first unit record, a clean
-check, then the units whose records changed since their newest run.
+check, then the units whose records changed since their newest run, and last the
+observations that wait for a person.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -17,10 +18,10 @@ check, then the units whose records changed since their newest run.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                          | Description                                                              |
-|--------|-------------------------------|--------------------------------------------------------------------------|
-| Step   | [Step](`babregen.start.Step`) | The reason and the command. The command is empty when the check is clean |
-|        | [Step](`babregen.start.Step`) | and no unit is stale.                                                    |
+| Name   | Type                          | Description                                                               |
+|--------|-------------------------------|---------------------------------------------------------------------------|
+| Step   | [Step](`babregen.start.Step`) | The reason and the command. The command is empty when the check is clean, |
+|        | [Step](`babregen.start.Step`) | no unit is stale and no observation waits.                                |
 
 ## Examples {.doc-section .doc-section-examples}
 

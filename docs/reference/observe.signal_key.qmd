@@ -1,0 +1,34 @@
+# observe.signal_key { #babregen.observe.signal_key }
+
+```python
+observe.signal_key(unit, intent, version, evaluations)
+```
+
+The stable key of failed evaluations of one unit under one intent item.
+
+The key depends on the unit, the intent item, the version of the package and the
+names of the failed evaluations, and on nothing else. The same failure of the same
+version has the same key on every machine and every day.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                   | Description                                        | Default    |
+|-------------|--------------------------------------------------------|----------------------------------------------------|------------|
+| unit        | [str](`str`)                                           | Dotted module name of the unit.                    | _required_ |
+| intent      | [str](`str`)                                           | Id of the intent item, or empty.                   | _required_ |
+| version     | [str](`str`)                                           | The version of the package, or empty.              | _required_ |
+| evaluations | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | The names of the failed evaluations, in any order. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                         |
+|--------|--------------|-------------------------------------|
+| str    | [str](`str`) | ``run:`` and 16 hexadecimal digits. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.observe import signal_key
+
+print(signal_key("samplepkg.core.calc", "C-1", "1.2.0", ["test_add"]))
+```

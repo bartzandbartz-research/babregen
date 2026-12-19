@@ -1,0 +1,59 @@
+# observe.write_failures { #babregen.observe.write_failures }
+
+```python
+observe.write_failures(
+    spec,
+    observed,
+    *,
+    observed_on=None,
+    review_after=None,
+    dry_run=False,
+)
+```
+
+Write one evidence record for each failure whose signal no record holds.
+
+A signal that an evidence record holds is not written again, whatever the status of
+that record: a dismissed failure of one version does not come back every night. A
+new version of the package gives a new signal.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name         | Type                                    | Description                                            | Default    |
+|--------------|-----------------------------------------|--------------------------------------------------------|------------|
+| spec         | [RegenSpec](`babregen.spec.RegenSpec`)  | The loaded spec.                                       | _required_ |
+| observed     | [Observed](`babregen.observe.Observed`) | What `observe_run` returned.                           | _required_ |
+| observed_on  | [date](`datetime.date`) \| None         | The date of the records. Defaults to today (UTC).      | `None`     |
+| review_after | [date](`datetime.date`) \| None         | Date after which the check reports the records as due. | `None`     |
+| dry_run      | [bool](`bool`)                          | Build the records and write nothing.                   | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                                                                   | Description                                                                                                                                                                                                                      |
+|--------|----------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[tuple](`tuple`)\[[Failure](`babregen.observe.Failure`), [Written](`babregen.write.Written`) \| None, [str](`str`)\]\] | list[tuple[Failure, Written \| None, str]]: For every failure, in the order of `observed`, what was written and the id of the record that holds the signal. The written part is ``None`` for a signal that a record held before. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import shutil
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.observe import observe_run, write_failures
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    released = Path(tmp) / "released"
+    shutil.copytree(root / "src", released)
+    module = released / "samplepkg/core/calc.py"
+    module.write_text(module.read_text().replace("a + b", "a - b"))
+    spec = load_spec(root)
+    seen = observe_run(spec, [], Path(sys.executable), timeout=120, path=released)
+    for failure, written, record in write_failures(spec, seen):
+        print(failure.intent, written is not None)
+    for failure, written, record in write_failures(load_spec(root), seen):
+        print(failure.intent, written is not None)
+```

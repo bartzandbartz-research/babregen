@@ -1,0 +1,64 @@
+# write.dismiss_evidence { #babregen.write.dismiss_evidence }
+
+```python
+write.dismiss_evidence(
+    spec,
+    evidence_id,
+    reason,
+    *,
+    settled_on=None,
+    dry_run=False,
+)
+```
+
+Mark an observed evidence record as dismissed: ``babregen observe dismiss``.
+
+A dismissed observation changes nothing. The record stays, and the status
+``dismissed``, the date ``settled`` and the reason are appended to it, so that the
+next person who sees the same behaviour finds the judgement.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                   | Description                                                | Default    |
+|-------------|----------------------------------------|------------------------------------------------------------|------------|
+| spec        | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                           | _required_ |
+| evidence_id | [str](`str`)                           | The id of the record, its file name without ``.toml``.     | _required_ |
+| reason      | [str](`str`)                           | Why nothing follows from the observation (prose).          | _required_ |
+| settled_on  | [date](`datetime.date`) \| None        | The date of the step. Defaults to today (UTC).             | `None`     |
+| dry_run     | [bool](`bool`)                         | Return the lines that would be appended and write nothing. | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name    | Type                                | Description                                                       |
+|---------|-------------------------------------|-------------------------------------------------------------------|
+| Written | [Written](`babregen.write.Written`) | The record, the appended lines and the findings about the record. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                   | Description                                                                                                                                      |
+|--------|----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`) | If the record is unknown or not observed any more, the reason is blank, the date is before the observation, or the record has a ``status`` line. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.write import add_evidence, dismiss_evidence
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    add_evidence(
+        load_spec(root),
+        "core.calc",
+        origin="a log of a consumer",
+        statement="add(0.1, 0.2) returned 0.30000000000000004.",
+        evidence_id="seen-1",
+    )
+    done = dismiss_evidence(
+        load_spec(root), "seen-1", "binary floats are no promise", dry_run=True
+    )
+    print(done.text)
+```

@@ -18,9 +18,9 @@ checks keep the records in order and do not judge the code.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                                                   | Description                                                                                                                                                                                                      |
-|--------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | list[Finding]: ``PROV11`` errors for a unit or an intent item that does not exist, ``PROV12`` warnings for observed records past ``review_after`` and ``PROV13`` errors for promoted records without ``became``. |
+| Name   | Type                                                   | Description                                                                                                                                                                                                                                                                                                                                                                             |
+|--------|--------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[Finding](`babregen.checks.Finding`)\] | list[Finding]: ``PROV11`` errors for a unit or an intent item that does not exist, ``PROV12`` warnings for observed records past ``review_after``, ``PROV13`` errors for promoted records without ``became`` and ``PROV16`` errors for a settled record without the date ``settled``, a dismissed record without a reason, and an observed record that names ``settled`` or ``became``. |
 
 ## Examples {.doc-section .doc-section-examples}
 

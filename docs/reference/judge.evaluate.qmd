@@ -1,7 +1,16 @@
 # judge.evaluate { #babregen.judge.evaluate }
 
 ```python
-judge.evaluate(worktree, tests, python, source_dir, timeout, *, requires=())
+judge.evaluate(
+    worktree,
+    tests,
+    python,
+    source_dir,
+    timeout,
+    *,
+    requires=(),
+    options=(),
+)
 ```
 
 Run `tests` like `run_pytest`, counting a timeout as one error.
@@ -16,6 +25,7 @@ Run `tests` like `run_pytest`, counting a timeout as one error.
 | source_dir | [str](`str`)                                           | Directory (relative to `worktree`) that holds the package.           | _required_ |
 | timeout    | [float](`float`)                                       | Seconds the run may take. There is no default.                       | _required_ |
 | requires   | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Names of the executables the tests start (``requires`` of the unit). | `()`       |
+| options    | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Further options of pytest, placed before the tests.                  | `()`       |
 
 ## Returns {.doc-section .doc-section-returns}
 

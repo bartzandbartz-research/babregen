@@ -1,0 +1,61 @@
+# observe.observe_run { #babregen.observe.observe_run }
+
+```python
+observe.observe_run(spec, units, python, *, timeout, path=None)
+```
+
+Run the durable evaluations of `units` against the package that is installed.
+
+The evaluation files and the records are those of the repository. The package is the
+one that `python` imports: the released package of its environment, or the
+directory `path`. A record names the version of the package and no path of the
+machine. The source tree of the repository is not on the path of the run,
+and a ``pythonpath`` setting of pytest is switched off. A ``conftest.py`` that
+changes the path can still put the source tree first.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                                   | Description                                                                        | Default    |
+|---------|--------------------------------------------------------|------------------------------------------------------------------------------------|------------|
+| spec    | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.                                                                   | _required_ |
+| units   | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | Unit names or unique suffixes. Empty for every unit that lists an evaluation file. | _required_ |
+| python  | [Path](`pathlib.Path`)                                 | The interpreter of the environment that is observed. It needs pytest.              | _required_ |
+| timeout | [float](`float`)                                       | Seconds that the run of one unit may take.                                         | _required_ |
+| path    | [Path](`pathlib.Path`) \| None                         | A directory that holds the package, put before the environment.                    | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name     | Type                                    | Description                                                                   |
+|----------|-----------------------------------------|-------------------------------------------------------------------------------|
+| Observed | [Observed](`babregen.observe.Observed`) | The package, the counts, the failures and the units that could not be judged. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                                                           |
+|--------|------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the interpreter does not find the package, or finds it in the source tree of the repository while `path` does not name that place. |
+|        | [SpecError](`babregen.spec.SpecError`)                     | If a unit is unknown.                                                                                                                 |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import shutil
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.observe import observe_run
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    released = Path(tmp) / "released"
+    shutil.copytree(root / "src", released)
+    module = released / "samplepkg/core/calc.py"
+    module.write_text(module.read_text().replace("a + b", "a - b"))
+    seen = observe_run(
+        load_spec(root), [], Path(sys.executable), timeout=120, path=released
+    )
+    for failure in seen.failures:
+        print(failure.intent, failure.statement)
+```

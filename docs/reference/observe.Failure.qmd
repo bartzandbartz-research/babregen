@@ -1,0 +1,26 @@
+# observe.Failure { #babregen.observe.Failure }
+
+```python
+observe.Failure(unit, intent, evaluations, statement, signal)
+```
+
+The failed durable evaluations of one unit under one intent item.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name        | Type                                  | Description                                                                                                    |
+|-------------|---------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| unit        | [str](`str`)                          | Dotted module name of the unit.                                                                                |
+| intent      | [str](`str`)                          | Id of the intent item that names the evaluations. Empty for evaluations that no intent item of the unit names. |
+| evaluations | [tuple](`tuple`)\[[str](`str`), ...\] | The names of the failed evaluations, sorted.                                                                   |
+| statement   | [str](`str`)                          | What was observed, in one sentence that this module builds.                                                    |
+| signal      | [str](`str`)                          | The stable key of the failure (`signal_key`).                                                                  |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.observe import Failure, signal_key
+
+key = signal_key("samplepkg.core.calc", "C-1", "1.2.0", ["test_add"])
+print(Failure("samplepkg.core.calc", "C-1", ("test_add",), "test_add failed.", key))
+```
