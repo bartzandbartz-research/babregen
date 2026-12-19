@@ -1,4 +1,18 @@
 
+## [0.33.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.32.0...v0.33.0) (2026-12-20)
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at babregen-v0.32.0 ([502311e](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/502311e7b3e4667b9d77f52c1079b4e7b2deb934))
+* **adr:** the regeneration of the closed loop was walked with the local model ([c3c776b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/c3c776b9aabd9eb1e8b8ed49a4d6e1d864ea7049))
+
+
+### Features
+
+* **review:** print a gate and a coding as JSON documents ([5e49d54](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5e49d5441573cbcbc367e4a7f92e2f06e0cd6350))
+
+
 ## [0.32.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.31.0...v0.32.0) (2026-12-19)
 
 
