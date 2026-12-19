@@ -29,6 +29,8 @@ project:
     - "docs/tutorials/full-workflow/propose_coding.py"
     - "docs/demo/gate-blind.html"
     - "docs/demo/coding-own.html"
+    # The entry for BibTeX, offered for download by docs/cite.qmd.
+    - "CITATION.bib"
   pre-render: docs/pre-render.py
 
 filters:
@@ -115,6 +117,8 @@ website:
             file: docs/tutorials/vectors.qmd
       - text: "Scoring and regeneration"
         file: docs/drivers.qmd
+      - text: "How to cite"
+        file: docs/cite.qmd
       - section: "API Reference"
         contents:
           - text: "Overview"

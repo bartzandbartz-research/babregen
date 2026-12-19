@@ -164,6 +164,31 @@ table of checks, so this table cannot go stale.
   [ADRs of spotregen 0.15.0](https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/tree/v0.15.0/docs/adr).
 * Source and issues: <https://gitlab.git.nrw/thomas.bartz-beielstein/babregen>.
 
+## How to cite
+
+A publication that uses babregen cites the article that introduces the tool:
+
+> Bartz-Beielstein, T., Klimm, M. S., and Hinterleitner, A. (2026). Regenerative Coding: Deleting Code Without Losing Knowledge? A Case Study with babregen and Local Small Language Models. arXiv:2610.17197. <https://doi.org/10.48550/arXiv.2610.17197>
+
+The entry for BibTeX is the file
+[CITATION.bib](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/CITATION.bib?inline=false) of the repository, to copy or to download:
+
+```bibtex
+@misc{bart26x,
+  author        = {Bartz-Beielstein, Thomas and Klimm, Marcel Samuel and Hinterleitner, Alexander},
+  title         = {Regenerative Coding: Deleting Code Without Losing Knowledge? {A} Case Study with {babregen} and Local Small Language Models},
+  year          = {2026},
+  eprint        = {2610.17197},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SE},
+  doi           = {10.48550/arXiv.2610.17197},
+  url           = {https://arxiv.org/abs/2610.17197}
+}
+```
+
+[How to cite](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/cite.html) of the documentation shows the same entry;
+`CITATION.cff` holds it in the Citation File Format.
+
 ## Develop
 
 ```bash

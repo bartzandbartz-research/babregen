@@ -10,7 +10,7 @@ SPDX-FileCopyrightText = "2026 bartzbeielstein"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
-path = ["docs/**", "README.md", "QUICKSTART.md", "CHANGELOG.md", "CONTRIBUTING.md", "RELEASING.md", "regen/README.md", "_quarto.yml", "index.qmd"]
+path = ["docs/**", "README.md", "QUICKSTART.md", "CHANGELOG.md", "CONTRIBUTING.md", "RELEASING.md", "regen/README.md", "_quarto.yml", "index.qmd", "CITATION.bib", "CITATION.cff"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 bartzbeielstein"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
