@@ -63,7 +63,7 @@ module = installed / "samplepkg/core/calc.py"
 module.write_text(module.read_text().replace("return a + b", "return a - b"))
 
 done = subprocess.run(
-    [sys.executable, "-m", "pytest", "-q", "-m", "regen", "-rf", "-p", "no:cacheprovider"],
+    [sys.executable, "-m", "pytest", "-q", "-m", "regen", "-rf", "--color=no"],
     cwd=root,
     env=dict(os.environ, PYTHONPATH=str(installed)),
     capture_output=True,
@@ -71,6 +71,7 @@ done = subprocess.run(
     check=False,
 )
 failed = sorted(set(re.findall(r"^FAILED \S+::(\w+)", done.stdout, re.MULTILINE)))
+assert failed, done.stdout
 print("exit code:", done.returncode)
 print("failed evaluations:", failed)
 ```
