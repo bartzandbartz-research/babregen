@@ -273,9 +273,27 @@ babregen-slm and the pin of the article.
 - The durable evaluations of the new unit `observe` (`tests/test_regen_eval_observe.py`)
   and of the writers (`WRT-13`), the check (`CHK-17`), the new keys (`SPC-11`) and
   `next` (`STA-4`).
-- The walk of the closed loop on a copy of mathregen is reported in the final message of
-  the work and in the knowledge base. It is no part of the test suite, because it needs
-  a local model.
+- `make verify` on the branch: 2435 tests passed, 1 skipped, and the pages rendered.
+  `babregen check` on the tool itself: 29 units, 0 errors, 0 warnings.
+- The closed loop on a scratch copy of mathregen at the tag `babregen-v0.31.0`, by
+  commands only, on 2026-12-19. It is no part of the test suite.
+  - Case a: a build of mathregen with a fault in `nth_prime` was installed into a fresh
+    environment. `observe run --python --write` reported 3 failed evaluations of
+    `primes`, wrote one record each for `PRI-1` and `PRI-2` and ended with exit code 1.
+    A second run wrote nothing. Both records were promoted with `commit:<sha>`. An
+    interpreter without the package was refused with exit code 2.
+  - Case b: `add evidence primes` without an intent item, about a caller that reads the
+    message of the `ValueError`. `add decision`, a new evaluation and
+    `add intent --observation` made it `PRI-4` and promoted the record. `stale` named
+    `primes` with the added intent item, the added decision and the changed evaluation
+    file, and `next` named `babregen run mathregen.primes`.
+  - The gate: `babregen score` rejected a candidate with another wording of the message
+    (10 passed, 1 failed) and accepted one that keeps it (11 passed). After the commit
+    `stale` named no unit, and `check --strict` reported 0 errors and 0 warnings.
+  - Not walked: the regeneration by the local model. The server of LM Studio answered
+    every request with `fetch failed` on that day, so `babregen run` ended as `aborted`
+    with `http_400`. The step is the one that `babregen run` has had since 0.11.0, and
+    the layer adds nothing to it.
 
 ## 13. Deviations from the plan
 
@@ -288,6 +306,8 @@ babregen-slm and the pin of the article.
   the record is observed, which would bring a dismissed failure back every night.
 - `judge.run_pytest` and `judge.evaluate` got the keyword `options`, so that the run can
   switch off the `pythonpath` setting of pytest.
+- `add intent --observation` checks the day of the settlement before it appends the
+  item. A first version appended the item and then refused the promotion.
 - The walk of cases a and b is the page `docs/production.qmd`. The tutorials that use
   babregen-examples get their section when the examples have the tag of the release.
 
