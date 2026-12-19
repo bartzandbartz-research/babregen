@@ -410,16 +410,19 @@ class Architecture:
 
 @dataclass(frozen=True)
 class Evidence:
-    """An evidence record: one observation about an intent item of a unit.
+    """An evidence record: one observation about a unit.
 
-    An observation is no authority. It enters no regeneration bundle and changes no
+    The record names the intent item that the observation is about. It names none when
+    no intent item of the unit states the behaviour that was observed. An observation is
+    no authority. It enters no regeneration bundle and changes no
     verdict. A person promotes it with a new intent item, a new evaluation or a new
     decision, and the record then names what it became.
 
     Attributes:
         id: File stem in ``regen/evidence/``.
         unit: Dotted module name of the unit that the observation is about.
-        intent: Id of the intent item that the observation is about.
+        intent: Id of the intent item that the observation is about. Empty when no
+            intent item of the unit states the behaviour that was observed.
         date: When the observation was made.
         origin: Where the observation comes from: an incident, a log, a report of a user.
         statement: What was observed.
@@ -877,8 +880,9 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         Field(
             "intent",
             "text",
-            required=True,
-            doc="Id of the intent item that the observation is about.",
+            nonblank=True,
+            doc="Id of the intent item that the observation is about. "
+            "Absent when no intent item states the behaviour that was observed.",
         ),
         Field("date", "date", required=True, doc="When the observation was made."),
         Field(

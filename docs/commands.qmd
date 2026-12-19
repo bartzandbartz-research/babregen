@@ -859,9 +859,10 @@ own. Since version 0.13.0.
 
 ### add evidence {#add-evidence}
 
-`babregen add evidence UNIT INTENT-ID --origin O --statement S [--date D] [--review-after D]
-[--id ID] [--dry-run]` creates `regen/evidence/ID.toml`: one observation about an intent item
-of a unit. `--origin` says where the observation comes from, and `--statement` says what was
+`babregen add evidence UNIT [INTENT-ID] --origin O --statement S [--date D] [--review-after D]
+[--id ID] [--dry-run]` creates `regen/evidence/ID.toml`: one observation about a unit. With
+`INTENT-ID` the observation is about that intent item. Without it, no intent item of the unit
+states the behaviour that was observed. `--origin` says where the observation comes from, and `--statement` says what was
 observed. The record has the status `observed`. It is no part of the regeneration bundle, so
 it changes no run and no verdict ([schema](schema.qmd#sec-evidence)).
 
@@ -887,6 +888,22 @@ When the observation is settled, a person edits the record: `status = "promoted"
 `became`, which names the intent item, the evaluation or the decision that it became, or
 `status = "dismissed"`. `babregen check` reports an observed record that is past its
 `review_after` as `PROV12`.
+
+An observation that no intent item states is written without the intent id. The record has
+no key `intent`, its file name is the date and the stem of the unit, and `babregen why`
+shows `-` in the place of the id.
+
+```{python}
+babregen(
+    "add", "evidence", "core.calc",
+    "--origin", "a log of a consumer",
+    "--statement", "add(0.1, 0.2) returned 0.30000000000000004.",
+    "--date", "2026-12-19", "--dry-run",
+)
+```
+
+The page [Observations from production](production.qmd) says when to write such a record
+and what a person does with it. The intent id is optional since version 0.31.0.
 
 ### add suggestion {#add-suggestion}
 

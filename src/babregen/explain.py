@@ -699,12 +699,14 @@ the copies drift, and a fix would have to be made three times."""
 ''',
     "evidence": '''\
 # regen/evidence/2026-12-18-calc-c-1.toml: an evidence record. It holds one observation
-# about an intent item of a unit: something a running system or a user showed. An
-# observation is no authority. It enters no regeneration bundle. The names are those of
-# the sample repository.
+# about a unit: something a running system or a user showed. An observation is no
+# authority. It enters no regeneration bundle. The names are those of the sample
+# repository.
 
 unit = "samplepkg.core.calc"   # the dotted module name of the unit
-intent = "C-1"                 # the id of the intent item that the observation is about
+# The id of the intent item that the observation is about. Leave the key out when no
+# intent item of the unit states the behaviour that was observed.
+intent = "C-1"
 date = 2026-12-18
 
 # Where the observation comes from, and what was observed. Prose is folded: wrap it,

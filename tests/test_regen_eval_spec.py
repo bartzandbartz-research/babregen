@@ -460,6 +460,24 @@ def test_an_evidence_record_outside_the_schema_is_an_error(root, line, word):
     assert word in str(caught.value) and "evidence record" in str(caught.value)
 
 
+def test_an_evidence_record_may_name_no_intent_item(root):
+    """SPC-9: a record without the key intent loads with an empty intent, and a blank
+    intent is an error."""
+    seen(root)
+    text = "".join(
+        line
+        for line in SEEN.splitlines(keepends=True)
+        if not line.startswith("intent")
+    )
+    assert text != SEEN
+    (root / EVIDENCE).write_text(text, encoding="utf-8")
+    assert load_spec(root).evidence["seen"].intent == ""
+    (root / EVIDENCE).write_text(text + 'intent = " "\n', encoding="utf-8")
+    with pytest.raises(SpecError) as caught:
+        load_spec(root)
+    assert "intent" in str(caught.value)
+
+
 # --- SPC-10: suggestion records ------------------------------------------------------------
 
 

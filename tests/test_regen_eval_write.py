@@ -1189,6 +1189,26 @@ def test_add_evidence_refuses_what_it_cannot_place_and_writes_nothing(repo):
         add_evidence(load_spec(repo), "core.calc", "C-1", evidence_id="seen", **given)
 
 
+def test_add_evidence_without_an_item_writes_a_record_that_names_none(repo):
+    """WRT-11: without an intent item the record has no key intent, its name is the date
+    and the unit, and it loads with an empty intent."""
+    given = {"origin": "o", "statement": "s", "observed_on": date(2026, 12, 1)}
+    done = add_evidence(load_spec(repo), "core.calc", **given)
+    assert done.path == repo / "regen/evidence/2026-12-01-calc.toml"
+    assert done.created and done.written and done.findings == ()
+    assert "intent" not in tomllib.loads(done.text)
+    seen = load_evidence(done.path)
+    assert (seen.unit, seen.intent, seen.status) == (
+        "samplepkg.core.calc",
+        "",
+        "observed",
+    )
+    again = add_evidence(load_spec(repo), "core.calc", None, **given)
+    assert again.path.name == "2026-12-01-calc-2.toml"
+    with pytest.raises(SpecError, match="has no intent item ''"):
+        add_evidence(load_spec(repo), "core.calc", "", **given)
+
+
 # --- WRT-12: add_suggestion and the acceptance of a suggestion ------------------------------
 
 DRAFT = {

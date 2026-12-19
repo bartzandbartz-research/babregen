@@ -349,8 +349,9 @@ scope = "add_evidence"
 invariant = """
 add_evidence creates regen/evidence/<id>.toml for one intent item of a unit with the status
 observed, and the file loads with the strict loader. Without an id the name is the date, the
-stem of the unit and the intent id in lower case, with a number when that name is taken. An
-intent item that the unit does not have, a review_after that is not later than the date, an id
+stem of the unit and the intent id in lower case, with a number when that name is taken.
+Without an intent item the record has no key intent, and the name is the date and the stem of
+the unit. An intent item that the unit does not have, a review_after that is not later than the date, an id
 that is no file name of a record and an existing file are a SpecError, and nothing is written. A
 dry run returns the text and writes nothing."""
 reason = """
@@ -360,6 +361,7 @@ never overwrites an earlier observation."""
 evaluations = [
     "test_add_evidence_writes_a_record_that_loads_and_names_the_item",
     "test_add_evidence_refuses_what_it_cannot_place_and_writes_nothing",
+    "test_add_evidence_without_an_item_writes_a_record_that_names_none",
 ]
 
 [[consumers]]

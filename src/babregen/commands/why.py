@@ -95,7 +95,9 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
         # An observation is no node: it is no part of the bundle and has no hash.
         print(f"open observations (no part of the bundle): {len(seen)}")
         for entry in sorted(seen, key=lambda e: e.id):
-            print(f"  {entry.intent}  {entry.date.isoformat()}  {entry.statement}")
+            # "-" stands for an observation that no intent item states.
+            item = entry.intent or "-"
+            print(f"  {item}  {entry.date.isoformat()}  {entry.statement}")
     drafts = sorted(
         (p for p in spec.suggestions.values() if p.unit == unit.name),
         key=lambda p: p.id,

@@ -81,6 +81,8 @@ website:
         file: docs/schema.qmd
       - text: "The two human steps"
         file: docs/review.qmd
+      - text: "Observations from production"
+        file: docs/production.qmd
       - text: "Editor support"
         file: docs/editor.qmd
       - section: "Tutorials"

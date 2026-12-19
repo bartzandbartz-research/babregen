@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen add evidence UNIT INTENT-ID ...``: create ``regen/evidence/ID.toml``."""
+"""``babregen add evidence UNIT [INTENT-ID] ...``: create ``regen/evidence/ID.toml``."""
 
 from __future__ import annotations
 
@@ -50,12 +50,17 @@ def register_kind(sub: argparse._SubParsersAction) -> None:
         sub,
         "evidence",
         _run,
-        help="create regen/evidence/ID.toml: one observation about an intent item "
-        "(never overwrites)",
+        help="create regen/evidence/ID.toml: one observation about a unit and, when "
+        "one states the behaviour, about an intent item (never overwrites)",
     )
     command.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
     command.add_argument(
-        "intent", metavar="INTENT-ID", help="id of the intent item, e.g. C-1"
+        "intent",
+        metavar="INTENT-ID",
+        nargs="?",
+        default=None,
+        help="id of the intent item, e.g. C-1; left out when no intent item states "
+        "the behaviour that was observed",
     )
     command.add_argument(
         "--origin",
@@ -81,7 +86,8 @@ def register_kind(sub: argparse._SubParsersAction) -> None:
         "--id",
         default=None,
         metavar="ID",
-        help="the file name without .toml (default: the date, the unit and the intent id)",
+        help="the file name without .toml (default: the date, the unit and, when "
+        "given, the intent id)",
     )
     command.add_argument(
         "--dry-run",

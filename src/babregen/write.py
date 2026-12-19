@@ -955,7 +955,7 @@ def new_decision(
 def add_evidence(
     spec: RegenSpec,
     unit_name: str,
-    intent_id: str,
+    intent_id: str | None = None,
     *,
     origin: str,
     statement: str,
@@ -966,19 +966,23 @@ def add_evidence(
 ) -> Written:
     """Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``.
 
-    The record holds one observation about an intent item, with the status ``observed``.
-    It enters no regeneration bundle. An existing file is never overwritten.
+    The record holds one observation about a unit, with the status ``observed``. It
+    names the intent item that the observation is about, or none when no intent item of
+    the unit states the behaviour that was observed. It enters no regeneration bundle.
+    An existing file is never overwritten.
 
     Args:
         spec: The loaded spec.
         unit_name: The unit, by its dotted module name or a unique suffix.
-        intent_id: The id of one intent item of the unit.
+        intent_id: The id of one intent item of the unit. ``None`` when no intent item
+            states the behaviour that was observed.
         origin: Where the observation comes from.
         statement: What was observed.
         observed_on: The date of the observation. Defaults to today (UTC).
         review_after: Date after which the check reports the record as due.
         evidence_id: The file name without ``.toml``. Defaults to the date, the stem of
-            the unit and the intent id, with a number when that name is taken.
+            the unit and the intent id (when one is given), with a number when that name
+            is taken.
         dry_run: Return the text and write nothing.
 
     Returns:
@@ -1013,7 +1017,7 @@ def add_evidence(
     """
     unit = resolve_unit(spec, unit_name)
     ids = [item.id for item in unit.intent]
-    if intent_id not in ids:
+    if intent_id is not None and intent_id not in ids:
         raise SpecError(
             f"unit '{unit.name}' has no intent item '{intent_id}'",
             suggestion=similar(intent_id, ids),
@@ -1027,7 +1031,8 @@ def add_evidence(
     folder = spec.root / "regen" / "evidence"
     if evidence_id is None:
         stem = unit.source.stem.rsplit(".", 1)[-1]
-        base = f"{when.isoformat()}-{stem}-{intent_id}".lower()
+        parts = [when.isoformat(), stem, *([intent_id] if intent_id else [])]
+        base = "-".join(parts).lower()
         base = re.sub(r"[^a-z0-9]+", "-", base).strip("-")
         evidence_id, number = base, 1
         while (folder / f"{evidence_id}.toml").exists():
@@ -1045,12 +1050,13 @@ def add_evidence(
         )
     values: dict[str, object] = {
         "unit": unit.name,
-        "intent": intent_id,
         "date": when,
         "origin": origin,
         "statement": statement,
         "status": "observed",
     }
+    if intent_id is not None:
+        values["intent"] = intent_id
     if review_after:
         values["review_after"] = review_after
     fields = FIELDS["evidence"]

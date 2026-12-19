@@ -67,8 +67,9 @@ is the decision id.
 
 ## Evidence record
 
-`regen/evidence/<id>.toml` holds one observation about an intent item of a unit: something
-that a running system or a user showed. An observation is no authority. It is no part of
+`regen/evidence/<id>.toml` holds one observation about a unit: something that a running
+system or a user showed. It names the intent item that the observation is about, or none
+when no intent item states the behaviour. An observation is no authority. It is no part of
 the regeneration bundle and no node of the record graph, so it changes no hash and no
 verdict. A person promotes an observation with a new intent item, a new evaluation or a new
 decision, and the record then names what it became. The directory may be missing.
@@ -248,12 +249,14 @@ the machine it runs on.
 keys_table("evidence")
 ```
 
-The file stem is the id of the record. `babregen add evidence UNIT INTENT-ID` builds it from
+The file stem is the id of the record. `babregen add evidence UNIT [INTENT-ID]` builds it from
 the date, the stem of the unit and the intent id, and adds a number when that name is taken.
+A record without the key `intent` is an observation that no intent item of the unit states
+(since version 0.31.0).
 The status is `observed`, `promoted` or `dismissed`. A new record is `observed`. A person sets
 the other two in an editor: `promoted` with `became`, which names the intent item, the
 evaluation or the decision that the observation became, or `dismissed`. The check reports a
-record that names a unit or an intent item that does not exist (`PROV11`), an observed record
+record that names a unit that does not exist or an intent item that its unit does not have (`PROV11`), an observed record
 past its `review_after` (`PROV12`) and a promoted record without `became` (`PROV13`).
 
 ### `suggestions/<id>.toml` {#sec-suggestions}

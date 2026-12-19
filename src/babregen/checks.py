@@ -1224,7 +1224,7 @@ def check_evidence(spec: RegenSpec, today: date | None = None) -> list[Finding]:
                     similar(seen.unit, spec.units),
                 )
             )
-        elif seen.intent not in {item.id for item in unit.intent}:
+        elif seen.intent and seen.intent not in {item.id for item in unit.intent}:
             findings.append(
                 at(
                     "PROV11",

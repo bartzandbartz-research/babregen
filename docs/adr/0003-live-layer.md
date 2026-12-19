@@ -5,12 +5,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # ADR 0003: a live layer for babregen, feasibility study
 
-- Status: proposed, 2026-12-19. The study and its follow-up (section 10) are done. The
-  decisions of section 8 are open.
-- Scope: no release. A prototype on the branch `feat/live-reader` of babregen-slm and the
-  experiment on the branch `feat/live-consumer` of babregen-examples (`mathregen/live/`).
-- Does not change: the records, the bundle, the commands and the zero runtime dependencies
-  of babregen.
+- Status: accepted, 2026-12-19. The study and its follow-up (section 10) are done.
+  Decisions 2 and 3 of section 8 are taken (section 11). The others are open.
+- Scope: the study changed no release. The decisions of section 11 are part of babregen
+  0.31.0 and babregen-slm 0.14.0, and the experiment is in babregen-examples
+  (`mathregen/live/`).
+- Does not change: the bundle and the zero runtime dependencies of babregen. Since
+  section 11 an evidence record may name no intent item.
 
 ## 1. Summary
 
@@ -199,8 +200,10 @@ Feasible under condition C, with these limits.
 1. Whether to go on. Section 10 leaves one case for a live layer: behaviour that no
    intent item states. A next study would need a unit with such behaviour and a real
    consumer, and decision 3 comes first.
-2. Whether variant d becomes a documented practice first. It needs no code.
+2. Whether variant d becomes a documented practice first. It needs no code. Taken, see
+   section 11.
 3. An observation without an intent item: a new status, a suggestion record, or nothing.
+   Taken, see section 11.
 4. A key of the evidence record for the trace and the span, now part of `origin`.
 5. Whether a signal may invalidate a unit without a person, as in [4]. The study says no
    for intent and did not test it for the implementation.
@@ -210,9 +213,9 @@ Feasible under condition C, with these limits.
 
 ## 9. Where the material is
 
-- babregen-slm, branch `feat/live-reader`: `src/babregen_slm/live.py`, the command `live`
+- babregen-slm, since 0.14.0: `src/babregen_slm/live.py`, the command `live`
   in `cli.py`, `tests/test_live.py`, the entry in `regen/architecture.toml`.
-- babregen-examples, branch `feat/live-consumer`, `mathregen/live/`: `live_consumer.py`,
+- babregen-examples, since the tag `babregen-v0.31.0`, `mathregen/live/`: `live_consumer.py`,
   `faults.json`, `run_experiment.py`, `run_evaluations.py`, `score.py`, `results.jsonl`,
   `traces/`, and for section 10 `mutation/` and the two scripts `compare_regenerated_*.py`.
 
@@ -268,6 +271,41 @@ What follows.
 - The limits of section 6 hold here too: six small units without state, input or output,
   one model, and calls that a script chose. A unit that depends on the world outside, on
   load or on data that drifts was not studied.
+
+## 11. Decisions of 2026-12-19
+
+The owner asked for decisions 2 and 3 of section 8 to be taken as the study recommends.
+
+Decision 2: the scheduled run of the durable evaluations is a documented practice. The page
+`docs/production.qmd` describes it: check out the repository at the commit of the release,
+install the released package into a fresh environment, run `pytest -m regen`, read the
+intent item of a failed evaluation from the unit record, and write the failure with
+`babregen add evidence`. The reason is the result of variant d: 9 of 9 faults found, the
+intent item named for each, no model and no value of a consumer.
+
+Decision 3: an observation without an intent item is an evidence record without the key
+`intent`. `babregen add evidence UNIT` without an intent id writes it, the loader reads it
+with an empty intent, `PROV11` still checks its unit, and `babregen why` lists it with `-`
+in the place of the id. The alternatives were weighed as follows.
+
+- A suggestion record holds an intent item with a scope, an invariant and a reason. An
+  observation is none of the three. Code cannot write an invariant from one call, so a
+  model would have to write it, and its input would be text of a consumer.
+- A new status does not help. The status says what a person did with a record, not what
+  the record is about.
+- Nothing leaves the one case without a record in which production can teach something
+  (section 10).
+- The record that names no intent item keeps what the study relied on: the statement is
+  built by code, the record is outside the bundle, and a person promotes it with a new
+  intent item that `became` names. This is the path of [3]: an observation with
+  provenance, a decision of a person, and then perhaps a requirement.
+
+What the decision does not do. The command `babregen-slm live` writes such a record only
+with the option `--unstated`, for a call for which the model names no intent item. The
+option was not part of the experiment of section 5, so no share of right and wrong records
+is known for it. In section 10 the model judged the one difference outside every intent
+item as `conforms` and named an intent item, so the option would not have recorded it. The
+place exists. Whether a model fills it well is the question of a next study (decision 1).
 
 ## Sources
 

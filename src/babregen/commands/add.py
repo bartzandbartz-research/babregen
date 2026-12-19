@@ -5,7 +5,7 @@
 
 The kinds are ``decision`` (a new decision record), ``intent`` and ``consumer`` (one block
 in the record of a unit), ``deviation`` (one entry in ``deviations.toml`` of a study),
-``evidence`` (a new evidence record: one observation about an intent item) and
+``evidence`` (a new evidence record: one observation about a unit) and
 ``suggestion`` (a new suggestion record: one suggested intent item).
 Each kind has its own options: ``babregen add KIND --help``.
 """

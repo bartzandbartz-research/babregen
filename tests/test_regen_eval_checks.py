@@ -1708,6 +1708,17 @@ def test_evidence_that_names_nothing_known_is_prov11(root):
     assert finding.suggestion == "samplepkg.core.calc"
 
 
+def test_evidence_without_an_intent_item_is_in_order_when_its_unit_exists(root):
+    """CHK-15: a record that names no intent item has no finding, and its unit is
+    still checked."""
+    day = date(2026, 12, 18)
+    no_item = SEEN.replace('intent = "C-1"\n', "")
+    assert "intent" not in no_item
+    assert evidence_findings(root, no_item, day) == []
+    wrong_unit = no_item.replace("core.calc", "core.calcs")
+    assert evidence_findings(root, wrong_unit, day) == [("error", "PROV11", 1)]
+
+
 def test_observed_evidence_past_its_date_is_prov12_and_settled_evidence_is_not(root):
     """CHK-15: only an observed record is due; the day itself is not past."""
     due = SEEN + "review_after = 2026-12-10\n"
