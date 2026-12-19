@@ -23,6 +23,7 @@ def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
         invariant=args.invariant,
         reason=args.reason,
         suggestion=args.suggestion,
+        observation=args.observation,
         item_id=args.id,
         evaluations=args.evaluation,
         decisions=args.decision,
@@ -50,6 +51,13 @@ def register_kind(sub: argparse._SubParsersAction) -> None:
         metavar="ID",
         help="accept the suggestion record ID of the unit: its prose is the default of "
         "--scope, --invariant and --reason, and the record is marked as accepted",
+    )
+    command.add_argument(
+        "--observation",
+        default=None,
+        metavar="ID",
+        help="the observed evidence record ID of the unit became this item: the record "
+        "is marked as promoted and names the item",
     )
     command.add_argument(
         "--scope",

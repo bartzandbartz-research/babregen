@@ -34,7 +34,12 @@ from babregen import (
     write_unit,
 )
 from babregen.spec import fold, load_decision, load_evidence, load_suggestion, load_unit
-from babregen.write import add_evidence, add_suggestion
+from babregen.write import (
+    add_evidence,
+    add_suggestion,
+    dismiss_evidence,
+    promote_evidence,
+)
 
 pytestmark = pytest.mark.regen
 
@@ -1160,6 +1165,13 @@ def test_add_evidence_writes_a_record_that_loads_and_names_the_item(repo):
     )
     assert seen.review_after == date(2027, 6, 1) and seen.became == ""
     assert done.path.read_text(encoding="utf-8") == done.text
+    # a record without a status line is observed, so settling can append to it
+    assert "status" not in tomllib.loads(done.text) and seen.signal == ""
+    by_tool = add_evidence(
+        load_spec(repo), "core.calc", "C-1", origin="o", statement="s",
+        observed_on=date(2026, 12, 1), evidence_id="by-tool", signal="run:0123",
+    )  # fmt: skip
+    assert load_evidence(by_tool.path).signal == "run:0123"
     # a second observation of the same day gets a number and overwrites nothing
     again = add_evidence(
         load_spec(repo), "core.calc", "C-1", origin="o", statement="s",
@@ -1182,7 +1194,7 @@ def test_add_evidence_refuses_what_it_cannot_place_and_writes_nothing(repo):
     with pytest.raises(SpecError, match="is not an evidence id"):
         add_evidence(spec, "core.calc", "C-1", evidence_id="Seen.toml", **given)
     dry = add_evidence(spec, "core.calc", "C-1", dry_run=True, **given)
-    assert not dry.written and tomllib.loads(dry.text)["status"] == "observed"
+    assert not dry.written and "status" not in tomllib.loads(dry.text)
     assert snapshot(repo) == before
     add_evidence(spec, "core.calc", "C-1", evidence_id="seen", **given)
     with pytest.raises(SpecError, match="already exists"):
@@ -1291,4 +1303,145 @@ def test_a_suggestion_that_cannot_be_accepted_changes_nothing(repo):
     before = snapshot(repo)
     with pytest.raises(SpecError, match="is rejected"):
         add_intent(load_spec(repo), "core.calc", suggestion="one")
+    assert snapshot(repo) == before
+
+
+# --- WRT-13: settling an observation -----------------------------------------------------
+
+SEEN = {
+    "origin": "a report of a user",
+    "statement": "add(2, True) returned 3.",
+    "observed_on": date(2026, 12, 1),
+}
+
+
+def test_promote_evidence_appends_the_status_what_it_became_and_the_day(repo):
+    """WRT-13: the record gets the status promoted, what it became and the day by
+    appending only, and what it became is something that exists."""
+    made = add_evidence(load_spec(repo), "core.calc", "C-1", evidence_id="one", **SEEN)
+    old = made.path.read_text(encoding="utf-8")
+    done = promote_evidence(
+        load_spec(repo), "one", "test_add", settled_on=date(2026, 12, 5)
+    )
+    assert done.written and not done.created and done.findings == ()
+    appended = 'status = "promoted"\nbecame = "test_add"\nsettled = 2026-12-05\n'
+    assert done.text == appended
+    assert made.path.read_text(encoding="utf-8") == old + appended
+    seen = load_evidence(made.path)
+    assert (seen.status, seen.became, seen.settled) == (
+        "promoted",
+        "test_add",
+        date(2026, 12, 5),
+    )
+    for number, became in enumerate(("C-1", "why-add", "commit:abc1234", "url:x"), 2):
+        add_evidence(load_spec(repo), "core.calc", evidence_id=f"n{number}", **SEEN)
+        promote_evidence(
+            load_spec(repo), f"n{number}", became, reason="a note", settled_on=None
+        )
+        settled = load_evidence(repo / f"regen/evidence/n{number}.toml")
+        assert (settled.became, settled.reason) == (became, "a note")
+        assert settled.settled == datetime.now(UTC).date()
+    assert not [f for f in run_checks(load_spec(repo)) if "evidence" in f.path]
+
+
+def test_dismiss_evidence_appends_the_status_the_day_and_the_reason(repo):
+    """WRT-13: a dismissed record keeps its text and gets the status, the day and the
+    reason, and the check finds nothing in it."""
+    made = add_evidence(load_spec(repo), "core.calc", evidence_id="one", **SEEN)
+    old = made.path.read_text(encoding="utf-8")
+    done = dismiss_evidence(
+        load_spec(repo), "one", "True is a number in Python.", settled_on=date(2026, 12, 5)
+    )  # fmt: skip
+    appended = (
+        'status = "dismissed"\nsettled = 2026-12-05\n'
+        'reason = "True is a number in Python."\n'
+    )
+    assert done.written and done.text == appended and done.findings == ()
+    assert made.path.read_text(encoding="utf-8") == old + appended
+    assert load_evidence(made.path).status == "dismissed"
+    assert not [f for f in run_checks(load_spec(repo)) if "evidence" in f.path]
+
+
+def test_add_intent_promotes_one_observation_and_appends_to_both_records(repo):
+    """WRT-13: the item is appended to the unit record, and the observation gets the
+    status promoted and the id of the item."""
+    made = add_evidence(load_spec(repo), "core.calc", evidence_id="one", **SEEN)
+    old = made.path.read_text(encoding="utf-8")
+    done = add_intent(
+        load_spec(repo),
+        "core.calc",
+        scope="add",
+        invariant="add refuses a bool",
+        reason="True is no number of items",
+        evaluations=["test_add"],
+        observation="one",
+    )
+    spec = load_spec(repo)
+    item = spec.units["samplepkg.core.calc"].intent[-1]
+    assert done.written and item.id in done.text
+    today = datetime.now(UTC).date().isoformat()
+    assert made.path.read_text(encoding="utf-8") == (
+        old + f'status = "promoted"\nbecame = "{item.id}"\nsettled = {today}\n'
+    )
+    assert spec.evidence["one"].became == item.id
+    assert not [f for f in run_checks(spec) if f.path.startswith("regen/evidence")]
+
+
+def test_an_observation_that_cannot_be_settled_changes_nothing(repo):
+    """WRT-13: an unknown record, a settled one, one with a status line, a name that
+    nothing has, a blank reason, a day before the observation and a dry run write
+    nothing."""
+    add_evidence(load_spec(repo), "core.calc", evidence_id="one", **SEEN)
+    spec = load_spec(repo)
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="unknown evidence record 'two'"):
+        promote_evidence(spec, "two", "C-1")
+    with pytest.raises(SpecError, match="no intent item and no evaluation"):
+        promote_evidence(spec, "one", "C-9")
+    with pytest.raises(SpecError, match="no intent item and no evaluation"):
+        promote_evidence(spec, "one", "commit:")
+    with pytest.raises(SpecError, match="needs a reason"):
+        dismiss_evidence(spec, "one", "  ")
+    with pytest.raises(SpecError, match="before the date of the observation"):
+        dismiss_evidence(spec, "one", "no promise", settled_on=date(2026, 11, 30))
+    with pytest.raises(SpecError, match="unknown evidence record 'two'"):
+        add_intent(spec, "core.calc", scope="s", invariant="i", reason="r", observation="two")  # fmt: skip
+    dry = dismiss_evidence(spec, "one", "no promise", dry_run=True)
+    assert not dry.written and 'status = "dismissed"' in dry.text
+    dry = add_intent(
+        spec, "core.calc", scope="s", invariant="i", reason="r", observation="one",
+        dry_run=True,
+    )  # fmt: skip
+    assert not dry.written
+    # an observation of a later day is not promoted, and the item is not appended either
+    add_evidence(
+        load_spec(repo), "core.calc", origin="o", statement="s",
+        observed_on=date(2999, 1, 1), evidence_id="later",
+    )  # fmt: skip
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="before the date of the observation"):
+        add_intent(
+            load_spec(repo), "core.calc", scope="s", invariant="i", reason="r",
+            observation="later",
+        )  # fmt: skip
+    assert snapshot(repo) == before
+    (repo / "regen/evidence/later.toml").unlink()
+    path = repo / "regen/evidence/one.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8") + 'status = "observed"\n', encoding="utf-8"
+    )
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="has a `status` line"):
+        dismiss_evidence(load_spec(repo), "one", "no promise")
+    assert snapshot(repo) == before
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'status = "observed"\n',
+            'status = "dismissed"\nsettled = 2026-12-02\nreason = "r"\n',
+        ),
+        encoding="utf-8",
+    )
+    before = snapshot(repo)
+    with pytest.raises(SpecError, match="is dismissed: only an observed record"):
+        promote_evidence(load_spec(repo), "one", "C-1")
     assert snapshot(repo) == before

@@ -81,7 +81,18 @@ _SEEN = (
         (
             'unit = "samplepkg.core.calc"\nintent = "C-1"\ndate = 2026-12-18\n'
             'origin = "a report of a user"\nstatement = "add(2, True) returned 3."\n'
-            'status = "observed"\nreview_after = 2099-01-01\n'
+            "review_after = 2099-01-01\n"
+        ),
+    ),
+)
+_SETTLED = (
+    (
+        _EVIDENCE,
+        "",
+        (
+            'unit = "samplepkg.core.calc"\nintent = "C-1"\ndate = 2026-12-18\n'
+            'origin = "a report of a user"\nstatement = "add(2, True) returned 3."\n'
+            'status = "promoted"\nbecame = "C-1"\nsettled = 2026-12-19\n'
         ),
     ),
 )
@@ -388,12 +399,14 @@ EXPLANATIONS: dict[str, Explanation] = {
     ),
     "PROV13": Explanation(
         _EVIDENCE,
-        'status = "promoted"',
-        'status = "observed"',
-        "Name in `became` what the observation became: the id of an intent item, an "
-        "evaluation or the id of a decision record. An observation that became nothing "
-        "is `observed` or `dismissed`.",
-        setup=_SEEN,
+        "# no became key",
+        'became = "C-1"',
+        "Promote an observation with `babregen observe promote ID --became WHAT`, or "
+        "with `babregen add intent UNIT --observation ID` for a new intent item. "
+        "`became` names the id of an intent item, an evaluation, the id of a decision "
+        "record, or the repair as commit:<sha> or url:<url>. An observation that became "
+        "nothing is observed or dismissed.",
+        setup=_SETTLED,
     ),
     "PROV14": Explanation(
         _SUGGESTION,
@@ -411,6 +424,16 @@ EXPLANATIONS: dict[str, Explanation] = {
         "appends the intent item to the unit record and then the status and `became` to "
         "the suggestion. A record that is suggested or rejected names nothing in `became`.",
         setup=_DRAFTED,
+    ),
+    "PROV16": Explanation(
+        _EVIDENCE,
+        "# no settled key",
+        "settled = 2026-12-19",
+        "Settle an observation with a command: `babregen observe promote ID --became "
+        "WHAT` or `babregen observe dismiss ID --reason WHY`. The command appends the "
+        "status, the date `settled` and the reason. A dismissed record gives a reason, "
+        "and an observed record names neither `settled` nor `became`.",
+        setup=_SETTLED,
     ),
     "PACE01": Explanation(
         _UNIT,
@@ -716,12 +739,20 @@ statement = """
 add(2, True) returned 3. The caller expected an error, because True is no number of
 items."""
 
-status = "observed"          # observed (the default), promoted or dismissed
 review_after = 2027-06-01    # the check warns when an observed record passes this date
 
-# A person promotes an observation with a new intent item, a new evaluation or a new
-# decision. Then the status is "promoted", and `became` names what it became.
+# A record without a `status` line is observed. A person settles it with a command, which
+# appends the lines below. `babregen observe promote ID --became WHAT` names what the
+# observation became: an intent item, an evaluation, a decision record, or the repair as
+# commit:<sha> or url:<url>. `babregen observe dismiss ID --reason WHY` says why nothing
+# follows from it.
+# status = "promoted"
 # became = "C-2"
+# settled = 2026-12-19
+#
+# A record that a tool wrote names the stable key of its signal, so that the tool writes
+# the same signal once.
+# signal = "run:5d8aa3152545e321"
 ''',
     "suggestion": '''\
 # regen/suggestions/2026-12-18-calc.toml: a suggestion record. It holds one intent item that

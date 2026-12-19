@@ -397,14 +397,15 @@ def next_step(root: Path) -> Step:
     """Read the state of the project at `root` and name the next step.
 
     The order is that of the work: the architecture file, a first unit record, a clean
-    check, then the units whose records changed since their newest run.
+    check, then the units whose records changed since their newest run, and last the
+    observations that wait for a person.
 
     Args:
         root: The root of the project.
 
     Returns:
-        Step: The reason and the command. The command is empty when the check is clean
-        and no unit is stale.
+        Step: The reason and the command. The command is empty when the check is clean,
+        no unit is stale and no observation waits.
 
     Examples:
         ```{python}
@@ -456,5 +457,16 @@ def next_step(root: Path) -> Step:
             f"The check is clean. Units without a run that recorded node hashes: "
             f"{len(without)}; the first is {without[0]}.",
             f"babregen run {without[0]}",
+        )
+    waiting = sorted(
+        (seen.date, key)
+        for key, seen in spec.evidence.items()
+        if seen.status == "observed"
+    )
+    if waiting:
+        return Step(
+            f"The check is clean and every unit is current. Observations that wait for "
+            f"a person: {len(waiting)}; the oldest is {waiting[0][1]}.",
+            "babregen observe list",
         )
     return Step("The check is clean and every unit is current.", "")

@@ -217,7 +217,7 @@ def test_the_names_that_the_documents_import_exist():
     for name in ("build_context", "find_importers", "load_spec", "make_sample_repo"):
         assert callable(getattr(babregen, name))
     assert callable(scan.defined_evaluations) and hasattr(context, "_stubs")
-    assert isinstance(CHECKS, tuple) and len(CHECKS) == 44
+    assert isinstance(CHECKS, tuple) and len(CHECKS) == 45
     assert (
         json.loads(json.dumps(CHECKS))[0][0] == "INTENT01"
     )  # the report dumps CHECKS as JSON
@@ -339,8 +339,9 @@ def test_the_help_lists_the_commands_in_the_form_that_the_report_parses():
     # compact and measures are sections of check
     assert {"unit", "run", "why"} <= set(names)
     assert not {"context", "compact", "measures", "new-unit", "local"} & set(names)
-    # init, next, help, add, coding, gate, rescore, report, plan, redraft, graph, stale, trace
-    assert len(names) == 22
+    # init, next, help, add, coding, gate, rescore, report, plan, redraft, graph, stale, trace,
+    # and from 0.30.0 records and runs, from 0.32.0 observe
+    assert len(names) == 23
 
 
 def test_the_options_that_the_report_asserts_exist():

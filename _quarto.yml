@@ -317,8 +317,32 @@ website:
                 file: docs/reference/write.add_evidence.qmd
               - text: "add_suggestion"
                 file: docs/reference/write.add_suggestion.qmd
+              - text: "promote_evidence"
+                file: docs/reference/write.promote_evidence.qmd
+              - text: "dismiss_evidence"
+                file: docs/reference/write.dismiss_evidence.qmd
               - text: "Written"
                 file: docs/reference/write.Written.qmd
+          - section: "Observations"
+            contents:
+              - text: "observe.observe_run"
+                file: docs/reference/observe.observe_run.qmd
+              - text: "observe.write_failures"
+                file: docs/reference/observe.write_failures.qmd
+              - text: "observe.queue_document"
+                file: docs/reference/observe.queue_document.qmd
+              - text: "observe.installed_package"
+                file: docs/reference/observe.installed_package.qmd
+              - text: "observe.signal_key"
+                file: docs/reference/observe.signal_key.qmd
+              - text: "observe.Observed"
+                file: docs/reference/observe.Observed.qmd
+              - text: "observe.Failure"
+                file: docs/reference/observe.Failure.qmd
+              - text: "observe.Installed"
+                file: docs/reference/observe.Installed.qmd
+              - text: "observe.QUEUE_FORMAT"
+                file: docs/reference/observe.QUEUE_FORMAT.qmd
           - section: "Judge"
             contents:
               - text: "score"
@@ -779,7 +803,24 @@ quartodoc:
         - write.add_consumer
         - write.add_evidence
         - write.add_suggestion
+        - write.promote_evidence
+        - write.dismiss_evidence
         - write.Written
+    - title: "Observations"
+      desc: |
+        The part of the third layer of the evaluation suite that needs no model: the run
+        of the durable evaluations against the package that is installed, the evidence
+        records of a failed run, and the queue that a person works through.
+      contents:
+        - observe.observe_run
+        - observe.write_failures
+        - observe.queue_document
+        - observe.installed_package
+        - observe.signal_key
+        - observe.Observed
+        - observe.Failure
+        - observe.Installed
+        - observe.QUEUE_FORMAT
     - title: "Measures"
       desc: |
         Intent coverage and specification size (read from the files), and the mutation

@@ -847,6 +847,7 @@ def run_pytest(
     timeout: float,
     *,
     requires: Sequence[str] = (),
+    options: Sequence[str] = (),
 ) -> tuple[Tally, str]:
     """Run `tests` in `worktree` against its source directory.
 
@@ -863,6 +864,8 @@ def run_pytest(
         source_dir: Directory (relative to `worktree`) that holds the package.
         timeout: Seconds the run may take. There is no default.
         requires: Names of the executables the tests start (``requires`` of the unit).
+        options: Further options of pytest, placed before the tests. The scoring of a
+            candidate gives none.
 
     Returns:
         tuple[Tally, str]: The counts and the combined output, which depends only on the
@@ -905,6 +908,7 @@ def run_pytest(
                 "--no-header",
                 "-o",
                 "addopts=",
+                *options,
                 *tests,
             ],
             worktree,
@@ -1074,6 +1078,7 @@ def evaluate(
     timeout: float,
     *,
     requires: Sequence[str] = (),
+    options: Sequence[str] = (),
 ) -> tuple[Tally, str]:
     """Run `tests` like `run_pytest`, counting a timeout as one error.
 
@@ -1084,6 +1089,7 @@ def evaluate(
         source_dir: Directory (relative to `worktree`) that holds the package.
         timeout: Seconds the run may take. There is no default.
         requires: Names of the executables the tests start (``requires`` of the unit).
+        options: Further options of pytest, placed before the tests.
 
     Returns:
         tuple[Tally, str]: As `run_pytest`. A run that exceeds `timeout` is killed and
@@ -1105,7 +1111,13 @@ def evaluate(
     """
     try:
         return run_pytest(
-            worktree, tests, python, source_dir, timeout, requires=requires
+            worktree,
+            tests,
+            python,
+            source_dir,
+            timeout,
+            requires=requires,
+            options=options,
         )
     except subprocess.TimeoutExpired as exc:
         return Tally(0, 0, 1), _timeout_message(timeout, exc)

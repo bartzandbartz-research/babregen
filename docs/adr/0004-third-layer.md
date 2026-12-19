@@ -271,7 +271,8 @@ babregen-slm and the pin of the article.
 ## 12. What was checked for 0.32.0
 
 - The durable evaluations of the new unit `observe` (`tests/test_regen_eval_observe.py`)
-  and of the writers (`WRT-13`), the check (`CHK-17`), the new keys (`SPC-11`) and `next` (`STA-4`).
+  and of the writers (`WRT-13`), the check (`CHK-17`), the new keys (`SPC-11`) and
+  `next` (`STA-4`).
 - The walk of the closed loop on a copy of mathregen is reported in the final message of
   the work and in the knowledge base. It is no part of the test suite, because it needs
   a local model.

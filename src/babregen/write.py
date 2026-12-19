@@ -4,8 +4,10 @@
 """Every command that writes a record: ``unit``, ``add decision``, ``add intent``, ``add consumer``.
 
 A writer either creates a file or appends one complete ``[[...]]`` block to a record; it
-never rewrites existing text, so comments, layout and line endings stay as they are. All
-of them share one protocol:
+never rewrites existing text, so comments, layout and line endings stay as they are.
+Accepting a suggestion and settling an evidence record (`promote_evidence`,
+`dismiss_evidence`) append the status and what follows from it to the record. All of
+them share one protocol:
 
 1. The old text is read, and the new text is the old text (plus a line break if it does not
    end in one), a blank line and the block.
@@ -59,6 +61,7 @@ from babregen.spec import (
     EVIDENCE_PREFIXES,
     FIELDS,
     PACES,
+    Evidence,
     Field,
     RegenSpec,
     SpecError,
@@ -84,7 +87,9 @@ __all__ = [
     "add_evidence",
     "add_intent",
     "add_suggestion",
+    "dismiss_evidence",
     "new_decision",
+    "promote_evidence",
     "scaffold_unit",
     "write_unit",
 ]
@@ -962,11 +967,13 @@ def add_evidence(
     observed_on: date | None = None,
     review_after: date | None = None,
     evidence_id: str | None = None,
+    signal: str | None = None,
     dry_run: bool = False,
 ) -> Written:
     """Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``.
 
-    The record holds one observation about a unit, with the status ``observed``. It
+    The record holds one observation about a unit. It has no ``status`` line, which
+    means ``observed``, so that settling the record appends to it. It
     names the intent item that the observation is about, or none when no intent item of
     the unit states the behaviour that was observed. It enters no regeneration bundle.
     An existing file is never overwritten.
@@ -983,6 +990,8 @@ def add_evidence(
         evidence_id: The file name without ``.toml``. Defaults to the date, the stem of
             the unit and the intent id (when one is given), with a number when that name
             is taken.
+        signal: The stable key of the signal, when a tool writes the record. The caller
+            decides whether a signal that a record holds is written again.
         dry_run: Return the text and write nothing.
 
     Returns:
@@ -1053,12 +1062,13 @@ def add_evidence(
         "date": when,
         "origin": origin,
         "statement": statement,
-        "status": "observed",
     }
     if intent_id is not None:
         values["intent"] = intent_id
     if review_after:
         values["review_after"] = review_after
+    if signal is not None:
+        values["signal"] = signal
     fields = FIELDS["evidence"]
     spdx = _header(spec)
     header = [*spdx, ""] if spdx else []
@@ -1074,9 +1084,254 @@ def add_evidence(
         lambda fresh: [
             f for f in check_evidence(fresh) if f.path == _relative(spec, path)
         ],
-        "when the observation is settled, set `status` to promoted (and name in `became` "
-        "the intent item, evaluation or decision it became) or to dismissed",
+        f"settle the observation: babregen observe promote {evidence_id} --became WHAT "
+        f"(or babregen add intent {unit.name} --observation {evidence_id} for a new intent "
+        f"item), or babregen observe dismiss {evidence_id} --reason WHY",
     )
+
+
+_REPAIRS = ("commit", "url")
+_SETTLEMENT = ("status", "became", "settled", "reason")
+
+
+def _open_evidence(
+    spec: RegenSpec, evidence_id: str, unit: Unit | None = None
+) -> tuple[Evidence, bytes, str]:
+    """The evidence record `evidence_id` and its content, if it can still be settled."""
+    seen = spec.evidence.get(evidence_id)
+    if seen is None:
+        raise SpecError(
+            f"unknown evidence record '{evidence_id}'",
+            suggestion=similar(evidence_id, spec.evidence),
+        )
+    rel = _relative(spec, seen.source)
+    if unit is not None and seen.unit != unit.name:
+        raise SpecError(
+            f"{rel} is an observation about {seen.unit}, not about {unit.name}"
+        )
+    if seen.status != "observed":
+        raise SpecError(f"{rel} is {seen.status}: only an observed record is settled")
+    try:
+        old = Path(os.path.realpath(seen.source)).read_bytes()
+        text = old.decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SpecError(f"cannot read {rel}: {exc}") from exc
+    data = _parse(text, seen.source, "the record")
+    taken = [key for key in _SETTLEMENT if key in data]
+    if taken:
+        raise SpecError(
+            f"{rel} has a `{taken[0]}` line, so the settlement cannot be appended: "
+            "remove the line (a record without a `status` line is observed)",
+            path=seen.source,
+        )
+    return seen, old, text
+
+
+def _settle(
+    spec: RegenSpec,
+    seen: Evidence,
+    old: bytes,
+    text: str,
+    values: Mapping[str, object],
+    dry_run: bool,
+) -> tuple[str, bool]:
+    """Append the status and the other keys of `values` to an observed evidence record.
+
+    `_open_evidence` made sure that the record has no line of a settlement: a record
+    without a ``status`` line is observed, and the write protocol only appends. Returns
+    the lines that were appended and whether the file was written.
+    """
+    path = seen.source
+    rel = _relative(spec, path)
+    data = _parse(text, path, "the record")
+    breaks = re.findall(r"\r?\n", text)
+    eol = breaks[-1] if breaks else "\n"
+    lines = [
+        line.replace("\n", eol) for line in _render(FIELDS["evidence"], dict(values))
+    ]
+    appended = ("" if text.endswith("\n") else eol) + eol.join(lines) + eol
+    settled = _parse(text + appended, path, "the settled record")
+    _holds(
+        FIELDS["evidence"],
+        {key: value for key, value in settled.items() if key in values},
+        values,
+    )
+    if {key: value for key, value in settled.items() if key not in values} != data:
+        raise SpecError(  # pragma: no cover - a line that changes old values
+            f"settling would change more than the status of {rel}", path=path
+        )
+    _load_copy(path, text + appended, path.name, load_evidence)
+    if dry_run:
+        return appended, False
+    _commit(Path(os.path.realpath(path)), old + appended.encode("utf-8"), old)
+    return appended, True
+
+
+def _settled_on(seen: Evidence, when: date | None) -> date:
+    when = when or datetime.now(UTC).date()
+    if when < seen.date:
+        raise SpecError(
+            f"the record cannot be settled on {when.isoformat()}, before the date of the "
+            f"observation, {seen.date.isoformat()}"
+        )
+    return when
+
+
+def _evidence_result(
+    spec: RegenSpec, seen: Evidence, done: tuple[str, bool], next_: str
+) -> Written:
+    return _result(
+        spec,
+        seen.source,
+        done,
+        False,
+        lambda fresh: [
+            f for f in check_evidence(fresh) if f.path == _relative(spec, seen.source)
+        ],
+        next_,
+    )
+
+
+def promote_evidence(
+    spec: RegenSpec,
+    evidence_id: str,
+    became: str,
+    *,
+    reason: str | None = None,
+    settled_on: date | None = None,
+    dry_run: bool = False,
+) -> Written:
+    """Mark an observed evidence record as promoted: ``babregen observe promote``.
+
+    A promoted observation became something that lasts. `became` names it: an intent
+    item of the unit, an evaluation of the unit, a decision record, or the repair of the
+    package as ``commit:<sha>`` or ``url:<url>``. The status ``promoted``, the key
+    ``became`` and the date ``settled`` are appended to the record.
+
+    Args:
+        spec: The loaded spec.
+        evidence_id: The id of the record, its file name without ``.toml``.
+        became: What the observation became.
+        reason: A note on the step (prose).
+        settled_on: The date of the step. Defaults to today (UTC).
+        dry_run: Return the lines that would be appended and write nothing.
+
+    Returns:
+        Written: The record, the appended lines and the findings about the record.
+
+    Raises:
+        SpecError: If the record is unknown or not observed any more, `became` names
+            nothing that exists, the date is before the observation, or the record has
+            a ``status`` line.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.write import add_evidence, promote_evidence
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            add_evidence(
+                load_spec(root),
+                "core.calc",
+                origin="a report of a user",
+                statement="add(2, True) returned 3.",
+                evidence_id="seen-1",
+            )
+            done = promote_evidence(load_spec(root), "seen-1", "C-1", dry_run=True)
+            print(done.text)
+        ```
+    """
+    seen, old, text = _open_evidence(spec, evidence_id)
+    unit = spec.units.get(seen.unit)
+    names = [
+        *([item.id for item in unit.intent] if unit else []),
+        *(defined_evaluations(spec.root, unit) if unit else []),
+        *spec.decisions,
+    ]
+    prefix, _, rest = became.partition(":")
+    if became not in names and not (prefix in _REPAIRS and rest.strip()):
+        raise SpecError(
+            f"'{became[:60]}' is no intent item and no evaluation of {seen.unit}, no "
+            "decision record and no repair (commit:<sha> or url:<url>)",
+            suggestion=similar(became, names),
+        )
+    values: dict[str, object] = {
+        "status": "promoted",
+        "became": became,
+        "settled": _settled_on(seen, settled_on),
+    }
+    if reason is not None:
+        values["reason"] = reason
+    done = _settle(spec, seen, old, text, values, dry_run)
+    return _evidence_result(spec, seen, done, "run babregen check")
+
+
+def dismiss_evidence(
+    spec: RegenSpec,
+    evidence_id: str,
+    reason: str,
+    *,
+    settled_on: date | None = None,
+    dry_run: bool = False,
+) -> Written:
+    """Mark an observed evidence record as dismissed: ``babregen observe dismiss``.
+
+    A dismissed observation changes nothing. The record stays, and the status
+    ``dismissed``, the date ``settled`` and the reason are appended to it, so that the
+    next person who sees the same behaviour finds the judgement.
+
+    Args:
+        spec: The loaded spec.
+        evidence_id: The id of the record, its file name without ``.toml``.
+        reason: Why nothing follows from the observation (prose).
+        settled_on: The date of the step. Defaults to today (UTC).
+        dry_run: Return the lines that would be appended and write nothing.
+
+    Returns:
+        Written: The record, the appended lines and the findings about the record.
+
+    Raises:
+        SpecError: If the record is unknown or not observed any more, the reason is
+            blank, the date is before the observation, or the record has a ``status``
+            line.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import load_spec, make_sample_repo
+        from babregen.write import add_evidence, dismiss_evidence
+
+        with TemporaryDirectory() as tmp:
+            root = make_sample_repo(Path(tmp) / "demo")
+            add_evidence(
+                load_spec(root),
+                "core.calc",
+                origin="a log of a consumer",
+                statement="add(0.1, 0.2) returned 0.30000000000000004.",
+                evidence_id="seen-1",
+            )
+            done = dismiss_evidence(
+                load_spec(root), "seen-1", "binary floats are no promise", dry_run=True
+            )
+            print(done.text)
+        ```
+    """
+    seen, old, text = _open_evidence(spec, evidence_id)
+    if not reason.strip():
+        raise SpecError("a dismissed observation needs a reason")
+    values: dict[str, object] = {
+        "status": "dismissed",
+        "settled": _settled_on(seen, settled_on),
+        "reason": reason,
+    }
+    done = _settle(spec, seen, old, text, values, dry_run)
+    return _evidence_result(spec, seen, done, "run babregen check")
 
 
 def add_suggestion(
@@ -1379,6 +1634,7 @@ def add_intent(
     evaluations: Sequence[str] = (),
     decisions: Sequence[str] = (),
     suggestion: str | None = None,
+    observation: str | None = None,
     dry_run: bool = False,
 ) -> Written:
     """Append one ``[[intent]]`` block to a unit record: the writer behind ``babregen add intent``.
@@ -1394,6 +1650,11 @@ def add_intent(
     is appended, the status ``accepted`` and the id of the item are appended to the
     suggestion. One call accepts one suggestion.
 
+    With `observation` the call promotes one observed evidence record of the unit. After
+    the item is appended, the status ``promoted``, the id of the item in ``became`` and
+    the date ``settled`` are appended to the record. The prose of the item is given: an observation
+    holds no invariant.
+
     Args:
         spec: The loaded spec.
         unit: A unit name or a unique suffix of it, as ``resolve_unit`` takes.
@@ -1407,6 +1668,8 @@ def add_intent(
         evaluations: Test functions in the evaluation files of the unit.
         decisions: Ids of decision records.
         suggestion: The id of a suggestion record of the unit that this item accepts.
+        observation: The id of an observed evidence record of the unit that became this
+            item.
         dry_run: Check everything and return the text, but write nothing.
 
     Returns:
@@ -1416,8 +1679,9 @@ def add_intent(
         SpecError: If the unit or an evaluation or a decision is unknown, the id exists,
             the record keeps its intent as an inline array, a prose value holds a blank
             line, a name holds a line break, the result would not load, a prose value is
-            missing, or the suggestion is unknown, belongs to another unit or is not
-            suggested any more.
+            missing, the suggestion is unknown, belongs to another unit or is not
+            suggested any more, or the observation is unknown, belongs to another unit
+            or is settled already.
 
     Examples:
         ```{python}
@@ -1442,6 +1706,9 @@ def add_intent(
     """
     target = resolve_unit(spec, unit)
     accepted = _open_suggestion(spec, target, suggestion) if suggestion else None
+    observed = _open_evidence(spec, observation, target) if observation else None
+    # the day is checked before the item is appended, so that nothing is half done
+    promoted_on = _settled_on(observed[0], None) if observed else None
     if accepted:
         scope = accepted[0].scope if scope is None else scope
         invariant = accepted[0].invariant if invariant is None else invariant
@@ -1515,6 +1782,13 @@ def add_intent(
     done = _append_to_unit(spec, target, "intent", item, next_, dry_run)
     if accepted and done.written:
         _accept(*accepted, item_id)
+    if observed and promoted_on and done.written:
+        _settle(
+            spec,
+            *observed,
+            {"status": "promoted", "became": item_id, "settled": promoted_on},
+            False,
+        )
     return done
 
 

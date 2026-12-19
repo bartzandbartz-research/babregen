@@ -169,6 +169,11 @@ CHECKS: tuple[tuple[str, str, str], ...] = (
         "error",
         "the status and `became` of a suggestion record disagree",
     ),
+    (
+        "PROV16",
+        "error",
+        "the status of an evidence record disagrees with `settled`, `reason` or `became`",
+    ),
     ("PACE01", "error", "a unit record declares no `pace`"),
     ("PACE02", "error", "a unit's `pace` is not `fast`, `medium` or `slow`"),
     (
@@ -1182,8 +1187,11 @@ def check_evidence(spec: RegenSpec, today: date | None = None) -> list[Finding]:
 
     Returns:
         list[Finding]: ``PROV11`` errors for a unit or an intent item that does not
-            exist, ``PROV12`` warnings for observed records past ``review_after`` and
-            ``PROV13`` errors for promoted records without ``became``.
+            exist, ``PROV12`` warnings for observed records past ``review_after``,
+            ``PROV13`` errors for promoted records without ``became`` and ``PROV16``
+            errors for a settled record without the date ``settled``, a dismissed
+            record without a reason, and an observed record that names ``settled`` or
+            ``became``.
 
     Examples:
         ```{python}
@@ -1254,6 +1262,34 @@ def check_evidence(spec: RegenSpec, today: date | None = None) -> list[Finding]:
                     "review_after",
                 )
             )
+        if seen.status == "observed":
+            for key, value in (("settled", seen.settled), ("became", seen.became)):
+                if value:
+                    findings.append(
+                        at(
+                            "PROV16",
+                            f"the record is observed and names `{key}`: only a "
+                            "settled record does",
+                            key,
+                        )
+                    )
+        else:
+            if seen.settled is None:
+                findings.append(
+                    at(
+                        "PROV16",
+                        f"the record is {seen.status} and has no date `settled`",
+                        "status",
+                    )
+                )
+            if seen.status == "dismissed" and not seen.reason.strip():
+                findings.append(
+                    at(
+                        "PROV16",
+                        "the record is dismissed and gives no `reason`",
+                        "status",
+                    )
+                )
     return findings
 
 

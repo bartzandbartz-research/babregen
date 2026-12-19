@@ -369,7 +369,11 @@ def _(root: Path) -> None:
 
 @fault("PROV13", "error")
 def _(root: Path) -> None:
-    put(root, "regen/evidence/seen.toml", OBSERVED + 'status = "promoted"\n')
+    put(
+        root,
+        "regen/evidence/seen.toml",
+        OBSERVED + 'status = "promoted"\nsettled = 2026-01-02\n',
+    )
 
 
 SUGGESTED = (
@@ -390,6 +394,15 @@ def _(root: Path) -> None:
 @fault("PROV15", "error")
 def _(root: Path) -> None:
     put(root, "regen/suggestions/draft.toml", SUGGESTED + 'status = "accepted"\n')
+
+
+@fault("PROV16", "error")
+def _(root: Path) -> None:
+    put(
+        root,
+        "regen/evidence/seen.toml",
+        OBSERVED + 'status = "dismissed"\nsettled = 2026-01-02\n',
+    )
 
 
 @fault("PACE01", "error")
@@ -590,7 +603,7 @@ def test_the_ids_emitted_by_the_source_are_the_ids_of_the_table():
         "INTENT": 2,
         "COMPILE": 8,
         "EVAL": 5,
-        "PROV": 15,
+        "PROV": 16,
         "PACE": 4,
         "DELETE": 3,
         "COMPACT": 7,
@@ -1726,19 +1739,47 @@ def test_observed_evidence_past_its_date_is_prov12_and_settled_evidence_is_not(r
     assert evidence_findings(root, due, date(2026, 12, 11)) == [
         ("warning", "PROV12", 6)
     ]
-    for status in ('status = "dismissed"\n', 'status = "promoted"\nbecame = "C-2"\n'):
+    for status in (
+        'status = "dismissed"\nsettled = 2026-12-20\nreason = "no promise"\n',
+        'status = "promoted"\nbecame = "C-2"\nsettled = 2026-12-20\n',
+    ):
         assert evidence_findings(root, due + status, date(2027, 1, 1)) == []
 
 
 def test_promoted_evidence_that_became_nothing_is_prov13(root):
     """CHK-15: a promoted record names what it became."""
     day = date(2026, 12, 18)
-    promoted = SEEN + 'status = "promoted"\n'
-    assert evidence_findings(root, promoted, day) == [("error", "PROV13", 6)]
+    promoted = SEEN + 'settled = 2026-12-10\nstatus = "promoted"\n'
+    assert evidence_findings(root, promoted, day) == [("error", "PROV13", 7)]
     assert evidence_findings(root, promoted + 'became = " "\n', day) == [
-        ("error", "PROV13", 6)
+        ("error", "PROV13", 7)
     ]
     assert evidence_findings(root, promoted + 'became = "C-2"\n', day) == []
+
+
+def test_a_record_whose_status_and_keys_disagree_is_prov16(root):
+    """CHK-17: a settled record names the day, a dismissed one the reason, and an
+    observed one names neither `settled` nor `became`."""
+    day = date(2026, 12, 18)
+    promoted = SEEN + 'status = "promoted"\nbecame = "C-1"\n'
+    assert evidence_findings(root, promoted, day) == [("error", "PROV16", 6)]
+    assert evidence_findings(root, promoted + "settled = 2026-12-10\n", day) == []
+    dismissed = SEEN + 'status = "dismissed"\nsettled = 2026-12-10\n'
+    assert evidence_findings(root, dismissed, day) == [("error", "PROV16", 6)]
+    assert evidence_findings(root, dismissed + 'reason = " "\n', day) == [
+        ("error", "PROV16", 6)
+    ]
+    assert evidence_findings(root, dismissed + 'reason = "no promise"\n', day) == []
+    assert evidence_findings(root, SEEN + 'status = "dismissed"\n', day) == [
+        ("error", "PROV16", 6),
+        ("error", "PROV16", 6),
+    ]
+    assert evidence_findings(root, SEEN + "settled = 2026-12-10\n", day) == [
+        ("error", "PROV16", 6)
+    ]
+    assert evidence_findings(root, SEEN + 'became = "C-1"\n', day) == [
+        ("error", "PROV16", 6)
+    ]
 
 
 def test_evidence_is_no_part_of_the_bundle_and_of_no_node(root):

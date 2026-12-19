@@ -476,6 +476,32 @@ def test_an_evidence_record_may_name_no_intent_item(root):
     assert "intent" in str(caught.value)
 
 
+def test_an_evidence_record_holds_its_signal_and_its_settlement(root):
+    """SPC-11: the keys signal, settled and reason are optional, load with empty values
+    when they are missing, and a blank signal and a wrong type are an error."""
+    from datetime import date
+
+    seen(root)
+    record = load_spec(root).evidence["seen"]
+    assert (record.signal, record.settled, record.reason) == ("", None, "")
+    (root / EVIDENCE).write_text(
+        SEEN + 'signal = "run:0123"\nstatus = "dismissed"\nsettled = 2026-12-20\n'
+        'reason = """\nno promise\nof the unit"""\n',
+        encoding="utf-8",
+    )
+    record = load_spec(root).evidence["seen"]
+    assert (record.signal, record.settled, record.reason) == (
+        "run:0123",
+        date(2026, 12, 20),
+        "no promise of the unit",
+    )
+    for line, word in (('signal = " "\n', "signal"), ('settled = "soon"\n', "settled")):
+        (root / EVIDENCE).write_text(SEEN + line, encoding="utf-8")
+        with pytest.raises(SpecError) as caught:
+            load_spec(root)
+        assert word in str(caught.value)
+
+
 # --- SPC-10: suggestion records ------------------------------------------------------------
 
 

@@ -18,7 +18,7 @@ stands at the top of the README:
 | intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `why --bundle` (section Intent) |
 | compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
 | evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
-| provenance | `regen/decisions/<id>.toml`; `regen/evidence/<id>.toml`; `regen/suggestions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV15` | `why --bundle` (section Provenance), `check` |
+| provenance | `regen/decisions/<id>.toml`; `regen/evidence/<id>.toml`; `regen/suggestions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV16` | `why --bundle` (section Provenance), `check` |
 | pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `check --measures` (column pace), `why --bundle` (the policy of the pace) |
 | deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `run` |
 | compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `check --compact` |
@@ -253,11 +253,22 @@ The file stem is the id of the record. `babregen add evidence UNIT [INTENT-ID]` 
 the date, the stem of the unit and the intent id, and adds a number when that name is taken.
 A record without the key `intent` is an observation that no intent item of the unit states
 (since version 0.31.0).
-The status is `observed`, `promoted` or `dismissed`. A new record is `observed`. A person sets
-the other two in an editor: `promoted` with `became`, which names the intent item, the
-evaluation or the decision that the observation became, or `dismissed`. The check reports a
+The status is `observed`, `promoted` or `dismissed`. A new record has no `status` line and is
+`observed`. A person settles it with a command, which appends to the record and changes no
+line of it (since version 0.32.0). `babregen observe promote ID --became WHAT` appends the
+status `promoted`, the key `became` and the day `settled`. `became` names the intent item,
+the evaluation or the decision that the observation became, or the repair of the package as
+`commit:<sha>` or `url:<url>`. `babregen add intent UNIT --observation ID` does the same with
+a new intent item. `babregen observe dismiss ID --reason WHY` appends the status `dismissed`,
+the day and the reason. A record that a tool wrote holds the key `signal`, the stable key of
+what was seen. `babregen observe run` writes a signal once: a failure of one version of the
+package that a record holds is not written again, whatever the status of that record.
+
+The check reports a
 record that names a unit that does not exist or an intent item that its unit does not have (`PROV11`), an observed record
-past its `review_after` (`PROV12`) and a promoted record without `became` (`PROV13`).
+past its `review_after` (`PROV12`), a promoted record without `became` (`PROV13`) and a
+record whose status and keys disagree (`PROV16`): a settled record without `settled`, a
+dismissed record without `reason`, and an observed record that names `settled` or `became`.
 
 ### `suggestions/<id>.toml` {#sec-suggestions}
 
@@ -392,8 +403,8 @@ Markdown("\n".join(rows))
 ```
 
 `PROV08` and `PROV09` need the run records of the unit; `PROV10` belongs to no unit.
-`PROV11` to `PROV13` are about the evidence records, and `PROV14` and `PROV15` about the
-suggestion records.
+`PROV11` to `PROV13` and `PROV16` are about the evidence records, and `PROV14` and `PROV15`
+about the suggestion records.
 `INTENT02` and `EVAL03` use the definition of coverage that `babregen check --measures` shows: an
 intent item is covered if and only if it names at least one evaluation and every
 evaluation it names is defined in an evaluation file of the unit (a top-level `test*`

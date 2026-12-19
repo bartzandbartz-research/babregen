@@ -143,7 +143,7 @@ table of checks, so this table cannot go stale.
 | intent | `[[intent]]` of `regen/units/<stem>.toml` | `INTENT01`–`INTENT02` | `why --bundle` (section Intent) |
 | compilation | `regen/architecture.toml`; unit `public` and `depends_on` | `COMPILE01`–`COMPILE08` | `check` |
 | evaluation | evaluation files; unit `evaluations`, item `evaluations` | `EVAL01`–`EVAL05` | `mutate`, `score` |
-| provenance | `regen/decisions/<id>.toml`; `regen/evidence/<id>.toml`; `regen/suggestions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV15` | `why --bundle` (section Provenance), `check` |
+| provenance | `regen/decisions/<id>.toml`; `regen/evidence/<id>.toml`; `regen/suggestions/<id>.toml`; `regen/runs/*/run.toml` | `PROV01`–`PROV16` | `why --bundle` (section Provenance), `check` |
 | pace | unit `pace`; `[pace]` of `architecture.toml` | `PACE01`–`PACE04` | `check --measures` (column pace), `why --bundle` (the policy of the pace) |
 | deletion | `[[consumers]]` of a unit | `DELETE01`–`DELETE03` | `deletion-test`, `score`, `run` |
 | compaction | `known_cycles`; decision `status` | `COMPACT01`–`COMPACT07` | `check --compact` |

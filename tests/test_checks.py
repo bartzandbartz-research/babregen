@@ -117,6 +117,11 @@ PINNED_CHECKS = [
     ("PROV13", "error", "a promoted evidence record does not say what it became"),
     ("PROV14", "error", "a suggestion record names a unit that does not exist"),
     ("PROV15", "error", "the status and `became` of a suggestion record disagree"),
+    (
+        "PROV16",
+        "error",
+        "the status of an evidence record disagrees with `settled`, `reason` or `became`",
+    ),
     ("PACE01", "error", "a unit record declares no `pace`"),
     ("PACE02", "error", "a unit's `pace` is not `fast`, `medium` or `slow`"),
     ("PACE03", "error", "`[pace]` has no policy for a pace that a unit declares"),

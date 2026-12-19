@@ -2,22 +2,24 @@
 title: "Observations from production"
 ---
 
-The evaluation suite of regenerative software has three layers. babregen has two of them:
-the durable evaluations of a unit and its unit tests. The third layer is online evaluation
-against production. babregen has no command for it. This page describes the two things that
-a project can do with the commands it has, and what a study of a third layer found
-([ADR 0003](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0003-live-layer.md)).
+The evaluation suite of regenerative software has three layers. babregen has two of them
+in full: the durable evaluations of a unit and its unit tests. The third layer is online
+evaluation against production. babregen has the part of it that needs no model, the command
+[`observe`](commands.qmd#observe). This page walks through it.
 
 1. Run the durable evaluations on a schedule against the package that is installed.
-2. Write what a running system or a user showed as an evidence record.
+2. Write what a user or a log showed as an evidence record.
+3. Work through the queue of the evidence records, and settle each one.
 
-The cells of this page run against the sample repository when the page is rendered.
+Two documents give the reasons. [ADR 0003](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0003-live-layer.md)
+is the study of the layer, and
+[ADR 0004](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0004-third-layer.md)
+is the design of the command. The cells of this page run against the sample repository
+when the page is rendered.
 
 ```{python}
 #| label: setup
 #| echo: false
-import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -33,9 +35,12 @@ def babregen(*args):
     """Run `babregen` on the sample repository; show the call, the output and the exit code."""
     command = [sys.executable, "-m", "babregen", "--root", str(root), *args]
     done = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
-    print("$ babregen", *args)
-    lines = (done.stdout + done.stderr).splitlines()
-    print("\n".join(x.replace(str(root), "<root>") for x in lines))
+    here = (str(root), str(Path(tmp.name).resolve()), tmp.name)
+    lines = [done.stdout + done.stderr, " ".join(args)]
+    for place, name in zip(here, ("<root>", "<tmp>", "<tmp>")):
+        lines = [text.replace(place, name) for text in lines]
+    print("$ babregen", lines[1])
+    print(lines[0], end="")
     print(f"[exit {done.returncode}]")
 ```
 
@@ -44,17 +49,28 @@ def babregen(*args):
 A durable evaluation imports only the public names of its unit. It therefore runs against
 any module that has these names: the module of the repository, a candidate, or the package
 that a consumer has installed. A scheduled job that runs the evaluations against the
-installed package is the smallest form of a third layer. It needs no code and no model.
+installed package is the smallest form of a third layer. It needs no model.
 
 The job has three steps.
 
 1. Check out the repository at the commit of the release, for the evaluation files and the
    records.
-2. Install the released package into a fresh environment, not the source tree.
-3. Run `pytest -m regen` in that environment.
+2. Install the released package and pytest into a fresh environment, not the source tree.
+3. Run `babregen observe run` with the interpreter of that environment.
 
-The cell below does this for the sample repository. A copy of the package with a fault
-stands for the installed package, and `PYTHONPATH` puts the copy before the source tree.
+```sh
+git checkout v1.2.0
+python -m venv /tmp/released
+/tmp/released/bin/pip install samplepkg==1.2.0 pytest
+babregen observe run --python /tmp/released/bin/python --write
+```
+
+The command refuses an interpreter that imports the package from the source tree of the
+repository, as an editable install does. A run against the source tree would report that
+the release keeps its promises when nobody looked at the release.
+
+The cell below does the same for the sample repository. A copy of the package with a fault
+stands for the release, and `--path` names the copy.
 
 ```{python}
 installed = Path(tmp.name) / "installed"
@@ -62,40 +78,24 @@ subprocess.run(["cp", "-R", str(root / "src"), str(installed)], check=True)
 module = installed / "samplepkg/core/calc.py"
 module.write_text(module.read_text().replace("return a + b", "return a - b"))
 
-done = subprocess.run(
-    [sys.executable, "-m", "pytest", "-q", "-m", "regen", "-rf", "--color=no"],
-    cwd=root,
-    env=dict(os.environ, PYTHONPATH=str(installed)),
-    capture_output=True,
-    text=True,
-    check=False,
-)
-failed = sorted(set(re.findall(r"^FAILED \S+::(\w+)", done.stdout, re.MULTILINE)))
-assert failed, done.stdout
-print("exit code:", done.returncode)
-print("failed evaluations:", failed)
+babregen("observe", "run", "--path", str(installed), "--write", "--date", "2026-12-16")
 ```
 
-A failed evaluation names its intent item through the unit record, because every intent
-item lists its evaluations.
+The exit code 1 lets the job fail. The failed evaluation names its intent item through the
+unit record, because every intent item lists its evaluations. The command wrote one
+evidence record for the unit and the intent item.
 
 ```{python}
-unit = load_spec(root).units["samplepkg.core.calc"]
-for name in failed:
-    items = [item.id for item in unit.intent if name in item.evaluations]
-    print(name, "->", unit.name, items)
+record = root / "regen/evidence/2026-12-16-calc-c-1.toml"
+print(record.read_text(), end="")
 ```
 
-The failure is then written as an observation about that intent item
-([`add evidence`](commands.qmd#add-evidence)).
+The statement is built by the command. The key `signal` is the stable key of the failure:
+the unit, the intent item, the version of the package and the names of the failed
+evaluations. A run of the next night finds the record and writes nothing.
 
 ```{python}
-babregen(
-    "add", "evidence", "core.calc", "C-1",
-    "--origin", "the scheduled run of the durable evaluations, 2026-12-19",
-    "--statement", "test_add failed against the installed package.",
-    "--date", "2026-12-19",
-)
+babregen("observe", "run", "--path", str(installed), "--write", "--date", "2026-12-17")
 ```
 
 What the scheduled run sees and what it does not see:
@@ -104,41 +104,113 @@ What the scheduled run sees and what it does not see:
   was built from another commit, a dependency that changed, another version of Python.
 - It sees only the inputs that the evaluations hold. A call of a consumer that no
   evaluation makes is not seen.
+- It reads the place of the package before the run. A `conftest.py` that changes the path
+  of the interpreter can still put the source tree first.
 
 In the study of ADR 0003 the scheduled run found 9 of 9 faults in two units and named the
 intent item of each. A reader of traces with a local model found fewer and needed the
 arguments and the results of the consumer.
 
-## An observation that no intent item states {#sec-unstated}
+## An observation of a person {#sec-unstated}
 
-Production can show a behaviour that no intent item states. Such an observation has a unit
-and no intent item. `babregen add evidence UNIT` without an intent id writes it.
+A user reports a behaviour, or a maintainer reads it in a log. The observation has a unit.
+It has an intent item when one states the behaviour, and none when production shows
+something that nobody promised. [`babregen add evidence`](commands.qmd#add-evidence) writes
+it, with the intent id or without.
 
 ```{python}
 babregen(
     "add", "evidence", "core.calc",
-    "--origin", "a log of a consumer, 2026-12-19",
+    "--origin", "a log of a consumer, 2026-12-16",
     "--statement", "add(0.1, 0.2) returned 0.30000000000000004.",
-    "--date", "2026-12-19",
+    "--date", "2026-12-16", "--id", "seen-float",
 )
-babregen("why", "core.calc")
+babregen(
+    "add", "evidence", "core.calc",
+    "--origin", "a report of a user, 2026-12-17",
+    "--statement", "add(2, True) returned 3. The caller expected an error.",
+    "--date", "2026-12-17", "--id", "seen-bool",
+)
 ```
 
-`babregen why` lists the open observations of the unit. The mark `-` stands in the place of
-the intent id. The record is no part of the regeneration bundle, like every evidence
-record. A person decides what it means:
+An evidence record is no part of the regeneration bundle. It changes no hash, no run and no
+verdict.
 
-- The behaviour is a promise. The person adds an intent item with
-  [`add intent`](commands.qmd#add-intent) and an evaluation for it. The record gets
-  `status = "promoted"`, and `became` names the new item.
-- The behaviour is no promise. The record gets `status = "dismissed"`.
+## The queue {#sec-queue}
 
-No command changes an intent item from an observation, and no observation starts a
-regeneration.
+`babregen observe list` prints the records that wait for a person, oldest first. The mark
+`-` stands for a record that names no intent item.
+
+```{python}
+babregen("observe", "list", "--today", "2026-12-18")
+```
+
+[`babregen why UNIT`](commands.qmd#why) lists the open observations of one unit below its
+nodes, and [`babregen next`](commands.qmd#next) names the queue when the check is clean and
+every unit is current.
+
+## Settle an observation {#sec-settle}
+
+A person decides what an observation means. Each decision is a command, and each command
+appends to the record. No line of a record is edited by hand.
+
+The failed run was a release that was built from the wrong commit. The evaluation that
+failed exists already, so the record is promoted with the repair.
+
+```{python}
+babregen(
+    "observe", "promote", "2026-12-16-calc-c-1", "--became", "commit:1a2b3c4",
+    "--reason", "The release was built from the wrong commit and was rebuilt.",
+    "--date", "2026-12-18",
+)
+```
+
+The behaviour of binary floats is no promise of the unit. The record is dismissed with the
+reason, and it stays: the next person who sees the same behaviour finds the judgement.
+
+```{python}
+babregen(
+    "observe", "dismiss", "seen-float",
+    "--reason", "Binary floats are no promise of the unit.", "--date", "2026-12-18",
+)
+babregen("observe", "list", "--status", "all", "--today", "2026-12-18")
+```
+
+A settled record shows what it became or why it was dismissed.
+
+The report of the user is a promise that the records did not state. The person writes an
+evaluation for it and adds the intent item with
+[`add intent --observation`](commands.qmd#add-intent). The command appends the item to the
+unit record and promotes the observation in one step. In this cell the evaluation `test_add`
+of the sample repository stands for the new evaluation.
+
+```{python}
+babregen(
+    "add", "intent", "core.calc", "--observation", "seen-bool",
+    "--scope", "add",
+    "--invariant", "add refuses a bool.",
+    "--reason", "True is no number of items, and a caller that passes it has a fault.",
+    "--evaluation", "test_add", "--decision", "why-add",
+)
+seen = load_spec(root).evidence["seen-bool"]
+print(seen.status, seen.became)
+babregen("observe", "list")
+babregen("check")
+```
+
+The new intent item is part of the bundle of the unit. [`babregen stale`](commands.qmd#stale)
+names the unit, and [`babregen run`](commands.qmd#run) regenerates it against the bundle
+with the new item. A candidate is accepted when it passes the durable evaluations, the new
+one included.
+
+No observation starts a regeneration. The step from an observation to an intent item is the
+step of a person, and the record shows the day on which it was taken.
 
 ## What is not part of babregen {#sec-not-in-babregen}
 
 babregen reads no traces and asks no model. The package babregen-slm has the command
 `babregen-slm live`, which reads the spans of a consumer in the file format of
-OpenTelemetry and writes evidence records with the writer of `add evidence`. ADR 0003 gives
-the conditions under which this path works and the cases in which it fails.
+OpenTelemetry, asks a local model which intent item a call is about, and writes evidence
+records with the writer of `add evidence`. These records enter the same queue. ADR 0003
+gives the conditions under which this path works and the cases in which it fails, and ADR
+0004 says after which time of use it is kept or removed.

@@ -14,7 +14,9 @@ public = [
     "add_evidence",
     "add_intent",
     "add_suggestion",
+    "dismiss_evidence",
     "new_decision",
+    "promote_evidence",
     "scaffold_unit",
     "write_unit",
 ]
@@ -347,8 +349,9 @@ note = "calls add_evidence for the command add evidence"
 id = "WRT-11"
 scope = "add_evidence"
 invariant = """
-add_evidence creates regen/evidence/<id>.toml for one intent item of a unit with the status
-observed, and the file loads with the strict loader. Without an id the name is the date, the
+add_evidence creates regen/evidence/<id>.toml for one intent item of a unit, without a status
+line, so that the record loads as observed and settling can append to it. A signal that is
+given is written as the key signal. The file loads with the strict loader. Without an id the name is the date, the
 stem of the unit and the intent id in lower case, with a number when that name is taken.
 Without an intent item the record has no key intent, and the name is the date and the stem of
 the unit. An intent item that the unit does not have, a review_after that is not later than the date, an id
@@ -390,3 +393,41 @@ evaluations = [
     "test_a_suggestion_that_cannot_be_accepted_changes_nothing",
 ]
 decisions = ["suggestions-are-accepted-by-a-person"]
+
+[[intent]]
+id = "WRT-13"
+scope = "promote_evidence, dismiss_evidence, add_intent"
+invariant = """
+promote_evidence and dismiss_evidence settle one observed evidence record by appending to it:
+the status, what the record became, the day settled and the reason. No existing text changes.
+What a record became is an intent item or an evaluation of its unit, a decision record, or a
+repair written as commit: or url: with a value. A dismissal needs a reason. add_intent with an
+observation appends the intent item to the unit record and then promotes the record with the id
+of the item. An unknown record, a record that is settled, a record with a status line, a name
+that nothing has, a blank reason, a day before the observation and a dry run write nothing."""
+reason = """
+An observation that is settled by an edit of its file leaves no day and often no reason, and a
+typing error in the status is found only by the check. The command takes the judgement of the
+person and writes it in one form, so the queue and the report can count it."""
+evaluations = [
+    "test_promote_evidence_appends_the_status_what_it_became_and_the_day",
+    "test_dismiss_evidence_appends_the_status_the_day_and_the_reason",
+    "test_add_intent_promotes_one_observation_and_appends_to_both_records",
+    "test_an_observation_that_cannot_be_settled_changes_nothing",
+]
+decisions = ["observations-are-settled-by-a-person"]
+
+[[consumers]]
+ref = "src/babregen/commands/observe.py"
+kind = "code"
+note = "calls promote_evidence and dismiss_evidence for observe promote and observe dismiss"
+
+[[consumers]]
+ref = "src/babregen/observe.py"
+kind = "code"
+note = "writes the record of a failed run with add_evidence and returns its Written"
+
+[[consumers]]
+ref = "tests/test_regen_eval_observe.py"
+kind = "test"
+note = "writes and settles evidence records before it reads the queue"

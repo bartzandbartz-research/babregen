@@ -25,6 +25,7 @@ from babregen.judge import (
     _normalise,
     _run,
     base_commit,
+    evaluate,
     resolve_python,
     run_dependents,
     run_pytest,
@@ -562,6 +563,17 @@ def test_run_pytest_counts_and_declines_empty_test_lists(tmp_path):
         Tally(0, 0, 0),
         "no tests declared\n",
     )
+
+
+def test_further_options_of_pytest_stand_before_the_tests(tmp_path):
+    (tmp_path / "test_a.py").write_text(
+        "def test_one():\n    pass\n\n\ndef test_two():\n    assert False\n"
+    )
+    assert run_pytest(tmp_path, ["test_a.py"], PY, "src", 60)[0] == Tally(1, 1, 0)
+    tally, _ = run_pytest(tmp_path, ["test_a.py"], PY, "src", 60, options=("-k", "one"))
+    assert (tally.passed, tally.failed, tally.errors) == (1, 0, 0)
+    tally, _ = evaluate(tmp_path, ["test_a.py"], PY, "src", 60, options=("-k", "two"))
+    assert (tally.passed, tally.failed, tally.errors) == (0, 1, 0)
 
 
 def test_a_failing_test_is_named_once_in_the_output(tmp_path):

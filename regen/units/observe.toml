@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The part of the third layer of the evaluation suite that needs no model: the run of the
+durable evaluations against the package that is installed, the evidence records that a failed
+run writes, each once for its signal, and the queue of the evidence records that a person
+works through."""
+pace = "slow"
+public = [
+    "QUEUE_FORMAT",
+    "Failure",
+    "Installed",
+    "Observed",
+    "installed_package",
+    "observe_run",
+    "queue_document",
+    "signal_key",
+    "write_failures",
+]
+depends_on = [
+    "babregen._pytest_runner",
+    "babregen._tools",
+    "babregen.judge",
+    "babregen.spec",
+    "babregen.write",
+]
+evaluations = ["tests/test_regen_eval_observe.py"]
+unit_tests = ["tests/test_observe.py"]
+
+[[consumers]]
+ref = "src/babregen/commands/observe.py"
+kind = "code"
+note = "babregen observe run and list call observe_run, write_failures and queue_document"
+
+[[intent]]
+id = "OBS-1"
+scope = "observe_run, Observed, Failure"
+invariant = """
+observe_run runs the evaluation files of the repository against the package that the given
+interpreter imports, with the directory path before its environment when one is named, and it
+writes nothing. A failed evaluation is a failure of every intent item of the unit that names it,
+and failed evaluations that no intent item names are one failure without an item. A parametrised
+evaluation counts once. A failure carries the unit, the item, the sorted names, a statement that
+is built from them and the key of its signal. A unit whose run had an error outside an
+evaluation is named as not judged. The exit code is 0 without a failure, 1 with one and 2 when a
+unit was not judged."""
+reason = """
+The durable evaluations import only the public names of a unit, so they are the one check that
+runs unchanged against what a consumer has installed. In the study of ADR 0003 this run found
+every planted fault and named its intent item without a model. An error of the environment must
+not be read as a failure of the package, and a failure must not be read as an error."""
+evaluations = [
+    "test_a_failed_evaluation_names_its_intent_item_through_the_unit_record",
+    "test_a_package_that_keeps_its_promises_has_no_failure",
+    "test_failures_are_grouped_by_the_intent_items_that_name_them",
+    "test_a_unit_whose_run_has_an_error_is_not_judged",
+    "test_the_records_of_this_unit_are_plain_values",
+]
+decisions = ["observations-are-settled-by-a-person"]
+
+[[intent]]
+id = "OBS-2"
+scope = "installed_package, observe_run"
+invariant = """
+installed_package asks the interpreter, started in an empty directory, where it imports the
+package of the project from and which version it has. observe_run refuses an interpreter that
+imports the package from the source tree of the repository, unless a directory is named for the
+run. Without a directory the package is the one of the environment, and a pythonpath setting of
+pytest does not put the source tree before it. An interpreter that cannot be started and a
+package that is not found are a ConfigurationError."""
+reason = """
+A scheduled run that silently tests the source tree reports that the release keeps its promises
+when nobody looked at the release. An editable install and a path setting of pytest are the two
+usual ways in which that happens."""
+evaluations = [
+    "test_the_source_tree_is_not_observed_unless_it_is_named",
+    "test_the_package_of_the_environment_is_observed_without_a_path",
+]
+decisions = ["observations-are-settled-by-a-person"]
+
+[[intent]]
+id = "OBS-3"
+scope = "signal_key"
+invariant = """
+The key of a signal is run: and 16 hexadecimal digits. It depends on the unit, the intent item,
+the version of the package and the set of the failed evaluations, and on nothing else: not on
+their order, the day or the machine. Another unit, item, version or set of evaluations gives
+another key."""
+reason = """
+The key decides whether a failure is known. A key that held a date or a path would make every
+nightly run a new observation, and a key without the version would hide that a new release fails
+in the same way."""
+evaluations = ["test_the_key_of_a_signal_depends_on_what_failed_and_on_nothing_else"]
+decisions = ["observations-are-settled-by-a-person"]
+
+[[intent]]
+id = "OBS-4"
+scope = "write_failures"
+invariant = """
+write_failures writes one observed evidence record for each failure, through add_evidence, with
+the statement and the signal of the failure, and with no path of the machine. A failure without
+an intent item is a record without one. A signal that an evidence record holds is not written
+again, whatever the status of that record, and the call returns the id of the record that holds
+it. A dry run writes nothing."""
+reason = """
+A person works through the queue. The same failure every night would bury the new ones, and a
+failure that was dismissed with a reason must not come back until the package changes."""
+evaluations = [
+    "test_a_failure_is_written_once_as_an_observed_record_with_its_signal",
+    "test_a_settled_signal_is_not_written_again_and_a_dry_run_writes_nothing",
+]
+decisions = ["observations-are-settled-by-a-person"]
+
+[[intent]]
+id = "OBS-5"
+scope = "queue_document, QUEUE_FORMAT"
+invariant = """
+queue_document returns the evidence records as one document with the keys format, today, counts
+and observations. The counts hold the number of records for each status, whatever status is
+listed. By default the observed records are listed, by date and then by id, each with the keys
+of its record, its id and path, the days from the observation to its settlement or to today, and
+the mark due for an observed record past review_after. A status and a unit narrow the list, and
+an unknown unit is a SpecError."""
+reason = """
+The queue is what a person and the interface of babregen-slm read, and the report of a study
+will count from it. One document keeps the terminal, the interface and the report from counting
+differently."""
+evaluations = ["test_the_queue_lists_the_observed_records_oldest_first_with_their_age"]
+decisions = ["observations-are-settled-by-a-person"]

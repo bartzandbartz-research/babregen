@@ -518,3 +518,16 @@ evaluations = [
     "test_a_suggestion_is_no_part_of_the_bundle_and_of_no_node",
 ]
 decisions = ["suggestions-are-accepted-by-a-person"]
+
+[[intent]]
+id = "CHK-17"
+scope = "check_evidence, run_checks"
+invariant = """
+An evidence record whose status and keys disagree is PROV16 (error): a promoted or dismissed
+record without the date settled, a dismissed record without a reason, and an observed record
+that names settled or became. A record that a command settled has no such finding."""
+reason = """
+The queue and the measures of a study count from the status, the day and the reason. A record
+that was settled by hand and lacks one of them would be counted wrongly or not at all."""
+evaluations = ["test_a_record_whose_status_and_keys_disagree_is_prov16"]
+decisions = ["observations-are-settled-by-a-person"]

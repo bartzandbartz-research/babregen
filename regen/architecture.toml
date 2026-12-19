@@ -65,6 +65,9 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # pages count alike. Both are imported by the modules of `commands` and by the graphical
 # interface, which is the package babregen-slm since 0.12.0 (decision
 # interface-moves-to-babregen-slm); neither imports a driver, a judge or a mutation module.
+# observe (ADR 0004, decision observations-are-settled-by-a-person) runs the durable
+# evaluations through the judge against the package that is installed, writes evidence
+# records through write and lists them; it asks no model and reads no trace.
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
 [allowed]
@@ -91,12 +94,13 @@ explain = ["checks", "spec"]
 cli = ["_tools", "commands", "drivers", "figures", "jsonout", "mutation", "profiles", "spec", "study"]
 figures = []
 study = ["_git", "_tools", "figures", "redraft", "review", "spec", "studyfacts", "studyplan"]
-commands = ["_tools", "checks", "compact", "context", "events", "explain", "graph", "jsonout", "judge", "measures", "redraft", "reports", "review", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
+commands = ["_tools", "checks", "compact", "context", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "redraft", "reports", "review", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_git", "_pytest_runner", "_tools", "events", "judge", "spec"]
 review = ["__init__", "_git", "_tools", "judge", "spec"]
 profiles = ["_tools", "studyplan"]
 start = ["_tools", "checks", "graph", "scan", "spec"]
+observe = ["_pytest_runner", "_tools", "judge", "spec", "write"]
 studyplan = ["_tools", "spec"]
 studyfacts = ["_git", "_tools", "studyplan"]

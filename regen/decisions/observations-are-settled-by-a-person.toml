@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "An observation is listed and settled by commands, and a tool writes a signal once"
+date = 2026-12-19
+status = "active"
+driver = """
+ADR 0003 left the third layer of the evaluation suite as a place in the records and no way to
+work with it: the scheduled run of the durable evaluations was a page of the documentation, a
+person settled an observation by editing its file, and no command listed what waits. The owner
+decided on 2026-12-19 that the layer becomes a part of the tool, with a queue that a person can
+work through."""
+decision = """
+babregen has the command observe. Its action run runs the durable evaluations with an
+interpreter in which the released package is installed, refuses the source tree unless it is
+named, and writes one evidence record for each unit and intent item with a failed evaluation.
+The statement is built by code, and the record names the version of the package and no path of
+the machine. A record that a tool writes holds the stable key of its signal, and a signal that
+any record holds is not written again. The actions promote and dismiss, and add intent with the
+option observation, settle an observed record by appending the status, what it became, the day
+and the reason, so the write protocol stays append-only and add evidence writes no status line.
+What a record became is an intent item or an evaluation of the unit, a decision record or the
+repair of the package. The action list is the queue. babregen reads no trace and asks no model.
+The decision protects this: every step from an observation to an intent item is the step of a
+person, and the records show when it was taken and why."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-19"
+evidence = [
+    "file:docs/adr/0004-third-layer.md",
+    "file:docs/adr/0003-live-layer.md",
+    "file:src/babregen/observe.py",
+    "file:regen/decisions/writers-only-append.toml",
+]
+assumes = [
+    """
+    the released package and pytest can be installed into a fresh environment on the machine of
+    the scheduled run""",
+    """
+    a failed evaluation of one version means the same on every day, so one record for a version
+    is enough""",
+    "a person reads the queue",
+]
+review_after = 2027-06-19
+
+[[alternatives]]
+option = "settling replaces the status line of the record"
+rejected_because = """
+the writers only append, and a writer that rewrote a line would need to keep comments and layout"""
+
+[[alternatives]]
+option = "three commands: observe, observations and settle"
+rejected_because = """
+the command line grows by three names for one topic, and coding and gate already show one
+command with actions"""
+
+[[alternatives]]
+option = "a new observed record for every failed run"
+rejected_because = """
+a nightly run would fill the queue with the same failure, and a dismissed failure would come
+back the next night"""
+
+[[alternatives]]
+option = "babregen writes a record for every span that ended with an exception"
+rejected_because = """
+ADR 0003 measured it: every promised exception becomes a record when nothing judges the call"""

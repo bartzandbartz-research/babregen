@@ -395,3 +395,22 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_start.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/commands/observe.py"
+kind = "code"
+note = """
+raises ConfigurationError without an interpreter and a directory, and checks the time limit with
+require_timeout"""
+
+[[consumers]]
+ref = "src/babregen/observe.py"
+kind = "code"
+note = """
+raises ConfigurationError for an interpreter that does not find the package or imports it from
+the source tree"""
+
+[[consumers]]
+ref = "tests/test_regen_eval_observe.py"
+kind = "test"
+note = "expects ConfigurationError from the run against a package that is not observed"

@@ -566,3 +566,18 @@ note = "opens the throw-away worktree of the commit with scratch_worktree"
 ref = "src/babregen/commands/records.py"
 kind = "code"
 note = "counts the evaluations for `babregen records --collect`"
+
+[[consumers]]
+ref = "src/babregen/commands/observe.py"
+kind = "code"
+note = "resolves the interpreter of observe run with resolve_python"
+
+[[consumers]]
+ref = "src/babregen/observe.py"
+kind = "code"
+note = "runs the evaluation files with evaluate and its options, and holds the counts as Tally"
+
+[[consumers]]
+ref = "tests/test_regen_eval_observe.py"
+kind = "test"
+note = "compares the counts of a run with Tally"

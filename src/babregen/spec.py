@@ -428,8 +428,13 @@ class Evidence:
         statement: What was observed.
         status: ``observed``, ``promoted`` or ``dismissed``.
         review_after: Date after which `check` reports an observed record as due.
-        became: What a promoted observation became: an intent id, an evaluation or a
-            decision id.
+        became: What a promoted observation became: an intent id, an evaluation, a
+            decision id, or the commit or the address of a repair (``commit:<sha>``,
+            ``url:<url>``).
+        signal: The stable key of the signal that a tool wrote the record for. A tool
+            writes a signal once. Empty for a record that a person wrote.
+        settled: When the record was promoted or dismissed.
+        reason: Why the record was dismissed, or a note on what it became.
         source: Path of the TOML file.
 
     Examples:
@@ -449,6 +454,9 @@ class Evidence:
             status="observed",
             review_after=None,
             became="",
+            signal="",
+            settled=None,
+            reason="",
             source=Path("regen/evidence/2026-12-18-calc-c-1.toml"),
         )
         print(seen.unit, seen.intent, seen.status)
@@ -464,6 +472,9 @@ class Evidence:
     status: str
     review_after: date | None
     became: str
+    signal: str
+    settled: date | None
+    reason: str
     source: Path
 
 
@@ -914,7 +925,26 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         Field(
             "became",
             "text",
-            doc="What a promoted observation became: an intent id, an evaluation or a decision id.",
+            doc="What a promoted observation became: an intent id, an evaluation, a "
+            "decision id, or the repair as commit:<sha> or url:<url>.",
+        ),
+        Field(
+            "signal",
+            "text",
+            nonblank=True,
+            doc="The stable key of the signal that a tool wrote the record for. "
+            "A tool writes a signal once.",
+        ),
+        Field(
+            "settled",
+            "date",
+            doc="When the record was promoted or dismissed.",
+        ),
+        Field(
+            "reason",
+            "text",
+            prose=True,
+            doc="Why the record was dismissed, or a note on what it became.",
         ),
     ),
     "suggestion": (

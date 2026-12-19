@@ -390,3 +390,8 @@ note = "runs score and trace through main"
 [[consumers]]
 ref = "tests/test_path_cli.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_observe.py"
+kind = "test"
+note = "runs the command observe and add intent with an observation through main"

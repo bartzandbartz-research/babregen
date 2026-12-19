@@ -724,3 +724,40 @@ note = "the type of the loaded records"
 ref = "docs/production.qmd"
 kind = "doc"
 note = "calls load_spec to read the intent item of a failed evaluation"
+
+[[intent]]
+id = "SPC-11"
+scope = "load_evidence, Evidence"
+invariant = """
+An evidence record has the optional keys signal, settled and reason. signal is the stable key of
+the signal that a tool wrote the record for, settled is the day on which the record was promoted
+or dismissed, and reason is prose that is folded. A record without them loads with an empty
+signal, no day and an empty reason. A blank signal and a value of the wrong type are a
+SpecError."""
+reason = """
+A tool must find the record of a signal to write it once, and the queue and the measures of a
+study need the day and the reason of a settlement. Keys of the schema are checked by the loader,
+where a note in the origin would not be."""
+evaluations = ["test_an_evidence_record_holds_its_signal_and_its_settlement"]
+decisions = ["observations-are-settled-by-a-person"]
+
+[[consumers]]
+ref = "src/babregen/commands/observe.py"
+kind = "code"
+note = "the type of the spec that the handlers take, and the statuses that observe list offers"
+
+[[consumers]]
+ref = "src/babregen/observe.py"
+kind = "code"
+note = """
+reads the units, their evaluation files and intent items, the evidence records and the statuses"""
+
+[[consumers]]
+ref = "tests/test_observe.py"
+kind = "test"
+note = "reads the evidence records that the command settled"
+
+[[consumers]]
+ref = "tests/test_regen_eval_observe.py"
+kind = "test"
+note = "loads the evidence records that a run wrote and expects SpecError for an unknown unit"
