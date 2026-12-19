@@ -15,26 +15,28 @@ spec.Evidence(
 )
 ```
 
-An evidence record: one observation about an intent item of a unit.
+An evidence record: one observation about a unit.
 
-An observation is no authority. It enters no regeneration bundle and changes no
+The record names the intent item that the observation is about. It names none when
+no intent item of the unit states the behaviour that was observed. An observation is
+no authority. It enters no regeneration bundle and changes no
 verdict. A person promotes it with a new intent item, a new evaluation or a new
 decision, and the record then names what it became.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name         | Type                                          | Description                                                                       |
-|--------------|-----------------------------------------------|-----------------------------------------------------------------------------------|
-| id           | [str](`str`)                                  | File stem in ``regen/evidence/``.                                                 |
-| unit         | [str](`str`)                                  | Dotted module name of the unit that the observation is about.                     |
-| intent       | [str](`str`)                                  | Id of the intent item that the observation is about.                              |
-| date         | [date](`babregen.spec.Evidence.date`)         | When the observation was made.                                                    |
-| origin       | [str](`str`)                                  | Where the observation comes from: an incident, a log, a report of a user.         |
-| statement    | [str](`str`)                                  | What was observed.                                                                |
-| status       | [str](`str`)                                  | ``observed``, ``promoted`` or ``dismissed``.                                      |
-| review_after | [date](`babregen.spec.Evidence.date`) \| None | Date after which `check` reports an observed record as due.                       |
-| became       | [str](`str`)                                  | What a promoted observation became: an intent id, an evaluation or a decision id. |
-| source       | [Path](`pathlib.Path`)                        | Path of the TOML file.                                                            |
+| Name         | Type                                          | Description                                                                                                                        |
+|--------------|-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| id           | [str](`str`)                                  | File stem in ``regen/evidence/``.                                                                                                  |
+| unit         | [str](`str`)                                  | Dotted module name of the unit that the observation is about.                                                                      |
+| intent       | [str](`str`)                                  | Id of the intent item that the observation is about. Empty when no intent item of the unit states the behaviour that was observed. |
+| date         | [date](`babregen.spec.Evidence.date`)         | When the observation was made.                                                                                                     |
+| origin       | [str](`str`)                                  | Where the observation comes from: an incident, a log, a report of a user.                                                          |
+| statement    | [str](`str`)                                  | What was observed.                                                                                                                 |
+| status       | [str](`str`)                                  | ``observed``, ``promoted`` or ``dismissed``.                                                                                       |
+| review_after | [date](`babregen.spec.Evidence.date`) \| None | Date after which `check` reports an observed record as due.                                                                        |
+| became       | [str](`str`)                                  | What a promoted observation became: an intent id, an evaluation or a decision id.                                                  |
+| source       | [Path](`pathlib.Path`)                        | Path of the TOML file.                                                                                                             |
 
 ## Examples {.doc-section .doc-section-examples}
 

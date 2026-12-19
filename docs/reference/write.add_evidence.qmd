@@ -4,7 +4,7 @@
 write.add_evidence(
     spec,
     unit_name,
-    intent_id,
+    intent_id=None,
     *,
     origin,
     statement,
@@ -17,22 +17,24 @@ write.add_evidence(
 
 Create ``regen/evidence/<id>.toml``: the writer behind ``babregen add evidence``.
 
-The record holds one observation about an intent item, with the status ``observed``.
-It enters no regeneration bundle. An existing file is never overwritten.
+The record holds one observation about a unit, with the status ``observed``. It
+names the intent item that the observation is about, or none when no intent item of
+the unit states the behaviour that was observed. It enters no regeneration bundle.
+An existing file is never overwritten.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name         | Type                                   | Description                                                                                                                           | Default    |
-|--------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|------------|
-| spec         | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                                      | _required_ |
-| unit_name    | [str](`str`)                           | The unit, by its dotted module name or a unique suffix.                                                                               | _required_ |
-| intent_id    | [str](`str`)                           | The id of one intent item of the unit.                                                                                                | _required_ |
-| origin       | [str](`str`)                           | Where the observation comes from.                                                                                                     | _required_ |
-| statement    | [str](`str`)                           | What was observed.                                                                                                                    | _required_ |
-| observed_on  | [date](`datetime.date`) \| None        | The date of the observation. Defaults to today (UTC).                                                                                 | `None`     |
-| review_after | [date](`datetime.date`) \| None        | Date after which the check reports the record as due.                                                                                 | `None`     |
-| evidence_id  | [str](`str`) \| None                   | The file name without ``.toml``. Defaults to the date, the stem of the unit and the intent id, with a number when that name is taken. | `None`     |
-| dry_run      | [bool](`bool`)                         | Return the text and write nothing.                                                                                                    | `False`    |
+| Name         | Type                                   | Description                                                                                                                                               | Default    |
+|--------------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec         | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                                                                                                                                          | _required_ |
+| unit_name    | [str](`str`)                           | The unit, by its dotted module name or a unique suffix.                                                                                                   | _required_ |
+| intent_id    | [str](`str`) \| None                   | The id of one intent item of the unit. ``None`` when no intent item states the behaviour that was observed.                                               | `None`     |
+| origin       | [str](`str`)                           | Where the observation comes from.                                                                                                                         | _required_ |
+| statement    | [str](`str`)                           | What was observed.                                                                                                                                        | _required_ |
+| observed_on  | [date](`datetime.date`) \| None        | The date of the observation. Defaults to today (UTC).                                                                                                     | `None`     |
+| review_after | [date](`datetime.date`) \| None        | Date after which the check reports the record as due.                                                                                                     | `None`     |
+| evidence_id  | [str](`str`) \| None                   | The file name without ``.toml``. Defaults to the date, the stem of the unit and the intent id (when one is given), with a number when that name is taken. | `None`     |
+| dry_run      | [bool](`bool`)                         | Return the text and write nothing.                                                                                                                        | `False`    |
 
 ## Returns {.doc-section .doc-section-returns}
 

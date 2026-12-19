@@ -21,7 +21,7 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 | [spec.IntentItem](spec.IntentItem.qmd#babregen.spec.IntentItem) | One intent item of a unit, in the three parts of Fowler, *Regenerative Software*, ch. 3. |
 | [spec.Consumer](spec.Consumer.qmd#babregen.spec.Consumer) | Something that depends on a unit and would notice its deletion. |
 | [spec.Decision](spec.Decision.qmd#babregen.spec.Decision) | A provenance record: why the system has a particular shape. |
-| [spec.Evidence](spec.Evidence.qmd#babregen.spec.Evidence) | An evidence record: one observation about an intent item of a unit. |
+| [spec.Evidence](spec.Evidence.qmd#babregen.spec.Evidence) | An evidence record: one observation about a unit. |
 | [spec.Suggestion](spec.Suggestion.qmd#babregen.spec.Suggestion) | A suggestion record: one intent item that somebody suggests for a unit. |
 | [spec.Alternative](spec.Alternative.qmd#babregen.spec.Alternative) | A rejected option of a decision, kept because negative knowledge is the most fragile. |
 | [spec.Field](spec.Field.qmd#babregen.spec.Field) | One field of a record kind: the unit of the schema of ``regen/``. |
