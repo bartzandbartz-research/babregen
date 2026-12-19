@@ -290,10 +290,12 @@ babregen-slm and the pin of the article.
   - The gate: `babregen score` rejected a candidate with another wording of the message
     (10 passed, 1 failed) and accepted one that keeps it (11 passed). After the commit
     `stale` named no unit, and `check --strict` reported 0 errors and 0 warnings.
-  - Not walked: the regeneration by the local model. The server of LM Studio answered
-    every request with `fetch failed` on that day, so `babregen run` ended as `aborted`
-    with `http_400`. The step is the one that `babregen run` has had since 0.11.0, and
-    the layer adds nothing to it.
+  - The regeneration: a first `babregen run primes` ended as `aborted` with `http_400`,
+    because the server of LM Studio answered every request with `fetch failed`. After a
+    reload of the model the run of babregen 0.32.0 with Qwen4-35B-A3B and seed 1 was
+    accepted at the first attempt in 28 seconds. The bundle held `PRI-4`, the candidate
+    raises its `ValueError` with the words that the item pins, and all 11 durable
+    evaluations passed.
 
 ## 13. Deviations from the plan
 
