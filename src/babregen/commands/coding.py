@@ -17,6 +17,7 @@ a target that exists).
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from babregen.commands import add_command, position
@@ -75,6 +76,10 @@ def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 
 def _results(args: argparse.Namespace, spec: RegenSpec) -> int:
+    if args.format == "json":
+        document = results.coding_document(spec.root, args.dir)
+        print(json.dumps(document, indent=2, ensure_ascii=False))
+        return 0
     print(results.coding_report(spec.root, args.dir))
     compared = coding.proposal_comparison(spec.root, args.dir)
     if compared:
@@ -163,3 +168,9 @@ def register(sub: argparse._SubParsersAction) -> None:
     )
     report.set_defaults(action=_results)
     report.add_argument("dir", type=Path, help="the review directory")
+    report.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="text (default), or json: the coding as one document, at every stage",
+    )

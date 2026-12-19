@@ -377,6 +377,24 @@ evaluations = [
 ]
 decisions = ["study-report"]
 
+[[intent]]
+id = "CLI-13"
+scope = "gate report --format, coding report --format"
+invariant = """
+babregen gate report DIR --format json prints the document of review.results.gate_document with
+an indent of 2, and babregen coding report DIR --format json that of coding_document. Both exit
+with 0 at every stage of the step, also where the text format exits with 2 because the step is
+not finished or not started. Without the option or with text the report is printed as before."""
+reason = """
+A report on a study is rendered while a gate is open and when no run was rejected. A document
+that needed a finished step would force the report to read the files of the step itself, with
+rules that the tool already has (decision review-documents)."""
+evaluations = [
+    "test_gate_report_with_format_json_prints_the_document_at_every_stage",
+    "test_coding_report_with_format_json_prints_the_document_of_a_coding_that_was_not_started",
+]
+decisions = ["review-documents"]
+
 [[consumers]]
 ref = "tests/test_graph_cli.py"
 kind = "test"

@@ -9,8 +9,16 @@ is in this file.
 
 from __future__ import annotations
 
+import json
+
 import pytest
-from coding_project import make_project, take_in_own
+from coding_project import (
+    make_project,
+    page_hash,
+    take_in_final,
+    take_in_own,
+    write_proposal,
+)
 from gate_project import Flow
 from review_data import refuse_reads
 
@@ -108,3 +116,100 @@ def test_both_commands_print_the_report_and_exit_0_or_2(tmp_path, capsys):
         main(["--root", str(project.root), "coding", "report", str(project.coding)])
         == 2
     )
+
+
+def test_a_gate_document_exists_at_every_stage(tmp_path, monkeypatch):
+    flow = Flow(tmp_path)
+    empty = results.gate_document(flow.root, flow.dir)
+    assert (empty["exists"], empty["missing"]) == (False, list(results.GATE_RESULTS))
+    assert set(empty) == {"directory", "exists", "missing"}
+    flow.sealed_session()
+    sealed = results.gate_document(flow.root, flow.dir)
+    assert sealed["exists"] and sealed["missing"] == list(results.GATE_RESULTS)
+    assert sealed["seal"]["drawn"] == 1 and len(sealed["survivors"]) == 3
+    assert "rows" not in sealed and "rater" not in sealed
+    for stage in ("blind", "second", "third"):
+        flow.stage(stage)
+    refuse_reads(monkeypatch, "sealed", "proposals")
+    done = results.gate_document(flow.root, flow.dir)
+    assert done["missing"] == [] and done["rater"] == "fixture-rater"
+    assert done["stages"] == ["blind", "second", "third"]
+    assert [[r["unit"], r["id"]] for r in done["rows"]] == done["survivors"]
+    assert sum(done["verdicts"].values()) == 3
+    drawn = [r for r in done["rows"] if r["drawn"]]
+    assert len(drawn) == 1 and drawn[0]["honest"] != drawn[0]["shown"]
+    assert all(r["third"] is None for r in done["rows"] if not r["drawn"])
+    assert all(
+        r["case"] == results.gate_case(r["blind"], r["shown"], r["second"])
+        for r in done["rows"]
+    )
+    assert json.loads(json.dumps(done)) == done  # plain data
+
+
+def test_a_gate_document_of_one_survivor_misses_no_third_rating(tmp_path):
+    flow = Flow(tmp_path, survivors=1)
+    flow.complete()
+    done = results.gate_document(flow.root, flow.dir)
+    assert done["missing"] == [] and done["stages"] == ["blind", "second"]
+    assert done["seal"]["drawn"] == 0 and done["rows"][0]["third"] is None
+
+
+def test_a_gate_document_refuses_files_that_do_not_fit(tmp_path):
+    flow = Flow(tmp_path)
+    flow.complete()
+    manifest = flow.dir / "gate.toml"
+    manifest.write_text(manifest.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="the seal names another gate.toml"):
+        results.gate_document(flow.root, flow.dir)
+
+
+def test_a_coding_document_exists_at_every_stage(tmp_path, monkeypatch):
+    project = make_project(tmp_path)
+    empty = results.coding_document(project.root, project.coding)
+    assert (empty["exists"], empty["missing"]) == (False, list(results.CODING_RESULTS))
+    coding.start(project.root, project.coding, [project.run])
+    project.commit("coding.toml")
+    started = results.coding_document(project.root, project.coding)
+    assert started["runs"] == [project.run.name] and "rows" not in started
+    take_in_own(project, tmp_path, category="missing knowledge")
+    own = results.coding_document(project.root, project.coding)
+    assert own["missing"] == ["answers-final.toml"] and "rows" not in own
+
+
+def test_both_commands_print_the_document_with_format_json(tmp_path, capsys):
+    flow = Flow(tmp_path)
+    flow.complete()
+    argv = ["--root", str(flow.root), "gate", "report", str(flow.dir)]
+    assert main([*argv, "--format", "json"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed == results.gate_document(flow.root, flow.dir)
+    project = make_project(tmp_path / "c")
+    argv = ["--root", str(project.root), "coding", "report", str(project.coding)]
+    assert main([*argv, "--format", "json"]) == 0  # the text format exits with 2 here
+    assert json.loads(capsys.readouterr().out)["exists"] is False
+
+
+def test_a_finished_coding_document_holds_both_answers_of_each_run(tmp_path):
+    project = make_project(tmp_path)
+    coding.start(project.root, project.coding, [project.run])
+    project.commit("coding.toml")
+    take_in_own(project, tmp_path, category="missing knowledge")
+    proposal = write_proposal(project)
+    page_hash(project, "final")
+    problems, taken = take_in_final(project, tmp_path, proposal)
+    assert problems == [] and taken is not None
+    done = results.coding_document(project.root, project.coding)
+    assert done["missing"] == [] and done["coder"] == "fixture-rater"
+    (row,) = done["rows"]
+    assert row["name"] == project.run.name
+    assert row["own"]["category"] == "missing knowledge" and row["own"]["seconds"] >= 0
+    assert set(row["final"]) == {
+        "category",
+        "confidence",
+        "gap_report",
+        "reason",
+        "seconds",
+    }
+    assert done["own"] == {"missing knowledge": 1}
+    assert done["final"] == {row["final"]["category"]: 1}
+    assert json.loads(json.dumps(done)) == done

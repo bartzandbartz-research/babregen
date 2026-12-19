@@ -395,6 +395,9 @@ category and lists the own and the final answer of every run. Both end with the 
 follows": for each answer what it says about the specification, the change that is due, and
 the survivors or runs it concerns.
 
+With `--format json` the two commands print the session as one JSON document, at every stage
+of the step ([Commands](commands.qmd#gate)).
+
 | answer | a change is due in | the change |
 |:--|:--|:--|
 | gap | the specification | add a durable evaluation for the promise, then run `babregen mutate` again |

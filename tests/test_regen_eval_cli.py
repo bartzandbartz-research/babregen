@@ -1164,3 +1164,45 @@ def test_report_with_format_json_names_every_refused_option(tmp_path, capsys):
     )
     message = json.loads(capsys.readouterr().out)["error"]["message"]
     assert "--out, --html, --figures" in message
+
+
+def test_gate_report_with_format_json_prints_the_document_at_every_stage(
+    tmp_path, capsys
+):
+    from gate_project import Flow
+
+    from babregen.review import results
+
+    flow = Flow(tmp_path)
+    argv = ["--root", str(flow.root), "gate", "report", str(flow.dir)]
+    assert main([*argv, "--format", "json"]) == 0
+    out = capsys.readouterr().out
+    assert json.loads(out) == results.gate_document(flow.root, flow.dir)
+    assert out.startswith('{\n  "directory"')  # an indent of 2
+    assert main(argv) == 2  # the text format needs a started gate
+    capsys.readouterr()
+    flow.complete()
+    assert main([*argv, "--format", "json"]) == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document == results.gate_document(flow.root, flow.dir)
+    assert document["missing"] == [] and len(document["rows"]) == 3
+    assert main([*argv, "--format", "text"]) == 0
+    assert capsys.readouterr().out.startswith("gate regen/runs/")
+
+
+def test_coding_report_with_format_json_prints_the_document_of_a_coding_that_was_not_started(
+    tmp_path, capsys
+):
+    from coding_project import make_project
+
+    from babregen.review import results
+
+    project = make_project(tmp_path)
+    argv = ["--root", str(project.root), "coding", "report", str(project.coding)]
+    assert main(argv) == 2
+    capsys.readouterr()
+    assert main([*argv, "--format", "json"]) == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document == results.coding_document(project.root, project.coding)
+    assert document["exists"] is False
+    assert document["missing"] == list(results.CODING_RESULTS)

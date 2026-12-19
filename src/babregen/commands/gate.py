@@ -16,6 +16,7 @@ an error of the input (a stage out of turn, a missing file, a target that exists
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -122,6 +123,10 @@ def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
 
 
 def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
+    if args.format == "json":
+        document = results.gate_document(spec.root, args.dir)
+        print(json.dumps(document, indent=2, ensure_ascii=False))
+        return 0
     print(results.gate_report(spec.root, args.dir))
     return 0
 
@@ -240,4 +245,12 @@ def register(sub: argparse._SubParsersAction) -> None:
         "report",
         _report,
         "print what a finished gate says and the change that each verdict asks for",
+        (
+            "--format",
+            {
+                "choices": ("text", "json"),
+                "default": "text",
+                "help": "text (default), or json: the gate as one document, at every stage",
+            },
+        ),
     )

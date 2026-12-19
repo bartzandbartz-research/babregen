@@ -631,6 +631,10 @@ website:
                     file: docs/reference/review.results.gate_report.qmd
                   - text: "coding_report"
                     file: docs/reference/review.results.coding_report.qmd
+                  - text: "gate_document"
+                    file: docs/reference/review.results.gate_document.qmd
+                  - text: "coding_document"
+                    file: docs/reference/review.results.coding_document.qmd
                   - text: "gate_case"
                     file: docs/reference/review.results.gate_case.qmd
                   - text: "Action"
@@ -1001,6 +1005,8 @@ quartodoc:
         - review.gate.ReviewStatus
         - review.results.gate_report
         - review.results.coding_report
+        - review.results.gate_document
+        - review.results.coding_document
         - review.results.gate_case
         - review.results.Action
         - review.results.VERDICT_ACTIONS

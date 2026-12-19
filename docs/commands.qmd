@@ -1111,11 +1111,21 @@ verdict the change that is due and the survivors it concerns. It reads `gate.tom
 `seal.toml`, the rating files and `verdicts.toml` only, nothing below `sealed/`, writes
 nothing and is no check. Before `verdicts.toml` exists it exits with 2.
 
+With `--format json` both `gate report` and `coding report` print the step as one JSON
+document, at every stage and with exit code 0. The document says whether the manifest
+exists and which result files are missing. A started gate adds its manifest and its
+survivors, a sealed one the seal. A finished gate adds the rater and one row per survivor
+with the ratings in their order, the verdict of the shown and of the honest proposal, the
+verdict and the case of the second rating. The document of a coding holds one row per run
+with the own and the final answer. A report on a study reads these documents in place of the
+files. Result files that do not fit each other are refused with exit code 2.
+
 ```{python}
 babregen("mutate", "core.calc", "--max", "3", "--out", "regen/runs/study/mutants.toml",
          keep=lambda x: x.startswith(("Mutation score", "wrote")))
 babregen("gate", "start", "regen/runs/study/gate", "regen/runs/study/mutants.toml")
 babregen("gate", "check", "regen/runs/study/gate")
+babregen("gate", "report", "regen/runs/study/gate", "--format", "json", head=6)
 ```
 
 ## run {#run}

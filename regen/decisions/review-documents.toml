@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+A gate and a coding are printed as JSON documents, so that a report on a study reads the two
+human steps from the tool"""
+date = 2026-12-20
+status = "active"
+driver = """
+After release 0.30.0 the article on babregen still held a helper module with two readers of
+the review directories. They loaded the manifest, the seal, the rating files and the answer
+files, checked the chain of their hashes, and built one row per survivor and per run. An audit
+of 2026-12-20 found that these readers repeat rules of the tool: the result files of a step,
+the number of drawn survivors, the case of a second rating, and which rating is the verdict.
+The text of gate report and coding report could not replace them, because it needs a finished
+step and a report on a study is also rendered before the last rating."""
+decision = """
+(1) babregen gate report DIR --format json prints the document of review.results.gate_document,
+and babregen coding report DIR --format json that of coding_document. (2) A document exists at
+every stage: it says whether the manifest is there and which result files are missing, and it
+holds the rows only when none is missing. (3) A document is refused with exit code 2 if the
+result files do not fit each other: the seal and gate.toml, the chain of the rating files, the
+rater, the survivors, the drawn ones, and the verdict as the last rating. The order of the
+commits stays with gate check and coding check. (4) Neither document reads a file below
+sealed/ or proposals/. (5) The sentences that a report writes about the rows stay in the
+report."""
+approved_by = "the maintainer approved the audit and asked for the release on 2026-12-20, in the session that built it"
+evidence = [
+    "file:src/babregen/review/results.py",
+    "file:src/babregen/commands/gate.py",
+    "file:src/babregen/commands/coding.py",
+]

@@ -1,0 +1,56 @@
+# review.results.gate_document { #babregen.review.results.gate_document }
+
+```python
+review.results.gate_document(root, directory)
+```
+
+A gate as data, from its manifest, its seal and its result files.
+
+The document is what a report on a study reads. It exists for every stage of a gate:
+``exists`` says whether ``gate.toml`` is there, and ``missing`` lists the result files
+that are not. A started gate adds ``manifest`` and ``survivors``, a sealed one
+``seal``. A finished gate adds ``rater``, ``stages``, ``rows`` and ``verdicts``. With
+one survivor nothing is drawn, so ``rating-third.toml`` is not missing.
+
+A row holds, for one survivor in the order of the manifest, ``unit``, ``id``,
+``drawn``, the verdicts ``blind``, ``second`` and ``third`` (``None`` if not drawn),
+the verdict of the ``shown`` and of the ``honest`` proposal, the ``verdict``, the
+``case`` of `gate_case`, the ``reason`` of the verdict and the ``blind_reason``.
+
+The function reads no file below ``sealed/`` or ``proposals/``. It checks what the
+result files say about each other: the seal names ``gate.toml``, every rating file
+names the seal and the file before it, one rater wrote them in their order, they
+name the survivors of the manifest, and a verdict is the last rating. The order of
+the commits is left to ``babregen gate check``.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                                              | Default    |
+|-----------|----------------------------------------|----------------------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                 | The project root.                                        | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory of the gate, below ``regen/runs/``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                               | Description                                                                    |
+|--------|----------------------------------------------------|--------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [object](`object`)\] | dict[str, object]: The document. Its values are plain data for ``json.dumps``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                                 |
+|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is no review directory, if a file fails its format, or if the files do not fit each other. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import tempfile
+from pathlib import Path
+
+from babregen.review.results import gate_document
+
+root = Path(tempfile.mkdtemp())
+(root / "regen" / "runs" / "gate").mkdir(parents=True)
+print(gate_document(root, root / "regen" / "runs" / "gate"))
+```

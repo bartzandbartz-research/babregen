@@ -17,6 +17,8 @@ tool acts on no answer: every change that a report names is a decision of the ma
 
 from __future__ import annotations
 
+import datetime
+import hashlib
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -30,8 +32,10 @@ __all__ = [
     "PLACES",
     "VERDICT_ACTIONS",
     "Action",
+    "coding_document",
     "coding_report",
     "gate_case",
+    "gate_document",
     "gate_report",
 ]
 
@@ -406,3 +410,324 @@ def coding_report(root: Path, directory: Path | str) -> str:
     lines += _table(rows)
     lines += ["", *_follows(CATEGORY_ACTIONS, members, order)]
     return "\n".join(lines)
+
+
+GATE_RESULTS = (*(f"rating-{s}.toml" for s in vocab.GATE_STAGES), "verdicts.toml")
+"""The result files of a gate: the rating file of each stage and the verdicts."""
+
+CODING_RESULTS = tuple(f"answers-{s}.toml" for s in vocab.CODING_STAGES)
+"""The result files of a coding: the own and the final answers."""
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _seconds(start: object, end: object) -> int:
+    """The seconds between two time stamps of a review file (``YYYY-MM-DDTHH:MM:SSZ``)."""
+
+    def stamp(text: object) -> datetime.datetime:
+        return datetime.datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%SZ")
+
+    return int((stamp(end) - stamp(start)).total_seconds())
+
+
+def _fits(holds: object, rel: str, what: str, step: str) -> None:
+    """Refuse a document of files that do not fit each other, and name the check."""
+    if not holds:
+        raise ConfigurationError(
+            f"{rel}: {what}; `babregen {step} check` names every problem"
+        )
+
+
+def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
+    """A gate as data, from its manifest, its seal and its result files.
+
+    The document is what a report on a study reads. It exists for every stage of a gate:
+    ``exists`` says whether ``gate.toml`` is there, and ``missing`` lists the result files
+    that are not. A started gate adds ``manifest`` and ``survivors``, a sealed one
+    ``seal``. A finished gate adds ``rater``, ``stages``, ``rows`` and ``verdicts``. With
+    one survivor nothing is drawn, so ``rating-third.toml`` is not missing.
+
+    A row holds, for one survivor in the order of the manifest, ``unit``, ``id``,
+    ``drawn``, the verdicts ``blind``, ``second`` and ``third`` (``None`` if not drawn),
+    the verdict of the ``shown`` and of the ``honest`` proposal, the ``verdict``, the
+    ``case`` of `gate_case`, the ``reason`` of the verdict and the ``blind_reason``.
+
+    The function reads no file below ``sealed/`` or ``proposals/``. It checks what the
+    result files say about each other: the seal names ``gate.toml``, every rating file
+    names the seal and the file before it, one rater wrote them in their order, they
+    name the survivors of the manifest, and a verdict is the last rating. The order of
+    the commits is left to ``babregen gate check``.
+
+    Args:
+        root: The project root.
+        directory: The review directory of the gate, below ``regen/runs/``.
+
+    Returns:
+        dict[str, object]: The document. Its values are plain data for ``json.dumps``.
+
+    Raises:
+        ConfigurationError: If the directory is no review directory, if a file fails its
+            format, or if the files do not fit each other.
+
+    Examples:
+        ```{python}
+        import tempfile
+        from pathlib import Path
+
+        from babregen.review.results import gate_document
+
+        root = Path(tempfile.mkdtemp())
+        (root / "regen" / "runs" / "gate").mkdir(parents=True)
+        print(gate_document(root, root / "regen" / "runs" / "gate"))
+        ```
+    """
+    path, rel = _engine.review_dir(root, directory)
+    out: dict[str, object] = {
+        "directory": rel,
+        "exists": (path / "gate.toml").is_file(),
+        "missing": [f for f in GATE_RESULTS if not (path / f).is_file()],
+    }
+    sealed = (path / "seal.toml").is_file()
+    if not out["exists"]:
+        # The tutorial commits the seal alone and the manifest with the last rating.
+        if sealed:
+            out["seal"] = _load(path / "seal.toml", "gate-seal", "gate")
+        return out
+    manifest = _load(path / "gate.toml", "gate", "gate")
+    keys = [
+        (str(s["unit"]), str(s["id"])) for s in _engine.tables(manifest, "survivor")
+    ]
+    out.update(manifest=manifest, survivors=[list(k) for k in keys])
+    if not sealed:
+        return out
+    seal = _load(path / "seal.toml", "gate-seal", "gate")
+    out["seal"] = seal
+    _fits(
+        seal["gate_sha256"] == _sha256(path / "gate.toml"),
+        rel,
+        "the seal names another gate.toml",
+        "gate",
+    )
+    drawn_count = vocab.drawn_count(len(keys))
+    _fits(
+        seal["survivors"] == len(keys) and seal["drawn"] == drawn_count,
+        rel,
+        "the seal does not count the survivors of gate.toml",
+        "gate",
+    )
+    stages = vocab.GATE_STAGES if drawn_count else vocab.GATE_STAGES[:2]
+    missing = [
+        f
+        for f in GATE_RESULTS
+        if not (path / f).is_file() and (drawn_count or f != "rating-third.toml")
+    ]
+    out["missing"] = missing
+    if missing:
+        return out
+
+    rating: dict[str, dict[tuple[str, str], dict[str, object]]] = {}
+    previous, raters, exported = "", set(), []
+    for stage in stages:
+        file = path / f"rating-{stage}.toml"
+        data = _load(file, "gate-rating", "gate")
+        _fits(
+            data["stage"] == stage
+            and data["seal_sha256"] == _sha256(path / "seal.toml")
+            and data["previous_sha256"] == previous,
+            rel,
+            f"{file.name} does not name its stage, the seal and the file before it",
+            "gate",
+        )
+        previous = _sha256(file)
+        raters.add(str(data["rater"]))
+        exported.append(str(data["exported_at"]))
+        rating[stage] = {
+            (str(r["unit"]), str(r["id"])): r for r in _engine.tables(data, "rating")
+        }
+    final = _load(path / "verdicts.toml", "gate-verdicts", "gate")
+    raters.add(str(final["rater"]))
+    verdict = {
+        (str(v["unit"]), str(v["id"])): v for v in _engine.tables(final, "verdict")
+    }
+    _fits(len(raters) == 1, rel, "the result files name more than one rater", "gate")
+    _fits(
+        exported == sorted(exported),
+        rel,
+        "the rating files were not exported in the order of their stages",
+        "gate",
+    )
+    _fits(
+        list(rating["blind"]) == list(rating["second"]) == list(verdict) == keys,
+        rel,
+        "the result files do not name the survivors of gate.toml",
+        "gate",
+    )
+    drawn = [k for k in keys if verdict[k]["drawn"]]
+    _fits(
+        len(drawn) == seal["drawn"] and list(rating.get("third", {})) == drawn,
+        rel,
+        "the third ratings are not those of the drawn survivors",
+        "gate",
+    )
+
+    rows: list[dict[str, object]] = []
+    for key in keys:
+        blind, second = rating["blind"][key], rating["second"][key]
+        third = rating.get("third", {}).get(key)
+        last = third or second
+        _fits(
+            verdict[key]["verdict"] == last["verdict"] and "proposal_shown" in second,
+            rel,
+            f"{key[1]}: the verdict is not the last rating, or no proposal was shown",
+            "gate",
+        )
+        if third:
+            _fits(
+                third["proposal_shown"] == second["proposal_shown"]
+                and third["proposal_honest"] != third["proposal_shown"],
+                rel,
+                f"{key[1]}: the planted proposal is the honest one, or it changed",
+                "gate",
+            )
+        shown = str(second["proposal_shown"])
+        rows.append(
+            {
+                "unit": key[0],
+                "id": key[1],
+                "drawn": bool(third),
+                "blind": blind["verdict"],
+                "shown": shown,
+                "second": second["verdict"],
+                "honest": third["proposal_honest"] if third else shown,
+                "third": third["verdict"] if third else None,
+                "verdict": verdict[key]["verdict"],
+                "case": gate_case(str(blind["verdict"]), shown, str(second["verdict"])),
+                "reason": verdict[key]["reason"],
+                "blind_reason": blind["reason"],
+            }
+        )
+    count = Counter(str(r["verdict"]) for r in rows)
+    out.update(
+        rater=raters.pop(),
+        stages=list(stages),
+        rows=rows,
+        verdicts={w: count[w] for w in vocab.names(vocab.VERDICTS) if count[w]},
+    )
+    return out
+
+
+def coding_document(root: Path, directory: Path | str) -> dict[str, object]:
+    """A coding as data, from its manifest and its two answer files.
+
+    The document exists for every stage of a coding: ``exists`` says whether
+    ``coding.toml`` is there, and ``missing`` lists the answer files that are not. A
+    started coding adds ``manifest`` and ``runs``, the names of the coded runs. With both
+    answer files it adds ``coder``, ``rows``, and the counts ``own`` and ``final`` by
+    category.
+
+    A row holds the ``name`` of a run with its ``own`` and its ``final`` answer. An
+    answer holds ``category``, ``confidence``, ``gap_report``, ``reason`` and the
+    ``seconds`` between the start and the save. A run without a proposal has no second
+    stage: its ``final`` is ``None``, and its own category counts as the final one.
+
+    The function reads no file below ``proposals/``. It checks that the two files are
+    the two stages of one coder, that the final answers name the file of the own ones,
+    and that both name the runs of the manifest by their hashes.
+
+    Args:
+        root: The project root.
+        directory: The review directory of the coding, below ``regen/runs/``.
+
+    Returns:
+        dict[str, object]: The document. Its values are plain data for ``json.dumps``.
+
+    Raises:
+        ConfigurationError: If the directory is no review directory, if a file fails its
+            format, or if the files do not fit each other.
+
+    Examples:
+        ```{python}
+        import tempfile
+        from pathlib import Path
+
+        from babregen.review.results import coding_document
+
+        root = Path(tempfile.mkdtemp())
+        (root / "regen" / "runs" / "coding").mkdir(parents=True)
+        print(coding_document(root, root / "regen" / "runs" / "coding"))
+        ```
+    """
+    path, rel = _engine.review_dir(root, directory)
+    out: dict[str, object] = {
+        "directory": rel,
+        "exists": (path / "coding.toml").is_file(),
+        "missing": [f for f in CODING_RESULTS if not (path / f).is_file()],
+    }
+    if not out["exists"]:
+        return out
+    manifest = _load(path / "coding.toml", "coding", "coding")
+    runs = _engine.tables(manifest, "run")
+    names = [str(r["name"]) for r in runs]
+    out.update(manifest=manifest, runs=names)
+    if out["missing"]:
+        return out
+
+    own = _load(path / "answers-own.toml", "coding-answers", "coding")
+    final = _load(path / "answers-final.toml", "coding-answers", "coding")
+    _fits(
+        (own["stage"], final["stage"]) == vocab.CODING_STAGES
+        and own["coder"] == final["coder"],
+        rel,
+        "the answer files are not the two stages of one coder",
+        "coding",
+    )
+    _fits(
+        own["previous_sha256"] == ""
+        and final["previous_sha256"] == _sha256(path / "answers-own.toml")
+        and str(own["exported_at"]) <= str(final["exported_at"]),
+        rel,
+        "the final answers do not follow the own answers",
+        "coding",
+    )
+    hashes = {str(r["name"]): r["run_sha256"] for r in runs}
+    first = {str(r["name"]): r for r in _engine.tables(own, "run")}
+    second = {str(r["name"]): r for r in _engine.tables(final, "run")}
+    _fits(
+        list(first) == names
+        and set(second) <= set(names)
+        and all(
+            r["run_sha256"] == hashes[n]
+            for answers in (first, second)
+            for n, r in answers.items()
+        ),
+        rel,
+        "the answers do not name the runs of coding.toml",
+        "coding",
+    )
+
+    def answer(row: dict[str, object]) -> dict[str, object]:
+        keys = ("category", "confidence", "gap_report", "reason")
+        return {
+            **{k: row.get(k, "") for k in keys},
+            "seconds": _seconds(row["started_at"], row["saved_at"]),
+        }
+
+    order = vocab.names(vocab.CATEGORIES)
+    by_own = Counter(str(r["category"]) for r in first.values())
+    by_final = Counter(str((second.get(n) or first[n])["category"]) for n in names)
+    out.update(
+        coder=own["coder"],
+        rows=[
+            {
+                "name": n,
+                "own": answer(first[n]),
+                "final": answer(second[n]) if n in second else None,
+            }
+            for n in names
+        ],
+        own={w: by_own[w] for w in order if by_own[w]},
+        final={w: by_final[w] for w in order if by_final[w]},
+    )
+    return out
