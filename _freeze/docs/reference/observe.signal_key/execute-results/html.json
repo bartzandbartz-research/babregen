@@ -1,0 +1,12 @@
+{
+  "hash": "38c0d293bb0d22910b0554b38e8b5faa",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: observe.signal_key\n---\n\n\n\n```python\nobserve.signal_key(unit, intent, version, evaluations)\n```\n\nThe stable key of failed evaluations of one unit under one intent item.\n\nThe key depends on the unit, the intent item, the version of the package and the\nnames of the failed evaluations, and on nothing else. The same failure of the same\nversion has the same key on every machine and every day.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name        | Type                                                   | Description                                        | Default    |\n|-------------|--------------------------------------------------------|----------------------------------------------------|------------|\n| unit        | [str](`str`)                                           | Dotted module name of the unit.                    | _required_ |\n| intent      | [str](`str`)                                           | Id of the intent item, or empty.                   | _required_ |\n| version     | [str](`str`)                                           | The version of the package, or empty.              | _required_ |\n| evaluations | [Sequence](`collections.abc.Sequence`)\\[[str](`str`)\\] | The names of the failed evaluations, in any order. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                         |\n|--------|--------------|-------------------------------------|\n| str    | [str](`str`) | ``run:`` and 16 hexadecimal digits. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#89401388 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.observe import signal_key\n\nprint(signal_key(\"samplepkg.core.calc\", \"C-1\", \"1.2.0\", [\"test_add\"]))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nrun:4b78f4fb47484dad\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "observe.signal_key_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

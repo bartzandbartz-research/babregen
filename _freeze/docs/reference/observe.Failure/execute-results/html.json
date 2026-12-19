@@ -1,0 +1,12 @@
+{
+  "hash": "a1645e5a1eaaa8b5cb64423d16772db7",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: observe.Failure\n---\n\n\n\n```python\nobserve.Failure(unit, intent, evaluations, statement, signal)\n```\n\nThe failed durable evaluations of one unit under one intent item.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name        | Type                                  | Description                                                                                                    |\n|-------------|---------------------------------------|----------------------------------------------------------------------------------------------------------------|\n| unit        | [str](`str`)                          | Dotted module name of the unit.                                                                                |\n| intent      | [str](`str`)                          | Id of the intent item that names the evaluations. Empty for evaluations that no intent item of the unit names. |\n| evaluations | [tuple](`tuple`)\\[[str](`str`), ...\\] | The names of the failed evaluations, sorted.                                                                   |\n| statement   | [str](`str`)                          | What was observed, in one sentence that this module builds.                                                    |\n| signal      | [str](`str`)                          | The stable key of the failure (`signal_key`).                                                                  |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#725f71c2 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.observe import Failure, signal_key\n\nkey = signal_key(\"samplepkg.core.calc\", \"C-1\", \"1.2.0\", [\"test_add\"])\nprint(Failure(\"samplepkg.core.calc\", \"C-1\", (\"test_add\",), \"test_add failed.\", key))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nFailure(unit='samplepkg.core.calc', intent='C-1', evaluations=('test_add',), statement='test_add failed.', signal='run:4b78f4fb47484dad')\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "observe.Failure_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

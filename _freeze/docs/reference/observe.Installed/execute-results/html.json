@@ -1,0 +1,12 @@
+{
+  "hash": "f58515a5bb1b87e00561f796c8eaeca4",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: observe.Installed\n---\n\n\n\n```python\nobserve.Installed(package, place, version, in_source_tree)\n```\n\nThe package that an interpreter imports: where it lies and which version it has.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name           | Type           | Description                                                                                              |\n|----------------|----------------|----------------------------------------------------------------------------------------------------------|\n| package        | [str](`str`)   | The name of the top-level package.                                                                       |\n| place          | [str](`str`)   | The file of the package as the interpreter finds it.                                                     |\n| version        | [str](`str`)   | The version of the installed distribution. Empty when the package is a plain directory without metadata. |\n| in_source_tree | [bool](`bool`) | Whether the place lies in the source tree of the repository.                                             |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#b0af8855 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.observe import Installed\n\nseen = Installed(\"samplepkg\", \"/venv/lib/samplepkg/__init__.py\", \"1.2.0\", False)\nprint(seen.label)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nsamplepkg 1.2.0\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "observe.Installed_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
