@@ -1,4 +1,26 @@
 
+## [0.32.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.31.0...v0.32.0) (2026-12-19)
+
+
+### Documentation
+
+* **tutorials:** the listings clone the examples at babregen-v0.31.0 ([b5fc9db](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b5fc9db7763aaf33061826a7c3654b594e57b3e8))
+* **adr:** the third layer as a part of babregen (ADR 0004) ([b41e529](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b41e529428e5011e3856c6bf0d03dd5526b27939))
+* **api:** regenerate quartodoc reference stubs ([2ea9bb6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2ea9bb6cab4ded11e291079f9f7c7d53008b5b8e))
+* **adr:** what was checked for the third layer (ADR 0004) ([5e594b5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/5e594b5c4973d0775549738bfbad2579d2ad951a))
+* **freeze:** executed pages of the command observe ([be973f2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/be973f292609a7ce247ddabd381b5523e22cb943))
+
+
+### Features
+
+* **BREAKING:** **observe:** list and settle observations, and run the evaluations against the installed package - add evidence writes no status line any more, so that settling appends to the record. A record that was settled by hand needs the key settled, and a dismissed one the key reason (PROV16). ([25af471](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/25af4711df2fdce5680e663f57961506aecdc7d1))
+* **observe:** `babregen observe run (--python PY | --path DIR) [--write]` runs the durable evaluations against the package that is installed and writes one evidence record for each unit and intent item with a failed evaluation. A failure of one version is written once. The exit code is 0, 1 or 2.
+* **observe:** `babregen observe list` prints the evidence records that wait for a person, also as a JSON document. `babregen observe promote ID --became WHAT` and `babregen observe dismiss ID --reason TEXT` settle a record. `became` may name an intent item, an evaluation, a decision or the repair of the package as `commit:<sha>` or `url:<url>`.
+* **add:** `babregen add intent UNIT --observation ID` adds the intent item and promotes the evidence record in one step.
+* **evidence:** the record has the keys `signal`, `settled` and `reason`. The check `PROV16` reports a status that disagrees with `settled`, `reason` or `became`.
+* **next:** `babregen next` names the observations that wait when the check is clean and every unit is current.
+
+
 ## [0.31.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.30.0...v0.31.0) (2026-12-19)
 
 
