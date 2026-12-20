@@ -1,4 +1,13 @@
 
+## [0.33.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.33.0...v0.33.1) (2026-12-20)
+
+
+### Documentation
+
+* refresh freeze cache after the release render ([67f9ef7](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/67f9ef715b5f05b05c31f671faf4cab0e2c15827))
+* **cite:** a section and a page "How to cite" with the entry for BibTeX ([3f2a57b](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3f2a57b52a9574d01266dc0ddbff9adadcbfe9bb))
+
+
 ## [0.33.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.32.0...v0.33.0) (2026-12-20)
 
 
