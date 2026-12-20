@@ -1519,6 +1519,11 @@ deviation, and they need no new record and no new tag. Their runs lie in the fol
 it for the section of RQ5 and counts none of its runs as a run of the study
 (@sec-fw-change-report).
 
+The browser interface makes the three changes by one press, from patches that the
+example holds in `templates/study/changes/` from the tag `babregen-v0.34.0-1` on (see
+[the part Change](https://advm1.gm.fh-koeln.de/~bartz/babregen-slm/docs/tutorial.html#sec-tut-change)
+of its tutorial). This page types them.
+
 The first listing defines a function of the shell. It stores what the tool names in
 `stale.json`, regenerates every stale unit once with seed 1, commits the folder of the
 change, and asks the tool again. The log of a run is stored with `~` in the place of the
