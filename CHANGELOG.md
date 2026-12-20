@@ -1,4 +1,17 @@
 
+## [0.34.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.33.1...v0.34.0) (2026-12-20)
+
+
+### Documentation
+
+* refresh freeze cache after the tutorial change ([33021f5](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/33021f5cbc7e74127f70c9ff2ceb83ca361696a4))
+
+
+### Features
+
+* **BREAKING:** **checks:** PACE04 is a warning - `babregen check` exits with 0 when PACE04 is its only finding. It exited with 1 before. `babregen check --strict` still exits with 1. ([cfd5442](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/cfd54426bb5d6f56f1cdc814f9758441d2cdb84f))
+
+
 ## [0.33.1](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.33.0...v0.33.1) (2026-12-20)
 
 
