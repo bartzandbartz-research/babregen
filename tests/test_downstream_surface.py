@@ -529,7 +529,7 @@ def test_a_pace_change_reports_every_unit_that_depends_on_the_unit(own):
         if any(d.startswith("babregen.scan") for d in unit.depends_on)
     }
     found = {Path(path).stem for path, _, id_, _ in findings(out) if id_ == "PACE04"}
-    assert code == 1 and found == depending
+    assert code == 0 and found == depending
     assert depending == {"checks", "context", "measures", "reports", "start", "write"}
 
 

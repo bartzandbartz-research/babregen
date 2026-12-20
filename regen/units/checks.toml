@@ -67,8 +67,8 @@ invariant = """
 CHECKS is the one table of check IDs: (ID, level, condition). The IDs are the seven
 families named after Fowler's primitives, INTENT01-02, COMPILE01-08, EVAL01-05,
 PROV01-10, PACE01-04, DELETE01-03 and COMPACT01-07, and no other ID is ever emitted.
-Each ID has one condition and one level: INTENT, COMPILE, EVAL, PACE, DELETE and
-PROV01-05 are errors, PROV06-10 and COMPACT are warnings. A repository that has the one
+Each ID has one condition and one level: INTENT, COMPILE, EVAL, PACE01-03, DELETE and
+PROV01-05 are errors, PACE04, PROV06-10 and COMPACT are warnings. A repository that has the one
 fault of an ID, and no other, yields exactly that ID with that level. PROV03 resolves
 `file:` evidence and PROV04 `commit:` evidence only; `KB:` and `url:` entries are
 recorded and never resolved, whatever the machine holds; PROV05 is any other prefix, a
@@ -234,13 +234,16 @@ yields PACE01 or PACE02 at the line of `summary` or of `pace`. PACE03 is reporte
 each valid pace that a unit declares and `[pace]` gives no policy for (so a `[pace]` table
 is needed as soon as a unit declares a pace). With the order
 slow < medium < fast, a unit that lists in depends_on a unit, or a name of it, whose pace
-is faster than its own yields PACE04 at its depends_on, one finding for each entry of
+is faster than its own yields the warning PACE04 at its depends_on, one finding for each entry of
 depends_on, naming the most specific unit that the entry names (`a.b.c` before `a.b`);
-equal and slower paces, and a unit or dependency without a valid pace, yield nothing."""
+equal and slower paces, and a unit or dependency without a valid pace, yield nothing. A
+repository whose only finding is PACE04 passes the check and fails it under --strict."""
 reason = """
-Pace is Brand's shearing layers applied to depends_on: a foundation layer may not rest on
-an experiment. A pace that is declared but not enforced would be decoration, and a record
-with no pace must be reported by the check and not stop the tool before it can say so."""
+Pace is Brand's shearing layers applied to depends_on: a foundation layer that rests on an
+experiment is a risk that the maintainer must see and may accept, so it is reported and does
+not stop a release (decision pace04-is-a-warning). A pace that is declared but not compared
+would be decoration, and a record with no pace must be reported by the check and not stop
+the tool before it can say so."""
 evaluations = [
     "test_a_missing_or_invalid_pace_loads_and_is_pace01_or_pace02",
     "test_a_pace_without_a_policy_is_pace03_once_per_pace",
@@ -248,8 +251,9 @@ evaluations = [
     "test_nested_unit_names_give_one_pace04_for_the_most_specific_unit",
     "test_a_unit_that_depends_on_an_equal_or_slower_unit_is_not_pace04",
     "test_a_slower_dependency_is_not_pace04",
+    "test_pace04_alone_passes_the_check_and_fails_it_under_strict",
 ]
-decisions = ["regen-tool-babregen"]
+decisions = ["regen-tool-babregen", "pace04-is-a-warning"]
 
 [[intent]]
 id = "CHK-10"

@@ -183,7 +183,7 @@ CHECKS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "PACE04",
-        "error",
+        "warning",
         "a unit lists in `depends_on` a unit (or a name of it) whose pace is faster than its own",
     ),
     (
@@ -231,7 +231,7 @@ what the evaluations of this unit pin."""
 
 _LEVEL = {identifier: level for identifier, level, _ in CHECKS}
 
-# slow < medium < fast: a unit must not depend on a unit of a faster pace.
+# slow < medium < fast: a unit that depends on a unit of a faster pace is reported (PACE04).
 _PACE_RANK = {pace: rank for rank, pace in enumerate(reversed(PACES))}
 
 

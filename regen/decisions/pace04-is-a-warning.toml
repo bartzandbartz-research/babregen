@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = "A slow unit that depends on a faster unit is a warning (PACE04), not an error"
+date = 2026-12-20
+status = "active"
+driver = """
+Until 0.33.1 PACE04 was an error, so a unit that lists in depends_on a unit of a faster pace
+stopped a release. A slow unit on a faster foundation is a risk that the maintainer should see
+and may accept; it is not a defect of the records or of the code."""
+decision = """
+PACE04 has the level warning. Its condition, its ID and its message stay. A repository whose
+only finding is PACE04 passes babregen check with exit code 0 and fails babregen check --strict
+with exit code 1. PACE01, PACE02 and PACE03 stay errors: a missing pace, an invalid pace and a
+pace without a policy leave the records incomplete. The decision protects this: the check shows
+the risk at every call and does not force a change of a pace or of a dependency that the
+maintainer has weighed."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-20"
+evidence = ["file:tests/test_regen_eval_checks.py"]
+assumes = [
+    "a release that must not ship with an accepted pace risk runs babregen check --strict",
+]
+review_after = 2027-12-20
+
+[[alternatives]]
+option = "keep PACE04 an error"
+rejected_because = """
+a risk that the maintainer accepts would stop every release until a pace or a dependency is
+changed"""
+
+[[alternatives]]
+option = "a switch that selects the level of PACE04"
+rejected_because = "every check ID has one level; --strict already makes a warning fail"

@@ -334,7 +334,7 @@ future author, human or model, what is deliberately not fixed: the algorithm is 
 paces `fast`, `medium` or `slow`, and the policy of that pace applies to it. The pace
 follows the position of a unit in the architecture: a foundation that others build on
 changes slowly and under more verification, an experiment may change fast. babregen
-does not carry the verification out. It checks that no slow unit depends on a faster
+does not carry the verification out. It warns when a slow unit depends on a faster
 one and copies the policy into the bundle (@def-bundle). The policy is declared and
 displayed, not enforced.
 
@@ -1917,7 +1917,7 @@ assert sb.last[0] == 1 and "error COMPILE03" in sb.last[1]
    the list of `"__init__"` if the package re-exports the name (@sec-architecture).
 2. Run `babregen unit factorial --pace fast` (@sec-unit). A module that other
    units import would declare `slow`; the policy of that pace asks for a decision record
-   with every change, and a slow unit may not depend on a fast one.
+   with every change, and a slow unit that depends on a fast one is a warning.
 3. Write `tests/test_regen_eval_factorial.py` with the marker `regen`, and name the file
    under `evaluations` of the record (@sec-evaluations). The questions are the same as
    before: what is `factorial(0)`, and what happens for a negative number, a `bool`, a

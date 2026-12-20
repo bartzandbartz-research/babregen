@@ -459,8 +459,9 @@ EXPLANATIONS: dict[str, Explanation] = {
         _UNIT,
         'pace = "slow"  # but it depends on samplepkg.core.other, whose pace is fast',
         'pace = "fast"',
-        "A slow unit must not rest on a fast one: the fast one changes under it. Change "
-        "one of the paces, or remove the dependency.",
+        "A slow unit rests on a fast one, which may change under it. This is a risk and "
+        "not an error: `check` passes and `check --strict` fails. Change one of the paces "
+        "or remove the dependency, or accept the risk.",
         setup=(_OTHER, _IMPORT_OTHER, _USE_OTHER, _OTHER_UNIT),
     ),
     "DELETE01": Explanation(

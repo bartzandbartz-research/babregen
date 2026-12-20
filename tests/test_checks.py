@@ -127,7 +127,7 @@ PINNED_CHECKS = [
     ("PACE03", "error", "`[pace]` has no policy for a pace that a unit declares"),
     (
         "PACE04",
-        "error",
+        "warning",
         "a unit lists in `depends_on` a unit (or a name of it) whose pace is faster than its own",
     ),
     (

@@ -420,7 +420,7 @@ def _(root: Path) -> None:
     add_unit(root, pace='pace = "medium"\n')
 
 
-@fault("PACE04", "error")
+@fault("PACE04", "warning")
 def _(root: Path) -> None:
     add_unit(
         root,
@@ -1312,6 +1312,15 @@ def test_a_unit_that_depends_on_an_equal_or_slower_unit_is_not_pace04(root: Path
     assert ids(root) == ["PACE01"]
     swap(root, other, 'pace = "slow"\n', "")
     assert sorted(ids(root)) == ["PACE01", "PACE01"]
+
+
+def test_pace04_alone_passes_the_check_and_fails_it_under_strict(root: Path):
+    """CHK-9: a slow unit on a faster one is a risk that is shown and stops nothing."""
+    FAULTS["PACE04"][1](root)
+    found = findings_of(root)
+    assert [(f.id, f.level) for f in found] == [("PACE04", "warning")]
+    assert exit_code(found) == 0
+    assert exit_code(found, strict=True) == 1
 
 
 def test_a_slower_dependency_is_not_pace04(root: Path):
