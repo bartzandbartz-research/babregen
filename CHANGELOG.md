@@ -1,4 +1,19 @@
 
+## [0.36.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.35.0...v0.36.0) (2026-12-22)
+
+
+### Features
+
+* **review:** the gate page shows the change in the listing and the tests under their intent items ([10fcbba](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/10fcbbab9aeceacd092a5da4bfd78d6b74c864a4))
+* **study:** the report links its modules and explains its check IDs and the changed files ([2f585b8](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/2f585b843017b26b9146549b7467cde07f2c3405))
+
+### Changed formats
+
+* The gate page: the change of a mutant stands inside the source listing, and the box with the original and the mutated line above it is gone. The table "Its evaluations" under each survivor is gone: the intent items of a unit stand once at the top of the page, with the tests that guard each of them. The warning at each proposal of stage 2 is gone: it stands once, in the task of the stage.
+* The report: the stage "first rating of the gate" is "ratings of the gate". The cell "written most often" reads "none twice" for a unit of which no module repeats, and such a unit has no row of that rule. A module to read is a Markdown link.
+* `study.report_markdown` and `study.report_html` take the new argument `links`. `study.Study` has the new field `freeze_changes`. No name was removed.
+
+
 ## [0.35.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.34.0...v0.35.0) (2026-12-22)
 
 
