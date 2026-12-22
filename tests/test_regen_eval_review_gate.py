@@ -78,6 +78,21 @@ def test_the_excerpt_numbers_the_lines_of_a_module_with_a_form_feed_as_the_synta
     assert text.split("\n") == ["     3  def f():", ">    4      return 1"]
 
 
+def test_a_line_is_reached_from_the_public_names_that_call_its_function_by_name():
+    source = (
+        "def _inner(k):\n    return k\n\n"
+        "def _middle(k):\n    return _inner(k)\n\n"
+        "def f(n):\n    return _middle(n)\n\n"
+        "def g(n):\n    return n\n\n"
+        "X = 1\n"
+    )
+    assert gate.reached_from(source, 2, ["f", "g"]) == [["f", "_middle", "_inner"]]
+    assert gate.reached_from(source, 11, ["f", "g"]) == [["g"]]
+    # a line outside every function, and a function that no public name calls
+    assert gate.reached_from(source, 13, ["f", "g"]) == []
+    assert gate.reached_from(source, 2, ["g"]) == []
+
+
 def test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_statement():
     source = (
         "X = 1\n\nclass K:\n    A = 2\n\n    def f(self):\n        return 1\n\n"
@@ -425,13 +440,21 @@ def test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal
     text = page_text(flow, "blind")
     assert "FIRSTMARK" not in text and "SECONDMARK" not in text
     for needed in (
-        "return a - b",
+        '<span class="d">- a + b</span>',
+        '<span class="a">+ a - b</span>',
         "def add",
         "C-1",
         "add(a, b) == a + b",
         "tests/test_regen_eval_calc.py",
+        "<strong>Your task:</strong>",
+        "Where the line is reached from",
+        "What did not notice it",
     ):
         assert needed in text
+    # the change is shown in the lines of the file, and the unparsed listing is gone
+    assert "unparsed form" not in text and "--- original" not in text
+    # the intent items stand once in full, not under each survivor
+    assert text.count("Intent items of ") == 1
     assert (
         str(flow.root) not in text and "http://" not in text and "https://" not in text
     )
@@ -471,6 +494,10 @@ def test_the_second_page_needs_the_committed_blind_rating_and_holds_the_shown_pr
     (drawn,) = key["drawn_mutant"]
     for row in shown:
         assert row["reason"] in text
+    # the stage states its task, and every proposal stands in parts under the warning
+    assert "A proposal is an argument that you check" in text
+    assert text.count("<th>It proposes</th>") == len(shown)
+    assert text.count("it may be this one") == len(shown)
     assert drawn["honest_reason"] not in text  # the honest text of the drawn mutant
     assert (
         key["salt"] not in text and "RATING-blind" not in text

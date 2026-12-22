@@ -68,7 +68,6 @@ from babregen.review.page import (
     keep_or_write_page,
     page_file_matches,
     page_sha256,
-    terms_table,
 )
 from babregen.review.runs import (
     Run,
@@ -823,7 +822,6 @@ def _facts(entry: _Entry, reader: _Reader) -> tuple[str, str]:
     if final:
         parts.append("<h3>What the last repair changed</h3>" + _view.diff_html(run))
     parts.append("<h3>Files, with line numbers</h3>" + "".join(pieces))
-    parts.append(details("The categories", terms_table(vocab.CATEGORIES)))
     return summary, "".join(parts)
 
 
@@ -944,15 +942,7 @@ def _proposal_html(evidence: Evidence) -> str:
 def _vocabulary_intro() -> str:
     steps = "".join(f"<li>{_code(step)}</li>" for step in PROCEDURE)
     rules = "".join(f"<li>{_code(rule)}</li>" for rule in RULES)
-    return (
-        "<h3>Categories</h3>"
-        + terms_table(vocab.CATEGORIES)
-        + "<h3>Confidence</h3>"
-        + terms_table(vocab.CONFIDENCE, hints=False)
-        + "<h3>Does the gap report name the dominant cause?</h3>"
-        + terms_table(vocab.GAP_ANSWERS, hints=False)
-        + f"<h3>Procedure per run</h3><ol>{steps}</ol><h3>Rules</h3><ul>{rules}</ul>"
-    )
+    return f"<h3>Procedure per run</h3><ol>{steps}</ol><h3>Rules</h3><ul>{rules}</ul>"
 
 
 _INTRO = {
@@ -960,7 +950,9 @@ _INTRO = {
         "<h2>How to code: stage 1 of 2, your own answer</h2>"
         "<p>Press <em>Start this run</em> on a run, read the facts, and answer on your own: "
         "category, confidence, the gap report where the run has one, and one line of "
-        "reason. <em>Save my answer</em> locks these for good. Nothing is selected for you. "
+        "reason. Each answer stands with its meaning and with a hint that tells it from its "
+        "neighbour. <em>Save my answer</em> closes a run, and <em>Change</em> opens it "
+        "again until you hand in the answers. Nothing is selected for you. "
         "This page shows no proposal of an agent. Check your name above, answer every "
         "run, then hand in the answers with the bar at the top: it submits them where an "
         "interface serves this page, and it downloads a file for whoever operates the "
@@ -974,13 +966,14 @@ _INTRO = {
         "your own answer from the first page, the proposal with the quotes that babregen "
         "compared with their files, and the check of a second agent where there is one. "
         "Answer again: the final category and confidence, and a reason, which is required "
-        "if the final category differs from your own. <em>Save final answer</em> locks "
-        "these for good. Nothing is selected for you. A run without a proposal was "
+        "if the final category differs from your own. <em>Save final answer</em> closes "
+        "a run, and <em>Change</em> opens it again until you hand in the answers. "
+        "Nothing is selected for you. A run without a proposal was "
         "finished after the first stage and is not on this page. Check your name above, "
         "answer every run, then hand in the answers with the bar at the top.</p>"
     ),
 }
-_ON_DEMAND = "Categories, confidence, the question about the gap report, the procedure and the rules"
+_ON_DEMAND = "The procedure and the rules"
 _PRINT = (
     '<p class="printnote">This print shows what was open on the screen. A closed row or '
     "file is not printed: open it before printing.</p>"
@@ -1062,7 +1055,12 @@ def _own_spec(ctx: _Coding, reader: _Reader) -> PageSpec:
             "3. Does the gap report (report.md) name the dominant cause?",
             choices=vocab.GAP_ANSWERS,
         ),
-        Question("reason", "4. Reason, one line", kind="line"),
+        Question(
+            "reason",
+            "4. Reason",
+            kind="text",
+            help="Name the place in the records or in the candidate.",
+        ),
         _NOTE,
     )
     return _spec(ctx, OWN, items, [e.run for e in ctx.entries], questions, "")
@@ -1113,8 +1111,8 @@ def _final_spec(ctx: _Coding, reader: _Reader, final: _Final) -> PageSpec:
         Question("confidence", "2. Final confidence", choices=vocab.CONFIDENCE),
         Question(
             "reason",
-            "3. Reason, one line (required if the final category differs from your own)",
-            kind="line",
+            "3. Reason (required if the final category differs from your own)",
+            kind="text",
             required=False,
             differs=("category", "own_category"),
         ),

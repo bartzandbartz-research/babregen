@@ -791,11 +791,12 @@ def test_a_run_with_one_attempt_says_that_no_module_came_before(started):
 def test_the_introduction_shows_one_paragraph_the_runs_and_the_print_note(started):
     shown = visible(own_page(started))
     top = shown.split('<div class="top">')[1].split("<section")[0]
-    # the vocabulary, the procedure and the rules are on the page, closed
-    closed = top.split("<details><summary>Categories, confidence")[1].split(
+    # the procedure and the rules are on the page, closed; the words stand at the answers
+    closed = top.split("<details><summary>The procedure and the rules")[1].split(
         "</details>"
     )[0]
-    assert "Procedure per run" in closed and "byte-level pinning" in closed
+    assert "Procedure per run" in closed and "<h3>Categories</h3>" not in top
+    assert "<strong>byte-level pinning</strong>: an evaluation pins text" in shown
     assert "<details open" not in top
     # the table of the runs holds the name, the unit and the count of the final attempt
     table = top.split("<h3>The runs</h3>")[1]
@@ -844,9 +845,9 @@ def test_the_first_page_has_the_own_questions_and_the_export_table_of_the_format
     assert data["export"]["file_prefix"] == "coding-own"
     (item,) = data["items"]
     assert sorted(item["consts"]) == ["name", "run_sha256"]
-    # the reason is required of the rater, and a saved answer is final
+    # the reason is required of the rater, and a saved answer opens again until the hand-in
     assert next(q for q in data["questions"] if q["key"] == "reason")["required"]
-    assert "(cannot be changed after saving)" in text
+    assert "(can be changed until the answers are submitted)" in text
 
 
 def test_the_page_is_not_built_while_a_run_changed_and_refuses_the_project_path(

@@ -61,7 +61,6 @@ from babregen.review.page import (
     keep_or_write_page,
     page_file_matches,
     page_sha256,
-    terms_table,
 )
 from babregen.review.runs import file_at
 from babregen.spec import RegenSpec
@@ -77,6 +76,7 @@ __all__ = [
     "assign",
     "check",
     "excerpt",
+    "reached_from",
     "intake",
     "next_stage",
     "page",
@@ -898,6 +898,9 @@ class _Facts(TypedDict):
     passed: object
     intent: list[dict[str, object]]
     base: str
+    record: str
+    public: list[str]
+    source: str
 
 
 def _report_facts(s: _Session) -> dict[str, _Facts]:
@@ -917,52 +920,205 @@ def _report_facts(s: _Session) -> dict[str, _Facts]:
         report = formats.load(path, "mutation")
         record = unit.source.resolve().relative_to(s.root).as_posix()
         base = str(row["base"])
-        intent = _engine.tables(
-            tomllib.loads(file_at(s.root, base, record)), "intent", optional=True
-        )
+        data = tomllib.loads(file_at(s.root, base, record))
         facts[name] = {
             "evaluations": _engine.strings(report, "evaluations"),
             "passed": report["baseline_passed"],
-            "intent": intent,
+            "intent": _engine.tables(data, "intent", optional=True),
             "base": base,
+            "record": record,
+            "public": [str(p) for p in data.get("public", [])],
+            "source": _module_source(s.root, report),
         }
     return facts
 
 
-def _intent_html(intent: Sequence[dict[str, object]]) -> str:
-    if not intent:
+def reached_from(source: str, line: int, public: Sequence[str]) -> list[list[str]]:
+    """The public names through which a line of a module is reached, each with its calls.
+
+    The rule reads the syntax tree and imports nothing. It knows the functions at the top
+    level of the module and the calls of one of them by its plain name. A call through an
+    attribute, a method or another module is not followed, so an empty answer says that
+    the rule found no path, not that none exists.
+
+    Args:
+        source: The text of the module.
+        line: A line of the module, from 1.
+        public: The public names of the unit.
+
+    Returns:
+        list[list[str]]: One chain of names for each public name that reaches the line,
+            from the public name to the function that holds the line, in the order of
+            `public`. The chain of a public function that holds the line itself has one
+            name.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import reached_from
+
+        source = "def _h(k):\\n    return k\\n\\ndef f(n):\\n    return _h(n)\\n"
+        print(reached_from(source, 2, ["f"]))
+        ```
+    """
+    functions = {
+        node.name: node
+        for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+    }
+    holder = next(
+        (
+            name
+            for name, node in functions.items()
+            if node.lineno <= line <= (node.end_lineno or node.lineno)
+        ),
+        None,
+    )
+    if holder is None:
+        return []
+    calls = {
+        name: {
+            call.func.id
+            for call in ast.walk(node)
+            if isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name)
+            and call.func.id in functions
+        }
+        for name, node in functions.items()
+    }
+    chains = []
+    for name in public:
+        todo, seen = [[name]], {name}
+        while todo:
+            chain = todo.pop(0)
+            if chain[-1] == holder:
+                chains.append(chain)
+                break
+            for callee in sorted(calls.get(chain[-1], ())):
+                if callee not in seen:
+                    seen.add(callee)
+                    todo.append([*chain, callee])
+    return chains
+
+
+def _intent_html(unit: str, facts: _Facts) -> str:
+    """The intent items of one unit in full, printed once for a page."""
+    if not facts["intent"]:
         return "<p>The unit record holds no intent item.</p>"
     rows = "".join(
         f"<dt><code>{esc(i['id'])}</code> {esc(i.get('scope', ''))}</dt>"
         f'<dd>{esc(i.get("invariant", ""))} <span class="small">{esc(i.get("reason", ""))}</span></dd>'
-        for i in intent
+        for i in facts["intent"]
     )
-    return f"<dl>{rows}</dl>"
+    return details(
+        f"Intent items of {unit} at {facts['base'][:12]}, in full", f"<dl>{rows}</dl>"
+    )
 
 
-def _facts_html(row: dict[str, object], facts: _Facts) -> str:
-    evals = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
+def _guards_html(facts: _Facts) -> str:
+    """Which evaluation guards which intent item; all of them passed on the mutant."""
+    rows = "".join(
+        f"<tr><td><code>{esc(i['id'])}</code> {esc(_one_line(str(i.get('invariant', ''))))}"
+        "</td><td>"
+        + "<br>".join(
+            f"<code>{esc(e)}</code>" for e in _engine.strings(i, "evaluations")
+        )
+        + "</td></tr>"
+        for i in facts["intent"]
+    )
+    files = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
     return (
-        f"<h3>Source, {esc(row['module'])}</h3>"
-        f"<pre>{esc(row['excerpt'])}</pre>"
-        "<h3>Change</h3>"
-        f"<pre>{esc(row['diff'])}</pre>"
-        '<p class="small">The unparsed form of the module: comments are lost, and the '
-        "line numbers of the change refer to that text, not to the file.</p>"
-        f"<p>Evaluations that did not notice it ({facts['passed']} passed): {evals}</p>"
-        + details(
-            f"Intent items of {row['unit']} at {str(facts['base'])[:12]}",
-            _intent_html(facts["intent"]),
+        f"<h3>What did not notice it</h3><p>{facts['passed']} evaluations passed on the "
+        f"mutant, in {files}.</p>"
+        + (
+            "<table><tr><th>Intent item</th><th>Its evaluations</th></tr>"
+            f"{rows}</table>"
+            if rows
+            else ""
         )
     )
 
 
-def _proposal_html(label: str, verdict: str, reason: str) -> str:
-    return f"<p><strong>{esc(label)}:</strong> {esc(verdict)}. {esc(reason)}</p>"
+def _reach_html(row: dict[str, object], facts: _Facts) -> str:
+    chains = reached_from(facts["source"], _engine.to_int(row["line"]), facts["public"])
+    names = ", ".join(f"<code>{esc(p)}</code>" for p in facts["public"]) or "none"
+    note = (
+        '<p class="small">Computed from the text of the module: the functions at its top '
+        "level and their calls by name. No model wrote it. Public names of the unit: "
+        f"{names}.</p>"
+    )
+    if not chains:
+        return (
+            "<h3>Where the line is reached from</h3><p>The rule found no path from a "
+            "public name to this line inside the module.</p>" + note
+        )
+    rows = "".join(
+        f"<tr><td><code>{esc(chain[0])}</code></td><td>"
+        + (
+            " calls ".join(f"<code>{esc(name)}</code>" for name in chain)
+            if len(chain) > 1
+            else "holds the line itself"
+        )
+        + "</td></tr>"
+        for chain in chains
+    )
+    return (
+        "<h3>Where the line is reached from</h3>"
+        f"<table><tr><th>Public name</th><th>Path to the line</th></tr>{rows}</table>"
+        + note
+    )
+
+
+def _change_html(row: dict[str, object]) -> str:
+    """The change in the words of the file: the changed code, then the definition."""
+    lines = (
+        f"line {row['line']}"
+        if row["line"] == row["end_line"]
+        else f"lines {row['line']} to {row['end_line']}"
+    )
+    return (
+        f"<h3>The change, {lines} of {esc(row['module'])}</h3>"
+        f'<pre class="change"><span class="d">- {esc(row["original"])}</span>\n'
+        f'<span class="a">+ {esc(row["mutated"])}</span></pre>'
+        f"<pre>{esc(row['excerpt'])}</pre>"
+        '<p class="small">The line numbers are those of the file. The marked lines hold '
+        "the original code.</p>"
+    )
+
+
+def _facts_html(row: dict[str, object], facts: _Facts) -> str:
+    return (
+        _change_html(row)
+        + _reach_html(row, facts)
+        + _guards_html(facts)
+        + f'<p class="small">Files to open for the context: <code>{esc(row["module"])}'
+        f"</code>, line {row['line']}; "
+        + "; ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
+        + f"; <code>{esc(facts['record'])}</code>.</p>"
+    )
+
+
+_PLANT_WARNING = (
+    '<p class="warn">A proposal on this page can be one that was written for a verdict '
+    "assigned at random. Nobody knows which, and it may be this one.</p>"
+)
+
+
+def _proposal_html(label: str, verdict: str, reason: str, warn: bool = False) -> str:
+    """A proposal in its parts: what it proposes, and the argument to check."""
+    return (
+        f"<h3>{esc(label)}</h3>"
+        + (_PLANT_WARNING if warn else "")
+        + f"<table><tr><th>It proposes</th><td>{esc(verdict)}</td></tr>"
+        f"<tr><th>Its argument</th><td>{esc(reason)}</td></tr></table>"
+    )
 
 
 def _intro(
-    stage: str, seal_data: dict[str, object], units: Sequence[str], pushed: bool | None
+    stage: str,
+    seal_data: dict[str, object],
+    units: Sequence[str],
+    pushed: bool | None,
+    intent: str,
 ) -> str:
     n, k = seal_data["survivors"], seal_data["drawn"]
     total = len(_stages(seal_data))
@@ -971,8 +1127,9 @@ def _intro(
         text = (
             f"{seal_line} It was committed before this page was built. pushed = "
             f"{'true' if pushed else 'false'}.</p>"
-            "<p>Rate each surviving mutant from its source, its change and the intent items "
-            "of its unit. No proposal exists on this page. Saving a rating is final.</p>"
+            "<p><strong>Your task:</strong> rate each surviving mutant from its change, "
+            "its source and the intent items of its unit. No proposal exists on this "
+            "page. A rating can be changed until you submit the answers of this stage.</p>"
         )
     elif stage == "second":
         planted = (
@@ -986,8 +1143,11 @@ def _intro(
         )
         text = (
             f"{seal_line} This page was built after the blind rating was taken in and "
-            f"committed.</p><p>{planted}</p><p>The blind rating is not shown. Saving a "
-            "rating is final.</p>"
+            f"committed.</p><p><strong>Your task:</strong> rate each survivor again, "
+            "from the evidence. A proposal is an argument that you check, not a result "
+            f"that you adopt.</p><p>{planted}</p><p>Your blind rating is not shown, so "
+            "that this rating is made anew. A rating can be changed until you submit the "
+            "answers of this stage.</p>"
         )
     else:
         text = (
@@ -995,14 +1155,16 @@ def _intro(
             f"committed. Only the {k} drawn mutant{'s' if k != 1 else ''} "
             f"{'appear' if k != 1 else 'appears'} here: the proposal you saw for "
             f"{'each was' if k != 1 else 'it was'} written for a verdict assigned at "
-            "random, and the honest proposal is shown beside it. Saving a rating is final.</p>"
+            "random, and the honest proposal is shown beside it. <strong>Your task:"
+            "</strong> give the final verdict. A rating can be changed until you submit "
+            "the answers of this stage.</p>"
         )
     which = ", ".join(sorted(set(units)))
     return (
         f"<p>Stage {vocab.GATE_STAGES.index(stage) + 1} of {total}: <strong>{stage}</strong>. "
         f"Unit{'s' if len(set(units)) != 1 else ''}: {esc(which)}.</p>"
         + text
-        + terms_table(vocab.VERDICTS, hints=False)
+        + intent
         + '<p class="small">The protection of this gate comes from separating the roles: '
         "whoever drew and sealed the proposals does not rate. This page holds only what its "
         "stage may show.</p>"
@@ -1029,7 +1191,10 @@ def _page_spec(
             proposal = stage.shown[key]
             if stage.name == "second":
                 body += _proposal_html(
-                    "Proposal", proposal["verdict"], proposal["reason"]
+                    "Proposal of the agent",
+                    proposal["verdict"],
+                    proposal["reason"],
+                    warn=bool(seal_data["drawn"]),
                 )
                 consts["proposal_shown"] = proposal["verdict"]
             else:
@@ -1041,14 +1206,10 @@ def _page_spec(
                     "Honest proposal",
                     drawn["honest_verdict"],
                     drawn["honest_reason"],
-                ) + _proposal_html(
-                    "Your blind rating",
-                    mine["blind"][key]["verdict"],
-                    mine["blind"][key]["reason"],
-                ) + _proposal_html(
-                    "Your second rating",
-                    mine["second"][key]["verdict"],
-                    mine["second"][key]["reason"],
+                ) + "".join(
+                    f"<p><strong>Your {name} rating:</strong> "
+                    f"{esc(mine[name][key]['verdict'])}. {esc(mine[name][key]['reason'])}</p>"
+                    for name in ("blind", "second")
                 )
                 consts["proposal_shown"] = drawn["shown_verdict"]
                 consts["proposal_honest"] = drawn["honest_verdict"]
@@ -1067,12 +1228,25 @@ def _page_spec(
     return PageSpec(
         title=f"Gate, stage {number_of} of {len(_stages(seal_data))}: {stage.name}",
         intro_html=_intro(
-            stage.name, seal_data, [str(r["unit"]) for r in stage.items], pushed
+            stage.name,
+            seal_data,
+            [str(r["unit"]) for r in stage.items],
+            pushed,
+            "".join(
+                _intent_html(unit, facts[unit])
+                for unit in sorted({str(r["unit"]) for r in stage.items})
+            ),
         ),
         items=tuple(items),
         questions=(
             Question("verdict", "Verdict", choices=vocab.VERDICTS),
-            Question("reason", "Reason, one line", kind="line"),
+            Question(
+                "reason",
+                "Reason",
+                kind="text",
+                help="Say what you checked, in a sentence or two. The report prints it "
+                "as written.",
+            ),
         ),
         start_key="shown_at",
         save_key="rated_at",

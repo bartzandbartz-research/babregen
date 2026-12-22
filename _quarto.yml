@@ -529,8 +529,6 @@ website:
                     file: docs/reference/review.page.keep_or_write_page.qmd
                   - text: "details"
                     file: docs/reference/review.page.details.qmd
-                  - text: "terms_table"
-                    file: docs/reference/review.page.terms_table.qmd
                   - text: "STYLE"
                     file: docs/reference/review.page.STYLE.qmd
               - section: "review.runs"
@@ -609,6 +607,8 @@ website:
                     file: docs/reference/review.gate.check.qmd
                   - text: "excerpt"
                     file: docs/reference/review.gate.excerpt.qmd
+                  - text: "reached_from"
+                    file: docs/reference/review.gate.reached_from.qmd
                   - text: "Started"
                     file: docs/reference/review.gate.Started.qmd
                   - text: "Prepared"
@@ -960,7 +960,6 @@ quartodoc:
         - review.page.page_file_matches
         - review.page.keep_or_write_page
         - review.page.details
-        - review.page.terms_table
         - review.page.STYLE
         - review.runs.SUMMARY
         - review.runs.Run
@@ -997,6 +996,7 @@ quartodoc:
         - review.gate.intake
         - review.gate.check
         - review.gate.excerpt
+        - review.gate.reached_from
         - review.gate.Started
         - review.gate.Prepared
         - review.gate.Paged

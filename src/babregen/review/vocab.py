@@ -117,9 +117,24 @@ GAP_ANSWERS: tuple[Term, ...] = (
 """Whether the gap report names the dominant cause; asked only if ``report.md`` exists."""
 
 VERDICTS: tuple[Term, ...] = (
-    Term("gap", "an evaluation is missing."),
-    Term("output", "the mutant changes only text that no intent item pins."),
-    Term("equivalent", "no behaviour changes."),
+    Term(
+        "gap",
+        "an evaluation is missing.",
+        "Ask: does a call through a public name give another result than the original? "
+        "Then an evaluation should have failed.",
+    ),
+    Term(
+        "output",
+        "the mutant changes only text that no intent item pins.",
+        "Ask: does only a message, a format or a wording differ, and does no intent item "
+        "state it?",
+    ),
+    Term(
+        "equivalent",
+        "no behaviour changes.",
+        "Ask: can no call through a public name tell the mutant from the original, for "
+        "example because the line is never reached?",
+    ),
 )
 """The verdicts on a surviving mutant."""
 

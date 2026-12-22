@@ -15,7 +15,7 @@ and what an archive of a finished session can and cannot prove.
 
 Coding answers the question why a rejected run was rejected. The person puts each run into
 one of five categories, says how sure they are, says whether the gap report that the
-generator wrote names the dominant cause, and gives one line of reason. The categories are the
+generator wrote names the dominant cause, and gives a reason. The categories are the
 same for every project, so that counts of different projects can be compared.
 
 ```{python}
@@ -45,7 +45,8 @@ evaluation notices the change. The person gives each survivor one of three verdi
 Markdown(terms(vocab.VERDICTS, hints=False) + "\n\n: The verdicts on a surviving mutant. {#tbl-verdicts}")
 ```
 
-The table gives the meaning of each word in one line, as the pages show it.
+The table gives the meaning of each word in one line. A page shows it at the answer, with a
+question to ask.
 @sec-verdicts explains how to choose between them, with an example of each.
 
 The gate has one more purpose. An agent writes a proposal for each survivor, and a proposal
@@ -220,10 +221,18 @@ and on the evaluation files at the base commit. A page shows no other run, no di
 original module and no text of a model. A print shows what is open on the screen: a closed row
 or file is not printed, and the page says so on paper.
 
-The gate pages have one section for each survivor. A section shows the module and the line,
-the enclosing definition from the real source with the changed lines marked, the change as
-a diff, the evaluations that did not notice it and the intent items of the unit at the commit
-the mutants were made at. The person then chooses a verdict and writes one line of reason.
+The gate pages have one section for each survivor. A section shows the change as the original
+and the changed code, the enclosing definition with the line numbers of the file, the public
+names of the unit through which the changed line is reached, and the evaluations of each
+intent item, all of which passed on the mutant. The table of the public names is computed from
+the syntax tree of the module: it follows calls by plain name between the functions at the top
+level and imports nothing. The intent items of a unit stand once in full at the top of the
+page. Each page states the task of its stage. The person chooses a verdict, each of which
+stands with its meaning and a question to ask, and writes a reason of a sentence or two. A
+saved rating opens again with "Change" until the answers of the stage are handed in, and a
+table at the end of the page lists them before that. On the second page a proposal stands in
+two parts, what it proposes and its argument, under the note that it can be the one that was
+written for a verdict assigned at random.
 
 ### Two pages to try {#sec-demo}
 
@@ -282,8 +291,9 @@ no part of the vocabulary, and a page does not show it.
 The coding has two stages, each with its own page, as the gate has.
 
 On the first page the person answers on their own: category, confidence, the answer about the
-gap report where the run has a report, and one line of reason, which is required. A button
-saves the answers, and a saved answer is final. The page is built from the run directories
+gap report where the run has a report, and a reason, which is required. Each answer stands with
+its meaning and its hint. A button saves the answers of a run, the button "Change" opens them
+again, and the hand-in of the page is final. The page is built from the run directories
 only and holds no proposal: the sentence of a proposal is in neither the markup nor the JSON
 block of the file, and the bytes and `page_sha256` of the page do not depend on the proposals.
 A proposal that is written or changed later invalidates neither the page nor its answers.
@@ -315,8 +325,8 @@ committed before the second page was built, not that the rater did not look.
 The gate builds the pages one after the other. A page is built only after the step before it
 has been taken in and committed.
 
-The blind page comes after the seal is committed. It holds the survivors, their excerpts,
-the diffs and the intent items, and no proposal. If the branch has an upstream, the commit of
+The blind page comes after the seal is committed. It holds the survivors, their changes
+and excerpts and the intent items, and no proposal. If the branch has an upstream, the commit of
 `seal.toml` must be on it, or `gate page` refuses. Without an upstream the page says
 `pushed = false`. Only the blind page carries this fact.
 

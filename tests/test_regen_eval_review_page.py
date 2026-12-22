@@ -43,7 +43,6 @@ from babregen.review.page import (
     keep_or_write_page,
     page_file_matches,
     page_sha256,
-    terms_table,
 )
 from babregen.review.vocab import CATEGORIES, CONFIDENCE, GAP_ANSWERS, VERDICTS
 
@@ -85,13 +84,13 @@ def coding_spec(with_report: bool = True) -> PageSpec:
     )
     return PageSpec(
         title="Coding of two runs",
-        intro_html=terms_table(CATEGORIES),
+        intro_html="<p>How to code.</p>",
         items=items,
         questions=(
             Question("category", "Category", choices=CATEGORIES),
             Question("confidence", "Confidence", choices=CONFIDENCE),
             Question("gap_report", "Gap report names the cause?", choices=GAP_ANSWERS),
-            Question("reason", "Reason, one line", kind="line"),
+            Question("reason", "Reason", kind="text"),
             Question("note", "Note", kind="text", required=False),
         ),
         start_key="started_at",
@@ -128,7 +127,7 @@ def gate_spec() -> PageSpec:
         ),
         questions=(
             Question("verdict", "Verdict", choices=VERDICTS),
-            Question("reason", "Reason, one line", kind="line"),
+            Question("reason", "Reason", kind="text"),
         ),
         start_key="shown_at",
         save_key="rated_at",
@@ -271,22 +270,26 @@ def test_the_markup_has_the_start_button_the_facts_and_one_field_set():
     assert "<details><summary>The bundle</summary>" in page
     first, second = page.split('<section class="item" id="run-2">')
     assert first.count("<form>") == 1 and second.count("<form>") == 1
-    assert (
-        "data-set" not in page
-        and "data-change" not in page
-        and "data-after" not in page
-    )
+    assert "data-set" not in page and "data-after" not in page
     assert page.count('type="radio"') == 11 + 11
     assert "<legend>Gap report names the cause?" in page
 
 
-def test_a_skipped_question_is_not_asked_and_every_save_is_final():
+def test_a_skipped_question_is_not_asked_and_a_save_can_be_opened_again():
     page = without_data(build_page(coding_spec(with_report=False)))
     first = page.split('<section class="item" id="run-2">')[0]
     assert "Gap report names" not in first.split('id="run-1"')[1]
     for built in (page, build_page(gate_spec())):
-        assert "data-change" not in without_data(built)
-        assert built.count("(cannot be changed after saving)") == 2
+        assert built.count("data-change hidden>Change</button>") == 2
+        assert built.count("(can be changed until the answers are submitted)") == 2
+        assert built.count("<table data-review-table></table>") == 1
+
+
+def test_a_choice_stands_with_its_definition_and_its_hint():
+    page = build_page(gate_spec())
+    for term in VERDICTS:
+        assert f"<strong>{term.name}</strong>: {term.definition}" in page
+        assert term.hint and term.hint in page
 
 
 def test_a_page_with_bad_items_or_questions_is_refused():
@@ -357,7 +360,6 @@ def test_text_is_escaped_in_titles_labels_and_the_data_block():
     assert (
         "<h2>&lt;b&gt;T&amp;C&lt;/b&gt;</h2>" in page and "<h1>&lt;i&gt;</h1>" in page
     )
-    assert terms_table(VERDICTS, hints=False).count("<tr>") == 4
 
 
 # --- the script, run with node -------------------------------------------------------

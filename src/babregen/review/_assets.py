@@ -64,6 +64,10 @@ details{margin:.5rem 0}summary{cursor:pointer}
 form{border-top:2px solid #1f3a5f;margin-top:1rem}
 fieldset{border:0;padding:0;margin:.7rem 0}legend{font-weight:600;padding:0}
 fieldset label{display:inline-block;margin:.2rem 1.1rem .2rem 0}
+fieldset label.choice{display:block;border:1px solid #d8d8d2;border-radius:6px;padding:.35rem .6rem;margin:.3rem 0}
+fieldset label.choice .small{display:block;margin-left:1.5rem}
+.warn{border:1px solid #a05a00;border-radius:6px;padding:.3rem .6rem;margin:.5rem 0}
+pre.change .a{background:#e3ecdf}pre.change .d{background:#efe0dc}
 label.text{display:block;font-weight:600;margin:.7rem 0}
 input[type=text],textarea{display:block;width:100%;box-sizing:border-box;font:inherit;margin-top:.2rem}
 .storage{margin:0;padding:.4rem 1.5rem;background:#fff3cd;color:#664d03}
@@ -177,7 +181,7 @@ function read(form, st) {
       const picked = block.querySelector("input:checked");
       st[key] = picked ? picked.value : "";
     } else {
-      st[key] = block.querySelector("input,textarea").value.trim();
+      st[key] = block.querySelector("input,textarea").value.trim().replace(/\s+/g, " ");
     }
   }
 }
@@ -193,8 +197,37 @@ function fill(form, st) {
 }
 function lock(form, locked) {
   for (const el of form.querySelectorAll("input,textarea")) el.disabled = locked;
-  const button = find(form, "[data-save]");
-  if (button) button.hidden = locked;
+  find(form, "[data-save]").hidden = locked;
+  find(form, "[data-change]").hidden = !locked;
+}
+function review() {
+  const table = find(document, "[data-review-table]");
+  table.textContent = "";
+  const row = (tag, cells) => {
+    const tr = document.createElement("tr");
+    for (const cell of cells) {
+      const el = document.createElement(tag);
+      if (typeof cell === "string") el.textContent = cell; else el.appendChild(cell);
+      tr.appendChild(el);
+    }
+    table.appendChild(tr);
+  };
+  row("th", ["item"].concat(data.questions.map(q => q.key), [""]));
+  for (const item of data.items) {
+    const st = state.items[item.id] || {};
+    const saved = Boolean(st[steps.save_key]);
+    const section = document.getElementById(item.id);
+    const jump = document.createElement("button");
+    jump.type = "button";
+    jump.className = "plain";
+    jump.textContent = saved ? "Change" : "Open";
+    jump.addEventListener("click", () => {
+      find(section, saved ? "[data-change]" : "[data-start]").click();
+      section.scrollIntoView();
+    });
+    row("td", [find(section, "h2").textContent]
+      .concat(data.questions.map((q, i) => (saved ? st[q.key] || "" : i ? "" : "not saved")), [jump]));
+  }
 }
 function problem(form, st, item) {
   for (const q of data.questions) {
@@ -211,13 +244,14 @@ function progress() {
   const ready = done === data.items.length && filled;
   find(document, "[data-export]").disabled = !ready;
   find(document, "[data-submit-button]").disabled = !ready;
+  review();
   notice();
 }
 function render(item, section) {
   const st = state.items[item.id];
   find(section, ".body").hidden = !st;
   find(section, "[data-start]").hidden = Boolean(st);
-  if (!st) return;
+  if (!st) { progress(); return; }
   const form = find(section, "form");
   const saved = st[steps.save_key];
   fill(form, st);
@@ -254,6 +288,13 @@ for (const item of data.items) {
     error.textContent = message;
     if (message) { store(); return; }
     st[steps.save_key] = now();
+    store();
+    render(item, section);
+  });
+  find(form, "[data-change]").addEventListener("click", () => {
+    const st = state.items[item.id];
+    if (!st) return;
+    delete st[steps.save_key];
     store();
     render(item, section);
   });

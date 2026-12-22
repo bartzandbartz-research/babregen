@@ -22,6 +22,7 @@ public = [
     "intake",
     "page",
     "prepare",
+    "reached_from",
     "rebuild_pages",
     "seal",
     "start",
@@ -198,8 +199,11 @@ scope = "page"
 invariant = """
 page builds the page of a stage only after the stage before it is taken in and the seal is
 committed (and, with an upstream, pushed; otherwise the blind page says pushed = false). The
-blind page holds the survivors with excerpts, diffs and intent items and no proposal; the second
-page holds the shown proposals only; the third page holds, for the drawn survivors, the shown
+blind page holds the survivors and no proposal: the change as the original and the changed code,
+the definition with the line numbers of the file, the public names through which the line is
+reached (`reached_from`, from the syntax tree alone), the evaluations of each intent item, and
+the intent items once in full. Each page states the task of its stage. The second page holds the
+shown proposals only, each in its parts under the note about the proposal for a random verdict; the third page holds, for the drawn survivors, the shown
 and the honest text and both earlier ratings. A seal that changed after its commit is refused.
 The pages are deterministic and a changed page file is refused. The page may be built with the
 name of the rater as the initial value of its field (`--rater`); `check` takes the name out
@@ -214,12 +218,13 @@ evaluations = [
     "test_the_pages_are_deterministic_and_a_changed_page_file_is_refused",
     "test_page_takes_the_name_of_the_rater_and_the_check_accepts_the_page",
     "test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal",
+    "test_a_line_is_reached_from_the_public_names_that_call_its_function_by_name",
     "test_the_second_page_needs_the_committed_blind_rating_and_holds_the_shown_proposals_only",
     "test_the_third_page_holds_only_the_drawn_with_both_texts_and_both_ratings",
     "test_a_stage_is_refused_before_the_one_before_is_taken_in",
     "test_intake_refuses_a_missing_or_an_extra_mutant_and_a_proposal_on_the_blind_page",
 ]
-decisions = ["review-pages"]
+decisions = ["review-pages", "review-pages-support-the-rater"]
 
 [[intent]]
 id = "GAT-4"

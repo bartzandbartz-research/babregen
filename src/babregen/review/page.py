@@ -4,8 +4,10 @@
 """The page engine: one self-contained HTML file for a person to answer items on.
 
 A `PageSpec` lists ordered items. Per item the page offers a start button (the time is
-noted), the facts and one set of fields that locks when saved (the time is noted): a saved
-answer is final. Both steps use it, one page for each stage: the two pages of the coding
+noted), the facts and one set of fields that locks when saved (the time is noted). A saved
+answer can be opened again until the answers are submitted or downloaded: the stage is
+final, not the single save. A table at the end of the page lists the answers before they are
+sent. Both steps use it, one page for each stage: the two pages of the coding
 (the own answer; the final answer after the proposal) and the pages of the gate (one item
 per survivor).
 
@@ -47,7 +49,6 @@ __all__ = [
     "page_file_matches",
     "page_sha256",
     "strip_rater",
-    "terms_table",
 ]
 
 STYLE = CSS
@@ -73,6 +74,15 @@ _AFTER_DOWNLOAD_SERVED = (
     "The file is a copy. The answers are not yet taken in. Press Submit the answers: "
     "the interface that serves this page takes them in."
 )
+_REVIEW = (
+    '<div class="top" data-review><h2>Your answers</h2>'
+    '<p class="small">Read them once more. A row opens its item with "Change". When every '
+    "item is saved, send the answers with the button in the bar at the top. After that "
+    "they are final.</p>"
+    "<table data-review-table></table></div>"
+)
+"""The table of the answers at the end of a page. The script fills it from the answers, so
+the file holds none of them."""
 _NAME_FIELD = re.compile(r'(<input type="text" data-meta="[^"]*") value="[^"]*">')
 """What the bar says once the download button was pressed: where the file goes next. A page
 that is served says instead that the file is a copy and that the submit takes the answers in."""
@@ -85,9 +95,11 @@ class Question:
     Attributes:
         key (str): The state key; it is also the key of the export column that reads it.
         label (str): The question as shown.
-        kind (str): ``radio`` (one of `choices`), ``line`` (one line of text) or
-            ``text`` (several lines).
-        choices (tuple[Term, ...]): The options of a ``radio``; never pre-selected.
+        kind (str): ``radio`` (one of `choices`) or ``text`` (a few lines, kept as one
+            line with single blanks).
+        choices (tuple[Term, ...]): The options of a ``radio``; never pre-selected. Each
+            is shown with its definition and its hint, so that the page needs no separate
+            table of the words.
         required (bool): Whether an answer is needed to save.
         differs (tuple[str, str] | None): Two keys; the answer is also needed when the
             values of these two keys differ (a reason for a changed answer). A key is
@@ -198,8 +210,8 @@ class PageSpec:
         title (str): The page title.
         intro_html (str): Text above the items; long material belongs in `details`.
         items (tuple[Item, ...]): The items in the order shown.
-        questions (tuple[Question, ...]): The fields of every item; they lock for good
-            when saved.
+        questions (tuple[Question, ...]): The fields of every item; they lock when saved
+            and open again with the button "Change".
         start_key (str): The state key of the time of the start button.
         save_key (str): The state key of the time of the save.
         start_label (str): The text of the start button.
@@ -286,34 +298,6 @@ def _loads_resource(markup: str) -> bool:
     return found.remote
 
 
-def terms_table(terms: tuple[Term, ...], hints: bool = True) -> str:
-    """A table of the words of a vocabulary, for the intro of a page.
-
-    Args:
-        terms: The vocabulary.
-        hints: Whether to add the column "how to tell it from its neighbour".
-
-    Returns:
-        str: An HTML table.
-
-    Examples:
-        ```{python}
-        from babregen.review.page import terms_table
-        from babregen.review.vocab import VERDICTS
-
-        print(terms_table(VERDICTS, hints=False))
-        ```
-    """
-    head = "<tr><th>Word</th><th>Meaning</th>" + ("<th>Hint</th>" if hints else "")
-    rows = [head + "</tr>"]
-    for term in terms:
-        cells = f"<th>{esc(term.name)}</th><td>{esc(term.definition)}</td>"
-        if hints:
-            cells += f"<td>{esc(term.hint)}</td>"
-        rows.append(f"<tr>{cells}</tr>")
-    return "<table>" + "".join(rows) + "</table>"
-
-
 def details(summary: str, body_html: str, opened: bool = False) -> str:
     """A ``<details>`` element for long material.
 
@@ -343,16 +327,15 @@ def _question(spec_id: str, q: Question) -> str:
     attrs = f'data-q="{esc(q.key)}" data-kind="{q.kind}" data-label="{label}"'
     if q.kind == "radio":
         options = "".join(
-            f'<label><input type="radio" name="{esc(name)}" value="{esc(t.name)}"> '
-            f"{esc(t.name)}</label>"
+            f'<label class="choice"><input type="radio" name="{esc(name)}" '
+            f'value="{esc(t.name)}"> <strong>{esc(t.name)}</strong>: '
+            f"{esc(t.definition)}"
+            + (f' <span class="small">{esc(t.hint)}</span>' if t.hint else "")
+            + "</label>"
             for t in q.choices
         )
         return f"<fieldset {attrs}><legend>{label}{note}</legend>{options}</fieldset>"
-    control = (
-        f'<input type="text" name="{esc(name)}">'
-        if q.kind == "line"
-        else f'<textarea name="{esc(name)}" rows="3"></textarea>'
-    )
+    control = f'<textarea name="{esc(name)}" rows="3"></textarea>'
     return f'<label class="text" {attrs}>{label}{note}{control}</label>'
 
 
@@ -363,7 +346,8 @@ def _form(item: Item, spec: PageSpec) -> str:
         + "".join(_question(item.id, q) for q in asked)
         + '<p class="error" data-error hidden></p>'
         + f'<button type="button" data-save>{esc(spec.save_label)}</button>'
-        + '<span class="small"> (cannot be changed after saving)</span>'
+        + '<button type="button" class="plain" data-change hidden>Change</button>'
+        + '<span class="small"> (can be changed until the answers are submitted)</span>'
         + "</form>"
     )
 
@@ -446,9 +430,7 @@ def _check(spec: PageSpec) -> None:
     if not spec.questions:
         raise ConfigurationError("a page needs questions")
     for q in spec.questions:
-        if q.kind not in ("radio", "line", "text") or (
-            q.kind == "radio" and not q.choices
-        ):
+        if q.kind not in ("radio", "text") or (q.kind == "radio" and not q.choices):
             raise ConfigurationError(f"question {q.key}: bad kind or no choices")
 
 
@@ -478,7 +460,7 @@ def _render(spec: PageSpec) -> tuple[str, str, str]:
     """The body markup, the canonical JSON of the data, and its SHA-256."""
     _check(spec)
     sections = "\n".join(_section(item, spec) for item in spec.items)
-    body = f'<div class="top">{spec.intro_html}</div>\n{sections}'
+    body = f'<div class="top">{spec.intro_html}</div>\n{sections}\n{_REVIEW}'
     content = hashlib.sha256(body.encode("utf-8")).hexdigest()
     canonical = _canonical(_data(spec, content))
     return body, canonical, hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -510,7 +492,7 @@ def page_sha256(spec: PageSpec) -> str:
         spec = PageSpec(
             title="Demo", items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
             questions=(Question("verdict", "Verdict", choices=VERDICTS),
-                       Question("reason", "Reason", kind="line")),
+                       Question("reason", "Reason", kind="text")),
             start_key="shown_at", save_key="rated_at",
             kind="gate-verdicts", file_prefix="demo",
             top=(Column("format", "const", value=1),
@@ -659,7 +641,7 @@ def build_page(
             items=(Item("a", "A", facts_html="<p>facts</p>",
                         consts={"unit": "u", "id": "M1"}),),
             questions=(Question("verdict", "Verdict", choices=VERDICTS),
-                       Question("reason", "Reason", kind="line")),
+                       Question("reason", "Reason", kind="text")),
             start_key="shown_at", save_key="rated_at",
             meta=(MetaField("rater", "Your name"),),
             kind="gate-verdicts", file_prefix="demo",

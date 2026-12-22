@@ -3,7 +3,7 @@
 
 summary = """
 The page engine: one self-contained HTML file on which a person answers items, built
-from a description of ordered items and the fields to fill; a saved answer is final. It is
+from a description of ordered items and the fields to fill; the hand-in of a page is final. It is
 shared by the coding (one page for each of its two stages) and the gate, writes the same bytes
 for the same description, and exports the answers through the table of the file formats."""
 pace = "slow"
@@ -20,7 +20,6 @@ public = [
     "page_file_matches",
     "page_sha256",
     "strip_rater",
-    "terms_table",
 ]
 depends_on = [
     "babregen.review._engine",
@@ -103,8 +102,10 @@ scope = "PageSpec, Item, Question"
 invariant = """
 A page holds what its spec gives and nothing else: the text of an item is in the visible markup
 and the JSON data block holds only its id and its constants, so no text can be hidden in the
-file. Each item has a start button, the facts and one set of fields, and every save is final; a
-skipped question is not asked. A question may need an answer only where two values differ, one
+file. Each item has a start button, the facts and one set of fields. A save closes the fields,
+the button "Change" opens them again, and a table at the end of the page lists the answers, so
+that the hand-in of the page is final and the single save is not. A choice stands with its
+definition and its hint. A skipped question is not asked. A question may need an answer only where two values differ, one
 from the answers and one from the constants of the item. A page with bad items or questions is
 refused."""
 reason = """
@@ -114,10 +115,11 @@ order of the answers is then the order of the pages."""
 evaluations = [
     "test_the_data_block_holds_the_ids_and_constants_of_the_items_and_no_text",
     "test_the_markup_has_the_start_button_the_facts_and_one_field_set",
-    "test_a_skipped_question_is_not_asked_and_every_save_is_final",
+    "test_a_skipped_question_is_not_asked_and_a_save_can_be_opened_again",
+    "test_a_choice_stands_with_its_definition_and_its_hint",
     "test_a_page_with_bad_items_or_questions_is_refused",
 ]
-decisions = ["review-pages"]
+decisions = ["review-pages", "review-pages-support-the-rater"]
 
 [[intent]]
 id = "PGE-4"
