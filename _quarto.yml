@@ -611,6 +611,8 @@ website:
                     file: docs/reference/review.gate.Failed.qmd
                   - text: "status"
                     file: docs/reference/review.gate.status.qmd
+                  - text: "page_problem"
+                    file: docs/reference/review.gate.page_problem.qmd
                   - text: "ReviewStatus"
                     file: docs/reference/review.gate.ReviewStatus.qmd
               - section: "review.results"
@@ -987,6 +989,7 @@ quartodoc:
         - review.gate.Checked
         - review.gate.Failed
         - review.gate.status
+        - review.gate.page_problem
         - review.gate.ReviewStatus
         - review.results.gate_report
         - review.results.coding_report

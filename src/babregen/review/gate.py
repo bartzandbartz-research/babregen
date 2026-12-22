@@ -74,6 +74,7 @@ __all__ = [
     "excerpt",
     "intake",
     "new_seed",
+    "page_problem",
     "prepare",
     "reached_from",
     "status",
@@ -91,6 +92,8 @@ _NOT_DELIVERED = (
     "rater does not open. Run the command again."
 )
 """What `prepare` says for every failure of a pass: no pass and no mutant is named."""
+_NOT_THE_PAGE = "gate.html: is not the page that the files give"
+"""What `check` and `page_problem` say of a page file that is not the rebuild."""
 
 
 class Failed(Exception):
@@ -714,8 +717,7 @@ def prepare(
                 log.writelines(f"prepare: {line}\n" for line in failed.problems)
             raise Failed([f"{directory}: {_NOT_DELIVERED}"]) from None
         _seal(s)
-    seal_data = _load(s.path("seal.toml"), "gate-seal")
-    built = _page_spec(s, _open(s, seal_data).shown)
+    built = _sealed_page(s)
     page = s.path("gate.html")
     size = keep_or_write_page(
         page,
@@ -724,6 +726,52 @@ def prepare(
         str(page),
     )
     return Prepared(len(s.survivors), page, size, sealed_now)
+
+
+def _sealed_page(s: _Session) -> PageSpec:
+    """The page of a sealed gate, rebuilt from the sealed files, which must have the
+    hashes of ``seal.toml``."""
+    seal_data = _load(s.path("seal.toml"), "gate-seal")
+    return _page_spec(s, _open(s, seal_data).shown)
+
+
+def page_problem(spec: RegenSpec, directory: Path | str) -> str | None:
+    """Why ``gate.html`` of a sealed gate is not the page that the files give.
+
+    The page is rebuilt in memory, as `prepare` builds it, and compared with the file;
+    the name of the rater in the file does not count. Nothing is written and no proposer
+    runs, so a server asks this before it serves the page. ``sealed/`` is read for the
+    rebuild, and the answer tells nothing of it: it is ``None`` or one of two fixed
+    sentences.
+
+    Args:
+        spec: The loaded records of the project.
+        directory: The review directory, below ``regen/runs/``.
+
+    Returns:
+        str | None: ``None`` if the file is the page; else that the file is missing, or
+            that it is not the page that the files give.
+
+    Raises:
+        ConfigurationError: If the directory is one of an earlier babregen or of another
+            version, the gate is not sealed, or a sealed file is missing or changed since
+            the seal.
+        Failed: If ``gate.toml``, ``seal.toml`` or a sealed file fails its format.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import page_problem
+
+        print(page_problem.__name__)
+        ```
+    """
+    s = _session(spec, directory)
+    _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
+    built = build_page(_sealed_page(s), s.root)
+    page = s.path("gate.html")
+    if not page.is_file():
+        return "gate.html: the file is missing"
+    return None if page_file_matches(page, {built}) else _NOT_THE_PAGE
 
 
 def _proposed(s: _Session, proposer: Sequence[str], directory: Path | str) -> None:
@@ -1492,7 +1540,7 @@ def _page_problems(
         )
     page = s.path("gate.html")
     if page.exists() and not page_file_matches(page, {build_page(built, s.root)}):
-        out.append("gate.html: is not the page that the files give")
+        out.append(_NOT_THE_PAGE)
     return out
 
 

@@ -165,6 +165,8 @@ the status of a gate does not say whether a survivor was drawn. A coding reports
 whether its proposals pass the check only once `answers-own.toml` is committed. A program that
 serves the page of a coding compares its bytes with `coding.rebuild_page`, which rebuilds a page
 and writes nothing. The page of a gate is the file `gate.html` that `gate prepare` wrote.
+`gate.page_problem(spec, DIR)` rebuilds it, writes nothing, and returns why the file is not that
+page, or `None`.
 
 ## The files
 

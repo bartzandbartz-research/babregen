@@ -17,6 +17,7 @@ public = [
     "excerpt",
     "intake",
     "new_seed",
+    "page_problem",
     "prepare",
     "reached_from",
     "status",
@@ -74,7 +75,7 @@ note = "builds a complete gate to read its report"
 [[consumers]]
 ref = "docs/review.qmd"
 kind = "doc"
-note = "names `prepare`, `draw`, `status`"
+note = "names `prepare`, `draw`, `status`, `page_problem`"
 
 # Add what the tree cannot show as kind = "external": downstream files
 # (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
@@ -287,5 +288,23 @@ evaluations = [
     "test_a_changed_gate_file_blocks_the_intake_with_the_text_of_intake",
     "test_a_directory_of_another_version_reports_the_reason_of_intake",
     "test_a_directory_that_is_no_gate_is_refused",
+]
+decisions = ["one-step-gate"]
+
+[[intent]]
+id = "GAT-8"
+scope = "page_problem"
+invariant = """
+page_problem says why gate.html of a sealed gate is not the page that the files give: None for
+the page that prepare wrote, with any name of the rater in it, one sentence for a missing file
+and one for a file that differs. It rebuilds the page in memory with the builder of prepare,
+writes nothing, not even the missing page, and runs no proposer. A sealed file that changed
+since the seal, a gate that is not sealed and a directory of an earlier babregen are refused."""
+reason = """
+A server asks before each delivery of the page whether the file is the sealed page. A question
+must not write, and a caller that asks prepare instead has to recognise the answer by the words
+of its refusal."""
+evaluations = [
+    "test_page_problem_names_a_missing_and_a_changed_page_and_writes_nothing",
 ]
 decisions = ["one-step-gate"]

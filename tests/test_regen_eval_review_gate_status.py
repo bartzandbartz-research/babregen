@@ -120,3 +120,44 @@ def test_a_directory_that_is_no_gate_is_refused(flow):
         status_of(flow)
     with pytest.raises(ConfigurationError, match="below regen/runs"):
         gate.status(flow.spec, flow.root / "elsewhere")
+
+
+def test_page_problem_names_a_missing_and_a_changed_page_and_writes_nothing(
+    flow, monkeypatch
+):
+    with pytest.raises(gate.Failed):
+        gate.prepare(flow.spec, flow.dir, [flow.root / REPORT], ["false"])
+    with pytest.raises(ConfigurationError, match="seal.toml: the file is missing"):
+        gate.page_problem(flow.spec, flow.dir)
+    flow.prepare(drawn=["M002"], rater="Ada")
+    page = flow.dir / "gate.html"
+    assert 'value="Ada"' in page.read_text(encoding="utf-8")
+    before = {p: p.read_bytes() for p in flow.dir.rglob("*") if p.is_file()}
+
+    def no_proposer(*args, **kwargs):
+        raise AssertionError("page_problem runs no proposer")
+
+    monkeypatch.setattr(gate, "_propose", no_proposer)
+    assert gate.page_problem(flow.spec, flow.dir) is None
+    kept = page.read_text(encoding="utf-8")
+    page.write_text(
+        kept.replace("Survivor 1 of 3", "Survivor 1 of 4"), encoding="utf-8"
+    )
+    assert kept != page.read_text(encoding="utf-8")
+    said = gate.page_problem(flow.spec, flow.dir)
+    assert said == "gate.html: is not the page that the files give"
+    page.unlink()
+    assert gate.page_problem(flow.spec, flow.dir) == "gate.html: the file is missing"
+    assert not page.exists()
+    page.write_text(kept, encoding="utf-8")
+    assert before == {p: p.read_bytes() for p in flow.dir.rglob("*") if p.is_file()}
+    # the answer holds for a rated gate too, and a changed sealed file is refused
+    gate.intake(flow.spec, flow.dir, flow.export())
+    assert gate.page_problem(flow.spec, flow.dir) is None
+    sealed = flow.sealed("planted")
+    sealed.write_text(sealed.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="changed since the seal"):
+        gate.page_problem(flow.spec, flow.dir)
+    (flow.dir / "rating-blind.toml").write_text("format = 1\n", encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="earlier babregen"):
+        gate.page_problem(flow.spec, flow.dir)
