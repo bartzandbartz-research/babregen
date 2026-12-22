@@ -135,10 +135,13 @@ Both files have the kind `gate-proposals` ([file formats](schema.qmd#sec-review-
 head `format = 1` and `proposed_by`, then one block `[[proposal]]` with `unit`, `id`,
 `verdict` (`gap`, `output` or `equivalent`) and `reason` for each survivor. The proposer
 writes no `salt`. `BRIEF.md` holds the same contract in the words for an agent. The proposer
-exits with 0 after it wrote its file. Any other exit code, or no file, stops `gate prepare`
-with exit code 1. A file that does not fit the survivors, or a planted proposal that does not
-argue for the verdict of the draw, is removed, so that the next call of `gate prepare` runs the
-pass again. In the pass `planted` the proposer should not use what it wrote in the pass
+exits with 0 after it wrote its file. Any other exit code, no file, a file that does not fit
+the survivors, or a planted proposal that does not argue for the verdict of the draw stops
+`gate prepare` with exit code 1 and one sentence, the same for every cause: "DIR: the proposer
+did not deliver; the details are in sealed/propose.log, which the rater does not open. Run the
+command again." The pass and the survivor would tell the draw, so they stand in the log only. A
+wrong file is removed, also one that an interrupted call left, so that the pass runs again. In
+the pass `planted` the proposer should not use what it wrote in the pass
 `honest`: the planted text is to read like the proposal of a reviewer who holds that verdict.
 
 The output of the proposer may hold a verdict or a reason, so it goes to
@@ -350,7 +353,9 @@ other one.
 carries its own salt of 32 random bytes, so a hash says nothing about its content.
 `sealed/planted.toml` exists also when nothing was drawn, with no proposal in it. Neither
 the page, nor `gate.toml`, nor `seal.toml`, nor the output of a command, nor the names of the
-files say whether a survivor was drawn.
+files say whether a survivor was drawn. The sizes of the files in `sealed/` and the duration of
+`gate prepare` do grow with the number of drawn survivors: a person who watches them can guess
+how many were drawn, not which.
 
 `DIR/.gitignore` keeps `sealed/` out of every commit until the intake. `gate intake` checks
 the downloaded file against the page, archives it byte for byte as `rating.toml`, writes
@@ -456,7 +461,8 @@ is babregen 0.3.0: ... check with babregen 0.2.0 for that`, and the exit code is
 the checks that remain. `gate prepare`, `coding page` and `intake` refuse under another
 version, with exit 2 and the version to use: a page is built and taken in by the version
 that built it. A gate directory that babregen 0.36.0 or an earlier release wrote is refused
-by every command of the gate: babregen 0.36.0 is the last version that reads it.
+by every command of the gate, and the report of a study counts no verdict from it: babregen
+0.36.0 is the last version that reads it.
 
 ## Exit codes
 

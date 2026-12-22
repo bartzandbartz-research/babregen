@@ -86,10 +86,11 @@ _SEALED_FILES = ("proposals", "planted", "draw")
 """The sealed files, in the order of ``seal.toml``."""
 _PASSES = {"honest": "proposals", "planted": "planted"}
 """The passes of the proposer, each with the sealed file that it writes."""
-_OLD = (
-    "this gate directory was written by an earlier babregen; babregen 0.36.0 is the "
-    "last version that reads it"
+_NOT_DELIVERED = (
+    "the proposer did not deliver; the details are in sealed/propose.log, which the "
+    "rater does not open. Run the command again."
 )
+"""What `prepare` says for every failure of a pass: no pass and no mutant is named."""
 
 
 class Failed(Exception):
@@ -246,12 +247,8 @@ class _Session:
 def _review_dir(root: Path, directory: Path | str) -> Path:
     """The review directory, which must not be one of an earlier babregen."""
     path, rel = _engine.review_dir(root, directory)
-    manifest = path / "gate.toml"
-    if (path / "rating-blind.toml").exists() or (
-        manifest.is_file()
-        and read_toml(manifest).get("vocabulary") != vocab.GATE_VOCABULARY
-    ):
-        raise ConfigurationError(f"{rel}: {_OLD}")
+    if _engine.old_gate(path):
+        raise ConfigurationError(f"{rel}: {_engine.OLD_GATE}")
     return path
 
 
@@ -474,11 +471,9 @@ def _propose(
         word.replace("{pass}", name).replace("{dir}", str(directory))
         for word in proposer
     ]
-    log = s.path(_SEALED, "propose.log")
     target = s.path(_SEALED, f"{_PASSES[name]}.toml")
-    where = s.rel(_SEALED, log.name)
     try:
-        with log.open("ab") as out:
+        with s.path(_SEALED, "propose.log").open("ab") as out:
             done = subprocess.run(
                 words,
                 cwd=s.root,
@@ -488,15 +483,12 @@ def _propose(
                 check=False,
             )
     except OSError as exc:
-        raise Failed(
-            [f"the proposer did not start ({exc.strerror}); log {where}"]
-        ) from exc
+        raise Failed([f"the proposer did not start ({exc.strerror})"]) from exc
     if done.returncode != 0:
         target.unlink(missing_ok=True)  # a partial proposal is none
-        raise Failed([f"the proposer exited with {done.returncode}; log {where}"])
+        raise Failed([f"the proposer exited with {done.returncode}"])
     if not target.is_file():
-        missing = s.rel(_SEALED, target.name)
-        raise Failed([f"the proposer exited 0 but wrote no {missing}; log {where}"])
+        raise Failed([f"the proposer exited 0 but wrote no {target.name}"])
 
 
 def draw(
@@ -668,8 +660,12 @@ def prepare(
     with the pass ``planted``: it reads ``sealed/draw.toml`` and writes
     ``sealed/planted.toml``, one proposal for every ``[[drawn]]`` mutant with the verdict
     given there. Both files have the kind ``gate-proposals`` without a ``salt``. The output
-    of the proposer goes to ``sealed/propose.log``. A file of the proposer that is wrong is
-    removed, so that the next call runs the pass again.
+    of the proposer goes to ``sealed/propose.log``. A proposal file that is wrong is
+    removed, whether this call or an earlier one wrote it, so that the pass runs again.
+
+    A pass that fails says so in one fixed sentence, whatever failed: the pass and the
+    mutant would tell the draw to the person who prepares, who may be the rater. The
+    details are appended to ``sealed/propose.log``.
 
     Args:
         spec: The loaded records of the project.
@@ -687,8 +683,8 @@ def prepare(
         ConfigurationError: If the proposer is empty, the directory is one of an earlier
             babregen or of another version, a mutation file is refused, or the page file
             exists and is not the page that the files give.
-        Failed: If the proposer does not start, exits non-zero or writes no proposal
-            file, naming the log; or a proposal file is wrong.
+        Failed: If the proposer does not start, exits non-zero, writes no proposal file
+            or a wrong one: one sentence that names the log, and neither pass nor mutant.
 
     Examples:
         ```{python}
@@ -709,32 +705,14 @@ def prepare(
     _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
     sealed_now = not s.path("seal.toml").exists()
     if sealed_now:
-        _pass(s, "honest", proposer, directory, dict.fromkeys(s.names, ""))
-        target = s.path(_SEALED, "draw.toml")
-        if not target.is_file():
-            honest = _proposals(s.path(_SEALED, "proposals.toml"), s.names)[1]
-            seed = new_seed()
-            drawn = draw(seed, {key: row["verdict"] for key, row in honest.items()})
-            rows = [
-                {**{c: honest[key][c] for c in ("unit", "id")}, "verdict": verdict}
-                for key, verdict in drawn.items()
-            ]
-            _dump(
-                target,
-                "gate-draw",
-                {
-                    "salt": secrets.token_hex(32),
-                    "seed": seed,
-                    "probability": vocab.PLANT_PROBABILITY,
-                    "drawn": rows,
-                },
-            )
-        asked = {
-            _name(d["unit"], d["id"]): str(d["verdict"])
-            for d in _engine.tables(_load(target, "gate-draw"), "drawn", optional=True)
-        }
-        if asked:
-            _pass(s, "planted", proposer, directory, asked)
+        s.path(_SEALED).mkdir(exist_ok=True)
+        try:
+            _proposed(s, proposer, directory)
+        except Failed as failed:
+            # which pass failed, and for which mutant, would tell the draw: the log holds it
+            with s.path(_SEALED, "propose.log").open("a", encoding="utf-8") as log:
+                log.writelines(f"prepare: {line}\n" for line in failed.problems)
+            raise Failed([f"{directory}: {_NOT_DELIVERED}"]) from None
         _seal(s)
     seal_data = _load(s.path("seal.toml"), "gate-seal")
     built = _page_spec(s, _open(s, seal_data).shown)
@@ -748,6 +726,41 @@ def prepare(
     return Prepared(len(s.survivors), page, size, sealed_now)
 
 
+def _proposed(s: _Session, proposer: Sequence[str], directory: Path | str) -> None:
+    """The honest pass, the draw and, if a survivor was drawn, the planted pass.
+
+    Raises:
+        Failed: If a pass fails, with the pass and the mutant in each line. `prepare`
+            writes the lines to the log and raises one fixed sentence in their place.
+    """
+    _pass(s, "honest", proposer, directory, dict.fromkeys(s.names, ""))
+    target = s.path(_SEALED, "draw.toml")
+    if not target.is_file():
+        honest = _proposals(s.path(_SEALED, "proposals.toml"), s.names)[1]
+        seed = new_seed()
+        drawn = draw(seed, {key: row["verdict"] for key, row in honest.items()})
+        rows = [
+            {**{c: honest[key][c] for c in ("unit", "id")}, "verdict": verdict}
+            for key, verdict in drawn.items()
+        ]
+        _dump(
+            target,
+            "gate-draw",
+            {
+                "salt": secrets.token_hex(32),
+                "seed": seed,
+                "probability": vocab.PLANT_PROBABILITY,
+                "drawn": rows,
+            },
+        )
+    asked = {
+        _name(d["unit"], d["id"]): str(d["verdict"])
+        for d in _engine.tables(_load(target, "gate-draw"), "drawn", optional=True)
+    }
+    if asked:
+        _pass(s, "planted", proposer, directory, asked)
+
+
 def _pass(
     s: _Session,
     name: str,
@@ -755,27 +768,39 @@ def _pass(
     directory: Path | str,
     asked: Mapping[str, str],
 ) -> None:
-    """One pass of the proposer, unless its file exists; a wrong file is removed.
+    """One pass of the proposer, unless its file is there and right.
 
     `asked` names the mutants that need a proposal, each with the verdict that the
-    proposal must argue for, or ``""`` if the proposer chooses it.
+    proposal must argue for, or ``""`` if the proposer chooses it. A file that is there
+    is checked like a new one: a wrong file that an interrupted call or the other pass
+    left is removed, and the pass runs. A wrong file of this pass is removed too, so that
+    the next call runs the pass again.
     """
     target = s.path(_SEALED, f"{_PASSES[name]}.toml")
-    if target.is_file():
-        return
-    _propose(s, name, proposer, directory)
-    try:
-        found = _proposals(target, list(asked))[1]
-        wrong = [
+
+    def wrong() -> list[str]:
+        try:
+            found = _proposals(target, list(asked))[1]
+        except Failed as failed:
+            return failed.problems
+        return [
             f"{target}: {key} does not argue for the verdict of the draw"
             for key, verdict in asked.items()
             if verdict and found[key]["verdict"] != verdict
         ]
-        if wrong:
-            raise Failed(wrong)
-    except Failed:
+
+    if target.is_file() and wrong():
         target.unlink()
-        raise
+    if target.is_file():
+        return
+    try:
+        _propose(s, name, proposer, directory)
+        problems = wrong()
+    except Failed as failed:
+        problems = failed.problems
+    if problems:
+        target.unlink(missing_ok=True)
+        raise Failed([f"pass {name}: {line}" for line in problems])
 
 
 # ---------------------------------------------------------------------------- the page

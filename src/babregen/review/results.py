@@ -11,7 +11,7 @@ reads the manifest and the result files only, never a file below ``sealed/`` or
 ``proposals/``, and it writes nothing.
 
 A report is no check. It trusts the files it reads; ``babregen gate check`` and
-``babregen coding check`` verify the hashes, the chain and the order of the commits. The
+``babregen coding check`` verify the files against their hashes and their commits. The
 tool acts on no answer: every change that a report names is a decision of the maintainer.
 """
 
@@ -448,8 +448,8 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
         dict[str, object]: The document. Its values are plain data for ``json.dumps``.
 
     Raises:
-        ConfigurationError: If the directory is no review directory, if a file fails its
-            format, or if the files do not fit each other.
+        ConfigurationError: If the directory is no review directory or one of an earlier
+            babregen, if a file fails its format, or if the files do not fit each other.
 
     Examples:
         ```{python}
@@ -464,6 +464,8 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
         ```
     """
     path, rel = _engine.review_dir(root, directory)
+    if _engine.old_gate(path):
+        raise ConfigurationError(f"{rel}: {_engine.OLD_GATE}")
     missing = [f for f in GATE_RESULTS if not (path / f).is_file()]
     out: dict[str, object] = {
         "directory": rel,

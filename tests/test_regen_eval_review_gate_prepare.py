@@ -164,18 +164,44 @@ def test_prepare_on_a_sealed_gate_runs_no_proposer_and_exits_0(
     assert (flow.dir / "seal.toml").read_text() == seal
 
 
-@pytest.mark.parametrize("failing", ["honest", "planted"])
-def test_prepare_after_a_failed_proposer_names_the_log_and_resumes_at_that_pass(
-    flow, capsys, monkeypatch, failing
+def said(flow: Flow) -> str:
+    """The one sentence of `prepare` for a pass that failed, as the terminal shows it."""
+    return (
+        f"{flow.dir}: the proposer did not deliver; the details are in "
+        "sealed/propose.log, which the rater does not open. Run the command again.\n"
+    )
+
+
+def log_of(flow: Flow) -> str:
+    return (flow.dir / "sealed" / "propose.log").read_text()
+
+
+@pytest.mark.parametrize(
+    ("fail", "detail"),
+    [
+        ("honest", "prepare: pass honest: the proposer exited with 1"),
+        ("planted", "prepare: pass planted: the proposer exited with 1"),
+        ("wrong-honest", f"proposals.toml: no proposal for {UNIT}:M003"),
+        ("wrong-planted", f"{UNIT}:M003 does not argue for the verdict of the draw"),
+    ],
+)
+def test_a_failed_pass_says_one_fixed_sentence_and_the_next_call_resumes_at_that_pass(
+    flow, capsys, monkeypatch, fail, detail
 ):
     fake = Fake(flow)
-    fake.fail(failing)
-    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
-    assert code == 1 and "the proposer exited with 1" in shown
-    assert "sealed/propose.log" in shown
-    assert "REASONMARK" not in shown and "equivalent" not in shown
+    fake.fail(fail)
+    # the terminal says the same whatever failed: no pass, no mutant, no verdict
+    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",)) == (
+        1,
+        said(flow),
+    )
+    assert detail in log_of(flow)
+    failing = fail.removeprefix("wrong-")
+    target = "proposals" if failing == "honest" else "planted"
+    assert not flow.sealed(target).exists()  # a wrong file is removed
     assert not (flow.dir / "seal.toml").exists()
     assert not (flow.dir / "gate.html").exists()
+    assert gate.status(flow.spec, flow.dir).stage == "started"
     draw = flow.sealed("draw").read_bytes() if failing == "planted" else b""
     fake.fail()
     # the draw that was made is kept: another seed changes nothing
@@ -187,37 +213,43 @@ def test_prepare_after_a_failed_proposer_names_the_log_and_resumes_at_that_pass(
     assert (flow.dir / "seal.toml").is_file()
 
 
-@pytest.mark.parametrize(
-    ("fail", "message"),
-    [
-        ("wrong-honest", "proposals.toml: no proposal for"),
-        ("wrong-planted", "M003 does not argue for the verdict of the draw"),
-    ],
-)
-def test_a_proposal_file_that_is_wrong_is_removed_so_that_the_pass_runs_again(
-    flow, capsys, monkeypatch, fail, message
+def test_a_proposal_file_that_an_earlier_call_left_is_checked_like_a_new_one(
+    flow, capsys, monkeypatch
 ):
     fake = Fake(flow)
-    fake.fail(fail)
-    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
-    assert code == 1 and message in shown
-    target = "proposals" if fail == "wrong-honest" else "planted"
-    assert not flow.sealed(target).exists() and not (flow.dir / "seal.toml").exists()
+    fake.fail("planted")
+    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))[0] == 1
+    # left behind: a planted file that holds the honest proposals, and half a file
+    flow.sealed("planted").write_bytes(flow.sealed("proposals").read_bytes())
+    flow.sealed("proposals").write_text("format = 1\nkind = ", encoding="utf-8")
     fake.fail()
-    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))[0] == 0
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
+    assert code == 0, shown
+    # both files were removed and both passes ran again
+    assert [c["pass"] for c in fake.calls()] == ["honest", "planted"] * 2
+    drawn = load(flow.sealed("draw"), "gate-draw")["drawn"]
+    planted = load(flow.sealed("planted"), "gate-proposals")["proposal"]
+    assert [(p["id"], p["verdict"]) for p in planted] == [
+        (d["id"], d["verdict"]) for d in drawn
+    ]
+    assert [p["id"] for p in planted] == ["M003"] and planted[0]["verdict"] != "gap"
+    assert len(load(flow.sealed("proposals"), "gate-proposals")["proposal"]) == 3
 
 
 def test_prepare_fails_when_the_proposer_exits_0_without_its_file(
     flow, capsys, monkeypatch
 ):
     fake = Fake(flow)
-    code, shown = prepare(flow, capsys, monkeypatch, *fake.words("--silent"))
-    assert code == 1
-    assert "exited 0 but wrote no regen/runs/gate/sealed/proposals.toml" in shown
-    assert "sealed/propose.log" in shown
+    assert prepare(flow, capsys, monkeypatch, *fake.words("--silent")) == (
+        1,
+        said(flow),
+    )
+    assert "pass honest: the proposer exited 0 but wrote no proposals.toml" in log_of(
+        flow
+    )
     assert not (flow.dir / "seal.toml").exists()
-    code, shown = prepare(flow, capsys, monkeypatch, "/no/such/program")
-    assert code == 1 and "the proposer did not start" in shown
+    assert prepare(flow, capsys, monkeypatch, "/no/such/program") == (1, said(flow))
+    assert "pass honest: the proposer did not start" in log_of(flow)
 
 
 def test_prepare_substitutes_pass_and_dir_and_runs_in_the_project_root(

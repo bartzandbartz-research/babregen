@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
@@ -22,7 +23,7 @@ from pathlib import Path, PurePosixPath
 
 from babregen import __version__, _git
 from babregen._tools import ConfigurationError, write_atomic
-from babregen.review import formats
+from babregen.review import formats, vocab
 
 __all__ = [
     "Invalid",
@@ -32,6 +33,7 @@ __all__ = [
     "esc",
     "inside_project",
     "load",
+    "old_gate",
     "other_version",
     "require_committed",
     "require_version",
@@ -93,6 +95,30 @@ class ReviewStatus:
     proposals: bool | None = None
     proposals_pass: bool | None = None
     committed: bool | None = None
+
+
+OLD_GATE = (
+    "this gate directory was written by an earlier babregen; babregen 0.36.0 is the "
+    "last version that reads it"
+)
+"""The one sentence for a gate directory of an earlier babregen, after its path."""
+
+
+def old_gate(path: Path) -> bool:
+    """Whether `path` is a gate directory that an earlier babregen wrote.
+
+    The one test of the gate commands, of the gate document and of the study report: the
+    directory holds ``rating-blind.toml``, or a ``gate.toml`` with another vocabulary than
+    `vocab.GATE_VOCABULARY`. A ``gate.toml`` that is no TOML file is not old: the reader
+    of the manifest names what is wrong with it.
+    """
+    if (path / "rating-blind.toml").exists():
+        return True
+    try:
+        manifest = tomllib.loads((path / "gate.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
+    return manifest.get("vocabulary") != vocab.GATE_VOCABULARY
 
 
 def running_version() -> str:

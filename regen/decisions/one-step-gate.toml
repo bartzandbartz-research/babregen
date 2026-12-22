@@ -47,8 +47,10 @@ rater's own opinion. The planted verdict is never the honest one, which makes ag
 chance less likely and not impossible. A study with three survivors has a drawn survivor in
 about one of four cases, so the counts of one study support no estimate; they are pooled over
 studies. A person who operates the gate and also rates can open sealed/ at any time: the
-protection is that nobody does before the submission, and the files cannot enforce it. Times
-come from the clock of the browser. One rater serves each directory."""
+protection is that nobody does before the submission, and the files cannot enforce it. The
+sizes of the files in sealed/ and the duration of `babregen gate prepare` grow with the number
+of drawn survivors, so a person who watches them can guess that number, not which survivors.
+Times come from the clock of the browser. One rater serves each directory."""
 approved_by = "the owner decided clauses (1), (2), (4) and (6) on 2026-12-22 and approved the plan of the change; he has not yet read the text of this record"
 evidence = [
     "file:src/babregen/review/gate.py",

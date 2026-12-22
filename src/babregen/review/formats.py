@@ -379,7 +379,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
     ),
 }
 """The file kinds and their keys, in the order `dump` writes them. A key outside the
-table is an error. There are 13 kinds."""
+table is an error. There are 11 kinds."""
 
 KINDS = tuple(FIELDS)
 """The names of the 11 file kinds."""

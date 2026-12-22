@@ -30,7 +30,7 @@ from test_regen_eval_review_page import needs_node, run_node
 from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import utc_now
-from babregen.review import _engine, dump, gate, load
+from babregen.review import _engine, dump, gate, load, results
 from babregen.review.vocab import PLANT_PROBABILITY, RATINGS, VERDICTS, names
 
 pytestmark = pytest.mark.regen
@@ -322,6 +322,8 @@ def test_a_gate_directory_of_an_earlier_babregen_is_refused_in_one_sentence(flow
         lambda: gate.intake(flow.spec, flow.dir, flow.tmp / "x.toml"),
         lambda: gate.status(flow.spec, flow.dir),
         lambda: gate.check(flow.spec, flow.dir),
+        lambda: results.gate_document(flow.root, flow.dir),
+        lambda: results.gate_report(flow.root, flow.dir),
     )
     manifest = flow.dir / "gate.toml"
     text = manifest.read_text(encoding="utf-8")
