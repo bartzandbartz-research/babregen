@@ -1,4 +1,41 @@
 
+## [1.0.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.36.0...v1.0.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **review:** a failed proposer pass tells nothing about the draw ([41535cc](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/41535cc7b194193ff87392799941f7a759edcb75))
+* **study:** the report does not read an old gate and confirms nothing after a followed plant ([fd11d10](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/fd11d103ca0cc3794f471189cd236deaec4d6185))
+* **study:** the report says that no proposal was planted and that no coding is needed ([0dd1e1a](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/0dd1e1aa9dfde3e66c8e8bda78c6d85a6a3668ba))
+
+
+### Documentation
+
+* **review:** the pages describe the one-step gate ([3a6724f](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/3a6724fe7e1af35c6dd28de7af8691aaa57ecd30))
+* **freeze:** refresh the freeze cache after the one-step gate ([53a6eeb](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/53a6eeb583084177396cb74fc1e1d5dd55d3c670))
+* **api:** regenerate quartodoc reference stubs ([ae5c974](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/ae5c974afb71ebbfb2affdb6d686dbacab8ef5b3))
+* **freeze:** refresh the freeze cache after the gate fixes ([1275155](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/12751553e81db14e6ed7e5f9093a95b61d46cde7))
+* **api:** regenerate quartodoc reference stubs ([60547b6](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/60547b6331563bf66d9bd3a324bb8520ba46d459))
+* **freeze:** refresh the freeze cache after page_problem ([4d49d1c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/4d49d1ccec2c8fdcb8dec7332b92a3bdcbb57c87))
+
+
+### Features
+
+* **BREAKING:** **review:** the gate is one step - the gate of 0.36.0 is removed, and a gate directory that an earlier babregen wrote is refused; babregen 0.36.0 is the last version that reads it. Removed commands: gate start, gate assign, gate seal, gate page. The placeholder {stage} of the proposer is {pass}, with the values honest and planted. Removed files of a gate directory: BRIEF-first.md, BRIEF-second.md, sealed/first.toml, sealed/second.toml, sealed/assignment.toml, sealed/key.toml, sealed/shown.toml, sealed/propose-first.log, sealed/propose-second.log, gate-blind.html, gate-second.html, gate-third.html, rating-blind.toml, rating-second.toml, rating-third.toml. Removed file kinds: gate-assignment, gate-shown, gate-key; the kinds gate, gate-proposals, gate-seal, gate-rating and gate-verdicts have other keys, the kind gate-draw is new, and the vocabulary is gate/2. Removed names: review.gate.start, assign, seal, page, next_stage, rebuild_pages, Started, Paged; review.vocab.GATE_STAGES, DRAWN_RULE, drawn_count; review.results.gate_case; the fields drawn and pushed of ReviewStatus, which is defined in review._engine. Changed names: review.gate.prepare, intake, check, status, Prepared, Intaken, Checked; review.results.gate_report, gate_document; review.vocab.GATE_STATUS, GATE_STEPS. New names: review.gate.draw, new_seed; review.vocab.RATINGS, PLANT_PROBABILITY; review.results.UNKNOWN_SAYS, UNKNOWN_ACTION, PLANTED_ACTION. ([e5fc731](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/e5fc731634bef7e63eb246ae3a4f3a06918dbe0e))
+* **BREAKING:** **study:** the report reads the one-step gate - babregen report reads gate/rating.toml and the keys proposal and honest of gate/verdicts.toml; the files gate/rating-<stage>.toml of an earlier gate are not read. A row of Study.verdicts has the new keys proposal and honest. The stage "ratings of the gate" of Study.order and of the chart timeline is "rating of the gate". ([8472101](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/8472101c19f043927378699f088b87afc2d91d3d))
+* **review:** page_problem says why the page of a gate is not the sealed page ([834991c](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/834991c9c034859b8af808d0b0251d0157bf0d5f))
+
+
+### Removed
+
+* The gate of three stages. The gate is one step: one page, one question for each surviving mutant with the answers gap, output, equivalent and unknown, one proposal of the agent, and one submission. Each proposal is planted with probability 0.1, and a rating that follows a planted proposal stands and is named by the report.
+* The commands `gate start`, `gate assign`, `gate seal` and `gate page`. `gate prepare DIR REPORT... -- ARGV...` does the whole preparation.
+* The placeholder `{stage}` of the proposer. It is `{pass}`, with the values `honest` and `planted`.
+* The files `rating-blind.toml`, `rating-second.toml`, `rating-final.toml`, `BRIEF-first.md`, `BRIEF-second.md` and the staged files below `sealed/` of a gate directory. A gate directory holds `gate.toml`, `BRIEF.md`, `sealed/proposals.toml`, `sealed/planted.toml`, `sealed/draw.toml`, `sealed/propose.log`, `seal.toml`, `gate.html`, `rating.toml` and `verdicts.toml`.
+* The names `gate.start`, `gate.assign`, `gate.seal`, `gate.page`, `gate.rebuild_pages`, `gate.next_stage`, `gate.Started`, `gate.Paged`, `vocab.GATE_STAGES`, `vocab.DRAWN_RULE`, `vocab.drawn_count` and `results.gate_case`. New names: `gate.draw`, `gate.new_seed`, `gate.page_problem`, `vocab.RATINGS`, `vocab.PLANT_PROBABILITY`, `results.PLANTED_ACTION`, `results.UNKNOWN_ACTION` and `results.UNKNOWN_SAYS`.
+* Reading a gate directory of an earlier version. It is refused with one sentence, and babregen 0.36.0 is the last version that reads it.
+
+
 ## [0.36.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.35.0...v0.36.0) (2026-12-22)
 
 
