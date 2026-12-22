@@ -34,6 +34,7 @@ can be committed with the ratings and a reader can verify the hashes of ``seal.t
 from __future__ import annotations
 
 import ast
+import re
 import secrets
 import subprocess
 import time
@@ -901,6 +902,7 @@ class _Facts(TypedDict):
     record: str
     public: list[str]
     source: str
+    tests: dict[str, tuple[str, int, str]]
 
 
 def _report_facts(s: _Session) -> dict[str, _Facts]:
@@ -921,8 +923,16 @@ def _report_facts(s: _Session) -> dict[str, _Facts]:
         record = unit.source.resolve().relative_to(s.root).as_posix()
         base = str(row["base"])
         data = tomllib.loads(file_at(s.root, base, record))
+        files = _engine.strings(report, "evaluations")
         facts[name] = {
-            "evaluations": _engine.strings(report, "evaluations"),
+            "evaluations": files,
+            "tests": {
+                test: (file, line, text)
+                for file in files
+                for test, (line, text) in _test_functions(
+                    file_at(s.root, base, file)
+                ).items()
+            },
             "passed": report["baseline_passed"],
             "intent": _engine.tables(data, "intent", optional=True),
             "base": base,
@@ -931,6 +941,31 @@ def _report_facts(s: _Session) -> dict[str, _Facts]:
             "source": _module_source(s.root, report),
         }
     return facts
+
+
+def _test_functions(source: str) -> dict[str, tuple[int, str]]:
+    """The functions at the top level of a test file: name -> first line and numbered text.
+
+    The file is parsed and not imported. A file that does not parse gives no function, so
+    the page then names the evaluations without their text.
+    """
+    try:
+        body = ast.parse(source).body
+    except SyntaxError:
+        return {}
+    lines = _engine.split_lines(source)
+    found = {}
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+            last = node.end_lineno or node.lineno
+            found[node.name] = (
+                node.lineno,
+                "\n".join(
+                    f"{n:4d}  {lines[n - 1].rstrip()}" for n in range(first, last + 1)
+                ),
+            )
+    return found
 
 
 def reached_from(source: str, line: int, public: Sequence[str]) -> list[list[str]]:
@@ -1001,40 +1036,59 @@ def reached_from(source: str, line: int, public: Sequence[str]) -> list[list[str
 
 
 def _intent_html(unit: str, facts: _Facts) -> str:
-    """The intent items of one unit in full, printed once for a page."""
+    """The intent items of one unit in full, each with the tests that guard it, printed
+    once for a page."""
     if not facts["intent"]:
         return "<p>The unit record holds no intent item.</p>"
     rows = "".join(
         f"<dt><code>{esc(i['id'])}</code> {esc(i.get('scope', ''))}</dt>"
-        f'<dd>{esc(i.get("invariant", ""))} <span class="small">{esc(i.get("reason", ""))}</span></dd>'
-        for i in facts["intent"]
-    )
-    return details(
-        f"Intent items of {unit} at {facts['base'][:12]}, in full", f"<dl>{rows}</dl>"
-    )
-
-
-def _guards_html(facts: _Facts) -> str:
-    """Which evaluation guards which intent item; all of them passed on the mutant."""
-    rows = "".join(
-        f"<tr><td><code>{esc(i['id'])}</code> {esc(_one_line(str(i.get('invariant', ''))))}"
-        "</td><td>"
-        + "<br>".join(
-            f"<code>{esc(e)}</code>" for e in _engine.strings(i, "evaluations")
-        )
-        + "</td></tr>"
+        f'<dd>{esc(i.get("invariant", ""))} <span class="small">{esc(i.get("reason", ""))}</span>'
+        + "".join(_guard_html(e, facts) for e in _engine.strings(i, "evaluations"))
+        + "</dd>"
         for i in facts["intent"]
     )
     files = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
     return (
-        f"<h3>What did not notice it</h3><p>{facts['passed']} evaluations passed on the "
-        f"mutant, in {files}.</p>"
-        + (
-            "<table><tr><th>Intent item</th><th>Its evaluations</th></tr>"
-            f"{rows}</table>"
-            if rows
-            else ""
+        f'<div id="{esc(_intent_anchor(unit))}">'
+        + details(
+            f"Intent items of {unit} and the tests that guard them, at "
+            f"{facts['base'][:12]}",
+            '<p class="small">An intent item says what the unit must do. Below each item '
+            "stand the tests that the record of the unit names for it, its evaluations, in "
+            f"{files}. A test opens with its text. Every one of them passed on every "
+            f"survivor of this page.</p><dl>{rows}</dl>",
+            opened=True,
         )
+        + "</div>"
+    )
+
+
+def _intent_anchor(unit: str) -> str:
+    return "intent-" + re.sub(r"[^A-Za-z0-9]+", "-", unit)
+
+
+def _guard_html(name: str, facts: _Facts) -> str:
+    """One evaluation of an intent item: its name, and folded below it where it stands
+    and what it checks, if the test file holds a function of that name."""
+    held = facts["tests"].get(name)
+    if held is None:
+        return f"<code>{esc(name)}</code>"
+    file, line, text = held
+    return (
+        f"<details><summary><code>{esc(name)}</code></summary>"
+        f'<p class="small"><code>{esc(file)}</code>, line {line}</p>'
+        f"<pre>{esc(text)}</pre></details>"
+    )
+
+
+def _guards_html(unit: str, facts: _Facts) -> str:
+    """That every evaluation passed on the mutant, and where the tests stand."""
+    files = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
+    return (
+        f"<h3>What did not notice it</h3><p>All {facts['passed']} evaluations of the "
+        f"unit passed on this mutant, in {files}. "
+        f'<a href="#{esc(_intent_anchor(unit))}">The intent items and the tests that '
+        "guard them</a> stand once, at the top of this page.</p>"
     )
 
 
@@ -1069,19 +1123,39 @@ def _reach_html(row: dict[str, object], facts: _Facts) -> str:
 
 
 def _change_html(row: dict[str, object]) -> str:
-    """The change in the words of the file: the changed code, then the definition."""
+    """The change at its place in the file: the definition that holds it with the line
+    numbers of the file, each original line marked ``-`` and, below the last of them, the
+    lines of the mutant marked ``+``. The lines of the mutant are the added lines of its
+    diff, so they stand whole and with their indentation."""
     lines = (
         f"line {row['line']}"
         if row["line"] == row["end_line"]
         else f"lines {row['line']} to {row['end_line']}"
     )
+    added = [
+        f'<span class="a">+{" " * 7}{esc(text[1:])}</span>'
+        for text in str(row["diff"]).splitlines()
+        if text.startswith("+") and not text.startswith("+++")
+    ]
+    shown: list[str] = []
+    inside = False
+    for text in str(row["excerpt"]).split("\n"):
+        if text.startswith(">"):
+            shown.append(f'<span class="d">-{esc(text[1:])}</span>')
+            inside = True
+            continue
+        if inside:
+            shown += added
+            inside = False
+        shown.append(esc(text))
+    if inside:
+        shown += added
     return (
         f"<h3>The change, {lines} of {esc(row['module'])}</h3>"
-        f'<pre class="change"><span class="d">- {esc(row["original"])}</span>\n'
-        f'<span class="a">+ {esc(row["mutated"])}</span></pre>'
-        f"<pre>{esc(row['excerpt'])}</pre>"
-        '<p class="small">The line numbers are those of the file. The marked lines hold '
-        "the original code.</p>"
+        f'<pre class="change">{chr(10).join(shown)}</pre>'
+        '<p class="small">The line numbers are those of the file. A line with '
+        "<code>-</code> is the original code. The line with <code>+</code> below it is "
+        "what the mutant holds in its place.</p>"
     )
 
 
@@ -1089,7 +1163,7 @@ def _facts_html(row: dict[str, object], facts: _Facts) -> str:
     return (
         _change_html(row)
         + _reach_html(row, facts)
-        + _guards_html(facts)
+        + _guards_html(str(row["unit"]), facts)
         + f'<p class="small">Files to open for the context: <code>{esc(row["module"])}'
         f"</code>, line {row['line']}; "
         + "; ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
@@ -1097,18 +1171,11 @@ def _facts_html(row: dict[str, object], facts: _Facts) -> str:
     )
 
 
-_PLANT_WARNING = (
-    '<p class="warn">A proposal on this page can be one that was written for a verdict '
-    "assigned at random. Nobody knows which, and it may be this one.</p>"
-)
-
-
-def _proposal_html(label: str, verdict: str, reason: str, warn: bool = False) -> str:
+def _proposal_html(label: str, verdict: str, reason: str) -> str:
     """A proposal in its parts: what it proposes, and the argument to check."""
     return (
         f"<h3>{esc(label)}</h3>"
-        + (_PLANT_WARNING if warn else "")
-        + f"<table><tr><th>It proposes</th><td>{esc(verdict)}</td></tr>"
+        f"<table><tr><th>It proposes</th><td>{esc(verdict)}</td></tr>"
         f"<tr><th>Its argument</th><td>{esc(reason)}</td></tr></table>"
     )
 
@@ -1135,7 +1202,7 @@ def _intro(
         planted = (
             f"{k} of the {n} proposals shown here {'was' if k == 1 else 'were'} written for a "
             "verdict that was assigned at random, not as the honest opinion of the first "
-            "agent. Nobody knows which."
+            "agent. Nobody knows which, and it may be any of them."
             if k
             else f"No proposal was planted: with {n} survivor{'s' if n != 1 else ''} a plant "
             "would control nothing. Every proposal shown here is the honest proposal of the "
@@ -1145,7 +1212,7 @@ def _intro(
             f"{seal_line} This page was built after the blind rating was taken in and "
             f"committed.</p><p><strong>Your task:</strong> rate each survivor again, "
             "from the evidence. A proposal is an argument that you check, not a result "
-            f"that you adopt.</p><p>{planted}</p><p>Your blind rating is not shown, so "
+            f'that you adopt.</p><p class="warn">{planted}</p><p>Your blind rating is not shown, so '
             "that this rating is made anew. A rating can be changed until you submit the "
             "answers of this stage.</p>"
         )
@@ -1194,7 +1261,6 @@ def _page_spec(
                     "Proposal of the agent",
                     proposal["verdict"],
                     proposal["reason"],
-                    warn=bool(seal_data["drawn"]),
                 )
                 consts["proposal_shown"] = proposal["verdict"]
             else:

@@ -199,11 +199,15 @@ scope = "page"
 invariant = """
 page builds the page of a stage only after the stage before it is taken in and the seal is
 committed (and, with an upstream, pushed; otherwise the blind page says pushed = false). The
-blind page holds the survivors and no proposal: the change as the original and the changed code,
-the definition with the line numbers of the file, the public names through which the line is
-reached (`reached_from`, from the syntax tree alone), the evaluations of each intent item, and
-the intent items once in full. Each page states the task of its stage. The second page holds the
-shown proposals only, each in its parts under the note about the proposal for a random verdict; the third page holds, for the drawn survivors, the shown
+blind page holds the survivors and no proposal: the change at its place in the definition that
+holds it, with the line numbers of the file, each original line marked with a minus and the whole
+lines of the mutant below it marked with a plus, the public names through which the line is
+reached (`reached_from`, from the syntax tree alone), and the sentence that every evaluation of
+the unit passed on the mutant, with a link to the intent items. The intent items stand once for a unit,
+in full, and below each item the tests that guard it, each with its numbered text folded below its name
+and with its file and line, read from the test file at the commit of the mutants without importing it. Each page states the task of its stage. The second page holds the
+shown proposals only, each in its parts, and says once, in its task, how many of them were written for a
+random verdict and that it may be any of them; the third page holds, for the drawn survivors, the shown
 and the honest text and both earlier ratings. A seal that changed after its commit is refused.
 The pages are deterministic and a changed page file is refused. The page may be built with the
 name of the rater as the initial value of its field (`--rater`); `check` takes the name out

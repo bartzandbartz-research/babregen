@@ -440,8 +440,7 @@ def test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal
     text = page_text(flow, "blind")
     assert "FIRSTMARK" not in text and "SECONDMARK" not in text
     for needed in (
-        '<span class="d">- a + b</span>',
-        '<span class="a">+ a - b</span>',
+        'return a + b</span>\n<span class="a">+           return a - b</span>',
         "def add",
         "C-1",
         "add(a, b) == a + b",
@@ -451,10 +450,31 @@ def test_the_blind_page_holds_the_source_the_diff_and_the_intent_and_no_proposal
         "What did not notice it",
     ):
         assert needed in text
+    # the change stands at its place in the definition: the original line with its number
+    # and a minus, the line of the mutant below it, and no line marked ">"
+    change = text.split('<pre class="change">', 1)[1].split("</pre>", 1)[0]
+    assert re.search(r'<span class="d">- +[0-9]+      return a \+ b</span>', change)
+    assert not any(line.startswith("&gt;") for line in change.split("\n"))
+    assert change.count('<span class="d">') == change.count('<span class="a">') == 1
+    # each evaluation of an intent item folds the text of its test, with file and line
+    guard = re.search(
+        r"<details><summary><code>(test_\w+)</code></summary>"
+        r'<p class="small"><code>tests/test_regen_eval_calc\.py</code>, line (\d+)</p>'
+        r"<pre>(.*?)</pre></details>",
+        text,
+        re.DOTALL,
+    )
+    assert guard and f"def {guard[1]}(" in guard[3]
+    # the items and their tests stand once for the unit, and each survivor points there
+    assert text.count(f"<summary><code>{guard[1]}</code></summary>") == 1
+    assert text.index("the tests that guard them, at") < text.index("Survivor 1 of")
+    assert text.count('<a href="#intent-') == text.count("What did not notice it")
+    assert guard[3].lstrip().startswith(guard[2])  # the lines carry their numbers
+    assert "A test opens with its text." in text
     # the change is shown in the lines of the file, and the unparsed listing is gone
     assert "unparsed form" not in text and "--- original" not in text
     # the intent items stand once in full, not under each survivor
-    assert text.count("Intent items of ") == 1
+    assert text.count("Intent items of ") == 1 and "Its evaluations" not in text
     assert (
         str(flow.root) not in text and "http://" not in text and "https://" not in text
     )
@@ -489,6 +509,9 @@ def test_the_second_page_needs_the_committed_blind_rating_and_holds_the_shown_pr
     flow.commit("rating-blind.toml")
     flow.page("second")
     text = page_text(flow, "second")
+    # as on every stage: the tests stand once, under the intent items, and not in a table
+    assert "Its evaluations" not in text and text.count('<a href="#intent-') >= 1
+    assert text.count("the tests that guard them, at") == 1
     shown = load(flow.sealed("shown"), "gate-shown")["proposal"]
     key = load(flow.sealed("key"), "gate-key")
     (drawn,) = key["drawn_mutant"]
@@ -497,7 +520,9 @@ def test_the_second_page_needs_the_committed_blind_rating_and_holds_the_shown_pr
     # the stage states its task, and every proposal stands in parts under the warning
     assert "A proposal is an argument that you check" in text
     assert text.count("<th>It proposes</th>") == len(shown)
-    assert text.count("it may be this one") == len(shown)
+    # the warning about the proposal for a random verdict stands once, in the task
+    assert text.count("assigned at random") == 1 and text.count('class="warn"') == 1
+    assert "Nobody knows which, and it may be any of them." in text
     assert drawn["honest_reason"] not in text  # the honest text of the drawn mutant
     assert (
         key["salt"] not in text and "RATING-blind" not in text
@@ -515,6 +540,9 @@ def test_the_third_page_holds_only_the_drawn_with_both_texts_and_both_ratings(fl
     flow.stage("second")
     flow.page("third")
     text = page_text(flow, "third")
+    # as on every stage: the tests stand once, under the intent items, and not in a table
+    assert "Its evaluations" not in text and text.count('<a href="#intent-') >= 1
+    assert text.count("the tests that guard them, at") == 1
     (drawn,) = load(flow.sealed("key"), "gate-key")["drawn_mutant"]
     assert drawn["shown_reason"] in text and drawn["honest_reason"] in text
     assert (
