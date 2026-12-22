@@ -2538,11 +2538,13 @@ def _unit_test_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
         names = ", ".join(str(r["name"]) for r in failing)
         if hidden:
             shown = _series([f"`{name}`" for name in hidden])
-            evidence = (
-                f"the unit tests import {shown} from `{module}`, and the final modules "
-                "of these runs define no such name",
-                f"the unit record declares as public: "
-                + (", ".join(f"`{p}`" for p in sorted(public)) or "nothing"),
+            names_public = ", ".join(f"`{p}`" for p in sorted(public)) or "nothing"
+            evidence: tuple[str, ...] = (
+                (
+                    f"the unit tests import {shown} from `{module}`, and the final "
+                    "modules of these runs define no such name"
+                ),
+                f"the unit record declares as public: {names_public}",
             )
             action = (
                 f"Decide whether {shown} belongs to the contract of the unit. If it is a "
@@ -2557,11 +2559,13 @@ def _unit_test_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
             )
         else:
             evidence = (
-                "the evaluations of the unit pass on these modules, so the unit tests "
-                "check something that no intent item states",
+                (
+                    "the evaluations of the unit pass on these modules, so the unit "
+                    "tests check something that no intent item states"
+                ),
             )
             action = (
-                f"Read `unit_tests.txt` of one of these runs. Decide for each failing "
+                "Read `unit_tests.txt` of one of these runs. Decide for each failing "
                 "test whether it checks a promise of the unit, which then needs an "
                 "intent item and an evaluation, or a detail of one implementation, "
                 "which the test should not pin"
