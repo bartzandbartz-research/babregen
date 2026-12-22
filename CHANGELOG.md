@@ -1,4 +1,18 @@
 
+## [1.0.1](https://github.com/bartzandbartz-research/babregen/compare/v1.0.0...v1.0.1) (2026-12-22)
+
+
+### Documentation
+
+* **tutorials:** the examples live on GitHub ([2cc079b](https://github.com/bartzandbartz-research/babregen/commit/2cc079be93ab6fcfc29454a1ecd811fa3fded65c))
+* **tutorials:** the walkthrough names the commands that its script does not use ([d7d6346](https://github.com/bartzandbartz-research/babregen/commit/d7d63469a3fd39f132364502674c79b256ab0588))
+
+
+### Repository
+
+* The repository lives at <https://github.com/bartzandbartz-research/babregen>, and the examples at <https://github.com/bartzandbartz-research/babregen-examples>. Every link, the project addresses of the package and the citation file name these addresses. The code of the package is the one of 1.0.0.
+
+
 ## [1.0.0](https://github.com/bartzandbartz-research/babregen/compare/v0.36.0...v1.0.0) (2026-12-22)
 
 
