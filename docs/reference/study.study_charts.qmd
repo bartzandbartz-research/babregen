@@ -7,7 +7,8 @@ study.study_charts(study)
 The charts of a study, by the name of their file.
 
 ``grid`` holds one mark for each run, by unit and seed: accepted at the first
-attempt, accepted after a repair, rejected, or aborted or without a module.
+attempt, accepted after a repair, rejected, aborted or without a module, or accepted
+with a module that fails the unit tests of the project.
 ``seconds`` holds one tick for the seconds of each run that records them, by unit.
 ``mutation`` counts the mutants of each unit as killed, as surviving with each
 verdict of the gate, and as surviving without a verdict. ``timeline`` shows the

@@ -39,7 +39,7 @@ spec = PageSpec(
     items=(Item("a", "A", facts_html="<p>facts</p>",
                 consts={"unit": "u", "id": "M1"}),),
     questions=(Question("verdict", "Verdict", choices=VERDICTS),
-               Question("reason", "Reason", kind="line")),
+               Question("reason", "Reason", kind="text")),
     start_key="shown_at", save_key="rated_at",
     meta=(MetaField("rater", "Your name"),),
     kind="gate-verdicts", file_prefix="demo",

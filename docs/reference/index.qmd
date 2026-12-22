@@ -295,7 +295,6 @@ and the steps of the coding and of the gate.
 | [review.page.page_file_matches](review.page.page_file_matches.qmd#babregen.review.page.page_file_matches) | Whether a page file is one of the pages that the files give. |
 | [review.page.keep_or_write_page](review.page.keep_or_write_page.qmd#babregen.review.page.keep_or_write_page) | Keep a page file that is the page the files give, or write the page that is missing. |
 | [review.page.details](review.page.details.qmd#babregen.review.page.details) | A ``<details>`` element for long material. |
-| [review.page.terms_table](review.page.terms_table.qmd#babregen.review.page.terms_table) | A table of the words of a vocabulary, for the intro of a page. |
 | [review.page.STYLE](review.page.STYLE.qmd#babregen.review.page.STYLE) | The style sheet of a review page. The graphical interface of the package babregen-slm uses it |
 | [review.runs.SUMMARY](review.runs.SUMMARY.qmd#babregen.review.runs.SUMMARY) | The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text |
 | [review.runs.Run](review.runs.Run.qmd#babregen.review.runs.Run) | A run directory, read. |
@@ -332,6 +331,7 @@ and the steps of the coding and of the gate.
 | [review.gate.intake](review.gate.intake.qmd#babregen.review.gate.intake) | Take in the downloaded rating file of the next stage. |
 | [review.gate.check](review.gate.check.qmd#babregen.review.gate.check) | Verify a gate directory as far as it has come, before and after the reveal. |
 | [review.gate.excerpt](review.gate.excerpt.qmd#babregen.review.gate.excerpt) | The definition that holds the changed lines, numbered, the changed lines marked ``>``. |
+| [review.gate.reached_from](review.gate.reached_from.qmd#babregen.review.gate.reached_from) | The public names through which a line of a module is reached, each with its calls. |
 | [review.gate.Started](review.gate.Started.qmd#babregen.review.gate.Started) | What `start` wrote. |
 | [review.gate.Prepared](review.gate.Prepared.qmd#babregen.review.gate.Prepared) | What `prepare` did. |
 | [review.gate.Paged](review.gate.Paged.qmd#babregen.review.gate.Paged) | What `page` wrote. |

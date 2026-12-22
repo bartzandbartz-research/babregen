@@ -39,7 +39,7 @@ from babregen.review.vocab import VERDICTS
 spec = PageSpec(
     title="Demo", items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
     questions=(Question("verdict", "Verdict", choices=VERDICTS),
-               Question("reason", "Reason", kind="line")),
+               Question("reason", "Reason", kind="text")),
     start_key="shown_at", save_key="rated_at",
     kind="gate-verdicts", file_prefix="demo",
     top=(Column("format", "const", value=1),
