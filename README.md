@@ -53,7 +53,7 @@ A finding names the file, the line and, when one exists, the name you probably m
 `babregen help ID` says what an ID means. Prose in a record is wrapped over several lines
 and needs no backslash. The complete walk-through, with a project that you build and a
 sample repository that you break and repair, is the
-[Quickstart](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/QUICKSTART.md).
+[Quickstart](https://github.com/bartzandbartz-research/babregen/blob/main/QUICKSTART.md).
 
 ## Commands
 
@@ -156,10 +156,10 @@ table of checks, so this table cannot go stale.
   [Coming from spotregen](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/spotregen.html).
 * Example project, `mathregen`, to clone and run:
   <https://github.com/bartzandbartz-research/babregen-examples>.
-* Design: [ADR 0001](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md);
+* Design: [ADR 0001](https://github.com/bartzandbartz-research/babregen/blob/main/docs/adr/0001-babregen-package.md);
   for what it carries over, the
   [ADRs of spotregen 0.15.0](https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/tree/v0.15.0/docs/adr).
-* Source and issues: <https://gitlab.git.nrw/thomas.bartz-beielstein/babregen>.
+* Source and issues: <https://github.com/bartzandbartz-research/babregen>.
 
 ## How to cite
 
@@ -168,7 +168,7 @@ A publication that uses babregen cites the article that introduces the tool:
 > Bartz-Beielstein, T., Klimm, M. S., and Hinterleitner, A. (2026). Regenerative Coding: Deleting Code Without Losing Knowledge? A Case Study with babregen and Local Small Language Models. arXiv:2610.17197. <https://doi.org/10.48550/arXiv.2610.17197>
 
 The entry for BibTeX is the file
-[CITATION.bib](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/CITATION.bib?inline=false) of the repository, to copy or to download:
+[CITATION.bib](https://github.com/bartzandbartz-research/babregen/raw/main/CITATION.bib) of the repository, to copy or to download:
 
 ```bibtex
 @misc{bart26x,
@@ -193,8 +193,8 @@ make sync && make test-fast     # environment and fast tests
 make verify                     # guard + lint + test + doc, the pre-release verification
 ```
 
-See [CONTRIBUTING.md](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/CONTRIBUTING.md)
-and [RELEASING.md](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/RELEASING.md).
+See [CONTRIBUTING.md](https://github.com/bartzandbartz-research/babregen/blob/main/CONTRIBUTING.md)
+and [RELEASING.md](https://github.com/bartzandbartz-research/babregen/blob/main/RELEASING.md).
 
 ## License
 

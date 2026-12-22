@@ -25,9 +25,9 @@ an upgrade. Then copy three files from the babregen repository (the links give t
 
 | file | what it is for |
 |:--|:--|
-| [`.taplo.toml`](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/.taplo.toml) | maps `regen/architecture.toml`, `regen/units/*.toml` and `regen/decisions/*.toml` to the three schemas |
-| [`.vscode/tasks.json`](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/.vscode/tasks.json) | the task "babregen check" with a problem matcher |
-| [`.vscode/regen.code-snippets`](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/raw/main/.vscode/regen.code-snippets) | snippets for an intent item, a consumer, a decision record and an alternative |
+| [`.taplo.toml`](https://github.com/bartzandbartz-research/babregen/raw/main/.taplo.toml) | maps `regen/architecture.toml`, `regen/units/*.toml` and `regen/decisions/*.toml` to the three schemas |
+| [`.vscode/tasks.json`](https://github.com/bartzandbartz-research/babregen/raw/main/.vscode/tasks.json) | the task "babregen check" with a problem matcher |
+| [`.vscode/regen.code-snippets`](https://github.com/bartzandbartz-research/babregen/raw/main/.vscode/regen.code-snippets) | snippets for an intent item, a consumer, a decision record and an alternative |
 
 If your repository already has a `.taplo.toml` or a `.vscode/tasks.json`, merge the entries
 instead of replacing the file. The repository of babregen keeps `.vscode/tasks.json` and

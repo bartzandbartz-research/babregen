@@ -87,7 +87,7 @@ CONVENTIONAL_RE := ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|rever
 .DEFAULT_GOAL := help
 .PHONY: help sync test test-fast format lint lint-report guard no-runtime-deps \
         check-quarto doc doc-publish build verify verify-log preflight check-commits \
-        docs-stubs changelog-preview release release-commit ship publish publish-test gitlab-release \
+        docs-stubs changelog-preview release release-commit ship publish publish-test github-release \
         freeze-commit clean regen-check regen-eval regen-score
 
 help:  ## Show available targets
@@ -280,7 +280,7 @@ verify-log:  ## verify with its output in verify.log; exits with the exit code o
 #
 #   make preflight                 what is unreleased, and is the tree ready
 #   make release VERSION=X.Y.Z     verify + bump + changelog, STOPS for review
-#   make ship VERSION=X.Y.Z        tag -> GitLab -> PyPI -> docs, in that order
+#   make ship VERSION=X.Y.Z        tag -> GitHub -> PyPI -> docs, in that order
 #
 # Everything below wraps the git, uv and twine calls so the maintainer never
 # types them by hand. `ship` is the point of no return: a PyPI version number
@@ -422,7 +422,7 @@ release-commit:  ## Commit, tag and push the staged release (called by `ship`)
 
 # Recursive $(MAKE) rather than prerequisites: the order here is load-bearing
 # and prerequisite order is not guaranteed under `make -j`.
-ship: ## Publish a staged release end to end: GitLab tag, then PyPI, then docs
+ship: ## Publish a staged release end to end: GitHub tag, then PyPI, then docs
 	@test -n "$(VERSION)" || { \
 		echo "ERROR: set VERSION, e.g. make ship VERSION=0.0.1"; exit 1; }
 	@grep -q '^version = "$(VERSION)"$$' pyproject.toml || { \
@@ -436,11 +436,11 @@ ship: ## Publish a staged release end to end: GitLab tag, then PyPI, then docs
 	$(MAKE) freeze-commit IN_PIPELINE=1
 	@echo ""
 	@echo "==> shipped $(VERSION)"
-	@echo "    GitLab: tag v$(VERSION) on $(RELEASE_BRANCH)"
+	@echo "    GitHub: tag v$(VERSION) on $(RELEASE_BRANCH)"
 	@echo "    PyPI:   https://pypi.org/project/babregen/$(VERSION)/"
 	@echo "    Docs:   $(DEPLOY_URL)"
-	@echo "==> Next (optional): make gitlab-release VERSION=$(VERSION)"
-	@echo "    attaches the changelog section to the pushed tag as a GitLab Release"
+	@echo "==> Next (optional): make github-release VERSION=$(VERSION)"
+	@echo "    attaches the changelog section to the pushed tag as a GitHub Release"
 
 publish:  ## Upload dist/ to PyPI (called by `ship`; token from ~/.pypirc)
 	@test -n "$$TWINE_PASSWORD" || \
@@ -494,20 +494,20 @@ publish-test:  ## Rehearse the upload against TestPyPI (needs [testpypi] in ~/.p
 	@echo ""
 	@echo "==> Next: rehearsal done - the real upload happens inside: make ship VERSION=X.Y.Z"
 
-# Optional: the tag pushed by `release-commit` is what GitLab needs. This only
+# Optional: the tag pushed by `release-commit` is what GitHub needs. This only
 # adds a Release object with the changelog section attached, and requires
-# `glab auth login --hostname gitlab.git.nrw` once.
-gitlab-release:  ## Optional: create a GitLab Release object from the pushed tag
+# `gh auth login` once.
+github-release:  ## Optional: create a GitHub Release object from the pushed tag
 	@test -n "$(VERSION)" || { echo "ERROR: set VERSION"; exit 1; }
 	@awk '/^## \[$(VERSION)\]/{f=1;print;next} /^## \[/{if(f)exit} f' \
 		CHANGELOG.md > .release-notes.md
 	@test -s .release-notes.md || { \
 		echo "ERROR: no '## [$(VERSION)]' section found in CHANGELOG.md"; \
 		rm -f .release-notes.md; exit 1; }
-	glab release create "v$(VERSION)" --notes-file .release-notes.md
+	gh release create "v$(VERSION)" --title "v$(VERSION)" --notes-file .release-notes.md
 	@rm -f .release-notes.md
 	@echo ""
-	@echo "==> GitLab Release v$(VERSION) created - the release is complete."
+	@echo "==> GitHub Release v$(VERSION) created - the release is complete."
 
 # A render refreshes _freeze/ execute-results, and the repo tracks them (there
 # is no CI cache behind that directory). Called by `ship`; a no-op when clean.
@@ -523,7 +523,7 @@ freeze-commit:  ## Commit and push freeze-cache churn left by a render
 	@test -n "$(IN_PIPELINE)" || { \
 		echo ""; \
 		echo "==> Done - the pipeline ends here."; \
-		echo "    Optional: make gitlab-release VERSION=X.Y.Z"; }
+		echo "    Optional: make github-release VERSION=X.Y.Z"; }
 
 clean:  ## Remove build, render and SBOM artifacts (keeps the _freeze cache)
 	rm -rf $(SITE) .quarto dist artifacts junit.xml

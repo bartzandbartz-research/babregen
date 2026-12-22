@@ -88,8 +88,8 @@ warns after every change to a record that the newest run judged another state
 
 `babregen score` and `babregen run` judge against the last commit, so the project
 must lie in a git repository. A subfolder of a repository, as here, is fine. Without git
-you can download the ZIP of the tag from the GitLab page of the repository (Code,
-Download source code). Then run `git init`, `git add -A` and `git commit` in the
+you can download the ZIP of the tag from the GitHub page of the repository (Code,
+Download ZIP). Then run `git init`, `git add -A` and `git commit` in the
 unpacked folder before the first exercise, and delete `mathregen/regen/runs` first.
 
 All later commands are run in `~/regen-exercise/babregen-examples/mathregen`. Two

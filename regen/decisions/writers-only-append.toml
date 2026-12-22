@@ -23,7 +23,7 @@ write no placeholder: the loader rejects an empty required string, so a placehol
 stop every command, and a non-empty placeholder would pass in silence."""
 approved_by = "maintainer (2026-11-28, ADR 0001, decision 8)"
 evidence = [
-    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md",
+    "url:https://github.com/bartzandbartz-research/babregen/blob/main/docs/adr/0001-babregen-package.md",
     "file:src/babregen/write.py",
 ]
 assumes = [

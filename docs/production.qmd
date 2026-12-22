@@ -11,9 +11,9 @@ evaluation against production. babregen has the part of it that needs no model, 
 2. Write what a user or a log showed as an evidence record.
 3. Work through the queue of the evidence records, and settle each one.
 
-Two documents give the reasons. [ADR 0003](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0003-live-layer.md)
+Two documents give the reasons. [ADR 0003](https://github.com/bartzandbartz-research/babregen/blob/main/docs/adr/0003-live-layer.md)
 is the study of the layer, and
-[ADR 0004](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0004-third-layer.md)
+[ADR 0004](https://github.com/bartzandbartz-research/babregen/blob/main/docs/adr/0004-third-layer.md)
 is the design of the command. The cells of this page run against the sample repository
 when the page is rendered.
 

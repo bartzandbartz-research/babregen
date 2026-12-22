@@ -129,5 +129,5 @@ The [check tutorial](docs/tutorials/check.qmd) walks through this; the
 ## Design
 
 The package and its command line are recorded in
-[ADR 0001](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md).
+[ADR 0001](https://github.com/bartzandbartz-research/babregen/blob/main/docs/adr/0001-babregen-package.md).
 babregen checks itself with its own static check: its `regen/` tree is part of the repository.

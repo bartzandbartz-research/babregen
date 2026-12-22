@@ -7,7 +7,7 @@ authors:
   - family-names: "Bartz-Beielstein"
     given-names: "Thomas"
 license: AGPL-3.0-or-later
-repository-code: "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
+repository-code: "https://github.com/bartzandbartz-research/babregen"
 url: "https://advm1.gm.fh-koeln.de/~bartz/babregen/"
 preferred-citation:
   type: generic

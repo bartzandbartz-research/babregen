@@ -12,7 +12,7 @@
 header = ""
 
 body = """
-{% set base_url = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen" -%}
+{% set base_url = "https://github.com/bartzandbartz-research/babregen" -%}
 {% if version -%}
 {% if previous.version -%}
 ## [{{ version | trim_start_matches(pat="v") }}]({{ base_url }}/-/compare/{{ previous.version }}...{{ version }}) ({{ timestamp | date(format="%Y-%m-%d") }})

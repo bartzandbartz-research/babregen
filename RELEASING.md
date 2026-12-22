@@ -3,13 +3,13 @@
 Releases are cut by hand from a developer machine. There is no CI release job and
 no semantic-release: the `Makefile` at the repository root is the entire pipeline,
 and `make verify` is the pre-release verification. The Makefile is an independent copy of the
-spotforecast2-safe one (ADR 0001 of the predecessor spotregen, section 10). The GitLab pipeline only runs SAST
-and Secret Detection.
+spotforecast2-safe one (ADR 0001 of the predecessor spotregen, section 10). The repository has no pipeline:
+every check runs on the machine of the maintainer.
 
 ```sh
 make preflight                  # what is unreleased, and is the tree ready
 make release VERSION=0.0.1      # verify + bump + changelog, STOPS for review
-make ship VERSION=0.0.1         # tag -> GitLab -> PyPI -> docs
+make ship VERSION=0.0.1         # tag -> GitHub -> PyPI -> docs
 ```
 
 ## Prerequisites
@@ -24,7 +24,7 @@ make ship VERSION=0.0.1         # tag -> GitLab -> PyPI -> docs
   project-scoped token, put it in `~/.pypirc` (chmod 600) under `[babregen]`,
   list `babregen` in `index-servers`, and revoke the account token.
 * For a rehearsal, a `[testpypi]` section in `~/.pypirc`.
-* Optional, for `make gitlab-release`: `glab auth login --hostname gitlab.git.nrw`.
+* Optional, for `make github-release`: `gh auth login`.
 
 ## Baseline tag
 
@@ -66,8 +66,8 @@ compatibility (decision record `no-backward-compatibility`), and
 In this order, stopping at the first failure: `release-commit` (commit, annotated
 tag, push), `build`, `publish` (`twine check`, upload), `doc-publish` (render and
 rsync), `freeze-commit`. Rehearse with `make build && make publish-test` first.
-Then `make gitlab-release VERSION=X.Y.Z` attaches the changelog section to the
-tag as a GitLab Release.
+Then `make github-release VERSION=X.Y.Z` attaches the changelog section to the
+tag as a GitHub Release.
 
 `uv.lock` changes made by `make sync` are included in the release commit
 (`git commit -am`); if the lock changed after the release commit, commit it

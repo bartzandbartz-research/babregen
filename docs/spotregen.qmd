@@ -6,7 +6,7 @@ babregen 0.0.1 is the successor of spotregen 0.15.0, which gets no further relea
 page is for a repository whose records were written for spotregen 0.15. It lists what
 changes and what to do about it. It is not a compatibility promise: babregen has no loader
 for old records, no legacy switch and no deprecated alias. The reasons are in
-[ADR 0001](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md).
+[ADR 0001](https://github.com/bartzandbartz-research/babregen/blob/main/docs/adr/0001-babregen-package.md).
 
 | what | spotregen 0.15 | babregen 0.0.1 |
 |:--|:--|:--|

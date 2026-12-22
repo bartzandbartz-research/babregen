@@ -5,7 +5,7 @@
 Python 3.13 or later and `uv` are required. Always run tooling through `uv run`.
 
 ```bash
-git clone git@gitlab.git.nrw:thomas.bartz-beielstein/babregen.git
+git clone git@github.com:bartzandbartz-research/babregen.git
 cd babregen
 make sync            # uv lock + uv sync --group dev
 make test-fast       # tests without the slow end-to-end tests

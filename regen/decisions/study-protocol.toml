@@ -192,8 +192,8 @@ approved_by = "Thomas Bartz-Beielstein, 2026-11-29 18:59"
 evidence = [
     "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/decisions/ladder-protocol.toml",
     "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/runs/rerun/coding/CODEBOOK.md",
-    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/study-v1/regen/decisions/replication-protocol.toml",
-    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/tree/archive/v1/regen/runs/replication",
+    "url:https://github.com/bartzandbartz-research/babregen/blob/study-v1/regen/decisions/replication-protocol.toml",
+    "url:https://github.com/bartzandbartz-research/babregen/tree/archive/v1/regen/runs/replication",
     "file:docs/adr/plan-0.1.0.md",
     "file:regen/decisions/one-acceptance-rule.toml",
     "file:regen/decisions/runs-bind-to-hashes.toml",

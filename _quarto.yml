@@ -56,16 +56,14 @@ website:
   title: "babregen"
   description: "Regenerative Software tooling: check intent, evaluations and provenance, and drive regeneration"
   site-url: "https://advm1.gm.fh-koeln.de/~bartz/babregen/"
-  repo-url: "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
-  # repo-actions stays off: Quarto builds GitHub-style edit/issue links, which are
-  # 404s on GitLab.
+  repo-url: "https://github.com/bartzandbartz-research/babregen"
   navbar:
     background: primary
     search: true
     right:
       - icon: git
-        href: "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
-        aria-label: "GitLab repository"
+        href: "https://github.com/bartzandbartz-research/babregen"
+        aria-label: "GitHub repository"
   sidebar:
     style: "docked"
     search: false

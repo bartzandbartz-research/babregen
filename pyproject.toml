@@ -23,8 +23,8 @@ dependencies = []
 
 [project.urls]
 Documentation = "https://advm1.gm.fh-koeln.de/~bartz/babregen/"
-Repository = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen"
-Issues = "https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/issues"
+Repository = "https://github.com/bartzandbartz-research/babregen"
+Issues = "https://github.com/bartzandbartz-research/babregen/issues"
 Citation = "https://arxiv.org/abs/2610.17197"
 
 [project.scripts]

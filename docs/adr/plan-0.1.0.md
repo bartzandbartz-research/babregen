@@ -451,7 +451,7 @@ approved_by = "TODO: Thomas Bartz-Beielstein, date and time, set by the author"
 evidence = [
     "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/decisions/ladder-protocol.toml",
     "url:https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/blob/v0.15.0/regen/runs/rerun/coding/CODEBOOK.md",
-    "url:https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/tree/archive/v1/regen/runs/replication",
+    "url:https://github.com/bartzandbartz-research/babregen/tree/archive/v1/regen/runs/replication",
     "file:regen/decisions/one-acceptance-rule.toml",
     "file:regen/decisions/runs-bind-to-hashes.toml",
     "file:docs/drivers.qmd",
