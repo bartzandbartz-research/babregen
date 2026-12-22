@@ -1,4 +1,30 @@
 
+## [0.35.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.34.0...v0.35.0) (2026-12-22)
+
+
+### Documentation
+
+* **tutorial:** the browser interface makes the three changes from patches ([d4bbcec](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d4bbcec883e8c564576cbc8e25f710d811ef760d))
+* **contract:** no backward compatibility is promised, the tests pin the formats ([d1f5e28](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/d1f5e281435d1e9f16b83e661ed7f5bc70d4e18f))
+* **api:** regenerate quartodoc reference stubs ([2994584](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/29945849bb8471a39428dded81be3b1434e307f4))
+* refresh freeze cache after the usability changes ([b882dcf](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/b882dcfec5f795b53e9989fe02239d9e7e0f6376))
+
+
+### Features
+
+* **review:** the hand-in of a page is final, and the gate page shows a change in the lines of the file ([7823dd2](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7823dd2d2fed9b2c34974691bfbc8e71983d3072))
+* **report:** the report opens with what needs a decision and counts the unit tests of the project ([7f39efb](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/commit/7f39efb6f3f67cb1b67ffe8d7b502496f66c549d))
+
+
+### Removed
+
+* **BREAKING:** **review:** the function `terms_table` of the review pages is removed. The definition of a category now stands at its choice.
+* **BREAKING:** **review:** the question kind `line` is removed. A question is of the kind `radio` or `text`, and a text answer is a text area.
+* **BREAKING:** **review:** the gate page no longer shows the unparsed diff of a mutant. It shows the change as the original and the mutated lines of the file.
+* **BREAKING:** **review:** saving an item no longer closes it for good. A rating can be changed until the answers of its stage are submitted.
+* **BREAKING:** **contract:** the stability contract is dropped. No backward compatibility is promised: a new version need not read the files of an older one.
+
+
 ## [0.34.0](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/compare/v0.33.1...v0.34.0) (2026-12-20)
 
 
