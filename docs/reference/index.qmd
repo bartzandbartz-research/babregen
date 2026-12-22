@@ -334,6 +334,7 @@ and the steps of the coding and of the gate.
 | [review.gate.Checked](review.gate.Checked.qmd#babregen.review.gate.Checked) | What `check` found. |
 | [review.gate.Failed](review.gate.Failed.qmd#babregen.review.gate.Failed) | Content was checked and fails: the exit code is 1. |
 | [review.gate.status](review.gate.status.qmd#babregen.review.gate.status) | Where a gate directory stands, and what moves it on. |
+| [review.gate.page_problem](review.gate.page_problem.qmd#babregen.review.gate.page_problem) | Why ``gate.html`` of a sealed gate is not the page that the files give. |
 | [review.gate.ReviewStatus](review.gate.ReviewStatus.qmd#babregen.review.gate.ReviewStatus) | Where a gate or a coding directory stands, from files with fixed names and git only. |
 | [review.results.gate_report](review.results.gate_report.qmd#babregen.review.results.gate_report) | The results of a finished gate as text. |
 | [review.results.coding_report](review.results.coding_report.qmd#babregen.review.results.coding_report) | The results of a coding as text, from the first taken answers on. |
