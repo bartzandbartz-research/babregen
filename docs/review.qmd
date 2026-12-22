@@ -252,7 +252,7 @@ the evidence of the section, not a result to adopt.
 A page of a real study can be opened here. It is a byte-identical copy of the page
 that `babregen coding page` of release 0.2.0 built in the study on
 the example package mathregen (branch `archive/study-v1` of
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples),
+[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples),
 directory `mathregen/regen/runs/study/`): the [first page of the
 coding](demo/coding-own.html){target="_blank"}, in the archive `coding/coding-own.html`, with
 the SHA-256 `b8d8cf4f0f71a5de…`. It shows the one rejected run of that study.

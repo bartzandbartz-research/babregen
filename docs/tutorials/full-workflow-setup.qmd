@@ -354,7 +354,7 @@ echo $MODEL $SHA
 ## The clone {#sec-fw-clone}
 
 The package `mathregen` is a folder of the repository
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples).
+[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples).
 The study gets a directory of its own, outside every other repository, and a branch of
 its own:
 
@@ -362,7 +362,7 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v1.0.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v1.0.0 https://github.com/bartzandbartz-research/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
@@ -746,7 +746,7 @@ owner may push:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-PUBLISH=git@gitlab.git.nrw:thomas.bartz-beielstein/babregen-examples.git
+PUBLISH=git@github.com:bartzandbartz-research/babregen-examples.git
 git ls-remote "$PUBLISH" 'refs/heads/archive/*' 'refs/tags/mathregen-study-*'
 ```
 

@@ -12,7 +12,7 @@ from a tracked `regen/` tree and checks it against the source tree.
 babregen is the successor of spotregen 0.15.0; a repository with spotregen records follows
 [Coming from spotregen](docs/spotregen.qmd). The complete example project of the tutorials,
 `mathregen`, is in the public repository
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples); the
+[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples); the
 tutorial [babregen step by step](docs/tutorials/step-by-step.qmd) builds it from an empty
 directory.
 

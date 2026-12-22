@@ -80,7 +80,7 @@ bash walkthrough.sh
 ```
 
 The example package is not part of babregen. The script clones the repository
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples) at
+[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples) at
 the tag `{python} EXAMPLES_REF` into its temporary directory and copies the files of
 each stage from the folder `mathregen/` of the clone. uv installs Python 3.13 or later,
 babregen and pytest from PyPI into the temporary repository, in the versions of the lock

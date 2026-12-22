@@ -148,7 +148,7 @@ model run.
 
 Every output block is captured from a real run when the page is rendered. The package
 is the example `mathregen/` of the repository
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples).
+[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples).
 Nothing of it is copied into the babregen repository. The helper
 `docs/tutorials/_mathregen_demo.py` clones that repository once, at the tag
 `{python} EXAMPLES_REF`, into the ignored directory `.examples/` at the root of the

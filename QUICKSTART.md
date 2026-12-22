@@ -276,7 +276,7 @@ The job takes about a second on the sample. Both survivors sit in the private fu
   steps as pages in a browser, with an overview of what is done and what comes next for
   every unit. babregen itself is a command line tool.
 * The project `mathregen` in the repository
-  [babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples) is a
+  [babregen-examples](https://github.com/bartzandbartz-research/babregen-examples) is a
   complete example to clone and run.
 * Records written for spotregen 0.15 are converted once:
   [Coming from spotregen](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/spotregen.html).

@@ -155,7 +155,7 @@ table of checks, so this table cannot go stale.
 * Records written for spotregen 0.15:
   [Coming from spotregen](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/spotregen.html).
 * Example project, `mathregen`, to clone and run:
-  <https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples>.
+  <https://github.com/bartzandbartz-research/babregen-examples>.
 * Design: [ADR 0001](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen/-/blob/main/docs/adr/0001-babregen-package.md);
   for what it carries over, the
   [ADRs of spotregen 0.15.0](https://git-ce.rwth-aachen.de/thomas.bartz-beielstein/spotregen/-/tree/v0.15.0/docs/adr).

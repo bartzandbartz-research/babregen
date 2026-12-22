@@ -6,7 +6,7 @@ This tutorial adds a function to the sample repository and records what is now t
 it, using the commands that write records. The commands create a file or append one
 complete block, check every name before they write, and have `--dry-run`. For a larger
 project that you can clone and run, see the repository
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples).
+[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples).
 Every cell here builds its own repository in a temporary directory.
 
 ```{python}

@@ -34,7 +34,7 @@
 
 set -u
 
-examples_url=https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+examples_url=https://github.com/bartzandbartz-research/babregen-examples.git
 # The pinned state of the example: the tag names the babregen release it was checked against.
 examples_ref=babregen-v0.28.1
 

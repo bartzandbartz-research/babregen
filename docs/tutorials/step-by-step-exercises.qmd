@@ -66,14 +66,14 @@ for every command and every check ID that the exercises meet.
 ## Setup {#sec-ex-setup}
 
 The package `mathregen` is an example of the repository
-[babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples).
+[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples).
 Clone the repository at the tag `{python} EXAMPLES_REF`, the state that was checked
 against the babregen release of that number, and work on a branch of your own:
 
 ```bash
 mkdir ~/regen-exercise
 cd ~/regen-exercise
-git clone --branch babregen-v1.0.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v1.0.0 https://github.com/bartzandbartz-research/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c exercise
 git rm -r -q regen/runs
