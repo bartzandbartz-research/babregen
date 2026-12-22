@@ -8,11 +8,11 @@ What `check` found.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name     | Type                           | Description                                                                                                     |
-|----------|--------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| problems | [list](`list`)\[[str](`str`)\] | What fails, one line each; empty if the gate is in order.                                                       |
-| notes    | [list](`list`)\[[str](`str`)\] | What `check` could not verify here, and why.                                                                    |
-| reached  | [str](`str`)                   | The stage reached: ``started``, ``sealed``, ``blind rated``, ``second rated``, ``third rated`` or ``complete``. |
+| Name     | Type                           | Description                                                         |
+|----------|--------------------------------|---------------------------------------------------------------------|
+| problems | [list](`list`)\[[str](`str`)\] | What fails, one line each; empty if the gate is in order.           |
+| notes    | [list](`list`)\[[str](`str`)\] | What `check` could not verify here, and why.                        |
+| reached  | [str](`str`)                   | How far the gate has come: ``started``, ``sealed`` or ``complete``. |
 
 ## Examples {.doc-section .doc-section-examples}
 

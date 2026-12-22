@@ -1,0 +1,5 @@
+# review.vocab.RATINGS { #babregen.review.vocab.RATINGS }
+
+`review.vocab.RATINGS`
+
+What a rater can answer for a surviving mutant: a verdict, or ``unknown``.

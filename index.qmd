@@ -37,7 +37,7 @@ directory.
   Neither belongs in `make guard`, and `run` is not deterministic
   (see [scoring and regeneration](docs/drivers.qmd)).
 * The two human steps of a study, `coding` and `gate`: a person codes why rejected runs
-  were rejected, and rates surviving mutants with a sealed plant, each on an offline page
+  were rejected, and rates surviving mutants beside proposals of which some are planted, each on an offline page
   with files of a fixed format (see [The two human steps](docs/review.qmd)).
 * Zero runtime dependencies. The tool uses the standard library only and never
   imports the modules it describes; it reads source files with `ast`.

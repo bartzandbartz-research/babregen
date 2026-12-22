@@ -1,23 +1,28 @@
 # review.gate.Prepared { #babregen.review.gate.Prepared }
 
 ```python
-review.gate.Prepared(ran, survivors, drawn)
+review.gate.Prepared(survivors, page, size, sealed_now)
 ```
 
 What `prepare` did.
 
+It names no drawn mutant and not their number: the person who prepares may rate.
+
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name      | Type                                  | Description                                                                                                                         |
-|-----------|---------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
-| ran       | [tuple](`tuple`)\[[str](`str`), ...\] | The steps that ran, in order, from ``start``, ``first``, ``assign``, ``second`` and ``seal``; empty if the gate was sealed already. |
-| survivors | [int](`int`)                          | The number of surviving mutants.                                                                                                    |
-| drawn     | [int](`int`)                          | The number of drawn mutants.                                                                                                        |
+| Name       | Type                   | Description                                                                                                        |
+|------------|------------------------|--------------------------------------------------------------------------------------------------------------------|
+| survivors  | [int](`int`)           | The number of surviving mutants.                                                                                   |
+| page       | [Path](`pathlib.Path`) | The page, ``gate.html``.                                                                                           |
+| size       | [int](`int`)           | The size of the page in bytes.                                                                                     |
+| sealed_now | [bool](`bool`)         | Whether this call sealed the gate; ``False`` if it was sealed already and only the page was kept or written again. |
 
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
+from pathlib import Path
+
 from babregen.review.gate import Prepared
 
-print(Prepared(("seal",), 3, 1).ran)
+print(Prepared(3, Path("gate.html"), 1, True).survivors)
 ```

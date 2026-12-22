@@ -622,7 +622,7 @@ to the file; `line` and `end_line` refer to the file.
 ## The files of the two human steps {#sec-review-files}
 
 `babregen coding` and `babregen gate` (see [The two human steps](review.qmd)) read and write
-files of thirteen kinds, and the file of `babregen mutate --out` is one of them. Every file
+files of eleven kinds, and the file of `babregen mutate --out` is one of them. Every file
 is TOML and starts with `format = 1`. The reader of `babregen.review.formats` refuses a file
 without `format`, another format number, a key that the table does not hold, a missing
 required key, a value of the wrong type, a word outside its vocabulary, an empty text where
@@ -631,8 +631,8 @@ calendar and, where a table is required, a table without an entry. The
 writer writes `format` first, then the keys in the order of the table, then the arrays of
 tables, so the same data give the same bytes. A file holds no value that can be computed from
 the same file or from a rule alone. A value that sums up another file is kept only where
-`check` compares it with its source: `survivors` and `drawn` of `seal.toml`, `survivors` of
-`key.toml`, `drawn` of `verdicts.toml`, `has_report` of `coding.toml` and
+`check` compares it with its source: `survivors` of `seal.toml`, `proposal` and `honest` of
+`verdicts.toml`, `has_report` of `coding.toml` and
 `evaluations_failed` and `evaluations_total` of a proposal.
 
 ```{python}
@@ -649,14 +649,12 @@ FILES = {
     "proposal-check": ("`proposals/<run>.check.toml`", "a second agent, optional"),
     "coding-answers": ("`coding-<stage>-<hash8>.toml` (downloaded), `answers-<stage>.toml` (taken in)", "the page; `coding intake` copies the bytes"),
     "mutation": ("the file of `mutate --out`", "`babregen mutate`"),
-    "gate": ("`gate.toml`", "`gate start`"),
-    "gate-proposals": ("`sealed/first.toml`, `sealed/second.toml`", "the two agents; `gate seal` adds a salt"),
-    "gate-assignment": ("`sealed/assignment.toml`", "`gate assign`"),
-    "gate-shown": ("`sealed/shown.toml`", "`gate seal`"),
-    "gate-key": ("`sealed/key.toml`", "`gate seal`"),
-    "gate-seal": ("`seal.toml`", "`gate seal`"),
-    "gate-rating": ("`gate-<stage>-<hash8>.toml` (downloaded), `rating-<stage>.toml` (taken in)", "the page; `gate intake` copies the bytes"),
-    "gate-verdicts": ("`verdicts.toml`", "the last `gate intake`"),
+    "gate": ("`gate.toml`", "`gate prepare`"),
+    "gate-proposals": ("`sealed/proposals.toml` (the honest proposals), `sealed/planted.toml` (the planted ones)", "the proposer; `gate prepare` adds a salt"),
+    "gate-draw": ("`sealed/draw.toml`", "`gate prepare`"),
+    "gate-seal": ("`seal.toml`", "`gate prepare`"),
+    "gate-rating": ("`gate-<hash8>.toml` (downloaded), `rating.toml` (taken in)", "the page; `gate intake` copies the bytes"),
+    "gate-verdicts": ("`verdicts.toml`", "`gate intake`"),
 }
 assert set(FILES) == set(REVIEW_FIELDS), "a file kind has no row"
 rows = ["| kind | file | written by |", "|:--|:--|:--|"]
@@ -667,9 +665,9 @@ Markdown("\n".join(rows))
 The fields of every kind follow, rendered from `babregen.review.formats.FIELDS`. The column
 *values* shows the vocabulary of a word or the pattern that a text must match; *blank*
 says that the empty string is allowed. An array of tables is shown as `[[name]]` with its keys
-below it. The vocabularies are the codebook `coding/1` and the gate `gate/1`: five categories
-of a failure, three confidence levels, three answers about the gap report, three verdicts
-the three stages of a gate and the two stages of a coding. The manifests record the vocabulary they were written with.
+below it. The vocabularies are the codebook `coding/1` and the gate `gate/2`: five categories
+of a failure, three confidence levels, three answers about the gap report, three verdicts,
+the answer `unknown` of a rater of the gate and the two stages of a coding. The manifests record the vocabulary they were written with.
 
 ```{python}
 #| echo: false
@@ -775,8 +773,8 @@ test suite pins the list below, so that a change is made on purpose:
 * that a page is verifiable with the babregen that built it: `page_sha256` covers the wording
   and the markup of the page. `gate.toml` and `coding.toml` record `babregen_version`; with
   another version `check` verifies everything that does not depend on the rendering and
-  prints a note that names the version needed for the page comparison, and `page` and
-  `intake` refuse (exit 2).
+  prints a note that names the version needed for the page comparison, and `gate prepare`,
+  `coding page` and `intake` refuse (exit 2).
 
 Not part of the contract: message texts, the texts of `help`, line
 numbers and the look of the pages of the two human steps (their markup, style and script).

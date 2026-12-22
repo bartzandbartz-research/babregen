@@ -9,19 +9,21 @@ A gate as data, from its manifest, its seal and its result files.
 The document is what a report on a study reads. It exists for every stage of a gate:
 ``exists`` says whether ``gate.toml`` is there, and ``missing`` lists the result files
 that are not. A started gate adds ``manifest`` and ``survivors``, a sealed one
-``seal``. A finished gate adds ``rater``, ``stages``, ``rows`` and ``verdicts``. With
-one survivor nothing is drawn, so ``rating-third.toml`` is not missing.
+``seal``. A finished gate adds ``rater``, ``rows``, ``verdicts`` (the count of each
+rating), ``planted`` and ``honest`` (each with ``shown``, the number of proposals of
+that sort, and ``followed``, how many of them the rating equals).
 
 A row holds, for one survivor in the order of the manifest, ``unit``, ``id``,
-``drawn``, the verdicts ``blind``, ``second`` and ``third`` (``None`` if not drawn),
-the verdict of the ``shown`` and of the ``honest`` proposal, the ``verdict``, the
-``case`` of `gate_case`, the ``reason`` of the verdict and the ``blind_reason``.
+``proposal`` (the verdict that the page showed), ``honest`` (the verdict of the
+honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
+``verdict`` (the rating), ``followed`` (whether the rating is the shown verdict) and
+the ``reason``.
 
 The function reads no file below ``sealed/`` or ``proposals/``. It checks what the
-result files say about each other: the seal names ``gate.toml``, every rating file
-names the seal and the file before it, one rater wrote them in their order, they
-name the survivors of the manifest, and a verdict is the last rating. The order of
-the commits is left to ``babregen gate check``.
+result files say about each other: the seal names ``gate.toml``, the rating names
+the page of the seal, one rater wrote both result files, they name the survivors of
+the manifest, and a verdict is the rating. The rest is left to ``babregen gate
+check``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

@@ -1,40 +1,49 @@
 # review.gate.prepare { #babregen.review.gate.prepare }
 
 ```python
-review.gate.prepare(spec, directory, reports, proposer)
+review.gate.prepare(spec, directory, reports, proposer, rater=None)
 ```
 
-Take a gate to its seal: start, first proposals, assignment, second proposals, seal.
+Take a gate from the mutation files to its page, in one call.
 
-Every step whose file exists is not repeated, so a call after a failure resumes at
-the step that failed. A sealed gate is left as it is. The proposer is an argument list
-that runs without a shell, in the project root, once for ``first`` and once, as a new
-process, for ``second``. In each word ``{stage}`` and ``{dir}`` (the directory as
-given) are replaced. Its output is written to ``sealed/propose-<stage>.log``; the
-logs stay below ``sealed/``, out of git until the last stage, and `check` does not
-read them.
+The steps: the manifest ``gate.toml`` with ``BRIEF.md``; the honest proposal of every
+survivor; the draw (`draw`, with a fresh seed); for the drawn survivors the planted
+proposals; the seal; the page ``gate.html``. Every step whose file exists is not
+repeated, so a call after a failure resumes at the step that failed. A sealed gate is
+left as it is, and only a missing page is written again.
+
+The proposer is an argument list that runs without a shell, in the project root. In
+each word ``{pass}`` and ``{dir}`` (the directory as given) are replaced. It runs once
+with the pass ``honest`` and writes ``sealed/proposals.toml``: one proposal for every
+survivor of ``gate.toml``. If a survivor was drawn it runs once more, as a new process,
+with the pass ``planted``: it reads ``sealed/draw.toml`` and writes
+``sealed/planted.toml``, one proposal for every ``[[drawn]]`` mutant with the verdict
+given there. Both files have the kind ``gate-proposals`` without a ``salt``. The output
+of the proposer goes to ``sealed/propose.log``. A file of the proposer that is wrong is
+removed, so that the next call runs the pass again.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name      | Type                                                                             | Description                                                            | Default    |
-|-----------|----------------------------------------------------------------------------------|------------------------------------------------------------------------|------------|
-| spec      | [RegenSpec](`babregen.spec.RegenSpec`)                                           | The loaded records of the project.                                     | _required_ |
-| directory | [Path](`pathlib.Path`) \| [str](`str`)                                           | The review directory, below ``regen/runs/``.                           | _required_ |
-| reports   | [Sequence](`collections.abc.Sequence`)\[[Path](`pathlib.Path`) \| [str](`str`)\] | The mutation files for `start`; read only if ``gate.toml`` is missing. | _required_ |
-| proposer  | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                           | The program and its arguments; it writes ``sealed/<stage>.toml``.      | _required_ |
+| Name      | Type                                                                             | Description                                                                                                                              | Default    |
+|-----------|----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`)                                           | The loaded records of the project.                                                                                                       | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`)                                           | The review directory, below ``regen/runs/``.                                                                                             | _required_ |
+| reports   | [Sequence](`collections.abc.Sequence`)\[[Path](`pathlib.Path`) \| [str](`str`)\] | The mutation files; read only if ``gate.toml`` is missing.                                                                               | _required_ |
+| proposer  | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                           | The program and its arguments.                                                                                                           | _required_ |
+| rater     | [str](`str`) \| None                                                             | The name that the field "Your name" of the page starts with; ``None``: the field starts empty. A page file that exists is left as it is. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name     | Type                                        | Description                                                           |
-|----------|---------------------------------------------|-----------------------------------------------------------------------|
-| Prepared | [Prepared](`babregen.review.gate.Prepared`) | The steps that ran and the counts. No verdict is returned or printed. |
+| Name     | Type                                        | Description                                                                                  |
+|----------|---------------------------------------------|----------------------------------------------------------------------------------------------|
+| Prepared | [Prepared](`babregen.review.gate.Prepared`) | The number of survivors and the page. No verdict and no drawn mutant is returned or printed. |
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                           |
-|--------|------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the proposer is empty or a step refuses (see `start`, `assign`, `seal`).                                                           |
-|        | [Failed](`babregen.review.gate.Failed`)                    | If the proposer does not start, exits non-zero or writes no proposal file, naming the stage and the log; or a proposal file is wrong. |
+| Name   | Type                                                       | Description                                                                                                                                                                               |
+|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the proposer is empty, the directory is one of an earlier babregen or of another version, a mutation file is refused, or the page file exists and is not the page that the files give. |
+|        | [Failed](`babregen.review.gate.Failed`)                    | If the proposer does not start, exits non-zero or writes no proposal file, naming the log; or a proposal file is wrong.                                                                   |
 
 ## Examples {.doc-section .doc-section-examples}
 

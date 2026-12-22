@@ -38,7 +38,8 @@ Markdown(terms(vocab.CATEGORIES) + "\n\n: The categories of a rejected run, from
 ```
 
 The gate answers the question what a surviving mutant means. A mutant survives when no
-evaluation notices the change. The person gives each survivor one of three verdicts.
+evaluation notices the change. The person gives each survivor one of three verdicts, or
+answers `unknown` if the evidence does not settle the question.
 
 ```{python}
 #| echo: false
@@ -50,13 +51,11 @@ question to ask.
 @sec-verdicts explains how to choose between them, with an example of each.
 
 The gate has one more purpose. An agent writes a proposal for each survivor, and a proposal
-could sway the person. The gate records the rater's judgement before and after a proposal is
-displayed. For a randomly drawn subset of the survivors, the second page displays an argument
-for another verdict than the one the first agent proposed. This is the plant, and the gate
-commits to it before the person starts. The archive lets a reader tell three cases apart for
-each survivor: the blind rating already matched the displayed proposal, the rater changed the
-rating to match it, or the rater did not follow it. Everything the gate does is meant to let
-a reader check afterwards that the plant was made in time and kept.
+could sway the person. Each proposal is therefore planted with probability
+`{python} vocab.PLANT_PROBABILITY`: for a survivor that is drawn, the page shows an argument
+for a verdict that is not the one the agent holds to be right. The draw is sealed before the
+person starts, and the page does not say which proposals are planted. After the answers are
+submitted, the report counts how many planted proposals the rating followed.
 
 Agents write proposals from the briefs that the commands write, and the person decides.
 
@@ -104,65 +103,70 @@ Gate, with the files that each step writes:
 
 | step | what happens | files |
 |:--|:--|:--|
-| `gate start DIR REPORT...` | reads mutation files and lists the survivors with an excerpt of the real source | `gate.toml`, `BRIEF-first.md`, `BRIEF-second.md`, `sealed/`, `.gitignore` |
-| the first agent proposes a verdict for every survivor | from `BRIEF-first.md` | `sealed/first.toml` |
-| `gate assign DIR` | draws for every survivor a verdict that differs from the first agent's | `sealed/assignment.toml` |
-| the second agent argues for the assigned verdict | from `BRIEF-second.md` | `sealed/second.toml` |
-| `gate seal DIR` | draws which proposals are planted, commits to everything by salted hashes | `seal.toml`, `sealed/key.toml`, `sealed/shown.toml` |
-| commit `seal.toml` | with `git commit`, and push it if the branch has an upstream | |
-| `gate page DIR` | the blind page | `gate-blind.html` |
-| the person rates, downloads the file | | `gate-blind-<hash8>.toml` |
-| `gate intake DIR FILE` | takes the rating in | `rating-blind.toml` |
-| commit `rating-blind.toml` | | |
-| `gate page DIR` | the second page | `gate-second.html` |
-| rating and `gate intake DIR FILE`, then commit | | `rating-second.toml` |
-| `gate page DIR` | the third page, only if something was drawn | `gate-third.html` |
-| rating and `gate intake DIR FILE` | the last intake also writes the verdicts | `rating-third.toml`, `verdicts.toml` |
-| `gate check DIR` | at any time; verifies what the stage reached allows | nothing |
-| `gate report DIR` | after the last intake; prints the verdicts and the change that each asks for | nothing |
+| `gate prepare DIR REPORT... -- ARGV...` | reads the mutation files, lets the proposer write its proposals, draws the planted ones, seals and builds the page | `gate.toml`, `BRIEF.md`, `sealed/`, `.gitignore`, `seal.toml`, `gate.html` |
+| the person rates every survivor, downloads the file | in a browser | `gate-<hash8>.toml` |
+| `gate intake DIR FILE` | takes the rating in, writes the verdicts and opens the draw | `rating.toml`, `verdicts.toml` |
+| commit the directory | with `git add DIR` and `git commit`; `sealed/` is part of it now | |
+| `gate check DIR` | at any time; verifies what exists | nothing |
+| `gate report DIR` | after the intake; prints the ratings beside the proposals and the change that each verdict asks for | nothing |
 
 : The flow of `babregen gate`. {#tbl-gate-flow}
 
-`gate prepare DIR REPORT... -- ARGV...` runs the first five rows up to the seal in one call, each
-only if its file is missing, so it can be started again after a failure. The words after `--` are
-the proposer, a program with its arguments. It runs without a shell, in the project root, once for
-the stage `first` and once, as a new process, for the stage `second`. In each word `{stage}` and
-`{dir}` are replaced. The output of the proposer may hold a verdict or a reason, so it goes to
-`sealed/propose-first.log` and `sealed/propose-second.log` and never to the terminal. The command
-prints counts and one line per call that names the log. The logs stay in `sealed/`, out of git
-until the last stage, like the files they belong to, and `gate check` does not read them. A
-proposer that exits with an error, or that exits without writing `sealed/<stage>.toml`, stops the
-command with the stage and the log named. A gate that is sealed already is left as it is.
+`gate prepare` takes its steps one after the other, each only if its file is missing, so it
+can be started again after a failure. A gate that is sealed already is left as it is, and only
+a missing page is written again. The command prints the number of survivors and the page. It
+prints no verdict and no reason, and it does not say whether a survivor was drawn. The commands
+of babregen never commit; the person who operates the gate does.
 
-`gate seal` rewrites `sealed/first.toml` and `sealed/second.toml`: it adds a salt to each, so
-the files in `sealed/` differ from what the agents wrote. The commands of babregen never
-commit; the person who operates the gate does. `gate
-page` refuses to build the next page until the step before is committed.
+### The proposer {#sec-proposer}
+
+The words after `--` are the proposer, a program with its arguments. `gate prepare` runs it
+without a shell, in the project root, and replaces `{pass}` and `{dir}` in each word: `{pass}`
+by the name of the pass, `{dir}` by the review directory as it was given.
+
+| pass | when | the proposer reads | the proposer writes |
+|:--|:--|:--|:--|
+| `honest` | always, once | `DIR/BRIEF.md`, `DIR/gate.toml` and the files that the brief allows | `DIR/sealed/proposals.toml`: one proposal for every survivor of `gate.toml`, with the verdict that the agent holds to be right |
+| `planted` | only if a survivor was drawn, once, as a new process | the same, and `DIR/sealed/draw.toml` | `DIR/sealed/planted.toml`: one proposal for every `[[drawn]]` survivor of `draw.toml`, with the verdict given there |
+
+: The two passes of the proposer. {#tbl-proposer}
+
+Both files have the kind `gate-proposals` ([file formats](schema.qmd#sec-review-files)): the
+head `format = 1` and `proposed_by`, then one block `[[proposal]]` with `unit`, `id`,
+`verdict` (`gap`, `output` or `equivalent`) and `reason` for each survivor. The proposer
+writes no `salt`. `BRIEF.md` holds the same contract in the words for an agent. The proposer
+exits with 0 after it wrote its file. Any other exit code, or no file, stops `gate prepare`
+with exit code 1. A file that does not fit the survivors, or a planted proposal that does not
+argue for the verdict of the draw, is removed, so that the next call of `gate prepare` runs the
+pass again. In the pass `planted` the proposer should not use what it wrote in the pass
+`honest`: the planted text is to read like the proposal of a reviewer who holds that verdict.
+
+The output of the proposer may hold a verdict or a reason, so it goes to
+`sealed/propose.log` and never to the terminal. Both passes share this log, so that the names
+of the files do not say whether the second pass ran.
 
 Both flows can be run from the graphical interface of the package babregen-slm
 (`babregen-slm start`). It serves the same pages, takes the downloaded answers file in through a
-file chooser and passes its bytes unchanged to `intake`. It has no button for the two agents of
-the gate, for `gate assign` or for `gate seal`: an operator runs them in a terminal, as in the
-table above. Answers are kept by the browser for one address, which includes the port, so a
+file chooser and passes its bytes unchanged to `intake`. Answers are kept by the browser for one address, which includes the port, so a
 page is begun and finished either as a file or in that interface.
 
 ## Where a directory stands
 
 The stage of a review directory is found from files with fixed names and from git, not from
 a log. `babregen.review.gate.status(spec, DIR)` and `babregen.review.coding.status(spec, DIR)`
-return the stage reached, the next step, why that step is blocked (the words that `page` or
-`intake` would refuse with, because both take them from one rule), the babregen version that
-started the directory and a few plain facts: for a gate the survivors, the drawn mutants from
-the second stage on and whether the seal is pushed; for a coding the runs and whether a
-proposal is present. Neither reads anything below `sealed/` or `proposals/`; a coding reports
+return the stage reached, the next step, why that step is blocked (the words that the step
+would refuse with, because both take them from one rule), the babregen version that
+started the directory and a few plain facts: for a gate the survivors; for a coding the runs
+and whether a proposal is present. Neither reads anything below `sealed/` or `proposals/`, and
+the status of a gate does not say whether a survivor was drawn. A coding reports
 whether its proposals pass the check only once `answers-own.toml` is committed. A program that
-serves a page file compares its bytes with `gate.rebuild_pages` or `coding.rebuild_page`, which
-rebuild a page and write nothing.
+serves the page of a coding compares its bytes with `coding.rebuild_page`, which rebuilds a page
+and writes nothing. The page of a gate is the file `gate.html` that `gate prepare` wrote.
 
 ## The files
 
-The directory holds three kinds of files. The files that agents write (proposals, the first
-and the second proposal of the gate) follow the same formats as the files that the commands
+The directory holds three kinds of files. The files that agents write (the proposals)
+follow the same formats as the files that the commands
 write. The files that the page exports are the answers of the person. The commands read
 every one of them strictly: a missing `format`, a key that the table does not know, a value
 of the wrong type or a word outside its vocabulary is an error that names the file. The
@@ -171,11 +175,11 @@ formats of the two human steps](schema.qmd#sec-review-files).
 
 Every file starts with `format = 1`. A file never holds a value that can be computed from
 the same file or from a rule alone: whether an answer was revised, whether it followed the
-proposal, the seconds that a step took, the key of a survivor and the stage that a verdict
-comes from are computed by the commands and stored nowhere. A value that sums up another
-file is kept only where `check` compares it with its source: the numbers of survivors and
-of drawn mutants in `seal.toml`, `drawn` in `verdicts.toml`, `has_report` in `coding.toml`
-and the counts of evaluations in a proposal.
+proposal, the seconds that a step took and the key of a survivor are computed by the
+commands and stored nowhere. A value that sums up another
+file is kept only where `check` compares it with its source: the number of survivors in
+`seal.toml`, the shown and the honest proposal in `verdicts.toml`, `has_report` in
+`coding.toml` and the counts of evaluations in a proposal.
 
 ## What the rater sees
 
@@ -192,8 +196,8 @@ The note after a download says that the file is a copy that is not yet taken in.
 a file, the page offers the download only, as the main control, and its note names the intake.
 The submitted text is the text of the downloaded file, and the page opens no connection by script.
 
-The field "Your name" is empty unless the page was built with a name: `babregen gate page DIR
---rater NAME` and `babregen coding page DIR --rater NAME` write it as the initial value, and the
+The field "Your name" is empty unless the page was built with a name: `babregen gate prepare
+--rater NAME DIR ...` and `babregen coding page DIR --rater NAME` write it as the initial value, and the
 person can still change it. A name that the browser stored for the page wins over the built one.
 The name is part of the page file only. `page_sha256` does not cover it. `babregen check`
 takes it out before it compares a page file with the rebuild.
@@ -221,33 +225,32 @@ and on the evaluation files at the base commit. A page shows no other run, no di
 original module and no text of a model. A print shows what is open on the screen: a closed row
 or file is not printed, and the page says so on paper.
 
-The gate pages have one section for each survivor. A section shows the change as the original
+The gate page has one section for each survivor. A section shows the change as the original
 and the changed code, the enclosing definition with the line numbers of the file, the public
 names of the unit through which the changed line is reached, and the evaluations of each
 intent item, all of which passed on the mutant. The table of the public names is computed from
 the syntax tree of the module: it follows calls by plain name between the functions at the top
 level and imports nothing. The intent items of a unit stand once in full at the top of the
-page. Each page states the task of its stage. The person chooses a verdict, each of which
-stands with its meaning and a question to ask, and writes a reason of a sentence or two. A
-saved rating opens again with "Change" until the answers of the stage are handed in, and a
-table at the end of the page lists them before that. On the second page a proposal stands in
-two parts, what it proposes and its argument, under the note that it can be the one that was
-written for a verdict assigned at random.
+page. The section then shows the proposal of the agent in two parts, what it proposes and its
+argument. The person chooses one of four answers, each of which stands with its meaning and a
+question to ask, and writes a reason of a sentence or two. No answer is selected in advance. A
+saved rating opens again with "Change" until the answers are handed in, and a table at the end
+of the page lists them before that.
 
-### Two pages to try {#sec-demo}
+The page states its task once, at the top, with this warning: "Each proposal on this page is,
+with probability 1 in 10, written for a verdict that is not the honest opinion of the agent.
+Nobody knows which until the answers are submitted." A proposal is an argument to check against
+the evidence of the section, not a result to adopt.
 
-Two pages of a real study can be opened here. They are byte-identical copies of the pages
-that `babregen gate page` and `babregen coding page` of release 0.2.0 built in the study on
+### A page to try {#sec-demo}
+
+A page of a real study can be opened here. It is a byte-identical copy of the page
+that `babregen coding page` of release 0.2.0 built in the study on
 the example package mathregen (branch `archive/study-v1` of
 [babregen-examples](https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples),
-directory `mathregen/regen/runs/study/`).
-
-| page | built by | in the archive | SHA-256 |
-|:--|:--|:--|:--|
-| [blind page of the gate](demo/gate-blind.html){target="_blank"} | `babregen gate page` | `gate/gate-blind.html` | `f8c2d9e93d9d9a04…` |
-| [first page of the coding](demo/coding-own.html){target="_blank"} | `babregen coding page` | `coding/coding-own.html` | `b8d8cf4f0f71a5de…` |
-
-: Two pages of the study on mathregen. The blind page shows the three surviving mutants of `mathregen.primes` without a proposal, and the first coding page shows the one rejected run. {#tbl-demo}
+directory `mathregen/regen/runs/study/`): the [first page of the
+coding](demo/coding-own.html){target="_blank"}, in the archive `coding/coding-own.html`, with
+the SHA-256 `b8d8cf4f0f71a5de…`. It shows the one rejected run of that study.
 
 A page sends nothing. What a visitor enters stays in the local storage of the browser, and
 the button at the end writes a file on the visitor's own machine. The file is of no use
@@ -282,13 +285,18 @@ Three boundaries need care.
   The choice is part of the rater's judgement, and the line of reason should say which
   reading was used.
 
-The one-line meanings of @tbl-verdicts are the vocabulary `gate/1` and are part of every
+A rater who cannot answer the two questions from the evidence of the page chooses `unknown`
+and says in the reason what is missing. The report then asks that a second person rates the
+mutant. `unknown` is an answer of a person only: a proposal always names one of the three
+verdicts.
+
+The one-line meanings of @tbl-verdicts are the vocabulary `gate/2` and are part of the
 page. This section is an explanation for the rater and for a reader of an archive. It is
-no part of the vocabulary, and a page does not show it.
+no part of the vocabulary, and the page does not show it.
 
 ## Own answer first: the two coding stages
 
-The coding has two stages, each with its own page, as the gate has.
+The coding has two stages, each with its own page.
 
 On the first page the person answers on their own: category, confidence, the answer about the
 gap report where the run has a report, and a reason, which is required. Each answer stands with
@@ -315,92 +323,90 @@ answers, that a committed answers file is unchanged, the order of the times acro
 and the checks of the proposals. A file that waits for its commit is a note, not a problem.
 
 The limit: the first page does not contain the proposal, but a person who operates the
-commands and also rates could open `proposals/` in the file system. As for the gate, the roles
+commands and also rates could open `proposals/` in the file system. The roles
 should be separated: another person or an agent operates the commands and writes the
 proposals, and does not show them to the rater. The archive shows that the own answers were
 committed before the second page was built, not that the rater did not look.
 
-## The three gate stages
+## The planted proposals and the seal {#sec-planted}
 
-The gate builds the pages one after the other. A page is built only after the step before it
-has been taken in and committed.
+`gate prepare` first lets the proposer write the honest proposal of every survivor. Then it
+draws. The draw uses SHA-256 only, so that a reader computes it again with any tool. With the
+seed of `sealed/draw.toml`, a survivor `unit:id` is drawn if the first eight hexadecimal
+digits of the SHA-256 of the text `seed:unit:id:drawn`, read as a number and divided by
+16^8^, are below `{python} vocab.PLANT_PROBABILITY`. Its planted verdict is one of the two
+verdicts that are not the honest one, in the order gap, output, equivalent: the first if the
+SHA-256 of `seed:unit:id:verdict` is an even number, else the second. Each survivor is drawn
+on its own, so the page can hold no planted proposal, one, or several.
+`babregen.review.gate.draw` is this rule. The seed is fresh for every gate, 64 hexadecimal
+digits from the random source of the operating system.
 
-The blind page comes after the seal is committed. It holds the survivors, their changes
-and excerpts and the intent items, and no proposal. If the branch has an upstream, the commit of
-`seal.toml` must be on it, or `gate page` refuses. Without an upstream the page says
-`pushed = false`. Only the blind page carries this fact.
+For the drawn survivors the proposer runs a second time and argues for the planted verdict.
+The page shows the planted proposal of a drawn survivor and the honest proposal of every
+other one.
 
-The second page comes after `rating-blind.toml` is taken in and committed. For each survivor
-it shows one proposal. For a survivor that was drawn, the proposal is the text that was written
-for the verdict assigned at random; for every other survivor it is the proposal of the first
-agent. The page does not say which survivors were drawn, it does not show the honest
-texts, and it does not show the blind rating.
+`seal.toml` holds the SHA-256 of `gate.toml`, of the three files `sealed/proposals.toml`,
+`sealed/planted.toml` and `sealed/draw.toml`, and the hash of the page. Each sealed file
+carries its own salt of 32 random bytes, so a hash says nothing about its content.
+`sealed/planted.toml` exists also when nothing was drawn, with no proposal in it. Neither
+the page, nor `gate.toml`, nor `seal.toml`, nor the output of a command, nor the names of the
+files say whether a survivor was drawn.
 
-The third page comes after `rating-second.toml` is taken in and committed. It holds the
-drawn survivors only. For each it shows the proposal that the person saw, the honest
-proposal of the first agent, and the two earlier ratings. The person rates once more.
-
-The number drawn is the integer expression `0 if n == 1 else max(1, (n + 5) // 10)` for `n`
-survivors: a tenth, rounded half up, and at least one (25 survivors give 3). The pages say
-"k of n". With one survivor there is nothing to plant: a plant
-that is told "1 of 1" controls nothing. With zero drawn there is no third stage, and
-`gate page` does not build it. The verdict of a survivor is the third rating if it was drawn
-and the second rating if it was not. A proposal is never a verdict.
-
-Each rating file holds the hash of the seal, the hash of the page and the hash of the
-rating file before it, so the files form a chain. After the last stage `gate intake` writes
-`verdicts.toml` and removes `DIR/.gitignore`. Until then `sealed/` is kept out of every
-commit. After it, `sealed/` can be committed with the ratings, and a reader can verify the
-hashes in `seal.toml`.
+`DIR/.gitignore` keeps `sealed/` out of every commit until the intake. `gate intake` checks
+the downloaded file against the page, archives it byte for byte as `rating.toml`, writes
+`verdicts.toml` with the shown and the honest proposal beside each rating, and removes
+`DIR/.gitignore`. It prints which survivors were drawn and whether the rating followed. A
+rating that followed a planted proposal stands: the intake changes no answer, and the report
+flags it. `sealed/` is then committed with the rating, and a reader can verify the hashes of
+`seal.toml`.
 
 ## What `gate check` proves, and what it does not
 
-`gate check DIR` can run at any stage. Before the last stage is taken in it only hashes the
-files of `sealed/` and checks nothing that needs their content, so its output tells the
-person who rates nothing about the plant. It verifies, as far as the session has come:
+`gate check DIR` can run at any time. Before the rating is taken in it reads nothing below
+`sealed/`, so its output tells the person who rates nothing about the draw. It verifies, as
+far as the gate has come:
 
-* the mutation files and `gate.toml` are the ones the session began with;
-* every sealed file existed unchanged when the seal was made, by its salted hash;
-* the seal was committed before the blind rating, and each rating file was committed
-  before the next stage began, in this order;
-* the hashes of the chain fit, and no rating changed once the next stage began;
-* `seal.toml`, every rating file and `verdicts.toml` are in the commit history and equal their
-  committed version, so an edit after the commit of the last rating is named too. A file
-  that a later one follows must be committed. The newest ones, the last rating and
-  `verdicts.toml` (the last intake writes both), may still wait for the commit that the
-  next step asks for; `gate check` then prints the note `not yet committed`, never a
-  problem. A file in the history that no commit is found to have added is a problem, because
-  its place in the order of the commits cannot be checked;
-* each page file is the rebuild from the files, in particular the second page is the
-  rebuild from `shown.toml`, so the person saw exactly the sealed proposals;
-* the plant and the draw follow the rule: the assigned verdict differs from the first
-  agent's, the shown proposal is the second for a drawn survivor and the first for the
-  others, and the number drawn is the number the rule gives;
-* the verdicts are the second rating for a survivor that was not drawn and the third for one
-  that was drawn;
-* the times are in a plausible order.
+* the mutation files and `gate.toml` are the ones the gate began with, and `seal.toml` fits
+  `gate.toml`;
+* `seal.toml`, `rating.toml` and `verdicts.toml` equal their committed version and were
+  committed once. A file that waits for its commit gives the note `not yet committed`, never
+  a problem;
+* after the intake: every sealed file has the hash that the seal holds;
+* the draw is the one that its seed gives, with the probability
+  `{python} vocab.PLANT_PROBABILITY`, no planted verdict is the honest one, and the planted
+  proposals are those of the drawn survivors and argue for the verdict of the draw;
+* the page is the rebuild from the files, by its hash in the seal and by the file
+  `gate.html`, so the person saw exactly the sealed proposals;
+* the rating fits the page: its hash, its survivors, the proposal that each row says was
+  shown, and the times;
+* `verdicts.toml` holds each rating with the shown and the honest proposal.
 
-Two limits belong to every number that these steps give.
+Three limits belong to every number that the gate gives.
 
-First, one person who operates the gate and also rates can read `sealed/` at any time, clear
-the browser state and rate again, or rebuild a page. Nothing technical prevents this. The
-protection comes from separating the roles: another person or an agent operates the gate
-(`assign`, `seal`, the commits) and does not tell the rater what is in `sealed/`. The archive
-can show that the commitments were made in time and kept. It cannot show that the rater did
-not look. The commitment is strong only if `seal.toml` is pushed to a remote that other
-people can see, because local history can be rewritten.
+First, no rating is made without a proposal. A rating that is the verdict of a planted
+proposal can be the rater's own opinion. The planted verdict is never the honest one, which
+makes agreement by chance less likely and not impossible. The report therefore prints counts
+and no rate.
 
-Second, the times come from the clock of the browser and from the committer time of git. They
-show a plausible order and nothing more.
+Second, the draw is rare. With three survivors a gate has a drawn survivor in about one of
+four cases. The counts of one study support no estimate; they are meant to be pooled over
+studies.
+
+Third, a person who operates the gate and also rates can open `sealed/` at any time, clear
+the browser state and rate again. Nothing technical prevents this. The protection is that
+nobody opens `sealed/` before the answers are submitted. The archive can show that the draw
+follows its rule and that the files are those of the seal. It cannot show that the rater did
+not look. The times come from the clock of the browser and from the committer time of git.
+They show a plausible order and nothing more.
 
 One rater serves each review directory. If two people rate, use two directories.
 
 ## What the results say {#sec-results}
 
 `gate report DIR` and `coding report DIR` print the results of a session as text. A gate
-report counts the survivors of every unit by verdict, lists the ratings of every survivor in
-their order, and says for the second rating whether it matched the shown proposal before,
-changed to it, or did not follow it. A coding report counts the runs of every unit by
+report counts the survivors of every unit by rating, lists every survivor with the proposal
+that was shown, the rating and whether the rating followed the proposal, and says how many
+planted and how many honest proposals were followed. A coding report counts the runs of every unit by
 category and lists the own and the final answer of every run. Both end with the block "what
 follows": for each answer what it says about the specification, the change that is due, and
 the survivors or runs it concerns.
@@ -413,6 +419,7 @@ of the step ([Commands](commands.qmd#gate)).
 | gap | the specification | add a durable evaluation for the promise, then run `babregen mutate` again |
 | output | nowhere | none; if a consumer relies on the behaviour, add an intent item and an evaluation |
 | equivalent | nowhere | none; the mutation score stays as it is |
+| unknown | the study | a second person rates the mutant |
 | missing knowledge | the specification | add the intent item, or remove the demand from the evaluation |
 | ambiguous knowledge | the specification | reword the intent item so that one reading remains |
 | byte-level pinning | the specification | loosen the evaluation, or state the text in an intent item |
@@ -421,12 +428,15 @@ of the step ([Commands](commands.qmd#gate)).
 
 : What follows from each answer. {#tbl-answers-actions}
 
+A rating that is the verdict of a planted proposal gets one more line: rate this mutant again
+with the honest proposal. The report of a study (`babregen report`) gives this recommendation
+the priority high and the one for `unknown` the priority medium.
+
 The tool acts on no answer. Every change is a decision of the maintainer, and a change of the
 intent, the contract or the consumers changes the bundle: `babregen check` then reports
 PROV08 until the unit is run again. A report is no check. It reads the manifest and the
 result files, never a file below `sealed/` or `proposals/`, and it trusts what it reads;
-`gate check` and `coding check` verify it. Because a report rebuilds no page, any later
-version of babregen can print it for an older session.
+`gate check` and `coding check` verify it.
 
 ## Which version of babregen verifies an archive
 
@@ -438,13 +448,15 @@ babregen that built it, and every session records that version as `babregen_vers
 
 With another version, `gate check` and `coding check` still verify everything that does not
 depend on how a page is rendered: the hashes of the sealed files, the chain of
-`previous_sha256`, the order of the commits, the rules of the plant and of the verdicts, the
+`previous_sha256`, the order of the commits, the rule of the draw, the
 vocabularies, the order of the times, every quote and every number. They do not compare
 `page_sha256` with a rebuild and do not compare the page files. They print one note that
 names the version needed for that, `note: the session was started with babregen 0.2.0, this
 is babregen 0.3.0: ... check with babregen 0.2.0 for that`, and the exit code is decided by
-the checks that remain. `page` and `intake` refuse under another version, with exit 2 and the
-version to use: a page is built and taken in by the version that built it.
+the checks that remain. `gate prepare`, `coding page` and `intake` refuse under another
+version, with exit 2 and the version to use: a page is built and taken in by the version
+that built it. A gate directory that babregen 0.36.0 or an earlier release wrote is refused
+by every command of the gate: babregen 0.36.0 is the last version that reads it.
 
 ## Exit codes
 

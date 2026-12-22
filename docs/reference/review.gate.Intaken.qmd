@@ -1,24 +1,23 @@
 # review.gate.Intaken { #babregen.review.gate.Intaken }
 
 ```python
-review.gate.Intaken(stage, ratings, counts, verdicts)
+review.gate.Intaken(ratings, counts, planted)
 ```
 
 What `intake` did.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name     | Type                                                 | Description                                                 |
-|----------|------------------------------------------------------|-------------------------------------------------------------|
-| stage    | [str](`str`)                                         | The stage taken in.                                         |
-| ratings  | [int](`int`)                                         | The number of ratings in the file.                          |
-| counts   | [dict](`dict`)\[[str](`str`), [int](`int`)\]         | The ratings per verdict.                                    |
-| verdicts | [dict](`dict`)\[[str](`str`), [int](`int`)\] \| None | After the last stage, the verdicts per word; else ``None``. |
+| Name    | Type                                                                        | Description                                                                                                                                                                                                                                               |
+|---------|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ratings | [int](`int`)                                                                | The number of ratings in the file.                                                                                                                                                                                                                        |
+| counts  | [dict](`dict`)\[[str](`str`), [int](`int`)\]                                | The ratings per word of `vocab.RATINGS`.                                                                                                                                                                                                                  |
+| planted | [tuple](`tuple`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\], ...\] | The opened draw: for each drawn mutant ``unit``, ``id``, ``proposal`` (the planted verdict that the page showed), ``honest`` (the verdict of the honest proposal), ``verdict`` (the rating) and ``followed`` (whether the rating is the planted verdict). |
 
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
 from babregen.review.gate import Intaken
 
-print(Intaken("blind", 3, {"gap": 3}, None).stage)
+print(Intaken(3, {"gap": 3}, ()).ratings)
 ```

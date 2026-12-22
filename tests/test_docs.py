@@ -320,14 +320,16 @@ def test_the_readme_and_the_commands_page_name_every_step_of_coding_and_gate():
                 assert f"{group} {step}" in text(page), (page, group, step)
 
 
-def test_the_review_page_states_the_three_stages_and_the_limit_of_the_gate():
+def test_the_review_page_states_the_proposer_contract_and_the_limits_of_the_gate():
     page = text("docs/review.qmd")
     for word in (
-        "blind",
-        "second",
-        "third",
+        "{pass}",
+        "sealed/proposals.toml",
+        "sealed/planted.toml",
+        "sealed/draw.toml",
         "own answer first",
-        "separating the roles",
+        "no rating is made without a proposal",
+        "support no estimate",
     ):
         assert word in page.lower() or word in page, word
     assert "does not contain the proposal" in page

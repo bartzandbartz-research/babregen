@@ -24,9 +24,9 @@ problems of the proposals joined by ``; ``. With no proposal at all the stage is
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name         | Type                                                | Description                                                                                                                                                                                                                                                                      |
-|--------------|-----------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| ReviewStatus | [ReviewStatus](`babregen.review.gate.ReviewStatus`) | The stage (a word of `vocab.CODING_STATUS`), the next step (a word of `vocab.CODING_STEPS`), the reason, the version that started the directory, the number of runs, whether a proposal is present, whether the proposals pass, and whether the next evidence file is committed. |
+| Name         | Type                                                   | Description                                                                                                                                                                                                                                                                      |
+|--------------|--------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ReviewStatus | [ReviewStatus](`babregen.review._engine.ReviewStatus`) | The stage (a word of `vocab.CODING_STATUS`), the next step (a word of `vocab.CODING_STEPS`), the reason, the version that started the directory, the number of runs, whether a proposal is present, whether the proposals pass, and whether the next evidence file is committed. |
 
 ## Raises {.doc-section .doc-section-raises}
 

@@ -87,14 +87,11 @@ babregen coding check DIR [RUN]      #   check, page, intake and report; the rat
 babregen coding page DIR             #   two offline pages: own answer, then final answer
 babregen coding intake DIR FILE
 babregen coding report DIR           #   what the answers say and the change each asks for
-babregen gate start DIR REPORT...    # rate the surviving mutants with a sealed plant: steps start,
-babregen gate assign DIR             #   assign, seal, page, intake, check and report, on three
-babregen gate seal DIR               #   offline pages
-babregen gate page DIR
-babregen gate intake DIR FILE
-babregen gate check DIR
-babregen gate report DIR             #   what the verdicts say and the change each asks for
-babregen gate prepare DIR REPORT... -- ARGV...   # start to seal in one call; ARGV is the proposer
+babregen gate prepare DIR REPORT... -- ARGV...
+                                     # rate the surviving mutants: steps prepare, intake, check
+babregen gate intake DIR FILE        #   and report; the rater answers on one offline page with
+babregen gate check DIR              #   one proposal for each mutant; ARGV is the proposer
+babregen gate report DIR             #   what the ratings say and the change each verdict asks for
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen plan [FILE] [--protocol ID] [--study NAME]
                                      # the plan of a study in regen/ui.toml: show it, or write it

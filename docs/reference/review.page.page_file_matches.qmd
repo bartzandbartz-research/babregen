@@ -12,10 +12,10 @@ rebuild, for the gate and for the coding step.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                                       | Description                                                                                                                                         | Default    |
-|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|------------|
-| path   | [Path](`pathlib.Path`)                                     | The page file, which must exist.                                                                                                                    | _required_ |
-| built  | [Collection](`collections.abc.Collection`)\[[str](`str`)\] | The pages rebuilt from the files, each as `build_page` gives it without a name. A gate page has two (``pushed`` true and false), a coding page one. | _required_ |
+| Name   | Type                                                       | Description                                                                     | Default    |
+|--------|------------------------------------------------------------|---------------------------------------------------------------------------------|------------|
+| path   | [Path](`pathlib.Path`)                                     | The page file, which must exist.                                                | _required_ |
+| built  | [Collection](`collections.abc.Collection`)\[[str](`str`)\] | The pages rebuilt from the files, each as `build_page` gives it without a name. | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 

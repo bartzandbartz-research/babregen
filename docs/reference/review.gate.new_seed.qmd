@@ -1,0 +1,24 @@
+# review.gate.new_seed { #babregen.review.gate.new_seed }
+
+```python
+review.gate.new_seed()
+```
+
+A fresh seed for the draw of a gate.
+
+`prepare` calls the function by this name, so a test that needs a known draw replaces
+it.
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                           |
+|--------|--------------|-----------------------------------------------------------------------|
+| str    | [str](`str`) | 64 hexadecimal digits from the random source of the operating system. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import new_seed
+
+print(len(new_seed()))
+```

@@ -74,7 +74,7 @@ and its llama.cpp engine, a context length of 32768 and one prediction at a time
 listings ran from the tools to the publication, and the study went on in
 [the terminal](full-workflow-terminal.qmd). The hash of the model file was the value of
 @sec-fw-hash, and the outputs were those of the page. The listings
-now name the tag `babregen-v0.32.0`. It differs from that state in the pin of babregen,
+now name the tag `babregen-v1.0.0`. It differs from that state in the pin of babregen,
 the lock files, the comments of one template, the table `[plan.generator]` of the plan
 template, which now also holds the sampling and the time limit of a scoring call, the new
 template `protocol.toml`, which is the protocol record as data, and the file `agents.toml`,
@@ -140,7 +140,7 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 | letter | role | what it does | who it is on this page |
 |:--|:--|:--|:--|
 | M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
-| O | operator of the gate | starts the gate, has the two proposals written, runs `gate assign` and `gate seal`, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
+| O | operator of the gate | starts the gate, has the proposals written, draws the planted ones, seals, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
 | P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
 | G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen run` |
 | J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
@@ -151,7 +151,8 @@ A label of the figure, such as M3, is the letter of a role and the number of one
 steps. You type every command of the machine part. A box still has the letter J where
 the judgement of the tool is the step, as for `check`, `mutate` and `rescore`. Boxes
 with the same label belong to one step: the four boxes M6 are the coding, and the three
-boxes M7 are your part of the gate.
+boxes M7 are your part of the gate. The figure draws the gate of the study of 2026-12-10,
+which had three pages. The gate of this tutorial has one.
 
 One model takes the roles P and G in this tutorial, so the proposing agent is the model
 that made the runs. A proposal about a rejected run then comes from the model whose
@@ -361,17 +362,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v0.32.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
+git clone --branch babregen-v1.0.0 https://gitlab.git.nrw/thomas.bartz-beielstein/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v0.32.0` is the state of the examples that was checked against babregen
-0.32.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v1.0.0` is the state of the examples that was checked against babregen
+1.0.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 0.32.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 1.0.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -414,7 +415,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 0.32.0`, then `26 passed`, then
+The expected output is `babregen 1.0.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -423,7 +424,7 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 0.32.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 1.0.0, the clone is not at the tag: repeat @sec-fw-clone.
 An older release lacks commands and files that the listings of this page and of the
 study use.
 
@@ -439,7 +440,7 @@ library of Python only and talk to `http://127.0.0.1:1234`, the server of LM Stu
 
 | script | role | what it does |
 |:--|:--|:--|
-| `propose_gate.py` | P | sends a brief of the gate and the files that the brief allows to the proposer and writes one proposal file |
+| `propose_gate.py` | P | sends the brief of the gate and the files that the brief allows to the proposer and writes the proposal file of its pass |
 | `propose_coding.py` | P | does the same for the coding, runs `babregen coding check` on its file and sends the messages of the check back to the model |
 
 : The helper scripts. {#tbl-fw-scripts}
@@ -486,7 +487,7 @@ print(f"```toml\n{(TEMPLATES / 'agents.toml').read_text(encoding='utf-8').rstrip
 this file only after you have approved it once in a terminal. `babregen-slm start` asks for
 the approval and shows every argument before it asks.
 
-The file names no model. `{model}` is the model of the plan, and `{stage}` and `{dir}` are
+The file names no model. `{model}` is the model of the plan, and `{pass}` and `{dir}` are
 filled in by `babregen gate prepare`.
 
 ## The protocol and the freeze {#sec-fw-freeze}
@@ -531,10 +532,13 @@ no commit touches the package outside regen/runs/. \
 alone rejected; candidates/fibonacci_doubling.py and candidates/primes_sieve.py must be \
 accepted, candidates/fibonacci_binet.py rejected. If a control fails, no run starts. \
 (4) Mutation analysis: babregen mutate UNIT --timeout 10 for each unit. \
-(5) Gate: every surviving mutant gets one verdict with babregen gate; one rater. The \
-operator is the command babregen gate prepare. The two proposals are written \
-by the model of clause (6) through regen/runs/study/propose_gate.py, in two requests \
-without shared context, at most three requests each. \
+(5) Gate: every surviving mutant gets one rating with babregen gate, a verdict or \
+unknown; one rater. The operator is the command babregen gate prepare. The proposals \
+are written by the model of clause (6) through regen/runs/study/propose_gate.py: one \
+request for the proposals of all survivors and, if a survivor was drawn, a second \
+request without shared context for the planted proposals, at most three tries each. A \
+proposal is planted with probability 0.1. A rating that follows a planted proposal \
+stands, and the report names it. \
 (6) Generator: Qwen4-35B-A3B, the file Qwen4-35B-A3B-Q4_K_M.gguf, in LM Studio on \
 localhost as $MODEL, context length 32768, one prediction at a time, --template qwen4 \
 --reasoning off --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 \
@@ -555,8 +559,8 @@ study has no coding. \
 (11) Limits: the proposing agent is the model that made the runs, a local model of the \
 35B class. Its proposals are proposals and never verdicts. The tutorial of the tool and \
 earlier studies describe the surviving mutants of these units. A rater who has read or \
-rated them before does not rate blind in the first stage of the gate, and the report of \
-the study says so. \
+rated them before knows these verdicts when the page of the gate asks, and the report \
+of the study says so. \
 (12) Analysis: counts only. \
 (13) Deviations and archive: a deviation from this record is entered in \
 regen/runs/study/deviations.toml when it occurs. A defect of the tool that is found \
@@ -596,7 +600,7 @@ Five clauses say more than the plan of the study needs:
 * Clause (11) names two limits. The second one concerns the rater: the pages of the
   study name the lines of the surviving mutants of `primes` and the verdicts that an
   earlier study gave them. A reader who has read on, or who has rated these mutants
-  before, does not rate blind in the first stage of the gate. The report of the study
+  before, knows these verdicts when the page of the gate asks. The report of the study
   says whether this holds for its rater.
 * Clause (13) names the file of the deviations. A deviation is anything that the
   record does not say and that happened: a run that was started twice, a step in
@@ -610,7 +614,7 @@ Five clauses say more than the plan of the study needs:
   [Change and regeneration](full-workflow-terminal.qmd#sec-fw-change) makes the changes.
 
 The file `regen/ui.toml` keeps three values of the study: the protocol record, the study
-directory and the plan. `babregen gate start` and `babregen coding start` read it, and so
+directory and the plan. `babregen gate prepare` and `babregen coding start` read it, and so
 does the graphical interface of the package babregen-slm (`babregen-slm start`). One command
 writes all three:
 
@@ -621,7 +625,7 @@ uv run babregen plan templates/study/plan.toml --protocol my-study --study study
 
 * `--protocol my-study` names the record of the protocol, which every run of the study
   cites.
-* `--study study` names `regen/runs/study` as the study directory. `gate start` and
+* `--study study` names `regen/runs/study` as the study directory. `gate prepare` and
   `coding start` refuse a directory below it until the machine part of the study is
   reproduced and committed.
 * `templates/study/plan.toml` is the plan as data. It repeats what clauses of the
@@ -723,8 +727,7 @@ This section is no step of the path and may be left out. A study that stays on o
 machine is complete without it. A study that others shall be able to check is pushed
 to a git server, and the first push comes now, after the freeze and before the first
 control. The time that the server records for the tag then shows that the protocol was
-fixed before the runs, and the gate needs a pushed commit for its seal
-(@sec-fw-freeze, clause 13).
+fixed before the runs (@sec-fw-freeze, clause 13).
 
 The address must be one that you may push to: a repository of your own, or a copy
 (fork) of babregen-examples. Set it once. The line below is an example with a
@@ -793,8 +796,7 @@ cd ~/regen-study/babregen-examples/mathregen
 git push publish study:$ARCHIVE
 ```
 
-A reader who did not publish leaves these lines out. `gate page` then records
-`pushed = false`, which is no error.
+A reader who did not publish leaves these lines out.
 
 ## Drafts of the records {#sec-fw-drafts}
 
@@ -881,12 +883,12 @@ that the first push set, and leaves it empty otherwise.
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 0.32.0 | the clone is not at the tag `babregen-v0.32.0` | clone again with `--branch babregen-v0.32.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 1.0.0 | the clone is not at the tag `babregen-v1.0.0` | clone again with `--branch babregen-v1.0.0`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `add decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `add decision` was not run | run the listing with `add decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
 | a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
 | a push to `publish` is rejected with "already exists" or "fetch first" | `ARCHIVE` or `PUBLISHED_TAG` names an archive that the server holds already, for example an earlier study of babregen-examples | list the taken names with the `git ls-remote` of @sec-fw-publish, set both variables to a free number, and push again; never force the push |
-| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v0.32.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v0.32.0` |
+| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v1.0.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v1.0.0` |
 
 : Common problems. {#tbl-fw-trouble}
 
@@ -964,7 +966,7 @@ assert "--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 12
 agents = (TEMPLATES / "agents.toml").read_text(encoding="utf-8")
 roles = {a["role"]: a["argv"] for a in tomllib.loads(agents)["agent"]}
 assert list(roles) == ["gate-propose", "coding-propose", "coding-check"]
-assert roles["gate-propose"][3] == "regen/runs/study/propose_gate.py" and {"{stage}", "{dir}"} <= set(roles["gate-propose"])
+assert roles["gate-propose"][3] == "regen/runs/study/propose_gate.py" and {"{pass}", "{dir}"} <= set(roles["gate-propose"])
 assert all("{brief}" in argv and argv[3] == "regen/runs/study/propose_coding.py" for role, argv in roles.items() if role != "gate-propose")
 # The file names no model, and the interface fills the placeholder with the model of the plan.
 assert all(argv[-2:] == ["--model", "{model}"] for argv in roles.values())

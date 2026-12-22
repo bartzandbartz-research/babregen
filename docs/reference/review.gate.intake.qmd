@@ -4,29 +4,29 @@
 review.gate.intake(spec, directory, file)
 ```
 
-Take in the downloaded rating file of the next stage.
+Take in the rating file of the page, and open the draw.
 
-The file is copied byte for byte to ``rating-<stage>.toml`` after these checks: the
-stage is the next one, its ``page_sha256`` is the hash of a rebuild of the page, its
-``seal_sha256`` is the hash of ``seal.toml``, its ``previous_sha256`` is the hash of
-the rating file before it, every mutant of the page is rated once, the times are in
-order, and the proposals it names are the ones the page showed. After the last stage
-``verdicts.toml`` is written (the second rating for a mutant that was not drawn, the
-third for one that was) and ``.gitignore`` is removed, so that ``sealed/`` can be
-committed with the ratings.
+The file is copied byte for byte to ``rating.toml`` after these checks: its
+``page_sha256`` is the hash that ``seal.toml`` holds and the hash of a rebuild of the
+page from the sealed files, every survivor is rated once, the times are in order and
+not before the seal, and the proposals it names are the ones the page showed. Then
+``verdicts.toml`` is written: for every survivor the rating, its reason, the verdict of
+the shown proposal and the verdict of the honest proposal. A rating that followed a
+planted proposal stands. ``.gitignore`` is removed, so that ``sealed/`` is committed
+with the rating.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name    | Type                                      | Description                                          |
-|---------|-------------------------------------------|------------------------------------------------------|
-| Intaken | [Intaken](`babregen.review.gate.Intaken`) | The stage, the number of ratings and their verdicts. |
+| Name    | Type                                      | Description                                                |
+|---------|-------------------------------------------|------------------------------------------------------------|
+| Intaken | [Intaken](`babregen.review.gate.Intaken`) | The number of ratings, their counts and the drawn mutants. |
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                  |
-|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the file is missing, the stage was taken in already, or it is not the next stage, or the step before it is not committed. |
-|        | [Failed](`babregen.review.gate.Failed`)                    | If the file is invalid.                                                                                                      |
+| Name   | Type                                                       | Description                                                                                                                                                                           |
+|--------|------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the file is missing, the gate is not sealed, a rating was taken in already, a sealed file is missing or changed since the seal, or the directory was started with another version. |
+|        | [Failed](`babregen.review.gate.Failed`)                    | If the file is invalid.                                                                                                                                                               |
 
 ## Examples {.doc-section .doc-section-examples}
 

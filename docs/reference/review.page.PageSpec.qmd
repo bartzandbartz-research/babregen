@@ -49,7 +49,7 @@ spec = PageSpec(
     items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
     questions=(Question("verdict", "Verdict", choices=VERDICTS),),
     start_key="shown_at", save_key="rated_at",
-    kind="gate-verdicts", file_prefix="demo", top=(), columns=(),
+    kind="gate-rating", file_prefix="demo", top=(), columns=(),
 )
 print(len(spec.items))
 ```

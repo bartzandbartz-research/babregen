@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Write one proposal of a mutation gate with a local model in LM Studio.
+"""Write the proposals of a mutation gate with a local model in LM Studio.
 
-    python regen/runs/study/propose_gate.py first  regen/runs/study/gate --model MODEL
-    python regen/runs/study/propose_gate.py second regen/runs/study/gate --model MODEL
+    python regen/runs/study/propose_gate.py honest  regen/runs/study/gate --model MODEL
+    python regen/runs/study/propose_gate.py planted regen/runs/study/gate --model MODEL
 
-The script is the agent of the brief: it reads the files that the brief allows, sends them
-with the brief to the model, and writes sealed/first.toml or sealed/second.toml. It prints
-no verdict and no reason. Standard library only.
+The script is the proposer of `babregen gate prepare`, which calls it with the pass and the
+review directory. It reads the files that the brief allows, sends them with the brief to the
+model, and writes sealed/proposals.toml (pass honest: one proposal for every survivor) or
+sealed/planted.toml (pass planted: one proposal for every survivor of sealed/draw.toml, with
+the verdict given there). It prints no verdict and no reason. Standard library only.
 """
 
 import argparse
@@ -33,8 +35,9 @@ def show(base: str, path: str) -> str:
     ).stdout
 
 
-def material(gate_dir: Path, stage: str) -> tuple[str, list[dict]]:
-    """The files that the brief of `stage` allows, as one text, and the survivors."""
+def material(gate_dir: Path, drawn: list[dict] | None) -> tuple[str, list[dict]]:
+    """The files that the brief allows, as one text, and the survivors that need a proposal:
+    all of them, or the `drawn` ones with their assigned verdicts."""
     gate = tomllib.loads((gate_dir / "gate.toml").read_text(encoding="utf-8"))
     files = {"gate.toml": (gate_dir / "gate.toml").read_text(encoding="utf-8")}
     for report in gate["report"]:
@@ -47,14 +50,14 @@ def material(gate_dir: Path, stage: str) -> tuple[str, list[dict]]:
             {s["module"] for s in gate["survivor"] if s["unit"] == report["unit"]}
         ):
             files[f"{module} at {base[:8]}"] = show(base, module)
-    if stage == "second":
-        files["sealed/assignment.toml"] = (
-            gate_dir / "sealed" / "assignment.toml"
-        ).read_text(encoding="utf-8")
+    if drawn is not None:
+        files["the drawn survivors and their assigned verdicts"] = "\n".join(
+            f"{d['unit']} {d['id']}: {d['verdict']}" for d in drawn
+        )
     text = "\n\n".join(
         f"===== {name} =====\n{body.rstrip()}" for name, body in files.items()
     )
-    return text, gate["survivor"]
+    return text, gate["survivor"] if drawn is None else drawn
 
 
 @contextlib.contextmanager
@@ -114,7 +117,7 @@ def ask(endpoint: str, model: str, system: str, user: str, seed: int) -> str:
 
 
 def proposals(reply: str, survivors: list[dict], assigned: dict | None) -> list[dict]:
-    """The proposals of a reply, one per survivor in the order of gate.toml, or ValueError."""
+    """The proposals of a reply, one per survivor in the order asked, or ValueError."""
     start, end = reply.find("{"), reply.rfind("}")
     found = {
         (p["unit"], p["id"]): p for p in json.loads(reply[start : end + 1])["proposals"]
@@ -126,7 +129,7 @@ def proposals(reply: str, survivors: list[dict], assigned: dict | None) -> list[
     for key in wanted:
         verdict, reason = found[key]["verdict"], " ".join(found[key]["reason"].split())
         if assigned is not None:
-            # The verdict of the second proposal is the drawn one, whatever the model wrote.
+            # The verdict of a planted proposal is the assigned one, whatever the model wrote.
             verdict = assigned[key]
         if verdict not in VERDICTS or not reason:
             raise ValueError("a proposal has no verdict of the list or no reason")
@@ -138,7 +141,7 @@ def proposals(reply: str, survivors: list[dict], assigned: dict | None) -> list[
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("stage", choices=("first", "second"))
+    parser.add_argument("name", metavar="PASS", choices=("honest", "planted"))
     parser.add_argument("dir", type=Path, help="the review directory of the gate")
     parser.add_argument(
         "--model", required=True, help="identifier of the proposer model in LM Studio"
@@ -151,24 +154,25 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    target = args.dir / "sealed" / f"{args.stage}.toml"
+    sealed = args.dir / "sealed"
+    target = sealed / ("proposals.toml" if args.name == "honest" else "planted.toml")
     if target.exists():
         print(f"{target} exists; nothing is written", file=sys.stderr)
         return 2
-    brief = (args.dir / f"BRIEF-{args.stage}.md").read_text(encoding="utf-8")
-    files, survivors = material(args.dir, args.stage)
-    assigned = None
-    if args.stage == "second":
-        drawn = tomllib.loads(
-            (args.dir / "sealed" / "assignment.toml").read_text(encoding="utf-8")
-        )
-        assigned = {(a["unit"], a["id"]): a["verdict"] for a in drawn["assignment"]}
+    brief = (args.dir / "BRIEF.md").read_text(encoding="utf-8")
+    drawn = assigned = None
+    if args.name == "planted":
+        draw = tomllib.loads((sealed / "draw.toml").read_text(encoding="utf-8"))
+        drawn = draw.get("drawn", [])
+        assigned = {(d["unit"], d["id"]): d["verdict"] for d in drawn}
+    files, survivors = material(args.dir, drawn)
     system = (
         brief
-        + "\n\nYou cannot open files or run commands. The files that the brief allows follow in "
-        "the next message. Reply with one JSON object and nothing else: "
-        '{"proposals": [{"unit": ..., "id": ..., "verdict": ..., "reason": ...}]}, one entry '
-        "for every survivor. A script writes the file from your reply."
+        + f"\n\nThis call is the pass `{args.name}`. You cannot open files or run commands. "
+        "The files that the brief allows follow in the next message. Reply with one JSON "
+        'object and nothing else: {"proposals": [{"unit": ..., "id": ..., "verdict": ..., '
+        '"reason": ...}]}, one entry for every survivor that the pass asks for. A script '
+        "writes the file from your reply."
     )
     for seed in range(1, args.tries + 1):
         try:
@@ -192,7 +196,7 @@ def main() -> int:
         text = "\n".join(lines) + "\n"
         tomllib.loads(text)
         target.write_text(text, encoding="utf-8")
-        print(f"wrote {target} ({len(blocks)} proposals, try {seed})")
+        print(f"wrote {target.name} (try {seed})")
         return 0
     print(
         f"no usable reply in {args.tries} tries; {target} is not written",

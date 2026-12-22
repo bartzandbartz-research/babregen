@@ -6,13 +6,14 @@ review.results.gate_report(root, directory)
 
 The results of a finished gate as text.
 
-The report has three blocks. "verdicts per unit" counts the survivors of every unit
-by verdict next to the mutants that were made and killed. "ratings in their order"
-holds one row per survivor: the blind rating, the verdict of the shown proposal, the
-second rating, the third rating of a drawn survivor, the verdict, and whether the
-second rating followed the shown proposal (`gate_case`); a drawn survivor is marked
-``planted``. "what follows" names for each verdict the change that is due
-(`VERDICT_ACTIONS`) and the survivors it concerns.
+The report has four blocks. "verdicts per unit" counts the survivors of every unit
+by rating next to the mutants that were made and killed. "ratings" holds one row per
+survivor: the verdict of the shown proposal, the rating, whether the rating followed
+the proposal, and for a drawn survivor the word ``planted`` with the honest verdict.
+"planted proposals" counts how many planted and how many honest proposals were
+followed. "what follows" names for each verdict the change that is due
+(`VERDICT_ACTIONS`) and the survivors it concerns, then the survivors rated
+``unknown`` and those whose rating followed a planted proposal.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

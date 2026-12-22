@@ -1,0 +1,7 @@
+# review.vocab.PLANT_PROBABILITY { #babregen.review.vocab.PLANT_PROBABILITY }
+
+`review.vocab.PLANT_PROBABILITY`
+
+The probability with which the proposal of a surviving mutant is planted: written for
+a verdict that is not the honest one. Each mutant is drawn on its own, so a gate may hold
+no planted proposal or several. Recorded as ``probability`` in ``gate.toml``.
