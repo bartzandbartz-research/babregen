@@ -7,7 +7,7 @@
 ``regen/ui.toml``: the controls, the mutation analyses, the canary, the runs and their
 reproduction. `expected_verdict`, `reproduction`, `survivors` and `survivor_count` are the
 rules of one record, which ``babregen report`` (`babregen.study`) applies as well, so that
-the report and the pages cannot count differently. `reviews_wait` is the rule that ``babregen gate start`` and ``babregen coding
+the report and the pages cannot count differently. `reviews_wait` is the rule that ``babregen gate prepare`` and ``babregen coding
 start`` ask before they open a directory of the study, and `study_changes` lists the files of
 the machine part that are not committed. Nothing below ``sealed/`` or ``proposals/`` is
 opened. The graphical interface of the package babregen-slm builds its pages on the same
@@ -466,7 +466,7 @@ def reviews_wait(
     Both commit by themselves, and only their own files. A commit before the last run
     gives the runs another base commit than the controls, and a machine part that is not
     committed when they start stays out of the history of the study. The interface and
-    the commands ``babregen gate start`` and ``babregen coding start`` ask this one
+    the commands ``babregen gate prepare`` and ``babregen coding start`` ask this one
     function.
 
     Args:

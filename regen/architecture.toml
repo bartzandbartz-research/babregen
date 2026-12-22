@@ -59,7 +59,7 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # because the option --summary-model alone imports a driver.
 # study takes from checks the table CHECKS alone, to say what a check ID of a draft reports.
 # studyplan reads and writes regen/ui.toml, the tracked file of a study with its plan; studyfacts
-# counts what a study directory holds against that plan and holds the rule that gate start and
+# counts what a study directory holds against that plan and holds the rule that gate prepare and
 # coding start ask. study takes from studyfacts the rules of one record (the expectation of a
 # control, the reproduction of a run, the survivors of a mutation report) and from studyplan
 # the plan of regen/ui.toml (decision report-shares-the-study-rules), so that the report and the

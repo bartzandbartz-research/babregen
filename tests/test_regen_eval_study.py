@@ -135,9 +135,9 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
     put(
         "gate/verdicts.toml",
         f'[[verdict]]\nunit = "{UNIT}"\nid = "M002"\nverdict = "gap"\n'
-        'reason = "no evaluation adds"\n'
+        'reason = "no evaluation adds"\nproposal = "gap"\nhonest = "gap"\n'
         f'[[verdict]]\nunit = "{UNIT}"\nid = "M003"\nverdict = "equivalent"\n'
-        'reason = "_helper is never called"\n',
+        'reason = "_helper is never called"\nproposal = "output"\nhonest = "output"\n',
     )
     put(
         "coding/answers-final.toml",
@@ -298,7 +298,7 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     (study_dir / "gate").rmdir()
     (study_dir / "coding").rmdir()
     assert [r.where for r in read(repo).recommendations][1:] == [
-        f"babregen gate start {STUDY}/gate",
+        f"babregen gate prepare {STUDY}/gate {STUDY}/mutation/*.toml -- ARGV...",
         f"babregen coding start {STUDY}/coding RUN...",
     ]
 
@@ -779,6 +779,7 @@ def test_the_charts_count_what_the_tables_count(repo):
         "survived: gap": (1,),
         "survived: output": (0,),
         "survived: equivalent": (1,),
+        "survived: unknown": (0,),
         "survived: no verdict": (0,),
     }
     timeline = charts["timeline"]
@@ -2001,7 +2002,7 @@ def test_the_report_reads_nothing_below_sealed_or_proposals(repo, monkeypatch):
     clean = report_markdown(read(repo))
     poison = {
         "gate/sealed/run.toml": b"\xff\xfe this is [not toml\n",
-        "gate/sealed/rating-blind.toml": b'[[rating]]\nrated_at = "2000-01-01T00:00:00Z"\n',
+        "gate/sealed/rating.toml": b'[[rating]]\nrated_at = "2000-01-01T00:00:00Z"\n',
         "coding/proposals/run.toml": b"\xff\xfe this is [not toml\n",
         "coding/proposals/bundle.md": b"poisoned",
     }
@@ -2064,7 +2065,7 @@ def test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_devia
     make_study(repo)
     write(
         repo,
-        f"{STUDY}/gate/rating-blind.toml",
+        f"{STUDY}/gate/rating.toml",
         '[[rating]]\nrated_at = "2026-01-01T12:30:00Z"\n'
         '[[rating]]\nrated_at = "2026-01-01T12:10:00Z"\n',
     )
@@ -2074,7 +2075,7 @@ def test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_devia
     assert rows["canary"][1:] == ["2026-01-01T09:00:00Z", "2026-01-01T09:01:00Z"]
     assert rows["runs"][1:] == ["2026-01-01T10:00:00Z", "2026-01-01T10:01:00Z"]
     assert rows["reproduction"][1:] == ["2026-01-01T11:00:00Z", "2026-01-01T11:01:00Z"]
-    assert rows["ratings of the gate"] == [
+    assert rows["rating of the gate"] == [
         "2",
         "2026-01-01T12:10:00Z",
         "2026-01-01T12:30:00Z",
@@ -2103,7 +2104,7 @@ def test_a_missing_time_is_a_dash_and_decides_nothing(repo):
     make_study(repo)
     study = read(repo)
     rows = order_rows(report_markdown(study))
-    assert rows["ratings of the gate"] == ["0", "-", "-"]
+    assert rows["rating of the gate"] == ["0", "-", "-"]
     for rel in (
         "controls/calc-positive",
         "controls/calc-negative",
@@ -2699,43 +2700,102 @@ def test_a_unit_of_which_no_module_repeats_has_no_row_written_most_often(repo):
     assert picked[0][4] == "2"
 
 
-def test_the_ratings_of_the_gate_are_a_stage_whose_label_says_what_is_counted(repo):
+def test_the_rating_of_the_gate_is_a_stage_whose_label_says_what_is_counted(repo):
     make_study(repo)
-    for stage, times in (("blind", ("12:10", "12:20")), ("second", ("12:30",))):
-        write(
-            repo,
-            f"{STUDY}/gate/rating-{stage}.toml",
-            "".join(
-                f'[[rating]]\nrated_at = "2026-01-01T{time}:00Z"\n' for time in times
-            ),
-        )
+    times = ("12:10", "12:20", "12:30")
+    write(
+        repo,
+        f"{STUDY}/gate/rating.toml",
+        "".join(f'[[rating]]\nrated_at = "2026-01-01T{time}:00Z"\n' for time in times),
+    )
     study = read(repo)
     text = report_markdown(study)
-    # the ratings of every stage of the gate are counted, and the label says so
-    assert order_rows(text)["ratings of the gate"] == [
+    # the rated mutants are counted, and the label says so
+    assert order_rows(text)["rating of the gate"] == [
         "3",
         "2026-01-01T12:10:00Z",
         "2026-01-01T12:30:00Z",
     ]
     section = sections_of(text)["Integrity of the archive"]
-    assert "For the ratings of the gate, the records are the ratings of all" in section
-    assert study_charts(study)["timeline"].rows[-1] == "ratings of the gate"
-    for shown in (text, report_html(study), json.dumps(report_document(study))):
-        assert "first rating of the gate" not in shown.replace(
-            "the reproduction before the first rating of the gate", ""
-        )
+    assert "For the rating of the gate, the records are the rated mutants" in section
+    assert study_charts(study)["timeline"].rows[-1] == "rating of the gate"
     # a rating before the end of the reproduction is named with the same words
     write(
         repo,
-        f"{STUDY}/gate/rating-blind.toml",
+        f"{STUDY}/gate/rating.toml",
         '[[rating]]\nrated_at = "2026-01-01T10:30:00Z"\n',
     )
     assert read(repo).deviations == (
         (
-            "the ratings of the gate began at 2026-01-01T10:30:00Z, before the "
+            "the rating of the gate began at 2026-01-01T10:30:00Z, before the "
             "reproduction ended at 2026-01-01T11:01:00Z"
         ),
     )
+
+
+def test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_ratings(
+    repo,
+):
+    make_study(repo)
+    study = read(repo)
+    section = sections_of(report_markdown(study))["RQ2: Mutation analysis and gate"]
+    # no planted proposal: the counts say so, and there is no table of drawn mutants
+    assert "0 of 0 planted proposals were followed" in section
+    assert "1 of 2 honest proposals were followed" in section
+    assert "drawn mutant" not in section and "| unknown |" in section
+    assert not [r for r in study.recommendations if "planted" in r.finding]
+    # M002 followed a planted proposal, M003 is rated unknown
+    verdicts = f"{STUDY}/gate/verdicts.toml"
+    edit(
+        repo,
+        verdicts,
+        'proposal = "gap"\nhonest = "gap"',
+        'proposal = "gap"\nhonest = "output"',
+    )
+    edit(repo, verdicts, 'verdict = "equivalent"', 'verdict = "unknown"')
+    study = read(repo)
+    text = report_markdown(study)
+    section = sections_of(text)["RQ2: Mutation analysis and gate"]
+    assert "Each proposal was planted with probability 0.1" in section
+    assert "1 of 1 planted proposals were followed" in section
+    assert "0 of 1 honest proposals were followed" in section
+    assert "support no estimate" in section and "pooled over studies" in section
+    assert (
+        "| drawn mutant | planted proposal | honest proposal | rating | followed |"
+        in section
+    )
+    assert f"| {UNIT} M002 | gap | output | gap | yes |" in section
+    assert f"| {UNIT} M003 | output | unknown | the rater could not decide |" in section
+    high, medium = (
+        next(r for r in study.recommendations if word in r.finding)
+        for word in ("planted proposal", "rating unknown")
+    )
+    assert (high.place, high.priority, high.where) == ("study", "high", f"{STUDY}/gate")
+    assert high.finding.startswith(
+        f"the rating of 1 mutant of {UNIT} (M002) is the verdict"
+    )
+    assert high.action.startswith("rate this mutant again with the honest proposal")
+    assert high.evidence == (
+        (
+            "M002: the page showed a proposal for gap, the honest proposal is output, "
+            "the rating is gap"
+        ),
+    )
+    assert (medium.place, medium.priority) == ("study", "medium")
+    assert medium.finding.startswith(f"rating unknown for 1 mutant of {UNIT} (M003)")
+    assert medium.action.startswith("a second person rates the mutant")
+    # the summary counts both, and the chart has a series for unknown
+    (row,) = [
+        line for line in sections_of(text)["Summary"].splitlines() if "| RQ2:" in line
+    ]
+    assert "1 gap, 1 unknown. 1 of 1 planted proposals were followed." in row
+    assert "| look at this |" in row
+    chart = study_charts(study)["mutation"]
+    assert {s.name: s.values for s in chart.series}["survived: unknown"] == (1,)
+    # an unknown rating confirms nothing about the unit
+    edit(repo, verdicts, 'verdict = "gap"', 'verdict = "unknown"')
+    assert [c for c in study.confirmed if "kill" in c]
+    assert not [c for c in read(repo).confirmed if "kill" in c]
 
 
 def test_the_check_ids_of_the_drafts_are_explained_from_the_table_of_the_checks(

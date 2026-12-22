@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""What ``gate start`` and ``coding start`` ask of a study before they open a directory.
+"""What ``gate prepare`` and ``coding start`` ask of a study before they open a directory.
 
 A gate and a coding commit by themselves, and only their own files. In the study that
 ``regen/ui.toml`` names they therefore start after its machine part: after the runs are

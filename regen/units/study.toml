@@ -530,14 +530,13 @@ If the study directory holds deviations.toml, the part Deviations lists its bloc
 clause, text) under a line that says a person recorded them, apart from the deviations that
 the files show, and they are no part of Study.deviations. A file that cannot be read gives one
 sentence and no error. The section Integrity of the archive gives for the controls, the
-canary, the runs, the reproduction and the ratings of the gate (rated_at in
-gate/rating-*.toml, never in sealed/) the earliest started and the latest finished, and says
+canary, the runs, the reproduction and the rating of the gate (rated_at in
+gate/rating.toml, never in sealed/) the earliest started and the latest finished, and says
 whether the stages are in the order controls and canary before the first run, runs before the
 reproduction, reproduction before the first rating. A stage that begins before the previous
 one ended is a deviation. A time that is missing is a dash and decides nothing. The stage of
-the gate has the label `ratings of the gate` in the table, in the sentence below it, in a
-deviation and in the chart of the stages, because its records are the ratings of all stages of
-the gate."""
+the gate has the label `rating of the gate` in the table, in the sentence below it, in a
+deviation and in the chart of the stages, and its records are the rated mutants."""
 reason = """
 Only the person knows why a hash was changed or a server was down, and the protocol asks for
 the list. The order of the stages is the freeze: a control scored after the first run is not
@@ -547,7 +546,7 @@ evaluations = [
     "test_a_deviations_file_that_cannot_be_read_gives_one_sentence_and_no_crash",
     "test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_deviation",
     "test_a_missing_time_is_a_dash_and_decides_nothing",
-    "test_the_ratings_of_the_gate_are_a_stage_whose_label_says_what_is_counted",
+    "test_the_rating_of_the_gate_is_a_stage_whose_label_says_what_is_counted",
 ]
 decisions = ["study-report"]
 
@@ -706,3 +705,27 @@ evaluations = [
     "test_a_unit_of_which_no_module_repeats_has_no_row_written_most_often",
 ]
 decisions = ["report-names-what-needs-a-decision"]
+
+[[intent]]
+id = "STU-28"
+scope = "Study.verdicts, Study.recommendations, the section RQ2: Mutation analysis and gate"
+invariant = """
+A verdict of the gate carries the rating (gap, output, equivalent or unknown), the verdict of
+the proposal that the page showed and the verdict of the honest proposal; a proposal was
+planted if the two differ. The section of the gate counts the ratings of each unit with a
+column for unknown, lists each survivor with the proposal shown and the rating, and says how
+many planted and how many honest proposals were followed, as counts, with the sentence that the
+counts of one study support no estimate. If a mutant was drawn, a table gives its planted
+proposal, its honest proposal, its rating and whether the rating followed. A rating that is the
+verdict of a planted proposal gives a recommendation of the place study with the priority high:
+rate this mutant again with the honest proposal. A rating unknown gives one with the priority
+medium: a second person rates the mutant. The row of the summary counts unknown and the followed
+planted proposals and is not clear with either. The chart of the mutants has a series for
+unknown, and a unit with an unknown rating is not confirmed to have no gap."""
+reason = """
+The gate has no rating without a proposal, so a rating that follows a planted proposal cannot
+be told from the rater's own opinion. The report must name these mutants, and it must not let a
+count of one study read like a rate."""
+evaluations = ["test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_ratings"]
+decisions = ["one-step-gate", "study-report"]
+

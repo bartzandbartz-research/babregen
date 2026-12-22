@@ -4,7 +4,7 @@
 summary = """
 The facts of a study: what its directory below regen/runs/ holds, found by name and counted
 against the plan of regen/ui.toml, the files of its machine part that are not committed, and
-the rule that gate start and coding start ask before they open a directory of the study.
+the rule that gate prepare and coding start ask before they open a directory of the study.
 Nothing below sealed/ or proposals/ is opened. The graphical interface of the package
 babregen-slm builds its pages on the same functions."""
 pace = "slow"
@@ -45,7 +45,7 @@ study_changes while one is listed, and nothing after that. study_changes lists t
 machine part that are new, changed or removed against HEAD: everything below the study
 directory but its gate, its coding, a practice coding, the figures, the report REPORT.* and a
 run directory without a run.toml, and without a file that git ignores, a symbolic link or
-anything below sealed/ or proposals/. The commands gate start and coding start and the
+anything below sealed/ or proposals/. The commands gate prepare and coding start and the
 interface of babregen-slm ask this one function."""
 reason = """
 The gate and the coding commit only their own files, and a commit between two runs gives them

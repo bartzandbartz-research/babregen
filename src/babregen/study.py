@@ -79,7 +79,13 @@ from babregen.redraft import (
 )
 from babregen.review import vocab
 from babregen.review.formats import seconds
-from babregen.review.results import CATEGORY_ACTIONS, VERDICT_ACTIONS
+from babregen.review.results import (
+    CATEGORY_ACTIONS,
+    PLANTED_ACTION,
+    UNKNOWN_ACTION,
+    UNKNOWN_SAYS,
+    VERDICT_ACTIONS,
+)
 from babregen.review.runs import failing_evaluations
 from babregen.spec import RegenSpec, SpecError
 from babregen.studyfacts import (
@@ -372,6 +378,8 @@ class _VerdictRow(TypedDict):
     id: str
     verdict: str
     reason: str
+    proposal: str
+    honest: str
 
 
 class _CategoryRow(TypedDict):
@@ -458,7 +466,7 @@ class Recommendation:
         from babregen.study import Recommendation
 
         item = Recommendation("study", "3 survivors have no verdict", "run the gate",
-                              "babregen gate start")
+                              "babregen gate prepare")
         print(item.place, item.priority, item.evidence)
         ```
     """
@@ -512,8 +520,10 @@ class Study:
             the base, as the run records it). A value that the record does not hold is
             None or ``-``. The rows are sorted by unit, seed as a number, and name.
         gate (str): ``not done``, ``open`` or ``complete``.
-        verdicts (tuple[Mapping[str, object], ...]): ``unit``, ``id``, ``verdict``,
-            ``reason``.
+        verdicts (tuple[Mapping[str, object], ...]): ``unit``, ``id``, ``verdict`` (the
+            rating: a verdict, or ``unknown``), ``reason``, ``proposal`` (the verdict of
+            the proposal that the page showed) and ``honest`` (the verdict of the honest
+            proposal; it differs from ``proposal`` for a planted proposal).
         coding (str): ``not done``, ``open`` or ``complete``.
         categories (tuple[Mapping[str, object], ...]): ``run``, ``unit``, ``category``,
             ``confidence``, ``reason`` (the final answer, from ``answers-final.toml``),
@@ -1325,20 +1335,20 @@ _STAGES = (
     "canary",
     "runs",
     "reproduction",
-    "ratings of the gate",
+    "rating of the gate",
 )
 _BEFORE = (
     ("controls", "runs"),
     ("canary", "runs"),
     ("runs", "reproduction"),
-    ("reproduction", "ratings of the gate"),
+    ("reproduction", "rating of the gate"),
 )
 _THE = {
     "controls": "the controls",
     "canary": "the canary",
     "runs": "the runs",
     "reproduction": "the reproduction",
-    "ratings of the gate": "the ratings of the gate",
+    "rating of the gate": "the rating of the gate",
 }
 
 
@@ -1348,17 +1358,14 @@ def _times(records: Iterable[Row], key: str) -> list[str]:
 
 
 def _ratings(path: Path) -> list[str]:
-    """The times of the ratings of the gate, from ``gate/rating-*.toml``. The directory
+    """The times of the ratings of the gate, from ``gate/rating.toml``. The directory
     ``gate/sealed/`` is not entered, and a file that cannot be read has no time."""
-    found: list[str] = []
-    gate = path / "gate"
-    for file in sorted(gate.glob("rating-*.toml")) if gate.is_dir() else []:
-        try:
-            record = tomllib.loads(file.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-            continue
-        found += _times(_tables(record, "rating"), "rated_at")
-    return sorted(found)
+    try:
+        text = (path / "gate" / "rating.toml").read_text(encoding="utf-8")
+        record = tomllib.loads(text)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return []
+    return _times(_tables(record, "rating"), "rated_at")
 
 
 def _order(
@@ -1372,7 +1379,7 @@ def _order(
     first: dict[str, str] = {}
     last: dict[str, str] = {}
     for stage in _STAGES:
-        if stage == "ratings of the gate":
+        if stage == "rating of the gate":
             begun = ended = _ratings(path)
             count = len(begun)
         else:
@@ -1728,6 +1735,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                         "id": str(verdict.get("id", "")),
                         "verdict": str(verdict.get("verdict", "")),
                         "reason": " ".join(str(verdict.get("reason", "")).split()),
+                        "proposal": str(verdict.get("proposal", "")),
+                        "honest": str(verdict.get("honest", "")),
                     }
                 )
 
@@ -2255,6 +2264,52 @@ def _course(attempts: Sequence[_AttemptRow]) -> str:
     return ", ".join(parts)
 
 
+def _second_ratings(study: Study) -> list[Recommendation]:
+    """The mutants of the gate that need a second rating: those whose rating is the
+    verdict of a planted proposal (priority high), and those rated ``unknown``."""
+    cases = (
+        (
+            lambda v: v["proposal"] != v["honest"] and v["verdict"] == v["proposal"],
+            (
+                "the rating of {count} of {unit} ({ids}) is the verdict of a planted "
+                "proposal: the rating stands, and it cannot be told from the rater's "
+                "own opinion"
+            ),
+            PLANTED_ACTION + ", and compare the two ratings",
+            "high",
+        ),
+        (
+            lambda v: v["verdict"] == "unknown",
+            f"rating unknown for {{count}} of {{unit}} ({{ids}}): {UNKNOWN_SAYS}",
+            f"{UNKNOWN_ACTION}; until then the mutant counts as surviving without a verdict",
+            "medium",
+        ),
+    )
+    found = []
+    for matches, finding, action, priority in cases:
+        members = [v for v in study.verdicts if matches(v)]
+        for unit in sorted({v["unit"] for v in members}):
+            mine = [v for v in members if v["unit"] == unit]
+            ids = [v["id"] for v in mine]
+            count = "1 mutant" if len(ids) == 1 else f"{len(ids)} mutants"
+            found.append(
+                Recommendation(
+                    "study",
+                    finding.format(count=count, unit=unit, ids=", ".join(ids)),
+                    action,
+                    f"{study.path}/gate",
+                    priority,
+                    tuple(
+                        f"{v['id']}: the page showed a proposal for {v['proposal']}, "
+                        f"the honest proposal is {v['honest']}, the rating is "
+                        f"{v['verdict']}"
+                        for v in mine
+                    ),
+                )
+            )
+    return found
+
+
 def _mutant_lines(study: Study, unit: str, ids: Sequence[str]) -> tuple[str, ...]:
     """One line for each mutant: the change it makes and the reason of the rater."""
     details = {
@@ -2742,7 +2797,7 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 "give every survivor a verdict; until then the mutation score says "
                 "nothing about unguarded promises",
                 (
-                    f"babregen gate start {path}/gate"
+                    f"babregen gate prepare {path}/gate {path}/mutation/*.toml -- ARGV..."
                     if study.gate == "not done"
                     else f"babregen gate check {path}/gate"
                 ),
@@ -2770,6 +2825,7 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     f"`babregen mutate {unit}` again: {', '.join(ids)} are killed",
                 )
             )
+    found += _second_ratings(study)
     rejected = _rejected(study)
     if rejected and study.coding != "complete":
         found.append(
@@ -2979,6 +3035,8 @@ def _confirmed_parts(study: Study) -> list[tuple[str, str]]:
                 text += " No mutant survives."
             elif study.gate == "complete" and set(survivors) <= judged:
                 gaps = sum(1 for v in mine if v["verdict"] == "gap")
+                if not gaps and any(v["verdict"] == "unknown" for v in mine):
+                    continue  # the rater could not decide: nothing is confirmed
                 text += (
                     f" The verdict gap was given to {gaps} of the {len(survivors)} "
                     "survivors."
@@ -3152,7 +3210,7 @@ def study_charts(study: Study) -> dict[str, Figure]:
     if any(timed):
         charts["seconds"] = Strip("Seconds of each run", "seconds", short, tuple(timed))
     if study.mutation:
-        words = tuple(vocab.names(vocab.VERDICTS))
+        words = tuple(vocab.names(vocab.RATINGS))
 
         def judged(unit: str, word: str) -> int:
             return sum(
@@ -3636,9 +3694,9 @@ def _integrity_blocks(study: Study) -> list[_Block]:
             for r in study.order
         ],
         (
-            "For the ratings of the gate, the records are the ratings of all stages "
-            "of the gate, and the columns give the earliest and the latest time of a "
-            "rating. " + study.order_note
+            "For the rating of the gate, the records are the rated mutants, and the "
+            "columns give the earliest and the latest time of a rating. "
+            + study.order_note
         ),
     ]
 
@@ -3873,7 +3931,13 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
 
     gate: list[_Block]
     if study.gate == "complete":
-        words = vocab.names(vocab.VERDICTS)
+        words = vocab.names(vocab.RATINGS)
+        drawn = [v for v in study.verdicts if v["proposal"] != v["honest"]]
+        honest = [v for v in study.verdicts if v["proposal"] == v["honest"]]
+
+        def followed(rows: Sequence[_VerdictRow]) -> int:
+            return sum(1 for v in rows if v["verdict"] == v["proposal"])
+
         gate = [
             [["unit", *words]]
             + [
@@ -3892,29 +3956,67 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 ]
                 for unit in sorted({str(v["unit"]) for v in study.verdicts})
             ],
-            [["survivor", "verdict", "what it says"]]
+            [["survivor", "proposal shown", "rating", "what it says"]]
             + [
                 [
                     f"{v['unit']} {v['id']}",
-                    str(v["verdict"]),
+                    v["proposal"],
+                    v["verdict"],
                     (
-                        VERDICT_ACTIONS[str(v["verdict"])].says
+                        VERDICT_ACTIONS[v["verdict"]].says
                         if v["verdict"] in VERDICT_ACTIONS
-                        else "-"
+                        else UNKNOWN_SAYS
                     ),
                 ]
                 for v in study.verdicts
             ],
             (
-                f"`babregen gate report {study.path}/gate` prints every rating in its "
-                f"order, and `babregen gate check {study.path}/gate` verifies the files."
+                "Each proposal was planted with probability "
+                f"{vocab.PLANT_PROBABILITY}: written for a verdict that is not the "
+                "honest opinion of the agent. "
+                f"{followed(drawn)} of {len(drawn)} planted proposals were followed, and "
+                f"{followed(honest)} of {len(honest)} honest proposals were followed. "
+                "A proposal counts as followed if the rating is its verdict. No rating "
+                "was made without a proposal, so a rating that follows a planted "
+                "proposal cannot be told from the rater's own opinion. The counts of "
+                "one study support no estimate; they are meant to be pooled over studies."
+            ),
+            *(
+                [
+                    [
+                        [
+                            "drawn mutant",
+                            "planted proposal",
+                            "honest proposal",
+                            "rating",
+                            "followed",
+                        ]
+                    ]
+                    + [
+                        [
+                            f"{v['unit']} {v['id']}",
+                            v["proposal"],
+                            v["honest"],
+                            v["verdict"],
+                            "yes" if v["verdict"] == v["proposal"] else "no",
+                        ]
+                        for v in drawn
+                    ]
+                ]
+                if drawn
+                else []
+            ),
+            (
+                f"`babregen gate report {study.path}/gate` prints every rating beside "
+                f"its proposal, and `babregen gate check {study.path}/gate` verifies "
+                "the files."
             ),
         ]
     elif study.gate == "open":
         gate = [
             (
                 f"Open: `{study.path}/gate/` exists and has no `verdicts.toml` yet. "
-                f"`babregen gate check {study.path}/gate` prints the stage that is reached."
+                f"`babregen gate check {study.path}/gate` prints how far it came."
             )
         ]
     else:
@@ -4238,15 +4340,17 @@ def _summary_rows(study: Study) -> list[list[str]]:
     killed = sum(_int(m["killed"]) for m in study.mutation)
     survivors = _survivors(study)
     judged = {(str(v["unit"]), str(v["id"])): str(v["verdict"]) for v in study.verdicts}
-    gaps = sum(1 for s in survivors if judged.get(s) == "gap")
+    gaps = sum(1 for s in survivors if judged.get(s) in ("gap", "unknown"))
     open_survivors = sum(1 for s in survivors if s not in judged)
+    drawn = [v for v in study.verdicts if v["proposal"] != v["honest"]]
+    followed = [v for v in drawn if v["verdict"] == v["proposal"]]
     if not study.mutation:
         mutation = "No mutation analysis was made."
     elif not survivors:
         mutation = f"The evaluations kill {killed} of {planted} mutants. None survives."
     else:
         counts = Counter(judged[s] for s in survivors if s in judged)
-        parts = [f"{counts[w]} {w}" for w in vocab.names(vocab.VERDICTS) if counts[w]]
+        parts = [f"{counts[w]} {w}" for w in vocab.names(vocab.RATINGS) if counts[w]]
         if open_survivors:
             parts.append(f"{open_survivors} without a verdict")
         mutation = (
@@ -4254,11 +4358,16 @@ def _summary_rows(study: Study) -> list[list[str]]:
             f"{_n(len(survivors), 'mutant survives', 'mutants survive')}: "
             f"{', '.join(parts)}."
         )
+        if drawn:
+            mutation += (
+                f" {len(followed)} of {len(drawn)} planted proposals were followed."
+            )
     rows.append(
         [
             "RQ2: strength of the evaluations",
             _status_of(
-                done=bool(study.mutation), clear=not gaps and not open_survivors
+                done=bool(study.mutation),
+                clear=not gaps and not open_survivors and not followed,
             ),
             mutation,
             "RQ2",
