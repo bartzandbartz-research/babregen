@@ -25,7 +25,8 @@ from review_data import refuse_reads
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
-from babregen.review import _engine, coding, gate, vocab
+from babregen.review import _engine, coding, vocab
+from babregen.review._engine import ReviewStatus
 from babregen.spec import load_spec
 
 
@@ -36,7 +37,7 @@ def project(tmp_path) -> Project:
     return made
 
 
-def status_of(project: Project) -> gate.ReviewStatus:
+def status_of(project: Project) -> ReviewStatus:
     return coding.status(load_spec(project.root), project.coding)
 
 
@@ -72,7 +73,7 @@ def test_every_stage_of_a_coding_directory_gives_its_stage_and_next_step(
     now = status_of(project)
     assert (now.stage, now.next_step, now.blocked) == ("started", "page", None)
     assert (now.runs, now.proposals, now.proposals_pass) == (1, False, None)
-    assert (now.committed, now.pushed, now.version) == (None, None, __version__)
+    assert (now.committed, now.version) == (None, __version__)
     page_hash(project, "own")
     assert where(project) == ("own-page", "intake")
     take_own_in(project, tmp_path)

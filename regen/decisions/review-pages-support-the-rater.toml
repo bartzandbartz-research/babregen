@@ -8,14 +8,13 @@ date = 2026-12-22
 status = "active"
 driver = """
 On 2026-12-21 and 22 the owner ran the study on mathregen in the browser interface, and the run
-was observed step by step. On the gate pages the change of a mutant was printed twice, once as
+was observed step by step. On the gate page the change of a mutant was printed twice, once as
 an excerpt and once as a diff of the unparsed module with other line numbers. The evaluations
 that did not notice a mutant were named as one file. The three verdicts were defined in one
 line each, in a table far from the answer. Each rating was final at the moment of its save, and
 the reason was one line: the reason "False equals True" of mutant M004 went into the report of
-the study as written. On the second page the proposals stood as paragraphs, the task of the
-stage was not stated, and the note about the proposal for a random verdict stood only in the
-introduction."""
+the study as written. The proposals stood as paragraphs, the task of the page was not stated,
+and the note about the proposal for a random verdict stood only in the introduction."""
 decision = """
 (1) The hand-in of a page is final, and the single save is not. A saved item opens again with
 the button "Change" until the answers are submitted or downloaded, and a table at the end of
@@ -23,26 +22,26 @@ the page lists the answers before they are sent. The time of the last save is th
 answer. (2) A choice stands at its answer with its definition and its hint, so no page prints a
 table of the words. Each verdict of the gate has a hint in the form of a question to ask. (3) A
 reason is a field of a few lines, kept as one line with single blanks. The engine has no field
-of one line. (4) A gate page shows the change of a mutant at its place: the definition that holds
+of one line. (4) The gate page shows the change of a mutant at its place: the definition that holds
 it with the line numbers of the file, each original line marked with a minus, and below it the
 whole lines of the mutant marked with a plus. The rater of the mathregen study of 2026-12-22 asked
 for this in place of a box of the changed code above the definition. The diff of the unparsed
-module is not shown. (5) A gate page shows through which public names of the unit the changed
+module is not shown. (5) The gate page shows through which public names of the unit the changed
 line is reached. The rule reads the syntax tree of the module at the commit of the mutants,
 follows calls by plain name between the functions at the top level, and imports nothing. It is
-computed from the module alone, so it is within the blinding of every stage. (6) A gate page
+computed from the module alone, so it says nothing about a proposal. (6) The gate page
 holds the intent items in full once for each unit, and below each item the tests that guard it.
 It says that these tests are the evaluations of the item and that each passed on every survivor,
 and below the name of each test it folds the text of the test with its file and line, read at the
 commit of the mutants. A survivor says that every evaluation passed on it and links to that
 block. The rater of the mathregen study of 2026-12-22 found a list of bare test names under each
 survivor not understandable. (7)
-Each page of the gate states the task of its stage. On the second page a proposal stands in two
-parts, what it proposes and its argument, and the note about the proposal for a random verdict
+The page of the gate states its task. A proposal stands in two
+parts, what it proposes and its argument, and the note about the planted proposals
 stands once, in the task of the page. The rater of the mathregen study of 2026-12-22 read it at
 every proposal and asked for it once. (8) Older pages and their answers are not supported: a review is
 finished with the version that built its pages. The decision protects this: a rater decides
-from evidence that is on the page in the terms of the file, can correct a slip before the
-hand-in, and still sees no proposal before the stage that may show it."""
+from evidence that is on the page in the terms of the file, and can correct a slip before the
+hand-in. In the coding the rater still sees no proposal before the stage that may show it."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-22"
 evidence = ["file:regen/decisions/review-pages.toml", "file:regen/decisions/coding-page-rows.toml"]

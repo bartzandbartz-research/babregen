@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The file formats of the review: one table of fields for the thirteen kinds of file
+The file formats of the review: one table of fields for the eleven kinds of file
 that the two human steps and `babregen mutate --out` write, a strict loader and a byte-stable
 writer. The words that the table allows are the vocabularies of the codebook and the gate, in
 `babregen.review.vocab`."""
@@ -68,11 +68,6 @@ kind = "test"
 note = ""
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_gate_git.py"
-kind = "test"
-note = ""
-
-[[consumers]]
 ref = "tests/test_regen_eval_review_page.py"
 kind = "test"
 note = ""
@@ -91,21 +86,21 @@ id = "FMT-1"
 scope = "FIELDS, KINDS, FORMAT and the vocabularies of babregen.review.vocab"
 invariant = """
 Every file of the two human steps and the file of `babregen mutate --out` has one kind in the
-single table FIELDS (thirteen kinds), and the table is the only list of their keys. Every file
+single table FIELDS (eleven kinds), and the table is the only list of their keys. Every file
 starts with `format = 1`. The words that the table allows are the vocabularies of the codebook
-`coding/1` and of the gate `gate/1`: five categories, three confidence levels, three answers
-about the gap report, three verdicts and three stages, and the draw rule is 0 for one survivor
-and max(1, (n + 5) // 10) otherwise."""
+`coding/1` and of the gate `gate/2`: five categories, three confidence levels, three answers
+about the gap report and three verdicts. A rater of the gate may also answer unknown, and a
+proposal may not. A proposals file may carry a salt after format and may hold no proposal."""
 reason = """
 A reader of an archive must be able to tell what a file may hold without running the tool that
 wrote it, and counts of different projects stay comparable only while the words are the same. A
 second list of keys, or a vocabulary that a project could change, would let two files of the
 same kind differ without anyone noticing."""
 evaluations = [
-    "test_the_thirteen_kinds_are_pinned",
-    "test_the_gate_draws_nothing_for_one_survivor",
+    "test_the_eleven_kinds_are_pinned",
     "test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate",
-    "test_the_drawn_rule_is_an_expression_of_integers_that_a_reader_computes_alike",
+    "test_a_rater_may_answer_unknown_and_a_proposal_may_not_be_unknown",
+    "test_a_proposals_file_may_carry_a_salt_after_format_and_hold_no_proposal",
     "test_no_file_stores_a_value_that_it_holds_a_second_time",
 ]
 decisions = ["review-pages"]
@@ -197,3 +192,13 @@ decisions = ["report-shows-both-answers"]
 [[consumers]]
 ref = "src/babregen/study.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_gate_prepare.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_review_results.py"
+kind = "test"
+note = ""

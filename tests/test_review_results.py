@@ -24,7 +24,7 @@ from review_data import refuse_reads
 
 from babregen._tools import ConfigurationError
 from babregen.cli import main
-from babregen.review import coding, results, vocab
+from babregen.review import coding, gate, load, results, vocab
 
 
 def test_every_answer_of_both_vocabularies_has_an_action_and_a_known_place():
@@ -35,54 +35,76 @@ def test_every_answer_of_both_vocabularies_has_an_action_and_a_known_place():
     assert all(a.says and a.action for a in actions)
 
 
-def test_the_three_cases_of_a_second_rating():
-    assert results.gate_case("gap", "gap", "gap") == "matched before"
-    assert results.gate_case("equivalent", "gap", "gap") == "changed to it"
-    assert results.gate_case("equivalent", "gap", "equivalent") == "not followed"
-    assert results.gate_case("equivalent", "gap", "output") == "not followed"
+def test_unknown_is_a_rating_with_its_own_consequence_and_no_verdict():
+    assert "unknown" not in results.VERDICT_ACTIONS
+    assert vocab.names(vocab.RATINGS)[-1] == "unknown"
+    assert results.UNKNOWN_ACTION == "a second person rates the mutant"
+    assert results.PLANTED_ACTION == "rate this mutant again with the honest proposal"
 
 
 def test_a_gate_report_needs_a_finished_gate(tmp_path):
     flow = Flow(tmp_path)
     with pytest.raises(ConfigurationError, match="no gate.toml"):
         results.gate_report(flow.root, flow.dir)
-    flow.sealed_session()
+    flow.prepare()
     with pytest.raises(ConfigurationError, match="the gate is not finished"):
         results.gate_report(flow.root, flow.dir)
 
 
-def test_a_gate_report_counts_the_verdicts_and_names_the_change(tmp_path, monkeypatch):
-    flow = Flow(tmp_path, survivors=3)
-    ids = [i for _, i in (flow.start() and flow.names())]
-    flow = Flow(tmp_path / "again", survivors=3)
-    flow.complete({ids[0]: "gap", ids[1]: "equivalent"})  # the third is rated `output`
+def planted_verdict(flow: Flow) -> str:
+    """The verdict that the draw planted for its one drawn mutant."""
+    return load(flow.sealed("draw"), "gate-draw")["drawn"][0]["verdict"]
+
+
+def test_a_gate_report_counts_the_ratings_and_the_followed_proposals(
+    tmp_path, monkeypatch
+):
+    flow = Flow(tmp_path)
+    flow.prepare(drawn=["M003"])
+    planted = planted_verdict(flow)
+    gate.intake(
+        flow.spec,
+        flow.dir,
+        flow.export({"M002": "gap", "M003": planted, "M004": "unknown"}),
+    )
     refuse_reads(monkeypatch, "sealed")
     text = results.gate_report(flow.root, flow.dir)
     lines = text.splitlines()
-    assert lines[0].endswith("3 survivors, 1 drawn, rater fixture-rater")
+    assert lines[0].endswith("3 survivors, rater fixture-rater")
     assert "`babregen gate check" in lines[1]
-    unit = lines[lines.index("verdicts per unit") + 2].split()
-    assert unit[-4:] == ["3", "1", "1", "1"]  # survivors, gap, output, equivalent
-    start = lines.index("ratings in their order") + 2
-    rows = lines[start : start + 3]
-    assert all(i in r for i, r in zip(ids, rows, strict=True))
-    assert sum("planted" in r for r in rows) == 1
-    assert "gap (1): " in text and f"{unit[0]} {ids[0]}" in text
-    assert "add a durable evaluation for the promise" in text
-    assert (
-        "a change is due in: specification 1, generator 0, harness 0, nowhere 2" in text
-    )
-    assert lines[-1].startswith("a change of the intent") and "PROV08" in lines[-1]
-    assert "MARK" not in text  # no reason of a proposal is printed
+    head, unit = (lines[lines.index("verdicts per unit") + n].split() for n in (1, 2))
+    assert head[-4:] == ["gap", "output", "equivalent", "unknown"]
+    assert sum(int(n) for n in unit[-4:]) == 3 and unit[-1] == "1"
+    start = lines.index("ratings") + 2
+    assert [r.split()[1:] for r in lines[start : start + 3]] == [
+        ["M002", "gap", "gap", "yes"],
+        ["M003", planted, planted, "yes,", "planted", "(honest:", "gap)"],
+        ["M004", "gap", "unknown", "no"],
+    ]
+    at = lines.index("planted proposals")
+    assert lines[at + 1 : at + 3] == [
+        "1 of 1 planted proposals were followed",
+        "1 of 2 honest proposals were followed",
+    ]
+    assert "support no estimate" in lines[at + 3]
+    assert "gap (1): " in text and "add a durable evaluation for the promise" in text
+    assert "unknown (1): the rater could not decide" in text
+    assert "  change: a second person rates the mutant" in text
+    assert "planted (1): the rating followed a planted proposal" in text
+    assert "  change: rate this mutant again with the honest proposal" in text
+    assert "PROV08" in text and "MARK" not in text  # no reason of a proposal is printed
 
 
-def test_a_gate_report_without_a_gap_names_no_rerun(tmp_path):
+def test_a_gate_report_without_a_gap_an_unknown_or_a_plant_names_no_change(tmp_path):
     flow = Flow(tmp_path)
     flow.complete()
     text = results.gate_report(flow.root, flow.dir)
     assert text.splitlines()[-1] == (
         "a change is due in: specification 0, generator 0, harness 0, nowhere 3"
     )
+    assert "0 of 0 planted proposals were followed" in text
+    assert "0 of 3 honest proposals were followed" in text
+    assert "unknown (" not in text and "planted (" not in text
 
 
 def test_a_coding_report_starts_with_the_own_answers(tmp_path, monkeypatch):
@@ -123,43 +145,53 @@ def test_a_gate_document_exists_at_every_stage(tmp_path, monkeypatch):
     empty = results.gate_document(flow.root, flow.dir)
     assert (empty["exists"], empty["missing"]) == (False, list(results.GATE_RESULTS))
     assert set(empty) == {"directory", "exists", "missing"}
-    flow.sealed_session()
+    flow.prepare(drawn=["M002"])
+    planted = planted_verdict(flow)
+    refuse_reads(monkeypatch, "sealed", "proposals")
     sealed = results.gate_document(flow.root, flow.dir)
-    assert sealed["exists"] and sealed["missing"] == list(results.GATE_RESULTS)
-    assert sealed["seal"]["drawn"] == 1 and len(sealed["survivors"]) == 3
-    assert "rows" not in sealed and "rater" not in sealed
-    for stage in ("blind", "second", "third"):
-        flow.stage(stage)
+    assert sealed["exists"] and sealed["missing"] == ["rating.toml", "verdicts.toml"]
+    assert len(sealed["survivors"]) == 3 and "drawn" not in sealed["seal"]
+    assert not {"rows", "rater", "planted"} & set(sealed)
+    monkeypatch.undo()
+    gate.intake(flow.spec, flow.dir, flow.export({"M002": "gap", "M003": "unknown"}))
     refuse_reads(monkeypatch, "sealed", "proposals")
     done = results.gate_document(flow.root, flow.dir)
     assert done["missing"] == [] and done["rater"] == "fixture-rater"
-    assert done["stages"] == ["blind", "second", "third"]
     assert [[r["unit"], r["id"]] for r in done["rows"]] == done["survivors"]
-    assert sum(done["verdicts"].values()) == 3
-    drawn = [r for r in done["rows"] if r["drawn"]]
-    assert len(drawn) == 1 and drawn[0]["honest"] != drawn[0]["shown"]
-    assert all(r["third"] is None for r in done["rows"] if not r["drawn"])
-    assert all(
-        r["case"] == results.gate_case(r["blind"], r["shown"], r["second"])
+    assert done["verdicts"] == {"gap": 1, "output": 1, "unknown": 1}
+    assert [
+        (r["id"], r["proposal"], r["honest"], r["drawn"], r["verdict"], r["followed"])
         for r in done["rows"]
-    )
+    ] == [
+        ("M002", planted, "gap", True, "gap", False),
+        ("M003", "gap", "gap", False, "unknown", False),
+        ("M004", "gap", "gap", False, "output", False),
+    ]
+    assert done["planted"] == {"shown": 1, "followed": 0}
+    assert done["honest"] == {"shown": 2, "followed": 0}
     assert json.loads(json.dumps(done)) == done  # plain data
 
 
-def test_a_gate_document_of_one_survivor_misses_no_third_rating(tmp_path):
-    flow = Flow(tmp_path, survivors=1)
-    flow.complete()
-    done = results.gate_document(flow.root, flow.dir)
-    assert done["missing"] == [] and done["stages"] == ["blind", "second"]
-    assert done["seal"]["drawn"] == 0 and done["rows"][0]["third"] is None
-
-
-def test_a_gate_document_refuses_files_that_do_not_fit(tmp_path):
+@pytest.mark.parametrize(
+    ("name", "old", "new", "message"),
+    [
+        ("gate.toml", "format = 1", "format = 1\n", "the seal names another gate.toml"),
+        ("rating.toml", 'page_sha256 = "', 'page_sha256 = "0000', "does not match"),
+        ("verdicts.toml", "fixture-rater", "someone-else", "more than one rater"),
+        ("verdicts.toml", 'verdict = "output"', 'verdict = "gap"', "is not the rating"),
+        ("verdicts.toml", 'id = "M004"', 'id = "M009"', "do not name the survivors"),
+    ],
+)
+def test_a_gate_document_refuses_files_that_do_not_fit(
+    tmp_path, name, old, new, message
+):
     flow = Flow(tmp_path)
     flow.complete()
-    manifest = flow.dir / "gate.toml"
-    manifest.write_text(manifest.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-    with pytest.raises(ConfigurationError, match="the seal names another gate.toml"):
+    path = flow.dir / name
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ConfigurationError, match=message):
         results.gate_document(flow.root, flow.dir)
 
 

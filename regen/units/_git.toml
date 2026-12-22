@@ -63,16 +63,6 @@ kind = "code"
 note = ""
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_gate_check.py"
-kind = "test"
-note = ""
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_gate_git.py"
-kind = "test"
-note = ""
-
-[[consumers]]
 ref = "tests/test_regen_eval_review_runs.py"
 kind = "test"
 note = ""
@@ -172,8 +162,8 @@ branch without upstream and otherwise says whether the commit is on it, and upst
 the remote and branch of the configuration or the empty string."""
 reason = """
 The gate and the coding step decide from these answers whether an evidence file was committed
-once, in the right order and pushed before a page was built. A wrong answer opens a page too
-early or refuses a correct review."""
+once and in the right order. A wrong answer opens a page too early or refuses a correct
+review."""
 evaluations = ["test_the_questions_about_commits", "test_a_branch_without_upstream_has_none"]
 decisions = ["git-has-one-starter"]
 

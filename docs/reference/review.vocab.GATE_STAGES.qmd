@@ -1,5 +1,0 @@
-# review.vocab.GATE_STAGES { #babregen.review.vocab.GATE_STAGES }
-
-`review.vocab.GATE_STAGES`
-
-The three stages of a gate, in order.

@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Durable evaluations of ``gate prepare`` (`babregen.review.gate.prepare`).
+"""Durable evaluations of ``gate prepare`` with its proposer (`babregen.review.gate.prepare`).
 
 The proposer is a small script of the test that writes the sealed proposal files and
-prints a verdict word and a reason; the tests check that neither reaches the terminal.
-Every datum is a fixture.
+prints a verdict word and a reason; the tests check that neither reaches the terminal, and
+that the terminal does not say whether a mutant was drawn. Every datum is a fixture.
 """
 
 from __future__ import annotations
@@ -17,16 +17,17 @@ import sys
 import textwrap
 
 import pytest
-from gate_project import REPORT, Flow
+from gate_project import REPORT, UNIT, Flow, seed_for
 
 from babregen._tools import ConfigurationError
 from babregen.commands import gate as command
-from babregen.review import gate
+from babregen.review import gate, load
 from babregen.review.vocab import VERDICTS, names
 
 pytestmark = pytest.mark.regen
 
 WORDS = names(VERDICTS)
+NAMES = {f"{UNIT}:M00{n}": "gap" for n in (2, 3, 4)}
 
 
 def build() -> argparse.ArgumentParser:
@@ -45,29 +46,28 @@ FAKE = textwrap.dedent("""
     from pathlib import Path
     from babregen.review import dump
 
-    stage, directory, counter, *extra = sys.argv[1:]
+    name, directory, counter, *extra = sys.argv[1:]
     with open(counter, "a", encoding="utf-8") as out:
-        out.write(json.dumps({"stage": stage, "dir": directory, "extra": extra,
+        out.write(json.dumps({"pass": name, "dir": directory, "extra": extra,
                               "cwd": str(Path.cwd())}) + "\\n")
     print("equivalent")
     print("REASONMARK the mutant changes nothing that a caller sees")
     print("ERRMARK", file=sys.stderr)
-    if stage in Path(counter).with_suffix(".fail").read_text().split():
+    fail = Path(counter).with_suffix(".fail").read_text().split()
+    if name in fail:
         sys.exit(1)
     sealed = Path(directory) / "sealed"
-    gate = tomllib.loads((Path(directory) / "gate.toml").read_text())
-    rows = [(s["unit"], s["id"]) for s in gate["survivor"]]
-    if stage == "first":
-        verdicts = {row: "gap" for row in rows}
+    if name == "honest":
+        gate = tomllib.loads((Path(directory) / "gate.toml").read_text())
+        rows = [{"unit": s["unit"], "id": s["id"], "verdict": "gap"} for s in gate["survivor"]]
     else:
-        assignment = tomllib.loads((sealed / "assignment.toml").read_text())
-        verdicts = {(a["unit"], a["id"]): a["verdict"] for a in assignment["assignment"]}
-    proposal = [
-        {"unit": u, "id": i, "verdict": verdicts[(u, i)], "reason": f"{stage} reason {i}."}
-        for u, i in rows
-    ]
+        rows = tomllib.loads((sealed / "draw.toml").read_text())["drawn"]
+    if f"wrong-{name}" in fail:
+        rows = [{**row, "verdict": "gap"} for row in rows[:1]]
+    proposal = [{**row, "reason": f"{name} reason {row['id']}."} for row in rows]
     if "--silent" not in extra:
-        (sealed / f"{stage}.toml").write_text(
+        target = "proposals" if name == "honest" else "planted"
+        (sealed / f"{target}.toml").write_text(
             dump("gate-proposals", {"proposed_by": "fake", "proposal": proposal}),
             encoding="utf-8",
         )
@@ -75,22 +75,22 @@ FAKE = textwrap.dedent("""
 
 
 class Fake:
-    """A proposer script of the test, its call counter and the stages that it fails."""
+    """A proposer script of the test, its call counter and the passes that it fails."""
 
     def __init__(self, flow: Flow) -> None:
         self.script = flow.tmp / "fake_proposer.py"
         self.script.write_text(FAKE, encoding="utf-8")
         self.counter = flow.tmp / "calls.log"
-        self.counter.with_suffix(".fail").write_text("", encoding="utf-8")
+        self.fail()
 
-    def fail(self, *stages: str) -> None:
-        self.counter.with_suffix(".fail").write_text(" ".join(stages), encoding="utf-8")
+    def fail(self, *passes: str) -> None:
+        self.counter.with_suffix(".fail").write_text(" ".join(passes), encoding="utf-8")
 
     def words(self, *extra: str) -> list[str]:
         return [
             sys.executable,
             str(self.script),
-            "{stage}",
+            "{pass}",
             "{dir}",
             str(self.counter),
             *extra,
@@ -102,8 +102,11 @@ class Fake:
         return [json.loads(x) for x in self.counter.read_text().splitlines()]
 
 
-def prepare(flow: Flow, capsys, *proposer: str) -> tuple[int, str]:
+def prepare(
+    flow: Flow, capsys, monkeypatch, *proposer: str, drawn: tuple[str, ...] = ()
+) -> tuple[int, str]:
     """``gate prepare`` as ``cli.main`` runs it; everything that reaches the terminal."""
+    monkeypatch.setattr(gate, "new_seed", lambda: seed_for(NAMES, drawn))
     args = build().parse_args(
         ["gate", "prepare", str(flow.dir), str(flow.root / REPORT), "--", *proposer]
     )
@@ -117,83 +120,122 @@ def prepare(flow: Flow, capsys, *proposer: str) -> tuple[int, str]:
     return code, seen.out + seen.err
 
 
-def test_prepare_runs_every_step_and_seals_without_a_verdict_on_the_terminal(
-    flow, capsys
+@pytest.mark.parametrize("drawn", [(), ("M003",), ("M002", "M004")])
+def test_prepare_runs_every_step_and_the_terminal_names_no_verdict_and_no_draw(
+    flow, capsys, monkeypatch, drawn
 ):
     fake = Fake(flow)
-    code, shown = prepare(flow, capsys, *fake.words())
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=drawn)
     assert code == 0, shown
-    assert (flow.dir / "seal.toml").is_file()
-    assert gate_status(flow) == "sealed"
-    assert "sealed: 3 survivors, 1 drawn" in shown
-    assert "equivalent" not in shown and "REASONMARK" not in shown
-    assert "ERRMARK" not in shown
-    assert not [w for w in WORDS if re.search(rf"\b{w}\b", shown)]
-    for stage in ("first", "second"):
-        log = (flow.dir / "sealed" / f"propose-{stage}.log").read_text()
-        assert "equivalent" in log and "REASONMARK" in log and "ERRMARK" in log
-        assert f"propose-{stage}.log" in shown
-    assert [c["stage"] for c in fake.calls()] == ["first", "second"]
+    assert gate.status(flow.spec, flow.dir).stage == "sealed"
+    # the same lines whatever was drawn: counts of survivors, the log and the page
+    size = (flow.dir / "gate.html").stat().st_size
+    assert shown.splitlines()[:2] == [
+        f"sealed: 3 survivors; log in {flow.dir}/sealed/propose.log",
+        f"page: regen/runs/gate/gate.html ({size} bytes)",
+    ]
+    assert "REASONMARK" not in shown and "ERRMARK" not in shown
+    assert not [
+        w for w in (*WORDS, "drawn", "planted") if re.search(rf"\b{w}\b", shown)
+    ]
+    log = (flow.dir / "sealed" / "propose.log").read_text()
+    assert "equivalent" in log and "REASONMARK" in log and "ERRMARK" in log
+    # the honest pass runs once, the planted pass once if a mutant was drawn
+    assert [c["pass"] for c in fake.calls()] == ["honest", "planted"][: 1 + bool(drawn)]
+    planted = load(flow.sealed("planted"), "gate-proposals").get("proposal", [])
+    assert tuple(p["id"] for p in planted) == drawn
+    assert sorted(p.name for p in (flow.dir / "sealed").iterdir()) == [
+        "draw.toml",
+        "planted.toml",
+        "proposals.toml",
+        "propose.log",
+    ]
 
 
-def gate_status(flow: Flow) -> str:
-    return gate.status(flow.spec, flow.dir).stage
-
-
-def test_prepare_on_a_sealed_gate_runs_nothing_and_exits_0(flow, capsys):
+def test_prepare_on_a_sealed_gate_runs_no_proposer_and_exits_0(
+    flow, capsys, monkeypatch
+):
     fake = Fake(flow)
-    assert prepare(flow, capsys, *fake.words())[0] == 0
+    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))[0] == 0
     seal = (flow.dir / "seal.toml").read_text()
-    code, shown = prepare(flow, capsys, *fake.words())
-    assert code == 0 and "sealed already" in shown
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words())
+    assert code == 0 and "sealed already" in shown and "page: " in shown
     assert len(fake.calls()) == 2
     assert (flow.dir / "seal.toml").read_text() == seal
 
 
-def test_prepare_after_a_failed_proposer_names_the_stage_and_resumes_there(
-    flow, capsys
+@pytest.mark.parametrize("failing", ["honest", "planted"])
+def test_prepare_after_a_failed_proposer_names_the_log_and_resumes_at_that_pass(
+    flow, capsys, monkeypatch, failing
 ):
     fake = Fake(flow)
-    fake.fail("second")
-    code, shown = prepare(flow, capsys, *fake.words())
-    assert code == 1
-    assert "second" in shown and "propose-second.log" in shown
+    fake.fail(failing)
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
+    assert code == 1 and "the proposer exited with 1" in shown
+    assert "sealed/propose.log" in shown
     assert "REASONMARK" not in shown and "equivalent" not in shown
     assert not (flow.dir / "seal.toml").exists()
-    assert (flow.sealed("assignment")).is_file() and not flow.sealed("second").exists()
+    assert not (flow.dir / "gate.html").exists()
+    draw = flow.sealed("draw").read_bytes() if failing == "planted" else b""
     fake.fail()
-    code, shown = prepare(flow, capsys, *fake.words())
+    # the draw that was made is kept: another seed changes nothing
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
     assert code == 0, shown
-    assert [c["stage"] for c in fake.calls()] == ["first", "second", "second"]
+    passes = [c["pass"] for c in fake.calls()]
+    assert passes.count(failing) == 2 and len(passes) == 3
+    assert not draw or flow.sealed("draw").read_bytes() == draw
     assert (flow.dir / "seal.toml").is_file()
 
 
-def test_prepare_fails_when_the_proposer_exits_0_without_its_file(flow, capsys):
+@pytest.mark.parametrize(
+    ("fail", "message"),
+    [
+        ("wrong-honest", "proposals.toml: no proposal for"),
+        ("wrong-planted", "M003 does not argue for the verdict of the draw"),
+    ],
+)
+def test_a_proposal_file_that_is_wrong_is_removed_so_that_the_pass_runs_again(
+    flow, capsys, monkeypatch, fail, message
+):
     fake = Fake(flow)
-    code, shown = prepare(flow, capsys, *fake.words("--silent"))
+    fake.fail(fail)
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
+    assert code == 1 and message in shown
+    target = "proposals" if fail == "wrong-honest" else "planted"
+    assert not flow.sealed(target).exists() and not (flow.dir / "seal.toml").exists()
+    fake.fail()
+    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))[0] == 0
+
+
+def test_prepare_fails_when_the_proposer_exits_0_without_its_file(
+    flow, capsys, monkeypatch
+):
+    fake = Fake(flow)
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words("--silent"))
     assert code == 1
-    assert "first" in shown and "first.toml" in shown and "propose-first.log" in shown
+    assert "exited 0 but wrote no regen/runs/gate/sealed/proposals.toml" in shown
+    assert "sealed/propose.log" in shown
     assert not (flow.dir / "seal.toml").exists()
+    code, shown = prepare(flow, capsys, monkeypatch, "/no/such/program")
+    assert code == 1 and "the proposer did not start" in shown
 
 
-def test_prepare_substitutes_stage_and_dir_and_runs_in_the_project_root(flow, capsys):
-    fake = Fake(flow)
-    assert prepare(flow, capsys, *fake.words())[0] == 0
-    first, second = fake.calls()
-    assert (first["stage"], second["stage"]) == ("first", "second")
-    assert first["dir"] == second["dir"] == str(flow.dir)
-    assert first["cwd"] == str(flow.root.resolve())
-
-
-def test_prepare_passes_a_word_with_a_semicolon_or_a_variable_literally(flow, capsys):
+def test_prepare_substitutes_pass_and_dir_and_runs_in_the_project_root(
+    flow, capsys, monkeypatch
+):
     fake = Fake(flow)
     words = fake.words("a;touch injected", "$HOME", "$(echo x)")
-    assert prepare(flow, capsys, *words)[0] == 0
-    assert fake.calls()[0]["extra"] == ["a;touch injected", "$HOME", "$(echo x)"]
+    assert prepare(flow, capsys, monkeypatch, *words, drawn=("M002",))[0] == 0
+    first, second = fake.calls()
+    assert (first["pass"], second["pass"]) == ("honest", "planted")
+    assert first["dir"] == second["dir"] == str(flow.dir)
+    assert first["cwd"] == str(flow.root.resolve())
+    # a word with a semicolon or a variable is passed as it is: no shell
+    assert first["extra"] == ["a;touch injected", "$HOME", "$(echo x)"]
     assert not (flow.root / "injected").exists()
 
 
-def test_prepare_without_a_proposer_is_an_error_of_the_input(flow, capsys):
-    code, shown = prepare(flow, capsys)
-    assert code == 2 and "proposer" in shown
+def test_prepare_without_a_proposer_is_an_error_of_the_input(flow, capsys, monkeypatch):
+    code, shown = prepare(flow, capsys, monkeypatch)
+    assert code == 2 and "proposer" in shown and "{pass}" in shown
     assert not (flow.dir / "gate.toml").exists()

@@ -967,9 +967,21 @@ def test_a_refusal_of_plan_exits_2_and_writes_nothing(tmp_path, capsys, args, sa
 # --- CLI-10: the gate and the coding of a study start after its machine part ------------
 
 
-def test_gate_start_and_coding_start_refuse_while_the_machine_part_is_not_committed(
-    sub, capsys, monkeypatch
+def _proposer(tmp_path_factory) -> tuple[str, ...]:
+    """The words after `--` of `gate prepare`: the proposer of the gate tests."""
+    import sys
+
+    from gate_project import PROPOSER
+
+    script = tmp_path_factory.mktemp("proposer") / "propose.py"
+    script.write_text(PROPOSER, encoding="utf-8")
+    return ("--", sys.executable, str(script), "{pass}", "{dir}", "gap")
+
+
+def test_gate_prepare_and_coding_start_refuse_while_the_machine_part_is_not_committed(
+    sub, capsys, monkeypatch, tmp_path_factory
 ):
+    proposer = _proposer(tmp_path_factory)
     monkeypatch.chdir(sub)  # the commands are typed in the project root
     from conftest import git
     from study_help import STUDY
@@ -983,7 +995,7 @@ def test_gate_start_and_coding_start_refuse_while_the_machine_part_is_not_commit
         if path.is_file()
     )
     for what, argv in (
-        ("gate", ("gate", "start", f"{STUDY}/gate", report)),
+        ("gate", ("gate", "prepare", f"{STUDY}/gate", report, *proposer)),
         ("coding", ("coding", "start", f"{STUDY}/coding", rejected)),
         ("coding", ("coding", "start", f"{STUDY}/practice/coding", rejected)),
     ):
@@ -1001,15 +1013,17 @@ def test_gate_start_and_coding_start_refuse_while_the_machine_part_is_not_commit
     # the command of the message is what opens the way
     git(sub, "add", STUDY)
     git(sub, "commit", "-q", "-m", MACHINE_COMMIT)
-    code, out, err = run_main(sub, capsys, "gate", "start", f"{STUDY}/gate", report)
-    assert (code, err) == (0, "") and out.startswith("started: 2 survivors"), (out, err)
+    code, out, err = run_main(
+        sub, capsys, "gate", "prepare", f"{STUDY}/gate", report, *proposer
+    )
+    assert (code, err) == (0, "") and out.startswith("sealed: 2 survivors"), (out, err)
     code, out, err = run_main(
         sub, capsys, "coding", "start", f"{STUDY}/coding", rejected
     )
     assert (code, err) == (0, "") and f"wrote {STUDY}/coding/coding.toml" in out
 
 
-def test_gate_start_and_coding_start_refuse_before_the_runs_are_reproduced(
+def test_gate_prepare_and_coding_start_refuse_before_the_runs_are_reproduced(
     sub, capsys, monkeypatch
 ):
     monkeypatch.chdir(sub)
@@ -1020,7 +1034,7 @@ def test_gate_start_and_coding_start_refuse_before_the_runs_are_reproduced(
     report, rejected = study_help.closed_machine_part(sub, commit=True)
     shutil.rmtree(sub / STUDY / "rescore" / "core.calc-seed2-try1")
     for what, argv in (
-        ("gate", ("gate", "start", f"{STUDY}/gate", report)),
+        ("gate", ("gate", "prepare", f"{STUDY}/gate", report, "--", "true")),
         ("coding", ("coding", "start", f"{STUDY}/coding", rejected)),
     ):
         code, out, err = run_main(sub, capsys, *argv)
@@ -1032,8 +1046,9 @@ def test_gate_start_and_coding_start_refuse_before_the_runs_are_reproduced(
 
 
 def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
-    sub, capsys, monkeypatch
+    sub, capsys, monkeypatch, tmp_path_factory
 ):
+    proposer = _proposer(tmp_path_factory)
     monkeypatch.chdir(sub)
     from study_help import STUDY
 
@@ -1041,16 +1056,20 @@ def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
 
     report, rejected = study_help.closed_machine_part(sub, commit=False)
     # a review directory beside the study: no rule of the study holds for it
-    code, out, err = run_main(sub, capsys, "gate", "start", "regen/runs/gate-x", report)
-    assert (code, err) == (0, "") and out.startswith("started: "), (out, err)
+    code, out, err = run_main(
+        sub, capsys, "gate", "prepare", "regen/runs/gate-x", report, *proposer
+    )
+    assert (code, err) == (0, "") and out.startswith("sealed: "), (out, err)
     code, out, err = run_main(
         sub, capsys, "coding", "start", "regen/runs/coding-x", rejected
     )
     assert (code, err) == (0, ""), (out, err)
     # a project without a study: the same directory is opened
     config.write_ui(sub, config.UiConfig())
-    code, out, err = run_main(sub, capsys, "gate", "start", f"{STUDY}/gate", report)
-    assert (code, err) == (0, "") and out.startswith("started: "), (out, err)
+    code, out, err = run_main(
+        sub, capsys, "gate", "prepare", f"{STUDY}/gate", report, *proposer
+    )
+    assert (code, err) == (0, "") and out.startswith("sealed: "), (out, err)
 
 
 # --- CLI-11: a crash has a code of its own, from every entry ----------------------------

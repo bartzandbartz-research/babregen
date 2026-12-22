@@ -23,8 +23,9 @@ from babregen.review.vocab import (
     CATEGORIES,
     CONFIDENCE,
     GAP_ANSWERS,
+    PLANT_PROBABILITY,
+    RATINGS,
     VERDICTS,
-    drawn_count,
     names,
 )
 
@@ -38,9 +39,7 @@ KIND_NAMES = {
     "mutation",
     "gate",
     "gate-proposals",
-    "gate-assignment",
-    "gate-shown",
-    "gate-key",
+    "gate-draw",
     "gate-seal",
     "gate-rating",
     "gate-verdicts",
@@ -53,7 +52,7 @@ def written(tmp_path: Path, kind: str, data: dict | None = None) -> Path:
     return path
 
 
-def test_the_thirteen_kinds_are_pinned():
+def test_the_eleven_kinds_are_pinned():
     assert set(KINDS) == KIND_NAMES == set(FIELDS) == set(DATA)
     assert FORMAT == 1
 
@@ -111,13 +110,11 @@ def test_an_unknown_key_is_refused_at_every_level(tmp_path: Path):
 
 
 def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
-    data = {k: v for k, v in DATA["gate-seal"].items() if k != "drawn"}
-    with pytest.raises(ConfigurationError, match="missing key `drawn`"):
+    data = {k: v for k, v in DATA["gate-seal"].items() if k != "survivors"}
+    with pytest.raises(ConfigurationError, match="missing key `survivors`"):
         dump("gate-seal", data)
-    bare = copy.deepcopy(DATA["gate-rating"])
-    for row in bare["rating"]:
-        del row["proposal_shown"], row["proposal_honest"]
-    assert "proposal_shown" not in dump("gate-rating", bare)
+    bare = {k: v for k, v in DATA["gate-draw"].items() if k != "drawn"}
+    assert "drawn" not in dump("gate-draw", bare)
 
 
 @pytest.mark.parametrize(
@@ -125,8 +122,8 @@ def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
     [
         ("gate-seal", "survivors", "3", "must be an integer"),
         ("gate-seal", "survivors", True, "must be an integer"),
-        ("gate-seal", "key_sha256", 7, "must be a string"),
-        ("gate-seal", "key_sha256", "xyz", "does not match"),
+        ("gate-seal", "draw_sha256", 7, "must be a string"),
+        ("gate-seal", "draw_sha256", "xyz", "does not match"),
         ("gate-seal", "sealed_at", "yesterday", "does not match"),
         ("gate-seal", "sealed_at", "2026-13-45T25:61:61Z", "not a date and time"),
         ("gate-seal", "sealed_at", "2026-02-30T10:00:00Z", "not a date and time"),
@@ -139,9 +136,9 @@ def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
         ("mutation", "base", "abc", "does not match"),
         ("proposal-check", "category", "bad luck", "is not one of"),
         ("proposal-check", "comment", "", "must not be empty"),
-        ("gate-rating", "stage", "fourth", "is not one of"),
-        ("gate", "vocabulary", "gate/2", "is not one of"),
-        ("gate-assignment", "salt", "a" * 63, "does not match"),
+        ("gate-draw", "probability", 1, "must be a float"),
+        ("gate", "vocabulary", "gate/1", "is not one of"),
+        ("gate-draw", "salt", "a" * 63, "does not match"),
     ],
 )
 def test_a_wrong_type_or_word_is_refused(kind, key, value, message):
@@ -226,8 +223,33 @@ def test_load_names_the_file_and_refuses_what_is_not_toml(tmp_path: Path):
         dump("report", {})
 
 
-def test_the_gate_draws_nothing_for_one_survivor():
-    assert [drawn_count(n) for n in (1, 2, 5, 10, 14, 15, 31)] == [0, 1, 1, 1, 1, 2, 3]
+def test_a_rater_may_answer_unknown_and_a_proposal_may_not_be_unknown():
+    assert names(RATINGS) == (*names(VERDICTS), "unknown") and PLANT_PROBABILITY == 0.1
+    for kind, table in (("gate-rating", "rating"), ("gate-verdicts", "verdict")):
+        assert DATA[kind][table][0]["verdict"] == "unknown"
+        dump(kind, DATA[kind])
+        data = copy.deepcopy(DATA[kind])
+        data[table][0]["proposal"] = "unknown"
+        with pytest.raises(ConfigurationError, match="proposal.*is not one of"):
+            dump(kind, data)
+    for kind, table in (("gate-proposals", "proposal"), ("gate-draw", "drawn")):
+        data = copy.deepcopy(DATA[kind])
+        data[table][0]["verdict"] = "unknown"
+        with pytest.raises(ConfigurationError, match="verdict.*is not one of"):
+            dump(kind, data)
+
+
+def test_a_proposals_file_may_carry_a_salt_after_format_and_hold_no_proposal(tmp_path):
+    data = DATA["gate-proposals"]
+    assert "salt" not in dump("gate-proposals", data)
+    text = dump("gate-proposals", {**data, "salt": "a" * 64})
+    assert text.startswith(f'format = 1\nsalt = "{"a" * 64}"\nproposed_by =')
+    path = tmp_path / "proposals.toml"
+    path.write_text(text, encoding="utf-8")
+    assert load(path, "gate-proposals")["salt"] == "a" * 64
+    with pytest.raises(ConfigurationError, match="salt"):
+        validate("gate-proposals", {**data, "salt": "xyz"})
+    assert "[[proposal]]" not in dump("gate-proposals", {**data, "proposal": []})
 
 
 def test_no_file_stores_a_value_that_it_holds_a_second_time():
@@ -238,29 +260,18 @@ def test_no_file_stores_a_value_that_it_holds_a_second_time():
         return {f.key for f in fields}
 
     assert not {"key", "first_line"} & keys("gate", "survivor")
-    assert "drawn" not in keys("gate-key")
-    assert "from" not in keys("gate-verdicts", "verdict")
+    # whether a mutant was drawn follows from its two proposals, and how many were drawn
+    # is in no file outside sealed/
+    assert not {"drawn", "followed"} & keys("gate-verdicts", "verdict")
+    assert "drawn" not in keys("gate-seal") and "stage" not in keys("gate-rating")
     # what stays summarises another file, and `check` compares it with its source
-    assert {"survivors", "drawn"} <= keys("gate-seal")
-    assert "survivors" in keys("gate-key") and "drawn" in keys(
-        "gate-verdicts", "verdict"
-    )
+    assert "survivors" in keys("gate-seal")
     assert "has_report" in keys("coding", "run")
     assert {"evaluations_failed", "evaluations_total"} <= keys("proposal")
 
 
-def test_the_drawn_rule_is_an_expression_of_integers_that_a_reader_computes_alike():
-    from babregen.review.vocab import DRAWN_RULE
-
-    assert DRAWN_RULE == "0 if n == 1 else max(1, (n + 5) // 10)"
-    assert [drawn_count(n) for n in (24, 25, 26, 35, 45, 100)] == [2, 3, 3, 4, 5, 10]
-    for n in range(1, 400):
-        assert drawn_count(n) == eval(DRAWN_RULE, {}, {"n": n})  # the recorded text
-        assert drawn_count(n) == (0 if n == 1 else max(1, int(n / 10 + 0.5)))
-
-
 def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
-    from babregen.review.vocab import CODING_VOCABULARY, GATE_STAGES, GATE_VOCABULARY
+    from babregen.review.vocab import CODING_VOCABULARY, GATE_VOCABULARY
 
     assert names(CATEGORIES) == (
         "missing knowledge",
@@ -272,8 +283,7 @@ def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
     assert names(VERDICTS) == ("gap", "output", "equivalent")
     assert names(CONFIDENCE) == ("high", "medium", "low")
     assert names(GAP_ANSWERS) == ("yes", "partly", "no")
-    assert GATE_STAGES == ("blind", "second", "third")
-    assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/1", "gate/1")
+    assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/1", "gate/2")
 
 
 def test_the_seconds_of_a_step_are_the_later_stamp_minus_the_earlier():

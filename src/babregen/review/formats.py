@@ -165,6 +165,7 @@ _CATEGORY = vocab.names(vocab.CATEGORIES)
 _CONFIDENCE = vocab.names(vocab.CONFIDENCE)
 _GAP = vocab.names(vocab.GAP_ANSWERS)
 _VERDICT = vocab.names(vocab.VERDICTS)
+_RATING = vocab.names(vocab.RATINGS)
 
 _QUOTE = (
     _t("role", vocab=vocab.QUOTE_ROLES),
@@ -292,7 +293,6 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         _t("babregen_version"),
         _time("created"),
         _t("vocabulary", vocab=(vocab.GATE_VOCABULARY,)),
-        _t("drawn_rule", vocab=(vocab.DRAWN_RULE,)),
         _table(
             "report",
             (
@@ -324,64 +324,40 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         _FORMAT,
         _t("salt", pattern=_SHA, required=False),
         _t("proposed_by"),
-        _table("proposal", (*_UNIT_ID_VERDICT, _t("reason"))),
+        _table("proposal", (*_UNIT_ID_VERDICT, _t("reason")), required=False),
     ),
-    "gate-assignment": (
+    "gate-draw": (
         _FORMAT,
         _t("salt", pattern=_SHA),
-        _table("assignment", _UNIT_ID_VERDICT),
-    ),
-    "gate-shown": (
-        _FORMAT,
-        _t("salt", pattern=_SHA),
-        _table("proposal", (*_UNIT_ID_VERDICT, _t("reason"))),
-    ),
-    "gate-key": (
-        _FORMAT,
-        _t("salt", pattern=_SHA),
-        _i("survivors"),
-        _table(
-            "drawn_mutant",
-            (
-                _t("unit"),
-                _t("id"),
-                _t("shown_verdict", vocab=_VERDICT),
-                _t("shown_reason"),
-                _t("honest_verdict", vocab=_VERDICT),
-                _t("honest_reason"),
-            ),
-            required=False,
-        ),
+        _t("seed", pattern=_SHA),
+        Field("probability", "float"),
+        _table("drawn", _UNIT_ID_VERDICT, required=False),
     ),
     "gate-seal": (
         _FORMAT,
         _time("sealed_at"),
         _sha("gate_sha256"),
         _i("survivors"),
-        _i("drawn"),
-        _sha("key_sha256"),
-        _sha("shown_sha256"),
-        _sha("first_sha256"),
-        _sha("second_sha256"),
-        _sha("assignment_sha256"),
+        _sha("proposals_sha256"),
+        _sha("planted_sha256"),
+        _sha("draw_sha256"),
+        _sha("page_sha256"),
     ),
     "gate-rating": (
         _FORMAT,
-        _t("stage", vocab=vocab.GATE_STAGES),
         _t("rater"),
         _sha("page_sha256"),
-        _sha("seal_sha256"),
-        _sha("previous_sha256", blank=True),
         _time("exported_at"),
         _table(
             "rating",
             (
-                *_UNIT_ID_VERDICT,
+                _t("unit"),
+                _t("id"),
+                _t("verdict", vocab=_RATING),
                 _t("reason", oneline=True),
                 _time("shown_at"),
                 _time("rated_at"),
-                _t("proposal_shown", required=False, vocab=_VERDICT),
-                _t("proposal_honest", required=False, vocab=_VERDICT),
+                _t("proposal", vocab=_VERDICT),
             ),
         ),
     ),
@@ -392,9 +368,12 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         _table(
             "verdict",
             (
-                *_UNIT_ID_VERDICT,
+                _t("unit"),
+                _t("id"),
+                _t("verdict", vocab=_RATING),
                 _t("reason"),
-                _b("drawn"),
+                _t("proposal", vocab=_VERDICT),
+                _t("honest", vocab=_VERDICT),
             ),
         ),
     ),
@@ -403,7 +382,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
 table is an error. There are 13 kinds."""
 
 KINDS = tuple(FIELDS)
-"""The names of the 13 file kinds."""
+"""The names of the 11 file kinds."""
 
 
 def _kind(kind: str) -> tuple[Field, ...]:
@@ -613,9 +592,8 @@ def dump(kind: str, data: dict[str, object]) -> str:
 
         print(dump("gate-seal", {
             "sealed_at": "2026-01-01T00:00:00Z", "gate_sha256": "a" * 64,
-            "survivors": 3, "drawn": 1, "key_sha256": "b" * 64,
-            "shown_sha256": "c" * 64, "first_sha256": "d" * 64,
-            "second_sha256": "e" * 64, "assignment_sha256": "f" * 64,
+            "survivors": 3, "proposals_sha256": "b" * 64, "planted_sha256": "c" * 64,
+            "draw_sha256": "d" * 64, "page_sha256": "e" * 64,
         }))
         ```
     """

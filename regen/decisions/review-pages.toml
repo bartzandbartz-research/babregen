@@ -5,9 +5,11 @@
 # on it (with one survivor no proposal is drawn). The text was brought in line with the
 # build on 2026-11-29: the points where the build deviates from the design are marked
 # "as built". On 2026-11-30 the maintainer decided that the coding is two offline pages, one
-# per stage, as the gate is, and not one page with an in-page reveal: clauses (3), (6) and (9)
-# and the alternatives were changed to say so. The maintainer reads the record, rewrites what
-# he sees differently and sets approved_by; nobody else does.
+# per stage, and not one page with an in-page reveal: clauses (3), (6) and (9)
+# and the alternatives were changed to say so. On 2026-12-22 the gate became one step: clauses
+# (7) and (8) went to the decision one-step-gate, and an agent brought the other clauses in line
+# with it. The maintainer reads the record, rewrites what he sees differently and sets
+# approved_by; nobody else does.
 
 title = "The two human steps of the study, the coding of failures and the gate on surviving mutants, are the command groups coding and gate, with offline pages and numbered file formats"
 date = 2026-11-29
@@ -15,7 +17,7 @@ status = "active"
 driver = """
 The human steps of the study on 0.1.0 were done with one-off scripts kept outside the
 tool: a page that a person codes failed runs on, and a gate on the surviving mutants with a
-random plant, a seal and three pages. The scripts have defects that the numbers of the
+random plant and a seal. The scripts have defects that the numbers of the
 study depend on. The seal publishes unsalted hashes of files with very few possible
 contents, so a rater can recover which proposals were drawn. The page keeps its answers
 under one fixed key of the browser, so two pages share their state. The output of
@@ -26,7 +28,7 @@ copy the scripts and their defects. The steps belong in the tool, under the stab
 contract, so that an archive can be checked by a reader who did not run them."""
 decision = """
 (1) Two command groups. `babregen coding` has the subcommands start, check, page and intake;
-`babregen gate` has start, assign, seal, page, intake and check: ten subcommands. They
+`babregen gate` has prepare, intake and check (decision one-step-gate). They
 stand after add-consumer in the order of --help (positions 16 and 17). Both take the review
 directory DIR as the first argument, need regen/, and share one engine in the subpackage
 babregen.review. Exit codes are the same for every subcommand: 0 on success; 1 when content
@@ -46,10 +48,10 @@ wrong type, a value outside its vocabulary or another format number, and a write
 the keys in the order of the table, so the bytes are stable. A reader also refuses a text of
 white space only and a time stamp that is no date of the calendar. No file holds a value that
 can be computed from the same file or from a rule alone (revised, followed, seconds per step,
-the key of a survivor, the first line of its excerpt, the stage of a verdict, the number of
-rows of the key). A value that sums up another file is kept only where check compares it with
-its source: survivors and drawn in seal.toml, survivors in key.toml, drawn in verdicts.toml,
-has_report in coding.toml, evaluations_failed and evaluations_total in a proposal.
+the key of a survivor, the first line of its excerpt). A value that sums up another file is
+kept only where check compares it with its source: survivors in seal.toml, the shown and the
+honest proposal in verdicts.toml, has_report in coding.toml, evaluations_failed and
+evaluations_total in a proposal.
 (4) Pages are offline, deterministic and make no choice for the rater. A page is one HTML
 file with its style and script inlined and the data as JSON in one block; it loads nothing
 from a network, names no absolute path of the root, pre-selects no answer, and contains no
@@ -62,9 +64,9 @@ a browser where node exists.
 knowledge, ambiguous knowledge, byte-level pinning, generator error, harness error), the
 verdicts of the gate (gap, output, equivalent), the confidence levels and the answers about
 the gap report define concepts of babregen and keep counts of different projects
-comparable. The manifests record vocabulary = "coding/1" and "gate/1". A project with
+comparable. The manifests record vocabulary = "coding/1" and "gate/2". A project with
 another codebook cannot use the commands in 0.2.0.
-(6) Coding, in two stages with one offline page each, as the gate has. start takes the run
+(6) Coding, in two stages with one offline page each. start takes the run
 directories in the order of the page, refuses a run that is accepted, aborted or a canary (Q7)
 and a DIR that is not empty, and writes coding.toml, the briefs and an empty proposals/. A
 proposal is a file with quotes from the evidence; check reads every quote from its file, and
@@ -78,7 +80,7 @@ nor in its JSON block, and its bytes and page_sha256 do not depend on the propos
 checking and taking in this stage read nothing below proposals/, which may be empty, so that
 proposals can also be written after the own answers. `coding intake` copies the downloaded file
 byte for byte to answers-own.toml. Stage final: only after answers-own.toml is taken in and
-committed and unchanged (the helper and the rule of the gate between its stages) does `coding
+committed and unchanged does `coding
 page` build coding-final.html. It holds, for every run that has a proposal and for no other, the
 same facts, the own answer, the checked proposal with its quotes and the check of a second
 agent, and asks for the final category and confidence, with a reason that is required where the
@@ -96,44 +98,8 @@ contains the absolute path of the project, because the page would carry it, and 
 exists must be the page that the files give. intake validates the downloaded file against a
 rebuild of the page (page_sha256, the stage, the order of the times, the vocabularies, the
 reasons) and refuses a stage taken in twice or out of order.
-(7) Gate: the stages. start takes mutate files of format 1 and refuses a file without
-format, a module whose hash differs from module_sha256, zero survivors and a DIR that is
-not empty; it writes gate.toml with the survivors and their excerpts, the briefs and a
-sealed/ directory that .gitignore excludes. As built, the last intake of the gate removes
-that .gitignore, so that sealed/ can be committed with the ratings and a reader can verify
-the hashes of seal.toml. assign draws, for each survivor, a verdict that
-differs from the verdict of the first agent; seal commits to the first, second and assigned
-proposals and to the key. The draw is, for n survivors, the integer expression
-`0 if n == 1 else max(1, (n + 5) // 10)` (a tenth, rounded half up, at least one; 25 survivors
-give 3), recorded in this form as drawn_rule in gate.toml and made with the random source of
-the operating system, and the page says "k of n". With one survivor no
-proposal is drawn: a plant that is told "1 of 1" controls nothing, so the page says that
-none was drawn (Q5, changed after the design). As built, with zero drawn there is no third
-stage: the second rating is the verdict of every survivor, and the page of the third stage
-is not built. Three pages follow one another, and page
-builds the page of a stage only after the previous step is taken in and committed: the blind
-page holds the survivors, their excerpts and diffs and the intent items, and no proposal; the
-second page holds the shown proposals and neither the key, nor which were drawn, nor the
-honest texts, and not the blind rating (Q8); the third page holds, for the drawn mutants only,
-the shown and the honest text and both earlier ratings.
-(8) Gate: the seal. Every sealed file has its own salt of 32 random bytes, so a published
-hash says nothing about its content. As built, seal rewrites the proposal files of the
-agents with that salt (a proposals file may carry a salt after format), so the files in
-sealed/ differ from what the agents wrote. seal.toml holds the hashes and is committed before the
-blind page is built; if the branch has an upstream, the commit must be on it, otherwise the
-blind page embeds and prints pushed = false (Q4). As built, `pushed` is embedded only in the
-blind page, because only that page follows the seal. Each export carries the hash of the seal, of the
-page and of the previous rating file, a chain that gate check follows together with the order
-of the commits. gate check verifies that the sealed files existed unchanged before the blind
-rating, that the stage-2 page is the rebuild from shown.toml, that no rating changed once the
-next stage began (every rating file and verdicts.toml must also equal its committed version,
-and the newest of them may wait for its commit, which check reports as a note and not as a
-problem), that the plant and the draw follow the rule of clause (7), that the verdict
-is the second rating for a mutant that was not drawn and the third for one that was (no
-proposal is ever a verdict), and that the times are in a plausible order.
-(9) Stated limits. A person who operates the gate and also rates can read sealed/ at any
-time; the protection is the separation of the roles, and the archive shows only that the
-commitments were made in time and kept. The same holds for the coding: its first page does not
+(7) and (8) The gate is decided in the decision one-step-gate.
+(9) Stated limits. The first page of the coding does not
 contain the proposal, but a person who operates the commands and also rates could open
 proposals/ in the file system; the roles are separated, and the archive shows that the own
 answers were committed before the second page was built. Times come from the client clock, so they show a
@@ -147,7 +113,7 @@ verifiable with the babregen version that built it, because page_sha256 covers t
 and the markup of the page, so a later change of a sentence or of the style gives another
 hash and another file. gate.toml and coding.toml record babregen_version. When the running
 version differs, check still verifies everything that does not depend on the rendering (the
-hashes of the sealed files, the chain of previous_sha256, the order of the commits, the rules,
+hashes, the chain of previous_sha256, the order of the commits, the rules,
 the vocabularies and the order of the times) and prints a note that names the version needed
 for the page comparison, instead of failing on page_sha256 and on the page file; the exit
 code is decided by the remaining checks. page and intake refuse with exit 2 and name the
@@ -179,7 +145,7 @@ review_after = 2027-06-03
 
 [[alternatives]]
 option = "one merged group `review` with the subcommands of both steps"
-rejected_because = "assign and seal exist only for the gate, the vocabularies and the files differ, and one group of mixed subcommands would make --help harder to read; two groups share one engine and cost one more position in the list of commands"
+rejected_because = "the steps, the vocabularies and the files differ, and one group of mixed subcommands would make --help harder to read; two groups share one engine and cost one more position in the list of commands"
 
 [[alternatives]]
 option = "vocabularies per project, read from the records of the project"
@@ -187,8 +153,8 @@ rejected_because = "the categories define concepts of babregen (the records, the
 
 [[alternatives]]
 option = "a secret inside one static page, for example the key in the data of the page or in localStorage, hidden by the script"
-rejected_because = "everything in a page can be read from its source; each page holds only what its stage may show and the command builds the next page after the intake of the previous one, which is the only protection a static page can offer"
+rejected_because = "everything in a page can be read from its source; a page holds only what the rater may see, and what must stay closed lies in a file that the page does not contain"
 
 [[alternatives]]
 option = "one page with a reveal after saving: the coding page holds the proposal in its data block and shows it after the rater saved an own answer"
-rejected_because = "the page source holds the proposal from the start, so the archive documents only the order of the inputs and not that the page on which the own answer was given did not contain the proposal; two pages, one per stage, as the gate builds them, give the stronger statement"
+rejected_because = "the page source holds the proposal from the start, so the archive documents only the order of the inputs and not that the page on which the own answer was given did not contain the proposal; two pages, one per stage, give the stronger statement"

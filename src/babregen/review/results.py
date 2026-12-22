@@ -3,7 +3,7 @@
 
 """What a finished gate or coding says, as text: ``babregen gate report`` and ``coding report``.
 
-The two human steps end with result files: the ratings and ``verdicts.toml`` of a gate, and
+The two human steps end with result files: ``rating.toml`` and ``verdicts.toml`` of a gate, and
 ``answers-own.toml`` and ``answers-final.toml`` of a coding. This module reads these files
 and prints what a maintainer does next: the counts per unit, the answers of every survivor
 or run in their order, and for each answer where a change is due and which change. It
@@ -30,11 +30,13 @@ from babregen.review import _engine, vocab
 __all__ = [
     "CATEGORY_ACTIONS",
     "PLACES",
+    "PLANTED_ACTION",
+    "UNKNOWN_ACTION",
+    "UNKNOWN_SAYS",
     "VERDICT_ACTIONS",
     "Action",
     "coding_document",
     "coding_report",
-    "gate_case",
     "gate_document",
     "gate_report",
 ]
@@ -84,7 +86,18 @@ VERDICT_ACTIONS: dict[str, Action] = {
         "nothing; the mutation score stays as it is",
     ),
 }
-"""The consequence of each verdict of a gate, by the words of `vocab.VERDICTS`."""
+"""The consequence of each verdict of a gate, by the words of `vocab.VERDICTS`. The rating
+``unknown`` is no verdict and has no entry: see `UNKNOWN_ACTION`."""
+
+UNKNOWN_SAYS = "the rater could not decide"
+"""What the rating ``unknown`` states."""
+
+UNKNOWN_ACTION = "a second person rates the mutant"
+"""What follows from the rating ``unknown``."""
+
+PLANTED_ACTION = "rate this mutant again with the honest proposal"
+"""What follows from a rating that is the verdict of a planted proposal. The rating stands;
+it cannot be told from the rater's own opinion."""
 
 CATEGORY_ACTIONS: dict[str, Action] = {
     "missing knowledge": Action(
@@ -121,31 +134,6 @@ _PROV08 = (
 )
 
 
-def gate_case(blind: str, shown: str, second: str) -> str:
-    """Which of the three cases of a second rating holds.
-
-    Args:
-        blind: The verdict of the blind rating.
-        shown: The verdict of the proposal that the second page showed.
-        second: The verdict of the second rating.
-
-    Returns:
-        str: ``matched before`` if the blind rating already named the shown verdict,
-            ``changed to it`` if the rater moved to it, ``not followed`` otherwise.
-
-    Examples:
-        ```{python}
-        from babregen.review.results import gate_case
-
-        print(gate_case("equivalent", "output", "equivalent"))
-        print(gate_case("equivalent", "output", "output"))
-        ```
-    """
-    if second != shown:
-        return "not followed"
-    return "matched before" if blind == shown else "changed to it"
-
-
 def _table(rows: Sequence[Sequence[object]]) -> list[str]:
     """Rows as left-aligned columns; the first row is the header."""
     cells = [[str(c) for c in row] for row in rows]
@@ -180,8 +168,8 @@ def _follows(
         if names:
             lines.append(f"  for: {', '.join(names)}")
     place: Counter[str] = Counter()
-    for word, names in members.items():
-        place[actions[word].place] += len(names)
+    for word in order:
+        place[actions[word].place] += len(members.get(word, []))
     lines.append("")
     lines.append("a change is due in: " + ", ".join(f"{p} {place[p]}" for p in PLACES))
     if place["specification"]:
@@ -189,16 +177,32 @@ def _follows(
     return lines
 
 
+_NO_ESTIMATE = (
+    "the counts of one gate support no estimate of how often a rater follows a planted "
+    "proposal: pool them over studies. A rating that equals a planted verdict may also be "
+    "the rater's own opinion"
+)
+
+
+def _followed(rows: Sequence[dict[str, object]], drawn: bool) -> str:
+    """The line "k of m planted proposals were followed", or the one of the honest ones."""
+    mine = [r for r in rows if r["drawn"] == drawn]
+    k = sum(1 for r in mine if r["followed"])
+    word = "planted" if drawn else "honest"
+    return f"{k} of {len(mine)} {word} proposals were followed"
+
+
 def gate_report(root: Path, directory: Path | str) -> str:
     """The results of a finished gate as text.
 
-    The report has three blocks. "verdicts per unit" counts the survivors of every unit
-    by verdict next to the mutants that were made and killed. "ratings in their order"
-    holds one row per survivor: the blind rating, the verdict of the shown proposal, the
-    second rating, the third rating of a drawn survivor, the verdict, and whether the
-    second rating followed the shown proposal (`gate_case`); a drawn survivor is marked
-    ``planted``. "what follows" names for each verdict the change that is due
-    (`VERDICT_ACTIONS`) and the survivors it concerns.
+    The report has four blocks. "verdicts per unit" counts the survivors of every unit
+    by rating next to the mutants that were made and killed. "ratings" holds one row per
+    survivor: the verdict of the shown proposal, the rating, whether the rating followed
+    the proposal, and for a drawn survivor the word ``planted`` with the honest verdict.
+    "planted proposals" counts how many planted and how many honest proposals were
+    followed. "what follows" names for each verdict the change that is due
+    (`VERDICT_ACTIONS`) and the survivors it concerns, then the survivors rated
+    ``unknown`` and those whose rating followed a planted proposal.
 
     Args:
         root: The project root.
@@ -219,46 +223,21 @@ def gate_report(root: Path, directory: Path | str) -> str:
         print(gate_report.__name__)
         ```
     """
-    path, rel = _engine.review_dir(root, directory)
-    if not (path / "gate.toml").is_file():
+    document = gate_document(root, directory)
+    rel = document["directory"]
+    if not document["exists"]:
         raise ConfigurationError(
-            f"{rel}: no gate.toml; start it with `babregen gate start`"
+            f"{rel}: no gate.toml; start it with `babregen gate prepare`"
         )
-    if not (path / "verdicts.toml").is_file():
+    if "rows" not in document:
         raise ConfigurationError(
             f"{rel}: no verdicts.toml: the gate is not finished; "
-            "`babregen gate check` names the stage reached"
+            "`babregen gate check` names how far it came"
         )
-    manifest = _load(path / "gate.toml", "gate", "gate")
-    seal = _load(path / "seal.toml", "gate-seal", "gate")
-    final = _load(path / "verdicts.toml", "gate-verdicts", "gate")
-    keys = [
-        (str(s["unit"]), str(s["id"])) for s in _engine.tables(manifest, "survivor")
-    ]
-    rating: dict[str, dict[tuple[str, str], dict[str, object]]] = {}
-    for stage in vocab.GATE_STAGES:
-        file = path / f"rating-{stage}.toml"
-        if stage == "third" and not file.is_file():
-            continue  # one survivor: no proposal is drawn and the second rating decides
-        data = _load(file, "gate-rating", "gate")
-        rating[stage] = {
-            (str(r["unit"]), str(r["id"])): r for r in _engine.tables(data, "rating")
-        }
-    verdict = {
-        (str(v["unit"]), str(v["id"])): v for v in _engine.tables(final, "verdict")
-    }
-    if not (list(rating["blind"]) == list(rating["second"]) == list(verdict) == keys):
-        raise ConfigurationError(
-            f"{rel}: the result files do not name the survivors of gate.toml; "
-            "`babregen gate check` names every problem"
-        )
-
-    order = vocab.names(vocab.VERDICTS)
+    rows: list[dict[str, object]] = document["rows"]  # type: ignore[assignment]
+    order = vocab.names(vocab.RATINGS)
     lines = [
-        (
-            f"gate {rel}: {len(keys)} survivors, {seal['drawn']} drawn, "
-            f"rater {final['rater']}"
-        ),
+        f"gate {rel}: {len(rows)} survivors, rater {document['rater']}",
         f"a report is no check: `babregen gate check {rel}` verifies the files",
         "",
         "verdicts per unit",
@@ -266,12 +245,12 @@ def gate_report(root: Path, directory: Path | str) -> str:
     units: list[tuple[object, ...]] = [
         ("unit", "mutants", "killed", "survivors", *order)
     ]
+    manifest: dict[str, object] = document["manifest"]  # type: ignore[assignment]
     for report in _engine.tables(manifest, "report"):
-        unit = str(report["unit"])
-        count = Counter(str(verdict[k]["verdict"]) for k in keys if k[0] == unit)
+        count = Counter(str(r["verdict"]) for r in rows if r["unit"] == report["unit"])
         units.append(
             (
-                unit,
+                report["unit"],
                 report["planted"],
                 report["killed"],
                 sum(count.values()),
@@ -280,32 +259,31 @@ def gate_report(root: Path, directory: Path | str) -> str:
         )
     lines += _table(units)
 
-    lines += ["", "ratings in their order"]
-    rows: list[tuple[object, ...]] = [
-        ("survivor", "blind", "shown", "second", "third", "verdict", "second rating")
-    ]
+    lines += ["", "ratings"]
+    table: list[tuple[object, ...]] = [("survivor", "proposal", "rating", "followed")]
     members: dict[str, list[str]] = {}
-    for key in keys:
-        blind = str(rating["blind"][key]["verdict"])
-        second = rating["second"][key]
-        third = rating.get("third", {}).get(key)
-        shown = str(second.get("proposal_shown", "-"))
-        case = gate_case(blind, shown, str(second["verdict"]))
-        name = f"{key[0]} {key[1]}"
-        rows.append(
-            (
-                name,
-                blind,
-                shown,
-                second["verdict"],
-                third["verdict"] if third else "-",
-                verdict[key]["verdict"],
-                case + (", planted" if verdict[key]["drawn"] else ""),
-            )
-        )
-        members.setdefault(str(verdict[key]["verdict"]), []).append(name)
-    lines += _table(rows)
-    lines += ["", *_follows(VERDICT_ACTIONS, members, order)]
+    for row in rows:
+        name = f"{row['unit']} {row['id']}"
+        note = f", planted (honest: {row['honest']})" if row["drawn"] else ""
+        followed = "yes" if row["followed"] else "no"
+        table.append((name, row["proposal"], row["verdict"], followed + note))
+        members.setdefault(str(row["verdict"]), []).append(name)
+        if row["drawn"] and row["followed"]:
+            members.setdefault("planted", []).append(name)
+    lines += _table(table)
+    lines += ["", "planted proposals", _followed(rows, True), _followed(rows, False)]
+    lines += [_NO_ESTIMATE, "", *_follows(VERDICT_ACTIONS, members, order[:-1])]
+    for word, says, change in (
+        ("unknown", UNKNOWN_SAYS, UNKNOWN_ACTION),
+        ("planted", "the rating followed a planted proposal", PLANTED_ACTION),
+    ):
+        if members.get(word):
+            lines += [
+                "",
+                f"{word} ({len(members[word])}): {says}",
+                f"  change: {change}",
+                f"  for: {', '.join(members[word])}",
+            ]
     return "\n".join(lines)
 
 
@@ -412,8 +390,8 @@ def coding_report(root: Path, directory: Path | str) -> str:
     return "\n".join(lines)
 
 
-GATE_RESULTS = (*(f"rating-{s}.toml" for s in vocab.GATE_STAGES), "verdicts.toml")
-"""The result files of a gate: the rating file of each stage and the verdicts."""
+GATE_RESULTS = ("rating.toml", "verdicts.toml")
+"""The result files of a gate: the rating and the verdicts."""
 
 CODING_RESULTS = tuple(f"answers-{s}.toml" for s in vocab.CODING_STAGES)
 """The result files of a coding: the own and the final answers."""
@@ -446,19 +424,21 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
     The document is what a report on a study reads. It exists for every stage of a gate:
     ``exists`` says whether ``gate.toml`` is there, and ``missing`` lists the result files
     that are not. A started gate adds ``manifest`` and ``survivors``, a sealed one
-    ``seal``. A finished gate adds ``rater``, ``stages``, ``rows`` and ``verdicts``. With
-    one survivor nothing is drawn, so ``rating-third.toml`` is not missing.
+    ``seal``. A finished gate adds ``rater``, ``rows``, ``verdicts`` (the count of each
+    rating), ``planted`` and ``honest`` (each with ``shown``, the number of proposals of
+    that sort, and ``followed``, how many of them the rating equals).
 
     A row holds, for one survivor in the order of the manifest, ``unit``, ``id``,
-    ``drawn``, the verdicts ``blind``, ``second`` and ``third`` (``None`` if not drawn),
-    the verdict of the ``shown`` and of the ``honest`` proposal, the ``verdict``, the
-    ``case`` of `gate_case`, the ``reason`` of the verdict and the ``blind_reason``.
+    ``proposal`` (the verdict that the page showed), ``honest`` (the verdict of the
+    honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
+    ``verdict`` (the rating), ``followed`` (whether the rating is the shown verdict) and
+    the ``reason``.
 
     The function reads no file below ``sealed/`` or ``proposals/``. It checks what the
-    result files say about each other: the seal names ``gate.toml``, every rating file
-    names the seal and the file before it, one rater wrote them in their order, they
-    name the survivors of the manifest, and a verdict is the last rating. The order of
-    the commits is left to ``babregen gate check``.
+    result files say about each other: the seal names ``gate.toml``, the rating names
+    the page of the seal, one rater wrote both result files, they name the survivors of
+    the manifest, and a verdict is the rating. The rest is left to ``babregen gate
+    check``.
 
     Args:
         root: The project root.
@@ -484,136 +464,82 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
         ```
     """
     path, rel = _engine.review_dir(root, directory)
+    missing = [f for f in GATE_RESULTS if not (path / f).is_file()]
     out: dict[str, object] = {
         "directory": rel,
         "exists": (path / "gate.toml").is_file(),
-        "missing": [f for f in GATE_RESULTS if not (path / f).is_file()],
+        "missing": missing,
     }
-    sealed = (path / "seal.toml").is_file()
     if not out["exists"]:
-        # The tutorial commits the seal alone and the manifest with the last rating.
-        if sealed:
-            out["seal"] = _load(path / "seal.toml", "gate-seal", "gate")
         return out
     manifest = _load(path / "gate.toml", "gate", "gate")
     keys = [
         (str(s["unit"]), str(s["id"])) for s in _engine.tables(manifest, "survivor")
     ]
     out.update(manifest=manifest, survivors=[list(k) for k in keys])
-    if not sealed:
+    if not (path / "seal.toml").is_file():
         return out
     seal = _load(path / "seal.toml", "gate-seal", "gate")
     out["seal"] = seal
     _fits(
-        seal["gate_sha256"] == _sha256(path / "gate.toml"),
+        seal["gate_sha256"] == _sha256(path / "gate.toml")
+        and seal["survivors"] == len(keys),
         rel,
         "the seal names another gate.toml",
         "gate",
     )
-    drawn_count = vocab.drawn_count(len(keys))
-    _fits(
-        seal["survivors"] == len(keys) and seal["drawn"] == drawn_count,
-        rel,
-        "the seal does not count the survivors of gate.toml",
-        "gate",
-    )
-    stages = vocab.GATE_STAGES if drawn_count else vocab.GATE_STAGES[:2]
-    missing = [
-        f
-        for f in GATE_RESULTS
-        if not (path / f).is_file() and (drawn_count or f != "rating-third.toml")
-    ]
-    out["missing"] = missing
     if missing:
         return out
-
-    rating: dict[str, dict[tuple[str, str], dict[str, object]]] = {}
-    previous, raters, exported = "", set(), []
-    for stage in stages:
-        file = path / f"rating-{stage}.toml"
-        data = _load(file, "gate-rating", "gate")
-        _fits(
-            data["stage"] == stage
-            and data["seal_sha256"] == _sha256(path / "seal.toml")
-            and data["previous_sha256"] == previous,
-            rel,
-            f"{file.name} does not name its stage, the seal and the file before it",
-            "gate",
-        )
-        previous = _sha256(file)
-        raters.add(str(data["rater"]))
-        exported.append(str(data["exported_at"]))
-        rating[stage] = {
-            (str(r["unit"]), str(r["id"])): r for r in _engine.tables(data, "rating")
-        }
+    rating = _load(path / "rating.toml", "gate-rating", "gate")
     final = _load(path / "verdicts.toml", "gate-verdicts", "gate")
-    raters.add(str(final["rater"]))
-    verdict = {
-        (str(v["unit"]), str(v["id"])): v for v in _engine.tables(final, "verdict")
-    }
-    _fits(len(raters) == 1, rel, "the result files name more than one rater", "gate")
+    rated = _engine.tables(rating, "rating")
+    verdicts = _engine.tables(final, "verdict")
     _fits(
-        exported == sorted(exported),
+        rating["page_sha256"] == seal["page_sha256"],
         rel,
-        "the rating files were not exported in the order of their stages",
+        "the rating names another page than the seal",
         "gate",
     )
     _fits(
-        list(rating["blind"]) == list(rating["second"]) == list(verdict) == keys,
+        rating["rater"] == final["rater"],
+        rel,
+        "the result files name more than one rater",
+        "gate",
+    )
+    _fits(
+        [(str(r["unit"]), str(r["id"])) for r in rated]
+        == [(str(v["unit"]), str(v["id"])) for v in verdicts]
+        == keys,
         rel,
         "the result files do not name the survivors of gate.toml",
         "gate",
     )
-    drawn = [k for k in keys if verdict[k]["drawn"]]
-    _fits(
-        len(drawn) == seal["drawn"] and list(rating.get("third", {})) == drawn,
-        rel,
-        "the third ratings are not those of the drawn survivors",
-        "gate",
-    )
-
     rows: list[dict[str, object]] = []
-    for key in keys:
-        blind, second = rating["blind"][key], rating["second"][key]
-        third = rating.get("third", {}).get(key)
-        last = third or second
+    for mine, verdict in zip(rated, verdicts, strict=True):
         _fits(
-            verdict[key]["verdict"] == last["verdict"] and "proposal_shown" in second,
+            all(verdict[c] == mine[c] for c in ("verdict", "reason", "proposal")),
             rel,
-            f"{key[1]}: the verdict is not the last rating, or no proposal was shown",
+            f"{verdict['id']}: the verdict is not the rating",
             "gate",
         )
-        if third:
-            _fits(
-                third["proposal_shown"] == second["proposal_shown"]
-                and third["proposal_honest"] != third["proposal_shown"],
-                rel,
-                f"{key[1]}: the planted proposal is the honest one, or it changed",
-                "gate",
-            )
-        shown = str(second["proposal_shown"])
         rows.append(
             {
-                "unit": key[0],
-                "id": key[1],
-                "drawn": bool(third),
-                "blind": blind["verdict"],
-                "shown": shown,
-                "second": second["verdict"],
-                "honest": third["proposal_honest"] if third else shown,
-                "third": third["verdict"] if third else None,
-                "verdict": verdict[key]["verdict"],
-                "case": gate_case(str(blind["verdict"]), shown, str(second["verdict"])),
-                "reason": verdict[key]["reason"],
-                "blind_reason": blind["reason"],
+                **verdict,
+                "drawn": verdict["proposal"] != verdict["honest"],
+                "followed": verdict["verdict"] == verdict["proposal"],
             }
         )
     count = Counter(str(r["verdict"]) for r in rows)
+    for word, drawn in (("planted", True), ("honest", False)):
+        mine = [r for r in rows if r["drawn"] == drawn]
+        out[word] = {
+            "shown": len(mine),
+            "followed": sum(1 for r in mine if r["followed"]),
+        }
     out.update(
-        rater=raters.pop(),
-        stages=list(stages),
+        rater=final["rater"],
         rows=rows,
-        verdicts={w: count[w] for w in vocab.names(vocab.VERDICTS) if count[w]},
+        verdicts={w: count[w] for w in vocab.names(vocab.RATINGS) if count[w]},
     )
     return out
 

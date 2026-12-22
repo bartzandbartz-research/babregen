@@ -25,7 +25,7 @@ Subcommands, in the order of ``--help``::
     babregen add consumer UNIT REF [--kind K] [--note T]
     babregen add deviation DIR --clause N --text T [--id ID]
     babregen coding STEP ...             # code why rejected runs failed, on offline pages
-    babregen gate STEP ...               # rate surviving mutants blind, in three stages
+    babregen gate STEP ...               # rate surviving mutants on one offline page
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
     babregen report DIR [--format {text,json}] [--html] [--figures DIR] [--summary-model M]
                                           # what a study directory holds, with recommendations

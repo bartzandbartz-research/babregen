@@ -19,8 +19,9 @@ form, no alias and no switch for one. (3) A study, a coding and a gate are finis
 version that started them. (4) The CHANGELOG names every removed name and every changed format.
 (5) The test suite still pins the formats, so that a change is made on purpose and not by
 accident, and the section of docs/schema.qmd lists what it pins. (6) What protects a study is
-not changed by this decision: the blinding of the human steps, the acceptance rule, the hashes
-that bind a run to its inputs, and the rule that nothing below a directory named sealed is read
-by a report or by an agent that rates."""
+not changed by this decision: no page preselects an answer, the draw of the gate is sealed until
+the answers are submitted, the first page of the coding holds no proposal, the acceptance rule,
+the hashes that bind a run to its inputs, and the rule that nothing below a directory named
+sealed is read by a report or by an agent that rates."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-22"
 evidence = ["file:docs/adr/0001-babregen-package.md"]

@@ -143,8 +143,7 @@ DATA: dict[str, dict] = {
     "gate": {
         "babregen_version": "0.2.0",
         "created": T0,
-        "vocabulary": "gate/1",
-        "drawn_rule": "0 if n == 1 else max(1, (n + 5) // 10)",
+        "vocabulary": "gate/2",
         "report": [
             {
                 "path": "regen/runs/mutation/primes.toml",
@@ -181,63 +180,34 @@ DATA: dict[str, dict] = {
             }
         ],
     },
-    "gate-assignment": {
+    "gate-draw": {
         "salt": H["e"],
-        "assignment": [{"unit": "mathregen.primes", "id": "M003", "verdict": "gap"}],
-    },
-    "gate-shown": {
-        "salt": H["f"],
-        "proposal": [
-            {
-                "unit": "mathregen.primes",
-                "id": "M003",
-                "verdict": "gap",
-                "reason": "No evaluation checks the type of the result.",
-            }
-        ],
-    },
-    "gate-key": {
-        "salt": H["a"],
-        "survivors": 3,
-        "drawn_mutant": [
-            {
-                "unit": "mathregen.primes",
-                "id": "M003",
-                "shown_verdict": "gap",
-                "shown_reason": "r1",
-                "honest_verdict": "equivalent",
-                "honest_reason": "r2",
-            }
-        ],
+        "seed": H["f"],
+        "probability": 0.1,
+        "drawn": [{"unit": "mathregen.primes", "id": "M003", "verdict": "gap"}],
     },
     "gate-seal": {
         "sealed_at": T1,
         "gate_sha256": H["a"],
         "survivors": 3,
-        "drawn": 1,
-        "key_sha256": H["b"],
-        "shown_sha256": H["c"],
-        "first_sha256": H["d"],
-        "second_sha256": H["e"],
-        "assignment_sha256": H["f"],
+        "proposals_sha256": H["b"],
+        "planted_sha256": H["c"],
+        "draw_sha256": H["d"],
+        "page_sha256": H["e"],
     },
     "gate-rating": {
-        "stage": "third",
         "rater": RATER,
         "page_sha256": H["a"],
-        "seal_sha256": H["b"],
-        "previous_sha256": H["c"],
         "exported_at": T3,
         "rating": [
             {
                 "unit": "mathregen.primes",
                 "id": "M003",
-                "verdict": "output",
+                "verdict": "unknown",
                 "reason": "fixture reason",
                 "shown_at": T0,
                 "rated_at": T1,
-                "proposal_shown": "gap",
-                "proposal_honest": "equivalent",
+                "proposal": "gap",
             }
         ],
     },
@@ -248,9 +218,10 @@ DATA: dict[str, dict] = {
             {
                 "unit": "mathregen.primes",
                 "id": "M003",
-                "verdict": "output",
+                "verdict": "unknown",
                 "reason": "fixture reason",
-                "drawn": True,
+                "proposal": "gap",
+                "honest": "equivalent",
             }
         ],
     },

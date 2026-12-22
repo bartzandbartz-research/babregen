@@ -816,9 +816,8 @@ role = "coding-check"                  # a second agent that checks each proposa
 argv = ["<program>", "<argument>", "Read {brief} and write the checks below {target}."]
 timeout_s = 900
 
-# The two agents of the gate have no entry: `gate assign`, `gate seal` and the agents that
-# write the two proposals are run by an operator in a terminal, never by this interface,
-# because whoever drew and sealed the proposals does not rate.
+# The proposer of the gate is the program after `--` of `babregen gate prepare`. It runs
+# with the pass honest and, if a mutant was drawn, once more with the pass planted.
 """,
 }
 """Templates of files that are no record: what ``babregen help example`` prints for them."""

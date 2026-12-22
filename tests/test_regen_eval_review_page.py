@@ -115,13 +115,13 @@ def coding_spec(with_report: bool = True) -> PageSpec:
 def gate_spec() -> PageSpec:
     """A gate page: Show button, facts, one field set, saving is final."""
     return PageSpec(
-        title="Gate, stage 2",
+        title="Gate",
         items=tuple(
             Item(
                 f"m{n}",
                 f"Survivor {n}",
                 facts_html="<pre>code</pre>",
-                consts={"unit": "u.v", "id": f"M00{n}", "proposal_shown": "gap"},
+                consts={"unit": "u.v", "id": f"M00{n}", "proposal": "gap"},
             )
             for n in (1, 2)
         ),
@@ -135,14 +135,11 @@ def gate_spec() -> PageSpec:
         save_label="Save rating",
         meta=(MetaField("rater", "Your name"),),
         kind="gate-rating",
-        file_prefix="gate-second",
+        file_prefix="gate",
         top=(
             Column("format", "const", value=1),
-            Column("stage", "const", value="second"),
             Column("rater", "meta"),
             Column("page_sha256", "meta"),
-            Column("seal_sha256", "const", value=H["b"]),
-            Column("previous_sha256", "const", value=H["c"]),
             Column("exported_at", "meta"),
         ),
         columns=(
@@ -152,7 +149,7 @@ def gate_spec() -> PageSpec:
             Column("reason", "state"),
             Column("shown_at", "state"),
             Column("rated_at", "state"),
-            Column("proposal_shown", "item"),
+            Column("proposal", "item"),
         ),
     )
 
@@ -243,7 +240,7 @@ def test_an_export_table_that_is_not_the_formats_table_is_refused():
         {"columns": tuple(reversed(spec.columns))},  # wrong order
         {"top": spec.top[:-1]},  # no exported_at
         {"columns": (Column("unit", "elsewhere"), *spec.columns[1:])},  # source
-        {"kind": "gate-key"},  # kind with one table but other columns
+        {"kind": "gate-draw"},  # kind with one table but other columns
         {"kind": "proposal"},  # kind with two tables
         {"kind": "report"},
     )
@@ -492,7 +489,7 @@ def test_the_export_equals_dump_byte_for_byte_for_the_gate(tmp_path: Path):
     text = run_node(tmp_path, page, meta, states)
     assert text == expected(spec, meta, states)
     assert tomllib.loads(text)["rating"][1]["id"] == "M002"
-    assert text.startswith('format = 1\nstage = "second"\n')
+    assert text.startswith('format = 1\nrater = "fixture-rater"\n')
     formats.validate("gate-rating", tomllib.loads(text))
 
 
@@ -807,7 +804,7 @@ def test_a_page_file_matches_its_rebuild_whatever_name_it_holds(tmp_path):
     path = tmp_path / "page.html"
     path.write_text(build_page(spec, rater=_NAME), encoding="utf-8")
     assert page_file_matches(path, {plain})
-    assert page_file_matches(path, ["another page", plain])  # a gate page has two
+    assert page_file_matches(path, ["another page", plain])
     assert not page_file_matches(path, {"another page"})
     assert not page_file_matches(path, set())
     path.write_text(plain + " ", encoding="utf-8")  # one more byte

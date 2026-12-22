@@ -8,7 +8,7 @@ means text that no intent item pins, "harness error" means that the driver or th
 failed. They are fixed here, not per project, so that counts from different projects
 stay comparable. Every file format validates against these tuples and every page embeds
 the same tuples, so Python and JavaScript read one source. The manifests record the
-version of a vocabulary as ``coding/1`` and ``gate/1``.
+version of a vocabulary as ``coding/1`` and ``gate/2``.
 """
 
 from __future__ import annotations
@@ -22,24 +22,23 @@ __all__ = [
     "CODING_STEPS",
     "CODING_VOCABULARY",
     "CONFIDENCE",
-    "DRAWN_RULE",
     "GAP_ANSWERS",
-    "GATE_STAGES",
     "GATE_STATUS",
     "GATE_STEPS",
     "GATE_VOCABULARY",
+    "PLANT_PROBABILITY",
     "PROTOCOLS",
     "QUOTE_ROLES",
+    "RATINGS",
     "VERDICTS",
     "Term",
-    "drawn_count",
     "names",
 ]
 
 CODING_VOCABULARY = "coding/1"
 """Version of the coding vocabulary, recorded in ``coding.toml``."""
 
-GATE_VOCABULARY = "gate/1"
+GATE_VOCABULARY = "gate/2"
 """Version of the gate vocabulary, recorded in ``gate.toml``."""
 
 
@@ -136,55 +135,35 @@ VERDICTS: tuple[Term, ...] = (
         "example because the line is never reached?",
     ),
 )
-"""The verdicts on a surviving mutant."""
+"""The verdicts on a surviving mutant: what a proposal can be."""
 
-DRAWN_RULE = "0 if n == 1 else max(1, (n + 5) // 10)"
-"""How many of ``n`` survivors get a proposal that was written for a verdict assigned at
-random: about a tenth, rounded half up, and at least one. The rule is an expression of
-integers, so that a reader computes the same number as the tool: 25 survivors give 3. (The
-``round`` of Python rounds half to even and would give 2.) With one survivor no proposal is
-drawn: a plant that is told "1 of 1" controls nothing. Recorded as ``drawn_rule`` in
-``gate.toml``."""
+RATINGS: tuple[Term, ...] = (
+    *VERDICTS,
+    Term(
+        "unknown",
+        "I cannot decide.",
+        "Choose it if the evidence on this page does not settle the question. The report "
+        "then asks for a second person.",
+    ),
+)
+"""What a rater can answer for a surviving mutant: a verdict, or ``unknown``."""
+
+PLANT_PROBABILITY = 0.1
+"""The probability with which the proposal of a surviving mutant is planted: written for
+a verdict that is not the honest one. Each mutant is drawn on its own, so a gate may hold
+no planted proposal or several. Recorded as ``probability`` in ``gate.toml``."""
 
 PROTOCOLS = ("score", "regeneration")
 """The protocols of the runs that can be coded."""
-
-GATE_STAGES = ("blind", "second", "third")
-"""The three stages of a gate, in order."""
 
 CODING_STAGES = ("own", "final")
 """The two stages of a coding, in order: the own answer, then the final answer after the
 proposal."""
 
-GATE_STATUS = (
-    "started",
-    "first-written",
-    "assigned",
-    "second-written",
-    "sealed",
-    "ready",
-    "page-built",
-    "stage-rated",
-    "last-rated",
-    "complete",
-    "other-version",
-)
+GATE_STATUS = ("started", "sealed", "rated", "complete", "other-version")
 """The stages that `babregen.review.gate.status` reports, in the order of the gate."""
 
-GATE_STEPS = (
-    "write-first",
-    "assign",
-    "write-second",
-    "seal",
-    "commit-seal",
-    "push-seal",
-    "page",
-    "intake",
-    "commit-rating",
-    "commit-last",
-    "check",
-    "none",
-)
+GATE_STEPS = ("prepare", "intake", "commit", "check", "none")
 """The next steps that `babregen.review.gate.status` reports."""
 
 CODING_STATUS = (
@@ -230,22 +209,3 @@ def names(terms: tuple[Term, ...]) -> tuple[str, ...]:
         ```
     """
     return tuple(term.name for term in terms)
-
-
-def drawn_count(survivors: int) -> int:
-    """The number of drawn survivors, by `DRAWN_RULE`.
-
-    Args:
-        survivors: The number of surviving mutants, at least 1.
-
-    Returns:
-        int: How many of them get a proposal written for an assigned verdict.
-
-    Examples:
-        ```{python}
-        from babregen.review.vocab import drawn_count
-
-        print([drawn_count(n) for n in (1, 2, 3, 5, 15, 25, 31)])
-        ```
-    """
-    return 0 if survivors == 1 else max(1, (survivors + 5) // 10)

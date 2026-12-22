@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import html
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
 
@@ -25,6 +26,7 @@ from babregen.review import formats
 
 __all__ = [
     "Invalid",
+    "ReviewStatus",
     "below_runs",
     "committed_reason",
     "esc",
@@ -47,6 +49,50 @@ __all__ = [
 
 class Invalid(Exception):
     """A review file that is there fails its format: the exit code of the command is 1."""
+
+
+@dataclass(frozen=True)
+class ReviewStatus:
+    """Where a gate or a coding directory stands, from files with fixed names and git only.
+
+    Nothing below ``sealed/`` or ``proposals/`` is read to make it, with the one exception
+    named at `babregen.review.coding.status`.
+
+    Attributes:
+        stage (str): The stage reached, a word of `vocab.GATE_STATUS` or
+            `vocab.CODING_STATUS`.
+        next_step (str): What moves the directory on, a word of `vocab.GATE_STEPS` or
+            `vocab.CODING_STEPS`; ``none`` if the directory is complete.
+        blocked (str | None): Why the next step cannot be taken yet, in the words of the
+            command that refuses it; ``None`` if nothing blocks it.
+        version (str): The babregen version that started the directory.
+        survivors (int | None): For a gate the number of survivors; else ``None``.
+        runs (int | None): For a coding the number of runs; else ``None``.
+        proposals (bool | None): For a coding whether a proposal file is present; else
+            ``None``.
+        proposals_pass (bool | None): For a coding whether the proposals pass the check,
+            known only once ``answers-own.toml`` is committed and before the final answers
+            are taken in; else ``None``.
+        committed (bool | None): Whether the evidence file that the next step waits for is
+            committed and unchanged; ``None`` if there is no such file yet.
+
+    Examples:
+        ```{python}
+        from babregen.review._engine import ReviewStatus
+
+        print(ReviewStatus("started", "prepare", None, "1.0.0").next_step)
+        ```
+    """
+
+    stage: str
+    next_step: str
+    blocked: str | None
+    version: str
+    survivors: int | None = None
+    runs: int | None = None
+    proposals: bool | None = None
+    proposals_pass: bool | None = None
+    committed: bool | None = None
 
 
 def running_version() -> str:

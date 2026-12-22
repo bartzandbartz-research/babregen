@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-22, from the plan that the owner approved on that day. The owner
+# reads the record, rewrites what he sees differently and sets approved_by; nobody else does.
+
+title = "The gate on surviving mutants is one step: one page, one question for each survivor, one submission"
+date = 2026-12-22
+status = "active"
+driver = """
+The gate asked a person to rate each surviving mutant more than once, on several pages, each
+with its own submission and its own commit, after four machine steps. In the two studies that were
+walked through with a person in December 2026, this was the heaviest part for the rater, and the
+wording about the stages needed explanation. The owner decided on 2026-12-22 that the gate
+becomes one step, as a clean cut."""
+decision = """
+(1) One page holds every survivor with its evidence and one proposal of an agent: a verdict with
+its argument. The rater answers one question for each survivor, with the options gap, output,
+equivalent and unknown, and a reason. No option is preselected, and an answer can be changed
+until the answers are submitted. There is one submission and one intake.
+(2) Each survivor is drawn on its own with probability 0.1. A drawn survivor shows a planted
+proposal: the agent argues for a verdict that the command assigns among the two that are not
+the verdict of its honest proposal. The draw is a function of a seed and of the honest
+verdicts that uses SHA-256 only (babregen.review.gate.draw), and the seed is sealed, so a reader
+computes the draw again.
+(3) Until the submission, the draw and the honest proposal of a drawn survivor lie in sealed/,
+which .gitignore keeps out of every commit. seal.toml holds salted hashes of the sealed files
+and the hash of the page. The page, gate.toml, seal.toml, the output of the commands and the
+names and the number of the files do not say whether a survivor was drawn. Nothing reads
+sealed/ before the intake but `babregen gate prepare` and the proposer that it starts. The
+intake opens the draw: it writes verdicts.toml with the shown and the honest proposal beside
+each rating, and sealed/ is committed with the rating.
+(4) A rating that is the verdict of a planted proposal stands. The report flags it with
+priority high and recommends to rate the mutant again with the honest proposal. A rating
+unknown has priority medium, and the report recommends that a second person rates the mutant.
+(5) The report prints counts and no rate: k of m planted proposals were followed, and j of
+n - m honest proposals were followed. A proposal counts as followed if the rating is its
+verdict.
+(6) The commands are `babregen gate prepare`, `intake`, `check` and `report`. The files of a
+gate directory are gate.toml, BRIEF.md, sealed/proposals.toml, sealed/planted.toml,
+sealed/draw.toml, sealed/propose.log, seal.toml, gate.html, rating.toml and verdicts.toml, with
+the vocabulary gate/2. A directory of an earlier babregen is refused with one sentence that
+names babregen 0.36.0 as the last version that reads it.
+(7) What is lost. No rating is made without a proposal, so the gate cannot show whether a
+proposal changed a rating, and a rating that follows a planted proposal cannot be told from the
+rater's own opinion. The planted verdict is never the honest one, which makes agreement by
+chance less likely and not impossible. A study with three survivors has a drawn survivor in
+about one of four cases, so the counts of one study support no estimate; they are pooled over
+studies. A person who operates the gate and also rates can open sealed/ at any time: the
+protection is that nobody does before the submission, and the files cannot enforce it. Times
+come from the clock of the browser. One rater serves each directory."""
+approved_by = "the owner decided clauses (1), (2), (4) and (6) on 2026-12-22 and approved the plan of the change; he has not yet read the text of this record"
+evidence = [
+    "file:src/babregen/review/gate.py",
+    "file:src/babregen/review/results.py",
+    "file:regen/decisions/no-backward-compatibility.toml",
+]
+assumes = [
+    "a rater who cannot decide says so if the page offers the answer",
+    "studies are repeated often enough that the counts of the planted proposals can be pooled",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "keep a rating without a proposal before the page with the proposals"
+rejected_because = "it needs two pages, two submissions and a commit between them, which is the load that the change removes; the owner accepts that the gate no longer shows whether a proposal changed a rating"
+
+[[alternatives]]
+option = "draw a fixed number of survivors, at least one"
+rejected_because = "the rater then knows that one proposal on the page is planted, and with few survivors can guess which; an independent draw with a small probability tells the rater nothing about a single proposal"
+
+[[alternatives]]
+option = "replace a rating that followed a planted proposal by a second answer after the reveal"
+rejected_because = "the second answer is given by a person who knows that the proposal was planted; the first answer is the observation, and the report asks for a new rating with the honest proposal"

@@ -8,7 +8,7 @@ noted), the facts and one set of fields that locks when saved (the time is noted
 answer can be opened again until the answers are submitted or downloaded: the stage is
 final, not the single save. A table at the end of the page lists the answers before they are
 sent. Both steps use it, one page for each stage: the two pages of the coding
-(the own answer; the final answer after the proposal) and the pages of the gate (one item
+(the own answer; the final answer after the proposal) and the page of the gate (one item
 per survivor).
 
 The page is a single file with the style sheet and the script inlined, no external
@@ -192,7 +192,7 @@ class Column:
         ```{python}
         from babregen.review.page import Column
 
-        print(Column("stage", "const", value="blind"))
+        print(Column("stage", "const", value="own"))
         ```
     """
 
@@ -236,7 +236,7 @@ class PageSpec:
             items=(Item("a", "A", consts={"unit": "u", "id": "M1"}),),
             questions=(Question("verdict", "Verdict", choices=VERDICTS),),
             start_key="shown_at", save_key="rated_at",
-            kind="gate-verdicts", file_prefix="demo", top=(), columns=(),
+            kind="gate-rating", file_prefix="demo", top=(), columns=(),
         )
         print(len(spec.items))
         ```
@@ -494,13 +494,14 @@ def page_sha256(spec: PageSpec) -> str:
             questions=(Question("verdict", "Verdict", choices=VERDICTS),
                        Question("reason", "Reason", kind="text")),
             start_key="shown_at", save_key="rated_at",
-            kind="gate-verdicts", file_prefix="demo",
+            kind="gate-rating", file_prefix="demo",
             top=(Column("format", "const", value=1),
                  Column("rater", "const", value="fixture-rater"),
-                 Column("written_at", "meta", "exported_at")),
+                 Column("page_sha256", "meta"), Column("exported_at", "meta")),
             columns=(Column("unit", "item"), Column("id", "item"),
                      Column("verdict", "state"), Column("reason", "state"),
-                     Column("drawn", "const", value=False)),
+                     Column("shown_at", "state"), Column("rated_at", "state"),
+                     Column("proposal", "const", value="gap")),
         )
         print(len(page_sha256(spec)))
         ```
@@ -540,7 +541,7 @@ def page_file_matches(path: Path, built: Collection[str]) -> bool:
     Args:
         path: The page file, which must exist.
         built: The pages rebuilt from the files, each as `build_page` gives it without a
-            name. A gate page has two (``pushed`` true and false), a coding page one.
+            name.
 
     Returns:
         bool: ``True`` if the text of the file, without a name, equals one of `built`.
@@ -644,12 +645,13 @@ def build_page(
                        Question("reason", "Reason", kind="text")),
             start_key="shown_at", save_key="rated_at",
             meta=(MetaField("rater", "Your name"),),
-            kind="gate-verdicts", file_prefix="demo",
+            kind="gate-rating", file_prefix="demo",
             top=(Column("format", "const", value=1), Column("rater", "meta"),
-                 Column("written_at", "meta", "exported_at")),
+                 Column("page_sha256", "meta"), Column("exported_at", "meta")),
             columns=(Column("unit", "item"), Column("id", "item"),
                      Column("verdict", "state"), Column("reason", "state"),
-                     Column("drawn", "const", value=False)),
+                     Column("shown_at", "state"), Column("rated_at", "state"),
+                     Column("proposal", "const", value="gap")),
         )
         page = build_page(spec)
         print(page == build_page(spec), "checked" in page, len(page) > 1000)

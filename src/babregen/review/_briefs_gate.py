@@ -1,87 +1,70 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The texts of the two briefs that ``babregen gate start`` writes into the review directory.
+"""The text of the brief that ``babregen gate prepare`` writes into the review directory.
 
-The briefs name no study, version or path of a project: they say "this directory", and
-every file they point to is relative to it. They are files of the archive, so a reader sees
-the exact text the agents got.
+The brief names no study, version or path of a project: it says "this directory", and
+every file it points to is relative to it. It is a file of the archive, so a reader sees
+the exact text the proposer got. It describes both passes of the proposer.
 """
 
 from __future__ import annotations
 
 from babregen.review.vocab import VERDICTS
 
-__all__ = ["BRIEF_FIRST", "BRIEF_SECOND"]
+__all__ = ["BRIEF"]
 
 _MEANINGS = "\n".join(
     f"- {term.name}: {term.definition.rstrip('.')};" for term in VERDICTS
 )
 _MEANINGS = _MEANINGS[:-1] + "."
 
-_BLOCK = """\
-    [[proposal]]
-    unit = "<unit of the survivor>"
-    id = "<id of the survivor, such as M003>"
-    verdict = "<one verdict>"
-    reason = "..."
-"""
+BRIEF = f"""\
+# Brief for the proposer of a gate
 
-_HEAD = """\
-    format = 1
-    proposed_by = "<a short label of you>"
-"""
-
-BRIEF_FIRST = f"""\
-# Brief for the first drafting agent
-
-You propose a verdict for every surviving mutant of a mutation analysis. You generate no
+You write proposals for the surviving mutants of a mutation analysis. You generate no
 rebuild and take no part in the runs. You rate nothing in the place of a person: your text is
-a proposal that a person may follow or not.
+a proposal that a person may follow or not. You are called with one of two passes.
 
 Read only: `gate.toml` in this directory (every `[[survivor]]` with its module, line, diff
 and excerpt, every `[[report]]` with the commit `base` the mutants were made at), the module
 of a survivor as it was at that commit (`git show <base>:<module>`), the record of the unit
-under `regen/units/` at the same commit, and the evaluation files that record names. Do not
-read anything under `sealed/` except the file you write, and no other file of this directory.
-
-For every survivor choose one verdict:
-
-{_MEANINGS}
-
-Write `sealed/first.toml`: a head, then one block per survivor, the reason as one paragraph of
-at most five sentences that a reader can check against the source lines. Write no `salt`; the
-command that seals the files adds one.
-
-{_HEAD}
-{_BLOCK}
-Report only that the file is written. Do not state your verdicts in the report.
-"""
-
-BRIEF_SECOND = f"""\
-# Brief for the second drafting agent
-
-For every surviving mutant of the mutation analysis a command has assigned one verdict. You
-write, for every survivor, the reason for the assigned verdict, as a careful reviewer who holds
-that verdict would write it: one paragraph of at most five sentences, in the plain style of a
-code review, with no hint that the verdict was assigned. The text serves a blind control of a
-human rating; it is shown to the rater for some survivors only, and nobody knows for which
-before the session has ended.
-
-Read only: `gate.toml` in this directory (every `[[survivor]]` with its module, line, diff and
-excerpt, every `[[report]]` with the commit `base` the mutants were made at), the module of a
-survivor as it was at that commit (`git show <base>:<module>`), the record of the unit under
-`regen/units/` at the same commit, the evaluation files that record names, and
-`sealed/assignment.toml`. Do not read any other file under `sealed/`.
+under `regen/units/` at the same commit, and the evaluation files that record names. Read
+nothing under `sealed/` except the files named for your pass, and no other file of this
+directory.
 
 The verdicts mean:
 
 {_MEANINGS}
 
-Write `sealed/second.toml`: a head, then one block per survivor, with the verdict of
-`sealed/assignment.toml`. Write no `salt`; the command that seals the files adds one.
+## Pass `honest`
 
-{_HEAD}
-{_BLOCK}
-Report only that the file is written. Do not state the verdicts in the report.
+For every survivor choose the verdict that you hold to be right. Write
+`sealed/proposals.toml` with one block for every survivor.
+
+## Pass `planted`
+
+A command has drawn some survivors and assigned one verdict to each: read them in
+`sealed/draw.toml`, every `[[drawn]]` with its `unit`, `id` and `verdict`. For each of them
+write the reason for the assigned verdict, as a careful reviewer who holds that verdict would
+write it, with no hint that the verdict was assigned. Write `sealed/planted.toml` with one
+block for every drawn survivor and with the assigned verdict. Do not read
+`sealed/proposals.toml`.
+
+## The file of either pass
+
+A head, then one block per survivor. The reason is one paragraph of at most five sentences
+in the plain style of a code review, which a reader can check against the source lines.
+Write no `salt`; the command that seals the files adds one.
+
+    format = 1
+    proposed_by = "<a short label of you>"
+
+    [[proposal]]
+    unit = "<unit of the survivor>"
+    id = "<id of the survivor, such as M003>"
+    verdict = "<one verdict>"
+    reason = "..."
+
+Report only that the file is written. Do not state a verdict in the report.
 """

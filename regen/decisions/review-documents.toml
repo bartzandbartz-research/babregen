@@ -11,7 +11,7 @@ After release 0.30.0 the article on babregen still held a helper module with two
 the review directories. They loaded the manifest, the seal, the rating files and the answer
 files, checked the chain of their hashes, and built one row per survivor and per run. An audit
 of 2026-12-20 found that these readers repeat rules of the tool: the result files of a step,
-the number of drawn survivors, the case of a second rating, and which rating is the verdict.
+which survivors were drawn, and whether a rating followed its proposal.
 The text of gate report and coding report could not replace them, because it needs a finished
 step and a report on a study is also rendered before the last rating."""
 decision = """
@@ -19,9 +19,9 @@ decision = """
 and babregen coding report DIR --format json that of coding_document. (2) A document exists at
 every stage: it says whether the manifest is there and which result files are missing, and it
 holds the rows only when none is missing. (3) A document is refused with exit code 2 if the
-result files do not fit each other: the seal and gate.toml, the chain of the rating files, the
-rater, the survivors, the drawn ones, and the verdict as the last rating. The order of the
-commits stays with gate check and coding check. (4) Neither document reads a file below
+result files do not fit each other: the seal and gate.toml, the rater, the survivors, and each
+verdict as its rating. What needs sealed/ or the history stays with gate check and coding
+check. (4) Neither document reads a file below
 sealed/ or proposals/. (5) The sentences that a report writes about the rows stay in the
 report."""
 approved_by = "the maintainer approved the audit and asked for the release on 2026-12-20, in the session that built it"

@@ -5,7 +5,7 @@
 
 A person codes why a run was rejected: one of five categories, with a confidence, an
 answer about the gap report where the run has one, and one line of reason. It takes two
-stages, each with its own offline page, as the gate does:
+stages, each with its own offline page:
 
 1. *own*: the first page is built from the run directories only (facts and evidence, the
    form) and holds no proposal. A saved answer is final. Nothing below ``proposals/`` is
@@ -55,8 +55,7 @@ from babregen.review._briefs_coding import (
     brief_check_text,
     brief_text,
 )
-from babregen.review._engine import esc
-from babregen.review.gate import ReviewStatus
+from babregen.review._engine import ReviewStatus, esc
 from babregen.review.page import (
     Column,
     Item,

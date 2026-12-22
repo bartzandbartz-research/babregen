@@ -270,9 +270,9 @@ decisions = ["browser-interface"]
 
 [[intent]]
 id = "CLI-10"
-scope = "main, babregen gate start, babregen coding start"
+scope = "main, babregen gate prepare, babregen coding start"
 invariant = """
-In a project whose regen/ui.toml names a study, gate start and coding start refuse a directory
+In a project whose regen/ui.toml names a study, gate prepare and coding start refuse a directory
 inside the study directory while the machine part of the study is open, by the rule
 studyfacts.reviews_wait, which the graphical interface of the package babregen-slm asks too. While a run with a verdict has no rescored copy, or no
 run has a verdict, the message names the command babregen rescore with the study directory.
@@ -289,8 +289,8 @@ runs and the reproduction stayed out of the history to the end, and only the las
 page showed it. The interface refused the two steps in this state from 0.9.0 on; the commands
 did not, so the terminal path was the less safe one (ADR 0002 section 18)."""
 evaluations = [
-    "test_gate_start_and_coding_start_refuse_while_the_machine_part_is_not_committed",
-    "test_gate_start_and_coding_start_refuse_before_the_runs_are_reproduced",
+    "test_gate_prepare_and_coding_start_refuse_while_the_machine_part_is_not_committed",
+    "test_gate_prepare_and_coding_start_refuse_before_the_runs_are_reproduced",
     "test_the_order_of_a_study_is_asked_only_inside_the_study_directory",
 ]
 decisions = ["browser-interface"]
