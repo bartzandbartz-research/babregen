@@ -668,3 +668,22 @@ evaluations = [
     "test_the_document_holds_the_sections_of_the_markdown_as_data",
 ]
 decisions = ["report-layout"]
+
+[[intent]]
+id = "STU-27"
+scope = "read_study, report_markdown, study_charts"
+invariant = """
+An accepted run whose final module fails the unit tests of the project is reported: a
+recommendation of the priority high at the place specification, which names the import that
+failed where pytest names one and compares it with the public names of the unit; a row of the
+summary; a mark of its own in the chart of the runs. The summary lists every recommendation
+above the lowest priority before its table. The section on the runs counts the distinct modules
+of the accepted runs and names modules to read by fixed rules."""
+reason = """
+The evaluations decide acceptance, so a rebuild that they accept and that the unit tests of the
+project reject shows knowledge that the records do not hold. A report that hides this in a table
+of one section leaves the most useful result of a study unread."""
+evaluations = [
+    "test_an_accepted_run_that_fails_the_unit_tests_is_a_finding_with_the_name_it_misses",
+]
+decisions = ["report-names-what-needs-a-decision"]

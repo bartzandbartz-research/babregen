@@ -349,6 +349,11 @@ def _shape(index: int, x: float, y: float, side: float) -> list[_Mark]:
         ]
     elif index == 3:
         box.append(_Rect(x + 2.0, y + side / 2 - 1.5, side - 4.0, 3.0, "#000000"))
+    elif index == 4:
+        return [
+            _Rect(x, y, side, side, "#3a3a3a"),
+            _Rect(x + 2.0, y + side / 2 - 1.5, side - 4.0, 3.0, "#ffffff"),
+        ]
     return box
 
 

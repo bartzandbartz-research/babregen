@@ -275,8 +275,8 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     assert text.count("Not done:") == 7
     # the summary says the same in its column of the status
     summary = sections_of(text)["Summary"]
-    assert summary.count("| not done |") == 8 and summary.count("| clear |") == 1
-    assert "The study holds no completed run. 8 parts are not done: " in summary
+    assert summary.count("| not done |") == 9 and summary.count("| clear |") == 1
+    assert "The study holds no completed run. 9 parts are not done: " in summary
     assert "![" not in report_markdown(empty, "figures")  # no chart without data
 
     make_study(repo)
@@ -709,6 +709,56 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     )
 
 
+def test_an_accepted_run_that_fails_the_unit_tests_is_a_finding_with_the_name_it_misses(
+    repo,
+):
+    make_study(repo)
+    run = repo / STUDY / "calc-seed1-try1"
+    record = run / "run.toml"
+    record.write_text(
+        record.read_text().replace(
+            "[final]\n",
+            "[final]\nunit_tests_passed = 0\nunit_tests_failed = 0\n"
+            "unit_tests_errors = 1\n",
+        )
+    )
+    (run / "unit_tests.txt").write_text(
+        "E   ImportError: cannot import name '_helper' from 'samplepkg.core.calc' "
+        "(<worktree>/src/samplepkg/core/calc.py)\n"
+    )
+    study = read(repo)
+    (found,) = [r for r in study.recommendations if "unit tests" in r.finding]
+    assert (found.place, found.priority) == ("specification", "high")
+    assert found.finding == (
+        "1 of 2 accepted runs of samplepkg.core.calc fail the unit tests of the "
+        "project (calc-seed1-try1)"
+    )
+    # the name that the tests miss is compared with the public names of the unit record
+    assert (
+        "Decide whether `_helper` belongs to the contract of the unit" in found.action
+    )
+    assert "the unit record declares as public: `add`" in found.evidence[1]
+    text = report_markdown(study)
+    summary = sections_of(text)["Summary"]
+    assert "### What needs a decision" in summary
+    assert "- R1, priority high: " in summary and "What to do: " in summary
+    assert (
+        "| Unit tests of the project | look at this | 0 of 1 accepted run passes"
+        in summary
+    )
+    # the run has its own mark in the grid, and the module is named to be read
+    grid = study_charts(study)["grid"]
+    assert grid.cells[0][0] == (GRID_STATES[4],)
+    assert (
+        "| calc | unit tests fail | `regen/runs/study/calc-seed1-try1/calc-1.py`"
+        in text
+    )
+    # a failing unit test without such a line gets the general advice
+    (run / "unit_tests.txt").write_text("1 failed\n")
+    (general,) = [r for r in read(repo).recommendations if "unit tests" in r.finding]
+    assert general.action.startswith("Read `unit_tests.txt` of one of these runs")
+
+
 def test_the_charts_count_what_the_tables_count(repo):
     make_study(repo)
     charts = study_charts(read(repo))
@@ -721,7 +771,8 @@ def test_the_charts_count_what_the_tables_count(repo):
         ("1", "2", "3", "4"),
         GRID_STATES,
     )
-    assert grid.cells == (tuple((state,) for state in GRID_STATES),)
+    # the fixture has one run in each of the first four states
+    assert grid.cells == (tuple((state,) for state in GRID_STATES[:4]),)
     assert values("mutation") == {
         "killed": (1,),
         "survived: gap": (1,),
@@ -754,9 +805,9 @@ def test_the_page_is_one_file_that_loads_nothing(repo):
     study = read(repo)
     page = report_html(study)
     assert page.startswith("<!DOCTYPE html>") and page == report_html(study)
-    # four charts, and one mark for each of the nine rows of the summary
+    # four charts, and one mark for each of the ten rows of the summary
     assert page.count("<figcaption>") == 4 and page.count("<figure>") == 4
-    assert page.count('<svg class="mark"') == 9 and page.count("<svg") == 13
+    assert page.count('<svg class="mark"') == 10 and page.count("<svg") == 14
     assert not re.search(r"<script|<link|<img|src=|@import|url\(", page)
     # the only links lead to the sections of the page itself
     assert re.findall(r'href="([^"]*)"', page) == [f"#s{n}" for n in range(1, 11)]
@@ -769,7 +820,7 @@ def test_the_page_is_one_file_that_loads_nothing(repo):
     # the page holds the recommendations of the Markdown report, part by part
     text = report_markdown(study)
     # the two tables of the appendix are parts in the Markdown and folded in the page
-    assert page.count("<h3>") == text.count("\n### ") - 2 == 11
+    assert page.count("<h3>") == text.count("\n### ") - 2 == 13
     assert (
         len(re.findall(r"<p>R\d", page))
         == len(re.findall(r"\nR\d", text))
@@ -1039,6 +1090,7 @@ def test_the_summary_has_one_row_for_each_question_and_each_check(git_repo):
         ("RQ4: rejected runs", "RQ4"),
         ("RQ5: changes of the records", "RQ5"),
         ("Controls", "RQ3"),
+        ("Unit tests of the project", "RQ3"),
         ("Reproduction", "RQ3"),
         ("Integrity of the archive", "The archive"),
         ("Deviations from the protocol", "The archive"),
@@ -1067,15 +1119,16 @@ def test_the_summary_has_one_row_for_each_question_and_each_check(git_repo):
     headline = summary.strip().splitlines()[0]
     assert headline.startswith(
         "2 of 3 completed runs were accepted. 3 parts need a look: RQ2: strength of "
-        "the evaluations, RQ3: regeneration, and RQ4: rejected runs. 1 part is not "
-        "done: RQ5: changes of the records. The report gives "
+        "the evaluations, RQ3: regeneration, and RQ4: rejected runs. 2 parts are not "
+        "done: RQ5: changes of the records and Unit tests of the project. The report "
+        "gives "
     )
     assert "with the priority high, which is the highest that occurs." in headline
     assert "no model wrote it" in summary
     # in the page each status has its shape before its word
     page = report_html(study)
     assert page.count("</svg> look at this</td>") == 3
-    assert page.count("</svg> not done</td>") == 1 and "<path d=" in page
+    assert page.count("</svg> not done</td>") == 2 and "<path d=" in page
 
 
 def test_the_drafts_of_the_records_are_compared_at_the_base_commit(git_repo):
@@ -2589,9 +2642,13 @@ def test_the_tables_by_run_stand_in_the_appendix_and_the_sections_keep_the_sums(
     row = "| calc-seed1-try1 | samplepkg.core.calc | 1 | completed | accepted |"
     assert row in appendix and row not in runs
     assert appendix.count("| calc-seed") == 8  # four runs in each of the two tables
+    # the modules to read are named by their run, and no other table of the section is
     assert "| all | 4 | 2 | 1 | 1 | 2 of 3 |" in runs and "calc-seed" not in runs.split(
-        "### What the results confirm"
+        "### The regenerated modules"
     )[0].replace("calc-seed3-try1", "")
+    modules = runs.split("### The regenerated modules")[1]
+    assert "| calc | 2 | 2 | " in modules
+    assert "| calc | shortest | `regen/runs/study/calc-seed" in modules
     assert "The appendix holds the tables with one row for each run." in runs
     # a study without a run has no appendix
     shutil.rmtree(repo / STUDY)

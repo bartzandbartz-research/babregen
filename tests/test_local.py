@@ -1175,7 +1175,7 @@ def test_a_repeat_gets_a_suffix_and_the_host_is_a_label(git_repo, tmp_path):
 @needs_git
 @needs_lsof
 def test_a_run_without_host_says_so_on_stderr(git_repo, capsys):
-    note = "babregen: no --host given, run.toml records host as an empty string"
+    note = "babregen: note: no --host given, so run.toml names no host; the run is not affected"
     with FakeServer({"canary": ["x"]}) as server:
         assert run_local(git_repo, "--endpoint", server.url, "--canary") == 0
         assert capsys.readouterr().err.count(note) == 1

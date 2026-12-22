@@ -325,6 +325,9 @@ class _RunRow(TypedDict):
     final_attempt: int | None
     final_sha256: str
     unit_tests: tuple[int, int, int] | None
+    unit_test_imports: tuple[str, ...]
+    module_file: str
+    module_lines: int | None
     dependents: tuple[int, int] | None
     control_evaluations: str
     control_dependents: tuple[int, int] | None
@@ -1159,6 +1162,18 @@ def _kept(directory: Path, number: object) -> Path | str:
     return found[0]
 
 
+_MISSING_IMPORT = re.compile(r"cannot import name '(\w+)' from '([\w.]+)'")
+
+
+def _missing_imports(file: Path) -> tuple[str, ...]:
+    """The names that the unit tests of a run could not import, as ``module.name``, from
+    the text that pytest wrote; empty without such a line or without the file."""
+    if not file.is_file():
+        return ()
+    text = file.read_text("utf-8", errors="replace")
+    return tuple(sorted({f"{m[2]}.{m[1]}" for m in _MISSING_IMPORT.finditer(text)}))
+
+
 def _where(run: str, file: Path | str) -> str:
     """The place of a kept file in a line: the file, or the run if there is none."""
     return f"{run}/{file.name}" if isinstance(file, Path) else run
@@ -1561,6 +1576,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         if (path / name / "report.md").is_file():
             text = (path / name / "report.md").read_text("utf-8", errors="replace")
             reports.append((name, unit, text))
+        kept = _kept(path / name, final.get("attempt"))
         runs.append(
             {
                 "name": name,
@@ -1579,6 +1595,13 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "final_sha256": str(final.get("sha256") or ""),
                 "unit_tests": _triple(
                     final, "unit_tests_passed", "unit_tests_failed", "unit_tests_errors"
+                ),
+                "unit_test_imports": _missing_imports(path / name / "unit_tests.txt"),
+                "module_file": kept.name if isinstance(kept, Path) else "",
+                "module_lines": (
+                    len(kept.read_text("utf-8", errors="replace").splitlines())
+                    if isinstance(kept, Path)
+                    else None
                 ),
                 "dependents": _pair(final, "dependents_passed", "dependents_failed"),
                 "control_evaluations": _passed_of_run(_table(record, "control")),
@@ -2484,6 +2507,81 @@ def _fences_read(study: Study) -> list[Recommendation]:
     ]
 
 
+def _unit_test_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
+    """The accepted runs of a unit whose final module fails the unit tests of the project.
+
+    The evaluations accepted the module, so a failing unit test checks something that
+    the records do not state. Where pytest names an import that failed, the rule compares
+    the name with the public names of the unit."""
+    found: list[Recommendation] = []
+    for unit in _units(study):
+        accepted = [
+            r for r in study.runs if r["unit"] == unit and r["accepted"] is True
+        ]
+        failing = [r for r in accepted if _tests_fail(r)]
+        if not failing:
+            continue
+        known = spec.units.get(unit)
+        public = set(known.public) if known else set()
+        module = _full_unit(spec, unit)
+        hidden = sorted(
+            {
+                name.rsplit(".", 1)[1]
+                for r in failing
+                for name in r["unit_test_imports"]
+                if name.rsplit(".", 1)[0] == module
+                and name.rsplit(".", 1)[1] not in public
+            }
+        )
+        tests = ", ".join(known.unit_tests) if known and known.unit_tests else "-"
+        record = f"regen/units/{Path(known.source).name}" if known else "-"
+        names = ", ".join(str(r["name"]) for r in failing)
+        if hidden:
+            shown = _series([f"`{name}`" for name in hidden])
+            evidence = (
+                f"the unit tests import {shown} from `{module}`, and the final modules "
+                "of these runs define no such name",
+                f"the unit record declares as public: "
+                + (", ".join(f"`{p}`" for p in sorted(public)) or "nothing"),
+            )
+            action = (
+                f"Decide whether {shown} belongs to the contract of the unit. If it is a "
+                f"detail of one implementation, change the unit tests in {tests} so "
+                "that they test through the public names. If callers may rely on it, "
+                f"add it to `public` in {record} with an intent item and an evaluation"
+            )
+            check = (
+                f"after a change of the unit tests, `babregen rescore {study.path}` "
+                "counts no accepted run with failing unit tests; after a change of the "
+                f"record, {_NEW_STUDY}"
+            )
+        else:
+            evidence = (
+                "the evaluations of the unit pass on these modules, so the unit tests "
+                "check something that no intent item states",
+            )
+            action = (
+                f"Read `unit_tests.txt` of one of these runs. Decide for each failing "
+                "test whether it checks a promise of the unit, which then needs an "
+                "intent item and an evaluation, or a detail of one implementation, "
+                "which the test should not pin"
+            )
+            check = _NEW_STUDY
+        found.append(
+            Recommendation(
+                "specification",
+                f"{len(failing)} of {len(accepted)} accepted runs of {unit} fail the "
+                f"unit tests of the project ({names})",
+                action,
+                f"{tests}, {record}",
+                "high",
+                evidence,
+                check,
+            )
+        )
+    return found
+
+
 def _gap_reports(spec: RegenSpec, study: Study) -> list[Recommendation]:
     """The intent items that the gap reports of a unit name, as a place to read."""
     found: list[Recommendation] = []
@@ -2503,17 +2601,23 @@ def _gap_reports(spec: RegenSpec, study: Study) -> list[Recommendation]:
             if r["unit"] == unit and any(g["run"] == r["name"] for g in reports)
         ]
         known = spec.units.get(unit)
+        naming = [str(g["run"]) for g in reports if often[0][0] in g["items"]]
+        naming = [r for r in naming if r in rejected] + [
+            r for r in naming if r not in rejected
+        ]
+        picked = [naming[i] for i in sorted({0, len(naming) // 2, len(naming) - 1})]
         found.append(
             Recommendation(
                 "specification",
                 f"the gap reports of {len(reports)} runs of {unit} name the intent "
                 "items "
                 + ", ".join(f"{item} ({times} reports)" for item, times in often),
-                f"Read what the reports say about {often[0][0]}"
-                + (", in the reports of the rejected runs first" if rejected else "")
+                f"Read what {_n(len(picked), 'report says', 'reports say')} about "
+                f"{often[0][0]}: {', '.join(picked)}"
+                + (", the rejected runs first" if rejected else "")
                 + ". Decide for each entry whether the bundle is silent, ambiguous or "
                 "clear, and change a record only where your own reading agrees.",
-                f"{study.path}/<run>/report.md"
+                ", ".join(f"{study.path}/{run}/report.md" for run in picked)
                 + (f", regen/units/{Path(known.source).name}" if known else ""),
                 "low",
                 (
@@ -2668,6 +2772,7 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     checks.get(action.place, ""),
                 )
             )
+    found += _unit_test_failures(spec, study)
     found += _first_failures(spec, study)
     found += _no_candidate(study)
     found += _fences_read(study)
@@ -2858,6 +2963,7 @@ GRID_STATES = (
     "accepted after a repair",
     "rejected",
     "aborted or without a module",
+    "accepted, unit tests of the project fail",
 )
 """The states of a run in the chart ``grid``, in the order of their marks."""
 
@@ -2870,7 +2976,15 @@ def _run_state(run: _RunRow) -> str:
         return GRID_STATES[3]
     if run["accepted"] is False:
         return GRID_STATES[2]
+    if _tests_fail(run):
+        return GRID_STATES[4]
     return GRID_STATES[0] if int(run["attempts"]) <= 1 else GRID_STATES[1]
+
+
+def _tests_fail(run: _RunRow) -> bool:
+    """Whether the unit tests of the project fail or do not run on the final module."""
+    tests = run["unit_tests"]
+    return tests is not None and bool(tests[1] or tests[2])
 
 
 def _seed_key(seed: str) -> tuple[int, int, str]:
@@ -2925,7 +3039,8 @@ def study_charts(study: Study) -> dict[str, Figure]:
     """The charts of a study, by the name of their file.
 
     ``grid`` holds one mark for each run, by unit and seed: accepted at the first
-    attempt, accepted after a repair, rejected, or aborted or without a module.
+    attempt, accepted after a repair, rejected, aborted or without a module, or accepted
+    with a module that fails the unit tests of the project.
     ``seconds`` holds one tick for the seconds of each run that records them, by unit.
     ``mutation`` counts the mutants of each unit as killed, as surviving with each
     verdict of the gate, and as surviving without a verdict. ``timeline`` shows the
@@ -3131,6 +3246,69 @@ def _total(values: Iterable[float | None]) -> float | None:
 
 def _pair_cells(value: tuple[int, ...] | None, width: int) -> list[str]:
     return [str(n) for n in value] if value is not None else ["-"] * width
+
+
+def _module_blocks(study: Study) -> list[_Block]:
+    """The regenerated modules of the accepted runs: how many differ, and a selection by
+    fixed rules, so that a reader looks at the code and nobody picks the best one."""
+    accepted = [r for r in study.runs if r["accepted"] is True and r["module_file"]]
+    if not accepted:
+        return []
+    counts = [
+        ["unit", "accepted runs", "distinct modules", "lines", "written most often"]
+    ]
+    picked = [
+        ["unit", "rule", "module", "lines", "runs with these bytes", "unit tests"]
+    ]
+    for unit, name in zip(_units(study), _short(_units(study)), strict=True):
+        mine = [r for r in accepted if r["unit"] == unit]
+        if not mine:
+            continue
+        same = Counter(str(r["final_sha256"]) for r in mine)
+        lines = [int(r["module_lines"] or 0) for r in mine]
+        counts.append(
+            [
+                name,
+                str(len(mine)),
+                str(len(same)),
+                f"{min(lines)} to {max(lines)}",
+                f"{max(same.values())} of {len(mine)} runs",
+            ]
+        )
+        rules = [
+            (
+                "written most often",
+                max(mine, key=lambda r: same[str(r["final_sha256"])]),
+            ),
+            ("shortest", min(mine, key=lambda r: int(r["module_lines"] or 0))),
+            ("longest", max(mine, key=lambda r: int(r["module_lines"] or 0))),
+            ("unit tests fail", next((r for r in mine if _tests_fail(r)), None)),
+        ]
+        for rule, run in rules:
+            if run is None:
+                continue
+            picked.append(
+                [
+                    name,
+                    rule,
+                    f"`{study.path}/{run['name']}/{run['module_file']}`",
+                    str(run["module_lines"]),
+                    str(same[str(run["final_sha256"])]),
+                    "fail" if _tests_fail(run) else "pass",
+                ]
+            )
+    return [
+        _Heading("The regenerated modules"),
+        (
+            "The final module of each accepted run is kept in its run directory. The "
+            "first table counts the modules that differ by their bytes. The second "
+            "names modules to read, chosen by fixed rules: the first run in the order "
+            "of the report that fits a rule. The original is the module at the base "
+            "commit."
+        ),
+        counts,
+        picked,
+    ]
 
 
 def _outcome_table(study: Study) -> list[list[str]]:
@@ -3528,6 +3706,7 @@ def _sections(study: Study) -> list[_Section]:
             + f"{reproduced['not done']} not scored again.",
             *_repeat_blocks(study),
             *opinions[2:],
+            *_module_blocks(study),
             "The appendix holds the tables with one row for each run.",
         ]
         appendix = [
@@ -3848,7 +4027,8 @@ def _sections(study: Study) -> list[_Section]:
                 *figure(
                     "grid",
                     "One mark for each run, by unit and seed. A seed with two marks was "
-                    "run twice.",
+                    "run twice. An accepted run whose module fails the unit tests of "
+                    "the project has a mark of its own.",
                 ),
             ],
         ),
@@ -4083,6 +4263,24 @@ def _summary_rows(study: Study) -> list[list[str]]:
         ]
     )
 
+    tested = [r for r in accepted if r["unit_tests"] is not None]
+    failing = [r for r in tested if _tests_fail(r)]
+    rows.append(
+        [
+            "Unit tests of the project",
+            _status_of(done=bool(tested), clear=not failing),
+            (
+                f"{len(tested) - len(failing)} of "
+                f"{_n(len(tested), 'accepted run passes', 'accepted runs pass')} the "
+                f"unit tests of the project, {len(failing)} fail them. Unit tests never "
+                "affect acceptance."
+                if tested
+                else "No accepted run records its unit tests."
+            ),
+            "RQ3",
+        ]
+    )
+
     again = Counter(str(r["reproduction"]) for r in study.runs)
     scored = again["reproduced"] + again["differs"]
     rows.append(
@@ -4169,8 +4367,23 @@ def _summary_blocks(study: Study) -> list[_Block]:
         )
     else:
         headline += " The report gives no recommendation."
+    first = [
+        f"R{n}, priority {r.priority}: {_stop(_capital(r.finding))} "
+        f"What to do: {_stop(_capital(r.action))}"
+        for n, r in enumerate(study.recommendations, start=1)
+        if r.priority != _PRIORITIES[-1]
+    ]
     return [
         headline,
+        *(
+            [
+                _Heading("What needs a decision"),
+                first,
+                "The section Recommendations gives the evidence and the check of each.",
+            ]
+            if first
+            else []
+        ),
         [["part", "status", "finding", "details in"], *rows],
         (
             f"`{STATUS_CLEAR}` says that the part is done and that no rule of this "

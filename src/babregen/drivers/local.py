@@ -1442,7 +1442,7 @@ def run_local(spec: RegenSpec, unit: Unit, args: argparse.Namespace) -> int:
     _require_options(args)
     if not args.host:
         print(
-            "babregen: no --host given, run.toml records host as an empty string",
+            "babregen: note: no --host given, so run.toml names no host; the run is not affected",
             file=sys.stderr,
         )
     require_executable("lsof", "the driver samples its own sockets to prove no egress")

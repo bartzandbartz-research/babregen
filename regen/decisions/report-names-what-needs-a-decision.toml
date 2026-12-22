@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The report of a study opens with what needs a decision, counts the unit tests of the project,
+and names regenerated modules to read"""
+date = 2026-12-22
+status = "active"
+driver = """
+The report of the study on mathregen of 2026-12-22 called every part clear. A table of the
+section on the runs said that 5 of the 20 accepted runs of mathregen.primes fail the unit tests
+of the project: tests/test_primes.py imports the private name _is_prime, and five rebuilds
+solve the task without a helper of that name. The summary did not mention it, and no
+recommendation followed. The recommendations on the gap reports sent the reader to
+"<run>/report.md" of 21 runs. The owner found that the report lists many details and does not
+focus, and asked how to look at the regenerated code."""
+decision = """
+(1) An accepted run whose final module fails the unit tests of the project is a finding of the
+priority high, at the place specification: the evaluations accepted the module, so the unit
+tests check something that the records do not state. Where the text of pytest names an import
+that failed, the rule compares the name with the public names of the unit record and states the
+two ways out: test through the public names, or declare the name with an intent item and an
+evaluation. Acceptance does not change: unit tests never affect it. (2) The summary has a row
+for the unit tests of the project, and such a run has a mark of its own in the chart of the
+runs. (3) The summary lists, before its table, every recommendation above the lowest priority
+with its finding and what to do. (4) A recommendation on gap reports names up to three reports
+to read: the first, the middle and the last of those that name the item, the rejected runs
+first. (5) The section on the runs counts the modules of the accepted runs that differ by their
+bytes and names modules to read by fixed rules: written most often, shortest, longest, and one
+whose unit tests fail. The report prints no code. (6) The order of the sections stays that of
+the decision report-layout. The decision protects this: a reader sees first what a person has
+to decide, and a result that the evaluations cannot see is not hidden in a table."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-22"
+evidence = ["file:regen/decisions/report-layout.toml", "file:regen/decisions/study-report.toml"]

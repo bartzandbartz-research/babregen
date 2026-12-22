@@ -499,12 +499,12 @@ study.
 
 | no. | section | what it holds |
 |:--|:--|:--|
-| 1 | Summary | one paragraph, a table with the status of each part, and the grid of the runs |
+| 1 | Summary | one paragraph, the recommendations that need a decision, a table with the status of each part, and the grid of the runs |
 | 2 | Recommendations | the table by priority and one part for each place |
 | 3 | Limits | what the counts do not say |
 | 4 | RQ1: Drafts of the unit records | the drafts against the records at the base commit |
 | 5 | RQ2: Mutation analysis and gate | the mutants, the survivors and their verdicts |
-| 6 | RQ3: Controls, runs and reproduction | the controls, the sums of the runs by unit, the repetitions, the reproduction |
+| 6 | RQ3: Controls, runs and reproduction | the controls, the sums of the runs by unit, the repetitions, the reproduction, the regenerated modules to read |
 | 7 | RQ4: Coding of the rejected runs | the categories of the rejected runs |
 | 8 | RQ5: Changes and regeneration | the changes of the records after the runs |
 | 9 | The archive | the deviations, the integrity, the order in time, the protocol and the freeze |
@@ -721,7 +721,7 @@ command deletes the files `runs`, `attempts` and `verdicts` of an earlier layout
 
 | chart | what it shows | written if |
 |:--|:--|:--|
-| `grid` | one mark for each run, by unit and seed: accepted at the first attempt, accepted after a repair, rejected, aborted or without a module | the study has a run |
+| `grid` | one mark for each run, by unit and seed: accepted at the first attempt, accepted after a repair, rejected, aborted or without a module, accepted with a module that fails the unit tests of the project | the study has a run |
 | `seconds` | one tick for each run on an axis of seconds, one row for each unit, with the median | a run records its seconds |
 | `mutation` | the mutants of each unit: killed, and surviving by the verdict of the gate | a mutation analysis was made |
 | `timeline` | the stages of the study in time | a stage records its start and its end |

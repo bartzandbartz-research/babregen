@@ -157,7 +157,7 @@ def test_a_grid_tells_the_state_of_a_cell_by_the_shape_of_its_mark():
     # one square for each state of each cell: 2 + 1 + 0 and 1 + 1 + 1
     assert len(marks) == 6
     fills = [fill for *_, fill in marks]
-    assert fills == ["#3a3a3a", "#3a3a3a", "#bdbdbd", "#ffffff", "#ffffff", "#ffffff"]
+    assert fills == ["#3a3a3a", "#3a3a3a", "#bdbdbd", "#ffffff", "#ffffff", "#3a3a3a"]
     # the two marks of one cell stand in one column, one below the other
     assert marks[0][0] == marks[1][0] and marks[0][1] < marks[1][1]
     # a rejected mark is crossed by two lines, an aborted one holds a bar
