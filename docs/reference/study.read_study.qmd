@@ -25,7 +25,7 @@ the completed runs are compared with its runs and repetitions.
 
 The function also hashes the files of the run directories (never one below a directory
 named ``sealed`` or ``proposals``), reads ``deviations.toml`` and the times of the
-ratings in ``gate/rating-*.toml``, and asks git for the files outside the study
+ratings in ``gate/rating.toml``, and asks git for the files outside the study
 directory that changed between the base commit and HEAD. The last answer is the one
 thing that depends on HEAD. A project in no repository, or a base commit that git does
 not know, gives a sentence in `Study.freeze_note` and no error.

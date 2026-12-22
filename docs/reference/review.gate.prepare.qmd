@@ -19,8 +19,12 @@ survivor of ``gate.toml``. If a survivor was drawn it runs once more, as a new p
 with the pass ``planted``: it reads ``sealed/draw.toml`` and writes
 ``sealed/planted.toml``, one proposal for every ``[[drawn]]`` mutant with the verdict
 given there. Both files have the kind ``gate-proposals`` without a ``salt``. The output
-of the proposer goes to ``sealed/propose.log``. A file of the proposer that is wrong is
-removed, so that the next call runs the pass again.
+of the proposer goes to ``sealed/propose.log``. A proposal file that is wrong is
+removed, whether this call or an earlier one wrote it, so that the pass runs again.
+
+A pass that fails says so in one fixed sentence, whatever failed: the pass and the
+mutant would tell the draw to the person who prepares, who may be the rater. The
+details are appended to ``sealed/propose.log``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -43,7 +47,7 @@ removed, so that the next call runs the pass again.
 | Name   | Type                                                       | Description                                                                                                                                                                               |
 |--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 |        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the proposer is empty, the directory is one of an earlier babregen or of another version, a mutation file is refused, or the page file exists and is not the page that the files give. |
-|        | [Failed](`babregen.review.gate.Failed`)                    | If the proposer does not start, exits non-zero or writes no proposal file, naming the log; or a proposal file is wrong.                                                                   |
+|        | [Failed](`babregen.review.gate.Failed`)                    | If the proposer does not start, exits non-zero, writes no proposal file or a wrong one: one sentence that names the log, and neither pass nor mutant.                                     |
 
 ## Examples {.doc-section .doc-section-examples}
 

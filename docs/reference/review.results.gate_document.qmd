@@ -40,9 +40,9 @@ check``.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                 |
-|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is no review directory, if a file fails its format, or if the files do not fit each other. |
+| Name   | Type                                                       | Description                                                                                                                               |
+|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is no review directory or one of an earlier babregen, if a file fails its format, or if the files do not fit each other. |
 
 ## Examples {.doc-section .doc-section-examples}
 
