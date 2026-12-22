@@ -77,7 +77,7 @@ from babregen.redraft import (
     redraft_cells,
     redraft_lines,
 )
-from babregen.review import vocab
+from babregen.review import _engine, vocab
 from babregen.review.formats import seconds
 from babregen.review.results import (
     CATEGORY_ACTIONS,
@@ -519,7 +519,8 @@ class Study:
             ``control_evaluations`` and ``control_dependents`` (the original module at
             the base, as the run records it). A value that the record does not hold is
             None or ``-``. The rows are sorted by unit, seed as a number, and name.
-        gate (str): ``not done``, ``open`` or ``complete``.
+        gate (str): ``not done``, ``open``, ``complete``, or ``not read`` for a gate
+            directory of an earlier babregen, from which no verdict is counted.
         verdicts (tuple[Mapping[str, object], ...]): ``unit``, ``id``, ``verdict`` (the
             rating: a verdict, or ``unknown``), ``reason``, ``proposal`` (the verdict of
             the proposal that the page showed) and ``honest`` (the verdict of the honest
@@ -577,8 +578,8 @@ class Study:
         differences (tuple[str, ...]): One line for each difference of `integrity`, with
             the file. Each of them is also in `deviations`.
         order (tuple[Mapping[str, object], ...]): The stages in the order of the
-            protocol, controls, canary, runs, reproduction and ratings of the gate:
-            ``stage``, ``records`` (for the gate, the ratings of all its stages),
+            protocol, controls, canary, runs, reproduction and rating of the gate:
+            ``stage``, ``records`` (for the gate, its ratings),
             ``started`` (the earliest time) and ``finished`` (the latest), ``-`` for a
             time that no record holds.
         order_note (str): One sentence that says whether the stages are in order.
@@ -1359,7 +1360,10 @@ def _times(records: Iterable[Row], key: str) -> list[str]:
 
 def _ratings(path: Path) -> list[str]:
     """The times of the ratings of the gate, from ``gate/rating.toml``. The directory
-    ``gate/sealed/`` is not entered, and a file that cannot be read has no time."""
+    ``gate/sealed/`` is not entered, and a file that cannot be read, or a directory of an
+    earlier babregen, has no time."""
+    if _engine.old_gate(path / "gate"):
+        return []
     try:
         text = (path / "gate" / "rating.toml").read_text(encoding="utf-8")
         record = tomllib.loads(text)
@@ -1546,7 +1550,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
 
     The function also hashes the files of the run directories (never one below a directory
     named ``sealed`` or ``proposals``), reads ``deviations.toml`` and the times of the
-    ratings in ``gate/rating-*.toml``, and asks git for the files outside the study
+    ratings in ``gate/rating.toml``, and asks git for the files outside the study
     directory that changed between the base commit and HEAD. The last answer is the one
     thing that depends on HEAD. A project in no repository, or a base commit that git does
     not know, gives a sentence in `Study.freeze_note` and no error.
@@ -1726,7 +1730,9 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     verdicts: list[_VerdictRow] = []
     if (path / "gate").is_dir():
         gate = "open"
-        if (path / "gate" / "verdicts.toml").is_file():
+        if _engine.old_gate(path / "gate"):
+            gate = "not read"
+        elif (path / "gate" / "verdicts.toml").is_file():
             gate = "complete"
             for verdict in _tables(_toml(path / "gate" / "verdicts.toml"), "verdict"):
                 verdicts.append(
@@ -2792,14 +2798,20 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
         found.append(
             Recommendation(
                 "study",
-                f"{len(survivors)} surviving mutants have no verdict (the gate is "
-                f"{study.gate})",
+                f"{len(survivors)} surviving mutants have no verdict (the gate "
+                + (
+                    "directory is of an earlier babregen and is not read)"
+                    if study.gate == "not read"
+                    else f"is {study.gate})"
+                ),
                 "give every survivor a verdict; until then the mutation score says "
                 "nothing about unguarded promises",
-                (
-                    f"babregen gate prepare {path}/gate {path}/mutation/*.toml -- ARGV..."
-                    if study.gate == "not done"
-                    else f"babregen gate check {path}/gate"
+                {
+                    "open": f"babregen gate check {path}/gate",
+                    "not read": f"{path}/gate",
+                }.get(
+                    study.gate,
+                    f"babregen gate prepare {path}/gate {path}/mutation/*.toml -- ARGV...",
                 ),
                 check="`babregen gate check` ends without a finding",
             )
@@ -3035,8 +3047,14 @@ def _confirmed_parts(study: Study) -> list[tuple[str, str]]:
                 text += " No mutant survives."
             elif study.gate == "complete" and set(survivors) <= judged:
                 gaps = sum(1 for v in mine if v["verdict"] == "gap")
-                if not gaps and any(v["verdict"] == "unknown" for v in mine):
-                    continue  # the rater could not decide: nothing is confirmed
+                if any(
+                    v["verdict"] == v["proposal"] != v["honest"]
+                    or (not gaps and v["verdict"] == "unknown")
+                    for v in mine
+                ):
+                    # a rating followed a planted proposal, or the rater could not
+                    # decide: the mutant is rated again, and nothing is confirmed
+                    continue
                 text += (
                     f" The verdict gap was given to {gaps} of the {len(survivors)} "
                     "survivors."
@@ -4011,6 +4029,13 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 f"its proposal, and `babregen gate check {study.path}/gate` verifies "
                 "the files."
             ),
+        ]
+    elif study.gate == "not read":
+        gate = [
+            (
+                f"Not read: `{study.path}/gate/`: {_engine.OLD_GATE}. No verdict is "
+                "counted from it."
+            )
         ]
     elif study.gate == "open":
         gate = [

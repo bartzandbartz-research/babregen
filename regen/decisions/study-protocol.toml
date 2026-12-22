@@ -5,6 +5,10 @@
 # docs/adr/plan-0.1.0.md and the decisions of the author at its gate. The author read the
 # record and approved it on 2026-11-29, before the tag v0.1.0 was pushed.
 #
+# This record is the protocol of the finished study on babregen 0.1.0 and is not changed.
+# Clause (6) describes the gate of that study, with a blind rating. Since babregen 1.0.0 the
+# gate is one step (decision one-step-gate).
+#
 # Sizes behind the budgets of clause (7), measured on commit 818cf80 of the branch
 # release/0.1.0 with `babregen context UNIT | wc -c` and `wc -c`, `wc -l` on the module;
 # tokens are bytes / 4.0, rounded to 100. They are measured again at the tag; this record

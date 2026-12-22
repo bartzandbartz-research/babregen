@@ -2792,10 +2792,79 @@ def test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_rati
     assert "| look at this |" in row
     chart = study_charts(study)["mutation"]
     assert {s.name: s.values for s in chart.series}["survived: unknown"] == (1,)
-    # an unknown rating confirms nothing about the unit
-    edit(repo, verdicts, 'verdict = "gap"', 'verdict = "unknown"')
-    assert [c for c in study.confirmed if "kill" in c]
-    assert not [c for c in read(repo).confirmed if "kill" in c]
+    assert not [c for c in study.confirmed if "kill" in c]
+
+
+def test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothing(
+    repo,
+):
+    make_study(repo)
+    verdicts = f"{STUDY}/gate/verdicts.toml"
+    row = (
+        'verdict = "{}"\nreason = "no evaluation adds"\nproposal = "{}"\nhonest = "gap"'
+    )
+    kills = lambda study: [c for c in study.confirmed if "kill" in c]
+    assert kills(read(repo))
+    # M002 is rated unknown and no survivor has the verdict gap
+    edit(repo, verdicts, row.format("gap", "gap"), row.format("unknown", "gap"))
+    assert not kills(read(repo))
+    # the page showed a planted proposal for M002, and the rating did not follow it
+    edit(
+        repo, verdicts, row.format("unknown", "gap"), row.format("output", "equivalent")
+    )
+    (line,) = kills(read(repo))
+    assert line.endswith(
+        "None of the 2 survivors has the verdict gap: no survivor names a promise "
+        "without an evaluation."
+    )
+    # the rating follows the planted proposal: the report asks for a new rating of the
+    # mutant, so it does not confirm in the same breath that the unit has no gap
+    edit(
+        repo,
+        verdicts,
+        row.format("output", "equivalent"),
+        row.format("equivalent", "equivalent"),
+    )
+    study = read(repo)
+    assert not kills(study)
+    (again,) = [r for r in study.recommendations if "planted proposal" in r.finding]
+    assert again.priority == "high" and "(M002)" in again.finding
+
+
+@pytest.mark.parametrize("mark", ["rating-blind.toml", "gate.toml"])
+def test_a_gate_directory_of_an_earlier_babregen_is_not_read_and_counts_no_verdict(
+    repo, mark
+):
+    make_study(repo)
+    write(
+        repo,
+        f"{STUDY}/gate/rating.toml",
+        '[[rating]]\nrated_at = "2026-01-01T12:00:00Z"\n',
+    )
+    assert read(repo).gate == "complete" and len(read(repo).verdicts) == 2
+    write(repo, f"{STUDY}/gate/{mark}", 'format = 1\nvocabulary = "gate/1"\n')
+    study = read(repo)
+    assert (study.gate, study.verdicts) == ("not read", ())
+    section = sections_of(report_markdown(study))["RQ2: Mutation analysis and gate"]
+    assert (
+        f"Not read: `{STUDY}/gate/`: this gate directory was written by an earlier "
+        "babregen; babregen 0.36.0 is the last version that reads it. No verdict is "
+        "counted from it."
+    ) in " ".join(section.split())
+    assert "proposals were followed" not in section
+    (open_,) = [r for r in study.recommendations if "have no verdict" in r.finding]
+    assert open_.finding == (
+        "2 surviving mutants have no verdict (the gate directory is of an earlier "
+        "babregen and is not read)"
+    )
+    assert open_.where == f"{STUDY}/gate"
+    # its ratings are no stage of the timeline, and nothing is confirmed from it
+    assert not [
+        row
+        for row in study.order
+        if row["stage"] == "rating of the gate" and row["records"]
+    ]
+    assert not [c for c in study.confirmed if "kill" in c]
 
 
 def test_the_check_ids_of_the_drafts_are_explained_from_the_table_of_the_checks(
