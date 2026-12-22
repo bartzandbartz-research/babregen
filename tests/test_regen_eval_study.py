@@ -2740,7 +2740,7 @@ def test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_rati
     study = read(repo)
     section = sections_of(report_markdown(study))["RQ2: Mutation analysis and gate"]
     # no planted proposal: the counts say so, and there is no table of drawn mutants
-    assert "0 of 0 planted proposals were followed" in section
+    assert "No proposal was planted in this study, and" in section
     assert "1 of 2 honest proposals were followed" in section
     assert "drawn mutant" not in section and "| unknown |" in section
     assert not [r for r in study.recommendations if "planted" in r.finding]
@@ -2923,3 +2923,14 @@ def test_a_file_that_a_change_after_the_runs_changed_is_named_with_its_change(
     section = sections_of(report_markdown(study))["Protocol and freeze"]
     assert "No other file changed." in section
     assert "fact of the repository" not in section
+
+
+def test_a_study_without_a_rejected_run_needs_no_coding(repo):
+    """ "Not done: there is no coding" stood in the section while the summary said that
+    nothing was to code (study of 2026-12-22)."""
+    put_record(repo, "calc-seed1-try1/run.toml", run_toml("c0ffee", hour=9))
+    coding = sections_of(report_markdown(read(repo)))[
+        "RQ4: Coding of the rejected runs"
+    ]
+    assert coding.count("Not needed: no run was rejected") == 1
+    assert "Not done" not in coding

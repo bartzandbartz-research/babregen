@@ -94,11 +94,15 @@ A part that is missing is not done and never an error: an empty directory gives 
 five parts that are not done. A gate or a coding directory without its result file is open. For
 every step that is left the Study holds a recommendation of the place study that names the
 command: rescore for runs that were not scored again, gate for survivors without a verdict,
-coding for rejected runs without a category."""
+coding for rejected runs without a category. A study whose runs have verdicts and none of
+them rejected has no coding directory by design: its section says not needed, not not done."""
 reason = """
 A reader asks for the report in the middle of a study too, and then needs to know what is left
 and not a traceback."""
-evaluations = ["test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended"]
+evaluations = [
+    "test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended",
+    "test_a_study_without_a_rejected_run_needs_no_coding",
+]
 decisions = ["study-report"]
 
 [[intent]]
@@ -716,7 +720,8 @@ the proposal that the page showed and the verdict of the honest proposal; a prop
 planted if the two differ. The section of the gate counts the ratings of each unit with a
 column for unknown, lists each survivor with the proposal shown and the rating, and says how
 many planted and how many honest proposals were followed, as counts, with the sentence that the
-counts of one study support no estimate. If a mutant was drawn, a table gives its planted
+counts of one study support no estimate. A study without a planted proposal says that no
+proposal was planted, not 0 of 0. If a mutant was drawn, a table gives its planted
 proposal, its honest proposal, its rating and whether the rating followed. A rating that is the
 verdict of a planted proposal gives a recommendation of the place study with the priority high:
 rate this mutant again with the honest proposal. A rating unknown gives one with the priority

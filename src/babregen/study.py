@@ -3992,8 +3992,12 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 "Each proposal was planted with probability "
                 f"{vocab.PLANT_PROBABILITY}: written for a verdict that is not the "
                 "honest opinion of the agent. "
-                f"{followed(drawn)} of {len(drawn)} planted proposals were followed, and "
-                f"{followed(honest)} of {len(honest)} honest proposals were followed. "
+                + (
+                    f"{followed(drawn)} of {len(drawn)} planted proposals were followed, and "
+                    if drawn
+                    else "No proposal was planted in this study, and "
+                )
+                + f"{followed(honest)} of {len(honest)} honest proposals were followed. "
                 "A proposal counts as followed if the rating is its verdict. No rating "
                 "was made without a proposal, so a rating that follows a planted "
                 "proposal cannot be told from the rater's own opinion. The counts of "
@@ -4108,11 +4112,18 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
         ]
     else:
         coding = [
-            f"Not done: there is no `{study.path}/coding/`. "
-            + (
-                f"{len(rejected)} rejected runs wait for a category."
+            (
+                (
+                    f"Not done: there is no `{study.path}/coding/`. "
+                    f"{len(rejected)} rejected runs wait for a category."
+                )
                 if rejected
-                else "No run was rejected, so the study has no coding."
+                else (
+                    "Not needed: no run was rejected, so the study has no coding."
+                    if _verdict_runs(study)
+                    else f"Not done: there is no `{study.path}/coding/`, and no run has a "
+                    "verdict yet."
+                )
             )
         ]
 
