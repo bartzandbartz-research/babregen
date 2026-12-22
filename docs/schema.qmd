@@ -710,11 +710,13 @@ are indented by four spaces. A reader takes the last such line in the file as th
 of the block, and a file without the line has no failures to read. The pages of the coding show the
 block as the failing evaluations of a run.
 
-## Stability contract {#sec-stability}
+## What the tests pin {#sec-stability}
 
-This section states the contract once (ADR 0001, decision 10). It binds from 0.0.1 and is
-pinned by the test suite. A change to anything listed here needs a breaking commit, a
-CHANGELOG entry and a new minor version:
+babregen promises no backward compatibility (decision record `no-backward-compatibility` of
+2026-12-22, which replaces decision 10 of ADR 0001). A release may change anything listed here
+when the new form is simpler or easier to use, the old form is deleted, and the CHANGELOG names
+the change. A study, a coding and a gate are finished with the version that started them. The
+test suite pins the list below, so that a change is made on purpose:
 
 * the check IDs and their levels;
 * the line format `{path}:{line}: {level} {id} {message}` (with `; a similar name exists:

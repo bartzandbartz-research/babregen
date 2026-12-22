@@ -152,7 +152,7 @@ table of checks, so this table cannot go stale.
 
 * Documentation: <https://advm1.gm.fh-koeln.de/~bartz/babregen/>, with
   [every command](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/commands.html), the
-  [schema, the check IDs and the stability contract](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/schema.html#sec-stability),
+  [schema, the check IDs and what the tests pin](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/schema.html#sec-stability),
   [editor support](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/editor.html) and the
   tutorials.
 * Records written for spotregen 0.15:

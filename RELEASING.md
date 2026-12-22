@@ -57,9 +57,9 @@ check-commits` refuses a release with commits that it would drop. Between releas
 `make release` removes the preview and prepends the section of the release in its place.
 The history before 0.0.1 (spotregen up to 0.15.0) is a hand-written note at the bottom.
 Review the section and edit it by hand where a commit message reads poorly. The
-stability contract, stated once in [docs/schema.qmd](docs/schema.qmd#sec-stability), is
-treated as MAJOR-relevant even in 0.x: a change to it needs a `!` commit, a CHANGELOG note
-and a new minor version.
+CHANGELOG names every removed name and every changed format: babregen promises no backward
+compatibility (decision record `no-backward-compatibility`), and
+[docs/schema.qmd](docs/schema.qmd#sec-stability) lists what the tests pin.
 
 ## Step 3: `make ship VERSION=X.Y.Z`
 

@@ -17,9 +17,10 @@ make test-fast       # tests without the slow end-to-end tests
   fails otherwise. Development tools go into `[dependency-groups] dev` with lower
   bounds only, never an upper cap.
 * The tool never imports the modules it describes.
-* The stability contract is stated once, in [docs/schema.qmd](docs/schema.qmd#sec-stability)
-  (ADR 0001, decision 10), and is pinned by tests. Change it only deliberately, with a `!`
-  commit, a CHANGELOG entry and a new minor version.
+* No backward compatibility is promised (decision record `no-backward-compatibility`). Prefer
+  the simpler and more usable form, delete the old one, write no code that reads an older
+  form, and name every removed name and changed format in the CHANGELOG.
+  [docs/schema.qmd](docs/schema.qmd#sec-stability) lists what the tests pin.
 * Every new file carries the SPDX header (`uv run reuse lint` must pass).
 * Public symbols carry Google-style docstrings with a live `{python}` Examples
   block on `make_sample_repo`, and appear in `_quarto.yml`
@@ -38,7 +39,7 @@ make test-fast       # tests without the slow end-to-end tests
   `_tools`, `judge` and `spec` only, and only the commands `coding` and `gate` import it. Its
   modules with durable evaluations (`formats`, `page`, `runs`, `coding`, `gate`) each have a
   unit record; the file formats are the table `babregen.review.formats.FIELDS`, and a change
-  of a file kind or of a vocabulary is a change of the stability contract.
+  of a file kind or of a vocabulary is named in the CHANGELOG.
 * babregen is a command line tool and has no browser interface. The graphical interface is the
   package babregen-slm (`babregen_slm.ui`, `babregen-slm start`; decision record
   `interface-moves-to-babregen-slm`), and the rules of ADR 0002 for the server hold there.
