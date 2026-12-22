@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import traceback
 from collections.abc import Sequence
@@ -474,7 +475,13 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
             figures = relative.as_posix() or "."
         except ValueError:  # not below the report: the report shows the tables only
             figures = None
-    text = report_markdown(study, figures)
+    try:
+        links = Path(
+            os.path.relpath(args.dir.resolve(), out.resolve().parent)
+        ).as_posix()
+    except ValueError:  # another drive: no relative path leads to the modules
+        links = None
+    text = report_markdown(study, figures, links=links)
     summary = None
     if args.summary_model:
         from babregen.drivers.summary import summarise
@@ -492,11 +499,11 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
             timeout=args.summary_timeout,
         )
         summary = model_summary(text, written, args.summary_model, args.seed)
-        text = report_markdown(study, figures, summary)
+        text = report_markdown(study, figures, summary, links)
     write_file(out, text)
     print(f"wrote {out}")
     if args.html:
-        write_file(out.with_suffix(".html"), report_html(study, summary))
+        write_file(out.with_suffix(".html"), report_html(study, summary, links))
         print(f"wrote {out.with_suffix('.html')}")
     print(
         f"report: {len(study.runs)} runs, {len(study.deviations)} deviations, "

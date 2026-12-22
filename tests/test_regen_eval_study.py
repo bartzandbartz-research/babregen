@@ -16,6 +16,7 @@ from conftest import edit, git, write
 
 from babregen import load_spec, studyfacts, studyplan
 from babregen._tools import ConfigurationError
+from babregen.checks import CHECKS
 from babregen.redraft import redraft, redraft_cells, redraft_lines
 from babregen.study import (
     DROPPED_CHARTS,
@@ -1139,7 +1140,9 @@ def test_the_drafts_of_the_records_are_compared_at_the_base_commit(git_repo):
     section = sections_of(report_markdown(study))["Drafts of the unit records"]
     table = [x for x in section.splitlines() if x.startswith("|")]
     assert table[0] == "| " + " | ".join(redraft_cells(rows)[0]) + " |"
-    assert table[2:] == ["| " + " | ".join(redraft_cells(rows)[1]) + " |"]
+    # the table of the drafts has one row, and the table of the check IDs follows it
+    assert table[2] == "| " + " | ".join(redraft_cells(rows)[1]) + " |"
+    assert table[3].startswith("| check ID |")
     assert [x[2:] for x in section.splitlines() if x.startswith("- ")] == redraft_lines(
         rows
     )
@@ -2071,7 +2074,7 @@ def test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_devia
     assert rows["canary"][1:] == ["2026-01-01T09:00:00Z", "2026-01-01T09:01:00Z"]
     assert rows["runs"][1:] == ["2026-01-01T10:00:00Z", "2026-01-01T10:01:00Z"]
     assert rows["reproduction"][1:] == ["2026-01-01T11:00:00Z", "2026-01-01T11:01:00Z"]
-    assert rows["first rating of the gate"] == [
+    assert rows["ratings of the gate"] == [
         "2",
         "2026-01-01T12:10:00Z",
         "2026-01-01T12:30:00Z",
@@ -2100,7 +2103,7 @@ def test_a_missing_time_is_a_dash_and_decides_nothing(repo):
     make_study(repo)
     study = read(repo)
     rows = order_rows(report_markdown(study))
-    assert rows["first rating of the gate"] == ["0", "-", "-"]
+    assert rows["ratings of the gate"] == ["0", "-", "-"]
     for rel in (
         "controls/calc-positive",
         "controls/calc-negative",
@@ -2654,3 +2657,140 @@ def test_the_tables_by_run_stand_in_the_appendix_and_the_sections_keep_the_sums(
     shutil.rmtree(repo / STUDY)
     (repo / STUDY).mkdir()
     assert "## Appendix" not in report_markdown(read(repo))
+
+
+def test_a_module_to_read_is_a_link_to_its_file_from_the_report(repo):
+    make_study(repo)
+    study = read(repo)
+    shown = "regen/runs/study/calc-seed1-try1/calc-1.py"
+    # without the place of the report, the module is named and not linked
+    assert f"| `{shown}` |" in report_markdown(study)
+    assert "calc-1.py</code></a>" not in report_html(study)
+    # a report in the study directory links the file by its path below the directory
+    assert f"| [`{shown}`](calc-seed1-try1/calc-1.py) |" in report_markdown(
+        study, links="."
+    )
+    page = report_html(study, links=".")
+    assert f'<a href="calc-seed1-try1/calc-1.py"><code>{shown}</code></a>' in page
+    hrefs = [h for h in re.findall(r'href="([^"]*)"', page) if not h.startswith("#")]
+    assert hrefs and all((repo / STUDY / h).is_file() for h in hrefs)
+    # a report elsewhere leads to the study directory first
+    assert f'<a href="../study/calc-seed1-try1/calc-1.py"><code>{shown}</code>' in (
+        report_html(study, links="../study")
+    )
+    # the document names the module and holds no link
+    assert "](calc-seed1-try1" not in json.dumps(report_document(study))
+
+
+def test_a_unit_of_which_no_module_repeats_has_no_row_written_most_often(repo):
+    make_study(repo)
+    modules = sections_of(report_markdown(read(repo)))["The regenerated modules"]
+    # the two accepted runs wrote two modules
+    assert table_of(modules, "unit | accepted runs")[1][-1] == "none twice"
+    rules = [row[1] for row in table_of(modules, "unit | rule")[1:]]
+    assert rules == ["shortest", "longest"]
+    assert "has no row of the rule `written most often`" in modules
+    # a third accepted run with the bytes of the first: the rule has a row again
+    put_record(repo, "calc-seed5-try1/run.toml", run_toml("c0ffee", seed=5, sha="a1"))
+    modules = sections_of(report_markdown(read(repo)))["The regenerated modules"]
+    assert table_of(modules, "unit | accepted runs")[1][-1] == "2 of 3 runs"
+    picked = table_of(modules, "unit | rule")[1:]
+    assert [row[1] for row in picked] == ["written most often", "shortest", "longest"]
+    assert picked[0][4] == "2"
+
+
+def test_the_ratings_of_the_gate_are_a_stage_whose_label_says_what_is_counted(repo):
+    make_study(repo)
+    for stage, times in (("blind", ("12:10", "12:20")), ("second", ("12:30",))):
+        write(
+            repo,
+            f"{STUDY}/gate/rating-{stage}.toml",
+            "".join(
+                f'[[rating]]\nrated_at = "2026-01-01T{time}:00Z"\n' for time in times
+            ),
+        )
+    study = read(repo)
+    text = report_markdown(study)
+    # the ratings of every stage of the gate are counted, and the label says so
+    assert order_rows(text)["ratings of the gate"] == [
+        "3",
+        "2026-01-01T12:10:00Z",
+        "2026-01-01T12:30:00Z",
+    ]
+    section = sections_of(text)["Integrity of the archive"]
+    assert "For the ratings of the gate, the records are the ratings of all" in section
+    assert study_charts(study)["timeline"].rows[-1] == "ratings of the gate"
+    for shown in (text, report_html(study), json.dumps(report_document(study))):
+        assert "first rating of the gate" not in shown.replace(
+            "the reproduction before the first rating of the gate", ""
+        )
+    # a rating before the end of the reproduction is named with the same words
+    write(
+        repo,
+        f"{STUDY}/gate/rating-blind.toml",
+        '[[rating]]\nrated_at = "2026-01-01T10:30:00Z"\n',
+    )
+    assert read(repo).deviations == (
+        (
+            "the ratings of the gate began at 2026-01-01T10:30:00Z, before the "
+            "reproduction ended at 2026-01-01T11:01:00Z"
+        ),
+    )
+
+
+def test_the_check_ids_of_the_drafts_are_explained_from_the_table_of_the_checks(
+    git_repo,
+):
+    repo = committed_study(git_repo)
+    study = read(repo)
+    section = sections_of(report_markdown(study))["Drafts of the unit records"]
+    said = {identifier: (level, text) for identifier, level, text in CHECKS}
+    # each ID of the lines has one row, with the level and the condition of the check
+    assert table_of(section, "check ID")[1:] == [
+        ["INTENT01", *said["INTENT01"]],
+        ["COMPACT05", *said["COMPACT05"]],
+    ]
+    assert "`babregen help ID` explains one of them with an example." in section
+    assert "<td>a unit record declares no intent item</td>" in report_html(study)
+    # a study without a comparison of the drafts has no such table
+    make_study(repo, "deadbeef")
+    assert "check ID" not in report_markdown(read(repo))
+
+
+def test_a_file_that_a_change_after_the_runs_changed_is_named_with_its_change(
+    git_repo,
+):
+    repo = committed_study(git_repo)
+    write(repo, "OTHER.md", "changed with the runs\n")
+    git(repo, "add", "OTHER.md", STUDY)
+    git(repo, "commit", "-q", "-m", "the study")
+    write(repo, "NOTES.md", "the change of a record\n")
+    git(repo, "add", "NOTES.md")
+    git(repo, "commit", "-q", "-m", "the change a-unit")
+    change(repo, "a-unit", stale=(UNIT,))
+    # a change whose stale.json is not committed explains no file
+    study = read(repo)
+    assert study.freeze == ("NOTES.md", "OTHER.md") and study.freeze_changes == ()
+    section = sections_of(report_markdown(study))["Protocol and freeze"]
+    assert "HEAD. This is a fact of the repository." in section
+    git(repo, "add", STUDY)
+    git(repo, "commit", "-q", "-m", "what was stale after a-unit")
+    study = read(repo)
+    assert study.freeze_changes == (("NOTES.md", "a-unit"),)
+    section = sections_of(report_markdown(study))["Protocol and freeze"]
+    assert "2 files outside `regen/runs/study` changed between the base" in section
+    assert "1 of them changed with a change after the runs (RQ5)" in section
+    assert (
+        "No change explains the other file. This is a fact of the repository. The "
+        "report does not know whether the protocol record allows the change."
+    ) in section
+    assert "- NOTES.md (change `a-unit`)\n- OTHER.md\n" in section
+    assert "<li>NOTES.md (change <code>a-unit</code>)</li>" in report_html(study)
+    # when the changes explain every file, the report does not ask about the protocol
+    git(repo, "rm", "-q", "OTHER.md")
+    git(repo, "commit", "-q", "-m", "without the other file")
+    study = read(repo)
+    assert study.freeze == ("NOTES.md",)
+    section = sections_of(report_markdown(study))["Protocol and freeze"]
+    assert "No other file changed." in section
+    assert "fact of the repository" not in section

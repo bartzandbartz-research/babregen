@@ -547,7 +547,8 @@ stays a function of the study. The same files, the same base commit and the same
 of babregen give the same bytes, because a newer version may draft other records or raise
 other findings. If the runs name no base commit or more than one, if the repository does not know
 the base commit, or if the project is in no git repository, the section says so in one
-sentence and shows no table.
+sentence and shows no table. Under the lines with the check IDs of the drafts, a table gives
+the level of each of these IDs and what it reports, from the table of the checks.
 
 The section on the runs holds the sums that any study needs, from `run.toml`, and the
 appendix holds the rows. The
@@ -616,8 +617,8 @@ ambiguous, a symbolic link or outside the run directory is a difference, and suc
 not opened. Where two values tie for the most common one, every record of the group differs.
 A line for each difference names the file or the run. Each difference is also a deviation. A table of the
 order in time gives the earliest start and the latest end of the controls, the canary, the
-runs, the reproduction and the ratings of the gate (`gate/rating-*.toml`), and a stage that
-begins before the previous one has ended is a deviation. The report opens nothing below a
+runs, the reproduction and the ratings of the gate (`gate/rating-*.toml`, the ratings of all
+its stages), and a stage that begins before the previous one has ended is a deviation. The report opens nothing below a
 directory named `sealed` or `proposals`.
 
 The part on the deviations lists the blocks of `deviations.toml` (see
@@ -625,7 +626,11 @@ The part on the deviations lists the blocks of `deviations.toml` (see
 on the protocol and the freeze counts the files outside the study directory that changed
 between the base commit and `HEAD`, as a fact and not as a deviation, or says in one sentence
 that this was not checked (no git repository, no base commit, more than one, or an unknown
-one).
+one). A file that a change after the runs changed is named with that change. The files of a
+change are those that differ between the newest earlier commit of the study directory and the
+commit that brought `change/<name>/stale.json`, so the change of the records is committed
+before or with its `stale.json`. The sentence about the protocol record then speaks of the
+other files only.
 
 `--format json` prints the report as one document to stdout (see
 [JSON output](schema.qmd#sec-json-others)) and writes no file. It cannot be combined with
@@ -711,7 +716,9 @@ print("\n".join(line for line in report_text.splitlines() if line.startswith(("#
 `--html` also writes `REPORT.html`, one page with the charts as SVG and the tables of
 their numbers. The page opens with a table of contents that leads to its sections, and the
 tables of the appendix are folded until a click opens them. The page loads nothing and can
-be archived as one file. `--figures DIR` writes every chart as `.svg` and as `.pdf` for a
+be archived as one file. Each module that the report names to read is a link to its file,
+relative to the place of the report, in the page and in `REPORT.md`. A unit of which no
+module was written twice has no row of the rule `written most often`. `--figures DIR` writes every chart as `.svg` and as `.pdf` for a
 paper (@tbl-report-charts). A chart whose part has no data is not written. The PDF is a
 vector file in the standard font Helvetica, drawn with the standard library. The fills are
 greys, and the grid tells the state of a run by the shape of its mark, so the charts read in

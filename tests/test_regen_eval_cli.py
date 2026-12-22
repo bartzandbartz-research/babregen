@@ -661,6 +661,34 @@ def test_a_dry_run_prints_the_bytes_of_the_text_even_where_stdout_translates_new
     assert b"\r" not in wanted
 
 
+def test_report_links_a_module_to_read_from_the_place_of_the_report(tmp_path):
+    root = make_sample_repo(tmp_path / "demo")
+    study = root / "regen" / "runs" / "study"
+    run = study / "calc-seed1-try1"
+    run.mkdir(parents=True)
+    (run / "calc-1.py").write_text("x = 1\n")
+    (run / "run.toml").write_text(
+        'unit = "calc"\nprotocol = "regeneration"\nstatus = "completed"\n'
+        "accepted = true\n[generator]\nseed = 1\n"
+        '[final]\nattempt = 1\nsha256 = "aa"\n[[attempt]]\nn = 1\n'
+    )
+    shown = "`regen/runs/study/calc-seed1-try1/calc-1.py`"
+    assert main(["--root", str(root), "report", str(study), "--html"]) == 0
+    assert f"[{shown}](calc-seed1-try1/calc-1.py)" in (study / "REPORT.md").read_text()
+    page = (study / "REPORT.html").read_text()
+    assert '<a href="calc-seed1-try1/calc-1.py"><code>regen/runs/study/' in page
+    # a report at another place leads to the file through the study directory
+    other = root / "regen" / "runs" / "out" / "r.md"
+    code = main(
+        ["--root", str(root), "report", str(study), "--html", "--out", str(other)]
+    )
+    assert code == 0
+    assert f"[{shown}](../study/calc-seed1-try1/calc-1.py)" in other.read_text()
+    href = "../study/calc-seed1-try1/calc-1.py"
+    assert f'<a href="{href}">' in other.with_suffix(".html").read_text()
+    assert (other.parent / href).is_file()
+
+
 def test_report_writes_the_report_the_page_and_the_figures_and_reads_only(
     tmp_path, capsys
 ):

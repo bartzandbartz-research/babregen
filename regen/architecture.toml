@@ -57,6 +57,7 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # it imports no driver, no judge and no mutation module, so its report cannot call a model or
 # run a test. figures draws its charts and imports nothing of babregen. cli registers `report`
 # because the option --summary-model alone imports a driver.
+# study takes from checks the table CHECKS alone, to say what a check ID of a draft reports.
 # studyplan reads and writes regen/ui.toml, the tracked file of a study with its plan; studyfacts
 # counts what a study directory holds against that plan and holds the rule that gate start and
 # coding start ask. study takes from studyfacts the rules of one record (the expectation of a
@@ -93,7 +94,7 @@ write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
 cli = ["_tools", "commands", "drivers", "figures", "jsonout", "mutation", "profiles", "spec", "study"]
 figures = []
-study = ["_git", "_tools", "figures", "redraft", "review", "spec", "studyfacts", "studyplan"]
+study = ["_git", "_tools", "checks", "figures", "redraft", "review", "spec", "studyfacts", "studyplan"]
 commands = ["_tools", "checks", "compact", "context", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "redraft", "reports", "review", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]

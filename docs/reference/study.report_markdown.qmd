@@ -1,7 +1,7 @@
 # study.report_markdown { #babregen.study.report_markdown }
 
 ```python
-study.report_markdown(study, figures=None, summary=None)
+study.report_markdown(study, figures=None, summary=None, links=None)
 ```
 
 The report of a study as Markdown.
@@ -14,15 +14,17 @@ version of the tool that drafts and checks the records are the same, because a
 newer tool may draft other records or raise other findings. With `figures` each chart is shown from ``<figures>/<name>.svg``, a
 path relative to the report. With `summary` a last section holds the text of the
 model between a note that names the model and a line that lists the numbers that the
-report does not hold.
+report does not hold. With `links` each module that the report names to read is a
+Markdown link to its file.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name    | Type                                                  | Description                                                                                | Default    |
-|---------|-------------------------------------------------------|--------------------------------------------------------------------------------------------|------------|
-| study   | [Study](`babregen.study.Study`)                       | The study.                                                                                 | _required_ |
-| figures | [str](`str`) \| None                                  | The directory of the figure files relative to the report, or None to show the tables only. | `None`     |
-| summary | [ModelSummary](`babregen.study.ModelSummary`) \| None | The summary of a model, or None.                                                           | `None`     |
+| Name    | Type                                                  | Description                                                                                                                     | Default    |
+|---------|-------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|------------|
+| study   | [Study](`babregen.study.Study`)                       | The study.                                                                                                                      | _required_ |
+| figures | [str](`str`) \| None                                  | The directory of the figure files relative to the report, or None to show the tables only.                                      | `None`     |
+| summary | [ModelSummary](`babregen.study.ModelSummary`) \| None | The summary of a model, or None.                                                                                                | `None`     |
+| links   | [str](`str`) \| None                                  | The study directory relative to the directory of the report (``"."`` for a report in the study directory), or None for no link. | `None`     |
 
 ## Returns {.doc-section .doc-section-returns}
 

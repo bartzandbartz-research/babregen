@@ -303,7 +303,8 @@ babregen report DIR writes DIR/REPORT.md (or the file of --out), with --html the
 and with --figures every chart as SVG and PDF, prints one line for each file and a last line
 with the counts of runs, deviations and recommendations, and exits 0; a directory that does not
 exist exits 2. It writes no other file. The report shows the figures only if their directory
-lies below the report. The command stands last in the order of --help. Without --summary-model
+lies below the report. Each module that the report names to read is a link to its file, relative
+to the place of the report, also with --out. The command stands last in the order of --help. Without --summary-model
 no driver module is imported and no model is called; with it the model gets the text of the
 report and nothing else, and a failed request exits 2 and leaves an earlier report as it was."""
 reason = """
@@ -311,6 +312,7 @@ The report must stay a deterministic command that a check can run, although one 
 calls a model; and a failed model call must not cost the report that exists."""
 evaluations = [
     "test_report_writes_the_report_the_page_and_the_figures_and_reads_only",
+    "test_report_links_a_module_to_read_from_the_place_of_the_report",
     "test_building_the_parser_and_a_plain_report_import_no_driver",
 ]
 decisions = ["study-report"]

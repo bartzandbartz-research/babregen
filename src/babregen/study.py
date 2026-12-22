@@ -63,11 +63,13 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from html import escape
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TypedDict, TypeGuard
+from urllib.parse import quote
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, ExternalToolError
+from babregen.checks import CHECKS
 from babregen.figures import Chart, Figure, Grid, Series, Spans, Strip, chart_svg
 from babregen.redraft import (
     DraftComparison,
@@ -565,14 +567,19 @@ class Study:
         differences (tuple[str, ...]): One line for each difference of `integrity`, with
             the file. Each of them is also in `deviations`.
         order (tuple[Mapping[str, object], ...]): The stages in the order of the
-            protocol, controls, canary, runs, reproduction and the first rating of the
-            gate: ``stage``, ``records`` (those with a time), ``started`` (the earliest
-            time) and ``finished`` (the latest), ``-`` for a time that no record holds.
+            protocol, controls, canary, runs, reproduction and ratings of the gate:
+            ``stage``, ``records`` (for the gate, the ratings of all its stages),
+            ``started`` (the earliest time) and ``finished`` (the latest), ``-`` for a
+            time that no record holds.
         order_note (str): One sentence that says whether the stages are in order.
         freeze (tuple[str, ...]): The files outside the study directory that changed
             between the base commit and HEAD, as paths below the project root.
         freeze_note (str): One sentence that says why the freeze was not checked, and
             ``""`` when it was.
+        freeze_changes (tuple[tuple[str, str], ...]): The files of `freeze` that a
+            change after the runs changed, as pairs of the file and the name of the
+            change: the files that differ between the newest earlier commit of the
+            study directory and the commit that brought ``stale.json`` of the change.
         recorded (tuple[Mapping[str, object], ...]): The deviations that a person
             recorded in ``deviations.toml`` (``babregen add deviation``): ``id``,
             ``clause`` and ``text``. They are no part of `deviations`.
@@ -629,6 +636,7 @@ class Study:
     order_note: str = ""
     freeze: tuple[str, ...] = ()
     freeze_note: str = ""
+    freeze_changes: tuple[tuple[str, str], ...] = ()
     recorded: tuple[_RecordedRow, ...] = ()
     recorded_note: str = ""
     changes: tuple[_ChangeRow, ...] = ()
@@ -1317,20 +1325,20 @@ _STAGES = (
     "canary",
     "runs",
     "reproduction",
-    "first rating of the gate",
+    "ratings of the gate",
 )
 _BEFORE = (
     ("controls", "runs"),
     ("canary", "runs"),
     ("runs", "reproduction"),
-    ("reproduction", "first rating of the gate"),
+    ("reproduction", "ratings of the gate"),
 )
 _THE = {
     "controls": "the controls",
     "canary": "the canary",
     "runs": "the runs",
     "reproduction": "the reproduction",
-    "first rating of the gate": "the first rating of the gate",
+    "ratings of the gate": "the ratings of the gate",
 }
 
 
@@ -1364,7 +1372,7 @@ def _order(
     first: dict[str, str] = {}
     last: dict[str, str] = {}
     for stage in _STAGES:
-        if stage == "first rating of the gate":
+        if stage == "ratings of the gate":
             begun = ended = _ratings(path)
             count = len(begun)
         else:
@@ -1444,17 +1452,53 @@ def _freeze(
         return (), (
             f"Not checked: the base commit `{base}` is unknown to the repository."
         )
-    leave = [f":(exclude,literal){rel}"]
+    files = _files_between(root, rel, base, "HEAD")
+    if files is None:
+        return (), "Not checked: git could not compare the base commit with HEAD."
+    return tuple(files), ""
+
+
+def _files_between(root: Path, rel: str, old: str, new: str) -> list[str] | None:
+    """The files outside the study directory `rel` that differ between two commits, as
+    paths below the project root; None if git cannot compare the two."""
     try:
         done = _git.run(
-            root, "diff", "--name-only", "--no-renames", "-z", "--relative", base,
-            "HEAD", "--", ".", *leave,
+            root, "diff", "--name-only", "--no-renames", "-z", "--relative", old, new,
+            "--", ".", f":(exclude,literal){rel}",
         )  # fmt: skip
     except (ConfigurationError, ExternalToolError):
-        done = None
-    if done is None or done.returncode != 0:
-        return (), "Not checked: git could not compare the base commit with HEAD."
-    return tuple(sorted(n for n in done.stdout.split("\0") if n)), ""
+        return None
+    if done.returncode != 0:
+        return None
+    return sorted(n for n in done.stdout.split("\0") if n)
+
+
+def _freeze_changes(
+    root: Path, rel: str, freeze: Sequence[str], changes: Sequence[_ChangeRow]
+) -> tuple[tuple[str, str], ...]:
+    """The files of `freeze` that a change after the runs changed, as pairs of file and
+    change.
+
+    A change is made on the records and then ``babregen stale`` is asked, so the files
+    of a change are those that differ between the newest earlier commit of the study
+    directory and the commit that brought ``change/<name>/stale.json``. A change whose
+    ``stale.json`` is not committed explains no file. It never raises.
+    """
+    found: list[tuple[str, str]] = []
+    for change in changes if freeze else ():
+        if not change["done"]:
+            continue
+        try:
+            asked = _git.added_in(root, f"{rel}/{CHANGES}/{change['name']}/stale.json")
+            before = asked and _git.out(
+                root, "--literal-pathspecs", "log", "-1", "--format=%H", f"{asked}^",
+                "--", rel,
+            )  # fmt: skip
+        except (ConfigurationError, ExternalToolError):
+            continue
+        files = _files_between(root, rel, before, asked) if before else None
+        found += [(file, change["name"]) for file in files or () if file in freeze]
+    return tuple(sorted(found))
 
 
 def _recorded(path: Path) -> tuple[list[_RecordedRow], str]:
@@ -1829,6 +1873,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     )
     freeze, freeze_note = _freeze(root, rel if inside else None, protocol["base"])
     recorded, recorded_note = _recorded(path)
+    changes = tuple(_changes(spec, path, plan))
     study = Study(
         path=rel,
         protocol=protocol,
@@ -1857,9 +1902,10 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         order_note=order_note,
         freeze=freeze,
         freeze_note=freeze_note,
+        freeze_changes=_freeze_changes(root, rel, freeze, changes),
         recorded=tuple(recorded),
         recorded_note=recorded_note,
-        changes=tuple(_changes(spec, path, plan)),
+        changes=changes,
     )
     deviations = _deviations(
         study, records, decision is not None, cited, cited_now, plan
@@ -3252,9 +3298,19 @@ def _pair_cells(value: tuple[int, ...] | None, width: int) -> list[str]:
     return [str(n) for n in value] if value is not None else ["-"] * width
 
 
-def _module_blocks(study: Study) -> list[_Block]:
+def _linked(shown: str, file: str, links: str | None) -> str:
+    """`shown` as code. With `links`, the study directory relative to the report, it is
+    a Markdown link to `file`, a path below the study directory."""
+    if links is None:
+        return f"`{shown}`"
+    return f"[`{shown}`]({quote((PurePosixPath(links) / file).as_posix())})"
+
+
+def _module_blocks(study: Study, links: str | None) -> list[_Block]:
     """The regenerated modules of the accepted runs: how many differ, and a selection by
-    fixed rules, so that a reader looks at the code and nobody picks the best one."""
+    fixed rules, so that a reader looks at the code and nobody picks the best one. With
+    `links`, the study directory relative to the report, each module is a link to its
+    file."""
     accepted = [r for r in study.runs if r["accepted"] is True and r["module_file"]]
     if not accepted:
         return []
@@ -3270,19 +3326,24 @@ def _module_blocks(study: Study) -> list[_Block]:
             continue
         same = Counter(str(r["final_sha256"]) for r in mine)
         lines = [int(r["module_lines"] or 0) for r in mine]
+        most = max(same.values())
         counts.append(
             [
                 name,
                 str(len(mine)),
                 str(len(same)),
                 f"{min(lines)} to {max(lines)}",
-                f"{max(same.values())} of {len(mine)} runs",
+                f"{most} of {len(mine)} runs" if most > 1 else "none twice",
             ]
         )
         rules = [
             (
                 "written most often",
-                max(mine, key=lambda r: same[str(r["final_sha256"])]),
+                (
+                    max(mine, key=lambda r: same[str(r["final_sha256"])])
+                    if most > 1
+                    else None
+                ),
             ),
             ("shortest", min(mine, key=lambda r: int(r["module_lines"] or 0))),
             ("longest", max(mine, key=lambda r: int(r["module_lines"] or 0))),
@@ -3295,7 +3356,11 @@ def _module_blocks(study: Study) -> list[_Block]:
                 [
                     name,
                     rule,
-                    f"`{study.path}/{run['name']}/{run['module_file']}`",
+                    _linked(
+                        f"{study.path}/{run['name']}/{run['module_file']}",
+                        f"{run['name']}/{run['module_file']}",
+                        links,
+                    ),
                     str(run["module_lines"]),
                     str(same[str(run["final_sha256"])]),
                     "fail" if _tests_fail(run) else "pass",
@@ -3307,8 +3372,9 @@ def _module_blocks(study: Study) -> list[_Block]:
             "The final module of each accepted run is kept in its run directory. The "
             "first table counts the modules that differ by their bytes. The second "
             "names modules to read, chosen by fixed rules: the first run in the order "
-            "of the report that fits a rule. The original is the module at the base "
-            "commit."
+            "of the report that fits a rule. A unit of which no module was written "
+            "twice has no row of the rule `written most often`. The original is the "
+            "module at the base commit."
         ),
         counts,
         picked,
@@ -3453,16 +3519,46 @@ def _freeze_blocks(study: Study) -> list[_Block]:
     if study.freeze_note:
         return [study.freeze_note]
     base = study.protocol["base"][0][:12]
-    blocks: list[_Block] = [
-        (
-            f"{_n(len(study.freeze), 'file', 'files')} outside `{study.path}` changed "
-            f"between the base commit `{base}` and HEAD. This is a fact of the "
-            "repository. The report does not know whether the protocol record allows "
-            "the change."
+    by: dict[str, list[str]] = {}
+    for file, change in study.freeze_changes:
+        by.setdefault(file, []).append(f"`{change}`")
+    said = (
+        f"{_n(len(study.freeze), 'file', 'files')} outside `{study.path}` changed "
+        f"between the base commit `{base}` and HEAD."
+    )
+    fact = (
+        "This is a fact of the repository. The report does not know whether the "
+        "protocol record allows the change."
+    )
+    if by:
+        said += (
+            f" {len(by)} of them changed with a change after the runs (RQ5), in the "
+            "commits between the last commit of the study directory before the change "
+            f"and the commit of its `stale.json` in `{study.path}/{CHANGES}/`. The "
+            "list names the change."
         )
-    ]
+        left = len(study.freeze) - len(by)
+        other = "the other file" if left == 1 else f"the other {left} files"
+        said += (
+            f" No change explains {other}. {fact}"
+            if left
+            else " No other file changed."
+        )
+    else:
+        said += f" {fact}"
+    blocks: list[_Block] = [said]
     if study.freeze:
-        blocks.append(list(study.freeze[:_FREEZE_LIMIT]))
+        blocks.append(
+            [
+                (
+                    f"{file} ({'change' if len(by[file]) == 1 else 'changes'} "
+                    f"{', '.join(by[file])})"
+                    if file in by
+                    else file
+                )
+                for file in study.freeze[:_FREEZE_LIMIT]
+            ]
+        )
     if len(study.freeze) > _FREEZE_LIMIT:
         blocks.append(f"The list shows the first {_FREEZE_LIMIT} files.")
     return blocks
@@ -3540,13 +3636,30 @@ def _integrity_blocks(study: Study) -> list[_Block]:
             for r in study.order
         ],
         (
-            "For the first rating of the gate, the columns give the earliest and the "
-            "latest time of a rating. " + study.order_note
+            "For the ratings of the gate, the records are the ratings of all stages "
+            "of the gate, and the columns give the earliest and the latest time of a "
+            "rating. " + study.order_note
         ),
     ]
 
 
-def _sections(study: Study) -> list[_Section]:
+def _check_legend(drafts: Sequence[DraftComparison]) -> list[_Block]:
+    """What each check ID of the drafts reports, from the table of the checks; nothing
+    if the drafts have no finding."""
+    seen = {i for row in drafts for i in (*row.errors, *row.warnings)}
+    if not seen:
+        return []
+    return [
+        (
+            "The table says what each of these check IDs reports. `babregen help ID` "
+            "explains one of them with an example."
+        ),
+        [["check ID", "level", "what it reports"]]
+        + [[i, level, said] for i, level, said in CHECKS if i in seen],
+    ]
+
+
+def _sections(study: Study, links: str | None = None) -> list[_Section]:
     protocol = study.protocol
     completed = _verdict_runs(study)
     accepted = [r for r in completed if r["accepted"] is True]
@@ -3710,7 +3823,7 @@ def _sections(study: Study) -> list[_Section]:
             + f"{reproduced['not done']} not scored again.",
             *_repeat_blocks(study),
             *opinions[2:],
-            *_module_blocks(study),
+            *_module_blocks(study, links),
             "The appendix holds the tables with one row for each run.",
         ]
         appendix = [
@@ -4016,6 +4129,7 @@ def _sections(study: Study) -> list[_Section]:
                 "without the record."
             ),
             redraft_lines(study.drafts),
+            *_check_legend(study.drafts),
         ]
     else:
         drafted = [
@@ -4508,7 +4622,10 @@ def _markdown_blocks(blocks: Sequence[_Block], figures: str | None) -> list[str]
 
 
 def report_markdown(
-    study: Study, figures: str | None = None, summary: ModelSummary | None = None
+    study: Study,
+    figures: str | None = None,
+    summary: ModelSummary | None = None,
+    links: str | None = None,
 ) -> str:
     """The report of a study as Markdown.
 
@@ -4520,13 +4637,16 @@ def report_markdown(
     newer tool may draft other records or raise other findings. With `figures` each chart is shown from ``<figures>/<name>.svg``, a
     path relative to the report. With `summary` a last section holds the text of the
     model between a note that names the model and a line that lists the numbers that the
-    report does not hold.
+    report does not hold. With `links` each module that the report names to read is a
+    Markdown link to its file.
 
     Args:
         study: The study.
         figures: The directory of the figure files relative to the report, or None to
             show the tables only.
         summary: The summary of a model, or None.
+        links: The study directory relative to the directory of the report (``"."``
+            for a report in the study directory), or None for no link.
 
     Returns:
         str: The Markdown text, ending with a line break.
@@ -4548,7 +4668,7 @@ def report_markdown(
         ```
     """
     out = [f"# Report of the study `{study.path}`", ""]
-    for section in _sections(study):
+    for section in _sections(study, links):
         out += [f"## {section.title}", ""]
         out += _markdown_blocks(section.blocks, figures)
     if summary is not None:
@@ -4728,25 +4848,36 @@ def _html_blocks(blocks: Sequence[_Block], charts: Mapping[str, Figure]) -> list
     return out
 
 
+_LINK = re.compile(r"\[(<code>[^<]*</code>)\]\(([^()\s:]+)\)")
+"""A Markdown link around code, as `_linked` writes it: the target is a relative path."""
+
+
 def _inline(text: str) -> str:
-    """Escaped text in which a span between backquotes is code."""
+    """Escaped text in which a span between backquotes is code, and a Markdown link
+    around code to a relative path is a link."""
     parts = escape(text).split("`")
-    return "".join(
+    marked = "".join(
         f"<code>{part}</code>" if i % 2 else part for i, part in enumerate(parts)
     )
+    return _LINK.sub(r'<a href="\2">\1</a>', marked)
 
 
-def report_html(study: Study, summary: ModelSummary | None = None) -> str:
+def report_html(
+    study: Study, summary: ModelSummary | None = None, links: str | None = None
+) -> str:
     """The report of a study as one HTML page with the charts inside.
 
     The page holds the sections of `report_markdown`, each chart as an SVG element above
     its caption, and the tables with the numbers of the charts. It loads nothing: there
     is no script, no link to a style sheet, a font or an image, so the page can be opened
-    from a disk without a network and archived as one file.
+    from a disk without a network and archived as one file. With `links` each module
+    that the report names to read is a link that opens its file.
 
     Args:
         study: The study.
         summary: The summary of a model, or None.
+        links: The study directory relative to the directory of the page (``"."`` for a
+            page in the study directory), or None for no link.
 
     Returns:
         str: The HTML document.
@@ -4781,7 +4912,7 @@ def report_html(study: Study, summary: ModelSummary | None = None) -> str:
         "<body>",
         f"<h1>{_inline(f'Report of the study `{study.path}`')}</h1>",
     ]
-    sections = _sections(study)
+    sections = _sections(study, links)
     out.append('<nav aria-label="Sections"><ol>')
     out += [
         f'<li><a href="#s{n}">{escape(section.title)}</a></li>'
