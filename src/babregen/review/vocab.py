@@ -131,8 +131,9 @@ RATINGS: tuple[Term, ...] = (
 )
 """What a rater can answer for a surviving mutant: a verdict, or ``unknown``."""
 
-SUGGESTIONS = ("evaluation",)
-"""The kinds of a suggestion of `babregen improve`."""
+SUGGESTIONS = ("evaluation", "sentence")
+"""The kinds of a suggestion of `babregen improve`: a new evaluation for a gap, or a changed
+sentence of the records for an evaluation that fails in the first candidates."""
 
 DECISIONS: tuple[Term, ...] = (
     Term("accept", "apply the suggestion as it stands."),

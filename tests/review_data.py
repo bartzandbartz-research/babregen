@@ -368,6 +368,7 @@ DATA.update(
                 {
                     "item": "I1",
                     "unit": "mathregen.primes",
+                    "kind": "evaluation",
                     "intent": "P-1",
                     "path": "tests/test_regen_eval_primes.py",
                     "function": "test_two",

@@ -10,6 +10,7 @@ writes the suggestions that a test gives it. The person is always ``fixture-rate
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 import sys
@@ -25,6 +26,7 @@ from babregen.cli import main
 from babregen.judge import utc_now
 from babregen.mutation import kills, mutation_score, score_toml
 from babregen.review import formats
+from babregen.review.improve import patched, sentence_fault
 
 pytestmark = pytest.mark.regen
 
@@ -104,8 +106,15 @@ PROPOSER = textwrap.dedent("""
     """)
 
 
-def make_study(tmp_path: Path) -> Path:
-    """The repository with its committed study: two accepted rebuilds, four gaps."""
+FAILS = """babregen: failing evaluations
+FAILED tests/test_regen_eval_calc.py::test_scale_of_nothing
+    tests/test_regen_eval_calc.py:14: assert 1 == 0
+"""
+
+
+def make_study(tmp_path: Path, failing: bool = False) -> Path:
+    """The repository with its committed study: two accepted rebuilds, four gaps. With
+    `failing`, the first candidate of both runs fails ``test_scale_of_nothing``."""
     root = make_sample_repo(tmp_path / "repo")
     (root / MODULE).write_text(SOURCE)
     test = root / EVALUATIONS
@@ -132,11 +141,19 @@ def make_study(tmp_path: Path) -> Path:
         ("calc-seed2-try1", SOURCE.replace("a * 2", "a * 2 if a < 3 else 0")),
     ):
         (study / name).mkdir()
-        (study / name / "calc-1.py").write_text(module)
+        (study / name / f"calc-{1 + failing}.py").write_text(module)
+        if failing:
+            wrong = SOURCE.replace("return a * 2", "return a + a + 1 - 0")
+            (study / name / "calc-1.py").write_text(wrong)
+            (study / name / "evaluations-1.txt").write_text(FAILS)
         (study / name / "run.toml").write_text(
             f'unit = "{UNIT}"\nprotocol = "regeneration"\nstatus = "completed"\n'
             "accepted = true\n[generator]\nseed = 1\n"
-            '[final]\nattempt = 1\nsha256 = "aa"\n[[attempt]]\nn = 1\n'
+            f'[final]\nattempt = {1 + failing}\nsha256 = "aa"\n'
+            + "[[attempt]]\nn = 1\nwrote_module = true\nevaluations_failed = 1\n"
+            * failing
+            + f"[[attempt]]\nn = {1 + failing}\n"
+            + "wrote_module = true\nevaluations_failed = 0\n" * failing
         )
     (study / "gate").mkdir()
     (study / "gate" / "gate.toml").write_text('vocabulary = "gate/3"\n')
@@ -171,8 +188,33 @@ def prepare(root: Path, tmp_path: Path, rows: list[dict]) -> int:
     )
 
 
+def sentence(root: Path, path: str, old: str, new: str, **keys: str) -> dict:
+    """A suggested sentence for ``test_scale_of_nothing``: `old` becomes `new` in a file."""
+    text = (root / path).read_text()
+    assert old in text
+    lines = difflib.unified_diff(
+        text.splitlines(keepends=True),
+        text.replace(old, new).splitlines(keepends=True),
+        f"a/{path}",
+        f"b/{path}",
+    )
+    row = {
+        "unit": UNIT,
+        "id": "test_scale_of_nothing",
+        "kind": "sentence",
+        "intent": "C-2",
+        "code": "".join(lines),
+        "reason": "the record leaves the case of zero open",
+    }
+    return row | keys
+
+
+PLAINER = ("scale(a) is 2 * a and", "scale(a) is twice a, also for zero, and")
+
+
 def answers(root: Path, tmp_path: Path, *given: tuple[str, str]) -> str:
     """The file that the page would download: a decision and a text for each item."""
+    manifest = formats.load(root / DIR / "improve.toml", "improve")
     digest, _ = page_facts((root / DIR / "improve.html").read_text())
     now = utc_now()
     rows = [
@@ -183,7 +225,7 @@ def answers(root: Path, tmp_path: Path, *given: tuple[str, str]) -> str:
             "code": code,
             "shown_at": now,
             "rated_at": now,
-            "proposal": "evaluation",
+            "proposal": manifest["item"][number - 1]["kind"],
         }
         for number, (decision, code) in enumerate(given, 1)
     ]
@@ -439,3 +481,147 @@ def test_apply_refuses_a_study_with_runs_of_the_plan_missing(tmp_path, capsys):
     assert improve(root, "apply", str(root / DIR)) == 2
     assert "2 of the 3 runs of the plan are completed" in capsys.readouterr().err
     assert git(root, "rev-parse", "HEAD") == head
+
+
+def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
+    tmp_path, capsys
+):
+    root = make_study(tmp_path, failing=True)
+    rows = [sentence(root, RECORD, *PLAINER), GOOD[0]]
+    assert prepare(root, tmp_path, rows) == 0
+    manifest = formats.load(root / DIR / "improve.toml", "improve")
+    assert [
+        (f["evaluation"], f["count"], f["scored"]) for f in manifest["failing"]
+    ] == [("test_scale_of_nothing", 2, 2)]
+    assert manifest["failing"][0]["runs"] == ["calc-seed1-try1", "calc-seed2-try1"]
+    assert len(manifest["candidate"]) == 4
+    assert [(i["kind"], i["function"], i["path"]) for i in manifest["item"]] == [
+        ("evaluation", "test_scale_doubles", EVALUATIONS),
+        ("sentence", "test_scale_of_nothing", RECORD),
+    ]
+    page = (root / DIR / "improve.html").read_text()
+    assert "additional durable evaluations and changed sentences" in page
+    assert "+invariant = &quot;scale(a) is twice a, also for zero, and" in page
+    assert 'href="../study/calc-seed1-try1"' in page
+    assert "fails in the first scored candidate of 2 of 2 runs" in page
+    assert "<code>assert 1 == 0</code>" in page
+    assert "A check cannot see a paraphrase" in page
+    assert "only new runs show its effect" in page
+    capsys.readouterr()
+    assert improve(root, "report", str(root / DIR)) == 0
+    out = capsys.readouterr().out
+    assert "| I2 | sentence |" in out and "cannot find a paraphrase" in out
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "new", "why"),
+    [
+        (RECORD, PLAINER[0], "scale(a) gives return a * 2 and", "copies the line"),
+        (
+            RECORD,
+            PLAINER[0],
+            "a try gave return a + a + 1 - 0 and",
+            "of the module or a candidate",
+        ),
+        (RECORD, PLAINER[0], "scale(a) is 2.0000001 * a and", "holds the number"),
+        (RECORD, 'pace = "fast"', 'pace = "slow"', "more than a prose field"),
+        (MODULE, "return a * 2", "return a + a", "that is no docstring line"),
+        (EVALUATIONS, "scale(0) == 0", "scale(0) == 1", "which it must not change"),
+        (RECORD, "# SPDX", "# also SPDX", "changes nothing that a generator reads"),
+    ],
+)
+def test_a_sentence_that_leaks_or_changes_more_than_prose_is_not_shown(
+    tmp_path, capsys, path, old, new, why
+):
+    root = make_study(tmp_path, failing=True)
+    record = root / RECORD
+    record.write_text("# SPDX line\n" + record.read_text())
+    git(root, "commit", "-q", "-a", "-m", "a comment")
+    assert prepare(root, tmp_path, [sentence(root, path, old, new)]) == 2
+    assert why in capsys.readouterr().err
+
+
+def test_a_sentence_must_be_about_a_failing_evaluation_and_a_docstring_line_passes(
+    tmp_path, capsys
+):
+    root = make_study(tmp_path, failing=True)
+    doc = (MODULE, "Add two numbers.", "Add two numbers and give their sum.")
+    rows = [sentence(root, *doc), sentence(root, *doc, id="M004", kills=["M004"])]
+    assert prepare(root, tmp_path, rows) == 0
+    manifest = formats.load(root / DIR / "improve.toml", "improve")
+    assert [(i["kind"], i["path"]) for i in manifest["item"]] == [("sentence", MODULE)]
+    assert [(d["id"], d["why"]) for d in manifest["dropped"]] == [
+        ("M004", "is no evaluation, which M004 asks for")
+    ]
+
+
+def test_an_accepted_sentence_is_one_commit_of_prose_before_the_evaluations(
+    tmp_path, capfd
+):
+    root = make_study(tmp_path, failing=True)
+    assert prepare(root, tmp_path, [sentence(root, RECORD, *PLAINER), GOOD[0]]) == 0
+    code = formats.load(root / DIR / "improve.toml", "improve")["item"][1]["code"]
+    leak = code.replace("twice a, also for zero", "return a * 2")
+    file = answers(root, tmp_path, ("accept", DOUBLES), ("change", leak))
+    assert improve(root, "intake", str(root / DIR), file) == 1
+    assert "I2: the edited text copies the line" in capfd.readouterr().out
+    edited = code.replace("also for zero", "and 0 for 0")
+    file = answers(root, tmp_path, ("accept", DOUBLES), ("change", edited))
+    assert improve(root, "intake", str(root / DIR), file) == 0
+    decisions = formats.load(root / DIR / "decisions.toml", "improve-decisions")
+    assert [(r["kind"], r["patch"]) for r in decisions["suggestion"]] == [
+        ("evaluation", "patches/2-scale_doubles.patch"),
+        ("sentence", "patches/1-sentence-scale_of_nothing.patch"),
+    ]
+    tests = sha(root / EVALUATIONS)
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "answers")
+    start = git(root, "rev-parse", "HEAD").strip()
+    assert improve(root, "apply", str(root / DIR)) == 0
+    assert "0 errors" in capfd.readouterr().out
+    log = git(root, "log", "--reverse", "--format=%s", f"{start}..").splitlines()
+    assert log == [
+        f"docs: change a sentence of {UNIT} for C-2",
+        f"test: add test_scale_doubles for {UNIT} C-2",
+    ]
+    assert git(root, "show", "--name-only", "--format=", "HEAD~1").split() == [RECORD]
+    assert sha(root / EVALUATIONS) != tests
+    assert "twice a, and 0 for 0, and" in (root / RECORD).read_text()
+    assert "test_scale_of_nothing that fails in first candidates" in git(
+        root, "log", "-1", "--format=%b", "HEAD~1"
+    )
+    assert improve(root, "check", str(root / DIR)) == 0
+
+
+def test_a_patch_is_placed_by_its_lines_and_refused_where_they_are_not_once():
+    patch = "--- a/r.toml\n+++ b/r.toml\n@@ -7,2 +7,2 @@\n a = 1\n-b = 1\n+b = 2\n"
+    assert patched({"r.toml": "x = 0\na = 1\nb = 1\n"}, patch) == {
+        "r.toml": "x = 0\na = 1\nb = 2\n"
+    }
+    for text, why in (
+        ("a = 1\nb = 1\na = 1\nb = 1\n", "there 2 times"),
+        ("a = 1\nb = 3\n", "there 0 times"),
+    ):
+        with pytest.raises(ValueError, match=why):
+            patched({"r.toml": text}, patch)
+    with pytest.raises(ValueError, match="which it must not change"):
+        patched({"other.toml": ""}, patch)
+    with pytest.raises(ValueError, match="is no unified diff"):
+        patched({"r.toml": ""}, "make it better")
+
+
+def test_the_leak_rule_spares_what_the_bundle_holds_and_short_lines():
+    module = 'def f(a):\n    """Give a number."""\n    x = a * 2 + 1\n    return x\n'
+    old = {"m.py": module}
+
+    def fault(words: str, bundle: str = "") -> str:
+        new = {"m.py": module.replace("Give a number.", words)}
+        return sentence_fault("r.toml", old, new, [module], bundle)
+
+    assert "copies the line `x = a * 2 + 1`" in fault("Set x = a * 2 + 1 first.")
+    assert fault("Set x = a * 2 + 1 first.", "Hint: x = a * 2 + 1") == ""
+    assert fault("Give return x, a number.") == "", "a line of two tokens is no copy"
+    assert fault("Give twice a and one more.") == "", "a paraphrase passes the rule"
+    assert "holds the number 3.14159" in fault("Give about 3.14159.")
+    assert fault("Give about 3.14159.", "pi is 3.14159") == ""
+    assert fault("Give at most 10000 or 3.14.") == ""

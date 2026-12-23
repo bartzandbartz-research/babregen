@@ -4,8 +4,10 @@
 """``babregen improve prepare | intake | check | report | apply``: from a report to records.
 
 ``prepare DIR STUDY -- ARGV...`` takes the surviving mutants with the verdict ``gap`` of a
-study, lets the proposer suggest new evaluations, checks each one by running it and writes
-the page ``improve.html`` with those that pass. ``intake DIR FILE`` takes the answers in and
+study and the evaluations that fail in the first scored candidate of at least half its runs.
+The proposer suggests a new evaluation for the first and a changed sentence of the records
+for the second. Each evaluation is checked by running it, each sentence by applying it in a
+copy, and the page ``improve.html`` shows those that pass. ``intake DIR FILE`` takes the answers in and
 writes one patch for each accepted suggestion, ``check DIR`` verifies the files, ``report
 DIR`` prints what became of each suggestion, and ``apply DIR`` applies and commits the
 patches, one commit for each. The finished study is only read. Exit code 0 on success, 1
@@ -17,19 +19,25 @@ from __future__ import annotations
 import argparse
 import ast
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
+from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
+from babregen.checks import run_checks
 from babregen.commands import add_command, position
 from babregen.commands.gate import Parser, print_checked
+from babregen.context import build_context
+from babregen.graph import recorded_nodes, stale_units
 from babregen.judge import sha256
 from babregen.review import formats, improve
-from babregen.spec import RegenSpec, resolve_unit
+from babregen.spec import RegenSpec, SpecError, load_spec, resolve_unit
 from babregen.study import Study, read_study
 from babregen.studyplan import load_ui
 
@@ -111,39 +119,103 @@ def _intent_rows(spec: RegenSpec, unit: str) -> list[dict]:
     return rows
 
 
+def _failing_rows(study: Study) -> list[dict]:
+    """The evaluations of the recommendations ``first-failure``, each with the runs whose
+    first scored candidate fails it, the failure that most candidates show and the
+    intent items that name it."""
+    rows = []
+    for found in study.recommendations:
+        if found.rule != "first-failure":
+            continue
+        name = found.subject[0]
+        firsts: dict[str, tuple] = {}
+        for attempt in study.attempts:
+            if attempt["unit"] == found.unit and attempt["scored"]:
+                firsts.setdefault(str(attempt["run"]), attempt["failing"])
+        mine = {
+            run: entry
+            for run, failing in firsts.items()
+            for entry in failing
+            if (entry[1] or entry[0]) == name
+        }
+        texts = Counter(entry[2] for entry in mine.values() if entry[2])
+        rows.append(
+            {
+                "unit": found.unit,
+                "evaluation": name,
+                "file": next(iter(mine.values()))[0],
+                "count": len(mine),
+                "scored": len(firsts),
+                "text": texts.most_common(1)[0][0] if texts else "",
+                "runs": sorted(mine),
+                "intents": [
+                    str(i["id"])
+                    for i in study.intent
+                    if i["unit"] == found.unit and name in i["evaluations"]
+                ],
+            }
+        )
+    return rows
+
+
 def _material(spec: RegenSpec, directory: Path) -> dict[str, object]:
     """What the suggestions are made from: the facts of the study and of the records."""
     root = spec.root.resolve()
     study = read_study(spec, directory)
-    if study.gate != "complete":
+    failing = _failing_rows(study)
+    gaps = {
+        v["unit"]
+        for v in study.verdicts
+        if v["verdict"] == "gap" and study.gate == "complete"
+    }
+    if not gaps and not failing:
         raise ConfigurationError(
-            f"{study.path}: the gate is {study.gate}"
-            + (f" ({study.gate_note})" if study.gate_note else "")
-            + ", so there are no verdicts to start from"
+            f"{study.path}: nothing to suggest for: "
+            + (
+                "no survivor has the verdict gap"
+                if study.gate == "complete"
+                else f"the gate is {study.gate}"
+                + (f" ({study.gate_note})" if study.gate_note else "")
+            )
+            + ", and no evaluation fails in the first scored candidate of half the runs"
         )
-    units = sorted({v["unit"] for v in study.verdicts if v["verdict"] == "gap"})
-    if not units:
-        raise ConfigurationError(f"{study.path}: no survivor has the verdict gap")
-    inputs = [f"{study.path}/gate/verdicts.toml"]
-    inputs += [m["file"] for m in study.mutation if m["unit"] in units]
-    material: dict[str, list] = {"intent": [], "mutant": [], "rebuild": []}
-    for unit in units:
+    inputs = [f"{study.path}/gate/verdicts.toml"] * bool(gaps)
+    inputs += [m["file"] for m in study.mutation if m["unit"] in gaps]
+    material: dict[str, list] = {
+        "intent": [],
+        "mutant": [],
+        "rebuild": [],
+        "failing": failing,
+        "candidate": [],
+    }
+    for unit in sorted(gaps | {row["unit"] for row in failing}):
         found = resolve_unit(spec, unit)
-        material["mutant"] += _mutant_rows(spec, study, unit)
+        if unit in gaps:
+            material["mutant"] += _mutant_rows(spec, study, unit)
         material["intent"] += _intent_rows(spec, unit)
         inputs.append(found.source.resolve().relative_to(root).as_posix())
         inputs += [found.path, *found.evaluations]
         for run in study.runs:
-            if run["unit"] == unit and run["accepted"] is True and run["module_file"]:
-                path = f"{study.path}/{run['name']}/{run['module_file']}"
-                material["rebuild"].append(
+            if run["unit"] != unit:
+                continue
+            folder = f"{study.path}/{run['name']}"
+            kept = run["module_file"] if run["accepted"] is True else ""
+            files = {"rebuild": [kept] * bool(kept and unit in gaps)}
+            if any(row["unit"] == unit for row in failing):
+                files["candidate"] = sorted(
+                    p.name
+                    for p in (root / folder).glob(f"{Path(found.path).stem}-*.py")
+                )
+            for key, names in files.items():
+                material[key] += [
                     {
                         "unit": unit,
                         "run": run["name"],
-                        "path": path,
-                        "sha256": sha256(root / path),
+                        "path": f"{folder}/{name}",
+                        "sha256": sha256(root / folder / name),
                     }
-                )
+                    for name in names
+                ]
     if dirty := _git.status_entries(root, [study.path, *inputs]):
         raise ConfigurationError(
             f"{dirty[0][1]}: not committed; commit the study and the records first"
@@ -189,12 +261,71 @@ def _failing_line(output: str) -> str:
     return "; ".join(dict.fromkeys(parts)) or output.strip().splitlines()[0]
 
 
+_COPIED = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache", "sealed")
+
+
+def _sentence(
+    spec: RegenSpec, data: Mapping[str, object], row: Mapping[str, object]
+) -> improve.Result:
+    """The check of a suggested sentence: the patch is applied in a copy of the records,
+    the sources and the tests, and `check`, the bundle and `stale` are read there."""
+    unit = str(row["unit"])
+    found = resolve_unit(spec, unit)
+    root = spec.root.resolve()
+    record = found.source.resolve().relative_to(root).as_posix()
+    rows = {
+        key: [r for r in data.get(key, []) if r["unit"] == unit]  # type: ignore[attr-defined]
+        for key in ("intent", "failing", "candidate")
+    }
+    if row["intent"] not in [r["id"] for r in rows["intent"]]:
+        return improve.Result(f"names no intent item of {unit}")
+    if row["id"] not in [r["evaluation"] for r in rows["failing"]]:
+        return improve.Result(f"names {row['id']}, which is no failing evaluation")
+    old = {p: (root / p).read_text(encoding="utf-8") for p in (record, found.path)}
+    try:
+        new = improve.patched(old, str(row["code"]))
+    except ValueError as exc:
+        return improve.Result(str(exc))
+    if len(new) != 1:
+        return improve.Result(f"changes {len(new)} files and not one")
+    sources = [old[found.path]] + [
+        (root / r["path"]).read_text(encoding="utf-8", errors="replace")
+        for r in rows["candidate"]
+    ]
+    bundle = build_context(spec, unit)
+    if why := improve.sentence_fault(record, old, new, sources, bundle):
+        return improve.Result(why)
+    with tempfile.TemporaryDirectory(prefix="babregen-sentence-") as tmp:
+        work = Path(tmp)
+        tops = {"regen", Path(found.path).parts[0]}
+        for top in sorted(tops | {Path(e).parts[0] for e in found.evaluations}):
+            shutil.copytree(root / top, work / top, ignore=_COPIED)
+        before = {(f.id, f.path, f.message) for f in run_checks(load_spec(work))}
+        for path, text in new.items():
+            (work / path).write_text(text, encoding="utf-8")
+        try:
+            after = load_spec(work)
+        except SpecError as exc:
+            return improve.Result(f"leaves records that cannot be loaded ({exc})")
+        for f in run_checks(after):
+            if f.id != "PROV08" and (f.id, f.path, f.message) not in before:
+                return improve.Result(f"gives the finding {f.id}: {f.message}")
+        if build_context(after, unit) == bundle:
+            return improve.Result("changes nothing that a generator reads")
+        nodes = {name: nodes for name, (_, nodes) in recorded_nodes(after).items()}
+        stale = tuple(s.unit for s in stale_units(after, nodes))
+    return improve.Result("", stale=stale)
+
+
 def _checker(spec: RegenSpec, timeout: float) -> improve.Checker:
-    """The check of a suggested evaluation: it runs the function (`mutation.kills`)."""
+    """The check of a suggestion: an evaluation is run (`mutation.kills`), a sentence is
+    applied in a copy (`_sentence`)."""
 
     def check(data: Mapping[str, object], row: Mapping[str, object]) -> improve.Result:
         from babregen.mutation import kills
 
+        if row["kind"] == "sentence":
+            return _sentence(spec, data, row)
         unit, code = str(row["unit"]), str(row["code"])
         rows = {
             key: [r for r in data.get(key, []) if r["unit"] == unit]  # type: ignore[attr-defined]
@@ -281,7 +412,7 @@ def _prepare(args: argparse.Namespace, spec: RegenSpec) -> int:
 def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
     rows = improve.intake(spec.root, args.dir, args.file, _checker(spec, args.timeout))
     for row in rows:
-        print(f"{row['item']} {row['function']}: {row['decision']}")
+        print(f"{row['item']} {row['kind']} {row['function']}: {row['decision']}")
     print(f"wrote {sum(bool(row['patch']) for row in rows)} patches")
     print(f"next: commit {args.dir}, then `babregen improve apply {args.dir}`")
     return 0
@@ -300,7 +431,7 @@ def _incomplete(spec: RegenSpec, directory: Path) -> str:
     """Why the study of a directory of suggestions is not complete, or ``""``."""
     data = formats.load(directory / "improve.toml", "improve")
     study = read_study(spec, spec.root / str(data["study"]))
-    if study.gate != "complete":
+    if study.gate != "complete" and data.get("mutant"):
         return f"the gate is {study.gate}"
     ui = load_ui(spec.root)
     if ui.plan and ui.study_dir == study.path:
@@ -345,7 +476,8 @@ def register(sub: argparse._SubParsersAction) -> None:
         sub,
         "improve",
         _run,
-        help="review suggested evaluations for the gaps of a study, then apply them",
+        help="review suggested evaluations and sentences for the findings of a study, "
+        "then apply them",
     )
     parts = command.add_subparsers(
         dest="improve_command",

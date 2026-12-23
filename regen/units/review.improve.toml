@@ -3,10 +3,12 @@
 
 summary = """
 The review of `babregen improve`: a proposer suggests new evaluations for the surviving
-mutants with the verdict gap of a study, each is checked by running it, a person accepts,
-changes or refuses each one on an offline page, the intake writes one patch for each accepted
-one and apply commits each patch alone. The facts of the study and the run of a suggestion
-come from the command `babregen.commands.improve`."""
+mutants with the verdict gap of a study, and changed sentences of the records for the
+evaluations that fail in first candidates. Each evaluation is checked by running it and each
+sentence by the rule against copied code, a person accepts, changes or refuses each one on an
+offline page, the intake writes one patch for each accepted one and apply commits each patch
+alone. The facts of the study, the run of an evaluation and the copy in which a sentence is
+applied come from the command `babregen.commands.improve`."""
 pace = "fast"
 public = [
     "Checked",
@@ -16,8 +18,10 @@ public = [
     "apply",
     "check",
     "intake",
+    "patched",
     "prepare",
     "report",
+    "sentence_fault",
 ]
 depends_on = [
     "babregen._git",
@@ -102,5 +106,36 @@ study that changed after it ran would no longer say what happened."""
 evaluations = [
     "test_the_intake_writes_patches_only_and_apply_commits_each_one_alone",
     "test_apply_refuses_a_study_with_runs_of_the_plan_missing",
+]
+decisions = ["report-to-records"]
+
+[[intent]]
+id = "IMP-4"
+scope = "patched, sentence_fault, the check and the page of a sentence"
+invariant = """
+A suggested sentence is a patch of one file for an evaluation that fails in the first scored
+candidate of at least half the runs of a unit. It is shown only if the patch applies, the unit
+record is the same without its summary and without the invariant and the reason of each intent
+item, the module is the same without the lines of its docstrings, no other file changes, the
+check in a copy reports nothing new but PROV08, and the bundle of the unit changes. It is not
+shown if an added line holds a line of four or more tokens of the module or of a candidate of
+the study, read without docstrings, or a number with five or more significant digits, unless
+the bundle held it before. A patch is placed by its lines, which must stand in the file once.
+The page shows the patch, the failing evaluation with its count, its failure and links to its
+runs, and the units that stale names, and it says that a check cannot see a paraphrase and that
+the cause of the failures is not known. apply commits a sentence alone with a subject that
+starts with docs and names the unit and the intent item, before the evaluations."""
+reason = """
+A sentence reaches the bundle that every later generator reads. A copied line of the module
+would let a generator pass the evaluations without the records stating the behaviour, and the
+count of accepted runs of the next study would say nothing. The rule is the part that a
+program can decide. The rest is the judgement of the person, who must know the limit."""
+evaluations = [
+    "test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit",
+    "test_a_sentence_that_leaks_or_changes_more_than_prose_is_not_shown",
+    "test_a_sentence_must_be_about_a_failing_evaluation_and_a_docstring_line_passes",
+    "test_an_accepted_sentence_is_one_commit_of_prose_before_the_evaluations",
+    "test_a_patch_is_placed_by_its_lines_and_refused_where_they_are_not_once",
+    "test_the_leak_rule_spares_what_the_bundle_holds_and_short_lines",
 ]
 decisions = ["report-to-records"]

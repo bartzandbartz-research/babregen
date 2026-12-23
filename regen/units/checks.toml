@@ -545,3 +545,8 @@ The queue and the measures of a study count from the status, the day and the rea
 that was settled by hand and lacks one of them would be counted wrongly or not at all."""
 evaluations = ["test_a_record_whose_status_and_keys_disagree_is_prov16"]
 decisions = ["observations-are-settled-by-a-person"]
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"
+note = "the check of a suggested sentence reads the findings, the bundle and the stale units in a copy"

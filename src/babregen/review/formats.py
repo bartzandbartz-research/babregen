@@ -407,8 +407,24 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _t("diff"),
                 _t("reason"),
             ),
+            required=False,
         ),
         _table("rebuild", (_t("unit"), _t("run"), _t("path"), _sha("sha256")), False),
+        _table(
+            "failing",
+            (
+                _t("unit"),
+                _t("evaluation"),
+                _t("file"),
+                _i("count"),
+                _i("scored"),
+                _t("text", blank=True),
+                Field("runs", "texts"),
+                Field("intents", "texts"),
+            ),
+            required=False,
+        ),
+        _table("candidate", (_t("unit"), _t("run"), _t("path"), _sha("sha256")), False),
         _table(
             "item",
             (
@@ -425,6 +441,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _i("rebuilds"),
                 Field("fails_on", "texts", required=False),
                 Field("fails_with", "texts", required=False),
+                Field("stale", "texts", required=False),
             ),
             required=False,
         ),
@@ -496,6 +513,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             (
                 _t("item"),
                 _t("unit"),
+                _t("kind", vocab=vocab.SUGGESTIONS),
                 _t("intent"),
                 _t("path"),
                 _t("function"),

@@ -366,3 +366,8 @@ decisions = ["runs-bind-to-hashes"]
 [[consumers]]
 ref = "src/babregen/commands/why.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"
+note = "the check of a suggested sentence reads the findings, the bundle and the stale units in a copy"

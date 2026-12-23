@@ -9,9 +9,15 @@ offline page. The intake writes one patch for each accepted suggestion, and `app
 each patch alone. No suggestion is planted. The seal, the page, the intake and the check are
 those of the gate and the coding (`babregen.review._sealed`), with a draw probability of 0.
 
-The only kind of suggestion is the evaluation: one new test function and the intent item
-that names it. The caller gives the facts of the study and the check of a suggestion, since
-this module runs no test (see `babregen.commands.improve`).
+There are two kinds of suggestion. An evaluation is one new test function and the intent item
+that names it, for surviving mutants with the verdict gap. A sentence is an edit of prose, as a
+patch of one file: of a prose field of the unit record or of docstring lines of the module, for
+an evaluation that fails in the first scored candidates of a study. The caller gives the facts
+of the study and the check of a suggestion, since this module runs no test (see
+`babregen.commands.improve`).
+
+A sentence must not carry code of the module or of a candidate into the bundle. `sentence_fault`
+refuses a copied line and a number that the bundle does not hold. It cannot see a paraphrase.
 """
 
 from __future__ import annotations
@@ -42,8 +48,10 @@ __all__ = [
     "apply",
     "check",
     "intake",
+    "patched",
     "prepare",
     "report",
+    "sentence_fault",
 ]
 
 Checked = _sealed.Checked
@@ -67,10 +75,13 @@ _REVIEW = _sealed.Review(
 )
 
 _BRIEF = """\
-You suggest new evaluations for a unit of regenerative software. improve.toml holds mutants of
-a module that survive the evaluations of the unit, each with the reason why a person rated it
-as a gap, and the intent items of the unit. An evaluation is a pytest function that guards a
-promise of one intent item. It passes with the original module and fails with the mutant.
+You suggest changes for a unit of regenerative software. improve.toml holds what a study found:
+under `mutant` the mutants of a module that survive the evaluations of the unit, each with the
+reason why a person rated it as a gap, under `failing` the evaluations that the first candidate
+of a generator fails in at least half the runs, and under `intent` the intent items of the unit.
+
+Kind "evaluation", for the mutants. An evaluation is a pytest function that guards a promise of
+one intent item. It passes with the original module and fails with the mutant.
 
 Write few functions, each for as many mutants as it really kills. A function imports nothing:
 it uses the names that its evaluation file imports already. It uses no name that starts with an
@@ -80,7 +91,20 @@ nothing for that mutant.
 
 For each function give the unit, the id of the first mutant that it kills, the kind
 "evaluation", the id of the intent item, all mutants that it kills, the code and one or two
-plain sentences as the reason."""
+plain sentences as the reason.
+
+Kind "sentence", for the failing evaluations. A generator writes the module from the unit
+record and the docstrings and never sees the module. If the records state the case of a failing
+evaluation too briefly, suggest one changed sentence: of the invariant or the reason of an
+intent item, of the summary of the unit record, or of docstring lines of the module. Say what
+the code must do in words of your own. Copy no line of code of the module and no number that
+the records do not hold already. Change nothing but prose. If the records state the case
+plainly, suggest nothing.
+
+For each sentence give the unit, the name of the failing evaluation as the id, the kind
+"sentence", the id of the intent item that names the evaluation, as the code a unified diff of
+one file with paths relative to the project root, and one or two plain sentences as the
+reason."""
 """The brief that `prepare` writes to BRIEF.md for the proposer."""
 
 
@@ -95,6 +119,8 @@ class Result:
         rebuilds (int): How many accepted rebuilds it ran on.
         fails (tuple[tuple[str, str], ...]): For each accepted rebuild on which it fails
             the run and the line of the function that fails there.
+        stale (tuple[str, ...]): For a sentence, the units that `babregen stale` names
+            once it is applied.
 
     Examples:
         ```{python}
@@ -109,11 +135,190 @@ class Result:
     passes: int = 0
     rebuilds: int = 0
     fails: tuple[tuple[str, str], ...] = ()
+    stale: tuple[str, ...] = ()
 
 
 Checker = Callable[[Mapping[str, object], Mapping[str, object]], Result]
-"""The check of a suggestion, from the manifest and a row with unit, intent, code and the
-claimed kills. A suggestion passes only if every claimed mutant is killed."""
+"""The check of a suggestion, from the manifest and a row with unit, id, kind, intent, code and
+the claimed kills. An evaluation passes only if every claimed mutant is killed."""
+
+_PROSE = ("invariant", "reason")
+"""The prose fields of an intent item. The summary of the unit record is the third one."""
+_LIMIT = (
+    "For a sentence the column function names the evaluation that fails in first "
+    "candidates. The check of a sentence finds a copied line and cannot find a "
+    "paraphrase, and the cause of the failures is not known: a sentence is a trial "
+    "whose effect only new runs show."
+)
+_TOKEN = re.compile(r"\w+|[^\w\s]")
+_LEAK_TOKENS = 4
+"""A line of the module or of a candidate with at least this many tokens must not be copied."""
+_LEAK_DIGITS = 5
+"""A number with at least this many significant digits must be one of the bundle."""
+
+
+def patched(files: Mapping[str, str], patch: str) -> dict[str, str]:
+    """The files that a unified diff changes, with their new texts.
+
+    A hunk is placed by its lines and not by its line numbers, so that a patch still
+    applies after another one moved the lines. The lines that a hunk removes or keeps
+    must stand in the file exactly once.
+
+    Args:
+        files: The texts that the patch may change, by the path that the patch names
+            after ``+++ b/``.
+        patch: The unified diff.
+
+    Returns:
+        dict[str, str]: The new text of each file that differs.
+
+    Raises:
+        ValueError: With the reason as a phrase, if the text is no unified diff, names
+            another file or does not apply.
+
+    Examples:
+        ```{python}
+        from babregen.review.improve import patched
+
+        patch = "--- a/r.toml\n+++ b/r.toml\n@@ -1 +1 @@\n-a = 1\n+a = 2\n"
+        print(patched({"r.toml": "a = 1\nb = 1\n"}, patch))
+        ```
+    """
+    path, hunks = "", []
+    lines = patch.splitlines()
+    for number, line in enumerate(lines):
+        following = lines[number + 1] if number + 1 < len(lines) else ""
+        if line.startswith("--- ") and following.startswith("+++ "):
+            continue
+        if line.startswith("+++ ") and number and lines[number - 1].startswith("--- "):
+            path = line[4:].split("\t")[0].strip().removeprefix("b/")
+            if path not in files:
+                raise ValueError(f"changes {path}, which it must not change")
+        elif line.startswith("@@") and path:
+            hunks.append((path, [], []))
+        elif hunks and line[:1] in ("", " ", "-", "+"):
+            if line[:1] != "+":
+                hunks[-1][1].append(line[1:])
+            if line[:1] != "-":
+                hunks[-1][2].append(line[1:])
+        elif hunks and not line.startswith("\\"):
+            raise ValueError("is no unified diff")
+    if not hunks:
+        raise ValueError("is no unified diff")
+    out = dict(files)
+    for path, old, new in hunks:
+        text = out[path].split("\n")
+        places = [
+            at
+            for at in range(len(text) - len(old) + 1)
+            if old and text[at : at + len(old)] == old
+        ]
+        if len(places) != 1:
+            raise ValueError(
+                f"does not apply to {path}: the lines of a hunk are there "
+                f"{len(places)} times"
+            )
+        text[places[0] : places[0] + len(old)] = new
+        out[path] = "\n".join(text)
+    return {path: text for path, text in out.items() if text != files[path]}
+
+
+def _bare_record(text: str) -> dict:
+    """A unit record without its prose fields."""
+    data = tomllib.loads(text)
+    data.pop("summary", None)
+    for item in data.get("intent", []):
+        for key in _PROSE:
+            item.pop(key, None)
+    return data
+
+
+def _bare_module(source: str) -> list[str]:
+    """The lines of a module without the lines of its docstrings."""
+    lines: list[str | None] = list(source.split("\n"))
+    for node in ast.walk(ast.parse(source)):
+        kinds = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        if isinstance(node, kinds) and ast.get_docstring(node, clean=False) is not None:
+            for at in range(node.body[0].lineno - 1, node.body[0].end_lineno or 0):
+                lines[at] = None
+    return [line for line in lines if line is not None]
+
+
+def _tokens(text: str) -> str:
+    return " " + " ".join(_TOKEN.findall(text)) + " "
+
+
+def sentence_fault(
+    record: str,
+    old: Mapping[str, str],
+    new: Mapping[str, str],
+    sources: Sequence[str],
+    bundle: str,
+) -> str:
+    """Why changed files are no edit of prose that may reach the bundle, or ``""``.
+
+    The unit record must be the same without the summary and without the invariant and
+    the reason of each intent item. Any other file is a module and must be the same
+    without the lines of its docstrings. No added line may hold a line of at least four
+    tokens of one of the `sources`, read without their docstrings, and no number with at
+    least five significant digits, unless the bundle holds it already.
+
+    The rule finds a copy. It does not find a paraphrase: a sentence that says in words
+    what a line of the module does passes.
+
+    Args:
+        record: The path of the unit record among the files.
+        old: The texts before the change, by path.
+        new: The texts of the changed files, by path.
+        sources: The module of the unit and the candidates of the study.
+        bundle: The bundle of the unit before the change.
+
+    Returns:
+        str: The reason as a phrase, or the empty string.
+
+    Examples:
+        ```{python}
+        from babregen.review.improve import sentence_fault
+
+        old = {"r.toml": 'summary = "Adds two numbers."\\npace = "slow"\\n'}
+        new = {"r.toml": old["r.toml"].replace("slow", "fast")}
+        print(sentence_fault("r.toml", old, new, [], ""))
+        ```
+    """
+    added: list[str] = []
+    for path, text in new.items():
+        try:
+            if path == record:
+                same = _bare_record(old[path]) == _bare_record(text)
+            else:
+                same = _bare_module(old[path]) == _bare_module(text)
+        except (SyntaxError, tomllib.TOMLDecodeError):
+            return f"leaves {path} unreadable"
+        if not same:
+            return (
+                f"changes more than a prose field of {path}"
+                if path == record
+                else f"changes a line of {path} that is no docstring line"
+            )
+        before = set(old[path].split("\n"))
+        added += [line for line in text.split("\n") if line not in before]
+    text, held = _tokens("\n".join(added)), _tokens(bundle)
+    for source in sources:
+        try:
+            lines = _bare_module(source)
+        except SyntaxError:  # a candidate that does not parse is still a candidate
+            lines = source.split("\n")
+        for line in lines:
+            tokens = _TOKEN.findall(line)
+            copy = " " + " ".join(tokens) + " "
+            if len(tokens) >= _LEAK_TOKENS and copy in text and copy not in held:
+                return f"copies the line `{line.strip()}` of the module or a candidate"
+    for number in re.findall(r"\d+(?:\.\d+)?", "\n".join(added)):
+        digits = number.replace(".", "").lstrip("0")
+        digits = digits if "." in number else digits.rstrip("0")
+        if len(digits) >= _LEAK_DIGITS and number not in bundle:
+            return f"holds the number {number}, which the bundle does not hold"
+    return ""
 
 
 def _normal(code: object) -> str:
@@ -126,6 +331,16 @@ def _slot(row: Mapping[str, object]) -> str:
 
 def _rows(data: Mapping[str, object], key: str) -> list[dict]:
     return _engine.tables(data, key, optional=True)
+
+
+_FILE = re.compile(r"(?m)^\+\+\+ (?:b/)?(\S+)")
+"""The file that a patch changes."""
+
+
+def _about(item: Mapping[str, object]) -> str:
+    """What the proposal of an item is about: its first mutant, or its evaluation."""
+    kills = item["kills"]
+    return str(kills[0] if kills else item["function"])  # type: ignore[index]
 
 
 def _function(code: str) -> str:
@@ -157,12 +372,14 @@ class _Session(_sealed.Session):
 
     @property
     def asked(self) -> list[str]:
-        return [_slot(row) for row in _rows(self.data, "mutant")]
+        return [_slot(row) for row in _rows(self.data, "mutant")] + [
+            f"{row['unit']}:{row['evaluation']}" for row in _rows(self.data, "failing")
+        ]
 
     def members(self, name: str) -> list[str]:
-        # the proposal of an item is the one of its first mutant (see `grouped`)
+        # the proposal of an item is the one of its first mutant or of its evaluation
         return next(
-            [f"{item['unit']}:{item['kills'][0]}"]
+            [f"{item['unit']}:{_about(item)}"]
             for item in self.items
             if item["id"] == name
         )
@@ -172,6 +389,7 @@ class _Session(_sealed.Session):
             return
         assert self.checker is not None
         honest = _sealed.honest_proposals(self)
+        mutants = {_slot(row) for row in _rows(self.data, "mutant")}
         items: list[dict] = []
         dropped: list[dict] = []
         for slot in self.asked:
@@ -179,11 +397,16 @@ class _Session(_sealed.Session):
                 continue
             row = {**honest[slot], "code": _normal(honest[slot]["code"])}
             first = str(row["id"])
-            claimed = dict.fromkeys([first, *row.get("kills", ())])
-            found = self.checker(self.data, {**row, "kills": tuple(claimed)})
-            why = found.why
+            kind = "evaluation" if slot in mutants else "sentence"
+            claimed = dict.fromkeys([first, *row.get("kills", ())] * (slot in mutants))
+            if row["kind"] != kind:
+                why = f"is no {kind}, which {first} asks for"
+            else:
+                found = self.checker(self.data, {**row, "kills": tuple(claimed)})
+                why = found.why
+            name = first if kind == "sentence" or why else _function(row["code"])
             if not why and any(
-                _function(i["code"]) == _function(row["code"]) for i in items
+                (i["kind"], i["function"]) == (kind, name) for i in items
             ):
                 why = "has the name of another suggestion"
             if why:
@@ -193,18 +416,24 @@ class _Session(_sealed.Session):
                 {
                     "id": f"I{len(items) + 1}",
                     "unit": row["unit"],
-                    "kind": row["kind"],
+                    "kind": kind,
                     "intent": row["intent"],
-                    "path": self._intent(row)["path"],
-                    "function": _function(row["code"]),
+                    "path": (
+                        _FILE.search(row["code"])[1]  # type: ignore[index]
+                        if kind == "sentence"
+                        else self._intent(row)["path"]
+                    ),
+                    "function": name,
                     "code": row["code"],
                     "reason": row["reason"],
                     # the mutant of the proposal comes first
-                    "kills": [first, *(k for k in found.kills if k != first)],
+                    "kills": [first, *(k for k in found.kills if k != first)]
+                    * (slot in mutants),
                     "passes": found.passes,
                     "rebuilds": found.rebuilds,
                     "fails_on": [run for run, _ in found.fails],
                     "fails_with": [line for _, line in found.fails],
+                    "stale": list(found.stale),
                 }
             )
         if not items:
@@ -273,6 +502,7 @@ class _Session(_sealed.Session):
             item = by_id.get(str(row["item"]))
             if item is None:
                 continue
+            tests = item["kind"] == "evaluation"
             edited = str(row["code"]).strip() and _normal(row["code"]) != item["code"]
             if row["decision"] != "change":
                 if edited:
@@ -280,7 +510,7 @@ class _Session(_sealed.Session):
                         f"{item['id']}: the text is edited but the decision is "
                         f"{row['decision']}"
                     )
-                if row["decision"] == "accept":
+                if row["decision"] == "accept" and tests:
                     names.append(item["function"])
                 continue
             if not edited:
@@ -291,21 +521,69 @@ class _Session(_sealed.Session):
             code = _normal(row["code"])
             if self.recheck:
                 assert self.checker is not None
-                asked = {"unit": item["unit"], "intent": item["intent"]}
-                found = self.checker(self.data, {**asked, "code": code, "kills": ()})
+                asked = {k: item[k] for k in ("unit", "kind", "intent")}
+                asked |= {"id": _about(item), "code": code, "kills": ()}
+                found = self.checker(self.data, asked)
                 self.results[str(item["id"])] = found
                 if found.why:
                     out.append(f"{item['id']}: the edited text {found.why}")
                     continue
             try:
-                names.append(_function(code))
+                names += [_function(code)] if tests else []
             except (SyntaxError, StopIteration):
                 out.append(f"{item['id']}: the edited text is no function")
         out += [
             f"two accepted suggestions have the function {name}"
             for name in sorted({n for n in names if names.count(n) > 1})
         ]
+        if not out and all(str(r["item"]) in by_id for r in _rows(rating, "rating")):
+            try:
+                _patches(self, rating)
+            except ConfigurationError as exc:
+                out.append(f"the accepted suggestions do not apply together: {exc}")
         return out
+
+    def _sentence_item(self, item: Mapping[str, object]) -> Item:
+        failing = next(
+            f
+            for f in _rows(self.data, "failing")
+            if (f["unit"], f["evaluation"]) == (item["unit"], item["function"])
+        )
+        runs = ", ".join(
+            self._link(f"{self.data['study']}/{run}/", str(run))
+            for run in failing["runs"]
+        )
+        return Item(
+            str(item["id"]),
+            f"{item['id']}: a sentence for {item['function']}",
+            summary_html=(
+                f"<p>{esc(item['unit'])}, intent item {esc(item['intent'])}: "
+                f"{esc(self._intent(item)['invariant'])}</p>"
+            ),
+            facts_html=(
+                f"<p><strong>changes prose of <code>{esc(item['path'])}</code>; "
+                "<code>babregen stale</code> then names "
+                f"{esc(', '.join(item['stale']) or 'no unit')}</strong></p>"  # type: ignore[arg-type]
+                f"<p>The evaluation <code>{esc(item['function'])}</code> of "
+                f"{self._link(failing['file'], str(failing['file']))} fails in the "
+                f"first scored candidate of {failing['count']} of {failing['scored']} "
+                f"runs: {runs}.</p>"
+                + f"<p>The failure: <code>{esc(failing['text'])}</code></p>"
+                * bool(failing["text"])
+                + f"<p>The model says: {esc(item['reason'])}</p>"
+                "<p>The patch below is the suggestion. It was applied in a copy: "
+                "<code>babregen check</code> reports nothing new but PROV08, the "
+                "evaluations and the code are unchanged, and the bundle changes. It "
+                "copies no line of the module or of a candidate of the study and holds "
+                "no long number that the bundle does not hold. <strong>A check cannot "
+                "see a paraphrase</strong>: read whether the sentence says what the "
+                "unit must do, or how the module does it. The cause of the failures "
+                "is not known, so the sentence is a trial, and only new runs show its "
+                "effect.</p>"
+            ),
+            consts={"item": str(item["id"]), "kind": "sentence"},
+            code=str(item["code"]),
+        )
 
     def page_spec(self, shown: Mapping[str, dict]) -> PageSpec:
         diffs = {_slot(m): m for m in _rows(self.data, "mutant")}
@@ -313,16 +591,30 @@ class _Session(_sealed.Session):
             f"<li>{esc(d['unit'])} {esc(d['id'])}: {esc(d['why'])}</li>"
             for d in _rows(self.data, "dropped")
         )
+        kinds = {str(item["kind"]) for item in self.items}
         intro = (
-            "<p>Each suggestion is one additional durable evaluation: a test function "
-            "that is added to the evaluation file of its unit and from then on judges "
-            "every rebuild of the unit. It closes a gap that the gate found, because "
-            "mutants that survive the present evaluations fail it.</p>"
-            "<p>A language model wrote these suggestions. No suggestion is planted. "
-            "Each passed these checks: it imports nothing, uses no private name, passes twice with "
-            "the original module and fails with every mutant that it claims. A check "
-            "does not say that the promise is right. Accept, change or refuse each "
-            "suggestion on its own and give a reason.</p>"
+            (
+                "<p>A suggested evaluation is one additional durable evaluation: a test "
+                "function that is added to the evaluation file of its unit and from then "
+                "on judges every rebuild of the unit. It closes a gap that the gate "
+                "found, because mutants that survive the present evaluations fail it. "
+                "Each one passed these checks: it imports nothing, uses no private "
+                "name, passes twice with the original module and fails with every "
+                "mutant that it claims.</p>"
+            )
+            * ("evaluation" in kinds)
+            + (
+                "<p>A suggested sentence changes prose that a generator reads: a field "
+                "of the unit record or docstring lines of the module. It is meant for "
+                "an evaluation that the first candidate of many runs fails. It adds no "
+                "evaluation and changes no code. A check refuses a sentence that "
+                "copies a line of the module or of a candidate; it cannot refuse one "
+                "that says the same in other words.</p>"
+            )
+            * ("sentence" in kinds)
+            + "<p>A language model wrote these suggestions. No suggestion is planted. "
+            "A check does not say that a promise is right. Accept, change or refuse "
+            "each suggestion on its own and give a reason.</p>"
             + (details("Suggestions that are not shown", f"<ul>{dropped}</ul>"))
             * bool(dropped)
             + self._open_html()
@@ -330,6 +622,9 @@ class _Session(_sealed.Session):
         rebuilt = {(r["unit"], r["run"]): r for r in _rows(self.data, "rebuild")}
         items = []
         for item in self.items:
+            if item["kind"] == "sentence":
+                items.append(self._sentence_item(item))
+                continue
             intent = self._intent(item)
             rebuilds = (
                 f"passes on {item['passes']} of {item['rebuilds']} accepted rebuilds"
@@ -382,8 +677,24 @@ class _Session(_sealed.Session):
                     code=str(item["code"]),
                 )
             )
+        what = " and ".join(
+            words
+            for kind, words in (
+                ("evaluation", "additional durable evaluations"),
+                ("sentence", "changed sentences"),
+            )
+            if kind in kinds
+        )
+        text = " or ".join(
+            words
+            for kind, words in (
+                ("evaluation", "The additional durable evaluation"),
+                ("sentence", "the changed sentence as a patch"),
+            )
+            if kind in kinds
+        )
         return PageSpec(
-            title=f"Suggestions for additional durable evaluations for {self.data['study']}",
+            title=f"Suggestions for {what} for {self.data['study']}",
             items=tuple(items),
             questions=(
                 Question("decision", "Your decision", choices=vocab.DECISIONS),
@@ -392,17 +703,18 @@ class _Session(_sealed.Session):
                     "Reason",
                     kind="text",
                     help="One or two sentences: does the intent item promise what the "
-                    "function asks for, and why do you accept, change or refuse it? The "
+                    "suggestion asks for, and why do you accept, change or refuse it? The "
                     "reason goes into the commit of an accepted suggestion and into the "
                     "report.",
                 ),
                 Question(
                     "code",
-                    "The additional durable evaluation",
+                    text[0].upper() + text[1:],
                     kind="code",
                     required=False,
-                    help="This function is added to the evaluation file if you accept. "
-                    "Edit it only for the decision change.",
+                    help="This text is applied if you accept: a function is added to the "
+                    "evaluation file, a patch changes the prose. Edit it only for the "
+                    "decision change.",
                 ),
             ),
             start_key="shown_at",
@@ -482,27 +794,38 @@ def _record(s: _Session, unit: str) -> str:
 
 
 def _patches(s: _Session, rating: Mapping[str, object]) -> list[tuple[str, str, str]]:
-    """For each accepted suggestion, in order: the item, its function and the patch.
+    """For each accepted suggestion: the item, the name of its patch file and the patch.
 
-    Each patch starts from the files with the patches before it applied, so that they
-    apply one after the other.
+    The sentences come first and the evaluations after them, each in the order of the
+    page. Each patch starts from the files with the patches before it applied, so that
+    they apply one after the other.
+
+    Raises:
+        ConfigurationError: If a patch does not apply after the ones before it.
     """
     prefix = _git.prefix(s.root)
     items = {str(item["id"]): item for item in s.items}
     files: dict[str, str] = {}
     out = []
-    for row in _rows(rating, "rating"):
-        if row["decision"] == "refuse":
-            continue
+    rows = [r for r in _rows(rating, "rating") if r["decision"] != "refuse"]
+    for row in sorted(rows, key=lambda r: items[str(r["item"])]["kind"] != "sentence"):
         item = items[str(row["item"])]
         code = _normal(row["code"]) if row["decision"] == "change" else item["code"]
-        name = _function(str(code))
-        path, record = str(item["path"]), _record(s, str(item["unit"]))
-        old = {p: files.get(p) or _at_commit(s, p) for p in (path, record)}
-        new = {
-            path: old[path].rstrip("\n") + "\n\n\n" + str(code),
-            record: _registered(old[record], str(item["intent"]), name, record),
-        }
+        path, name = str(item["path"]), str(item["function"])
+        if item["kind"] == "sentence":
+            old = {path: files.get(path) or _at_commit(s, path)}
+            try:
+                new = patched(old, str(code))
+            except ValueError as exc:
+                raise ConfigurationError(f"{item['id']} {exc}") from None
+        else:
+            name = _function(str(code))
+            record = _record(s, str(item["unit"]))
+            old = {p: files.get(p) or _at_commit(s, p) for p in (path, record)}
+            new = {
+                path: old[path].rstrip("\n") + "\n\n\n" + str(code),
+                record: _registered(old[record], str(item["intent"]), name, record),
+            }
         patch = "".join(
             "".join(
                 difflib.unified_diff(
@@ -512,32 +835,30 @@ def _patches(s: _Session, rating: Mapping[str, object]) -> list[tuple[str, str, 
                     f"b/{prefix}{p}",
                 )
             )
-            for p in (path, record)
+            for p in new
         )
         files.update(new)
-        out.append((str(item["id"]), name, patch))
+        slug = name.removeprefix("test_")[:60]
+        slug = f"sentence-{slug[:51]}" if item["kind"] == "sentence" else slug
+        out.append((str(item["id"]), f"patches/{len(out) + 1}-{slug}.patch", patch))
     return out
-
-
-def _patch_name(number: int, function: str) -> str:
-    return f"patches/{number}-{function.removeprefix('test_')[:60]}.patch"
 
 
 def _decisions(s: _Session, rating: Mapping[str, object]) -> tuple[list[dict], dict]:
     """The rows of decisions.toml and the texts of the patches by their names."""
-    patches = {
-        item: (_patch_name(number, function), function, text)
-        for number, (item, function, text) in enumerate(_patches(s, rating), 1)
-    }
+    patches = {item: (name, text) for item, name, text in _patches(s, rating)}
     items = {str(item["id"]): item for item in s.items}
     rows = []
     for row in _rows(rating, "rating"):
         item = items[str(row["item"])]
-        name, function, text = patches.get(str(row["item"]), ("", item["function"], ""))
+        name, text = patches.get(str(row["item"]), ("", ""))
+        function = item["function"]
+        if row["decision"] == "change" and item["kind"] == "evaluation":
+            function = _function(_normal(row["code"]))
         found = s.results.get(str(item["id"]))
         rows.append(
             {
-                **{k: item[k] for k in ("unit", "intent", "path")},
+                **{k: item[k] for k in ("unit", "kind", "intent", "path")},
                 "item": item["id"],
                 "function": function,
                 "decision": row["decision"],
@@ -549,7 +870,7 @@ def _decisions(s: _Session, rating: Mapping[str, object]) -> tuple[list[dict], d
                 "patch_sha256": _engine.sha256_bytes(text.encode()) if name else "",
             }
         )
-    return rows, {name: text for name, _, text in patches.values()}
+    return rows, dict(patches.values())
 
 
 # ------------------------------------------------------------------------------- steps
@@ -757,7 +1078,10 @@ def apply(root: Path, directory: Path | str) -> list[tuple[str, str]]:
             "the tree is not clean; commit the review directory and everything else "
             f"first ({', '.join(path for _, path in dirty[:5])})"
         )
-    rows = [row for row in rows if row["patch"]]
+    rows = sorted(
+        (row for row in rows if row["patch"]),
+        key=lambda row: int(Path(str(row["patch"])).name.split("-")[0]),
+    )
     paths = [s.path(str(row["patch"])) for row in rows]
     for row, path in zip(rows, paths, strict=True):
         if not path.is_file() or sha256(path) != row["patch_sha256"]:
@@ -782,10 +1106,16 @@ def apply(root: Path, directory: Path | str) -> list[tuple[str, str]]:
             "commit",
             "-q",
             "-m",
-            f"test: add {row['function']} for {row['unit']} {row['intent']}",
+            (
+                f"docs: change a sentence of {row['unit']} for {row['intent']}"
+                if row["kind"] == "sentence"
+                else f"test: add {row['function']} for {row['unit']} {row['intent']}"
+            ),
             "-m",
-            f"Suggestion {row['item']} of {s.rel()}, accepted with the reason: "
-            f"{row['reason']}",
+            f"Suggestion {row['item']} of {s.rel()}"
+            + f", for the evaluation {row['function']} that fails in first candidates"
+            * (row["kind"] == "sentence")
+            + f", accepted with the reason: {row['reason']}",
         )
         done.append((str(row["item"]), _git.commit_of(s.root)))
     return done
@@ -799,7 +1129,8 @@ def report(root: Path, directory: Path | str) -> str:
         directory: The review directory.
 
     Returns:
-        str: One table with a row for each suggestion, and what is not shown.
+        str: One table with a row for each suggestion, what is not shown, the gaps that
+            are still without an evaluation, and for sentences the limit of the check.
 
     Examples:
         ```{python}
@@ -816,24 +1147,32 @@ def report(root: Path, directory: Path | str) -> str:
     lines = [
         f"# Suggestions for `{s.data['study']}`",
         "",
-        "| no. | unit | intent | function | kills | rebuilds | decision | reason |",
-        "|:--|:--|:--|:--|:--|:--|:--|:--|",
+        "| no. | kind | unit | intent | function | kills | rebuilds | decision | reason |",
+        "|:--|:--|:--|:--|:--|:--|:--|:--|:--|",
     ]
     for item in s.items:
         row = decisions.get(item["id"], item)
         # the rebuilds of an edited text are counted and not named
         named = () if row.get("decision") == "change" else item.get("fails_on", ())
         failed = ", ".join(named)
+        rebuilds = f"{row['passes']} of {row['rebuilds']}" + (
+            f", fails on {failed}" if failed else ""
+        )
         lines.append(
-            f"| {item['id']} | {item['unit']} | {item['intent']} | `{row['function']}` "
-            f"| {', '.join(row['kills'])} | {row['passes']} of {row['rebuilds']}"
-            f"{', fails on ' + failed if failed else ''} "
+            f"| {item['id']} | {item['kind']} | {item['unit']} | {item['intent']} "
+            f"| `{row['function']}` | {', '.join(row['kills']) or '-'} "
+            f"| {rebuilds if item['kind'] == 'evaluation' else '-'} "
             f"| {row.get('decision', 'open')} "
             f"| {str(row['reason'] if decisions else '').replace('|', '/')} |"
         )
     if dropped := _rows(s.data, "dropped"):
         lines += ["", "Not shown, since a check failed:", ""]
         lines += [f"- {d['unit']} {d['id']}: {d['why']}" for d in dropped]
+    if any(item["kind"] == "sentence" for item in s.items):
+        lines += [
+            "",
+            _LIMIT,
+        ]
     if gaps := s.open_gaps(decisions):
         lines += ["", "Still without an evaluation:", ""]
         lines += [
