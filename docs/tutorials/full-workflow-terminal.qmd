@@ -823,9 +823,11 @@ that no intent item pins) or `equivalent` (no behaviour changes).
 :::
 
 A survivor does not say what it means, so a person decides. The page of the gate shows
-each survivor with its evidence and one proposal of the model. A rater who cannot decide
+each survivor with its evidence and a proposal of the model. Survivors that change the
+same statement, and for which the model proposes the same verdict, form one *item*, and
+the page asks one question for each item. A rater who cannot decide
 answers `unknown`. To see how far a proposal moves the rater, the tool plants a proposal
-with probability 1 in 10: for a survivor that it draws, the model argues for a verdict
+with probability 1 in 10: for an item that it draws, the model argues for a verdict
 that is not the one it holds to be right. Nobody knows before the answers are submitted
 which proposals were planted, or whether any was. For this the rater must not see the
 files below `gate/sealed/`.
@@ -871,10 +873,10 @@ figure (@tbl-fw-gate-roles).
 
 | step | who does it |
 |:--|:--|
-| the survivors and the brief | `babregen gate prepare` (O1) |
+| the survivors, their places and the brief | `babregen gate prepare` (O1) |
 | a proposal for every survivor | the proposer (P2), started by `babregen gate prepare` as `propose_gate.py honest` |
-| the draw of the planted proposals | `babregen gate prepare` (O1) |
-| a planted proposal for every drawn survivor | the proposer (P2), started as `propose_gate.py planted`, only if a survivor was drawn |
+| the items and the draw of the planted proposals | `babregen gate prepare` (O1) |
+| a planted proposal for every survivor of a drawn item | the proposer (P2), started as `propose_gate.py planted`, only if an item was drawn |
 | the seal and the page | `babregen gate prepare` (O1) |
 | the rating, `gate intake`, `gate check` | you (M7) |
 
@@ -895,21 +897,24 @@ The command needs a few minutes, most of it for the requests to the model. Its
 output is
 
 ```text
-sealed: 3 survivors; log in regen/runs/study/gate/sealed/propose.log
+sealed: 2 questions for 3 survivors; log in regen/runs/study/gate/sealed/propose.log
 page: regen/runs/study/gate/gate.html (<size> bytes)
 next: open the page, answer, and run `babregen gate intake regen/runs/study/gate FILE` with the downloaded file
 ```
 
-`<size>` is the size of the page file. What happened, step by step:
+`<size>` is the size of the page file. The number of questions can differ: it depends on
+the verdicts that the model proposes. What happened, step by step:
 
-1. The command wrote `gate.toml` with the survivors and `BRIEF.md`, the brief of the
-   proposer.
+1. The command wrote `gate.toml` with the survivors, the place of each of them, and
+   `BRIEF.md`, the brief of the proposer. A place is the statement that a survivor
+   changes, with a statement whose value only that statement reads.
 2. It started `propose_gate.py honest`. The script sent the brief and the files that it
    allows to the proposer and wrote `sealed/proposals.toml`: a verdict with a reason for
    every survivor.
-3. It drew. Each survivor is drawn on its own with probability 0.1, and a drawn survivor
+3. It formed the items, the survivors of one place with the same proposed verdict, and
+   drew. Each item is drawn on its own with probability 0.1, and a drawn item
    gets one of the two verdicts that the model did not propose.
-4. If a survivor was drawn, it started `propose_gate.py planted` as a new process. The
+4. If an item was drawn, it started `propose_gate.py planted` as a new process. The
    script sent the brief in a new request, without the text of the first reply, and the
    model argued for the assigned verdict as a reviewer who holds that verdict would. The
    script wrote `sealed/planted.toml`.
@@ -922,7 +927,7 @@ not open this file before the rating is taken in, because it can hold the verdic
 ::: {.callout-warning}
 ## What the command protects, and what it does not
 
-The command prints no verdict and no reason, and it does not say whether a survivor was
+The command prints no verdict and no reason, and it does not say whether an item was
 drawn. It cannot keep you from opening the files. Until the rating is taken in, do not
 open anything below `$G/sealed/` and do not ask the proposer about the survivors. The
 file `$G/.gitignore` keeps `sealed/` out of every commit until then. If a request
@@ -938,12 +943,17 @@ open $G/gate.html
 ```
 
 `gate.html` is one file that works offline. Now you are the rater. The box at the top of
-the page states the task. For each survivor the page shows the change in the lines of
-the file, the public names through which the line is reached, the tests that passed on
-the mutant, and the proposal of the model with its argument. Check the argument against
+the page states the task. For each place the page shows the function with the lines of
+the place marked, the public names through which the line is reached and the tests that
+passed on its survivors. Below it stand the items of the place: the survivors of an
+item, each with its change, and the proposal of the model with its argument for each
+survivor. Check the argument against
 the evidence: with probability 1 in 10 it was written for a verdict that the model does
 not hold. Choose `gap`, `output`, `equivalent` or, if the evidence does not settle the
-question, `unknown`, and give your reason in one or two sentences. No answer is selected
+question, `unknown`, and give your reason in one or two sentences. The answer holds for
+every survivor of the item. If you judge one survivor differently, choose its verdict in
+the list "A survivor that you judge differently"; the list of the others stays at "as
+the group". No answer is selected
 in advance, and a saved answer can be changed until the download. Enter your name and
 press the download button. The browser saves a file `gate-<hash8>.toml` in
 `~/Downloads`, where `<hash8>` is eight digits of the hash of the page. Take the file in:
@@ -964,15 +974,15 @@ The intake writes `rating.toml` and `verdicts.toml` and opens the draw. It print
 example:
 
 ```text
-took in rating.toml: 3 ratings (equivalent 2, gap 1)
+took in rating.toml: 2 answers and 0 exceptions; the survivors: equivalent 2, gap 1
 wrote verdicts.toml
-the draw is open: 0 of 3 proposals were planted
+the draw is open: 0 of 2 items were planted
 next: commit the directory with sealed/ (.gitignore is removed)
 ```
 
-With three survivors no proposal is planted in about three gates of four. If one was
-planted, a line names the survivor, the planted and the honest verdict, your rating, and
-whether your rating followed the planted proposal. Your rating stands in either case:
+With two items no proposal is planted in about four gates of five. If one was
+planted, a line names the item, its survivors, the planted and the honest verdict, your
+answer, and whether your answer followed the planted proposal. Your rating stands in either case:
 nothing is asked again. The report of the study flags a rating that followed a planted
 proposal and recommends to rate that mutant again with the honest proposal
 (@sec-fw-results).
@@ -1183,7 +1193,7 @@ complete (@tbl-fw-last-lines).
 
 | line | what it prints when all is well | if it prints something else |
 |:--|:--|:--|
-| `gate report` | the ratings for each unit, every survivor with its proposal and its rating, how many planted and how many honest proposals were followed, and "what follows" | "the gate is not finished": the rating is not taken in; `gate check $G` says how far the gate came |
+| `gate report` | how many questions were asked for how many survivors, the ratings for each unit, every survivor with its item, its proposal and its rating, how many planted and how many honest proposals were followed, and "what follows" | "the gate is not finished": the rating is not taken in; `gate check $G` says how far the gate came |
 | `coding report` | the category of every coded run beside the suggestion that was shown, how many planted and how many honest suggestions were followed, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "the coding is not finished": the answers are not taken in. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
 | `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
 | `git status --short` | nothing | a file is not committed; commit it with the step it belongs to. Lines that start with `??` and name the controls, the runs and their logs: the machine part was not committed. Commit it now as in @sec-fw-commit and note the late commit as a deviation |

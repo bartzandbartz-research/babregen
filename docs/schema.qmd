@@ -631,8 +631,8 @@ calendar and, where a table is required, a table without an entry. The
 writer writes `format` first, then the keys in the order of the table, then the arrays of
 tables, so the same data give the same bytes. A file holds no value that can be computed from
 the same file or from a rule alone. A value that sums up another file is kept only where
-`check` compares it with its source: `survivors` and `items` of `seal.toml`, and `proposal`
-and `honest` of `verdicts.toml` and `categories.toml`.
+`check` compares it with its source: `items` of `seal.toml`, the items of `gate.toml`, and
+`proposal`, `honest` and `group` of `verdicts.toml` and `categories.toml`.
 
 ```{python}
 #| label: tbl-review-files
@@ -666,7 +666,8 @@ Markdown("\n".join(rows))
 The fields of every kind follow, rendered from `babregen.review.formats.FIELDS`. The column
 *values* shows the vocabulary of a word or the pattern that a text must match; *blank*
 says that the empty string is allowed. An array of tables is shown as `[[name]]` with its keys
-below it. The vocabularies are the coding `coding/2` and the gate `gate/2`: three categories of
+below it, and a table inside a table as `[[outer.inner]]`: the exceptions of a gate rating are
+`[[rating.except]]`. The vocabularies are the coding `coding/2` and the gate `gate/3`: three categories of
 a failure, three verdicts, the answer `unknown` of a rater and the category `tool failure` of a
 run that nobody is asked about. The manifests record the vocabulary they were written with.
 
@@ -689,7 +690,8 @@ def review_rows(fields, prefix=""):
         name = f"`{prefix}{field.key}`"
         rows.append(f"| {name} | {'yes' if field.required else 'no'} | {kind} | {'; '.join(values)} |")
         if field.items:
-            rows += review_rows(field.items, f"[[{field.key}]] ")
+            outer = prefix[2:-3] + "." if prefix else ""  # a table inside a table
+            rows += review_rows(field.items, f"[[{outer}{field.key}]] ")
     return rows
 
 

@@ -89,8 +89,8 @@ babregen coding check DIR            #   offline page, one question for each cau
 babregen coding report DIR           #   suggestion of the proposer ARGV
 babregen gate prepare DIR REPORT... -- ARGV...
                                      # rate the surviving mutants: steps prepare, intake, check
-babregen gate intake DIR FILE        #   and report; the rater answers on one offline page with
-babregen gate check DIR              #   one proposal for each mutant; ARGV is the proposer
+babregen gate intake DIR FILE        #   and report; one offline page, one question for each
+babregen gate check DIR              #   group of mutants at one place; ARGV is the proposer
 babregen gate report DIR             #   what the ratings say and the change each verdict asks for
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen plan [FILE] [--protocol ID] [--study NAME]

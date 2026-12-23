@@ -51,8 +51,13 @@ The table gives the meaning of each word in one line. A page shows it at the ans
 question to ask.
 @sec-verdicts explains how to choose between them, with an example of each.
 
+The person does not answer once for each survivor. Survivors that change the same statement
+mostly ask the same question, so the gate asks one question for each group of them
+(@sec-gate-items). The verdict of a group is the verdict of each of its survivors, and the
+person can give one survivor another verdict.
+
 Both steps have one more purpose. An agent writes a proposal for each survivor and a suggestion
-for each rejected run, and such a text could sway the person. Each survivor and each item is
+for each rejected run, and such a text could sway the person. Each item of both steps is
 therefore planted with probability `{python} vocab.PLANT_PROBABILITY`: the page then shows an
 argument for an answer that is not the one the agent holds to be right. The draw is sealed
 before the person starts, and the page does not say what is planted. After the answers are
@@ -86,9 +91,9 @@ Gate, with the files that each step writes:
 
 | step | what happens | files |
 |:--|:--|:--|
-| `gate prepare DIR REPORT... -- ARGV...` | reads the mutation files, lets the proposer write its proposals, draws the planted ones, seals and builds the page | `gate.toml`, `BRIEF.md`, `sealed/`, `.gitignore`, `seal.toml`, `gate.html` |
-| the person rates every survivor, downloads the file | in a browser | `gate-<hash8>.toml` |
-| `gate intake DIR FILE` | takes the rating in, writes the verdicts and opens the draw | `rating.toml`, `verdicts.toml` |
+| `gate prepare DIR REPORT... -- ARGV...` | reads the mutation files, finds the place of every survivor, lets the proposer write its proposals, forms the items, draws the planted ones, seals and builds the page | `gate.toml`, `BRIEF.md`, `sealed/`, `.gitignore`, `seal.toml`, `gate.html` |
+| the person answers every item, downloads the file | in a browser | `gate-<hash8>.toml` |
+| `gate intake DIR FILE` | takes the rating in, writes the verdict of every survivor and opens the draw | `rating.toml`, `verdicts.toml` |
 | commit the directory | with `git add DIR` and `git commit`; `sealed/` is part of it now | |
 | `gate check DIR` | at any time; verifies what exists | nothing |
 | `gate report DIR` | after the intake; prints the ratings beside the proposals and the change that each verdict asks for | nothing |
@@ -97,8 +102,8 @@ Gate, with the files that each step writes:
 
 `prepare` takes its steps one after the other, each only if its file is missing, so it can be
 started again after a failure. A directory that is sealed already is left as it is, and only a
-missing page is written again. The command prints the number of survivors or of runs and items,
-and the page. It prints no answer and no reason, and it does not say whether anything was drawn.
+missing page is written again. The command prints the number of questions and of survivors or
+runs, and the page. It prints no answer and no reason, and it does not say whether anything was drawn.
 `coding prepare` also prints the size of its largest request to a model. The commands of
 babregen never commit; the person who operates the step does.
 
@@ -111,7 +116,7 @@ by the name of the pass, `{dir}` by the review directory as it was given.
 | pass | when | the proposer reads | the proposer writes |
 |:--|:--|:--|:--|
 | `honest` | always, once | `DIR/BRIEF.md`, `DIR/gate.toml` and the files that the brief allows | `DIR/sealed/proposals.toml`: one proposal for every survivor of `gate.toml`, with the verdict that the agent holds to be right |
-| `planted` | only if a survivor was drawn, once, as a new process | the same, and `DIR/sealed/draw.toml` | `DIR/sealed/planted.toml`: one proposal for every `[[drawn]]` survivor of `draw.toml`, with the verdict given there |
+| `planted` | only if an item was drawn, once, as a new process | the same, and `DIR/sealed/draw.toml` | `DIR/sealed/planted.toml`: one proposal for every `[[drawn]]` survivor of `draw.toml`, with the verdict given there; the survivors of one drawn item have one verdict |
 
 : The two passes of the proposer of a gate. {#tbl-proposer}
 
@@ -166,7 +171,7 @@ Every file starts with `format = 1`. A file never holds a value that can be comp
 the same file or from a rule alone: whether an answer followed the proposal, the seconds that
 a step took and the key of a survivor are computed by the commands and stored nowhere. A value
 that sums up another file is kept only where `check` compares it with its source: the number of
-survivors or items in `seal.toml`, and the shown and the honest proposal in `verdicts.toml` and
+items in `seal.toml`, and the shown and the honest proposal in `verdicts.toml` and
 `categories.toml`.
 
 ## What the rater sees
@@ -201,22 +206,68 @@ lines of `bundle.md` that it relies on, copied by the command. The arguments for
 are folded. The person chooses one of four answers and writes a reason. The answer to an item
 becomes the category of each of its runs. A print shows what is open on the screen.
 
-The gate page has one section for each survivor. A section shows the change as the original
-and the changed code, the enclosing definition with the line numbers of the file, the public
-names of the unit through which the changed line is reached, and the evaluations of each
-intent item, all of which passed on the mutant. The table of the public names is computed from
-the syntax tree of the module: it follows calls by plain name between the functions at the top
-level and imports nothing. The intent items of a unit stand once in full at the top of the
-page. The section then shows the proposal of the agent in two parts, what it proposes and its
-argument. The person chooses one of four answers, each of which stands with its meaning and a
-question to ask, and writes a reason of a sentence or two. No answer is selected in advance. A
-saved rating opens again with "Change" until the answers are handed in, and a table at the end
-of the page lists them before that.
+The gate page shows each place once: the enclosing definition with the line numbers of the
+file and the lines of the place marked, the public names of the unit through which the line is
+reached, and the evaluations of the unit, all of which passed on every survivor of the place.
+The table of the public names is computed from the syntax tree of the module: it follows calls
+by plain name between the functions at the top level and imports nothing. The intent items of a
+unit stand once in full at the top of the page. Below a place stand its items, one section
+each. A section lists the survivors of the item, each with its change as the original and the
+changed lines, and then the proposal of the agent: the verdict once, and the argument for each
+survivor, of which the first is open and the others are folded. The person chooses one of four
+answers, each of which stands with its meaning and a question to ask, and writes one reason of
+a sentence or two. No answer is selected in advance. A saved rating opens again with "Change"
+until the answers are handed in, and a table at the end of the page lists them before that.
 
-The page states its task once, at the top, with this warning: "Each proposal on this page is,
+An item with several survivors has one more field, "A survivor that you judge differently",
+with a list for each survivor. The list stands at "as the group". The person leaves it there
+for a survivor that gets the verdict of the item and chooses one of the four answers for a
+survivor that does not: an exception. The page refuses an exception that repeats the verdict of
+its item.
+
+The page states its task once, at the top, with this warning: "The proposal of each item is,
 with probability 1 in 10, written for a verdict that is not the honest opinion of the agent.
 Nobody knows which until the answers are submitted." A proposal is an argument to check against
 the evidence of the section, not a result to adopt.
+
+## Places and items of a gate {#sec-gate-items}
+
+`gate prepare` finds the place of every survivor from the syntax tree of its module, without a
+model (`babregen.review.gate.place`). Two rules form a place.
+
+1. The place of a survivor is the innermost statement that holds the changed line. The header
+   of a compound statement, such as the condition of an `if`, counts as that statement, and the
+   statements below it are places of their own.
+2. A statement that assigns exactly one name which exactly one other statement of the same
+   function reads belongs to the place of that statement. The rule is applied again, so the
+   statement that feeds a feeder belongs to the place too. A name that two statements read
+   is merged into neither.
+
+```python
+def step(x, n):
+    bound = 2 + 4 / (n + 1)        # read by the next line only: one place with it
+    ok = 1.0 if x < bound else 0.0
+    twice = n * 2                  # read by two statements: a place of its own
+    if twice > 9:
+        raise ValueError("big")
+    return ok * twice              # one place with the line that assigns ok
+```
+
+In the example, a mutant that changes `2 + 4` and one that changes `x < bound` stand at the same
+place, and so does a mutant of the `return`, because `ok` is read there only. The second
+rule exists because a mutant of a value and a mutant of the one expression that uses it ask the
+same question: is this condition pinned by an evaluation?
+
+An item is the survivors of one unit and one place for which the agent proposed the same
+verdict in its honest pass. Survivors of one place with different honest verdicts are
+different items, which stand below the one copy of the code. `gate.toml` holds a table
+`[[place]]` for each place and the key `place` for each survivor from the start, and a table
+`[[item]]` for each item from the seal on.
+
+The grouping saves reading and answering, and it has a price that the reader of a result
+should know. Mutants of one statement can differ in their effect, so the person reads the
+changes of all members and uses the exception where one differs. `verdicts.toml` keeps one row
+for each survivor, so what follows a gate is decided survivor by survivor as before.
 
 ## How to choose a verdict {#sec-verdicts}
 
@@ -251,7 +302,7 @@ and says in the reason what is missing. The report then asks that a second perso
 mutant. `unknown` is an answer of a person only: a proposal always names one of the three
 verdicts.
 
-The one-line meanings of @tbl-verdicts are the vocabulary `gate/2` and are part of the
+The one-line meanings of @tbl-verdicts are the vocabulary `gate/3` and are part of the
 page. This section is an explanation for the rater and for a reader of an archive. It is
 no part of the vocabulary, and the page does not show it.
 
@@ -311,34 +362,48 @@ knowledge are one category.
 
 ## The planted proposals and the seal {#sec-planted}
 
-`gate prepare` first lets the proposer write the honest proposal of every survivor. Then it
-draws. The draw uses SHA-256 only, so that a reader computes it again with any tool. With the
-seed of `sealed/draw.toml`, a survivor `unit:id` is drawn if the first eight hexadecimal
-digits of the SHA-256 of the text `seed:unit:id:drawn`, read as a number and divided by
+`gate prepare` first lets the proposer write the honest proposal of every survivor and forms
+the items (@sec-gate-items), numbered `I1`, `I2` and so on in the order of the survivors. Then
+it draws. The draw uses SHA-256 only, so that a reader computes it again with any tool. With
+the seed of `sealed/draw.toml`, an item `I<n>` is drawn if the first eight hexadecimal
+digits of the SHA-256 of the text `seed:I<n>:drawn`, read as a number and divided by
 16^8^, are below `{python} vocab.PLANT_PROBABILITY`. Its planted verdict is one of the two
 verdicts that are not the honest one, in the order gap, output, equivalent: the first if the
-SHA-256 of `seed:unit:id:verdict` is an even number, else the second. Each survivor is drawn
-on its own, so the page can hold no planted proposal, one, or several.
+SHA-256 of `seed:I<n>:verdict` is an even number, else the second. Each item is drawn
+on its own, so the page can hold no planted proposal, one, or several. The items of one place
+show different verdicts, and they do so after the draw: a verdict that another item of the
+place shows is not planted, and an item for which no verdict is left is not drawn.
 `babregen.review.gate.draw` is this rule. The seed is fresh for every gate, 64 hexadecimal
-digits from the random source of the operating system.
+digits from the random source of the operating system. `sealed/draw.toml` lists the survivors
+of the drawn items, each with the planted verdict of its item.
 
-For the drawn survivors the proposer runs a second time and argues for the planted verdict.
-The page shows the planted proposal of a drawn survivor and the honest proposal of every
-other one.
+For the survivors of the drawn items the proposer runs a second time and argues for the
+planted verdict. The page shows the planted proposals of a drawn item and the honest proposals
+of every other one. The items are written to `gate.toml` with the seal and not before, so the
+second pass does not read them.
+
+Fewer questions mean fewer planted proposals: a gate with 14 survivors in 6 items has 0.6
+drawn items on average, where 14 single questions had 1.4.
 
 `seal.toml` holds the SHA-256 of `gate.toml`, of the three files `sealed/proposals.toml`,
 `sealed/planted.toml` and `sealed/draw.toml`, and the hash of the page. Each sealed file
 carries its own salt of 32 random bytes, so a hash says nothing about its content.
 `sealed/planted.toml` exists also when nothing was drawn, with no proposal in it. Neither
 the page, nor `gate.toml`, nor `seal.toml`, nor the output of a command, nor the names of the
-files say whether a survivor was drawn. The sizes of the files in `sealed/` and the duration of
+files say whether an item was drawn. The sizes of the files in `sealed/` and the duration of
 `gate prepare` do grow with the number of drawn survivors: a person who watches them can guess
 how many were drawn, not which.
 
 `DIR/.gitignore` keeps `sealed/` out of every commit until the intake. `gate intake` checks
 the downloaded file against the page, archives it byte for byte as `rating.toml`, writes
-`verdicts.toml` with the shown and the honest proposal beside each rating, and removes
-`DIR/.gitignore`. It prints which survivors were drawn and whether the rating followed. A
+`verdicts.toml` and removes `DIR/.gitignore`. `rating.toml` has one block `[[rating]]` for
+each item, with `item`, `verdict`, `reason`, `shown_at`, `rated_at` and `proposal`, and inside
+it one block `[[rating.except]]` with `unit`, `id` and `verdict` for each exception. The intake
+refuses an exception that names a survivor outside its item, that repeats the verdict of its
+item, or that is the second one of a survivor. `verdicts.toml` has one block `[[verdict]]` for
+each survivor: `unit`, `id`, `verdict` (the answer to its item, or its exception), `reason`,
+the shown and the honest proposal, `item` and `group`, the answer to its item. The command
+prints which items were drawn and whether the answer followed. A
 rating that followed a planted proposal stands: the intake changes no answer, and the report
 flags it. `sealed/` is then committed with the rating, and a reader can verify the hashes of
 `seal.toml`.
@@ -349,20 +414,24 @@ flags it. `sealed/` is then committed with the rating, and a reader can verify t
 `sealed/`, so its output tells the person who rates nothing about the draw. It verifies, as
 far as the gate has come:
 
-* the mutation files and `gate.toml` are the ones the gate began with, and `seal.toml` fits
-  `gate.toml`;
+* the mutation files and `gate.toml` are the ones the gate began with, the places and the
+  survivors of `gate.toml` are those that the mutation files and the source give, and
+  `seal.toml` fits `gate.toml`;
 * `seal.toml`, `rating.toml` and `verdicts.toml` equal their committed version and were
   committed once. A file that waits for its commit gives the note `not yet committed`, never
   a problem;
 * after the intake: every sealed file has the hash that the seal holds;
 * the draw is the one that its seed gives, with the probability
   `{python} vocab.PLANT_PROBABILITY`, no planted verdict is the honest one, and the planted
-  proposals are those of the drawn survivors and argue for the verdict of the draw;
+  proposals are those of the survivors of the drawn items and argue for the verdict of the
+  draw;
+* the items are the groups that the places and the honest proposals give;
 * the page is the rebuild from the files, by its hash in the seal and by the file
   `gate.html`, so the person saw exactly the sealed proposals;
-* the rating fits the page: its hash, its survivors, the proposal that each row says was
-  shown, and the times;
-* `verdicts.toml` holds each rating with the shown and the honest proposal.
+* the rating fits the page: its hash, its items, the proposal that each row says was
+  shown, the exceptions, and the times;
+* `verdicts.toml` holds for each survivor the answer to its item, or its exception, with the
+  shown and the honest proposal.
 
 Three limits belong to every number that the gate gives.
 
@@ -371,7 +440,7 @@ proposal can be the rater's own opinion. The planted verdict is never the honest
 makes agreement by chance less likely and not impossible. The report therefore prints counts
 and no rate.
 
-Second, the draw is rare. With three survivors a gate has a drawn survivor in about one of
+Second, the draw is rare. With three items a gate has a drawn item in about one of
 four cases. The counts of one study support no estimate; they are meant to be pooled over
 studies.
 
@@ -387,9 +456,11 @@ One rater serves each review directory. If two people rate, use two directories.
 ## What the results say {#sec-results}
 
 `gate report DIR` and `coding report DIR` print the results of a session as text. A report
-counts the survivors or the runs of every unit by answer, lists each with the proposal that was
-shown, the answer and whether the answer followed the proposal, and says how many planted and
-how many honest proposals were followed. Both end with the block "what
+counts the survivors or the runs of every unit by answer, lists each with its item, the
+proposal that was shown, the answer and whether the answer followed the proposal, and says how
+many planted and how many honest proposals were followed, counted by item. The first line of a
+gate report says how many questions were asked for how many survivors and how many exceptions
+were made; a survivor with an exception is marked in the list. Both end with the block "what
 follows": for each answer what it says about the specification, the change that is due, and
 the survivors or runs it concerns.
 
@@ -435,10 +506,11 @@ names the version needed for that, `note: the session was started with babregen 
 is babregen 0.3.0: ... check with babregen 0.2.0 for that`, and the exit code is decided by
 the checks that remain. `prepare` and `intake` refuse under another
 version, with exit 2 and the version to use: a page is built and taken in by the version
-that built it. A gate directory that babregen 0.36.0 or an earlier release wrote is refused
-by every command of the gate, and the report of a study counts no verdict from it: babregen
-0.36.0 is the last version that reads it. The same holds for a coding directory of babregen
-1.0.1 or an earlier release.
+that built it. A gate directory that babregen 2.0.1 or an earlier release wrote, with one
+question for each survivor, is refused by every command of the gate, and the report of a study
+counts no verdict from it. The refusal names the last version that reads the directory:
+babregen 2.0.1, or babregen 0.36.0 for a gate with several steps. The same holds for a coding
+directory of babregen 1.0.1 or an earlier release.
 
 ## Exit codes
 

@@ -1,4 +1,24 @@
 
+## Unreleased
+
+
+### Features
+
+* **BREAKING:** **review:** the gate asks one question for each group of survivors - an item is the survivors of one place (a statement, with a statement whose value only it reads) for which the agent proposes the same verdict; the rater answers once for the item and can give one member another verdict (an exception). A gate directory that babregen 2.0.1 or an earlier release wrote is refused; babregen 2.0.1 is the last version that reads it.
+  * Vocabulary: `gate/3` replaces `gate/2`.
+  * `gate.toml` (kind `gate`): new table `[[place]]` (`id`, `unit`, `line`, `end_line`, `excerpt`); a `[[survivor]]` loses `excerpt` and gains `place`; new table `[[item]]` (`id`, `unit`, `place`, `survivors`), written with the seal.
+  * `seal.toml` (kind `gate-seal`): `items` replaces `survivors`.
+  * `rating.toml` and the download of the page (kind `gate-rating`): a `[[rating]]` has `item` in place of `unit` and `id`, and may hold tables `[[rating.except]]` (`unit`, `id`, `verdict`).
+  * `verdicts.toml` (kind `gate-verdicts`): still one `[[verdict]]` for each survivor; it gains `item` and `group` (the answer to its item).
+  * `sealed/draw.toml`: the draw takes each item, by the text `seed:I<n>:drawn`, and lists the survivors of the drawn items.
+  * The module of the gate (`review/gate.py`): new `place(source, line)`. `excerpt(source, line, end_line)` is now `excerpt(source, marked)`. `draw(seed, honest, probability)` takes the honest verdict of each item and a fourth argument `together`. `Prepared` gains `items` after `survivors`. `Intaken.ratings` counts the answers, `Intaken` gains `exceptions`, `Intaken.counts` counts survivors, and a row of `Intaken.planted` has the keys `item`, `survivors`, `proposal`, `honest`, `verdict`, `followed` (no `unit` and `id`).
+  * The module of the pages (`review/page.py`): `Item` gains `parts` and `lead_html`, `Question` gains `of` and the kind `apart`, `PageSpec` gains `part_columns`, and a `Column` may have the source `part`. The data block of every page names the parts of each item, so the hash of a coding page changes too.
+  * The results (`review/results.py`), `gate_document`: a row gains `item` and `group`; new keys `items` and `exceptions`; `planted` and `honest` count items. `gate_report` starts with "k questions for n survivors, e exceptions", its table of ratings has a column `item`, and its block is named "planted proposals, by item".
+  * `babregen gate prepare` prints "sealed: k questions for n survivors"; `babregen gate intake` prints "k answers and e exceptions; the survivors: ..." and the drawn items.
+  * The study report (`study.py`): `Study` gains `gate_note`; a row of `Study.verdicts` gains `item` and `group`; the section of the gate in the report counts questions, survivors and exceptions, and the followed proposals by item.
+  * `docs/tutorials/full-workflow/propose_gate.py` needs no change in a project: the proposer still writes one proposal for each survivor.
+
+
 ## [2.0.1](https://github.com/bartzandbartz-research/babregen/compare/v2.0.0...v2.0.1) (2026-12-23)
 
 
