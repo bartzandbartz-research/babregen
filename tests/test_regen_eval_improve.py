@@ -352,3 +352,19 @@ def test_the_intake_refuses_answers_about_files_that_changed(tmp_path, capsys):
     (root / EVALUATIONS).write_text((root / EVALUATIONS).read_text() + "\n")
     assert improve(root, "intake", str(root / DIR), file) == 2
     assert "changed since the suggestions were prepared" in capsys.readouterr().err
+
+
+def test_apply_refuses_a_study_with_runs_of_the_plan_missing(tmp_path, capsys):
+    root = make_study(tmp_path)
+    assert prepare(root, tmp_path, GOOD) == 0
+    file = answers(root, tmp_path, ("accept", DOUBLES), ("accept", LOWERS))
+    assert improve(root, "intake", str(root / DIR), file) == 0
+    (root / "regen" / "ui.toml").write_text(
+        f'format = 1\nstudy = "study"\n[plan]\nunits = ["{UNIT}"]\nseeds = [1, 2, 3]\n'
+    )
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "answers and a plan")
+    head = git(root, "rev-parse", "HEAD")
+    assert improve(root, "apply", str(root / DIR)) == 2
+    assert "2 of the 3 runs of the plan are completed" in capsys.readouterr().err
+    assert git(root, "rev-parse", "HEAD") == head

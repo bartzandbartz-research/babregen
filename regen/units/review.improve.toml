@@ -87,5 +87,8 @@ finished study stays as it was."""
 reason = """
 One commit for each suggestion lets a person take one back and see where a test came from. A
 study that changed after it ran would no longer say what happened."""
-evaluations = ["test_the_intake_writes_patches_only_and_apply_commits_each_one_alone"]
+evaluations = [
+    "test_the_intake_writes_patches_only_and_apply_commits_each_one_alone",
+    "test_apply_refuses_a_study_with_runs_of_the_plan_missing",
+]
 decisions = ["report-to-records"]

@@ -273,8 +273,10 @@ def _incomplete(spec: RegenSpec, directory: Path) -> str:
     if study.gate != "complete":
         return f"the gate is {study.gate}"
     ui = load_ui(spec.root)
-    if ui.plan and ui.study_dir == study.path and len(study.runs) < ui.plan.total:
-        return f"{len(study.runs)} of the {ui.plan.total} runs of the plan are there"
+    if ui.plan and ui.study_dir == study.path:
+        done = sum(run["status"] == "completed" for run in study.runs)
+        if done < ui.plan.planned:
+            return f"{done} of the {ui.plan.planned} runs of the plan are completed"
     return ""
 
 
