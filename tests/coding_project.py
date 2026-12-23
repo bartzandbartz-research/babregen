@@ -64,7 +64,7 @@ PROPOSER = textwrap.dedent("""
         {**row, "cause": f"{mark}-cause-{row['run']}.", "reason": f"{mark}-reason.",
          **plan["place"].get(row["run"], {}),
          **{key: plan["text"][row["run"]] for key in ("cause", "reason")
-            if row["run"] in plan["text"]}}
+            if row["run"] in plan.get("text", {})}}
         for row in rows
     ]
     (sealed / f"{target}.toml").write_text(
