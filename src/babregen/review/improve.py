@@ -270,9 +270,12 @@ class _Session(_sealed.Session):
             for d in _rows(self.data, "dropped")
         )
         intro = (
+            "<p>Each suggestion is one additional durable evaluation: a test function "
+            "that is added to the evaluation file of its unit and from then on judges "
+            "every rebuild of the unit. It closes a gap that the gate found, because "
+            "mutants that survive the present evaluations fail it.</p>"
             "<p>A language model wrote these suggestions. No suggestion is planted. "
-            "Each one is a new evaluation for mutants that survive, and each passed "
-            "these checks: it imports nothing, uses no private name, passes twice with "
+            "Each passed these checks: it imports nothing, uses no private name, passes twice with "
             "the original module and fails with every mutant that it claims. A check "
             "does not say that the promise is right. Accept, change or refuse each "
             "suggestion on its own and give a reason.</p>"
@@ -314,17 +317,26 @@ class _Session(_sealed.Session):
                 )
             )
         return PageSpec(
-            title=f"Suggestions for {self.data['study']}",
+            title=f"Suggestions for additional durable evaluations for {self.data['study']}",
             items=tuple(items),
             questions=(
                 Question("decision", "Your decision", choices=vocab.DECISIONS),
-                Question("reason", "Reason", kind="text"),
+                Question(
+                    "reason",
+                    "Reason",
+                    kind="text",
+                    help="One or two sentences: does the intent item promise what the "
+                    "function asks for, and why do you accept, change or refuse it? The "
+                    "reason goes into the commit of an accepted suggestion and into the "
+                    "report.",
+                ),
                 Question(
                     "code",
-                    "The function",
+                    "The additional durable evaluation",
                     kind="code",
                     required=False,
-                    help="Edit it only for the decision change.",
+                    help="This function is added to the evaluation file if you accept. "
+                    "Edit it only for the decision change.",
                 ),
             ),
             start_key="shown_at",
