@@ -11,11 +11,14 @@ The document exists for every stage of a coding: ``exists`` says whether
 started coding adds ``manifest`` and ``runs``, the names of the runs; a sealed one
 ``seal``. A finished coding adds ``rater``, ``rows``, ``items``, ``categories`` (the
 runs per category), ``planted`` and ``honest`` (each with ``shown``, the number of
-items with a suggestion of that sort, and ``followed``).
+items with a suggestion of that sort, and ``followed``) and ``left_out`` (the items
+in neither count: their failure pattern shows every category, so no draw could
+plant them).
 
 A row is a row of ``categories.toml`` for one run, in the order of the manifest, with
-``followed`` (the category is the suggested one). An item holds ``item``, ``runs``,
-``proposal``, ``honest``, ``planted``, ``category``, ``followed`` and ``reason``.
+``followed`` (the category is the suggested one) and ``plantable`` (whether a draw
+could plant its item). An item holds ``item``, ``runs``, ``proposal``, ``honest``,
+``planted``, ``plantable``, ``category``, ``followed`` and ``reason``.
 
 The function reads no file below ``sealed/``. It checks what the result files say
 about each other: the seal names ``coding.toml``, the rating names the page of the
