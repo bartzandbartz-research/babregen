@@ -2133,7 +2133,7 @@ def _follows(
         mine = [a for a in attempts if a["unit"] == unit and a["scored"]]
         fail = [a for a in mine if name in [entry[1] for entry in a["failing"]]]
         ends = [
-            a
+            (a, run)
             for a in fail
             if (run := final.get((str(a["run"]), a["n"]))) and run["accepted"] is False
         ]
@@ -2146,10 +2146,10 @@ def _follows(
                 "rejected": len(ends),
                 "alone": sum(
                     1
-                    for a in ends
+                    for a, run in ends
                     if {(a["unit"], entry[1]) for entry in a["failing"]} <= added
                     and not a["skipped"]
-                    and not (final[(str(a["run"]), a["n"])]["dependents"] or (0, 0))[1]
+                    and not (run["dependents"] or (0, 0))[1]
                 ),
             }
         )
