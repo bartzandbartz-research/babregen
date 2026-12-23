@@ -1251,11 +1251,14 @@ function or the patch can be edited there. `intake` checks an edited text again,
 `decisions.toml` and one file `patches/<n>-<name>.patch` for each accepted suggestion, and
 writes nothing outside `DIR`. It refuses answers whose patches do not apply one after the
 other and takes nothing in then. Answers from a page that was built again are refused with the
-advice to reload the page. Then commit `DIR`. `apply` refuses a tree that is not clean, a
-study that is not complete and a patch that does not apply. Otherwise it applies each patch
-and commits it alone, the sentences first with a subject that starts with `docs:` and then
+advice to reload the page. Then commit `DIR`. `apply` refuses a tree that is not clean,
+anything staged in the repository, a study that is not complete and a file that the
+suggestions were made from that changed since. Otherwise it applies each patch and commits
+it alone, the sentences first with a subject that starts with `docs:` and then
 the evaluations with `test:`, and prints what `babregen check` and `babregen stale` say.
-`check` verifies the files at any stage. `report` prints what became of each suggestion and
+If a commit fails (a hook, no identity, a time limit), `apply` undoes that patch and says
+which suggestions are committed. Call it again: it reads from the files what is applied and
+commits the rest. `check` verifies the files at any stage. `report` prints what became of each suggestion and
 which gaps are still without an evaluation.
 
 A study that comes after the suggestions names the study before it in its plan

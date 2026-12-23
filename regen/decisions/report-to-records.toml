@@ -33,8 +33,9 @@ they are, give no new finding of the check but PROV08 and PROV09, and change the
 (4) The intake writes one patch for each accepted suggestion and nothing outside the directory,
 and refuses answers whose patches git does not apply one after the other. A suggestion whose
 patch cannot be built is not shown.
-`babregen improve apply` applies the patches to a clean tree and commits each one alone. The
-finished study is not changed.
+`babregen improve apply` applies the patches to a clean tree with nothing staged and commits
+each one alone; it refuses an input that changed since the suggestions were prepared, undoes a
+commit that fails and skips on a second call what is applied. The finished study is not changed.
 (5) A patch of a unit record inserts one name into the list `evaluations` of one intent item.
 This edits inside an existing block, which the writers of babregen never do (decision
 writers-only-append). The person sees the patch before it is applied, and the loader must read

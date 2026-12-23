@@ -13,6 +13,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import shutil
 import sys
 import textwrap
 import tomllib
@@ -436,8 +437,10 @@ def test_the_intake_writes_patches_only_and_apply_commits_each_one_alone(
     ), "applied patches are no finding"
     assert improve(root, "report", str(root / DIR)) == 0
     assert "| I2 |" in capfd.readouterr().out
-    assert improve(root, "apply", str(root / DIR)) == 2
-    assert "patch" in capfd.readouterr().err
+    head = git(root, "rev-parse", "HEAD")
+    assert improve(root, "apply", str(root / DIR)) == 0
+    assert "nothing to apply" in capfd.readouterr().out
+    assert git(root, "rev-parse", "HEAD") == head
 
 
 def test_an_edited_text_is_checked_again_and_a_refusal_writes_no_patch(
@@ -764,3 +767,79 @@ def test_a_suggestion_whose_patch_cannot_be_built_is_not_shown(tmp_path, capsys)
     manifest = formats.load(root / DIR / "improve.toml", "improve")
     assert [i["function"] for i in manifest["item"]] == ["test_shift_lowers_by_one"]
     assert "cannot add test_scale_doubles" in manifest["dropped"][0]["why"]
+
+
+def test_apply_refuses_anything_staged_elsewhere_in_the_repository(tmp_path, capsys):
+    """The project is a subfolder of its repository, and ``git commit`` commits the
+    whole index."""
+    project = make_study(tmp_path)
+    top = tmp_path / "mono"
+    root = top / "project"
+    top.mkdir()
+    shutil.rmtree(project / ".git")
+    project.rename(root)
+    (top / "other.txt").write_text("a\n")
+    git(top, "init", "-q")
+    git(top, "config", "user.name", "fixture")
+    git(top, "config", "user.email", "fixture@example.org")
+    git(top, "add", ".")
+    git(top, "commit", "-q", "-m", "init")
+    taken_in(root, tmp_path, GOOD)
+    (top / "other.txt").write_text("half done\n")
+    git(top, "add", "other.txt")
+    head = git(root, "rev-parse", "HEAD")
+    assert improve(root, "apply", str(root / DIR)) == 2
+    assert "other.txt" in capsys.readouterr().err
+    assert git(root, "rev-parse", "HEAD") == head
+    git(top, "commit", "-q", "-m", "other")
+    assert improve(root, "apply", str(root / DIR)) == 0
+    assert git(top, "show", "--name-only", "--format=", "HEAD").split() == [
+        f"project/{RECORD}",
+        f"project/{EVALUATIONS}",
+    ]
+
+
+def test_a_failed_commit_is_undone_and_a_second_apply_commits_the_rest(tmp_path, capfd):
+    root = make_study(tmp_path)
+    taken_in(root, tmp_path, GOOD)
+    hook = root / ".git" / "hooks" / "pre-commit"
+    # refuses the second evaluation and rewrites its file, as a formatter does
+    hook.write_text(
+        "#!/bin/sh\n"
+        "if git diff --cached | grep -q '+def test_shift_lowers'; then\n"
+        f"  echo >> {EVALUATIONS}\n  exit 1\nfi\n"
+    )
+    hook.chmod(0o755)
+    start = git(root, "rev-parse", "HEAD").strip()
+    capfd.readouterr()
+    assert improve(root, "apply", str(root / DIR)) == 2
+    assert "committed: I1; not committed: I2" in capfd.readouterr().err
+    assert git(root, "status", "--porcelain") == ""
+    hook.unlink()
+    assert improve(root, "apply", str(root / DIR)) == 0
+    out = capfd.readouterr().out
+    assert "I2: committed as" in out and "I1: committed" not in out
+    log = git(root, "log", "--reverse", "--format=%s", f"{start}..").splitlines()
+    assert log == [
+        f"test: add test_scale_doubles for {UNIT} C-2",
+        f"test: add test_shift_lowers_by_one for {UNIT} C-2",
+    ]
+
+
+@pytest.mark.parametrize("applied", [0, 1])
+def test_apply_refuses_an_input_that_changed_after_the_intake(
+    tmp_path, capsys, applied
+):
+    root = make_study(tmp_path)
+    taken_in(root, tmp_path, GOOD)
+    if applied:
+        git(root, "apply", f"{DIR}/patches/1-scale_doubles.patch")
+        git(root, "commit", "-q", "-a", "-m", "the first one by hand")
+    module = root / MODULE
+    module.write_text(module.read_text() + "\n# a later line\n")
+    git(root, "commit", "-q", "-a", "-m", "the module")
+    head = git(root, "rev-parse", "HEAD")
+    capsys.readouterr()
+    assert improve(root, "apply", str(root / DIR)) == 2
+    assert f"{MODULE}: changed since" in capsys.readouterr().err
+    assert git(root, "rev-parse", "HEAD") == head

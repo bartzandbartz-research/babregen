@@ -1159,20 +1159,24 @@ def check(root: Path, directory: Path | str) -> Checked:
 
 
 def apply(root: Path, directory: Path | str) -> list[tuple[str, str]]:
-    """Apply each accepted patch and commit it alone.
+    """Apply each accepted patch that is not applied yet and commit it alone.
 
-    Nothing is applied unless the tree is clean and every patch applies.
+    Nothing is applied unless the tree is clean, nothing is staged in the whole
+    repository and the files that the suggestions were made from are as they were then,
+    or as the first patches leave them. Which patches are applied is read from these
+    files. A commit that fails is undone.
 
     Args:
         root: The project root.
         directory: The review directory, committed with its answers.
 
     Returns:
-        list[tuple[str, str]]: For each commit the item and the new commit.
+        list[tuple[str, str]]: For each commit the item and the new commit; none if
+            every accepted patch is applied.
 
     Raises:
         ConfigurationError: If there are no decisions, the tree is not clean, a patch is
-            not the one of the decisions or does not apply, or git fails.
+            not the one of the decisions, a file changed since `prepare`, or git fails.
 
     Examples:
         ```{python}
@@ -1187,10 +1191,13 @@ def apply(root: Path, directory: Path | str) -> list[tuple[str, str]]:
     rows = _rows(
         _sealed.load(s.path("decisions.toml"), "improve-decisions"), "suggestion"
     )
-    if dirty := _git.status_entries(s.root, ["."]):
+    dirty = [path for _, path in _git.status_entries(s.root, ["."])]
+    # `git commit` commits the whole index, also what lies outside the project
+    staged = _git.out(s.root, "diff", "--cached", "--name-only", "--no-relative")
+    if dirty or staged:
         raise ConfigurationError(
             "the tree is not clean; commit the review directory and everything else "
-            f"first ({', '.join(path for _, path in dirty[:5])})"
+            f"first ({', '.join((dirty or staged.splitlines())[:5])})"
         )
     rows = sorted(
         (row for row in rows if row["patch"]),
@@ -1204,34 +1211,55 @@ def apply(root: Path, directory: Path | str) -> list[tuple[str, str]]:
             )
     if not rows:
         return []
-    top = s.root
-    for _ in Path(_git.prefix(s.root)).parts:
-        top = top.parent
-    # git applies the parts of one file one after the other, but not those of two files
-    with tempfile.NamedTemporaryFile(suffix=".patch") as whole:
-        whole.write(b"".join(path.read_bytes() for path in paths))
-        whole.flush()
-        _git.out(top, "apply", "--check", whole.name)
-    done = []
-    for row, path in zip(rows, paths, strict=True):
-        _git.out(top, "apply", "--index", str(path))
-        _git.out(
-            s.root,
-            "commit",
-            "-q",
-            "-m",
-            (
-                f"docs: change a sentence of {row['unit']} for {row['intent']}"
-                if row["kind"] == "sentence"
-                else f"test: add {row['function']} for {row['unit']} {row['intent']}"
-            ),
-            "-m",
-            f"Suggestion {row['item']} of {s.rel()}"
-            + f", for the evaluation {row['function']} that fails in first candidates"
-            * (row["kind"] == "sentence")
-            + f", accepted with the reason: {row['reason']}",
+    states = _states(s, [path.read_bytes() for path in paths])
+    now = {
+        path: sha256(s.root / path) if (s.root / path).is_file() else ""
+        for path in states[0]
+    }
+    if now not in states:
+        changed = [p for p in now if all(now[p] != state[p] for state in states)]
+        changed += [p for p in now if now[p] != states[0][p]]
+        raise ConfigurationError(
+            f"{changed[0]}: changed since the suggestions were prepared"
         )
-        done.append((str(row["item"]), _git.commit_of(s.root)))
+    applied = states.index(now)
+    top = Path(_git.out(s.root, "rev-parse", "--show-toplevel"))
+    items = [str(row["item"]) for row in rows]
+    done = []
+    for number in range(applied, len(rows)):
+        row, head = rows[number], _git.commit_of(s.root)
+        _git.out(top, "apply", "--index", str(paths[number]))
+        try:
+            _git.out(
+                s.root,
+                "commit",
+                "-q",
+                "-m",
+                (
+                    f"docs: change a sentence of {row['unit']} for {row['intent']}"
+                    if row["kind"] == "sentence"
+                    else f"test: add {row['function']} for {row['unit']} {row['intent']}"
+                ),
+                "-m",
+                f"Suggestion {row['item']} of {s.rel()}"
+                + f", for the evaluation {row['function']} that fails in first candidates"
+                * (row["kind"] == "sentence")
+                + f", accepted with the reason: {row['reason']}",
+            )
+        except ConfigurationError as exc:
+            # a commit that stands in spite of the failure counts
+            kept = number + (_git.commit_of(s.root) != head)
+            if kept == number:
+                before, after = states[number], states[number + 1]
+                touched = [p for p in before if before[p] != after[p]]
+                # the tree was clean, so HEAD holds what was there before this patch
+                _git.out(s.root, "checkout", "-q", head, "--", *touched)
+            raise ConfigurationError(
+                f"{exc}\ncommitted: {', '.join(items[:kept]) or 'none'}; not "
+                f"committed: {', '.join(items[kept:]) or 'none'}. Run `babregen improve "
+                "apply` again to apply the rest."
+            ) from None
+        done.append((items[number], _git.commit_of(s.root)))
     return done
 
 

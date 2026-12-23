@@ -451,7 +451,7 @@ def _apply(args: argparse.Namespace, spec: RegenSpec) -> int:
     for item, commit in done:
         print(f"{item}: committed as {commit[:12]}")
     if not done:
-        print("no accepted suggestion, nothing to apply")
+        print("nothing to apply: no accepted suggestion is left to commit")
         return 0
     sys.stdout.flush()
     for command in ("check", "stale"):

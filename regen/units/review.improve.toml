@@ -105,15 +105,22 @@ decisions = ["report-to-records", "suggestions-are-accepted-by-a-person"]
 id = "IMP-3"
 scope = "apply"
 invariant = """
-apply refuses a tree that is not clean and patches that do not all apply, and then changes
-nothing. Otherwise it commits each accepted patch alone, with the item in the message, and the
-finished study stays as it was."""
+apply refuses a tree that is not clean, anything staged in the whole repository, also outside
+the project, and a file that the suggestions were made from that is neither as it was then nor
+as the first patches leave it, and then changes nothing. Otherwise it commits each accepted
+patch that is not applied alone, with the item in the message, and the finished study stays as
+it was. Which patches are applied is read from the files. A commit that fails is undone: its
+files are as before the patch, and the message says which suggestions are committed and which
+are not, so that a second apply commits the rest."""
 reason = """
 One commit for each suggestion lets a person take one back and see where a test came from. A
 study that changed after it ran would no longer say what happened."""
 evaluations = [
     "test_the_intake_writes_patches_only_and_apply_commits_each_one_alone",
     "test_apply_refuses_a_study_with_runs_of_the_plan_missing",
+    "test_apply_refuses_anything_staged_elsewhere_in_the_repository",
+    "test_a_failed_commit_is_undone_and_a_second_apply_commits_the_rest",
+    "test_apply_refuses_an_input_that_changed_after_the_intake",
 ]
 decisions = ["report-to-records"]
 
