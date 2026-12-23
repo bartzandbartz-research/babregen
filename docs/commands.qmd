@@ -1223,7 +1223,8 @@ by `honest` and `{dir}` by `DIR`. The proposer reads the brief and writes
 and `reason`. For an evaluation `id` is the first mutant that it kills, `code` the function
 and `kills` the mutants that it claims. For a sentence `id` is the name of the failing
 evaluation and `code` a unified diff with paths relative to the project root. A suggestion
-that fails a check is not shown, and the page names the check. No suggestion is planted. A
+that fails a check, or whose patch cannot be built and applied, is not shown, and the page
+names the check. No suggestion is planted. A
 run of a suggested evaluation is stopped after `--timeout` seconds (120). A directory that is
 sealed is not built again: `prepare` says so and leaves the page. For new suggestions give a
 new directory.
@@ -1248,7 +1249,8 @@ is applied.
 On the page the person accepts, changes or refuses each suggestion and gives a reason. The
 function or the patch can be edited there. `intake` checks an edited text again, writes
 `decisions.toml` and one file `patches/<n>-<name>.patch` for each accepted suggestion, and
-writes nothing outside `DIR`. Answers from a page that was built again are refused with the
+writes nothing outside `DIR`. It refuses answers whose patches do not apply one after the
+other and takes nothing in then. Answers from a page that was built again are refused with the
 advice to reload the page. Then commit `DIR`. `apply` refuses a tree that is not clean, a
 study that is not complete and a patch that does not apply. Otherwise it applies each patch
 and commits it alone, the sentences first with a subject that starts with `docs:` and then

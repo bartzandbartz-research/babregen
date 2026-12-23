@@ -15,6 +15,7 @@ import json
 import re
 import sys
 import textwrap
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -686,3 +687,80 @@ def test_the_leak_rule_compares_whole_numbers():
     why = sentence_fault("r.toml", old, new, [], "The limit is 123456.")
     assert "holds the number 12345," in why
     assert sentence_fault("r.toml", old, new, [], "The limit is 12345.") == ""
+
+
+def taken_in(root: Path, tmp_path: Path, rows: list[dict]) -> None:
+    """Prepare, accept every suggestion, take the answers in and commit them."""
+    assert prepare(root, tmp_path, rows) == 0
+    given = [("accept", row["code"]) for row in rows]
+    assert (
+        improve(root, "intake", str(root / DIR), answers(root, tmp_path, *given)) == 0
+    )
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "answers")
+
+
+@pytest.mark.parametrize("name", [EVALUATIONS, RECORD])
+def test_a_file_without_a_final_newline_gives_patches_that_apply(tmp_path, name):
+    root = make_study(tmp_path)
+    file = root / name
+    file.write_text(file.read_text().rstrip("\n"))
+    git(root, "commit", "-q", "-a", "-m", "no newline")
+    taken_in(root, tmp_path, GOOD)
+    assert improve(root, "apply", str(root / DIR)) == 0
+    assert git(root, "status", "--porcelain") == ""
+    assert "def test_shift_lowers_by_one" in (root / EVALUATIONS).read_text()
+
+
+def test_answers_are_kept_usable_if_a_patch_would_not_apply(
+    tmp_path, capsys, monkeypatch
+):
+    root = make_study(tmp_path)
+    assert prepare(root, tmp_path, GOOD) == 0
+    file = answers(root, tmp_path, ("accept", DOUBLES), ("accept", LOWERS))
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            difflib,
+            "unified_diff",
+            lambda *args: ["--- a/x\n", "+++ b/x\n", "@@ -1 +1 @@\n", "-x\n"],
+        )
+        capsys.readouterr()
+        assert improve(root, "intake", str(root / DIR), file) == 1
+    assert "do not apply together" in capsys.readouterr().out
+    assert not (root / DIR / "rating.toml").exists()
+    assert improve(root, "intake", str(root / DIR), file) == 0
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        'id = "C-3"\nscope = "scale"\ninvariant = "scale(3) is 6"\nreason = "x"\n',
+        'id = \'C-3\'\nscope = "scale"\ninvariant = "scale(3) is 6"\n'
+        'reason = "x"\nevaluations = []\n',
+    ],
+)
+def test_an_intent_item_without_a_list_or_in_single_quotes_takes_a_name(tmp_path, item):
+    root = make_study(tmp_path)
+    record = root / RECORD
+    record.write_text(record.read_text() + "\n[[intent]]\n" + item)
+    git(root, "commit", "-q", "-a", "-m", "a third item")
+    taken_in(root, tmp_path, [suggestion("M004", DOUBLES, "M005", intent="C-3")])
+    assert improve(root, "apply", str(root / DIR)) == 0
+    found = tomllib.loads(record.read_text())["intent"]
+    assert found[-1]["evaluations"] == ["test_scale_doubles"]
+
+
+def test_a_suggestion_whose_patch_cannot_be_built_is_not_shown(tmp_path, capsys):
+    root = make_study(tmp_path)
+    record = root / RECORD
+    record.write_text(
+        record.read_text()
+        + '\n[[intent]]\nid = "C-3"\nscope = "scale"\ninvariant = "scale(3) is 6"\n'
+        'reason = "x"\n"evaluations" = []\n'
+    )
+    git(root, "commit", "-q", "-a", "-m", "a quoted key")
+    rows = [suggestion("M004", DOUBLES, "M005", intent="C-3"), GOOD[1]]
+    assert prepare(root, tmp_path, rows) == 0
+    manifest = formats.load(root / DIR / "improve.toml", "improve")
+    assert [i["function"] for i in manifest["item"]] == ["test_shift_lowers_by_one"]
+    assert "cannot add test_scale_doubles" in manifest["dropped"][0]["why"]

@@ -30,7 +30,9 @@ at least half the runs of a unit, is a patch of one file that changes prose only
 of the unit record, the invariant or the reason of an intent item, or docstring lines of the
 module. It must apply in a copy, leave the evaluation files and the code without docstrings as
 they are, give no new finding of the check but PROV08 and PROV09, and change the bundle.
-(4) The intake writes one patch for each accepted suggestion and nothing outside the directory.
+(4) The intake writes one patch for each accepted suggestion and nothing outside the directory,
+and refuses answers whose patches git does not apply one after the other. A suggestion whose
+patch cannot be built is not shown.
 `babregen improve apply` applies the patches to a clean tree and commits each one alone. The
 finished study is not changed.
 (5) A patch of a unit record inserts one name into the list `evaluations` of one intent item.

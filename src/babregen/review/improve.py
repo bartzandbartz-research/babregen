@@ -470,11 +470,8 @@ class _Session(_sealed.Session):
                 (i["kind"], i["function"]) == (kind, name) for i in items
             ):
                 why = "has the name of another suggestion"
-            if why:
-                dropped.append({"unit": row["unit"], "id": first, "why": why})
-                continue
-            items.append(
-                {
+            if not why:
+                item = {
                     "id": f"I{len(items) + 1}",
                     "unit": row["unit"],
                     "kind": kind,
@@ -496,7 +493,15 @@ class _Session(_sealed.Session):
                     "fails_with": [line for _, line in found.fails],
                     "stale": list(found.stale),
                 }
-            )
+                accepted = {"item": item["id"], "decision": "accept"}
+                try:
+                    _applicable(self, [item], {"rating": [accepted]})
+                except ConfigurationError as exc:
+                    why = f"cannot be applied: {exc}"
+            if why:
+                dropped.append({"unit": row["unit"], "id": first, "why": why})
+                continue
+            items.append(item)
         if not items:
             self.path(_sealed.SEALED, "proposals.toml").unlink()
             lines = [f"{d['unit']} {d['id']}: {d['why']}" for d in dropped]
@@ -599,7 +604,7 @@ class _Session(_sealed.Session):
         ]
         if not out and all(str(r["item"]) in by_id for r in _rows(rating, "rating")):
             try:
-                _patches(self, rating)
+                _applicable(self, self.items, rating)
             except ConfigurationError as exc:
                 out.append(f"the accepted suggestions do not apply together: {exc}")
         return out
@@ -807,32 +812,46 @@ class _Session(_sealed.Session):
 
 def _registered(text: str, intent: str, name: str, where: str) -> str:
     """The unit record with `name` appended to the list `evaluations` of one intent item."""
-    blocks = re.split(r"(?m)^(?=\[\[)", text)
-    for index, block in enumerate(blocks):
-        if block.startswith("[[intent]]") and re.search(
-            rf'(?m)^id\s*=\s*"{re.escape(intent)}"', block
-        ):
-            found = re.search(r"(?ms)^evaluations\s*=\s*\[(.*?)\]", block)
-            if not found:
-                break
-            inner = found[1]
-            if "\n" in inner:
-                head = inner.rstrip().rstrip(",")
-                inner = f"{head},\n    {toml_string(name)},\n"
-            else:
-                inner = ", ".join(filter(None, [inner.strip(), toml_string(name)]))
-            blocks[index] = block[: found.start(1)] + inner + block[found.end(1) :]
-            break
-    out = "".join(blocks)
     wanted = tomllib.loads(text)
-    for item in wanted.get("intent", []):
-        if item.get("id") == intent:
-            item.setdefault("evaluations", []).append(name)
-    if out == text or tomllib.loads(out) != wanted:
+    items = wanted.get("intent", [])
+    at = next(n for n, item in enumerate(items) if item.get("id") == intent)
+    blocks = re.split(r"(?m)^(?=\[\[)", text)
+    index = [n for n, b in enumerate(blocks) if b.startswith("[[intent]]")][at]
+    block = blocks[index]
+    if "evaluations" not in items[at]:
+        header, _, rest = block.partition("\n")
+        block = f"{header}\nevaluations = [{toml_string(name)}]\n{rest}"
+    elif found := re.search(r"(?ms)^evaluations\s*=\s*\[(.*?)\]", block):
+        inner = found[1]
+        if "\n" in inner:
+            head = inner.rstrip().rstrip(",")
+            inner = f"{head},\n    {toml_string(name)},\n"
+        else:
+            inner = ", ".join(filter(None, [inner.strip(), toml_string(name)]))
+        block = block[: found.start(1)] + inner + block[found.end(1) :]
+    blocks[index] = block
+    out = "".join(blocks)
+    items[at].setdefault("evaluations", []).append(name)
+    if tomllib.loads(out) != wanted:
         raise ConfigurationError(
             f"{where}: cannot add {name} to the evaluations of {intent}"
         )
     return out
+
+
+_LINE = re.compile(r"[^\n]*\n|[^\n]+\Z")
+"""A line as git reads one: with its line end, which the last line may lack."""
+
+
+def _diff(old: str, new: str, path: str) -> str:
+    """The unified diff of one file, as ``git apply`` reads it."""
+    lines = difflib.unified_diff(
+        _LINE.findall(old), _LINE.findall(new), f"a/{path}", f"b/{path}"
+    )
+    return "".join(
+        line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+        for line in lines
+    )
 
 
 def _at_commit(s: _Session, path: str) -> str:
@@ -854,7 +873,11 @@ def _record(s: _Session, unit: str) -> str:
     raise ConfigurationError(f"improve.toml: no record of {unit} among the inputs")
 
 
-def _patches(s: _Session, rating: Mapping[str, object]) -> list[tuple[str, str, str]]:
+def _patches(
+    s: _Session,
+    shown: Sequence[Mapping[str, object]],
+    rating: Mapping[str, object],
+) -> list[tuple[str, str, str]]:
     """For each accepted suggestion: the item, the name of its patch file and the patch.
 
     The sentences come first and the evaluations after them, each in the order of the
@@ -865,7 +888,7 @@ def _patches(s: _Session, rating: Mapping[str, object]) -> list[tuple[str, str, 
         ConfigurationError: If a patch does not apply after the ones before it.
     """
     prefix = _git.prefix(s.root)
-    items = {str(item["id"]): item for item in s.items}
+    items = {str(item["id"]): item for item in shown}
     files: dict[str, str] = {}
     out = []
     rows = [r for r in _rows(rating, "rating") if r["decision"] != "refuse"]
@@ -887,17 +910,7 @@ def _patches(s: _Session, rating: Mapping[str, object]) -> list[tuple[str, str, 
                 path: old[path].rstrip("\n") + "\n\n\n" + str(code),
                 record: _registered(old[record], str(item["intent"]), name, record),
             }
-        patch = "".join(
-            "".join(
-                difflib.unified_diff(
-                    old[p].splitlines(keepends=True),
-                    new[p].splitlines(keepends=True),
-                    f"a/{prefix}{p}",
-                    f"b/{prefix}{p}",
-                )
-            )
-            for p in new
-        )
+        patch = "".join(_diff(old[p], new[p], prefix + p) for p in new)
         files.update(new)
         slug = name.removeprefix("test_")[:60]
         slug = f"sentence-{slug[:51]}" if item["kind"] == "sentence" else slug
@@ -905,9 +918,49 @@ def _patches(s: _Session, rating: Mapping[str, object]) -> list[tuple[str, str, 
     return out
 
 
+def _states(s: _Session, patches: Sequence[bytes]) -> list[dict[str, str]]:
+    """The hash of every input before the first patch and after each one.
+
+    The patches are applied by git in a temporary directory, to the inputs as the commit
+    of the suggestions holds them.
+
+    Raises:
+        ConfigurationError: If a patch does not apply after the ones before it.
+    """
+    hashes = {str(r["path"]): str(r["sha256"]) for r in _rows(s.data, "input")}
+    prefix = _git.prefix(s.root)
+    states = [hashes]
+    with tempfile.TemporaryDirectory(prefix="babregen-patches-") as tmp:
+        top = Path(tmp)
+        # without a repository of its own git may take one above the directory
+        _git.out(top, "init", "-q")
+        for path in hashes:
+            file = top / (prefix + path)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(_at_commit(s, path).encode())
+        for patch in patches:
+            (top / ".next.patch").write_bytes(patch)
+            _git.out(top, "apply", ".next.patch")
+            states.append({path: sha256(top / (prefix + path)) for path in hashes})
+    return states
+
+
+def _applicable(
+    s: _Session,
+    shown: Sequence[Mapping[str, object]],
+    rating: Mapping[str, object],
+) -> None:
+    """Build the patches of the accepted suggestions and apply them one after another.
+
+    Raises:
+        ConfigurationError: If one cannot be built or does not apply.
+    """
+    _states(s, [text.encode() for _, _, text in _patches(s, shown, rating)])
+
+
 def _decisions(s: _Session, rating: Mapping[str, object]) -> tuple[list[dict], dict]:
     """The rows of decisions.toml and the texts of the patches by their names."""
-    patches = {item: (name, text) for item, name, text in _patches(s, rating)}
+    patches = {item: (name, text) for item, name, text in _patches(s, s.items, rating)}
     items = {str(item["id"]): item for item in s.items}
     rows = []
     for row in _rows(rating, "rating"):
