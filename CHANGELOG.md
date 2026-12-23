@@ -1,4 +1,28 @@
 
+## [2.0.0](https://github.com/bartzandbartz-research/babregen/compare/v1.0.1...v2.0.0) (2026-12-23)
+
+
+### Bug Fixes
+
+* **review:** the coding keeps a drawn item hidden and plants the assigned category ([11c1286](https://github.com/bartzandbartz-research/babregen/commit/11c128630434d4cac0de2f88631580f9c65df6bd))
+* **docs:** the proposer scripts leave room for the reply of a reasoning model ([cd397bc](https://github.com/bartzandbartz-research/babregen/commit/cd397bc5a1cc9d11ec7884b4a498f087c136fd35))
+
+
+### Documentation
+
+* **license:** add the AGPL-3.0 text at the root ([f640f4f](https://github.com/bartzandbartz-research/babregen/commit/f640f4fdd15e1576c9e9de354452bde2b329af34))
+* **review:** the records and the pages describe the one-step coding ([423b049](https://github.com/bartzandbartz-research/babregen/commit/423b0499583bdd5695cec3e14b9d047b280f1f7b))
+* **api:** regenerate quartodoc reference stubs ([df30fc2](https://github.com/bartzandbartz-research/babregen/commit/df30fc2bdf2a8dceec8a3c2aa94b85dbc092a801))
+* **freeze:** refresh the freeze cache after the one-step coding ([8795736](https://github.com/bartzandbartz-research/babregen/commit/87957367617a4e1a477d4ce2da2ea7735f8aa200))
+* **freeze:** refresh the freeze cache after the review fixes ([1506509](https://github.com/bartzandbartz-research/babregen/commit/15065096d6b12d277dd35be2e26b98508c9e6a38))
+
+
+### Features
+
+* **BREAKING:** **review:** the coding is one step - the coding of 1.0.1 is removed, and a coding directory that an earlier babregen wrote is refused; babregen 1.0.1 is the last version that reads it. Removed commands: coding start, coding page; coding check takes no RUN. New command: coding prepare DIR RUN... [--rater NAME] -- ARGV..., with the placeholders {pass} and {dir}. Removed files of a coding directory: BRIEF-CHECK.md, proposals/, coding-own.html, coding-final.html, answers-own.toml, answers-final.toml. New files: sealed/proposals.toml, sealed/planted.toml, sealed/draw.toml, sealed/propose.log, seal.toml, coding.html, rating.toml, categories.toml. Removed file kinds: proposal, proposal-check, coding-answers; the kind coding has other keys, the kinds coding-proposals, coding-draw, coding-seal, coding-rating and coding-categories are new, and the vocabulary is coding/2 with the categories records, generator and evaluation. Removed names: review.coding.start, page, rebuild_page, next_stage, summary_table, proposal_comparison, Problem, Evidence, Paged, Taken; review.vocab.CONFIDENCE, GAP_ANSWERS, CODING_STAGES, QUOTE_ROLES; review.formats.seconds; review.gate.new_seed; the fields proposals and proposals_pass of ReviewStatus. Changed names: review.coding.intake, check, status; review.results.coding_report, coding_document, CATEGORY_ACTIONS, CODING_RESULTS; review.vocab.CATEGORIES, CODING_STATUS, CODING_STEPS, CODING_VOCABULARY. New names: review.coding.prepare, draw, failure_pattern, page_problem, Prepared, Intaken, Checked, Failed; review.vocab.CODINGS, TOOL_FAILURE; review.results.CODING_UNKNOWN_ACTION, CODING_PLANTED_ACTION. The agents template of babregen help has the roles gate-propose and coding-propose. ([07c5824](https://github.com/bartzandbartz-research/babregen/commit/07c582480876628536237f89d50b98842b870f00))
+* **BREAKING:** **study:** the report reads the one-step coding - babregen report reads coding/categories.toml; the files coding/answers-own.toml and coding/answers-final.toml of an earlier coding are not read. A row of Study.categories has the keys run, unit, category, reason, item, cause, proposal and honest; the keys of the own answer, the confidence and the seconds are removed. Study.coding has the new value "not read". ([f109e0a](https://github.com/bartzandbartz-research/babregen/commit/f109e0a3c14af08aacfa5e7394bee0c2c9de0c20))
+
+
 ## [1.0.1](https://github.com/bartzandbartz-research/babregen/compare/v1.0.0...v1.0.1) (2026-12-22)
 
 
