@@ -39,6 +39,7 @@ from babregen.judge import sha256
 from babregen.review import formats, improve
 from babregen.spec import RegenSpec, SpecError, load_spec, resolve_unit
 from babregen.study import Study, read_study
+from babregen.studyfacts import AGAIN
 from babregen.studyplan import load_ui
 
 __all__ = ["register"]
@@ -443,10 +444,33 @@ def _incomplete(spec: RegenSpec, directory: Path) -> str:
         return f"the gate is {study.gate}"
     ui = load_ui(spec.root)
     if ui.plan and ui.study_dir == study.path:
-        done = sum(run["status"] == "completed" for run in study.runs)
-        if done < ui.plan.planned:
-            return f"{done} of the {ui.plan.planned} runs of the plan are completed"
+        ended = sum(
+            _ended(study, ui.plan.tries, run, again)
+            for planned, again in ((ui.plan.runs, False), (ui.plan.repetitions, True))
+            for run in planned
+        )
+        if ended < ui.plan.planned:
+            return (
+                f"{ended} of the {ui.plan.planned} runs of the plan are completed or "
+                "have used their tries"
+            )
     return ""
+
+
+def _ended(
+    study: Study, tries: int | None, planned: tuple[str, int], again: bool
+) -> bool:
+    """Whether a planned run, or with `again` a planned repetition, can give nothing
+    more: it is completed, or all its tries are used."""
+    mine = [
+        run
+        for run in study.runs
+        if (run["unit"], str(run["seed"])) == (planned[0], str(planned[1]))
+        and (AGAIN in str(run["name"])) == again
+    ]
+    return any(run["status"] == "completed" for run in mine) or (
+        tries is not None and len(mine) >= tries
+    )
 
 
 def _apply(args: argparse.Namespace, spec: RegenSpec) -> int:

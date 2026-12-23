@@ -150,7 +150,7 @@ def make_study(tmp_path: Path, failing: bool = False) -> Path:
             (study / name / "evaluations-1.txt").write_text(FAILS)
         (study / name / "run.toml").write_text(
             f'unit = "{UNIT}"\nprotocol = "regeneration"\nstatus = "completed"\n'
-            "accepted = true\n[generator]\nseed = 1\n"
+            f"accepted = true\n[generator]\nseed = {name[9]}\n"
             f'[final]\nattempt = {1 + failing}\nsha256 = "aa"\n'
             + "[[attempt]]\nn = 1\nwrote_module = true\nevaluations_failed = 1\n"
             * failing
@@ -485,6 +485,30 @@ def test_apply_refuses_a_study_with_runs_of_the_plan_missing(tmp_path, capsys):
     assert improve(root, "apply", str(root / DIR)) == 2
     assert "2 of the 3 runs of the plan are completed" in capsys.readouterr().err
     assert git(root, "rev-parse", "HEAD") == head
+
+
+def test_apply_counts_a_seed_whose_tries_are_all_used_as_ended(tmp_path, capfd):
+    root = make_study(tmp_path)
+    taken_in(root, tmp_path, GOOD)
+    (root / "regen" / "ui.toml").write_text(
+        f'format = 1\nstudy = "study"\n[plan]\nunits = ["{UNIT}"]\nseeds = [1, 2, 3]\n'
+        "tries = 2\n"
+    )
+    for number in (1, 2):
+        run = root / STUDY / f"calc-seed3-try{number}"
+        run.mkdir()
+        (run / "run.toml").write_text(
+            f'unit = "{UNIT}"\nprotocol = "regeneration"\nstatus = "aborted"\n'
+            "[generator]\nseed = 3\n"
+        )
+        git(root, "add", ".")
+        git(root, "commit", "-q", "-m", f"try {number}")
+        capfd.readouterr()
+        if number == 1:
+            assert improve(root, "apply", str(root / DIR)) == 2
+            assert "2 of the 3 runs of the plan" in capfd.readouterr().err
+    assert improve(root, "apply", str(root / DIR)) == 0
+    assert "I2: committed as" in capfd.readouterr().out
 
 
 def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(

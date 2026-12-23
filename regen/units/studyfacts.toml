@@ -97,6 +97,11 @@ ref = "src/babregen/study.py"
 kind = "code"
 
 [[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"
+note = "tells a planned repetition from a planned run by AGAIN"
+
+[[consumers]]
 ref = "src/babregen/commands/add_deviation.py"
 kind = "code"
 note = "reads the file that it appends to with read_deviations"

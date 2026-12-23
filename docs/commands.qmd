@@ -1253,7 +1253,8 @@ function or the patch can be edited there. `intake` checks an edited text again,
 writes nothing outside `DIR`. It refuses answers whose patches do not apply one after the
 other and takes nothing in then. Answers from a page that was built again are refused with the
 advice to reload the page. Then commit `DIR`. `apply` refuses a tree that is not clean,
-anything staged in the repository, a study that is not complete and a file that the
+anything staged in the repository, a study that is not complete (a planned run or repetition
+is neither completed nor out of the tries of the plan) and a file that the
 suggestions were made from that changed since. Otherwise it applies each patch and commits
 it alone, the sentences first with a subject that starts with `docs:` and then
 the evaluations with `test:`, and prints what `babregen check` and `babregen stale` say.
