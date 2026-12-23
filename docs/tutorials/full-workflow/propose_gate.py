@@ -28,7 +28,9 @@ import urllib.request
 from pathlib import Path
 
 # A reasoning model spends most of its reply on reasoning, so the reply gets much room.
-REPLY_TOKENS = 16384
+REPLY_TOKENS = 48000
+# The context length with which the model is loaded, unless --context-tokens says another.
+CONTEXT_TOKENS = 65536
 
 VERDICTS = ("gap", "output", "equivalent")
 
@@ -167,8 +169,8 @@ def main() -> int:
     parser.add_argument(
         "--context-tokens",
         type=int,
-        default=32768,
-        help="context length with which the model is loaded (default: 32768)",
+        default=CONTEXT_TOKENS,
+        help="context length with which the model is loaded (default: %(default)s)",
     )
     args = parser.parse_args()
 

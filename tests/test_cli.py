@@ -558,7 +558,7 @@ PARSED = [
             "out": None,
             "reasoning": None,
             "template": None,
-            "max_tokens": 8192,
+            "max_tokens": 16384,
             "report_tokens": 4096,
             "session_timeout": 900.0,
             "score_timeout": None,
@@ -866,3 +866,17 @@ def test_a_missing_evaluation_file_is_a_one_line_user_error(repo, capsys):
         "babregen: unit samplepkg.core.calc: evaluation file "
         "tests/test_regen_eval_calc.py does not exist\n"
     )
+
+
+def test_the_sizes_for_a_new_study_come_from_the_named_constants():
+    from babregen import _tools
+    from babregen.commands.help import _PROFILE
+    from babregen.drivers.summary import summarise
+
+    run = build_parser().parse_args(["run", "u"])
+    assert (run.max_tokens, run.report_tokens) == (_tools.MAX_TOKENS, 4096)
+    report = build_parser().parse_args(["report", "d", "--summary-tokens", "7"])
+    assert report.summary_tokens == 7
+    assert build_parser().parse_args(["report", "d"]).summary_tokens == 32768
+    assert summarise.__kwdefaults__["max_tokens"] == _tools.SUMMARY_TOKENS == 32768
+    assert f"context_length = {_tools.CONTEXT_LENGTH} " in _PROFILE

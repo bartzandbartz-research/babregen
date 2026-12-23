@@ -270,19 +270,19 @@ as an option, and the only requirement is that it answers a request with one JSO
 object. Set `PROPOSER` to its identifier where the page of the study sets the variable, after the commit of the machine part.
 :::
 
-Load the model with a context length of 32768 tokens and one prediction at a time, and
+Load the model with a context length of 65536 tokens and one prediction at a time, and
 start the server. Look first at what is loaded:
 
 ```bash
 # any directory
 lms ps
-lms load $MODEL --context-length 32768 --parallel 1
+lms load $MODEL --context-length 65536 --parallel 1
 lms server start
 lms ps
 curl -s http://127.0.0.1:1234/v1/models
 ```
 
-The second `lms ps` must show the row of the model with `CONTEXT` 32768 and `PARALLEL`
+The second `lms ps` must show the row of the model with `CONTEXT` 65536 and `PARALLEL`
 1. The reply of `curl` is a list that must hold the identifier. This is what
 `babregen run` asks the server before a run.
 
@@ -447,10 +447,10 @@ library of Python only and talk to `http://127.0.0.1:1234`, the server of LM Stu
 
 Both scripts estimate the size of a request before they send it, with 3 characters for a
 token, and refuse a request that does not fit the context of the model together with the
-16384 tokens that they allow for the reply. The model of this page reasons before it answers,
+48000 tokens that they allow for the reply. The model of this page reasons before it answers,
 and a reply that is cut during the reasoning holds no answer. The option
 `--context-tokens` takes the context length with which the model is loaded; the default is
-32768, the value of clause (6).
+65536, the value of clause (6).
 
 The scripts go into the folder `regen/runs/study/`, where the whole archive of the study
 will be. The examples hold them as templates in the folder `templates/study/`, together
@@ -546,7 +546,7 @@ request without shared context for the planted proposals, at most three tries ea
 proposal is planted with probability 0.1. A rating that follows a planted proposal \
 stands, and the report names it. \
 (6) Generator: Qwen4-35B-A3B, the file Qwen4-35B-A3B-Q4_K_M.gguf, in LM Studio on \
-localhost as $MODEL, context length 32768, one prediction at a time, --template qwen4 \
+localhost as $MODEL, context length 65536, one prediction at a time, --template qwen4 \
 --reasoning off --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 \
 --score-timeout 120. \
 (7) Setup: the model hash is computed on the run machine, the test suite passes, and \

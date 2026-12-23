@@ -7,6 +7,9 @@
 * **improve:** a command brings the gaps of a study back as suggested evaluations
   * `babregen improve prepare | intake | check | report | apply`. A proposer suggests test functions for surviving mutants with the verdict `gap`. Each one is run before a person reads it, and one that fails a check is not shown. No suggestion is planted. The intake writes one patch for each accepted suggestion, and `apply` commits each patch alone.
   * New: the module `review/improve.py`, `babregen.mutation.kills`, six file kinds `improve*`, the question kind `code` of a review page and `Item.code`.
+* **BREAKING:** **cli:** larger sizes are the default for a new study
+  * `run --max-tokens` has the default 16384 (before 8192). `report --summary-tokens` and `summarise` have 32768 (before 16384). `run --report-tokens` stays at 4096. The proposer scripts of the tutorial allow 48000 tokens for a reply (before 16384) and take 65536 as the context length of the model (before 32768). The example profile of `babregen help profile`, the pages on the commands and the drivers and the tutorial of the full workflow name the context length 65536. `run --context-length` still has no default.
+  * Each value has one name: `CONTEXT_LENGTH`, `MAX_TOKENS` and `SUMMARY_TOKENS` in `babregen._tools`, `REPLY_TOKENS` and `CONTEXT_TOKENS` in each proposer script. A study that ran keeps the values of its protocol record.
 * **study:** the report says what needs a decision as a table with links
   * One row for each decision, and one row for recommendations that share their repair. Runs, evaluations, intent items, mutants, files and numbers R are links. Long lists are folded in the page. The chart of the stages has bars for the coding and the changes. The row of RQ5 names the cause of its status, and the section of RQ4 counts the honest suggestions that met `unknown`.
   * `Recommendation` gains `rule`, `unit`, `subject`, `short` and `todo`. `Study` gains `targets`.

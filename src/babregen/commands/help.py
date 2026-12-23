@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from babregen._tools import ConfigurationError
+from babregen._tools import CONTEXT_LENGTH, ConfigurationError
 from babregen.commands import add_command, position
 from babregen.commands._output import write_file
 from babregen.explain import EXAMPLES, TEMPLATES, example_text, explain_text
@@ -22,7 +22,7 @@ from babregen.spec import FIELDS
 
 __all__ = ["register"]
 
-_PROFILE = """\
+_PROFILE = f"""\
 # regen/models.toml: the model profiles of the project. One table for each profile.
 # `babregen run UNIT --profile small` takes the options of the run from it. With one
 # profile in the file, `--profile` may be left out. An option on the command line takes
@@ -31,7 +31,7 @@ _PROFILE = """\
 [small]
 model = "qwen3-coder-30b"  # the identifier that the model server lists
 model_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
-context_length = 32768     # the context length the server loaded the model with
+context_length = {CONTEXT_LENGTH}     # the context length the server loaded the model with
 protocol = "study-protocol"  # the id of an active decision record in regen/decisions/
 
 # Optional. What is left out has the default of the option of `babregen run`.

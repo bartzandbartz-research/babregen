@@ -38,9 +38,12 @@ def _make_executable(directory, name):
 
 def test_the_public_names_are_pinned():
     assert sorted(_tools.__all__) == [
+        "CONTEXT_LENGTH",
         "ConfigurationError",
         "DEFAULT_TIMEOUT",
         "ExternalToolError",
+        "MAX_TOKENS",
+        "SUMMARY_TOKENS",
         "read_toml",
         "require_executable",
         "require_timeout",
@@ -53,6 +56,11 @@ def test_the_default_timeout_is_120_seconds():
     assert DEFAULT_TIMEOUT == 120.0
     assert isinstance(DEFAULT_TIMEOUT, float)
     assert require_timeout(DEFAULT_TIMEOUT, "--timeout") == DEFAULT_TIMEOUT
+
+
+def test_the_sizes_for_a_new_study_are_named_once():
+    sizes = (_tools.CONTEXT_LENGTH, _tools.MAX_TOKENS, _tools.SUMMARY_TOKENS)
+    assert sizes == (65536, 16384, 32768)
 
 
 def test_the_exceptions_have_their_base_classes():

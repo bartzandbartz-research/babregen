@@ -66,7 +66,13 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from babregen._tools import DEFAULT_TIMEOUT, ConfigurationError, ExternalToolError
+from babregen._tools import (
+    DEFAULT_TIMEOUT,
+    MAX_TOKENS,
+    SUMMARY_TOKENS,
+    ConfigurationError,
+    ExternalToolError,
+)
 from babregen.commands import add_command, order, position, registrars
 from babregen.commands._output import write_file
 from babregen.jsonout import error_document
@@ -191,7 +197,12 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         help="prompt format: chatml (Qwen3.x), mistral (Devstral, needs --reasoning "
         "none) or qwen4 (Qwen4, needs --reasoning off)",
     )
-    local.add_argument("--max-tokens", type=int, default=8192, help="per code session")
+    local.add_argument(
+        "--max-tokens",
+        type=int,
+        default=MAX_TOKENS,
+        help="tokens of the reply of one code session (default: %(default)s)",
+    )
     local.add_argument(
         "--report-tokens",
         type=int,
@@ -409,7 +420,7 @@ def _register_report(sub: argparse._SubParsersAction) -> None:
     report.add_argument(
         "--summary-tokens",
         type=int,
-        default=16384,
+        default=SUMMARY_TOKENS,
         help="upper bound of the reply of the model, its reasoning included "
         "(default: %(default)s)",
     )

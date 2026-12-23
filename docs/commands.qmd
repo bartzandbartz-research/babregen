@@ -1243,7 +1243,7 @@ record. They come from a profile, a table of the tracked file `regen/models.toml
 [small]
 model = "qwen3-coder-30b"
 model_sha256 = "<64 hexadecimal digits>"
-context_length = 32768
+context_length = 65536
 protocol = "study-protocol"
 template = "chatml"
 temperature = 0.7
@@ -1328,7 +1328,7 @@ The table `[plan.generator]` names the generator that the protocol record fixes 
 [plan.generator]
 model = "qwen4-35b-a3b"
 model_sha256 = "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b"
-context_length = 32768
+context_length = 65536
 template = "qwen4"
 reasoning = "off"
 temperature = 0.7

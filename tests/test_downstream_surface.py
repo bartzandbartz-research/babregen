@@ -42,6 +42,7 @@ from __future__ import annotations
 import ast
 import contextlib
 import dataclasses
+import importlib
 import io
 import itertools
 import json
@@ -374,7 +375,15 @@ def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
             and isinstance(node.args[0], ast.Constant)
         ):
             option[node.args[0].value] = {k.arg: k.value for k in node.keywords}
-    default = lambda name: ast.literal_eval(option[name]["default"])
+    tools = importlib.import_module("babregen._tools")
+
+    def default(name: str) -> object:
+        """The default of an option: a literal, or a named constant of `_tools`."""
+        node = option[name]["default"]
+        if isinstance(node, ast.Name):
+            return getattr(tools, node.id)
+        return ast.literal_eval(node)
+
     required = sorted(
         name
         for name, kw in option.items()
@@ -410,7 +419,7 @@ def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
         assert "default" not in kw and "required" not in kw, name.value
     assert default("--failure-chars") == 12000 and default("--report-tokens") == 4096
     assert default("--seed") == 1 and filled["endpoint"] == "http://127.0.0.1:1234"
-    assert default("--max-tokens") == 8192 and default("--session-timeout") == 900.0
+    assert default("--max-tokens") == 16384 and default("--session-timeout") == 900.0
     assert ast.literal_eval(option["--reasoning"]["choices"]) == ["off", "on", "none"]
     # the report reads the first two; qwen4 came with babregen 0.7.0
     assert ast.literal_eval(option["--template"]["choices"]) == [

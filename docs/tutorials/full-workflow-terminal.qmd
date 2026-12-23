@@ -304,19 +304,19 @@ the protocol record states. If `lms ls` shows another identifier for the file, s
 `MODEL` to yours. @tbl-fw-variables says how to set the variables again in a new
 terminal.
 
-The model must be loaded with a context length of 32768 tokens and one prediction at a
+The model must be loaded with a context length of 65536 tokens and one prediction at a
 time, and the server must run. Look first at what is loaded:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 lms ps
-lms load $MODEL --context-length 32768 --parallel 1
+lms load $MODEL --context-length 65536 --parallel 1
 lms server start
 lms ps
 curl -s http://127.0.0.1:1234/v1/models
 ```
 
-The second `lms ps` must show the row of the model with `CONTEXT` 32768 and `PARALLEL`
+The second `lms ps` must show the row of the model with `CONTEXT` 65536 and `PARALLEL`
 1. The reply of `curl` is a list that must hold the identifier. This is what
 `babregen run` asks the server before a run.
 
@@ -459,14 +459,14 @@ lms ps
 
 `cat` must print the 64 digits of the hash and the name of the file, as `shasum` prints
 them. The log must end with `26 passed`, and `lms ps` must show the model with context
-32768 and one parallel prediction.
+65536 and one parallel prediction.
 
 The options of the generator are the same for every call, so they go into a shell
 array. They are the options of clause (6) of the protocol record:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
+GEN=(--model $MODEL --model-sha256 $SHA --context-length 65536
      --protocol my-study --template qwen4 --reasoning off
      --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
 ```
@@ -1115,7 +1115,7 @@ started again with the same arguments.
 The second line is the size of the largest request. `propose_coding.py` compares it
 with the context of the model before it sends anything and refuses a request that does
 not fit. Its option `--context-tokens` takes the context length with which the model is
-loaded; the default is 32768.
+loaded; the default is 65536.
 
 Open the page and answer every item:
 
@@ -1596,7 +1596,7 @@ PROPOSER=$MODEL
 A=regen/runs/study
 G=$A/gate
 C=$A/coding; [ -d $A/practice/coding ] && C=$A/practice/coding
-GEN=(--model $MODEL --model-sha256 $SHA --context-length 32768
+GEN=(--model $MODEL --model-sha256 $SHA --context-length 65536
      --protocol my-study --template qwen4 --reasoning off
      --attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 120)
 ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publish/||')

@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import re
 
-from babregen._tools import ConfigurationError, ExternalToolError
+from babregen._tools import SUMMARY_TOKENS, ConfigurationError, ExternalToolError
 from babregen.drivers.local import _FAULTS, _exchange
 
 __all__ = ["INSTRUCTION", "summarise"]
@@ -45,7 +45,7 @@ def summarise(
     *,
     seed: int = 1,
     temperature: float = 0.2,
-    max_tokens: int = 16384,
+    max_tokens: int = SUMMARY_TOKENS,
     timeout: float = 1800.0,
 ) -> str:
     """Ask a local model for the summary of `report` (``POST /v1/chat/completions``).
@@ -61,7 +61,8 @@ def summarise(
         report: The report text.
         seed: The seed of the request. Defaults to 1.
         temperature: The sampling temperature. Defaults to 0.2.
-        max_tokens: The upper bound of the reply, the reasoning included. Defaults to 16384.
+        max_tokens: The upper bound of the reply, the reasoning included. Defaults to
+            `babregen._tools.SUMMARY_TOKENS`.
         timeout: Seconds that the whole request may take. Defaults to 1800.0.
 
     Returns:

@@ -20,7 +20,10 @@ from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "CONTEXT_LENGTH",
     "DEFAULT_TIMEOUT",
+    "MAX_TOKENS",
+    "SUMMARY_TOKENS",
     "ConfigurationError",
     "ExternalToolError",
     "read_toml",
@@ -34,6 +37,19 @@ DEFAULT_TIMEOUT = 120.0
 """Seconds one pytest run may take by default: the default of every ``--timeout`` of the
 command line (``mutate``, ``score``) and of ``local --score-timeout``. The library
 functions that run pytest have no default."""
+
+
+CONTEXT_LENGTH = 65536
+"""The context length, in tokens, that the example profile of ``babregen help`` names for a
+new study. ``run --context-length`` has no default: the value is the one that the server
+loaded the model with."""
+
+MAX_TOKENS = 16384
+"""The default of ``run --max-tokens``: the tokens of the reply of one code session."""
+
+SUMMARY_TOKENS = 32768
+"""The default of ``report --summary-tokens`` and of `babregen.drivers.summary.summarise`:
+the upper bound of the reply of the model that summarises a report, its reasoning included."""
 
 
 class ExternalToolError(RuntimeError):
