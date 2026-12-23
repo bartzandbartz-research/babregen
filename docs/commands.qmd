@@ -1205,7 +1205,7 @@ babregen("gate", "report", "regen/runs/study/gate", "--format", "json", head=6)
 `babregen improve report DIR` and `babregen improve apply DIR` bring what a study report
 recommends back to the records. `STUDY` is the study directory, and `DIR` a directory beside
 it that does not exist yet, for example `regen/runs/study-improve`. The study and the records
-must be committed. The study is only read. There are two kinds of suggestion
+must be committed. The study is only read, and a `DIR` inside it is refused. There are two kinds of suggestion
 (@tbl-improve-kinds).
 
 | kind | for | a suggestion is | checked before a person reads it |
@@ -1227,7 +1227,8 @@ that fails a check, or whose patch cannot be built and applied, is not shown, an
 names the check. No suggestion is planted. A
 run of a suggested evaluation is stopped after `--timeout` seconds (120). A directory that is
 sealed is not built again: `prepare` says so and leaves the page. For new suggestions give a
-new directory.
+new directory. A directory that is not sealed, since no suggestion passed, asks the proposer
+again only if the files that it was started with are unchanged.
 
 The leak rule keeps code out of the records. A sentence is not shown if what it adds
 holds a line of four or more tokens of the module or of a candidate of the study, read

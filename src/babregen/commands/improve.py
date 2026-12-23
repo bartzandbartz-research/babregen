@@ -380,6 +380,11 @@ def _checker(spec: RegenSpec, timeout: float) -> improve.Checker:
 
 
 def _prepare(args: argparse.Namespace, spec: RegenSpec) -> int:
+    if args.dir.resolve().is_relative_to(args.study.resolve()):
+        raise ConfigurationError(
+            f"{args.dir}: lies in the study, which is only read; give a directory "
+            "beside it"
+        )
     started = (args.dir / "improve.toml").is_file()
     if started:
         study = formats.load(args.dir / "improve.toml", "improve")["study"]

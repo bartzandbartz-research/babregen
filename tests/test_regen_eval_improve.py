@@ -843,3 +843,37 @@ def test_apply_refuses_an_input_that_changed_after_the_intake(
     assert improve(root, "apply", str(root / DIR)) == 2
     assert f"{MODULE}: changed since" in capsys.readouterr().err
     assert git(root, "rev-parse", "HEAD") == head
+
+
+def test_prepare_asks_no_proposer_about_records_that_changed(tmp_path, capsys):
+    root = make_study(tmp_path)
+    weak = "def test_nothing():\n    assert scale(0) == 0\n"
+    assert prepare(root, tmp_path, [suggestion("M004", weak)]) == 2
+    test = root / EVALUATIONS
+    test.write_text(test.read_text() + "\n\ndef test_extra():\n    assert True\n")
+    git(root, "commit", "-q", "-a", "-m", "an edit")
+    capsys.readouterr()
+    assert prepare(root, tmp_path, GOOD) == 2
+    err = capsys.readouterr().err
+    assert f"{EVALUATIONS}: changed since" in err and "does not exist yet" in err
+    assert not (root / DIR / "sealed" / "proposals.toml").exists()
+
+
+def test_prepare_writes_nothing_into_the_study(tmp_path, capsys):
+    root = make_study(tmp_path)
+    (tmp_path / "rows.json").write_text(json.dumps(GOOD))
+    (tmp_path / "proposer.py").write_text(PROPOSER)
+    proposer = [sys.executable, str(tmp_path / "proposer.py"), "{pass}", "{dir}"]
+    study = str(root / STUDY)
+    for directory in (f"{study}/improve", study):
+        args = [
+            "prepare",
+            directory,
+            study,
+            "--",
+            *proposer,
+            str(tmp_path / "rows.json"),
+        ]
+        assert improve(root, *args) == 2
+        assert "lies in the study" in capsys.readouterr().err
+    assert git(root, "status", "--porcelain") == ""

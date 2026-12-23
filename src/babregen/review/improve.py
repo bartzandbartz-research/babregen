@@ -862,6 +862,15 @@ def _at_commit(s: _Session, path: str) -> str:
     return raw.decode("utf-8")
 
 
+def _changed_input(s: _Session) -> str:
+    """The first input that is not as it was when the directory was started, or ``""``."""
+    for row in _rows(s.data, "input"):
+        path = s.root / str(row["path"])
+        if not path.is_file() or sha256(path) != row["sha256"]:
+            return str(row["path"])
+    return ""
+
+
 def _record(s: _Session, unit: str) -> str:
     """The unit record among the inputs: the one whose name ends the unit."""
     for row in _rows(s.data, "input"):
@@ -1017,7 +1026,8 @@ def prepare(
 
     Raises:
         ConfigurationError: If the directory is not started and there is no `material`,
-            it holds files but no ``improve.toml``, or no suggestion passes the checks.
+            it holds files but no ``improve.toml``, a file that the suggestions are made
+            from changed before the seal, or no suggestion passes the checks.
         Failed: If the proposer does not deliver.
 
     Examples:
@@ -1049,6 +1059,12 @@ def prepare(
             },
         )
     s = _Session(root, directory, checker)
+    # a sealed directory asks no proposer and keeps its page
+    if not s.path("seal.toml").is_file() and (changed := _changed_input(s)):
+        raise ConfigurationError(
+            f"{changed}: changed since this directory was started, so the proposer is "
+            "not asked; give a directory that does not exist yet"
+        )
     try:
         _, size = _sealed.prepare(s, proposer, directory, rater)
     except Failed:
@@ -1088,12 +1104,10 @@ def intake(
         ```
     """
     s = _Session(root, directory, checker)
-    for row in _rows(s.data, "input"):
-        path = s.root / str(row["path"])
-        if not path.is_file() or sha256(path) != row["sha256"]:
-            raise ConfigurationError(
-                f"{row['path']}: changed since the suggestions were prepared"
-            )
+    if changed := _changed_input(s):
+        raise ConfigurationError(
+            f"{changed}: changed since the suggestions were prepared"
+        )
     s.recheck = True
     data, _ = _sealed.take_in(s, file)
     rows, patches = _decisions(s, data)
