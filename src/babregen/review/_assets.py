@@ -80,6 +80,11 @@ pre.diff .a{background:#e3ecdf}pre.diff .d{background:#efe0dc}pre.diff .h{color:
 .two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .two>div{border:1px solid #d8d8d2;border-radius:6px;padding:.5rem .8rem}
 .two h4{margin:.1rem 0 .3rem}.two dl{margin:0;font-size:.92rem}.two dt{font-weight:600;margin-top:.35rem}.two dd{margin:0}
+.cited{border-left:3px solid #1f3a5f;padding-left:.8rem;margin:.6rem 0}
+.cited h4{margin:.8rem 0 .3rem}.cited li{margin:.3rem 0}
+.quote{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f2ee;border-radius:6px;padding:.5rem .7rem;font-size:.92rem}
+.quote .n{font:13px/1.45 ui-monospace,Menlo,monospace;color:#555}
+.cited code{background:#e9e9e2;border-radius:3px;padding:0 .15rem}
 .printnote{display:none;font-size:.85rem;border:1px solid #1a1a1a;padding:.3rem .6rem}
 @media print{.bar{position:static}.printnote{display:block}}
 """

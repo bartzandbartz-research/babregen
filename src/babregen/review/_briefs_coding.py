@@ -59,8 +59,12 @@ not read `sealed/proposals.toml`.
 A head, then one block per run. `cause` is one sentence that names the defect of this
 rebuild. `reason` is the argument, at most two sentences. `file`, `line` and `end_line` are
 optional and go together: one place in `bundle.md` of the run that the argument relies on, at
-most 12 lines. A place that does not exist makes the block count as not delivered. Write no
-`salt`; the command that seals the files adds one.
+most 12 lines. `module_line` and `module_end_line` are optional and go together: the lines of
+the module of the run that hold the defect, at most 12 lines, by the line numbers that the
+material prints before the lines of the module. Name both places whenever the argument rests
+on a sentence of the records and on lines of the rebuild: the page shows the two next to each
+other, and the reader checks the argument against them. A place that does not exist makes
+the block count as not delivered. Write no `salt`; the command that seals the files adds one.
 
     format = 1
     proposed_by = "<a short label of you>"
@@ -73,6 +77,8 @@ most 12 lines. A place that does not exist makes the block count as not delivere
     file = "bundle.md"
     line = 31
     end_line = 33
+    module_line = 12
+    module_end_line = 14
 
 Report only that the file is written. Do not state a category in the report.
 

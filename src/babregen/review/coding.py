@@ -164,6 +164,13 @@ def _lines(run: Run, name: str) -> list[str]:
     return _engine.split_lines(file.read_text(encoding="utf-8", errors="replace"))
 
 
+def _module_lines(run: Run) -> list[str]:
+    """The lines of the module that the final attempt of a run wrote; empty if none is
+    kept."""
+    file = candidate_file(run, run.final_attempt) if run.final_attempt else None
+    return _lines(run, file.name) if file else []
+
+
 def _failures(run: Run) -> list[tuple[str, str, str]]:
     """What fails in the final attempt: for each fact its line of the pattern, the name
     of the evaluation (empty if it is none) and one line of error."""
@@ -184,7 +191,7 @@ def _failures(run: Run) -> list[tuple[str, str, str]]:
             else ""
         )
         line = " ".join(x for x in (f.kind, f.nodeid, error, place) if x)
-        out.append((line, f.nodeid, crash))
+        out.append((line, f.nodeid, _view.error_line(f.crash)))
     out += [
         (f"SKIPPED {s.nodeid}", s.nodeid, s.crash[0] if s.crash else "did not run")
         for s in evaluation_skips(run)
@@ -319,7 +326,7 @@ def _material(root: Path, run: Run) -> str:
             found = None
         if found:
             tests[(file, test)] = found[1]
-    module = candidate_file(run, run.final_attempt) if run.final_attempt else None
+    module = _module_lines(run)
     parts = [
         f"{SECTION}{run.name}",
         f"Unit `{run.unit}`.",
@@ -330,12 +337,9 @@ def _material(root: Path, run: Run) -> str:
         "### The tests that fail",
         "\n\n".join(f"{file}\n{text}" for (file, _), text in tests.items())
         or "(no test function was found)",
-        "### The module that the run wrote",
-        (
-            module.read_text(encoding="utf-8", errors="replace").rstrip()
-            if module
-            else "(the run kept no module)"
-        ),
+        "### The module that the run wrote (with its line numbers)",
+        "\n".join(f"{n:4d}  {line}".rstrip() for n, line in enumerate(module, 1))
+        or "(the run kept no module)",
     ]
     return "\n\n".join(parts) + "\n"
 
@@ -470,18 +474,36 @@ def _session(spec: RegenSpec, directory: Path | str) -> _Session:
     return _Session(_REVIEW, root, path, str(coding["babregen_version"]), coding, runs)
 
 
+_RECORD = ("file", "line", "end_line")
+_REBUILD = ("module_line", "module_end_line")
+
+
 def _place_problem(s: _Session, row: Mapping[str, object]) -> str:
-    """Why the place of a suggestion is not a place in ``bundle.md`` of its run."""
-    given = [key for key in ("file", "line", "end_line") if key in row]
-    if not given:
-        return ""
-    if len(given) != 3:
-        return "file, line and end_line go together"
-    first, last = _engine.to_int(row["line"]), _engine.to_int(row["end_line"])
-    count = len(_lines(s.runs[str(row["run"])], "bundle.md"))
-    if not (1 <= first <= last <= count and last - first < _PLACE):
-        return f"lines {first} to {last} are no place of at most {_PLACE} lines in bundle.md"
+    """Why a place of a suggestion is not a place in its file: the one in ``bundle.md``
+    of its run, and the one in the module that the final attempt of the run wrote."""
+    run = s.runs[str(row["run"])]
+    for keys, name in ((_RECORD, "bundle.md"), (_REBUILD, "the module of the run")):
+        given = [key for key in keys if key in row]
+        if not given:
+            continue
+        if len(given) != len(keys):
+            return f"{', '.join(keys[:-1])} and {keys[-1]} go together"
+        first, last = (_engine.to_int(row[key]) for key in keys[-2:])
+        lines = _lines(run, name) if keys is _RECORD else _module_lines(run)
+        if not (1 <= first <= last <= len(lines) and last - first < _PLACE):
+            return f"lines {first} to {last} are no place of at most {_PLACE} lines in {name}"
     return ""
+
+
+def _place(
+    lines: Sequence[str], row: Mapping[str, object], keys: Sequence[str]
+) -> tuple[int, tuple[str, ...]] | None:
+    """The first line and the text of a place that a suggestion names; ``None`` if it
+    names none."""
+    if keys[-1] not in row:
+        return None
+    first, last = (_engine.to_int(row[key]) for key in keys[-2:])
+    return first, tuple(lines[first - 1 : last])
 
 
 def _groups(
@@ -576,10 +598,16 @@ def _fails_html(run: Run) -> str:
         f"<br><code>{esc(error[:200])}</code></li>"
         for line, name, error in failures[:_SHOWN]
     )
-    more = len(failures) - _SHOWN
+    kinds = {"SKIPPED": "skipped evaluation", "FAIL": "failing dependent"}
+    count: dict[str, int] = {}
+    for line, _, _ in failures:
+        kind = kinds.get(line.split(" ", 1)[0], "failing evaluation")
+        count[kind] = count.get(kind, 0) + 1
     rest = (
-        f'<p class="small">And {more} more, in the file of pytest.</p>'
-        if more > 0
+        f'<p class="small">The first {_SHOWN} are shown, of '
+        + ", ".join(f"{n} {kind}{'s' * (n != 1)}" for kind, n in count.items())
+        + ". The test output of the run lists every evaluation.</p>"
+        if len(failures) > _SHOWN
         else ""
     )
     return f"<h3>What fails, in {esc(run.name)}</h3><ul>{rows}</ul>{rest}"
@@ -607,20 +635,59 @@ def _links(s: _Session, run: Run) -> str:
     return ", ".join(out)
 
 
-def _argument_html(s: _Session, run: Run, row: Mapping[str, object]) -> str:
-    """The argument of one suggestion, with the place in the records that the tool copied."""
-    out = f"<p>{esc(row['reason'])}</p>"
-    if "line" in row and not _place_problem(s, row):
-        first, last = _engine.to_int(row["line"]), _engine.to_int(row["end_line"])
-        text = "\n".join(
-            f"{n:4d}  {line}"
-            for n, line in enumerate(_lines(run, "bundle.md")[first - 1 : last], first)
+def _span(place: tuple[int, tuple[str, ...]]) -> str:
+    first, last = place[0], place[0] + len(place[1]) - 1
+    return f"line {first}" if last <= first else f"lines {first} to {last}"
+
+
+def _causes_html(s: _Session, runs: Sequence[Run], shown: Mapping[str, dict]) -> str:
+    """The causes of an item, each below the places that its suggestion names.
+
+    A place of the records stands once, with its lines of ``bundle.md``, above the runs
+    that cite it. Below it stand the lines of the rebuild that a suggestion blames, once
+    for the runs whose modules hold the same lines there, and then one line for each
+    run: its files, the sentence that names its cause, and its argument, folded. The
+    tool copies the lines from the files; the agent gives the numbers only.
+    """
+    cited: dict[object, dict[object, list[Run]]] = {}
+    for run in runs:
+        row = shown[run.name]
+        record = _place(_lines(run, "bundle.md"), row, _RECORD)
+        rebuild = _place(_module_lines(run), row, _REBUILD)
+        cited.setdefault(record, {}).setdefault(rebuild, []).append(run)
+    out = []
+    for record, blamed in cited.items():
+        count = sum(map(len, blamed.values()))
+        runs_ = f"{count} run{'s' * (count != 1)}"
+        out.append(
+            f"<h4>The records, <code>bundle.md</code> {_span(record)}, cited for "
+            f"{runs_}</h4>{_view.quote(*record)}"
+            if record
+            else f"<h4>No place in the records is named for {runs_}</h4>"
         )
-        out += (
-            f'<p class="small">The place in the records that it names, copied from '
-            f"<code>bundle.md</code> of the run:</p><pre>{esc(text)}</pre>"
-        )
-    return out
+        for rebuild, members in blamed.items():
+            names = ", ".join(f"<code>{esc(r.name)}</code>" for r in members)
+            out.append(
+                f'<p class="small">The rebuild, {_span(rebuild)} of the module of '
+                f"{names}:</p>{_view.quote(*rebuild, code=True)}"
+                if rebuild
+                else ""
+            )
+            out.append(
+                "<ul>"
+                + "".join(
+                    f"<li><code>{esc(r.name)}</code> ({_links(s, r)}): "
+                    f"{_view.inline(shown[r.name]['cause'])}"
+                    + details(
+                        f"Its argument for {r.name}",
+                        f"<p>{_view.inline(shown[r.name]['reason'])}</p>",
+                    )
+                    + "</li>"
+                    for r in members
+                )
+                + "</ul>"
+            )
+    return f'<div class="cited">{"".join(out)}</div>'
 
 
 def _item_html(
@@ -639,27 +706,14 @@ def _item_html(
     term = next(
         t for t in vocab.CATEGORIES if t.name == shown[runs[0].name]["category"]
     )
-    listed = "".join(
-        f"<li><code>{esc(r.name)}</code> ({_links(s, r)}): {esc(shown[r.name]['cause'])}</li>"
-        for r in runs
-    )
-    arguments = "".join(
-        (
-            _argument_html(s, r, shown[r.name])
-            if r is runs[0]
-            else details(
-                f"Its argument for {r.name}", _argument_html(s, r, shown[r.name])
-            )
-        )
-        for r in runs
-    )
     fixed = item["id"] in _engine.unplantable(s.coding, "pattern", vocab.CATEGORIES)
     return (
         f"{facts}<h3>Suggestion of the agent: {esc(term.name)}</h3>"
         f"{_FIXED if fixed else ''}"
-        f"<p>{esc(term.name)}: {esc(term.definition)} The cause that it names for each "
-        f"run:</p><ul>{listed}</ul>"
-        f'<p class="small">Its argument for {esc(runs[0].name)}:</p>{arguments}'
+        f"<p>{esc(term.name)}: {esc(term.definition)} Below stands the cause that it "
+        "names for each run, under the lines of the records that it cites and the lines "
+        "of the rebuild that it blames. The tool copied the lines from the files of the "
+        f"run.</p>{_causes_html(s, runs, shown)}"
     )
 
 

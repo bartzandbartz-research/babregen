@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The pictures of the runs on the coding page, as HTML.
+"""The pictures of the runs and the quoted lines on the coding page, as HTML.
 
 Everything here comes from a fixed rule on the files of a run: the marks of the attempts
-from the progress lines of pytest, and the pointer to an intent item from the line of
-``bundle.md`` that lists the evaluation. Nothing is interpreted and no other run is read.
+from the progress lines of pytest, the pointer to an intent item from the line of
+``bundle.md`` that lists the evaluation, the one line of error of a failure, and quoted
+lines with their numbers. Nothing is interpreted and no other run is read.
 The state of a mark is told by its shape; colour only repeats it, so a print in grey reads
 the same.
 """
@@ -13,11 +14,21 @@ the same.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from babregen.review._engine import esc
 from babregen.review.runs import Run, evaluation_outcomes
 
-__all__ = ["CRASH_AT", "intent_note", "legend", "overview", "strip"]
+__all__ = [
+    "CRASH_AT",
+    "error_line",
+    "inline",
+    "intent_note",
+    "legend",
+    "overview",
+    "quote",
+    "strip",
+]
 
 _NAMES = {
     ".": "passed",
@@ -32,6 +43,52 @@ _INK, _FAIL, _GREY = "#1a1a1a", "#7a1c1c", "#8a8a84"
 CRASH_AT = re.compile(r"^(\S+\.py):(\d+): ")
 """The file and the line at the head of a crash line of pytest."""
 _LISTS = ("- evaluations:", "- checked by:")  # the line of an intent item in bundle.md
+
+
+_CODE = re.compile(r"(?<!`)``([^`]+)``(?!`)|(?<!`)`([^`\n]+)`(?!`)")
+_BARE = re.compile(r"assert (not )?\w+")  # an assertion that shows no compared value
+_WHERE = re.compile(r"\s*\+\s+(where .*)")
+
+
+def inline(text: object) -> str:
+    """`text` as HTML: what stands in RST double backquotes or in single backquotes is
+    code. Every character is escaped, so no markup of a record or of a model passes."""
+    out, at, text = [], 0, str(text)
+    for found in _CODE.finditer(text):
+        pieces = (found[1] or found[2]).split("\n")
+        out.append(esc(text[at : found.start()]))
+        out.append("\n".join(f"<code>{esc(piece)}</code>" for piece in pieces))
+        at = found.end()
+    return "".join(out) + esc(text[at:])
+
+
+def quote(first: int, lines: Sequence[str], code: bool = False) -> str:
+    """Lines of a file with their numbers from `first`: prose with its code marked
+    (`inline`), or the lines of a module as they are."""
+    if code:
+        text = "\n".join(f"{n:4d}  {esc(line)}" for n, line in enumerate(lines, first))
+        return f"<pre>{text}</pre>"
+    shown = inline("\n".join(lines)).split("\n")
+    rows = "\n".join(
+        f'<span class="n">{n:4d}</span>  {line}' for n, line in enumerate(shown, first)
+    )
+    return f'<div class="quote">{rows}</div>'
+
+
+def error_line(crash: Sequence[str]) -> str:
+    """The one line of error of a failing evaluation, from its crash lines of pytest.
+
+    It is the first crash line. Where that line is a bare assertion such as ``assert
+    False``, the first line of the explanation that holds the compared values takes its
+    place behind the file and the line, such as ``where False = close(105.46, 534.57)``.
+    """
+    head = crash[0] if crash else ""
+    at = CRASH_AT.match(head)
+    if _BARE.fullmatch(head[at.end() :] if at else head):
+        where = next(filter(None, map(_WHERE.fullmatch, crash[1:])), None)
+        if where:
+            return (at[0] if at else "") + where[1]
+    return head
 
 
 def _glyph(state: str) -> str:

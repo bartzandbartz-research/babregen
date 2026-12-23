@@ -81,7 +81,19 @@ directory.
 (9) Corrected on 2026-12-23 by decision grouped-gate, clause (9): three items with a suggestion
 in one failure pattern show every category, so no draw can plant one of them, and a reader of
 the page can tell. Each of these items says on the page that its suggestion is the honest one,
-and the reports leave them out of both counts of clause (6) and say how many they are."""
+and the reports leave them out of both counts of clause (6) and say how many they are.
+(10) Corrected on 2026-12-23 after the first coding by the owner, who answered unknown with the
+reason that the page was not clear. A suggestion may also name the lines of the module of the
+final attempt that hold the defect, at most 12 lines (module_line, module_end_line); the
+material prints the module with its line numbers, and a place that the module does not hold
+counts like one that bundle.md does not hold. The page shows each place of the records once,
+with the runs that cite it; below it the lines of the rebuild that the suggestions blame, once
+for the runs with the same lines; and below these one line for each run with its cause. Every
+argument is folded. Text in backquotes is shown as code, and every character of a record and
+of the agent is escaped. A bare assertion such as `assert False` shows the first line of its
+explanation that holds the compared values. Where the page shows a part of the failures, it
+says how many there are of each kind. The vocabulary stays coding/2: the fields are optional,
+and no answer and no category changes."""
 approved_by = "the owner decided clauses (1), (2), (4) and the dropping of confidence and gap report on 2026-12-23 and approved the plan of the change; he has not yet read the text of this record"
 evidence = [
     "file:src/babregen/review/coding.py",

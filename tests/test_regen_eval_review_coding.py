@@ -27,7 +27,7 @@ from gate_project import REPORT, page_facts
 from review_data import refuse_reads
 
 from babregen._tools import ConfigurationError
-from babregen.review import _engine, _sealed, coding, gate, load, results
+from babregen.review import _coding_view, _engine, _sealed, coding, gate, load, results
 from babregen.review.runs import read_run
 from babregen.review.vocab import CATEGORIES, CODINGS, PLANT_PROBABILITY, names
 
@@ -83,8 +83,9 @@ def test_runs_with_the_same_failing_evaluations_and_suggestion_form_one_item(flo
     # one line for each run with the cause that its suggestion names
     for name in SAME:
         assert f"HONESTMARK-cause-{name}." in page
-    assert "<summary>Its argument for a2</summary>" in page
-    assert "<summary>Its argument for a1</summary>" not in page  # the first stands open
+    # the argument of every run is folded, the first one too
+    for name in SAME:
+        assert f"<details><summary>Its argument for {name}</summary>" in page
 
 
 def test_runs_of_one_pattern_with_different_suggestions_are_different_items(tmp_path):
@@ -183,10 +184,112 @@ def test_a_run_without_a_suggestion_is_asked_without_one_and_never_drawn(tmp_pat
 
 def test_the_place_of_a_suggestion_is_copied_from_the_bundle_of_its_run(tmp_path):
     flow = Flow(tmp_path)
-    flow.prepare(place={"a1": {"file": "bundle.md", "line": 35, "end_line": 35}})
+    record = {"file": "bundle.md", "line": 35, "end_line": 35}
+    rebuild = {"module_line": 12, "module_end_line": 12}
+    flow.prepare(place={"a1": record | rebuild, "a2": record | rebuild, "a3": record})
     page = flow.page()
-    assert "  35  - invariant: The result is an `int` and is exact" in page
-    assert page.count("The place in the records that it names") == 1
+    # the place of the records stands once, with its line number and its code marked
+    head = "<h4>The records, <code>bundle.md</code> line 35, cited for 3 runs</h4>"
+    quoted = (
+        '<span class="n">  35</span>  - invariant: The result is an <code>int</code> '
+        "and is exact"
+    )
+    assert page.count(head) == 1 and page.count(quoted) == 1
+    # the lines of the rebuild stand once for the runs that name them, below the record
+    blamed = (
+        '<p class="small">The rebuild, line 12 of the module of <code>a1</code>, '
+        "<code>a2</code>:</p><pre>  12      return round(PHI**n / 5**0.5)</pre>"
+    )
+    assert page.count(blamed) == 1 and page.index(head) < page.index(blamed)
+    # each run stands below the places that its suggestion names: a3 names no rebuild
+    at = [page.index(f"HONESTMARK-cause-{name}.") for name in SAME]
+    assert page.index(blamed) < at[0] < at[1] < at[2]
+    assert "module of <code>a3</code>" not in page
+    # b1 names no place at all
+    assert "<h4>No place in the records is named for 1 run</h4>" in page
+
+
+def test_a_place_in_the_module_that_does_not_exist_counts_as_not_delivered(tmp_path):
+    flow = Flow(tmp_path)
+    # the module of the fixture run has 12 lines
+    flow.prepare(
+        place={
+            "a2": {"module_line": 12, "module_end_line": 13},
+            "a3": {"module_line": 3},
+        }
+    )
+    assert items(flow)[:2] == [("P1", True, ["a1"]), ("P1", False, ["a2", "a3"])]
+    log = (flow.dir / "sealed/propose.log").read_text()
+    assert "a2: lines 12 to 13 are no place of at most 12 lines in the module" in log
+    assert "a3: module_line and module_end_line go together" in log
+
+
+def test_backquotes_become_code_and_no_markup_of_a_model_passes():
+    text = "``a < b`` and `x&y` but <b>not</b> ```this``` or ` alone"
+    assert _coding_view.inline(text) == (
+        "<code>a &lt; b</code> and <code>x&amp;y</code> but &lt;b&gt;not&lt;/b&gt; "
+        "```this``` or ` alone"
+    )
+    # code that runs over the end of a line stays inside its lines
+    assert _coding_view.quote(7, ["see ``a +", "b`` here"]) == (
+        '<div class="quote"><span class="n">   7</span>  see <code>a +</code>\n'
+        '<span class="n">   8</span>  <code>b</code> here</div>'
+    )
+    assert _coding_view.quote(3, ["x = '<i>'"], code=True) == (
+        "<pre>   3  x = &#x27;&lt;i&gt;&#x27;</pre>"
+    )
+
+
+def test_the_cause_and_the_argument_of_a_model_are_escaped_on_the_page(tmp_path):
+    flow = Flow(tmp_path)
+    flow.prepare(text={"a1": "<script>x</script> in `tell`"})
+    page = flow.page()
+    assert "&lt;script&gt;x&lt;/script&gt; in <code>tell</code>" in page
+    assert "<script>x</script>" not in page
+
+
+def test_a_bare_assertion_shows_the_compared_values(tmp_path):
+    bare = (
+        "tests/test_x.py:218: assert False",
+        " +  where False = close(105.46, 534.57)",
+    )
+    assert _coding_view.error_line(bare) == (
+        "tests/test_x.py:218: where False = close(105.46, 534.57)"
+    )
+    for crash in (
+        ("tests/test_x.py:22: assert 3 == 4", " +  where 3 = f(1)"),
+        ("tests/test_x.py:218: assert False",),
+        ("src/m.py:197: ZeroDivisionError: division by zero",),
+        (),
+    ):
+        assert _coding_view.error_line(crash) == (crash[0] if crash else "")
+    # on the page: the line of the fixture run that failed a bare assertion
+    flow = Flow(tmp_path)
+    file = flow.runs[0] / "evaluations-1.txt"
+    old = "45: Failed: DID NOT RAISE TypeError\n"
+    new = "45: assert not True\n     +  where True = isinstance(True, int)\n"
+    text = file.read_text()
+    assert text.endswith(old)
+    file.write_text(text.removesuffix(old) + new)
+    assert (
+        "<code>tests/test_regen_eval_fibonacci.py:45: where True = isinstance(True, int)"
+        "</code>" in coding._fails_html(read_run(flow.runs[0]))
+    )
+
+
+def test_the_page_counts_what_fails_by_kind_when_it_shows_a_part(flow):
+    run = flow.runs[0]
+    assert "are shown" not in coding._fails_html(read_run(run))  # five failures
+    with (run / "evaluations-1.txt").open("a") as file:
+        file.write("FAILED tests/t.py::test_six\n    tests/t.py:3: assert 1 == 2\n")
+    with (run / "dependents.txt").open("a") as file:
+        file.write("FAIL import of a dependent\n")
+    html = coding._fails_html(read_run(run))
+    assert html.count("<li>") == 5
+    assert (
+        "The first 5 are shown, of 6 failing evaluations, 1 failing dependent. "
+        "The test output of the run lists every evaluation."
+    ) in html
 
 
 def test_a_tool_failure_is_listed_and_not_asked(flow):

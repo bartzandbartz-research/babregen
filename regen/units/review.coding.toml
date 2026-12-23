@@ -65,8 +65,8 @@ failing evaluation with its kind, its node id, the type of its error and the pla
 crash, without a model; a run that wrote no module has the pattern `no module`. prepare gives
 the runs of one unit with the same pattern and the same category of the honest suggestion one
 item, in the order given. Runs of one pattern whose suggestions differ are different items.
-The page lists each run of an item with the cause that its suggestion names, shows the
-argument for the first run and folds the others."""
+The page lists each run of an item with the cause that its suggestion names and folds the
+argument of every run."""
 reason = """
 In the study on cmaregen of December 2026 seven of the eight rejected runs failed the same five
 evaluations, and the earlier coding asked the same question once for each of them. The owner
@@ -98,7 +98,11 @@ scope = "the page: the question"
 invariant = """
 The page asks one question for each item, with the answers records, generator, evaluation and
 unknown and a reason. No answer is preselected. The page asks no confidence and nothing about
-the gap report. It shows at most five failures of a run with one line of error each and no log,
+the gap report. It shows at most five failures of a run with one line of error each and no log.
+The line of error is the first crash line of pytest; where that is a bare assertion such as
+`assert False`, it is the first line of the explanation that holds the compared values. Where a
+run has more than five failures, the page says how many it has of each kind: failing
+evaluations, skipped evaluations and failing dependents. The page
 links the files of a run by relative paths with a text that says what each file is and the
 path as the title, and holds a second button for the submission below
 the table of the answers."""
@@ -106,7 +110,11 @@ reason = """
 A preselected answer is an anchor. The owner chose the three answers on 2026-12-23 in the place
 of the five categories of the earlier codebook, and dropped the confidence and the question on
 the gap report."""
-evaluations = ["test_the_page_asks_three_answers_and_unknown_and_preselects_none"]
+evaluations = [
+    "test_the_page_asks_three_answers_and_unknown_and_preselects_none",
+    "test_a_bare_assertion_shows_the_compared_values",
+    "test_the_page_counts_what_fails_by_kind_when_it_shows_a_part",
+]
 decisions = ["one-step-coding"]
 
 [[intent]]
@@ -270,4 +278,32 @@ studies."""
 reason = """
 With p = 0.1 one study has few drawn items. A rate from them would look like a result."""
 evaluations = ["test_the_report_counts_the_followed_planted_suggestions"]
+decisions = ["one-step-coding"]
+
+[[intent]]
+id = "COD-13"
+scope = "the page: the places of a suggestion"
+invariant = """
+A suggestion may name one place in bundle.md of its run (file, line, end_line) and one place in
+the module that the final attempt of the run wrote (module_line, module_end_line), each of at
+most 12 lines. The command copies the lines; the agent gives numbers only. A place that its
+file does not hold makes the suggestion count as not delivered, with one line in
+sealed/propose.log. The page shows each place of the records once in an item, with its line
+numbers and the number of runs that cite it. Below it stand the lines of the rebuild, once for
+the runs whose modules hold the same lines there, and below these one line for each run with
+the cause that its suggestion names. Text in RST double backquotes or in single backquotes, in
+a copied line of the records and in a sentence of the agent, is shown as code; every character
+is escaped."""
+reason = """
+The owner answered the first coding of the study on cmaregen with unknown and the reason "infos
+not clear": seven runs cited the same four lines of the records, the page printed them seven
+times as preformatted text with RST backquotes, and no line of a rebuild stood beside them. A
+suggestion says that the rebuild breaks a sentence of the records; the reader can check this
+only with both in view."""
+evaluations = [
+    "test_the_place_of_a_suggestion_is_copied_from_the_bundle_of_its_run",
+    "test_a_place_in_the_module_that_does_not_exist_counts_as_not_delivered",
+    "test_backquotes_become_code_and_no_markup_of_a_model_passes",
+    "test_the_cause_and_the_argument_of_a_model_are_escaped_on_the_page",
+]
 decisions = ["one-step-coding"]

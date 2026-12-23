@@ -186,6 +186,8 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _t("file", required=False, vocab=("bundle.md",)),
                 _i("line", required=False),
                 _i("end_line", required=False),
+                _i("module_line", required=False),
+                _i("module_end_line", required=False),
             ),
             required=False,
         ),

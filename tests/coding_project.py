@@ -62,7 +62,9 @@ PROPOSER = textwrap.dedent("""
         target, mark = "planted", "PLANTEDMARK"
     proposal = [
         {**row, "cause": f"{mark}-cause-{row['run']}.", "reason": f"{mark}-reason.",
-         **plan["place"].get(row["run"], {})}
+         **plan["place"].get(row["run"], {}),
+         **{key: plan["text"][row["run"]] for key in ("cause", "reason")
+            if row["run"] in plan["text"]}}
         for row in rows
     ]
     (sealed / f"{target}.toml").write_text(
@@ -71,7 +73,8 @@ PROPOSER = textwrap.dedent("""
     )
     """)
 """A proposer of the tests. Its plan says the honest category of a run (default
-``generator``), the runs that it omits, the place that it names and the passes that fail."""
+``generator``), the runs that it omits, the places that it names, the text that it writes as
+cause and reason of a run, and the passes that fail."""
 
 
 def make_project(tmp_path: Path, runs: Sequence[str] = RUNS) -> Path:
@@ -131,7 +134,7 @@ class Flow:
         return self.dir / "sealed" / f"{name}.toml"
 
     def proposer(self, **plan: object) -> list[str]:
-        full = {"honest": {}, "omit": [], "place": {}, "fail": [], **plan}
+        full = {"honest": {}, "omit": [], "place": {}, "text": {}, "fail": [], **plan}
         self.plan.write_text(json.dumps(full), encoding="utf-8")
         return [sys.executable, str(self.script), "{pass}", "{dir}", str(self.plan)]
 
