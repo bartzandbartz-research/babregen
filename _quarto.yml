@@ -613,6 +613,10 @@ website:
                     file: docs/reference/review.improve.apply.qmd
                   - text: "report"
                     file: docs/reference/review.improve.report.qmd
+                  - text: "patched"
+                    file: docs/reference/review.improve.patched.qmd
+                  - text: "sentence_fault"
+                    file: docs/reference/review.improve.sentence_fault.qmd
                   - text: "Result"
                     file: docs/reference/review.improve.Result.qmd
                   - text: "Checker"
@@ -871,6 +875,8 @@ quartodoc:
         - review.improve.check
         - review.improve.apply
         - review.improve.report
+        - review.improve.patched
+        - review.improve.sentence_fault
         - review.improve.Result
         - review.improve.Checker
         - review.improve.Checked

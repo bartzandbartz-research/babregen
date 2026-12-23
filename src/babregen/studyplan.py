@@ -36,6 +36,7 @@ __all__ = [
     "VERDICTS",
     "Change",
     "Control",
+    "Follows",
     "Generator",
     "StudyPlan",
     "UiConfig",
@@ -264,6 +265,35 @@ def _count(label: str, value: object, low: int = 1) -> None:
 
 
 @dataclass(frozen=True)
+class Follows:
+    """The study before this one: the table ``[plan.follows]``.
+
+    Attributes:
+        study (str): The name of the earlier study directory below ``regen/runs/``.
+        improve (str): The name of the directory of `babregen improve` whose accepted
+            suggestions were applied between the two studies; ``""`` for none.
+
+    Examples:
+        ```{python}
+        from babregen.studyplan import Follows
+
+        print(Follows("study", "study-improve"))
+        ```
+    """
+
+    study: str
+    improve: str = ""
+
+    def __post_init__(self) -> None:
+        for key, name in (("study", self.study), ("improve", self.improve)):
+            if (name or key == "study") and not _PROTOCOL.fullmatch(str(name)):
+                raise ValueError(
+                    f"plan: follows: {key} {name!r} is not the name of a directory "
+                    "below regen/runs/"
+                )
+
+
+@dataclass(frozen=True)
 class StudyPlan:
     """The plan of a study as data: the table ``[plan]`` of ``regen/ui.toml``.
 
@@ -288,6 +318,8 @@ class StudyPlan:
             leaves it open.
         changes (tuple[Change, ...]): The changes of the records that the study makes
             after its runs, each with the units that it must make stale.
+        follows (Follows | None): The study before this one, with which the report
+            compares the counts; ``None`` for a first study.
 
     """
 
@@ -301,6 +333,7 @@ class StudyPlan:
     repetitions: tuple[tuple[str, int], ...] = ()
     generator: Generator | None = None
     changes: tuple[Change, ...] = ()
+    follows: Follows | None = None
 
     def __post_init__(self) -> None:
         names = [c.name for c in self.changes]
@@ -559,6 +592,15 @@ def plan_words(plan: StudyPlan) -> list[str]:
                 if getattr(made, key) is not None
             )
         )
+    if plan.follows is not None:
+        lines.append(
+            f"follows: the study regen/runs/{plan.follows.study}"
+            + (
+                f", after the suggestions of regen/runs/{plan.follows.improve}"
+                if plan.follows.improve
+                else ""
+            )
+        )
     if plan.changes:
         lines.append(
             f"changes after the runs: {len(plan.changes)}: "
@@ -590,7 +632,9 @@ _PLAN_KEYS: dict[str, type] = {
     "repetitions": list,
     "generator": dict,
     "changes": list,
+    "follows": dict,
 }
+_FOLLOWS_KEYS: dict[str, type] = {"study": str, "improve": str}
 _CHANGE_KEYS: dict[str, type] = {"name": str, "stale": list}
 _GENERATOR_KEYS: dict[str, type] = {
     "model": str,
@@ -655,6 +699,12 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
                 f"{path}: a change of plan.changes lacks {', '.join(missing)}"
             )
         changes.append(Change(entry["name"], tuple(entry["stale"])))
+    follows = None
+    if "follows" in table:
+        strict_keys(path, table["follows"], _FOLLOWS_KEYS, "plan.follows.")
+        if "study" not in table["follows"]:
+            raise ConfigurationError(f"{path}: plan.follows lacks study")
+        follows = Follows(**table["follows"])
     return StudyPlan(
         tuple(controls),
         tuple(table.get("units", [])),
@@ -666,6 +716,7 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
         tuple(repetitions),
         _generator(path, table["generator"]) if "generator" in table else None,
         tuple(changes),
+        follows,
     )
 
 
@@ -737,6 +788,16 @@ def _dump_plan(plan: StudyPlan) -> str:
             if value not in ("", None):
                 shown = toml_string(value) if isinstance(value, str) else repr(value)
                 table.append(f"{key} = {shown}")
+        lines[at:at] = table
+    if plan.follows is not None:
+        # a table of its own: before the arrays of tables, as the generator
+        at = next(
+            (n - 1 for n, line in enumerate(lines) if line.startswith("[[")),
+            len(lines),
+        )
+        table = ["", "[plan.follows]", f"study = {toml_string(plan.follows.study)}"]
+        if plan.follows.improve:
+            table.append(f"improve = {toml_string(plan.follows.improve)}")
         lines[at:at] = table
     for unit, seed in plan.repetitions:
         lines += [

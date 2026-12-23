@@ -591,3 +591,32 @@ def test_a_change_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said
     with pytest.raises(ConfigurationError) as caught:
         config.load_ui(tmp_path)
     assert said in str(caught.value)
+
+
+FOLLOWS = '\n[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n'
+
+
+def test_the_plan_may_name_the_study_that_it_follows(tmp_path):
+    _ui(tmp_path, HEAD.replace('"study"', '"study2"') + PLAN + GENERATOR + FOLLOWS)
+    ui = config.load_ui(tmp_path)
+    assert ui.plan.follows == config.Follows("study", "study-improve")
+    assert (
+        "follows: the study regen/runs/study, after the suggestions of "
+        "regen/runs/study-improve"
+    ) in config.plan_words(ui.plan)
+    text = config.dump_ui(ui)
+    assert '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n' in text
+    assert text.index("[plan.follows]") < text.index("[[plan.controls]]")
+    (tmp_path / "regen" / "ui.toml").write_text(text)
+    assert config.load_ui(tmp_path) == ui and config.dump_ui(ui) == text
+    alone = config.load_plan(PLAN + '[plan.follows]\nstudy = "study"\n', "p")
+    assert alone.follows == config.Follows("study")
+    assert "improve" not in config.dump_ui(config.UiConfig(study="s2", plan=alone))
+    assert config.load_plan(PLAN, "p").follows is None
+    for table, why in (
+        ('improve = "x"', "plan.follows lacks study"),
+        ('study = "../x"', "is not the name of a directory below regen/runs/"),
+        ('study = "s"\nrun = "x"', "unknown key plan.follows.'run'"),
+    ):
+        with pytest.raises(ConfigurationError, match=why):
+            config.load_plan(PLAN + f"[plan.follows]\n{table}\n", "p")

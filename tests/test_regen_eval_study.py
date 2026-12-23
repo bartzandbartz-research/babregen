@@ -3060,3 +3060,94 @@ def test_the_summary_says_why_the_changes_need_a_look(repo):
         "The part needs a look because 1 rebuild was rejected. | RQ5 |"
         in report_markdown(read(repo))
     )
+
+
+def test_a_study_that_follows_another_compares_its_counts_with_it(repo):
+    """The shape of the data is that of the second study of cmaregen of 2026-12-23: runs
+    of one unit with new seeds after two accepted evaluations and one sentence."""
+    make_study(repo)
+    assert read(repo).follows is None
+    assert "Comparison with the study before" not in report_markdown(read(repo))
+    second = "regen/runs/study2"
+    fails = lambda *tests: "babregen: failing evaluations\n" + "".join(
+        f"FAILED {EVALUATIONS}::{test}\n    {EVALUATIONS}:9: assert 0 == 2\n"
+        for test in tests
+    )
+    for seed, accepted, failing in (
+        (11, True, ()),
+        (12, False, ("test_new",)),
+        (13, False, ("test_new", "test_add")),
+        (14, False, ("test_add[2]",)),
+    ):
+        name = f"calc-seed{seed}-try1"
+        text = run_toml("c0ffee", seed=seed, accepted=accepted)
+        text += "wrote_module = true\n"
+        write(repo, f"{second}/{name}/run.toml", text)
+        write(repo, f"{second}/{name}/calc-1.py", "x = 1\n")
+        write(repo, f"{second}/{name}/evaluations-1.txt", fails(*failing))
+    write(
+        repo,
+        f"{second}/mutation/calc.toml",
+        f'unit = "{UNIT}"\nbase = "c0ffee"\nplanted = 3\nkilled = 2\n'
+        '[[mutant]]\nid = "M001"\nkilled = true\n[[mutant]]\nid = "M002"\nkilled = true\n'
+        '[[mutant]]\nid = "M007"\nkilled = false\nline = 9\n'
+        'original = "return 1"\nmutated = "return 2"\n',
+    )
+    row = (
+        f'[[suggestion]]\nunit = "{UNIT}"\nintent = "C-1"\nitem = "%s"\nkind = "%s"\n'
+        'function = "%s"\ndecision = "%s"\npath = "regen/units/core.calc.toml"\n'
+    )
+    write(
+        repo,
+        "regen/runs/study-improve/decisions.toml",
+        row % ("I1", "evaluation", "test_new", "accept")
+        + row % ("I2", "evaluation", "test_refused", "refuse")
+        + row % ("I3", "sentence", "test_add", "change"),
+    )
+    plan = f'units = ["{UNIT}"]\nseeds = [11, 12, 13, 14]\n'
+    follows = '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n'
+    ui = 'format = 1\nstudy = "study2"\n[plan]\n' + plan
+    write(repo, "regen/ui.toml", ui + follows)
+    study = read_study(load_spec(repo), repo / second)
+    found = study.follows
+    assert (found["study"], found["improve"]) == (STUDY, "regen/runs/study-improve")
+    assert found["counts"] == [
+        [UNIT, "accepted runs", "2 of 3", "1 of 4"],
+        [UNIT, "mutants killed", "1 of 3", "2 of 3"],
+        [UNIT, "survivors", "2", "1"],
+        [UNIT, "survivors of the study before that survive again", "-", "1"],
+    ]
+    assert found["evaluations"] == [
+        {
+            "function": "test_new",
+            "unit": UNIT,
+            "intent": "C-1",
+            "item": "I1",
+            "candidates": 4,
+            "failing": 2,
+            "rejected": 2,
+            "alone": 1,
+        }
+    ]
+    assert [s["item"] for s in found["sentences"]] == ["I3"]
+    text = report_markdown(study)
+    section = sections_of(text)["Comparison with the study before"]
+    assert "follows `regen/runs/study`, after the suggestions of" in section
+    assert f"| {UNIT} | accepted runs | 2 of 3 | 1 of 4 |" in section
+    assert "| `test_new` (I1) | samplepkg.core.calc | C-1 | 2 of 4 | 2 | 1 |" in section
+    assert "test_refused" not in section
+    assert "I3 for C-1 of samplepkg.core.calc" in section
+    assert "cannot find a paraphrase" in section and "not tested" in section
+    assert "Comparison with the study before" in report_html(study)
+    titles = [s["title"] for s in report_document(study)["sections"]]
+    assert titles[1] == "Comparison with the study before"
+    # without the decisions, and without the study before, a sentence says so
+    (repo / "regen/runs/study-improve/decisions.toml").unlink()
+    bare = read_study(load_spec(repo), repo / second).follows
+    assert (
+        bare["evaluations"] == [] and "decisions.toml` does not exist" in bare["note"]
+    )
+    write(repo, "regen/ui.toml", ui + '[plan.follows]\nstudy = "none"\n')
+    gone = read_study(load_spec(repo), repo / second)
+    assert gone.follows["counts"] == [] and "is no directory" in gone.follows["note"]
+    assert "is no directory, so nothing is compared" in report_markdown(gone)
