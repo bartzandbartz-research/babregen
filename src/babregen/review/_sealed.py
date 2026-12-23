@@ -19,6 +19,7 @@ that tells a planted proposal from an honest one. The draw and the honest propos
 
 from __future__ import annotations
 
+import os
 import secrets
 import subprocess
 import time
@@ -215,6 +216,11 @@ class Session:
 
     def path(self, *parts: str) -> Path:
         return self.dir.joinpath(*parts)
+
+    @property
+    def name(self) -> str:
+        """The review directory as a command in the directory of the project names it."""
+        return Path(os.path.relpath(self.dir.resolve(), self.root)).as_posix()
 
     def rel(self, *parts: str) -> str:
         return self.path(*parts).relative_to(self.root).as_posix()

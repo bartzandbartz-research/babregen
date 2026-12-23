@@ -153,8 +153,6 @@ _LIMIT = (
 )
 _TOKEN = re.compile(r"\w+|[^\w\s]")
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-_ABOVE = 12
-"""How many lines of an evaluation the page shows above the line that stops."""
 _LONG = re.compile(r"\d+\.\d{7,}")
 """A number that the page shortens to six digits."""
 _LEAK_TOKENS = 4
@@ -649,29 +647,19 @@ class _Session(_sealed.Session):
                 f"<td>{files}</td></tr>"
             )
         source = _at_commit(self, file).split("\n")
-        starts = [
-            node.lineno
+        spans = [
+            (node.lineno, node.end_lineno or node.lineno)
             for node in ast.walk(ast.parse("\n".join(source)))
             if isinstance(node, ast.FunctionDef) and node.name == failing["evaluation"]
         ]
+        top, end = spans[0] if spans else (0, 0)
+        where = self._link(file, file)
         out = lead = ""
         for line, rows in sorted(places.items(), key=lambda p: -len(p[1])):
-            if line and starts and starts[0] <= line <= len(source):
-                top = max(starts[0], line - _ABOVE)
-                code = "\n".join(
-                    (
-                        f'<span class="m">{n:4d}  {esc(source[n - 1])}</span>'
-                        if n == line
-                        else f"{n:4d}  {esc(source[n - 1])}"
-                    )
-                    for n in range(top, line + 1)
-                )
-                out += (
-                    f"<p>In {len(rows)} of these runs it stops at line {line}, which "
-                    f'is marked:</p><pre class="change">{code}</pre>'
-                )
+            if top <= line <= end and line:
+                out += f"<p>In {len(rows)} of these runs it stops at line {line}:</p>"
                 lead = lead or (
-                    f"<p>Most often it stops at line {line}, "
+                    f"<p>Most often it stops at line {line} of {where}, "
                     f"<code>{esc(source[line - 1].strip())}</code>, in {len(rows)} of "
                     f"these runs. {first[line]}</p>"
                 )
@@ -684,7 +672,58 @@ class _Session(_sealed.Session):
                 "<table><tr><th>run</th><th>what pytest shows there</th>"
                 f"<th>files of the first scored candidate</th></tr>{''.join(rows)}</table>"
             )
-        return lead + details("The runs that fail it, with their files", out)
+        code = "\n".join(
+            (
+                f'<span class="m">{n:4d}  {esc(source[n - 1])}</span>'
+                if n in places
+                else f"{n:4d}  {esc(source[n - 1])}"
+            )
+            for n in range(top, end + 1)
+        )
+        shown = details(
+            f"The evaluation: lines {top} to {end} of {file}",
+            f"<p>From {where}. A line at which a first candidate stops is marked.</p>"
+            f'<pre class="change">{code}</pre>',
+        ) * bool(top)
+        return lead + shown + details("The runs that fail it, with their files", out)
+
+    def _change_html(self, item: Mapping[str, object]) -> str:
+        """The change of a sentence as two texts: the lines as they are now and as they
+        are suggested, with the words that differ marked."""
+        hunks: list[tuple[int, list[str], list[str]]] = []
+        for line in str(item["code"]).splitlines():
+            if found := re.match(r"@@ -(\d+)", line):
+                hunks.append((int(found[1]), [], []))
+            elif hunks and not line.startswith(("--- ", "+++ ")):
+                if line[:1] != "+":
+                    hunks[-1][1].append(line[1:])
+                if line[:1] != "-":
+                    hunks[-1][2].append(line[1:])
+        out = ""
+        for at, old, new in hunks:
+            a = re.findall(r"\s+|\S+", "\n".join(old))
+            b = re.findall(r"\s+|\S+", "\n".join(new))
+            now, then = [], []
+            for tag, a0, a1, b0, b1 in difflib.SequenceMatcher(
+                None, a, b, autojunk=False
+            ).get_opcodes():
+                gone, came = esc("".join(a[a0:a1])), esc("".join(b[b0:b1]))
+                now.append(gone if tag == "equal" else f'<span class="d">{gone}</span>')
+                then.append(
+                    came if tag == "equal" else f'<span class="a">{came}</span>'
+                )
+            out += (
+                f"<p>Now, from line {at} of {self._link(item['path'], str(item['path']))}. "
+                + (
+                    "What the suggestion removes is marked:</p>"
+                    if 'class="d"' in "".join(now)
+                    else "The suggestion removes nothing:</p>"
+                )
+                + f'<pre class="change words">{"".join(now)}</pre>'
+                "<p>Suggested. What is new is marked:</p>"
+                f'<pre class="change words">{"".join(then)}</pre>'
+            )
+        return out
 
     def _sentence_item(self, item: Mapping[str, object]) -> Item:
         failing = next(
@@ -692,14 +731,6 @@ class _Session(_sealed.Session):
             for f in _rows(self.data, "failing")
             if (f["unit"], f["evaluation"]) == (item["unit"], item["function"])
         )
-        rows = []
-        for line in str(item["code"]).splitlines():
-            if line.startswith(("--- ", "+++ ")):
-                continue
-            kind = "h" if line.startswith("@@") else {"+": "a", "-": "d"}.get(line[:1])
-            rows.append(
-                f'<span class="{kind}">{esc(line)}</span>' if kind else esc(line)
-            )
         stale = ", ".join(item["stale"]) or "no unit"  # type: ignore[arg-type]
         return Item(
             str(item["id"]),
@@ -709,31 +740,15 @@ class _Session(_sealed.Session):
                 f"{esc(self._intent(item)['invariant'])}</p>"
             ),
             facts_html=(
-                f"<p><strong>changes prose of "
+                "<p data-sentence><strong>changes prose of "
                 f"{self._link(item['path'], str(item['path']))} and nothing else; "
-                f"<code>{esc(item['function'])}</code> fails in the first scored "
+                f"{self._link(failing['file'], str(item['function']))} fails in the first scored "
                 f"candidate of {failing['count']} of {failing['scored']} runs</strong>"
                 f"</p><p>The model says: {esc(item['reason'])}</p>"
-                "<p>The suggested change. A line that starts with <code>-</code> is "
-                "removed, a line that starts with <code>+</code> is new:</p>"
-                f'<pre class="diff">{"\n".join(rows)}</pre>'
-                "<p><strong>A check cannot see a paraphrase.</strong> Read whether the "
-                "new sentence says what the unit must do, or how the module does it.</p>"
-                f"<p>The evaluation is in "
-                f"{self._link(failing['file'], str(failing['file']))}.</p>"
+                + self._change_html(item)
                 + self._stops_html(failing)
-                + details(
-                    "What was checked, and what was not",
-                    "<ul><li>The change was applied in a copy. There <code>babregen "
-                    "check</code> reports nothing new but PROV08 and PROV09, which "
-                    "every change of the records gives, and the code and the "
-                    "evaluations are unchanged.</li>"
-                    "<li>It copies no line of the module or of a candidate of the "
-                    "study and holds no long number that the records do not hold.</li>"
-                    "<li>Once it is applied, <code>babregen stale</code> names "
-                    f"{esc(stale)}.</li><li>The cause of the failures is not known. The "
-                    "sentence is a trial, and only new runs show its effect.</li></ul>",
-                )
+                + f"<p>Once it is applied, <code>babregen stale</code> names {esc(stale)}: "
+                "only new runs of it show what the sentence changes.</p>"
             ),
             consts={"item": str(item["id"]), "kind": "sentence"},
             code=str(item["code"]),
@@ -762,8 +777,22 @@ class _Session(_sealed.Session):
                 "of the unit record or docstring lines of the module. It is meant for "
                 "an evaluation that the first candidate of many runs fails. It adds no "
                 "evaluation and changes no code. A check refuses a sentence that "
-                "copies a line of the module or of a candidate; it cannot refuse one "
-                "that says the same in other words.</p>"
+                "copies a line of the module or of a candidate. <strong>A check cannot "
+                "see a paraphrase</strong>: read whether a new sentence says what the "
+                "unit must do, or how the module does it.</p>"
+                + details(
+                    "What was checked for each sentence, and what was not",
+                    "<ul><li>The change was applied in a copy. There <code>babregen "
+                    "check</code> reports nothing new but the two warnings that every "
+                    "change of prose gives until the unit is run again: PROV08 (the "
+                    "newest archived run judged other records) and PROV09 (it replaced "
+                    "another module). <code>babregen help PROV08</code> explains one. "
+                    "The code and the evaluations are unchanged.</li>"
+                    "<li>The sentence copies no line of the module or of a candidate of "
+                    "the study and holds no long number that the records do not hold."
+                    "</li><li>The cause of the failures is not known. A sentence is a "
+                    "trial, and only new runs show its effect.</li></ul>",
+                )
             )
             * ("sentence" in kinds)
             + "<p>A language model wrote these suggestions. No suggestion is planted. "
@@ -843,7 +872,7 @@ class _Session(_sealed.Session):
             words
             for kind, words in (
                 ("evaluation", "The additional durable evaluation"),
-                ("sentence", "the patch of the change that is shown above"),
+                ("sentence", "your own wording, as a patch"),
             )
             if kind in kinds
         )
@@ -866,9 +895,10 @@ class _Session(_sealed.Session):
                     text[0].upper() + text[1:],
                     kind="code",
                     required=False,
-                    help="This text is applied if you accept. Leave it as it is unless "
-                    "your decision is change: then edit the function, or the lines of "
-                    "the patch that start with +.",
+                    help="Edit it only for the decision change. For an evaluation edit "
+                    "the function. For a sentence edit the lines that start with +: "
+                    "they are the new text, and each of them keeps its +. Leave every "
+                    "other line as it is. The edited text is checked again.",
                 ),
             ),
             start_key="shown_at",
@@ -876,6 +906,12 @@ class _Session(_sealed.Session):
             meta=(MetaField("rater", "Your name"),),
             kind="improve-rating",
             file_prefix="improve",
+            after=(
+                f"babregen improve intake {self.name} FILE",
+                f"git add {self.name}",
+                f'git commit -m "improve: answers of {Path(self.name).name}"',
+                f"babregen improve apply {self.name}",
+            ),
             intro_html=intro,
             top=(
                 Column("format", "const", value=1),

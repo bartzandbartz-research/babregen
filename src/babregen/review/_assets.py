@@ -56,6 +56,7 @@ td,th{border-top:1px solid #e2e2dc;padding:.35rem .5rem;text-align:left;vertical
 .bar.served [data-export]{order:2;margin-left:0;background:transparent;border-color:transparent;color:#fff;text-decoration:underline;font-size:.85rem;padding:.2rem .4rem}
 .bar.served .next{order:3}
 .bar .next{flex-basis:100%;background:#fff3cd;color:#664d03;padding:.3rem .6rem;border-radius:4px}
+.bar .next pre{margin:.3rem 0 0;background:#fff;color:#222;user-select:all}
 [hidden]{display:none !important}
 button{font:inherit;padding:.4rem .9rem;border-radius:6px;border:1px solid #1f3a5f;background:#1f3a5f;color:#fff;cursor:pointer}
 button[disabled]{opacity:.45;cursor:not-allowed}
@@ -77,6 +78,8 @@ input[type=text],textarea{display:block;width:100%;box-sizing:border-box;font:in
 svg{vertical-align:middle}svg text{font:11px system-ui,sans-serif;fill:#1a1a1a}
 .legend{font-size:.82rem;color:#555;margin:.3rem 0}
 table.ov td,table.ov th{vertical-align:middle}
+section:has([data-sentence]) form:not(:has(input[value="change"]:checked)) label[data-kind="code"]{display:none}
+pre.change.words{white-space:pre-wrap}
 pre.diff .a{background:#e3ecdf}pre.diff .d{background:#efe0dc}pre.diff .h{color:#555}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .two>div{border:1px solid #d8d8d2;border-radius:6px;padding:.5rem .8rem}

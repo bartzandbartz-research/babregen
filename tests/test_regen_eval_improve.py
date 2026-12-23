@@ -538,9 +538,20 @@ def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
     assert 'href="../../units/core.calc.toml"' in page
     assert f'href="../../../{EVALUATIONS}"' in page
     # the change stands in the item, and the failure is the line with its values
-    assert '<span class="a">+invariant = &quot;scale(a) is twice a' in page
+    # the change stands in the item as the text now and the text suggested, the new
+    # words marked, and the patch is a field for the decision change only
+    assert "Now, from line" in page and "Suggested. What is new is marked:" in page
+    assert '<pre class="change words">' in page and '<span class="a">' in page
+    assert "<p data-sentence>" in page
+    # the failure is the line with its file, and the whole evaluation can be opened
     assert "<code>assert 1 == 0</code>" in page
-    assert "<strong>A check cannot see a paraphrase.</strong>" in page
+    assert "The evaluation: lines " in page and f"of {EVALUATIONS}</summary>" in page
+    # after the download the page names the commands, with the directory and the file
+    assert "babregen improve intake regen/runs/" in page and "~/Downloads/improve-" in page
+    assert "babregen improve apply regen/runs/" in page
+    # what holds for every sentence stands once, above the items
+    assert page.count("<strong>A check cannot see a paraphrase</strong>") == 1
+    assert page.count("PROV08 (the newest archived run judged other records)") == 1
     assert "only new runs show its effect" in page
     capsys.readouterr()
     assert improve(root, "report", str(root / DIR)) == 0

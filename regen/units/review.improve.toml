@@ -145,10 +145,13 @@ five or more significant digits that is no whole number of the bundle, unless th
 it before. Added are the changed prose fields of the record with their values as TOML reads
 them, and the lines that a positional diff of the module and of its docstrings adds, also a
 line that stands elsewhere in the module. A patch is placed by its lines, which must stand in the file once.
-The page shows the change in the item with its removed and its new lines marked, the failing
-evaluation with its count, the line at which most first candidates stop with the values that
-pytest shows there, and folded the runs with links to the candidate, the test output and the
-record of each, and the units that stale names, and it says that a check cannot see a paraphrase and that
+The page shows the change in the item as the text now and the text suggested with the words
+that differ marked, and the patch as a field for the decision change only. It shows the failing
+evaluation with its count, the line at which most first candidates stop with its file and the
+values that pytest shows there, folded the whole evaluation and the runs with links to the
+candidate, the test output and the record of each, and the units that stale names. What holds
+for every sentence stands once above the items, with PROV08 and PROV09 in words. Once the file
+is downloaded the page shows the commands of the intake, of the commit and of apply, and it says that a check cannot see a paraphrase and that
 the cause of the failures is not known. apply commits a sentence alone with a subject that
 starts with docs and names the unit and the intent item, before the evaluations."""
 reason = """

@@ -795,6 +795,11 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
         meta=(MetaField("rater", "Your name"),),
         kind="coding-rating",
         file_prefix="coding",
+        after=(
+            f"babregen coding intake {s.name} FILE",
+            f"git add {s.name}",
+            f'git commit -m "coding: answers of {Path(s.name).name}"',
+        ),
         top=(
             Column("format", "const", value=formats.FORMAT),
             Column("rater", "meta"),

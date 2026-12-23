@@ -1225,6 +1225,11 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
         meta=(MetaField("rater", "Your name"),),
         kind="gate-rating",
         file_prefix="gate",
+        after=(
+            f"babregen gate intake {s.name} FILE",
+            f"git add {s.name}",
+            f'git commit -m "gate: answers of {Path(s.name).name}"',
+        ),
         top=(
             Column("format", "const", value=formats.FORMAT),
             Column("rater", "meta"),

@@ -70,6 +70,14 @@ _AFTER_DOWNLOAD = (
     "babregen-slm, open its page Study and follow the block to the page of the "
     "directory. In a terminal, run the intake command of the review."
 )
+_AFTER_COMMANDS = (
+    "The file {file} is downloaded; a browser puts it into the directory Downloads "
+    "unless you chose another one. This page is finished: change nothing here. Next, "
+    "open a terminal, go to the directory of the project (the one that holds the "
+    "directory regen) and run these commands in this order. Give the file unchanged. "
+    "With the interface of babregen-slm, open its page Study instead and follow the "
+    "block to the page of the directory."
+)
 _AFTER_DOWNLOAD_SERVED = (
     "The file is a copy. The answers are not yet taken in. Press Submit the answers: "
     "the interface that serves this page takes them in."
@@ -247,6 +255,9 @@ class PageSpec:
             the order of the kind. Every required key of the kind needs a column.
         part_columns (tuple[Column, ...]): The export columns of the table inside the
             row of an item, one table for each part that an ``apart`` answers.
+        after (tuple[str, ...]): The commands that follow the download, in their order,
+            as a terminal in the directory of the project takes them. ``FILE`` stands
+            for the downloaded file. The page shows them once the file is downloaded.
 
     Examples:
         ```{python}
@@ -278,6 +289,17 @@ class PageSpec:
     save_label: str = "Save"
     meta: tuple[MetaField, ...] = ()
     part_columns: tuple[Column, ...] = ()
+    after: tuple[str, ...] = ()
+
+
+def _after_html(spec: PageSpec, digest: str) -> str:
+    """What the page says once the file is downloaded: the commands of the review with
+    the name of the file, or a general text for a page without commands."""
+    if not spec.after:
+        return esc(_AFTER_DOWNLOAD)
+    name = f"{spec.file_prefix}-{digest[:8]}.toml"
+    commands = "\n".join(c.replace("FILE", f"~/Downloads/{name}") for c in spec.after)
+    return f"{esc(_AFTER_COMMANDS.format(file=name))}<pre>{esc(commands)}</pre>"
 
 
 class _Resources(HTMLParser):
@@ -755,7 +777,7 @@ def build_page(
         f'<input type="hidden" name="page_sha256" value="{digest}">'
         '<button type="submit" data-submit-button disabled>Submit the answers</button>'
         "</form>"
-        f'<span class="next" data-next hidden>{esc(_AFTER_DOWNLOAD)}</span>'
+        f'<span class="next" data-next hidden>{_after_html(spec, digest)}</span>'
         f'<span class="next" data-next-served hidden>{esc(_AFTER_DOWNLOAD_SERVED)}</span>'
         "</div>\n"
         '<p class="storage" data-storage hidden>Your answers are not kept across reloads: '
