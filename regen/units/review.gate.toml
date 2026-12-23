@@ -155,8 +155,10 @@ One page holds every place once and every item below its place. For a place it s
 definition that holds it, with the line numbers of the file and the lines of the place marked,
 the public names through which the line is reached (`reached_from`, from the syntax tree
 alone) and the sentence that every evaluation of the unit passed on its survivors. For an item
-it shows each member with its change, each original line marked with a minus and the whole
-lines of the mutant below it marked with a plus, and the proposal of the agent: the verdict
+it shows each member with its change: the lines of the file that hold the changed code, with
+their numbers and marked with a minus, and below them the statement of the mutant as its diff
+gives it, marked with a plus, and it says that these lines are written from the syntax tree.
+It shows the proposal of the agent: the verdict
 once, and the argument for each member folded, the first one open. The intent items stand once
 for a unit, in full, and below each item the tests that guard it, each with its numbered text
 folded below its name. The page states the task and says that the proposal of each item is
@@ -171,6 +173,7 @@ page chose would be counted as a rating, and a rater who cannot decide needs an 
 so in place of a guess. Code that stands once is read once."""
 evaluations = [
     "test_one_page_holds_every_place_once_and_every_item_with_its_members",
+    "test_the_removed_lines_of_a_change_are_lines_of_the_file_with_their_numbers",
     "test_the_question_has_four_options_none_is_preselected_and_a_member_can_differ",
     "test_a_line_is_reached_from_the_public_names_that_call_its_function_by_name",
     "test_prepare_takes_the_name_of_the_rater_and_names_the_size_of_the_file",
@@ -341,11 +344,17 @@ id = "GAT-9"
 scope = "place, the items"
 invariant = """
 The place of a survivor is the innermost statement that holds its line; the header of a
-compound statement counts as that statement. A statement that assigns exactly one name which
-exactly one other statement of the same function reads belongs to the place of that statement,
-and so does the statement that feeds it in the same way. A name that two statements read is
-merged into neither. `place` finds the place from the syntax tree alone, and prepare writes it
-for each survivor to gate.toml. An item is the survivors of one unit and one place for which
+compound statement counts as that statement, a handler of a try and a case of a match are
+statements of their own, and the decorators and the header of a definition are one statement.
+Inside a function, a statement that assigns exactly one name which exactly one other statement
+of the same function reads belongs to the place of that statement, and so does the statement
+that feeds it in the same way. An augmented assignment reads its name. A name that two
+statements read is merged into neither, and a name that a definition, a lambda or a
+comprehension inside the function binds itself is not read from the function. No statement of
+a module or of a class is joined to another one. A mutant has a line and no column, so the
+statements of one line share a place. The excerpt of a place shows every line of it. `place`
+finds the place from the syntax tree alone, and prepare writes it for each survivor to
+gate.toml. An item is the survivors of one unit and one place for which
 the honest proposals give one verdict, so survivors of one place with different honest verdicts
 are different items, which stand below one copy of the code."""
 reason = """
@@ -355,6 +364,8 @@ from the source needs no trust in a model. Splitting by the honest verdict keeps
 from mixing survivors that the agent itself judges differently."""
 evaluations = [
     "test_survivors_on_one_statement_or_on_a_statement_that_only_it_reads_share_a_place",
+    "test_a_statement_is_joined_to_its_reader_inside_one_function_only",
+    "test_handlers_cases_decorators_and_shared_lines_have_their_places",
     "test_an_item_is_the_survivors_of_one_place_with_one_honest_verdict",
 ]
 decisions = ["grouped-gate"]

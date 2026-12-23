@@ -85,6 +85,8 @@ _REVIEW = _sealed.Review(
     "items", "item", "verdicts.toml", "rated",
 )  # fmt: skip
 _DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+_SCOPES = (*_DEFINITIONS, ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)  # fmt: skip
+_PARTS = (ast.stmt, ast.ExceptHandler, ast.match_case)
 
 
 @dataclass(frozen=True)
@@ -334,6 +336,7 @@ def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
     low, high = min(marked), max(marked)
     span = _definition(ast.parse(source).body, low)
     first, last = span or (max(1, low - _WINDOW), min(len(lines), high + _WINDOW))
+    first, last = min(first, low), max(last, high)
     shown = [
         f"{'>' if n in marked else ' '} {n:4d}  {lines[n - 1].rstrip()}"
         for n in range(first, last + 1)
@@ -341,33 +344,75 @@ def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
     return first, "\n".join(shown)
 
 
-def _inner(node: ast.AST) -> list[ast.stmt]:
-    """The statements that a compound statement holds. A definition holds none: it
-    counts as one statement of the function around it."""
-    out: list[ast.stmt] = []
-    for child in () if isinstance(node, _DEFINITIONS) else ast.iter_child_nodes(node):
-        if isinstance(child, ast.stmt):
-            out.append(child)
-        elif isinstance(child, ast.ExceptHandler | ast.match_case):
-            out += _inner(child)
-    return out
+def _inner(node: ast.AST) -> list[ast.AST]:
+    """The parts that a compound statement holds: its statements, the handlers of a
+    ``try`` and the cases of a ``match``. A definition holds none: it counts as one
+    statement of the scope around it."""
+    if isinstance(node, _DEFINITIONS):
+        return []
+    return [c for c in ast.iter_child_nodes(node) if isinstance(c, _PARTS)]
 
 
-def _reads(node: ast.AST) -> set[str]:
-    """The names that a statement reads itself, not the statements that it holds."""
-    found, todo = set(), [node]
+def _first(node: ast.AST) -> int:
+    """The first line of a part; a definition starts at its first decorator."""
+    if isinstance(node, ast.match_case):
+        return node.pattern.lineno
+    return min(d.lineno for d in [node, *getattr(node, "decorator_list", [])])
+
+
+def _own(node: ast.AST) -> range:
+    """The lines of a part itself: all of a simple statement, and of a compound
+    statement or a definition the header, up to the first part that it holds."""
+    first = _first(node)
+    held = node.body if isinstance(node, _DEFINITIONS) else _inner(node)
+    last = min(map(_first, held)) - 1 if held else getattr(node, "end_lineno", first)
+    return range(first, max(first, last or first) + 1)
+
+
+def _names(
+    node: ast.AST, scope: ast.AST | None = None, skip: Sequence[ast.AST] = ()
+) -> tuple[set[str], set[str]]:
+    """The names that a part reads from its function, and the names that it binds.
+
+    The parts that a compound statement holds are left out. A scope inside the part (a
+    definition, a lambda, a comprehension) reads from the function what it reads and
+    does not bind itself; its decorators, bases, defaults and first iterable are
+    expressions of the function. `scope` is the scope whose own names are asked for.
+    """
+    read: set[str] = set()
+    bound: set[str] = set()
+    free: set[str] = set()
+    todo = [node]
     while todo:
         at = todo.pop()
-        if isinstance(at, ast.Name) and isinstance(at.ctx, ast.Load):
-            found.add(at.id)
-        if isinstance(at, ast.AugAssign) and isinstance(at.target, ast.Name):
-            found.add(at.target.id)
-        todo += [
-            child
-            for child in ast.iter_child_nodes(at)
-            if isinstance(node, _DEFINITIONS) or not isinstance(child, ast.stmt)
-        ]
-    return found
+        if any(at is other for other in skip):
+            continue
+        if isinstance(at, _SCOPES) and at is not scope:
+            args = getattr(at, "args", None)
+            early = [
+                *getattr(at, "decorator_list", ()),
+                *getattr(at, "bases", ()),
+                *getattr(at, "keywords", ()),
+                *([*args.defaults, *filter(None, args.kw_defaults)] if args else ()),
+                *(g.iter for g in getattr(at, "generators", ())[:1]),
+            ]
+            inner_read, inner_bound = _names(at, at, early)
+            read |= inner_read - inner_bound
+            bound |= {at.name} if isinstance(at, _DEFINITIONS) else set()
+            todo += early
+            continue
+        if at is not node and isinstance(at, _PARTS) and scope is None:
+            continue
+        if isinstance(at, ast.Name):
+            (read if isinstance(at.ctx, ast.Load) else bound).add(at.id)
+        elif isinstance(at, ast.arg):
+            bound.add(at.arg)
+        elif isinstance(at, ast.Global | ast.Nonlocal):
+            free |= set(at.names)
+        elif isinstance(at, ast.AugAssign) and isinstance(at.target, ast.Name):
+            read.add(at.target.id)
+        todo += ast.iter_child_nodes(at)
+    return read, bound - free
 
 
 def place(source: str, line: int) -> tuple[int, ...]:
@@ -375,20 +420,25 @@ def place(source: str, line: int) -> tuple[int, ...]:
 
     The rule reads the syntax tree and uses no model. The statement of a line is the
     innermost statement that holds it; of a compound statement (``if``, ``for``, ``with``,
-    ...) only the header counts, and a definition inside the function counts as one
-    statement. A statement that assigns exactly one name which exactly one other statement
-    of the same function reads belongs to the place of that reader: a change of it can
-    only act through the reader. Two survivors with the same place change the same
-    computation, and the gate asks them together.
+    ...) only the header counts, a handler of a ``try`` and a case of a ``match`` count
+    as statements, and a definition inside a function counts as one statement whose
+    lines are its decorators and its header. Inside a function, a statement that assigns
+    exactly one name which exactly one other statement of the same function reads belongs
+    to the place of that reader: a change of it can only act through the reader. A name
+    that a definition, a lambda or a comprehension binds itself is not read from the
+    function. At the level of a module or of a class no statement is joined to another,
+    because a name there can be read from anywhere. A mutant has a line and no column,
+    so statements that share a line share a place. Two survivors with the same place
+    change the same computation, and the gate asks them together.
 
     Args:
         source: The text of the module.
         line: A line of the module, from 1.
 
     Returns:
-        tuple[int, ...]: The lines of the place, sorted. They hold `line`. A line outside
-            every statement of its function, such as the line of a ``def``, is a place
-            of its own.
+        tuple[int, ...]: The lines of the place, sorted. They hold `line`. A line that
+            belongs to no statement, such as the line of an ``else``, is a place of its
+            own.
 
     Examples:
         ```{python}
@@ -399,25 +449,31 @@ def place(source: str, line: int) -> tuple[int, ...]:
         ```
     """
     tree = ast.parse(source)
-    scope = max(
+    scope: ast.AST = max(
         (
             node
             for node in ast.walk(tree)
             if isinstance(node, _DEFINITIONS)
-            and node.lineno <= line <= (node.end_lineno or node.lineno)
+            and _first(node.body[0]) <= line <= (node.end_lineno or node.lineno)
         ),
         key=lambda node: node.lineno,
         default=tree,
     )
-    units: list[tuple[int, ast.stmt]] = []
-    todo = [(0, node) for node in scope.body]
+    units: list[ast.AST] = []
+    todo: list[ast.AST] = list(scope.body)  # type: ignore[attr-defined]
     while todo:
-        depth, node = todo.pop()
-        units.append((depth, node))
-        todo += [(depth + 1, child) for child in _inner(node)]
-    reads = [_reads(node) for _, node in units]
+        units.append(todo.pop())
+        todo += _inner(units[-1])
+    own = [_own(node) for node in units]
     group = list(range(len(units)))
-    for index, (_, node) in enumerate(units):
+
+    def join(one: int, other: int) -> None:
+        old, new = group[one], group[other]
+        group[:] = [new if g == old else g for g in group]
+
+    reads = [_names(node)[0] for node in units]
+    function = isinstance(scope, ast.FunctionDef | ast.AsyncFunctionDef)
+    for index, node in enumerate(units if function else ()):
         targets = (
             node.targets
             if isinstance(node, ast.Assign)
@@ -429,20 +485,14 @@ def place(source: str, line: int) -> tuple[int, ...]:
             n for n, found in enumerate(reads) if n != index and targets[0].id in found
         ]
         if len(readers) == 1:
-            old, new = group[index], group[readers[0]]
-            group = [new if g == old else g for g in group]
-    held = [
-        n
-        for n, (_, node) in enumerate(units)
-        if node.lineno <= line <= (node.end_lineno or node.lineno)
-    ]
-    lines = {line}
-    for n, (_, node) in enumerate(units if held else ()):
-        if group[n] == group[max(held, key=lambda h: units[h][0])]:
-            below = min((child.lineno for child in _inner(node)), default=0)
-            last = below - 1 if below else (node.end_lineno or node.lineno)
-            lines.update(range(node.lineno, max(last, node.lineno) + 1))
-    return tuple(sorted(lines))
+            join(index, readers[0])
+    at: dict[int, int] = {}
+    for index, lines in enumerate(own):
+        for number in lines:
+            join(index, at.setdefault(number, index))
+    held = [group[n] for n, lines in enumerate(own) if line in lines]
+    found = {n for index, lines in enumerate(own) if group[index] in held for n in lines}
+    return tuple(sorted(found | {line}))
 
 
 def _described(
@@ -925,39 +975,36 @@ def _place_html(
     )
 
 
-def _members_html(rows: Sequence[Mapping[str, object]]) -> str:
-    """The change of each survivor of an item: its id and its operator, each original
-    line marked ``-`` with its number in the file and, below them, the lines of the
-    mutant marked ``+``. Both are lines of its diff, so they stand whole."""
+def _members_html(rows: Sequence[Mapping[str, object]], source: str) -> str:
+    """The change of each survivor of an item: its id and its operator, the lines of the
+    file that hold the changed expression, marked ``-`` with their numbers, and below
+    them the added lines of its diff, marked ``+``."""
+    lines = _engine.split_lines(source)
     blocks = []
     for row in rows:
-        diff = [
-            text
-            for text in str(row["diff"]).splitlines()
-            if text.startswith(("+", "-")) and not text.startswith(("+++", "---"))
-        ]
-        gone = [text[1:] for text in diff if text.startswith("-")]
-        first = _engine.to_int(row["line"])
+        first, last = _engine.to_int(row["line"]), _engine.to_int(row["end_line"])
         blocks.append(
             f"<strong>{esc(row['id'])}</strong>  operator {esc(row['operator'])}, "
-            f"{_lines(row['line'], row['end_line'])}\n"
+            f"{_lines(first, last)}\n"
             + "\n".join(
                 [
-                    f'<span class="d">- {n:4d}  {esc(text)}</span>'
-                    for n, text in enumerate(gone, first)
+                    f'<span class="d">- {n:4d}  {esc(lines[n - 1].rstrip())}</span>'
+                    for n in range(first, last + 1)
                 ]
                 + [
                     f'<span class="a">+{" " * 7}{esc(text[1:])}</span>'
-                    for text in diff
-                    if text.startswith("+")
+                    for text in str(row["diff"]).splitlines()
+                    if text.startswith("+") and not text.startswith("+++")
                 ]
             )
         )
     return (
         f'<h3>The change of each survivor</h3><pre class="change">'
         f"{(chr(10) * 2).join(blocks)}</pre>"
-        '<p class="small">A line with <code>-</code> is the original code. The line with '
-        "<code>+</code> below it is what the mutant holds in its place.</p>"
+        '<p class="small">A line with <code>-</code> is a line of the file that holds '
+        "the changed code, with its number. The lines with <code>+</code> are the "
+        "statement as the mutant holds it. They are written from the syntax tree, so a "
+        "statement of several lines may stand on one, without its comments.</p>"
     )
 
 
@@ -1021,7 +1068,8 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
                 f"Item {number} of {len(s.items)}: {count} of {item['unit']}",
                 f"{esc(count)}: {esc(', '.join(ids))} · {esc(title.lower())}, "
                 f"{_lines(places[at]['line'], places[at]['end_line'])}",
-                _members_html(rows) + _proposal_html(rows, shown),
+                _members_html(rows, facts[str(item["unit"])]["source"])
+                + _proposal_html(rows, shown),
                 consts={
                     "item": str(item["id"]),
                     "unit": str(item["unit"]),

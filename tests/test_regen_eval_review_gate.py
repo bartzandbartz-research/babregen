@@ -32,6 +32,7 @@ from test_regen_eval_review_page import needs_node, run_node
 from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import utc_now
+from babregen.mutation import generate_mutants
 from babregen.review import _engine, _sealed, dump, gate, load, results
 from babregen.review.vocab import PLANT_PROBABILITY, RATINGS, VERDICTS, names
 
@@ -91,6 +92,65 @@ def test_survivors_on_one_statement_or_on_a_statement_that_only_it_reads_share_a
     # a name is not merged into a reader of another function
     two = "def f():\n    a = 1\n    return a\n\ndef g(a):\n    return a\n"
     assert gate.place(two, 2) == (2, 3) and gate.place(two, 6) == (6,)
+    # an augmented assignment reads its name, so `n` has two readers; an annotated
+    # assignment feeds like a plain one
+    more = "def f(a):\n    n = a\n    n += 1\n    k: int = a\n    return n + k\n"
+    assert gate.place(more, 2) == (2,) and gate.place(more, 4) == (4, 5)
+
+
+def place_of(source: str) -> list[tuple[int, ...]]:
+    return [gate.place(source, n) for n in range(1, len(source.splitlines()) + 1)]
+
+
+def test_a_statement_is_joined_to_its_reader_inside_one_function_only():
+    # a name of a module or of a class can be read from anywhere: no statement is joined
+    module = "LIMIT = 10\n\ndef f(x):\n    return x > LIMIT\n\nX = 1\nY = X\n"
+    assert place_of(module)[0] == (1,) and place_of(module)[5:] == [(6,), (7,)]
+    klass = "class K:\n    A = 2\n    B = A\n\n    def m(self):\n        return 1\n"
+    assert place_of(klass)[1:3] == [(2,), (3,)]
+    # a constant below its reader is a place of its own, and its excerpt shows it
+    below = "def f():\n    return X\n\nX = 1\n"
+    assert gate.place(below, 4) == (4,)
+    assert ">    4  X = 1" in gate.excerpt(below, gate.place(below, 4))[1]
+    # the excerpt shows every marked line, also one outside the definition of the first
+    assert gate.excerpt(below, (2, 4))[1].split("\n")[-1] == ">    4  X = 1"
+    # a name that a definition, a lambda or a comprehension binds is not read from the
+    # function; a name that it reads and does not bind is
+    for inner in ("def g():\n        a = 2\n        return a", "g = lambda a: a"):
+        shadow = f"def f():\n    a = 1\n    {inner}\n    return g\n"
+        assert gate.place(shadow, 2) == (2,), inner
+    assert gate.place("def f(ys):\n    x = 1\n    return [x for x in ys]\n", 2) == (2,)
+    closure = "def f():\n    a = 1\n    def g(b=1):\n        return a\n    return g, g\n"
+    assert place_of(closure)[1:4] == [(2, 3), (2, 3), (4,)]
+    # the first iterable of a comprehension and a default are read in the function
+    assert gate.place("def f(x):\n    x = x + 1\n    return [x for x in x]\n", 2) == (2, 3)
+    assert gate.place("def f():\n    a = 1\n    return lambda a=a: a\n", 2) == (2, 3)
+
+
+def test_handlers_cases_decorators_and_shared_lines_have_their_places():
+    source = (
+        "def f(x):\n"  # 1
+        "    try:\n"  # 2
+        "        g()\n"  # 3
+        "    except ValueError:\n"  # 4
+        "        y = 1\n"  # 5: read by line 6 only, inside the handler
+        "        return y\n"  # 6
+        "    match x:\n"  # 7
+        "        case 1 if x > 0:\n"  # 8
+        "            z = 2\n"  # 9: read by line 10 only, inside the case
+        "            return z\n"  # 10
+    )
+    assert place_of(source)[1:] == [
+        (2,), (3,), (4,), (5, 6), (5, 6), (7,), (8,), (9, 10), (9, 10),
+    ]  # fmt: skip
+    # the decorators of a definition and its header are one place; the statements of a
+    # definition inside a function have their own places
+    decorated = "@dec(1,\n     2)\ndef f():\n    def g():\n        return 1\n    return g\n"
+    assert place_of(decorated) == [(1, 2, 3)] * 3 + [(4,), (5,), (6,)]
+    # a mutant has no column: the statements of one line are one place
+    line = "def f(q):\n    a = q + 1; b = q + 2\n    print(a)\n    print(b)\n"
+    assert place_of(line)[1:] == [(2, 3, 4)] * 3
+    assert gate.place("def f(y):\n    if y > 0: z = y\n    return 0\n", 2) == (2,)
 
 
 def test_prepare_writes_each_place_once_with_its_definition_and_its_marked_lines(flow):
@@ -444,6 +504,18 @@ def test_a_gate_directory_of_an_earlier_babregen_is_refused_in_one_sentence(flow
 
 
 # --- the page ---------------------------------------------------------------------------
+
+
+def test_the_removed_lines_of_a_change_are_lines_of_the_file_with_their_numbers():
+    source = "def f(x, g):\n    out = g(x,\n            'a',\n            2)  # two\n    return out\n"
+    mutant = next(m for m in generate_mutants(source) if m.operator == "constant")
+    row = {k: getattr(mutant, k) for k in ("id", "line", "end_line", "operator", "diff")}
+    text = gate._members_html([row], source)
+    # the diff is made from the unparsed module, in which the statement stands on line 2
+    assert (mutant.line, "-    out = g(x, 'a', 2)" in mutant.diff) == (4, True)
+    assert '<span class="d">-    4              2)  # two</span>\n' in text
+    assert "out = g(x, &#x27;a&#x27;, 3)</span>" in text and text.count('class="d"') == 1
+    assert "They are written from the syntax tree" in text
 
 
 def test_one_page_holds_every_place_once_and_every_item_with_its_members(flow):
