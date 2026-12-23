@@ -556,6 +556,26 @@ def test_a_sentence_must_be_about_a_failing_evaluation_and_a_docstring_line_pass
     ]
 
 
+def test_a_docstring_line_passes_although_an_archived_run_judged_the_module(
+    tmp_path, capsys
+):
+    root = make_study(tmp_path, failing=True)
+    run = root / STUDY / "calc-seed1-try1" / "run.toml"
+    text = run.read_text().replace(f'"{UNIT}"', f'"{Path(RECORD).stem}"')
+    inputs = f'[inputs]\nmodule_sha256 = "{sha(root / MODULE)}"\n[generator]'
+    run.write_text(text.replace("[generator]", inputs, 1))
+    git(root, "commit", "-q", "-a", "-m", "the hash of the module")
+    row = sentence(root, MODULE, "Add two numbers.", "Add two numbers and say so.")
+    main(["--root", str(root), "check"])
+    assert "PROV09" not in capsys.readouterr().out
+    assert prepare(root, tmp_path, [row]) == 0
+    module = root / MODULE
+    module.write_text(module.read_text().replace("Add two numbers.", "Add them."))
+    capsys.readouterr()
+    main(["--root", str(root), "check"])
+    assert "PROV09" in capsys.readouterr().out, "such an edit always gives PROV09"
+
+
 def test_an_accepted_sentence_is_one_commit_of_prose_before_the_evaluations(
     tmp_path, capfd
 ):

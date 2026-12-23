@@ -1211,7 +1211,7 @@ must be committed. The study is only read. There are two kinds of suggestion
 | kind | for | a suggestion is | checked before a person reads it |
 |:--|:--|:--|:--|
 | `evaluation` | a surviving mutant that the gate rated `gap` | one new test function for the evaluation file of an intent item, and its name in the list `evaluations` of that item | it parses, imports nothing and uses no private name, passes twice with the original module and fails with every mutant that it claims |
-| `sentence` | an evaluation that the first scored candidate fails in at least half the runs of a unit | a patch of one file that changes prose: the summary of the unit record, the invariant or the reason of an intent item, or docstring lines of the module | it applies; the record is the same without these fields and the module the same without its docstring lines; `babregen check` in a copy reports nothing new but PROV08; the bundle changes; the leak rule holds |
+| `sentence` | an evaluation that the first scored candidate fails in at least half the runs of a unit | a patch of one file that changes prose: the summary of the unit record, the invariant or the reason of an intent item, or docstring lines of the module | it applies; the record is the same without these fields and the module the same without its docstring lines; `babregen check` in a copy reports nothing new but PROV08 and PROV09; the bundle changes; the leak rule holds |
 
 : The kinds of a suggestion. {#tbl-improve-kinds}
 

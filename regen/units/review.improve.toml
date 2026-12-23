@@ -117,7 +117,7 @@ A suggested sentence is a patch of one file for an evaluation that fails in the 
 candidate of at least half the runs of a unit. It is shown only if the patch applies, the unit
 record is the same without its summary and without the invariant and the reason of each intent
 item, the module is the same without the lines of its docstrings, no other file changes, the
-check in a copy reports nothing new but PROV08, and the bundle of the unit changes. It is not
+check in a copy reports nothing new but PROV08 and PROV09, and the bundle of the unit changes. It is not
 shown if an added line holds a line of four or more tokens of the module or of a candidate of
 the study, read without docstrings, or six tokens in a row of a longer line, or a number with five or more significant digits, unless
 the bundle held it before. A patch is placed by its lines, which must stand in the file once.
@@ -134,6 +134,7 @@ evaluations = [
     "test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit",
     "test_a_sentence_that_leaks_or_changes_more_than_prose_is_not_shown",
     "test_a_sentence_must_be_about_a_failing_evaluation_and_a_docstring_line_passes",
+    "test_a_docstring_line_passes_although_an_archived_run_judged_the_module",
     "test_an_accepted_sentence_is_one_commit_of_prose_before_the_evaluations",
     "test_a_patch_is_placed_by_its_lines_and_refused_where_they_are_not_once",
     "test_the_leak_rule_spares_what_the_bundle_holds_and_short_lines",

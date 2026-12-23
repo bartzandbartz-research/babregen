@@ -593,7 +593,7 @@ class _Session(_sealed.Session):
                 * bool(failing["text"])
                 + f"<p>The model says: {esc(item['reason'])}</p>"
                 "<p>The patch below is the suggestion. It was applied in a copy: "
-                "<code>babregen check</code> reports nothing new but PROV08, the "
+                "<code>babregen check</code> reports nothing new but PROV08 and PROV09, the "
                 "evaluations and the code are unchanged, and the bundle changes. It "
                 "copies no line of the module or of a candidate of the study and holds "
                 "no long number that the bundle does not hold. <strong>A check cannot "

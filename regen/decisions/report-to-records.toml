@@ -29,7 +29,7 @@ the line that fails. The sentence, from an evaluation that the first scored cand
 at least half the runs of a unit, is a patch of one file that changes prose only: the summary
 of the unit record, the invariant or the reason of an intent item, or docstring lines of the
 module. It must apply in a copy, leave the evaluation files and the code without docstrings as
-they are, give no new finding of the check but PROV08, and change the bundle.
+they are, give no new finding of the check but PROV08 and PROV09, and change the bundle.
 (4) The intake writes one patch for each accepted suggestion and nothing outside the directory.
 `babregen improve apply` applies the patches to a clean tree and commits each one alone. The
 finished study is not changed.

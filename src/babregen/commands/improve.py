@@ -308,7 +308,10 @@ def _sentence(
         except SpecError as exc:
             return improve.Result(f"leaves records that cannot be loaded ({exc})")
         for f in run_checks(after):
-            if f.id != "PROV08" and (f.id, f.path, f.message) not in before:
+            # the archived runs judged the records and the docstrings as they were
+            if f.id in ("PROV08", "PROV09"):
+                continue
+            if (f.id, f.path, f.message) not in before:
                 return improve.Result(f"gives the finding {f.id}: {f.message}")
         if build_context(after, unit) == bundle:
             return improve.Result("changes nothing that a generator reads")
