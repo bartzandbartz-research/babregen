@@ -195,8 +195,10 @@ accepted patch is committed alone.
 | [review.improve.check](review.improve.check.qmd#babregen.review.improve.check) | Verify a directory of suggestions as far as it has come, as the gate does. |
 | [review.improve.apply](review.improve.apply.qmd#babregen.review.improve.apply) | Apply each accepted patch and commit it alone. |
 | [review.improve.report](review.improve.report.qmd#babregen.review.improve.report) | What a directory of suggestions says, as Markdown. |
+| [review.improve.patched](review.improve.patched.qmd#babregen.review.improve.patched) | The files that a unified diff changes, with their new texts. |
+| [review.improve.sentence_fault](review.improve.sentence_fault.qmd#babregen.review.improve.sentence_fault) | Why changed files are no edit of prose that may reach the bundle, or ``""``. |
 | [review.improve.Result](review.improve.Result.qmd#babregen.review.improve.Result) | What the check of one suggested evaluation found. |
-| [review.improve.Checker](review.improve.Checker.qmd#babregen.review.improve.Checker) | The check of a suggestion, from the manifest and a row with unit, intent, code and the |
+| [review.improve.Checker](review.improve.Checker.qmd#babregen.review.improve.Checker) | The check of a suggestion, from the manifest and a row with unit, id, kind, intent, code and |
 | [review.improve.Checked](review.improve.Checked.qmd#babregen.review.improve.Checked) | What `check` found (see `babregen.review.gate.Checked`). |
 | [review.improve.Failed](review.improve.Failed.qmd#babregen.review.improve.Failed) | Checked content fails: one line for each problem (see `babregen.review.gate.Failed`). |
 

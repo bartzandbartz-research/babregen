@@ -88,7 +88,7 @@ belongs in ``make guard``; what it archives can be judged again with ``babregen 
 Usage::
 
     babregen run core.calc --model my-model --model-sha256 <64 hex digits> \
-        --context-length 32768 --protocol <decision id> \
+        --context-length 65536 --protocol <decision id> \
         --allow src/samplepkg/core/helpers.py
 
 ## Classes

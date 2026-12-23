@@ -8,7 +8,7 @@ drivers.summary.summarise(
     *,
     seed=1,
     temperature=0.2,
-    max_tokens=16384,
+    max_tokens=SUMMARY_TOKENS,
     timeout=1800.0,
 )
 ```
@@ -21,15 +21,15 @@ the content of the reply, without a ``<think>`` block.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name        | Type             | Description                                                                                            | Default    |
-|-------------|------------------|--------------------------------------------------------------------------------------------------------|------------|
-| endpoint    | [str](`str`)     | Base URL of the server; ``http://localhost:PORT``, ``http://127.0.0.1:PORT`` or ``http://[::1]:PORT``. | _required_ |
-| model       | [str](`str`)     | The identifier of the model in the server.                                                             | _required_ |
-| report      | [str](`str`)     | The report text.                                                                                       | _required_ |
-| seed        | [int](`int`)     | The seed of the request. Defaults to 1.                                                                | `1`        |
-| temperature | [float](`float`) | The sampling temperature. Defaults to 0.2.                                                             | `0.2`      |
-| max_tokens  | [int](`int`)     | The upper bound of the reply, the reasoning included. Defaults to 16384.                               | `16384`    |
-| timeout     | [float](`float`) | Seconds that the whole request may take. Defaults to 1800.0.                                           | `1800.0`   |
+| Name        | Type             | Description                                                                                            | Default          |
+|-------------|------------------|--------------------------------------------------------------------------------------------------------|------------------|
+| endpoint    | [str](`str`)     | Base URL of the server; ``http://localhost:PORT``, ``http://127.0.0.1:PORT`` or ``http://[::1]:PORT``. | _required_       |
+| model       | [str](`str`)     | The identifier of the model in the server.                                                             | _required_       |
+| report      | [str](`str`)     | The report text.                                                                                       | _required_       |
+| seed        | [int](`int`)     | The seed of the request. Defaults to 1.                                                                | `1`              |
+| temperature | [float](`float`) | The sampling temperature. Defaults to 0.2.                                                             | `0.2`            |
+| max_tokens  | [int](`int`)     | The upper bound of the reply, the reasoning included. Defaults to `babregen._tools.SUMMARY_TOKENS`.    | `SUMMARY_TOKENS` |
+| timeout     | [float](`float`) | Seconds that the whole request may take. Defaults to 1800.0.                                           | `1800.0`         |
 
 ## Returns {.doc-section .doc-section-returns}
 

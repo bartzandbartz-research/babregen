@@ -15,9 +15,9 @@ What a directory of suggestions says, as Markdown.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type         | Description                                                      |
-|--------|--------------|------------------------------------------------------------------|
-| str    | [str](`str`) | One table with a row for each suggestion, and what is not shown. |
+| Name   | Type         | Description                                                                                                                                           |
+|--------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | One table with a row for each suggestion, what is not shown, the gaps that are still without an evaluation, and for sentences the limit of the check. |
 
 ## Examples {.doc-section .doc-section-examples}
 

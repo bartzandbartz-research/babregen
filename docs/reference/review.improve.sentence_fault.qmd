@@ -1,0 +1,42 @@
+# review.improve.sentence_fault { #babregen.review.improve.sentence_fault }
+
+```python
+review.improve.sentence_fault(record, old, new, sources, bundle)
+```
+
+Why changed files are no edit of prose that may reach the bundle, or ``""``.
+
+The unit record must be the same without the summary and without the invariant and
+the reason of each intent item. Any other file is a module and must be the same
+without the lines of its docstrings. No added line may hold a line of at least four
+tokens of one of the `sources`, read without their docstrings, and no number with at
+least five significant digits, unless the bundle holds it already.
+
+The rule finds a copy. It does not find a paraphrase: a sentence that says in words
+what a line of the module does passes.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                                               | Description                                             | Default    |
+|---------|--------------------------------------------------------------------|---------------------------------------------------------|------------|
+| record  | [str](`str`)                                                       | The path of the unit record among the files.            | _required_ |
+| old     | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] | The texts before the change, by path.                   | _required_ |
+| new     | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] | The texts of the changed files, by path.                | _required_ |
+| sources | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]             | The module of the unit and the candidates of the study. | _required_ |
+| bundle  | [str](`str`)                                                       | The bundle of the unit before the change.               | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                  |
+|--------|--------------|----------------------------------------------|
+| str    | [str](`str`) | The reason as a phrase, or the empty string. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.improve import sentence_fault
+
+old = {"r.toml": 'summary = "Adds two numbers."\npace = "slow"\n'}
+new = {"r.toml": old["r.toml"].replace("slow", "fast")}
+print(sentence_fault("r.toml", old, new, [], ""))
+```

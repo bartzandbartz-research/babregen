@@ -1,0 +1,38 @@
+# review.improve.patched { #babregen.review.improve.patched }
+
+```python
+review.improve.patched(files, patch)
+```
+
+The files that a unified diff changes, with their new texts.
+
+    A hunk is placed by its lines and not by its line numbers, so that a patch still
+    applies after another one moved the lines. The lines that a hunk removes or keeps
+    must stand in the file exactly once.
+
+    Args:
+        files: The texts that the patch may change, by the path that the patch names
+            after ``+++ b/``.
+        patch: The unified diff.
+
+    Returns:
+        dict[str, str]: The new text of each file that differs.
+
+    Raises:
+        ValueError: With the reason as a phrase, if the text is no unified diff, names
+            another file or does not apply.
+
+    Examples:
+        ```{python}
+        from babregen.review.improve import patched
+
+        patch = "--- a/r.toml
++++ b/r.toml
+@@ -1 +1 @@
+-a = 1
++a = 2
+"
+        print(patched({"r.toml": "a = 1
+b = 1
+"}, patch))
+        ```
