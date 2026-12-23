@@ -417,10 +417,8 @@ def test_check_names_a_file_changed_after_the_intake(flow, file, old, new, probl
 def test_check_names_a_suggestion_removed_after_the_intake(flow):
     flow.complete()
     path = flow.sealed("proposals")
-    head, first, rest = path.read_text().partition("[[proposal]]")
-    path.write_text(
-        head + rest.partition("[[proposal]]")[1] + rest.partition("[[proposal]]")[2]
-    )
+    head, mark, rest = path.read_text().partition("[[proposal]]")
+    path.write_text(head + mark + rest.partition(mark)[2])
     assert coding.check(flow.spec, flow.dir).problems
 
 
