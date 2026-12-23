@@ -233,3 +233,11 @@ note = "resolves the commit with commit_of and reads the architecture of it with
 ref = "src/babregen/review/_sealed.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/review/improve.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"

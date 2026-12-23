@@ -576,3 +576,15 @@ note = "compares the counts of a run with Tally"
 ref = "src/babregen/review/_sealed.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/review/improve.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_improve.py"
+kind = "test"

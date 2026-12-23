@@ -409,3 +409,11 @@ note = "expects ConfigurationError from the run against a package that is not ob
 ref = "src/babregen/review/_sealed.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/review/improve.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"

@@ -21,12 +21,14 @@ __all__ = [
     "CODING_STATUS",
     "CODING_STEPS",
     "CODING_VOCABULARY",
+    "DECISIONS",
     "GATE_STATUS",
     "GATE_STEPS",
     "GATE_VOCABULARY",
     "PLANT_PROBABILITY",
     "PROTOCOLS",
     "RATINGS",
+    "SUGGESTIONS",
     "TOOL_FAILURE",
     "VERDICTS",
     "Term",
@@ -128,6 +130,16 @@ RATINGS: tuple[Term, ...] = (
     ),
 )
 """What a rater can answer for a surviving mutant: a verdict, or ``unknown``."""
+
+SUGGESTIONS = ("evaluation",)
+"""The kinds of a suggestion of `babregen improve`."""
+
+DECISIONS: tuple[Term, ...] = (
+    Term("accept", "apply the suggestion as it stands."),
+    Term("change", "apply the text as you edited it below; it is checked again."),
+    Term("refuse", "apply nothing."),
+)
+"""What a person can answer for a suggestion."""
 
 PLANT_PROBABILITY = 0.1
 """The probability with which the proposal of a surviving mutant or of a failure pattern is

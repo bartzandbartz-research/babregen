@@ -70,6 +70,7 @@ fieldset label.choice .small{display:block;margin-left:1.5rem}
 pre.change .a{background:#e3ecdf}pre.change .d{background:#efe0dc}pre.change .m{background:#fff3cd}
 fieldset label.part{display:block}select{font:inherit;margin-left:.5rem}
 label.text{display:block;font-weight:600;margin:.7rem 0}
+textarea.code{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre;tab-size:4}
 input[type=text],textarea{display:block;width:100%;box-sizing:border-box;font:inherit;margin-top:.2rem}
 .storage{margin:0;padding:.4rem 1.5rem;background:#fff3cd;color:#664d03}
 .error{color:#a01818;font-weight:600}.saved{color:#1d6b2f;font-weight:600;margin-left:.6rem}
@@ -189,6 +190,8 @@ function read(form, st) {
       for (const list of block.querySelectorAll("select")) {
         if (list.value) st[key][list.dataset.part] = list.value;
       }
+    } else if (block.dataset.kind === "code") {
+      st[key] = block.querySelector("textarea").value;
     } else {
       st[key] = block.querySelector("input,textarea").value.trim().replace(/\s+/g, " ");
     }
@@ -201,6 +204,9 @@ function fill(form, st) {
       for (const input of block.querySelectorAll("input")) input.checked = input.value === value;
     } else if (block.dataset.kind === "apart") {
       for (const list of block.querySelectorAll("select")) list.value = value[list.dataset.part] || "";
+    } else if (block.dataset.kind === "code") {
+      const box = block.querySelector("textarea");
+      box.value = st[key] === undefined ? box.defaultValue : value;
     } else {
       block.querySelector("input,textarea").value = value;
     }
@@ -212,6 +218,7 @@ function lock(form, locked) {
   find(form, "[data-change]").hidden = !locked;
 }
 function shown(value) {
+  if (String(value).includes("\n")) return "(see the item)";
   if (!value || typeof value !== "object") return value || "";
   return Object.keys(value).map(part => part + ": " + value[part]).join(", ");
 }

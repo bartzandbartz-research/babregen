@@ -92,6 +92,10 @@ babregen gate prepare DIR REPORT... -- ARGV...
 babregen gate intake DIR FILE        #   and report; one offline page, one question for each
 babregen gate check DIR              #   group of mutants at one place; ARGV is the proposer
 babregen gate report DIR             #   what the ratings say and the change each verdict asks for
+babregen improve prepare DIR STUDY -- ARGV...
+                                     # suggested evaluations for the gaps of a study, each run
+babregen improve intake DIR FILE     #   before the person reads it: one patch for each accepted
+babregen improve apply DIR           #   one, then one commit for each patch
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen plan [FILE] [--protocol ID] [--study NAME]
                                      # the plan of a study in regen/ui.toml: show it, or write it

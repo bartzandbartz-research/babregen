@@ -4,6 +4,9 @@
 
 ### Features
 
+* **improve:** a command brings the gaps of a study back as suggested evaluations
+  * `babregen improve prepare | intake | check | report | apply`. A proposer suggests test functions for surviving mutants with the verdict `gap`. Each one is run before a person reads it, and one that fails a check is not shown. No suggestion is planted. The intake writes one patch for each accepted suggestion, and `apply` commits each patch alone.
+  * New: the module `review/improve.py`, `babregen.mutation.kills`, six file kinds `improve*`, the question kind `code` of a review page and `Item.code`.
 * **study:** the report says what needs a decision as a table with links
   * One row for each decision, and one row for recommendations that share their repair. Runs, evaluations, intent items, mutants, files and numbers R are links. Long lists are folded in the page. The chart of the stages has bars for the coding and the changes. The row of RQ5 names the cause of its status, and the section of RQ4 counts the honest suggestions that met `unknown`.
   * `Recommendation` gains `rule`, `unit`, `subject`, `short` and `todo`. `Study` gains `targets`.

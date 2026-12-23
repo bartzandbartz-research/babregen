@@ -656,6 +656,12 @@ FILES = {
     "gate-seal": ("`seal.toml`", "`gate prepare`"),
     "gate-rating": ("`gate-<hash8>.toml` (downloaded), `rating.toml` (taken in)", "the page; `gate intake` copies the bytes"),
     "gate-verdicts": ("`verdicts.toml`", "`gate intake`"),
+    "improve": ("`improve.toml`", "`improve prepare`"),
+    "improve-proposals": ("`sealed/proposals.toml` (the suggestions)", "the proposer; `improve prepare` adds a salt"),
+    "improve-draw": ("`sealed/draw.toml` (no item is drawn)", "`improve prepare`"),
+    "improve-seal": ("`seal.toml`", "`improve prepare`"),
+    "improve-rating": ("`improve-<hash8>.toml` (downloaded), `rating.toml` (taken in)", "the page; `improve intake` copies the bytes"),
+    "improve-decisions": ("`decisions.toml`", "`improve intake`"),
 }
 assert set(FILES) == set(REVIEW_FIELDS), "a file kind has no row"
 rows = ["| kind | file | written by |", "|:--|:--|:--|"]

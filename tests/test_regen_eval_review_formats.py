@@ -3,7 +3,7 @@
 
 """Durable evaluations of the file formats of the review (`babregen.review.formats`).
 
-They bind to the public contract: the 13 kinds, a strict `load`, a byte-stable `dump`
+They bind to the public contract: the 19 kinds, a strict `load`, a byte-stable `dump`
 with ``format`` first. Every datum is a fixture (the rater is ``fixture-rater``).
 """
 
@@ -44,6 +44,12 @@ KIND_NAMES = {
     "gate-seal",
     "gate-rating",
     "gate-verdicts",
+    "improve",
+    "improve-proposals",
+    "improve-draw",
+    "improve-seal",
+    "improve-rating",
+    "improve-decisions",
 }
 
 
@@ -53,7 +59,7 @@ def written(tmp_path: Path, kind: str, data: dict | None = None) -> Path:
     return path
 
 
-def test_the_thirteen_kinds_are_pinned():
+def test_every_kind_is_pinned():
     assert set(KINDS) == KIND_NAMES == set(FIELDS) == set(DATA)
     assert FORMAT == 1
 

@@ -255,3 +255,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_profiles.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"

@@ -33,6 +33,7 @@ refused).
 | [`add`](#add) | add a decision record, an intent item, a consumer, a deviation, an observation or a suggestion | yes | the record |
 | [`coding`](#coding) | code the failures of rejected runs: one offline page, one question for each cause, a sealed draw | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on one offline page, with sealed planted proposals | yes | a review directory |
+| [`improve`](#improve) | accept suggested evaluations for the gaps of a study one by one and commit them | yes | a review directory, then tests and records |
 | [`run`](#run) | regenerate a unit with a local model, with the options of a profile | yes | a run directory |
 | [`plan`](#plan) | the plan of a study in `regen/ui.toml`: show it, or write it from a plan file | yes | `regen/ui.toml` |
 
@@ -1190,6 +1191,42 @@ babregen("gate", "prepare", "regen/runs/study/gate", "regen/runs/study/mutants.t
          keep=lambda x: x.startswith(("sealed", "next")))
 babregen("gate", "check", "regen/runs/study/gate")
 babregen("gate", "report", "regen/runs/study/gate", "--format", "json", head=6)
+```
+
+## improve {#improve}
+
+`babregen improve prepare DIR STUDY [--rater NAME] [--timeout S] -- ARGV...`,
+`babregen improve intake DIR FILE`, `babregen improve check DIR`,
+`babregen improve report DIR` and `babregen improve apply DIR` bring what a study report
+recommends back to the records. The one kind of suggestion so far is the evaluation: a new
+test function for surviving mutants that the gate rated `gap`, added to the evaluation file of
+its intent item, and its name added to the list `evaluations` of that item. `STUDY` is the
+study directory with a finished gate, and `DIR` a directory beside it, for example
+`regen/runs/study-improve`. The study and the records must be committed. The study is only
+read.
+
+`prepare` writes `DIR/improve.toml` (the mutants with their reasons, the intent items, the
+accepted rebuilds and the hashes of every file it used) and `BRIEF.md`, and runs the proposer
+`ARGV` once with `{pass}` replaced by `honest` and `{dir}` by `DIR`. The proposer reads the
+brief and writes `DIR/sealed/proposals.toml`. Each `[[proposal]]` has `unit`, `id` (the first
+mutant that it kills), `kind = "evaluation"`, `intent`, `kills`, `code` and `reason`. Each
+function is then checked by running it. It must be one new test function that parses, imports
+nothing and uses no private name, pass twice with the original module and fail with every
+mutant that it claims. A function that fails a check is not shown, and the page names the
+check. The page `improve.html` says for each function which mutants it kills and on how many
+accepted rebuilds of the study it passes. No suggestion is planted. A run is stopped after
+`--timeout` seconds (120).
+
+On the page the person accepts, changes or refuses each suggestion and gives a reason. The
+function can be edited there. `intake` checks an edited function again, writes
+`decisions.toml` and one file `patches/<n>-<name>.patch` for each accepted suggestion, and
+writes nothing outside `DIR`. Then commit `DIR`. `apply` refuses a tree that is not clean, a
+study that is not complete and a patch that does not apply. Otherwise it applies each patch
+and commits it alone, and prints what `babregen check` and `babregen stale` say. `check`
+verifies the files at any stage, and `report` prints what became of each suggestion.
+
+```{python}
+babregen("improve", "prepare", "--help", head=6)
 ```
 
 ## run {#run}

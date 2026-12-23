@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The file formats of the review: one table of fields for the thirteen kinds of file
-that the two human steps and `babregen mutate --out` write, a strict loader and a byte-stable
+The file formats of the review: one table of fields for the nineteen kinds of file
+that the human steps and `babregen mutate --out` write, a strict loader and a byte-stable
 writer. The words that the table allows are the vocabularies of the codebook and the gate, in
 `babregen.review.vocab`."""
 pace = "slow"
@@ -85,8 +85,8 @@ note = ""
 id = "FMT-1"
 scope = "FIELDS, KINDS, FORMAT and the vocabularies of babregen.review.vocab"
 invariant = """
-Every file of the two human steps and the file of `babregen mutate --out` has one kind in the
-single table FIELDS (thirteen kinds), and the table is the only list of their keys. Every file
+Every file of the human steps and the file of `babregen mutate --out` has one kind in the
+single table FIELDS (nineteen kinds), and the table is the only list of their keys. Every file
 starts with `format = 1`. The words that the table allows are the vocabularies of the coding
 `coding/2` and of the gate `gate/3`: three categories and three verdicts. A rater may also
 answer unknown, and a proposal may not; a run that the tool failed has the category
@@ -99,7 +99,7 @@ wrote it, and counts of different projects stay comparable only while the words 
 second list of keys, or a vocabulary that a project could change, would let two files of the
 same kind differ without anyone noticing."""
 evaluations = [
-    "test_the_thirteen_kinds_are_pinned",
+    "test_every_kind_is_pinned",
     "test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate",
     "test_a_rater_may_answer_unknown_and_a_proposal_may_not_be_unknown",
     "test_a_proposals_file_may_carry_a_salt_after_format_and_hold_no_proposal",
@@ -191,3 +191,11 @@ note = ""
 ref = "src/babregen/review/_sealed.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_improve.py"
+kind = "test"

@@ -792,3 +792,7 @@ evaluations = [
     "test_a_long_list_is_folded_and_an_undecided_coder_is_named",
 ]
 decisions = ["report-names-what-needs-a-decision"]
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"

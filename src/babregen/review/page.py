@@ -98,9 +98,10 @@ class Question:
         key (str): The state key; it is also the key of the export column that reads it.
         label (str): The question as shown.
         kind (str): ``radio`` (one of `choices`), ``text`` (a few lines, kept as one
-            line with single blanks) or ``apart`` (for each part of the item a list with
+            line with single blanks), ``apart`` (for each part of the item a list with
             "as the group" and the `choices`; asked only of an item with more than one
-            part, and exported as the table inside the row of the item).
+            part, and exported as the table inside the row of the item) or ``code``
+            (a text that starts as `Item.code` and is kept with its lines).
         choices (tuple[Term, ...]): The options of a ``radio``; never pre-selected. Each
             is shown with its definition and its hint, so that the page needs no separate
             table of the words. For an ``apart``, what a part can get in place of the
@@ -150,6 +151,7 @@ class Item:
             for several things: the id and the label of each (see ``apart``).
         lead_html (str): Shown above the item, outside it and always visible: what the
             item shares with the items that follow.
+        code (str): The text that a ``code`` question starts with.
 
     Examples:
         ```{python}
@@ -167,6 +169,7 @@ class Item:
     consts: Mapping[str, str | int | bool] = field(default_factory=dict)
     parts: tuple[tuple[str, str], ...] = ()
     lead_html: str = ""
+    code: str = ""
 
 
 @dataclass(frozen=True)
@@ -368,6 +371,11 @@ def _question(item: Item, q: Question) -> str:
             f"{rows}</fieldset>"
         )
     control = f'<textarea name="{esc(name)}" rows="3"></textarea>'
+    if q.kind == "code":
+        control = (
+            f'<textarea name="{esc(name)}" rows="{item.code.count(chr(10)) + 2}" '
+            f'class="code" spellcheck="false">{esc(item.code)}</textarea>'
+        )
     return f'<label class="text" {attrs}>{label}{note}{control}</label>'
 
 
@@ -480,8 +488,8 @@ def _check(spec: PageSpec) -> None:
         raise ConfigurationError("a page needs questions")
     radios = [q.key for q in spec.questions if q.kind == "radio"]
     for q in spec.questions:
-        if q.kind not in ("radio", "text", "apart") or (
-            q.kind != "text" and not q.choices
+        if q.kind not in ("radio", "text", "apart", "code") or (
+            q.kind in ("radio", "apart") and not q.choices
         ):
             raise ConfigurationError(f"question {q.key}: bad kind or no choices")
         if q.kind == "apart" and q.of not in radios:

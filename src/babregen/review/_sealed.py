@@ -133,6 +133,7 @@ class Review:
         item (str): The word for an item in a message.
         result (str): The file that the intake writes beside ``rating.toml``.
         rated (str): The stage of `status` after the intake and before the commit.
+        probability (float): With what probability an item is drawn; 0 plants nothing.
     """
 
     name: str
@@ -145,6 +146,7 @@ class Review:
     item: str
     result: str
     rated: str
+    probability: float = vocab.PLANT_PROBABILITY
 
     def key(self, row: Mapping[str, object], rating: bool = False) -> str:
         """The name that a row is about, such as ``unit:M003``."""
@@ -463,7 +465,7 @@ def _drawn(s: Session, seed: str, honest: Mapping[str, dict]) -> dict[str, str]:
     return {
         key: word
         for name, word in draw(
-            seed, answers, s.review.words, together=s.together
+            seed, answers, s.review.words, s.review.probability, s.together
         ).items()
         for key in s.members(name)
     }
@@ -498,7 +500,7 @@ def _proposed(s: Session, proposer: Sequence[str], directory: object) -> None:
             {
                 "salt": secrets.token_hex(32),
                 "seed": seed,
-                "probability": vocab.PLANT_PROBABILITY,
+                "probability": review.probability,
                 "drawn": rows,
             },
         )
@@ -947,10 +949,10 @@ def _opened_problems(
     out: list[str] = []
     honest = {key: str(row[answer]) for key, row in opened.honest.items()}
     seed = str(opened.draw["seed"])
-    if opened.draw["probability"] != vocab.PLANT_PROBABILITY:
+    if opened.draw["probability"] != review.probability:
         out.append(
             f"sealed/draw.toml: probability is {opened.draw['probability']}, the rule "
-            f"gives {vocab.PLANT_PROBABILITY}"
+            f"gives {review.probability}"
         )
     elif opened.drawn != _drawn(s, seed, opened.honest):
         out.append(

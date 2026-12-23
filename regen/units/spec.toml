@@ -751,3 +751,15 @@ note = "loads the evidence records that a run wrote and expects SpecError for an
 ref = "tests/coding_project.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/review/improve.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_improve.py"
+kind = "test"

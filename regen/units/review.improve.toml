@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The review of `babregen improve`: a proposer suggests new evaluations for the surviving
+mutants with the verdict gap of a study, each is checked by running it, a person accepts,
+changes or refuses each one on an offline page, the intake writes one patch for each accepted
+one and apply commits each patch alone. The facts of the study and the run of a suggestion
+come from the command `babregen.commands.improve`."""
+pace = "fast"
+public = [
+    "Checked",
+    "Checker",
+    "Failed",
+    "Result",
+    "apply",
+    "check",
+    "intake",
+    "prepare",
+    "report",
+]
+depends_on = [
+    "babregen._git",
+    "babregen._tools",
+    "babregen.judge",
+    "babregen.review",
+    "babregen.review._engine",
+    "babregen.review._sealed",
+    "babregen.review.page",
+    "babregen.review.vocab",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_improve.py"]
+unit_tests = []
+
+[[consumers]]
+ref = "src/babregen/commands/improve.py"
+kind = "code"
+note = "gives the facts of the study and the check of a suggestion, and runs each step"
+
+[[intent]]
+id = "IMP-1"
+scope = "prepare, the check of a suggestion"
+invariant = """
+A suggestion is shown only if it is one new test function of the file of its intent item that
+parses, imports nothing and uses no private name, passes twice with the original module and
+fails with every mutant that it claims. What is not shown is named with the check that failed.
+The page says which mutants a shown function kills and on how many accepted rebuilds of the
+study it passes. No suggestion is planted and no answer is preselected. If no suggestion
+passes, nothing is sealed and the proposer is asked again."""
+reason = """
+A person who reads a test that fails or kills nothing loses time and may still accept it. What
+a run can decide is decided by a run, so that the person judges only the promise."""
+evaluations = [
+    "test_only_a_suggestion_that_passes_every_check_is_shown",
+    "test_a_round_without_a_suggestion_that_passes_is_refused",
+    "test_a_suggestion_must_be_one_new_public_test",
+    "test_kills_says_where_one_function_fails",
+]
+decisions = ["report-to-records"]
+
+[[intent]]
+id = "IMP-2"
+scope = "intake"
+invariant = """
+The intake writes one patch for each accepted or changed suggestion and no file outside the
+directory. An edited function is checked again, and a text that was edited under accept or
+refuse is refused. The answers are refused if a file that the suggestions were made from
+changed."""
+reason = """
+The records and the tests are the authority of a project. Nothing may reach them without a
+commit of its own, and nothing that was not checked in the form in which it is applied."""
+evaluations = [
+    "test_the_intake_writes_patches_only_and_apply_commits_each_one_alone",
+    "test_an_edited_text_is_checked_again_and_a_refusal_writes_no_patch",
+    "test_the_intake_refuses_answers_about_files_that_changed",
+]
+decisions = ["report-to-records", "suggestions-are-accepted-by-a-person"]
+
+[[intent]]
+id = "IMP-3"
+scope = "apply"
+invariant = """
+apply refuses a tree that is not clean and patches that do not all apply, and then changes
+nothing. Otherwise it commits each accepted patch alone, with the item in the message, and the
+finished study stays as it was."""
+reason = """
+One commit for each suggestion lets a person take one back and see where a test came from. A
+study that changed after it ran would no longer say what happened."""
+evaluations = ["test_the_intake_writes_patches_only_and_apply_commits_each_one_alone"]
+decisions = ["report-to-records"]

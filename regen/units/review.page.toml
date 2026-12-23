@@ -106,7 +106,8 @@ can be hidden in the file. Each item has a start button, the facts and one set o
 item that stands for several things names them as its parts, and a question of the kind
 `apart` offers each part a list with the entry "as the group" first and then the choices; an
 item with fewer than two parts is not asked it, and the script saves no part whose answer
-repeats the answer of its item. A save closes the fields,
+repeats the answer of its item. A question of the kind `code` starts with the text
+of its item and is exported with its lines. A save closes the fields,
 the button "Change" opens them again, and a table at the end of the page lists the answers, so
 that the hand-in of the page is final and the single save is not. A choice stands with its
 definition and its hint. A skipped question is not asked. A question may need an answer only where two values differ, one
@@ -124,6 +125,7 @@ evaluations = [
     "test_a_page_with_bad_items_or_questions_is_refused",
     "test_an_item_with_several_parts_offers_each_part_an_answer_of_its_own",
     "test_the_script_refuses_a_part_that_repeats_the_answer_of_its_item",
+    "test_a_code_field_starts_with_the_text_and_is_exported_with_its_lines",
 ]
 decisions = ["review-pages", "review-pages-support-the-rater"]
 
@@ -227,3 +229,7 @@ decisions = ["review-pages"]
 ref = "src/babregen/review/_sealed.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/review/improve.py"
+kind = "code"

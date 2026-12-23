@@ -530,6 +530,50 @@ def test_the_export_equals_dump_byte_for_byte_for_the_gate(tmp_path: Path):
 
 
 @needs_node
+def test_a_code_field_starts_with_the_text_and_is_exported_with_its_lines(
+    tmp_path: Path,
+):
+    text = 'def test_a():\n    assert f("<b>") == 1\n'
+    spec = PageSpec(
+        title="Code",
+        items=(
+            Item("i1", "I1", consts={"item": "I1", "kind": "evaluation"}, code=text),
+        ),
+        questions=(
+            Question("decision", "Decision", choices=CODINGS),
+            Question("code", "The function", kind="code", required=False),
+        ),
+        start_key="shown_at",
+        save_key="rated_at",
+        meta=(MetaField("rater", "Your name"),),
+        kind="improve-rating",
+        file_prefix="improve",
+        top=(
+            Column("format", "const", value=1),
+            Column("rater", "meta"),
+            Column("page_sha256", "meta"),
+            Column("exported_at", "meta"),
+        ),
+        columns=(
+            Column("item", "item"),
+            Column("decision", "state"),
+            Column("reason", "const", value="ok"),
+            Column("code", "state"),
+            Column("shown_at", "state"),
+            Column("rated_at", "state"),
+            Column("proposal", "item", name="kind"),
+        ),
+    )
+    page = build_page(spec)
+    field = 'class="code" spellcheck="false">def test_a():\n'
+    assert field in page and "&lt;b&gt;" in page
+    meta = {"rater": RATER, "page_sha256": page_sha256(spec), "exported_at": T3}
+    state = {"shown_at": T0, "rated_at": T1, "decision": "unknown", "code": text}
+    out = run_node(tmp_path, page, meta, {"i1": state})
+    assert tomllib.loads(out)["rating"][0]["code"] == text
+
+
+@needs_node
 def test_the_whole_script_is_valid_javascript(tmp_path: Path):
     page = build_page(coding_spec())
     script = re.search(r"<script>(.*?)</script>", page, re.DOTALL).group(1)

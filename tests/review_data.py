@@ -286,6 +286,104 @@ DATA: dict[str, dict] = {
     },
 }
 
+_SUGGESTION = {
+    "unit": "mathregen.primes",
+    "id": "M003",
+    "kind": "evaluation",
+}
+
+DATA.update(
+    {
+        "improve": {
+            "babregen_version": "2.0.0",
+            "created": T0,
+            "study": "regen/runs/study",
+            "commit": COMMIT,
+            "input": [{"path": "src/mathregen/primes.py", "sha256": H["a"]}],
+            "intent": [
+                {
+                    "unit": "mathregen.primes",
+                    "id": "P-1",
+                    "invariant": "fixture invariant",
+                    "path": "tests/test_regen_eval_primes.py",
+                }
+            ],
+            "mutant": [
+                {
+                    "unit": "mathregen.primes",
+                    "id": "M003",
+                    "module": "src/mathregen/primes.py",
+                    "line": 3,
+                    "end_line": 3,
+                    "operator": "compare",
+                    "original": "n < 2",
+                    "mutated": "n <= 2",
+                    "diff": "-n < 2\n+n <= 2\n",
+                    "reason": "fixture reason",
+                }
+            ],
+        },
+        "improve-proposals": {
+            "proposed_by": "fixture-agent",
+            "proposal": [
+                {
+                    **_SUGGESTION,
+                    "intent": "P-1",
+                    "kills": ["M003"],
+                    "code": "def test_two():\n    assert is_prime(2)\n",
+                    "reason": "fixture reason",
+                }
+            ],
+        },
+        "improve-draw": {"salt": H["a"], "seed": H["b"], "probability": 0.0},
+        "improve-seal": {
+            "sealed_at": T0,
+            "improve_sha256": H["a"],
+            "items": 1,
+            "proposals_sha256": H["b"],
+            "planted_sha256": H["c"],
+            "draw_sha256": H["d"],
+            "page_sha256": H["e"],
+        },
+        "improve-rating": {
+            "rater": RATER,
+            "page_sha256": H["e"],
+            "exported_at": T3,
+            "rating": [
+                {
+                    "item": "I1",
+                    "decision": "refuse",
+                    "reason": "fixture reason",
+                    "code": "",
+                    "shown_at": T0,
+                    "rated_at": T1,
+                    "proposal": "evaluation",
+                }
+            ],
+        },
+        "improve-decisions": {
+            "rater": RATER,
+            "written_at": T3,
+            "suggestion": [
+                {
+                    "item": "I1",
+                    "unit": "mathregen.primes",
+                    "intent": "P-1",
+                    "path": "tests/test_regen_eval_primes.py",
+                    "function": "test_two",
+                    "decision": "refuse",
+                    "reason": "fixture reason",
+                    "kills": ["M003"],
+                    "passes": 0,
+                    "rebuilds": 0,
+                    "patch": "",
+                    "patch_sha256": "",
+                }
+            ],
+        },
+    }
+)
+
 
 def refuse_reads(monkeypatch, *folders: str) -> None:
     """Make every read of a file below a folder with one of these names an error.

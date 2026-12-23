@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-23, from the plan that the owner approved on that day. The owner
+# reads the record, rewrites what he sees differently and sets approved_by; nobody else does.
+
+title = "What a study report recommends comes back to the records as suggestions that a person accepts one by one"
+date = 2026-12-23
+status = "active"
+driver = """
+The report of the study on cmaregen of December 2026 ended with recommendations and said that
+the tool acts on none of them. A surviving mutant with the verdict gap asks for a new
+evaluation, and writing it was work by hand. The owner asked on 2026-12-23 for a loop: records,
+study, report, suggestions of a language model, review by the maintainer, applied and committed
+changes, next study."""
+decision = """
+(1) `babregen improve` is a review of its own with a directory beside the study. A proposer
+writes suggestions. The tool checks each one without a model before a person reads it, and a
+suggestion that fails a check is not shown. The person accepts, changes or refuses each
+suggestion on its own and gives a reason. A changed text is checked again.
+(2) No suggestion is planted: the draw probability is 0 and the review is open.
+(3) The only kind so far is the evaluation, from the verdict gap: one new test function and the
+intent item that names it. It must parse, import nothing and use no private name, pass twice on
+the original module and fail on each mutant that it claims. The page says on how many accepted
+rebuilds of the study it passes.
+(4) The intake writes one patch for each accepted suggestion and nothing outside the directory.
+`babregen improve apply` applies the patches to a clean tree and commits each one alone. The
+finished study is not changed.
+(5) A patch of a unit record inserts one name into the list `evaluations` of one intent item.
+This edits inside an existing block, which the writers of babregen never do (decision
+writers-only-append). The person sees the patch before it is applied, and the loader must read
+the new record as the old one with exactly this name appended.
+(6) The plan of the next study names the study before it with `follows`. Its report compares
+the named mutants, the first candidates that fail each evaluation, the accepted runs and the
+attempts without a candidate, and names the evaluations that came from suggestions.
+(7) What is lost. A suggested evaluation is written from the mutant that it shall kill, so a
+higher mutation score of the next study says nothing about other gaps. A person who accepts
+what he has not thought through turns a guess of a model into a promise of the records."""
+approved_by = "the owner approved the plan of the loop on 2026-12-23; he has not yet read the text of this record"
+evidence = [
+    "file:src/babregen/review/improve.py",
+    "file:src/babregen/mutation.py",
+    "file:regen/decisions/suggestions-are-accepted-by-a-person.toml",
+    "file:regen/decisions/writers-only-append.toml",
+]
+assumes = [
+    "a model that sees the change of a mutant and the evaluations of the unit can often write a test that kills it",
+    "a person can judge one short test function beside the change that it kills",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "let the model write into the records and review the diff of git"
+rejected_because = "a diff over several suggestions invites one yes for all of them, which the decision suggestions-are-accepted-by-a-person forbids"
+
+[[alternatives]]
+option = "plant wrong suggestions as the gate and the coding do"
+rejected_because = "the owner chose an open review on 2026-12-23: the checks without a model carry the measurement, and an accepted plant would end in the records"

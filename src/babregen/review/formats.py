@@ -382,12 +382,137 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             ),
         ),
     ),
+    "improve": (
+        _FORMAT,
+        _t("babregen_version"),
+        _time("created"),
+        _t("study"),
+        _t("commit", pattern=_COMMIT),
+        _table("input", (_t("path"), _sha("sha256"))),
+        _table(
+            "intent",
+            (_t("unit"), _t("id"), _t("invariant"), _t("path")),
+        ),
+        _table(
+            "mutant",
+            (
+                _t("unit"),
+                _t("id"),
+                _t("module"),
+                _i("line"),
+                _i("end_line"),
+                _t("operator"),
+                _t("original", blank=True),
+                _t("mutated", blank=True),
+                _t("diff"),
+                _t("reason"),
+            ),
+        ),
+        _table("rebuild", (_t("unit"), _t("run"), _t("path"), _sha("sha256")), False),
+        _table(
+            "item",
+            (
+                _t("id"),
+                _t("unit"),
+                _t("kind", vocab=vocab.SUGGESTIONS),
+                _t("intent"),
+                _t("path"),
+                _t("function"),
+                _t("code"),
+                _t("reason"),
+                Field("kills", "texts"),
+                _i("passes"),
+                _i("rebuilds"),
+            ),
+            required=False,
+        ),
+        _table("dropped", (_t("unit"), _t("id"), _t("why")), required=False),
+    ),
+    "improve-proposals": (
+        _FORMAT,
+        _t("salt", pattern=_SHA, required=False),
+        _t("proposed_by"),
+        _table(
+            "proposal",
+            (
+                _t("unit"),
+                _t("id"),
+                _t("kind", vocab=vocab.SUGGESTIONS),
+                _t("intent"),
+                Field("kills", "texts", required=False),
+                _t("code"),
+                _t("reason"),
+            ),
+            required=False,
+        ),
+    ),
+    "improve-draw": (
+        _FORMAT,
+        _t("salt", pattern=_SHA),
+        _t("seed", pattern=_SHA),
+        Field("probability", "float"),
+        _table(
+            "drawn",
+            (_t("unit"), _t("id"), _t("kind", vocab=vocab.SUGGESTIONS)),
+            required=False,
+        ),
+    ),
+    "improve-seal": (
+        _FORMAT,
+        _time("sealed_at"),
+        _sha("improve_sha256"),
+        _i("items"),
+        _sha("proposals_sha256"),
+        _sha("planted_sha256"),
+        _sha("draw_sha256"),
+        _sha("page_sha256"),
+    ),
+    "improve-rating": (
+        _FORMAT,
+        _t("rater"),
+        _sha("page_sha256"),
+        _time("exported_at"),
+        _table(
+            "rating",
+            (
+                _t("item"),
+                _t("decision", vocab=vocab.names(vocab.DECISIONS)),
+                _t("reason", oneline=True),
+                _t("code", blank=True),
+                _time("shown_at"),
+                _time("rated_at"),
+                _t("proposal", vocab=vocab.SUGGESTIONS),
+            ),
+        ),
+    ),
+    "improve-decisions": (
+        _FORMAT,
+        _t("rater"),
+        _time("written_at"),
+        _table(
+            "suggestion",
+            (
+                _t("item"),
+                _t("unit"),
+                _t("intent"),
+                _t("path"),
+                _t("function"),
+                _t("decision", vocab=vocab.names(vocab.DECISIONS)),
+                _t("reason"),
+                Field("kills", "texts"),
+                _i("passes"),
+                _i("rebuilds"),
+                _t("patch", blank=True),
+                _t("patch_sha256", blank=True),
+            ),
+        ),
+    ),
 }
 """The file kinds and their keys, in the order `dump` writes them. A key outside the
-table is an error. There are 12 kinds."""
+table is an error. There are 19 kinds."""
 
 KINDS = tuple(FIELDS)
-"""The names of the 12 file kinds."""
+"""The names of the 19 file kinds."""
 
 
 def _kind(kind: str) -> tuple[Field, ...]:
