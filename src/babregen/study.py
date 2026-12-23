@@ -419,6 +419,7 @@ class _AttemptRow(TypedDict):
     candidate_class: str
     failed: object
     errors: object
+    skipped: object
     failing: tuple[_Failing, ...]
     fences: tuple[int, ...]
     fence_lengths: tuple[int, ...]
@@ -565,8 +566,8 @@ class Study:
             the order of the report: by place, and by priority within a place.
         attempts (tuple[Mapping[str, object], ...]): One row for each attempt of a run:
             ``run``, ``unit``, ``n``, ``scored`` (a module was written and evaluated),
-            ``candidate_class`` (why none was, for example ``no_module``), ``failed``
-            and ``errors`` (the counts of the record), ``failing`` (for each failing
+            ``candidate_class`` (why none was, for example ``no_module``), ``failed``,
+            ``errors`` and ``skipped`` (the counts of the record), ``failing`` (for each failing
             evaluation that ``evaluations-<n>.txt`` lists: its file, its name and the
             last line of the failure), ``fences`` (for a ``no_module`` attempt, the
             number of backticks of each fence line of the reply in ``sessions.jsonl``)
@@ -632,15 +633,18 @@ class Study:
         follows (Mapping[str, object] | None): For a study whose plan names the study
             before it (``[plan.follows]``): ``study`` and ``improve`` (the two
             directories, ``improve`` may be ``""``), ``note`` (why nothing is compared,
-            or ``""``), ``counts`` (rows of unit, what is counted, the value of the
-            study before and the value of this study), ``evaluations`` (for each
-            evaluation that came from an accepted suggestion: ``function``, ``unit``,
+            or ``""``, and which accepted suggestions were not applied), ``counts``
+            (rows of unit, what is counted, the value of the study before and the value
+            of this study), ``evaluations`` (for each evaluation that came from an
+            accepted suggestion and is in an evaluation file of its unit: ``function``, ``unit``,
             ``intent``, ``item``, ``candidates`` and ``failing`` (the scored candidates
             of this study and those that fail it), ``rejected`` (the rejected runs whose
-            final candidate fails it) and ``alone`` (those of them whose final candidate
-            fails no evaluation that the study before had)) and ``sentences`` (for each
-            accepted sentence: ``unit``, ``intent``, ``item`` and ``path``). ``None`` for
-            a study that follows none.
+            final candidate fails it) and ``alone`` (those of them that nothing else
+            rejects: each evaluation that the candidate fails came from a suggestion
+            for this unit, none was skipped and no dependent failed)) and ``sentences``
+            (for each accepted sentence whose patch is in the files: ``unit``,
+            ``intent``, ``item`` and ``path``). ``None`` for a study that follows
+            none.
         targets (tuple[tuple[str, str], ...]): What a name of the report links to: pairs
             of the name (a run, a control, an evaluation, an intent item or a file) and
             a path below the project root, with ``#L<line>`` for an evaluation and an
@@ -906,6 +910,7 @@ def _attempts(directory: Path, name: str, unit: str, record: Row) -> list[_Attem
                 ),
                 "failed": attempt.get("evaluations_failed", 0),
                 "errors": attempt.get("evaluations_errors", 0),
+                "skipped": attempt.get("evaluations_skipped", 0),
                 "failing": tuple(failing),
                 "fences": (
                     tuple(
@@ -2004,6 +2009,33 @@ def _score(rows: Sequence[Row], unit: str) -> tuple[str, str, Counter]:
     return f"{killed} of {planted}", str(planted - killed), kept
 
 
+def _applied(spec: RegenSpec, root: Path, improve: str, row: Row) -> bool:
+    """Whether the files of the project hold what an accepted suggestion added: its
+    function in an evaluation file of the unit, or for a sentence the lines that its
+    patch adds."""
+    if row.get("kind") != "sentence":
+        unit = _full_unit(spec, str(row.get("unit", "")))
+        found = spec.units.get(unit)
+        define = rf"(?m)^def {re.escape(str(row.get('function')))}\("
+        return found is not None and any(
+            (root / path).is_file()
+            and re.search(define, (root / path).read_text(encoding="utf-8"))
+            for path in found.evaluations
+        )
+    patch = root / improve / str(row.get("patch", ""))
+    target = root / str(row.get("path", ""))
+    if not patch.is_file() or not target.is_file():
+        return False
+    # the context of a hunk may have changed since, so only the added blocks are sought
+    added = re.findall(
+        r"(?m)(?:^\+(?!\+\+ b/).*\n)+", patch.read_text(encoding="utf-8")
+    )
+    text = "\n" + target.read_text(encoding="utf-8")
+    return bool(added) and all(
+        "\n" + re.sub(r"(?m)^\+", "", block) in text for block in added
+    )
+
+
 def _follows(
     spec: RegenSpec,
     root: Path,
@@ -2071,18 +2103,27 @@ def _follows(
             "known to come from a suggestion."
         )
         return out
-    applied = [
+    accepted = [
         row
         for row in _tables(_toml(decisions), "suggestion")
         if row.get("decision") in ("accept", "change")
     ]
+    applied = [row for row in accepted if _applied(spec, root, improve, row)]
+    if missing := [row for row in accepted if row not in applied]:
+        out["note"] = (
+            "Accepted but not applied, so not counted: "
+            + _series([f"{r.get('item')} (`{r.get('function')}`)" for r in missing])
+            + "."
+        )
     out["sentences"] = [
         {k: str(row.get(k, "")) for k in ("unit", "intent", "item", "path")}
         for row in applied
         if row.get("kind") == "sentence"
     ]
-    added = {str(row.get("function")) for row in applied} - {
-        str(s["function"]) for s in applied if s.get("kind") == "sentence"
+    added = {
+        (str(row.get("unit")), str(row.get("function")))
+        for row in applied
+        if row.get("kind") != "sentence"
     }
     final = {(str(r["name"]), r["final_attempt"]): r for r in runs}
     for row in applied:
@@ -2104,7 +2145,11 @@ def _follows(
                 "failing": len(fail),
                 "rejected": len(ends),
                 "alone": sum(
-                    1 for a in ends if {entry[1] for entry in a["failing"]} <= added
+                    1
+                    for a in ends
+                    if {(a["unit"], entry[1]) for entry in a["failing"]} <= added
+                    and not a["skipped"]
+                    and not (final[(str(a["run"]), a["n"])]["dependents"] or (0, 0))[1]
                 ),
             }
         )
@@ -2154,7 +2199,8 @@ def _follows_blocks(study: Study) -> list[_Block]:
         )
         blocks.append(
             "A rejected rebuild is the final candidate of a rejected run. It counts in "
-            "the last column if it fails no evaluation that the study before had. "
+            "the last column if nothing else rejects it: each evaluation that it fails "
+            "came from a suggestion, none was skipped and no dependent failed. "
             "These evaluations were written from the mutants that they kill, so the "
             "mutants killed say nothing about other gaps."
         )

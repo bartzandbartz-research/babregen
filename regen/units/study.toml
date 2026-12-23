@@ -807,14 +807,21 @@ accepted runs of the completed runs, the mutants killed, the survivors, and the 
 the study before that survive again, matched by operator and text. A count without a mutation
 report is a dash. A second table has one row for each evaluation that came from an accepted or
 changed suggestion of the named directory of babregen improve: the scored candidates of this
-study that fail it, the rejected runs whose final candidate fails it, and those of them whose
-final candidate fails no evaluation that the study before had. A refused suggestion has no
-row. Accepted sentences are named with the limit of their check. The section says that the
+study that fail it, the rejected runs whose final candidate fails it, and those of them that
+nothing else rejects: each evaluation that the final candidate fails came from a suggestion for
+this unit, none was skipped and no dependent failed. A suggestion counts only if it was
+applied: its function is in an evaluation file of the unit, or the lines that the patch of a
+sentence adds are in its file. An accepted suggestion that was not applied is named as such. A
+refused suggestion has no row. Accepted sentences are named with the limit of their check. The section says that the
 difference of the counts is described and not tested. A missing earlier directory or a missing
 decisions.toml is said in one sentence, and a study that follows none has no such section."""
 reason = """
 The question after a round of suggestions is what it changed. The counts answer it only if
 they stand beside those of the study before, and only with the limit stated: other seeds, and
 evaluations that were written from the mutants that they kill."""
-evaluations = ["test_a_study_that_follows_another_compares_its_counts_with_it"]
+evaluations = [
+    "test_a_study_that_follows_another_compares_its_counts_with_it",
+    "test_an_accepted_suggestion_that_was_not_applied_is_not_counted",
+    "test_only_a_rebuild_rejected_by_new_evaluations_alone_counts_as_such",
+]
 decisions = ["report-to-records"]

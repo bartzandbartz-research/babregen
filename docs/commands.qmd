@@ -499,9 +499,11 @@ missing is reported as "not done", so the command also says what is left in an u
 study. A study whose plan names the study before it (`[plan.follows]`) has one more section
 after the summary, "Comparison with the study before": the accepted runs, the mutants killed
 and the survivors of both studies, and for each evaluation that came from an accepted
-suggestion the scored candidates that fail it, the rejected rebuilds that fail it and those
-of them that the older evaluations accept. The two studies differ in their seeds, so the
-section describes the difference and tests nothing.
+suggestion that was applied the scored candidates that fail it, the rejected rebuilds that
+fail it and those of them that nothing else rejects: no older evaluation fails, none was
+skipped and no dependent failed. An accepted suggestion that is not in the files is named as
+not applied. The two studies differ in their seeds, so the section describes the difference
+and tests nothing.
 
 | no. | section | what it holds |
 |:--|:--|:--|

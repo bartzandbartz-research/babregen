@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -3062,6 +3063,112 @@ def test_the_summary_says_why_the_changes_need_a_look(repo):
     )
 
 
+def applied_suggestions(repo: Path, *functions: str) -> None:
+    """Put what the suggestions of ``study-improve`` add into the files of the unit: each
+    evaluation and the line of the patch of the sentence."""
+    test = repo / EVALUATIONS
+    test.write_text(
+        test.read_text() + "".join(f"\n\ndef {f}():\n    pass\n" for f in functions)
+    )
+    record = repo / "regen/units/core.calc.toml"
+    record.write_text(record.read_text() + "# adds its two arguments\n")
+    write(
+        repo,
+        "regen/runs/study-improve/patches/1-sentence-add.patch",
+        "--- a/regen/units/core.calc.toml\n+++ b/regen/units/core.calc.toml\n"
+        "@@ -1 +1,2 @@\n x\n+# adds its two arguments\n",
+    )
+
+
+def failing_listing(*tests: str) -> str:
+    return "babregen: failing evaluations\n" + "".join(
+        f"FAILED {EVALUATIONS}::{test}\n    {EVALUATIONS}:9: assert 0 == 2\n"
+        for test in tests
+    )
+
+
+def followed(
+    repo: Path, rows: Sequence[tuple[str, str, str]], runs: Sequence[tuple]
+) -> dict:
+    """What `Study.follows` says for a second study with rejected runs of one attempt,
+    after the suggestions `rows` (kind, unit, function), all accepted. A run is the
+    evaluations that its candidate fails, the skipped ones and the failed dependents."""
+    second = "regen/runs/study2"
+    for seed, (failing, skipped, dependents) in enumerate(runs, start=11):
+        name = f"calc-seed{seed}-try1"
+        text = run_toml("c0ffee", seed=seed, accepted=False).replace(
+            "[[attempt]]",
+            f"dependents_passed = 1\ndependents_failed = {dependents}\n" "[[attempt]]",
+        )
+        text += f"wrote_module = true\nevaluations_skipped = {skipped}\n"
+        write(repo, f"{second}/{name}/run.toml", text)
+        write(repo, f"{second}/{name}/calc-1.py", "x = 1\n")
+        write(repo, f"{second}/{name}/evaluations-1.txt", failing_listing(*failing))
+    write(
+        repo,
+        "regen/runs/study-improve/decisions.toml",
+        "".join(
+            f'[[suggestion]]\nunit = "{unit}"\nintent = "C-1"\nitem = "I{n}"\n'
+            f'kind = "{kind}"\nfunction = "{function}"\ndecision = "accept"\n'
+            'path = "regen/units/core.calc.toml"\npatch = "patches/1-sentence-add.patch"\n'
+            for n, (kind, unit, function) in enumerate(rows, start=1)
+        ),
+    )
+    write(
+        repo,
+        "regen/ui.toml",
+        f'format = 1\nstudy = "study2"\n[plan]\nunits = ["{UNIT}"]\nseeds = [11]\n'
+        '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n',
+    )
+    return read_study(load_spec(repo), repo / second)
+
+
+def test_an_accepted_suggestion_that_was_not_applied_is_not_counted(repo):
+    make_study(repo)
+    rows = [("evaluation", UNIT, "test_new"), ("sentence", UNIT, "test_add")]
+    study = followed(repo, rows, [(("test_new",), 0, 0)])
+    found = study.follows
+    assert found["evaluations"] == [] and found["sentences"] == []
+    section = sections_of(report_markdown(study))["Comparison with the study before"]
+    assert "Accepted but not applied" in section
+    assert "I1 (`test_new`)" in section and "I2 (`test_add`)" in section
+    applied_suggestions(repo, "test_new")
+    found = followed(repo, rows, [(("test_new",), 0, 0)]).follows
+    assert [r["function"] for r in found["evaluations"]] == ["test_new"]
+    assert [s["item"] for s in found["sentences"]] == ["I2"]
+    assert found["note"] == ""
+
+
+@pytest.mark.parametrize(
+    ("failing", "skipped", "dependents", "alone"),
+    [
+        (("test_new",), 0, 0, 1),
+        (("test_new",), 1, 0, 0),
+        (("test_new",), 0, 1, 0),
+        (("test_new", "test_add"), 0, 0, 0),
+    ],
+)
+def test_only_a_rebuild_rejected_by_new_evaluations_alone_counts_as_such(
+    repo, failing, skipped, dependents, alone
+):
+    make_study(repo)
+    other = "samplepkg.core.other"
+    write(repo, "src/samplepkg/core/other.py", '"""Other."""\n')
+    write(
+        repo,
+        "regen/units/core.other.toml",
+        'summary = "Other."\npace = "slow"\npublic = []\ndepends_on = []\n'
+        'evaluations = ["tests/test_regen_eval_other.py"]\nunit_tests = []\n',
+    )
+    # test_add is new in the other unit and old in this one
+    write(repo, "tests/test_regen_eval_other.py", "def test_add():\n    pass\n")
+    applied_suggestions(repo, "test_new")
+    rows = [("evaluation", UNIT, "test_new"), ("evaluation", other, "test_add")]
+    found = followed(repo, rows, [(failing, skipped, dependents)]).follows
+    mine = found["evaluations"][0]
+    assert (mine["function"], mine["rejected"], mine["alone"]) == ("test_new", 1, alone)
+
+
 def test_a_study_that_follows_another_compares_its_counts_with_it(repo):
     """The shape of the data is that of the second study of cmaregen of 2026-12-23: runs
     of one unit with new seeds after two accepted evaluations and one sentence."""
@@ -3096,6 +3203,7 @@ def test_a_study_that_follows_another_compares_its_counts_with_it(repo):
     row = (
         f'[[suggestion]]\nunit = "{UNIT}"\nintent = "C-1"\nitem = "%s"\nkind = "%s"\n'
         'function = "%s"\ndecision = "%s"\npath = "regen/units/core.calc.toml"\n'
+        'patch = "patches/1-sentence-add.patch"\n'
     )
     write(
         repo,
@@ -3104,6 +3212,7 @@ def test_a_study_that_follows_another_compares_its_counts_with_it(repo):
         + row % ("I2", "evaluation", "test_refused", "refuse")
         + row % ("I3", "sentence", "test_add", "change"),
     )
+    applied_suggestions(repo, "test_new")
     plan = f'units = ["{UNIT}"]\nseeds = [11, 12, 13, 14]\n'
     follows = '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n'
     ui = 'format = 1\nstudy = "study2"\n[plan]\n' + plan

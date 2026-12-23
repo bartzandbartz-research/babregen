@@ -43,8 +43,8 @@ the new record as the old one with exactly this name appended.
 (6) The plan of the next study names the study before it and the directory of the suggestions
 in the table plan.follows. Its report sets the accepted runs, the mutants killed and the
 survivors of the two studies side by side, names the evaluations and the sentences that came
-from suggestions, and counts for each such evaluation the rejected rebuilds that the older
-evaluations accept. The difference is described and not tested. Not built: the first
+from suggestions that were applied, and counts for each such evaluation the rejected rebuilds
+that nothing but new evaluations rejects. The difference is described and not tested. Not built: the first
 candidates that fail each evaluation and the attempts without a candidate in that comparison,
 and a kind for the gap reports of the generator (a reading aid), which has nothing to apply.
 (7) `apply` is the first command of babregen that commits, which an assumption of decision
