@@ -1,0 +1,12 @@
+{
+  "hash": "23225d64d11c1d98d29cd778d5774ee8",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.coding.page_problem\n---\n\n\n\n```python\nreview.coding.page_problem(spec, directory)\n```\n\nWhy ``coding.html`` of a sealed coding is not the page that the files give.\n\nAs `babregen.review.gate.page_problem`: the page is rebuilt in memory and compared\nwith the file, nothing is written, and the answer is ``None`` or one of two fixed\nsentences.\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#f305baab .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.coding import page_problem\n\nprint(page_problem.__name__)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\npage_problem\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.coding.page_problem_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

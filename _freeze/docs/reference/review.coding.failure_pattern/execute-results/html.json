@@ -1,0 +1,12 @@
+{
+  "hash": "6c60cf0c715b68c243f944d43fbd2a17",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.coding.failure_pattern\n---\n\n\n\n```python\nreview.coding.failure_pattern(run)\n```\n\nThe failure pattern of a run, from the files of its final attempt and no model.\n\nOne line for each failing evaluation: ``FAILED`` or ``ERROR``, its node id, the type of\nthe error (the word before the first colon of its crash line; ``AssertionError`` for a\nbare ``assert``) and, if the crash lies in the evaluation file, its file and line. One\nline ``SKIPPED <node id>`` for each evaluation that did not run, and one line ``FAIL\n...`` for each failing dependent. A run without a module has the pattern ``no module``.\nThe lines are sorted, and equal lines count once.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                              | Description   | Default    |\n|--------|-----------------------------------|---------------|------------|\n| run    | [Run](`babregen.review.runs.Run`) | The run.      | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                  | Description                                                                         |\n|--------|---------------------------------------|-------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[str](`str`), ...\\] | tuple[str, ...]: The lines; two runs of one unit with equal lines have one pattern. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#04e4bcff .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.review.coding import failure_pattern\nfrom babregen.review.runs import read_run\n\nrecord = (\n    'unit = \"calc\"\\nprotocol = \"score\"\\nstatus = \"completed\"\\n'\n    '[base]\\ncommit = \"' + \"a\" * 40 + '\"\\n[final]\\nattempt = 1\\n'\n    \"[[attempt]]\\nn = 1\\nwrote_module = true\\n\"\n)\ntext = \"babregen: failing evaluations\\nFAILED t.py::a\\n    t.py:3: assert 1 == 2\\n\"\nwith TemporaryDirectory() as tmp:\n    (Path(tmp) / \"run.toml\").write_text(record)\n    (Path(tmp) / \"evaluations-1.txt\").write_text(text)\n    print(failure_pattern(read_run(Path(tmp))))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n('FAILED t.py::a AssertionError t.py:3',)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.coding.failure_pattern_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
