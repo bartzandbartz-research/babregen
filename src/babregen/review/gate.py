@@ -294,8 +294,8 @@ def _module_source(root: Path, report: Mapping[str, object]) -> str:
     )
 
 
-def _definition(body: Sequence[ast.stmt], line: int) -> tuple[int, int] | None:
-    """First and last line of the innermost function or class that holds `line`.
+def _definition(body: Sequence[ast.stmt], line: int) -> tuple[str, int, int] | None:
+    """Name, first and last line of the innermost function that holds `line`.
 
     A class is entered, so that a method is shown, not the whole class; a line of a class
     outside every method gives ``None``.
@@ -308,8 +308,18 @@ def _definition(body: Sequence[ast.stmt], line: int) -> tuple[int, int] | None:
         if first <= line <= last:
             if isinstance(node, ast.ClassDef):
                 return _definition(node.body, line)
-            return first, last
+            return node.name, first, last
     return None
+
+
+def _numbered(
+    lines: Sequence[str], marked: Collection[int], first: int, last: int
+) -> str:
+    """The lines `first` to `last` with their numbers, those of `marked` marked ``>``."""
+    return "\n".join(
+        f"{'>' if n in marked else ' '} {n:4d}  {lines[n - 1].rstrip()}"
+        for n in range(first, last + 1)
+    )
 
 
 def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
@@ -336,13 +346,11 @@ def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
     lines = _engine.split_lines(source)
     low, high = min(marked), max(marked)
     span = _definition(ast.parse(source).body, low)
-    first, last = span or (max(1, low - _WINDOW), min(len(lines), high + _WINDOW))
+    first, last = (
+        span[1:] if span else (max(1, low - _WINDOW), min(len(lines), high + _WINDOW))
+    )
     first, last = min(first, low), max(last, high)
-    shown = [
-        f"{'>' if n in marked else ' '} {n:4d}  {lines[n - 1].rstrip()}"
-        for n in range(first, last + 1)
-    ]
-    return first, "\n".join(shown)
+    return first, _numbered(lines, marked, first, last)
 
 
 def _inner(node: ast.AST) -> list[ast.AST]:
@@ -952,21 +960,69 @@ def _lines(first: object, last: object) -> str:
     return f"line {first}" if first == last else f"lines {first} to {last}"
 
 
-def _place_html(
-    place: Mapping[str, object], module: object, title: str, facts: _Facts
+def _code_html(*texts: str) -> str:
+    """Numbered code, the marked lines in the colour of a mark, each text a block."""
+    return '<pre class="change">' + "\n       ...\n".join(
+        "\n".join(
+            f'<span class="m">{esc(row)}</span>' if row.startswith(">") else esc(row)
+            for row in text.split("\n")
+        )
+        for text in texts
+    ) + "</pre>"  # fmt: skip
+
+
+def _marked_html(
+    place_: Mapping[str, object],
+    module: object,
+    facts: _Facts,
+    whole: dict[tuple[str, int], str],
 ) -> str:
-    """What the items of one place share, shown once above the first of them: the
-    definition that holds the place with the line numbers of the file, where it is
-    reached from, and that no evaluation noticed its survivors."""
-    code = "\n".join(
-        f'<span class="m">{esc(text)}</span>' if text.startswith(">") else esc(text)
-        for text in str(place["excerpt"]).split("\n")
-    )
+    """The marked lines of a place with `_WINDOW` lines around each of them. The whole
+    function stands once on a page, folded, at its first place that does not show it;
+    `whole` holds the anchor of each function by module and first line, for the later
+    places."""
+    line = _engine.to_int(place_["line"])
+    definition = _definition(ast.parse(facts["source"]).body, line)
+    if definition is None:
+        return _code_html(str(place_["excerpt"]))
+    name, first, last = definition
+    lines = _engine.split_lines(facts["source"])
+    marked = place(facts["source"], line)
+    spans: list[list[int]] = []
+    for n in marked:
+        low, high = max(first, n - _WINDOW), min(last, n + _WINDOW)
+        if spans and low <= spans[-1][1] + 1:
+            spans[-1][1] = high
+        else:
+            spans.append([low, high])
+    shown = _code_html(*(_numbered(lines, marked, a, b) for a, b in spans))
+    if spans == [[first, last]]:
+        return shown
+    label = f"the whole function {name}, lines {first} to {last}"
+    key = (str(module), first)
+    if key in whole:
+        return shown + f'<p><a href="#{whole[key]}">See {esc(label)}</a>.</p>'
+    whole[key] = "function-" + re.sub(r"\W+", "-", f"{module}-{first}")
+    return shown + f'<div id="{whole[key]}">' + details(
+        f"T{label[1:]}", _code_html(_numbered(lines, marked, first, last))
+    ) + "</div>"  # fmt: skip
+
+
+def _place_html(
+    place: Mapping[str, object],
+    module: object,
+    title: str,
+    facts: _Facts,
+    whole: dict[tuple[str, int], str],
+) -> str:
+    """What the items of one place share, shown once above the first of them: the code
+    around the place with the line numbers of the file, where it is reached from, and
+    that no evaluation noticed its survivors."""
     return (
         f'<div class="place" id="place-{esc(place["id"])}"><h2>{esc(title)}: '
         f"{_lines(place['line'], place['end_line'])} of {esc(module)}</h2>"
-        f'<pre class="change">{code}</pre>'
-        '<p class="small">The line numbers are those of the file. The marked lines are '
+        + _marked_html(place, module, facts, whole)
+        + '<p class="small">The line numbers are those of the file. The marked lines are '
         "the place: the statement that the survivors below change, with a statement "
         "whose value only that statement reads.</p>"
         + _reach_html(_engine.to_int(place["line"]), facts)
@@ -1063,6 +1119,7 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
     places = _engine.tables(s.gate, "place")
     fixed = _engine.unplantable(s.gate, "place", vocab.VERDICTS)
     items = []
+    whole: dict[tuple[str, int], str] = {}
     for number, item in enumerate(s.items, 1):
         ids = _engine.strings(item, "survivors")
         rows = [
@@ -1094,7 +1151,11 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
                 ),
                 lead_html=(
                     _place_html(
-                        places[at], rows[0]["module"], title, facts[str(item["unit"])]
+                        places[at],
+                        rows[0]["module"],
+                        title,
+                        facts[str(item["unit"])],
+                        whole,
                     )
                     if first
                     else ""

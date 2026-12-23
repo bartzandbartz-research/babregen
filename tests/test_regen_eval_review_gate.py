@@ -27,6 +27,7 @@ from gate_project import (
     mutation_report,
     page_facts,
     sha,
+    write_report,
 )
 from test_regen_eval_review_page import needs_node, run_node
 
@@ -658,6 +659,37 @@ def test_one_page_holds_every_place_once_and_every_item_with_its_members(flow):
     assert text.count('<a href="#intent-') == 2
     assert str(flow.root) not in text and "http://" not in text
     assert "Your answers" in text and "Submit the answers" in text
+
+
+def test_a_place_shows_its_lines_and_the_whole_function_stands_once(flow):
+    body = ["def add(a, b):", "    first = a + 1", *["    pass"] * 20]
+    body += ["    print(b + 3)", *["    pass"] * 20, "    return first, b"]
+    (flow.root / MODULE).write_text("\n".join(body) + "\n", encoding="utf-8")
+    git(flow.root, "commit", "-q", "-am", "a long function")
+    mutants = generate_mutants("\n".join(body) + "\n")
+    flow.survivors = len(mutants)
+    write_report(flow.root, len(mutants), "regen/runs/mutation/long.toml")
+    gate.prepare(
+        flow.spec,
+        flow.dir,
+        [flow.root / "regen/runs/mutation/long.toml"],
+        flow.proposer(),
+    )
+    places = load(flow.dir / "gate.toml", "gate")["place"]
+    assert len(places) > 1
+    text = flow.page()
+    whole = f"The whole function add, lines 1 to {len(body)}"
+    assert text.count(f"<summary>{whole}</summary>") == 1
+    link = re.search(
+        r'<div id="(function-[\w-]+)"><details><summary>' + whole + "<", text
+    )[1]
+    assert text.count(f'<a href="#{link}">See the whole function add') == (
+        len(places) - 1
+    )
+    second = text.split('id="place-P2"')[1].split("<h3>")[0]
+    shown = second.split("</pre>")[0]
+    assert "print(b + 3)" in shown and "first = a + 1" not in shown
+    assert shown.count("pass") == 16  # eight lines on each side
 
 
 def test_the_question_has_four_options_none_is_preselected_and_a_member_can_differ(

@@ -2,6 +2,12 @@
 ## Unreleased
 
 
+### Features
+
+* **review:** the gate page shows a function once
+  * A place shows its marked lines with eight lines of context. The whole function stands folded on the page once, and later places of the same function link to it. A gate page of an earlier build has another hash, so finish a sealed gate with the build that wrote it.
+
+
 ### Bug Fixes
 
 * **review:** findings of the review of the grouped gate

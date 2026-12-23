@@ -156,8 +156,9 @@ id = "GAT-3"
 scope = "the page"
 invariant = """
 One page holds every place once and every item below its place. For a place it shows the
-definition that holds it, with the line numbers of the file and the lines of the place marked,
-the public names through which the line is reached (`reached_from`, from the syntax tree
+lines of the place, marked, with eight lines around each of them and the line numbers of the
+file. The whole function that holds a place stands folded on the page once, and a later place
+of the same function links to it. It shows the public names through which the line is reached (`reached_from`, from the syntax tree
 alone) and the sentence that every evaluation of the unit passed on its survivors. For an item
 it shows each member with its change: the lines of the file that hold the changed code, with
 their numbers and marked with a minus, and below them the statement of the mutant as its diff
@@ -178,6 +179,7 @@ page chose would be counted as a rating, and a rater who cannot decide needs an 
 so in place of a guess. Code that stands once is read once."""
 evaluations = [
     "test_one_page_holds_every_place_once_and_every_item_with_its_members",
+    "test_a_place_shows_its_lines_and_the_whole_function_stands_once",
     "test_the_removed_lines_of_a_change_are_lines_of_the_file_with_their_numbers",
     "test_the_question_has_four_options_none_is_preselected_and_a_member_can_differ",
     "test_a_line_is_reached_from_the_public_names_that_call_its_function_by_name",

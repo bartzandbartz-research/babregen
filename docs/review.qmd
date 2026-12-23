@@ -214,9 +214,11 @@ sentences of the agent, and every character is escaped. The person chooses one o
 and writes a reason. The answer to an item
 becomes the category of each of its runs. A print shows what is open on the screen.
 
-The gate page shows each place once: the enclosing definition with the line numbers of the
-file and the lines of the place marked, the public names of the unit through which the line is
-reached, and the evaluations of the unit, all of which passed on every survivor of the place.
+The gate page shows each place once: the lines of the place, marked, with eight lines around
+each of them and the line numbers of the file, the public names of the unit through which the
+line is reached, and the evaluations of the unit, all of which passed on every survivor of the
+place. The whole function stands folded on the page once, and a later place of the same
+function links to it.
 The table of the public names is computed from the syntax tree of the module: it follows calls
 by plain name between the functions at the top level and imports nothing. The intent items of a
 unit stand once in full at the top of the page. Below a place stand its items, one section
