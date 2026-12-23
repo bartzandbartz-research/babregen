@@ -119,7 +119,7 @@ record is the same without its summary and without the invariant and the reason 
 item, the module is the same without the lines of its docstrings, no other file changes, the
 check in a copy reports nothing new but PROV08, and the bundle of the unit changes. It is not
 shown if an added line holds a line of four or more tokens of the module or of a candidate of
-the study, read without docstrings, or a number with five or more significant digits, unless
+the study, read without docstrings, or six tokens in a row of a longer line, or a number with five or more significant digits, unless
 the bundle held it before. A patch is placed by its lines, which must stand in the file once.
 The page shows the patch, the failing evaluation with its count, its failure and links to its
 runs, and the units that stale names, and it says that a check cannot see a paraphrase and that

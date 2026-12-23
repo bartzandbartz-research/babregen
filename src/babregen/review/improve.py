@@ -153,6 +153,8 @@ _LIMIT = (
 _TOKEN = re.compile(r"\w+|[^\w\s]")
 _LEAK_TOKENS = 4
 """A line of the module or of a candidate with at least this many tokens must not be copied."""
+_LEAK_RUN = 6
+"""Nor may this many tokens in a row of a longer line, such as the right side of an assignment."""
 _LEAK_DIGITS = 5
 """A number with at least this many significant digits must be one of the bundle."""
 
@@ -244,6 +246,17 @@ def _bare_module(source: str) -> list[str]:
     return [line for line in lines if line is not None]
 
 
+def _bare_tree(source: str) -> str:
+    """The code of a module without its docstrings, so that a statement that shares a line
+    with a docstring counts as code."""
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        kinds = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        if isinstance(node, kinds) and ast.get_docstring(node, clean=False) is not None:
+            del node.body[0]
+    return ast.dump(tree)
+
+
 def _tokens(text: str) -> str:
     return " " + " ".join(_TOKEN.findall(text)) + " "
 
@@ -260,8 +273,9 @@ def sentence_fault(
     The unit record must be the same without the summary and without the invariant and
     the reason of each intent item. Any other file is a module and must be the same
     without the lines of its docstrings. No added line may hold a line of at least four
-    tokens of one of the `sources`, read without their docstrings, and no number with at
-    least five significant digits, unless the bundle holds it already.
+    tokens of one of the `sources`, read without their docstrings, or six tokens in a row
+    of a longer line, and no number with at least five significant digits, unless the
+    bundle holds it already.
 
     The rule finds a copy. It does not find a paraphrase: a sentence that says in words
     what a line of the module does passes.
@@ -291,7 +305,9 @@ def sentence_fault(
             if path == record:
                 same = _bare_record(old[path]) == _bare_record(text)
             else:
-                same = _bare_module(old[path]) == _bare_module(text)
+                same = _bare_module(old[path]) == _bare_module(text) and (
+                    _bare_tree(old[path]) == _bare_tree(text)
+                )
         except (SyntaxError, tomllib.TOMLDecodeError):
             return f"leaves {path} unreadable"
         if not same:
@@ -310,9 +326,14 @@ def sentence_fault(
             lines = source.split("\n")
         for line in lines:
             tokens = _TOKEN.findall(line)
-            copy = " " + " ".join(tokens) + " "
-            if len(tokens) >= _LEAK_TOKENS and copy in text and copy not in held:
-                return f"copies the line `{line.strip()}` of the module or a candidate"
+            size = min(len(tokens), _LEAK_RUN)
+            for at in range(len(tokens) - size + 1) if size >= _LEAK_TOKENS else ():
+                copy = " " + " ".join(tokens[at : at + size]) + " "
+                if copy in text and copy not in held:
+                    return (
+                        f"copies from the line `{line.strip()}` of the module or a "
+                        "candidate"
+                    )
     for number in re.findall(r"\d+(?:\.\d+)?", "\n".join(added)):
         digits = number.replace(".", "").lstrip("0")
         digits = digits if "." in number else digits.rstrip("0")

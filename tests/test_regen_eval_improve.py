@@ -516,7 +516,7 @@ def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
 @pytest.mark.parametrize(
     ("path", "old", "new", "why"),
     [
-        (RECORD, PLAINER[0], "scale(a) gives return a * 2 and", "copies the line"),
+        (RECORD, PLAINER[0], "scale(a) gives return a * 2 and", "copies from the line"),
         (
             RECORD,
             PLAINER[0],
@@ -526,6 +526,7 @@ def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
         (RECORD, PLAINER[0], "scale(a) is 2.0000001 * a and", "holds the number"),
         (RECORD, 'pace = "fast"', 'pace = "slow"', "more than a prose field"),
         (MODULE, "return a * 2", "return a + a", "that is no docstring line"),
+        (MODULE, 'Add two numbers."""', 'Add."""; a = 0', "that is no docstring line"),
         (EVALUATIONS, "scale(0) == 0", "scale(0) == 1", "which it must not change"),
         (RECORD, "# SPDX", "# also SPDX", "changes nothing that a generator reads"),
     ],
@@ -564,7 +565,7 @@ def test_an_accepted_sentence_is_one_commit_of_prose_before_the_evaluations(
     leak = code.replace("twice a, also for zero", "return a * 2")
     file = answers(root, tmp_path, ("accept", DOUBLES), ("change", leak))
     assert improve(root, "intake", str(root / DIR), file) == 1
-    assert "I2: the edited text copies the line" in capfd.readouterr().out
+    assert "I2: the edited text copies from the line" in capfd.readouterr().out
     edited = code.replace("also for zero", "and 0 for 0")
     file = answers(root, tmp_path, ("accept", DOUBLES), ("change", edited))
     assert improve(root, "intake", str(root / DIR), file) == 0
@@ -618,8 +619,10 @@ def test_the_leak_rule_spares_what_the_bundle_holds_and_short_lines():
         new = {"m.py": module.replace("Give a number.", words)}
         return sentence_fault("r.toml", old, new, [module], bundle)
 
-    assert "copies the line `x = a * 2 + 1`" in fault("Set x = a * 2 + 1 first.")
+    assert "copies from the line `x = a * 2 + 1`" in fault("Set x = a * 2 + 1 first.")
     assert fault("Set x = a * 2 + 1 first.", "Hint: x = a * 2 + 1") == ""
+    assert "copies from the line" in fault("Give = a * 2 + 1 for a."), "a part of it"
+    assert fault("Give a * 2, then more.") == "", "three tokens are no copy"
     assert fault("Give return x, a number.") == "", "a line of two tokens is no copy"
     assert fault("Give twice a and one more.") == "", "a paraphrase passes the rule"
     assert "holds the number 3.14159" in fault("Give about 3.14159.")
