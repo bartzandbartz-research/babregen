@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import re
 import subprocess
 import sys
 import tomllib
@@ -178,6 +179,16 @@ def _code_problem(code: str, target: str) -> str:
     return ""
 
 
+def _failing_line(output: str) -> str:
+    """The line of a test that fails in the output of pytest, with what pytest says."""
+    parts = [
+        found[1].strip()
+        for pattern in (r"(?m)^>\s+(.+)$", r"(?m)^E\s+(.+)$")
+        if (found := re.search(pattern, output))
+    ]
+    return "; ".join(dict.fromkeys(parts)) or output.strip().splitlines()[0]
+
+
 def _checker(spec: RegenSpec, timeout: float) -> improve.Checker:
     """The check of a suggested evaluation: it runs the function (`mutation.kills`)."""
 
@@ -220,8 +231,13 @@ def _checker(spec: RegenSpec, timeout: float) -> improve.Checker:
         killed = tuple(i for i in ids if failed[i])
         if not killed:
             return improve.Result("kills no mutant")
-        passed = sum(not failed[r["run"]] for r in rows["rebuild"])
-        return improve.Result("", killed, passed, len(rows["rebuild"]))
+        fails = tuple(
+            (str(r["run"]), _failing_line(failed[r["run"]]))
+            for r in rows["rebuild"]
+            if failed[r["run"]]
+        )
+        count = len(rows["rebuild"])
+        return improve.Result("", killed, count - len(fails), count, fails)
 
     return check
 
@@ -231,6 +247,14 @@ def _checker(spec: RegenSpec, timeout: float) -> improve.Checker:
 
 def _prepare(args: argparse.Namespace, spec: RegenSpec) -> int:
     started = (args.dir / "improve.toml").is_file()
+    if started:
+        study = formats.load(args.dir / "improve.toml", "improve")["study"]
+        if (spec.root / str(study)).resolve() != args.study.resolve():
+            raise ConfigurationError(
+                f"{args.dir}: holds the suggestions for {study}; give a new directory "
+                f"for {args.study}"
+            )
+    sealed = (args.dir / "seal.toml").is_file()
     page, size, shown, dropped = improve.prepare(
         spec.root,
         args.dir,
@@ -239,6 +263,12 @@ def _prepare(args: argparse.Namespace, spec: RegenSpec) -> int:
         None if started else _material(spec, args.study),
         args.rater,
     )
+    if sealed:
+        print(
+            f"{args.dir}: the suggestions are sealed, so the proposer was not asked again "
+            "and the page is the one that was built before. For new suggestions give a "
+            "directory that does not exist yet."
+        )
     print(f"suggestions: {shown} shown, {dropped} failed a check")
     print(f"page: {page.relative_to(spec.root.resolve()).as_posix()} ({size} bytes)")
     print(

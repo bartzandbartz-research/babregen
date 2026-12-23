@@ -749,7 +749,16 @@ def _rating_problems(
     out: list[str] = []
     at, item = str(path), s.review.item
     if data["page_sha256"] != seal_data["page_sha256"]:
-        out.append(f"{at}: page_sha256 is not the hash of the page that the seal names")
+        out.append(
+            f"{at}: page_sha256 is not the hash of the page that the seal names"
+            + (
+                f": the answers are not from {s.page.name} as it is now. The page was "
+                "built again after you opened it, or the file is from another page. "
+                "Reload the page, answer again and download the file again"
+                if now is not None
+                else ""
+            )
+        )
     rows = _engine.tables(data, "rating")
     keys = [s.review.key(r, rating=True) for r in rows]
     if len(set(keys)) != len(keys):

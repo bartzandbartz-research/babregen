@@ -423,6 +423,8 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 Field("kills", "texts"),
                 _i("passes"),
                 _i("rebuilds"),
+                Field("fails_on", "texts", required=False),
+                Field("fails_with", "texts", required=False),
             ),
             required=False,
         ),

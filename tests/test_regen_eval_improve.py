@@ -219,7 +219,13 @@ def test_kills_says_where_one_function_fails(tmp_path):
         python=Path(sys.executable),
         timeout=60,
     )
-    assert found == {"original": False, "M004": True, "M007": False, "rebuild": False}
+    assert {name: bool(output) for name, output in found.items()} == {
+        "original": False,
+        "M004": True,
+        "M007": False,
+        "rebuild": False,
+    }
+    assert "assert scale(3) == 6" in found["M004"]
     assert "test_scale_doubles" not in (root / EVALUATIONS).read_text()
 
 
@@ -248,6 +254,71 @@ def test_only_a_suggestion_that_passes_every_check_is_shown(tmp_path, capsys):
     assert "kills M004, M005; passes on 1 of 2 accepted rebuilds" in page
     assert not re.search(r"<input[^>]*\bchecked", page)
     assert "test_shift():" not in page, "a function that fails is not shown"
+
+
+def test_the_page_names_the_rebuild_that_a_suggestion_fails_on_and_the_open_gaps(
+    tmp_path, capsys
+):
+    root = make_study(tmp_path)
+    assert prepare(root, tmp_path, GOOD[:1]) == 0
+    item = formats.load(root / DIR / "improve.toml", "improve")["item"][0]
+    assert (item["passes"], item["rebuilds"]) == (1, 2)
+    assert item["fails_on"] == ["calc-seed2-try1"]
+    assert item["fails_with"][0].startswith("assert scale(3) == 6")
+    page = (root / DIR / "improve.html").read_text()
+    assert 'href="../study/calc-seed2-try1/calc-1.py"' in page
+    assert "<code>assert scale(3) == 6" in page
+    assert "If you accept it, such a rebuild is rejected from then on." in page
+    assert "2 of 4 gaps are still without an evaluation" in page
+    assert "kills M007, M008.</p>" in page
+    capsys.readouterr()
+    assert improve(root, "report", str(root / DIR)) == 0
+    out = capsys.readouterr().out
+    assert "1 of 2, fails on calc-seed2-try1 |" in out
+    assert "Still without an evaluation:" in out
+    assert f"- {UNIT} M007, line 14: `a - 1` becomes `a + 1`" in out
+    assert "M004, line" not in out
+
+
+def test_a_refused_suggestion_leaves_its_gaps_without_an_evaluation(tmp_path, capsys):
+    root = make_study(tmp_path)
+    assert prepare(root, tmp_path, GOOD) == 0
+    assert (
+        "still without an evaluation" not in (root / DIR / "improve.html").read_text()
+    )
+    file = answers(root, tmp_path, ("accept", DOUBLES), ("refuse", LOWERS))
+    assert improve(root, "intake", str(root / DIR), file) == 0
+    capsys.readouterr()
+    assert improve(root, "report", str(root / DIR)) == 0
+    out = capsys.readouterr().out
+    assert "Still without an evaluation:" in out
+    assert "M007, line" in out and "M008, line" in out and "M004, line" not in out
+
+
+def test_prepare_builds_no_page_again_and_the_intake_says_so_in_plain_words(
+    tmp_path, capsys
+):
+    root = make_study(tmp_path)
+    (root / DIR).mkdir()
+    (root / DIR / "notes.txt").write_text("mine\n")
+    assert prepare(root, tmp_path, GOOD) == 2
+    assert "holds files but no improve.toml" in capsys.readouterr().err
+    assert (root / DIR / "notes.txt").read_text() == "mine\n"
+    (root / DIR / "notes.txt").unlink()
+    assert prepare(root, tmp_path, GOOD) == 0
+    page = (root / DIR / "improve.html").read_bytes()
+    capsys.readouterr()
+    assert prepare(root, tmp_path, GOOD[:1]) == 0
+    assert "the proposer was not asked again" in capsys.readouterr().out
+    assert (root / DIR / "improve.html").read_bytes() == page
+    file = Path(answers(root, tmp_path, ("accept", DOUBLES), ("accept", LOWERS)))
+    digest, _ = page_facts(page.decode())
+    file.write_text(file.read_text().replace(digest, "0" * 64))
+    assert improve(root, "intake", str(root / DIR), str(file)) == 1
+    out = capsys.readouterr().out
+    assert "The page was built again after you opened it" in out
+    assert "Reload the page, answer again and download the file again" in out
+    assert not (root / DIR / "rating.toml").exists()
 
 
 def test_a_round_without_a_suggestion_that_passes_is_refused(tmp_path, capsys):

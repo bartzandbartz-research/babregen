@@ -704,7 +704,7 @@ def kills(
     modules: Mapping[str, str] | None = None,
     python: Path | None = None,
     timeout: float,
-) -> dict[str, bool]:
+) -> dict[str, str]:
     """Where one test function fails: the original, named mutants and other modules.
 
     The function runs alone in a copy of the repository. It runs twice on the unchanged
@@ -722,8 +722,8 @@ def kills(
         timeout: Seconds one run may take. A run that takes longer fails.
 
     Returns:
-        dict[str, bool]: Whether the function fails, for ``original``, for each id and
-            for each name of `modules`.
+        dict[str, str]: The output of pytest where the function fails and ``""`` where
+            it passes, for ``original``, for each id and for each name of `modules`.
 
     Raises:
         SpecError: If `unit` matches no unit or more than one.
@@ -766,9 +766,9 @@ def kills(
                 encoding="utf-8",
             )
 
-        def fails(source: str) -> bool:
+        def fails(source: str) -> str:
             (work / found.path).write_text(source, encoding="utf-8")
-            tally, _ = evaluate(
+            tally, output = evaluate(
                 work,
                 [function],
                 interpreter,
@@ -776,7 +776,7 @@ def kills(
                 timeout,
                 requires=found.requires,
             )
-            return not accept(tally, Tally(0, 0, 0))
+            return "" if accept(tally, Tally(0, 0, 0)) else output or "failed"
 
         out = {"original": fails(original) or fails(original)}
         if not out["original"]:

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import difflib
+import os
 import re
 import tempfile
 import tomllib
@@ -92,6 +93,8 @@ class Result:
         kills (tuple[str, ...]): The mutants that the function kills.
         passes (int): On how many accepted rebuilds of the study it passes.
         rebuilds (int): How many accepted rebuilds it ran on.
+        fails (tuple[tuple[str, str], ...]): For each accepted rebuild on which it fails
+            the run and the line of the function that fails there.
 
     Examples:
         ```{python}
@@ -105,6 +108,7 @@ class Result:
     kills: tuple[str, ...] = ()
     passes: int = 0
     rebuilds: int = 0
+    fails: tuple[tuple[str, str], ...] = ()
 
 
 Checker = Callable[[Mapping[str, object], Mapping[str, object]], Result]
@@ -199,6 +203,8 @@ class _Session(_sealed.Session):
                     "kills": [first, *(k for k in found.kills if k != first)],
                     "passes": found.passes,
                     "rebuilds": found.rebuilds,
+                    "fails_on": [run for run, _ in found.fails],
+                    "fails_with": [line for _, line in found.fails],
                 }
             )
         if not items:
@@ -216,6 +222,44 @@ class _Session(_sealed.Session):
             i
             for i in _rows(self.data, "intent")
             if (i["unit"], i["id"]) == (row["unit"], row["intent"])
+        )
+
+    def _link(self, path: object, text: str) -> str:
+        """A link to a file of the project, relative to the review directory."""
+        href = esc(Path(os.path.relpath(self.root / str(path), self.dir)).as_posix())
+        return f'<a href="{href}" title="{href}">{esc(text)}</a>'
+
+    def open_gaps(self, decisions: Mapping[str, Mapping] | None = None) -> list[dict]:
+        """The mutants that no suggestion kills: no shown one, or with `decisions` (by
+        item) no accepted or changed one."""
+        killed = {
+            (item["unit"], ident)
+            for item in self.items
+            for row in [(decisions or {}).get(item["id"], item)]
+            if row.get("decision") != "refuse"
+            for ident in row["kills"]
+        }
+        return [
+            m for m in _rows(self.data, "mutant") if (m["unit"], m["id"]) not in killed
+        ]
+
+    def _open_html(self) -> str:
+        gaps = self.open_gaps()
+        if not gaps:
+            return ""
+        rows = "".join(
+            f"<li>{esc(m['unit'])} {esc(m['id'])}, line {m['line']}: "
+            f"<code>{esc(m['original'])}</code> becomes <code>{esc(m['mutated'])}</code>. "
+            f"{esc(m['reason'])}</li>"
+            for m in gaps
+        )
+        return (
+            f"<p><strong>{len(gaps)} of {len(_rows(self.data, 'mutant'))} gaps are still "
+            "without an evaluation</strong>: no suggestion that is shown here kills "
+            f"{esc(', '.join(str(m['id']) for m in gaps))}.</p>"
+            + details(
+                "The gaps that are still without an evaluation", f"<ul>{rows}</ul>"
+            )
         )
 
     def settled(self) -> None:
@@ -281,7 +325,9 @@ class _Session(_sealed.Session):
             "suggestion on its own and give a reason.</p>"
             + (details("Suggestions that are not shown", f"<ul>{dropped}</ul>"))
             * bool(dropped)
+            + self._open_html()
         )
+        rebuilt = {(r["unit"], r["run"]): r for r in _rows(self.data, "rebuild")}
         items = []
         for item in self.items:
             intent = self._intent(item)
@@ -307,7 +353,27 @@ class _Session(_sealed.Session):
                     facts_html=(
                         f"<p><strong>kills {esc(', '.join(item['kills']))}; "
                         f"{rebuilds}</strong></p>"
-                        f"<p>The model says: {esc(item['reason'])}</p>"
+                        + "".join(
+                            f"<p>It fails on the accepted rebuild {link}: "
+                            f"<code>{esc(line)}</code></p>"
+                            for run, line in zip(
+                                item.get("fails_on", ()),
+                                item.get("fails_with", ()),
+                                strict=True,
+                            )
+                            for link in [
+                                self._link(
+                                    rebuilt[(item["unit"], run)]["path"], str(run)
+                                )
+                            ]
+                        )
+                        + (
+                            "<p>If you accept it, such a rebuild is rejected from then "
+                            "on. Accept it only if the intent item promises what the "
+                            "function asks for at that line.</p>"
+                        )
+                        * bool(item.get("fails_on"))
+                        + f"<p>The model says: {esc(item['reason'])}</p>"
                         f"<p>The function goes to <code>{esc(item['path'])}</code> and "
                         "its name into the list of the intent item.</p>"
                         + details("The changes that it kills", mutants)
@@ -516,7 +582,7 @@ def prepare(
 
     Raises:
         ConfigurationError: If the directory is not started and there is no `material`,
-            or no suggestion passes the checks.
+            it holds files but no ``improve.toml``, or no suggestion passes the checks.
         Failed: If the proposer does not deliver.
 
     Examples:
@@ -531,6 +597,11 @@ def prepare(
     if not (path / "improve.toml").is_file():
         if material is None:
             raise ConfigurationError(f"{directory}: not started")
+        if path.is_dir() and any(path.iterdir()):
+            raise ConfigurationError(
+                f"{directory}: holds files but no improve.toml; nothing is overwritten, "
+                "so give a directory that does not exist yet"
+            )
         _sealed.start(path)
         (path / "BRIEF.md").write_text(_BRIEF + "\n", encoding="utf-8")
         _sealed.dump(
@@ -750,13 +821,24 @@ def report(root: Path, directory: Path | str) -> str:
     ]
     for item in s.items:
         row = decisions.get(item["id"], item)
+        # the rebuilds of an edited text are counted and not named
+        named = () if row.get("decision") == "change" else item.get("fails_on", ())
+        failed = ", ".join(named)
         lines.append(
             f"| {item['id']} | {item['unit']} | {item['intent']} | `{row['function']}` "
-            f"| {', '.join(row['kills'])} | {row['passes']} of {row['rebuilds']} "
+            f"| {', '.join(row['kills'])} | {row['passes']} of {row['rebuilds']}"
+            f"{', fails on ' + failed if failed else ''} "
             f"| {row.get('decision', 'open')} "
             f"| {str(row['reason'] if decisions else '').replace('|', '/')} |"
         )
     if dropped := _rows(s.data, "dropped"):
         lines += ["", "Not shown, since a check failed:", ""]
         lines += [f"- {d['unit']} {d['id']}: {d['why']}" for d in dropped]
+    if gaps := s.open_gaps(decisions):
+        lines += ["", "Still without an evaluation:", ""]
+        lines += [
+            f"- {m['unit']} {m['id']}, line {m['line']}: `{m['original']}` becomes "
+            f"`{m['mutated']}`"
+            for m in gaps
+        ]
     return "\n".join(lines) + "\n"

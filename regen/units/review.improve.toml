@@ -46,8 +46,14 @@ A suggestion is shown only if it is one new test function of the file of its int
 parses, imports nothing and uses no private name, passes twice with the original module and
 fails with every mutant that it claims. What is not shown is named with the check that failed.
 The page says which mutants a shown function kills and on how many accepted rebuilds of the
-study it passes. No suggestion is planted and no answer is preselected. If no suggestion
-passes, nothing is sealed and the proposer is asked again."""
+study it passes. For each accepted rebuild on which it fails, the page links the rebuild, shows
+the line of the function that fails there and says that such a rebuild is rejected once the
+suggestion is accepted. The page and the report name the gaps that no suggestion kills as still
+without an evaluation; after the intake the report counts a refused suggestion as none. No
+suggestion is planted and no answer is preselected. If no suggestion passes, nothing is sealed
+and the proposer is asked again. A sealed directory is not built again: prepare says so, asks
+no proposer and leaves the page, and it writes nothing into a directory that holds files but no
+improve.toml."""
 reason = """
 A person who reads a test that fails or kills nothing loses time and may still accept it. What
 a run can decide is decided by a run, so that the person judges only the promise."""
@@ -56,6 +62,9 @@ evaluations = [
     "test_a_round_without_a_suggestion_that_passes_is_refused",
     "test_a_suggestion_must_be_one_new_public_test",
     "test_kills_says_where_one_function_fails",
+    "test_the_page_names_the_rebuild_that_a_suggestion_fails_on_and_the_open_gaps",
+    "test_a_refused_suggestion_leaves_its_gaps_without_an_evaluation",
+    "test_prepare_builds_no_page_again_and_the_intake_says_so_in_plain_words",
 ]
 decisions = ["report-to-records"]
 
@@ -66,7 +75,9 @@ invariant = """
 The intake writes one patch for each accepted or changed suggestion and no file outside the
 directory. An edited function is checked again, and a text that was edited under accept or
 refuse is refused. The answers are refused if a file that the suggestions were made from
-changed."""
+changed. Answers that name another page than the sealed one are refused with the sentence that
+the page was built again or the file is from another page, and that the person reloads the
+page and answers again."""
 reason = """
 The records and the tests are the authority of a project. Nothing may reach them without a
 commit of its own, and nothing that was not checked in the form in which it is applied."""
@@ -74,6 +85,7 @@ evaluations = [
     "test_the_intake_writes_patches_only_and_apply_commits_each_one_alone",
     "test_an_edited_text_is_checked_again_and_a_refusal_writes_no_patch",
     "test_the_intake_refuses_answers_about_files_that_changed",
+    "test_prepare_builds_no_page_again_and_the_intake_says_so_in_plain_words",
 ]
 decisions = ["report-to-records", "suggestions-are-accepted-by-a-person"]
 
