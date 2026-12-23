@@ -4,8 +4,8 @@
 summary = """
 The facts of a study: what its directory below regen/runs/ holds, found by name and counted
 against the plan of regen/ui.toml, the files of its machine part that are not committed, and
-the rule that gate prepare and coding start ask before they open a directory of the study.
-Nothing below sealed/ or proposals/ is opened. The graphical interface of the package
+the rule that gate prepare and coding prepare ask before they open a directory of the study.
+Nothing below sealed/ is opened. The graphical interface of the package
 babregen-slm builds its pages on the same functions."""
 pace = "slow"
 public = [
@@ -45,7 +45,7 @@ study_changes while one is listed, and nothing after that. study_changes lists t
 machine part that are new, changed or removed against HEAD: everything below the study
 directory but its gate, its coding, a practice coding, the figures, the report REPORT.* and a
 run directory without a run.toml, and without a file that git ignores, a symbolic link or
-anything below sealed/ or proposals/. The commands gate prepare and coding start and the
+anything below sealed/. The commands gate prepare and coding prepare and the
 interface of babregen-slm ask this one function."""
 reason = """
 The gate and the coding commit only their own files, and a commit between two runs gives them
@@ -57,7 +57,7 @@ evaluations = [
     "test_the_gate_and_the_coding_wait_for_the_runs_then_for_the_commit",
     "test_the_machine_part_leaves_out_what_commits_by_itself_and_what_is_no_result",
     "test_the_facts_count_the_controls_the_runs_and_their_copies",
-    "test_nothing_below_sealed_or_proposals_is_opened_and_a_corrupt_file_is_named",
+    "test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named",
 ]
 decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
 

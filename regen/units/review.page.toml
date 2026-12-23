@@ -4,7 +4,7 @@
 summary = """
 The page engine: one self-contained HTML file on which a person answers items, built
 from a description of ordered items and the fields to fill; the hand-in of a page is final. It is
-shared by the coding (one page for each of its two stages) and the gate, writes the same bytes
+shared by the coding and the gate, writes the same bytes
 for the same description, and exports the answers through the table of the file formats."""
 pace = "slow"
 public = [
@@ -217,6 +217,6 @@ evaluations = [
 decisions = ["review-pages"]
 
 [[consumers]]
-ref = "src/babregen/review/_coding_view.py"
+ref = "src/babregen/review/_sealed.py"
 kind = "code"
-note = "the details element of the diff"
+note = ""

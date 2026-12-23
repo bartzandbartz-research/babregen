@@ -71,7 +71,7 @@ the comments of one template, the table `[plan.generator]` of the plan template,
 now also holds the sampling and the time limit of a scoring call, the new template
 `protocol.toml`, which is the protocol record as data, the file `agents.toml`, which has
 an entry for the proposer of the gate and names the model by the placeholder `{model}`,
-the gate, which is one command, one page and one intake since release 1.0.0, the names of the commands since release 0.26.0 (`babregen run`,
+the gate, which is one command, one page and one intake since release 1.0.0, the coding, which has the same form since release 2.0.0, the names of the commands since release 0.26.0 (`babregen run`,
 `babregen add decision`), and clause (14) of the protocol record with @sec-fw-change.
 No person has typed the listings again with it.
 
@@ -145,7 +145,7 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 | letter | role | what it does | who it is on this page |
 |:--|:--|:--|:--|
 | M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
-| O | operator of the gate | starts the gate, has the proposals written, draws the planted ones, seals, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
+| O | operator of the gate and of the coding | starts the step, has the proposals written, draws the planted ones, seals, and decides nothing | the commands `babregen gate prepare` and `babregen coding prepare`, which you may start because they print counts and no answer and no reason |
 | P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
 | G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen run` |
 | J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
@@ -156,8 +156,9 @@ A label of the figure, such as M3, is the letter of a role and the number of one
 steps. You type every command of the machine part. A box still has the letter J where
 the judgement of the tool is the step, as for `check`, `mutate` and `rescore`. Boxes
 with the same label belong to one step: the four boxes M6 are the coding, and the three
-boxes M7 are your part of the gate. The figure draws the gate of the study of 2026-12-10,
-which had three pages. The gate of this page has one (@sec-fw-gate).
+boxes M7 are your part of the gate. The figure draws the gate and the coding of the study
+of 2026-12-10, which had three pages and two. On this page each has one (@sec-fw-gate,
+@sec-fw-coding).
 
 One model takes the roles P and G on this page, so the proposing agent is the model
 that made the runs. A proposal about a rejected run then comes from the model whose
@@ -177,7 +178,7 @@ names it as the proposer (@sec-fw-commit).
 | 7 | runs | @sec-fw-runs | local; acceptance rule | M5, G2, J3 | 20 min |
 | 8 | reproduction | @sec-fw-rescore | rescore, reproduce verdicts | J4 | 3 min |
 | 9 | gate | @sec-fw-gate | gate start to gate check | O1, P2, M7 | 10 min |
-| 10 | coding | @sec-fw-coding | coding start to coding check | M6, P1 | 10 min, a practice coding |
+| 10 | coding | @sec-fw-coding | coding prepare to coding check | M6, P1 | 10 min, a practice coding |
 | 11 | results | @sec-fw-results | (after the figure) | M | 5 min |
 
 : The stages of the study. The stages 1 to 3 are the setup, the stages 4 to 8 the machine part, the stages 9 and 10 the steps of the person, and stage 11 the results. The times are those of a machine with Apple silicon and are meant as an order of magnitude. The times of the stages 7, 9 and 10 are rounded up from the study of 2026-12-10, whose 41 runs took 18 minutes. {#tbl-fw-stages}
@@ -208,7 +209,7 @@ The `grep` must print the lines `protocol = "my-study"` and `study = "study"`. T
 status must print nothing. The third command must show the commit of the freeze, "study:
 the protocol record and the helper scripts". `ls` must list the two helper scripts
 `propose_gate.py` and `propose_coding.py`. If one of them is missing,
-the setup is not finished. The line `study` is read by `gate prepare` and `coding start`,
+the setup is not finished. The line `study` is read by `gate prepare` and `coding prepare`,
 which refuse a directory of the study before its machine part is committed, and by the
 graphical interface of the package babregen-slm (`babregen-slm start`). The listings of this
 page name the directory themselves.
@@ -745,7 +746,7 @@ The last line must read `## study...publish/` and the name in `ARCHIVE`, without
 word `ahead`.
 
 The tool keeps this order as well. `babregen gate prepare` and
-`babregen coding start` refuse a directory of the study until the runs are reproduced
+`babregen coding prepare` refuse a directory of the study until the runs are reproduced
 and the machine part is committed. The command `babregen gate prepare` then stops at its
 first step, with a message that gives the command to type, and writes nothing.
 
@@ -833,10 +834,12 @@ files below `gate/sealed/`.
 
 ## Coding, category
 
-The *coding* is the procedure in which a person puts every rejected run into one of
-five *categories* that say why it was rejected: missing knowledge, ambiguous knowledge,
-byte-level pinning, generator error or harness error. The page of the coding defines
-them.
+The *coding* is the procedure in which a person says why the rejected runs were
+rejected. Runs that fail the same evaluations in the same way form one *item*, and the
+person gives each item one of three *categories*: records, generator or evaluation. The
+page of the coding defines them. A rater who cannot decide answers `unknown`. As in the
+gate, the model writes a suggestion for each run, and the tool plants a suggestion for
+another category with probability 0.1.
 
 :::
 
@@ -849,7 +852,7 @@ are results, and the page goes on in both.
 | what you do | code the rejected runs | practise the step on a control |
 | the directory `$C` | `regen/runs/study/coding` | `regen/runs/study/practice/coding` |
 | the steps of the coding | all of them, in their order | all of them, in their order, on the control. None is left out |
-| the messages of the two commits | `coding: own answers`, `coding: final answers` | the same two. The directory `practice/coding` says what the commits hold |
+| the message of the commit | `coding: rating and categories` | the same. The directory `practice/coding` says what the commit holds |
 | part of the results | yes | no. It is a demonstration and is reported apart |
 
 : The two cases of the coding. {#tbl-fw-coding-cases}
@@ -1048,20 +1051,20 @@ control, so this section is typed in full all the same:
 2. The next listing sees that no run was rejected. It prints "No run was rejected", sets
    `C` to `regen/runs/study/practice/coding`, and starts the coding on the control
    `fibonacci_binet`.
-3. The messages of the two commits stay `coding: own answers` and
-   `coding: final answers`. The directory `practice/coding` says what they hold.
+3. The message of the commit stays `coding: rating and categories`. The directory
+   `practice/coding` says what it holds.
 4. The answers are no result of the study. In @sec-fw-results, `coding report` prints
    them for the control, and `babregen report` says "not done" for the coding. Both
    are correct then.
 
-The section ends with the commit `coding: final answers`. Go on with @sec-fw-results
+The section ends with the commit `coding: rating and categories`. Go on with @sec-fw-results
 then, and do not start the section again (@sec-fw-coding-stage).
 :::
 
-`coding start` takes the directories of the runs, in the order in which the page shall
-show them. It refuses an accepted run, an aborted run and a canary, and without a run
-it refuses with `no run directory was given`. The listing therefore decides first. It
-sets `C`, says which case holds, and starts the coding:
+`coding prepare` takes the directories of the runs and, after `--`, the program of the
+proposer, as `gate prepare` does. It refuses an accepted run and a canary, and without
+a run it refuses with `give at least one run directory`. The listing therefore decides
+first. It sets `C`, says which case holds, and prepares the coding:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
@@ -1069,109 +1072,69 @@ REJECTED=($(grep -l "^accepted = false" $A/*-try*/run.toml | xargs -n 1 dirname)
 if [ ${#REJECTED[@]} -eq 0 ]; then
     C=$A/practice/coding
     echo "No run was rejected. A practice coding of the control fibonacci_binet starts."
-    uv run babregen coding start $C $A/controls/fibonacci_binet
+    REJECTED=($A/controls/fibonacci_binet)
 else
     C=$A/coding
     printf 'rejected run: %s\n' "${REJECTED[@]}"
-    uv run babregen coding start $C "${REJECTED[@]}"
 fi
+uv run babregen coding prepare $C "${REJECTED[@]}" -- uv run python $A/propose_coding.py {pass} {dir} --model $PROPOSER
 echo "C=$C"
 ```
 
-The listing must print three lines that start with `wrote` and the value of `C`. With
-a rejected run its first line starts with `rejected run:`, and without one it is "No
-run was rejected. A practice coding of the control fibonacci_binet starts." Every
-listing below is the same in both cases, the messages of the commits included.
-
-`coding start` writes `coding.toml` with the runs and two briefs, `BRIEF.md` for an
-agent that proposes a category and `BRIEF-CHECK.md` for one that checks the proposal.
-Your own answer comes first, before any proposal exists:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run babregen coding page $C
-open $C/coding-own.html
-```
-
-The page `coding-own.html` shows the facts of each run and no proposal. Choose a
-category for each run, say how sure you are and whether the gap report of the model
-names the cause, and download the answers. Then:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-ls -t ~/Downloads/coding-own-*.toml | head -n 1
-uv run babregen coding intake $C "$(ls -t ~/Downloads/coding-own-*.toml | head -n 1)"
-```
-
-Then commit your own answers, with the files that `coding start` wrote:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-git add $C/coding.toml $C/BRIEF.md $C/BRIEF-CHECK.md $C/coding-own.html $C/answers-own.toml
-git commit -m "coding: own answers"
-```
-
-In a published study, push the branch now with the line of @sec-fw-commit.
-
-Now the two agents of the box "two requests: propose and check a category" act. Both are
-the script `propose_coding.py`. The brief decides the role:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run python $A/propose_coding.py $C/BRIEF.md --model $PROPOSER
-uv run python $A/propose_coding.py $C/BRIEF-CHECK.md --model $PROPOSER
-uv run babregen coding check $C
-```
-
-The first call writes `proposals/<run>.toml` for every run: a category, the distinct
-causes of the rejection, and for each cause quotations from the files of the run. The
-second call writes `proposals/<run>.check.toml`, in which the model first decides on
-its own and then says whether it agrees with the proposal. In the test of this page
-each call took about a minute for two runs. While the model works, the terminal shows
-one line with a turning bar and the seconds so far, for example
-`/ waiting for qwen4-35b-a3b, 42 s`. The line is erased when the reply arrives.
-`propose_gate.py` shows the same line. The output names no category. For the practice
-coding it has this form, where the round is a number from 1 to 4:
+With a rejected run the first line starts with `rejected run:`, and without one it is
+"No run was rejected. A practice coding of the control fibonacci_binet starts." For the
+practice coding the command then prints
 
 ```text
-fibonacci_binet: wrote regen/runs/study/practice/coding/proposals/fibonacci_binet.toml, the check passes (round 1)
-1 of 1 runs have a proposal that passes
+sealed: 1 run in 1 item; log in regen/runs/study/practice/coding/sealed/propose.log
+largest request: <n> characters, about <n/3> tokens (the brief and the material of one run)
+page: regen/runs/study/practice/coding/coding.html (<size> bytes)
+next: open the page, answer, and run `babregen coding intake regen/runs/study/practice/coding FILE` with the downloaded file
 ```
 
-`babregen coding check` is the box "coding check, every quotation". It compares every
-quotation of a proposal with the file and the line that the proposal names. It
-prints `ok` if all agree. A language model of this size does not copy text reliably, so
-the script divides the work: the model names a quotation by file and line numbers, and
-the script copies the text of these lines. After each reply the script runs the check
-and sends its messages back to the model, at most four times for a run. If no reply
-passes, the script removes its file and says so. Such a run is coded without a
-proposal, which the tool allows. Count these runs for your report.
+What happened: the command computed the failure pattern of every run from its files
+and wrote `coding.toml` and `BRIEF.md`, which holds the brief and one section of
+material for each run. It started `propose_coding.py honest`, which sent one request
+for each run, the brief and the section of that run, and wrote a category, one sentence
+on the cause and a short argument to `sealed/proposals.toml`. The command grouped the
+runs with the same pattern and the same suggested category into items, drew, started
+`propose_coding.py planted` if an item was drawn, sealed and wrote the page. As in the
+gate, a failure prints one sentence that names `sealed/propose.log`, and the command is
+started again with the same arguments.
 
-The second page shows your own answer beside the proposal and its check, and asks for
-the final answer:
+The second line is the size of the largest request. `propose_coding.py` compares it
+with the context of the model before it sends anything and refuses a request that does
+not fit. Its option `--context-tokens` takes the context length with which the model is
+loaded; the default is 32768.
+
+Open the page and answer every item:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-uv run babregen coding page $C
-open $C/coding-final.html
+open $C/coding.html
 ```
 
-Stop here and give your final answers in the browser. Download the file
-`coding-final-<hash8>.toml`, then:
+An item lists its runs, each with one sentence of the model on the defect of this
+rebuild, and below them the suggestion with its argument. Check the argument against
+the failing evaluations and the files of the run, which the page links. Choose a
+category or `unknown`, write a reason, and submit. Then take the downloaded file in:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
-ls -t ~/Downloads/coding-final-*.toml | head -n 1
-uv run babregen coding intake $C "$(ls -t ~/Downloads/coding-final-*.toml | head -n 1)"
+ls -t ~/Downloads/coding-*.toml | head -n 1
+uv run babregen coding intake $C "$(ls -t ~/Downloads/coding-*.toml | head -n 1)"
 uv run babregen coding check $C
 ```
 
-If `coding check` prints `ok`, commit the coding:
+The intake writes `rating.toml` and `categories.toml`, in which your answer to an item
+is the category of each of its runs, and opens the draw. `coding check` must print
+`ok (reached: complete)`; it may print the note `not yet committed`. Then commit the
+coding:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 git add $C
-git commit -m "coding: final answers"
+git commit -m "coding: rating and categories"
 ```
 
 In a published study, push the branch now with the line of @sec-fw-commit.
@@ -1193,26 +1156,11 @@ step that is done.
 
 | file in `$C` | the step that is done | what comes next |
 |:--|:--|:--|
-| `coding.toml` | `coding start` | build the first page |
-| `coding-own.html` | the first page is built | answer in the browser, download, then `coding intake` |
-| `answers-own.toml` | your own answers are taken in | commit them, then the two calls of `propose_coding.py` |
-| `proposals/` | the proposals are written | `coding check`, then build the second page |
-| `coding-final.html` | the second page is built | answer in the browser, download, then `coding intake` |
-| `answers-final.toml` | the final answers are taken in | `coding check` and the commit `coding: final answers`. The coding is finished |
+| `coding.toml` | `coding prepare` has started | start `coding prepare` again with the same arguments |
+| `coding.html` | the suggestions are sealed and the page is written | answer in the browser, download, then `coding intake` |
+| `categories.toml` | the answers are taken in | `coding check` and the commit. The coding is finished |
 
 : The steps of the coding and the files that show them. {#tbl-fw-coding-stages}
-
-A listing whose step is done changes nothing when it is typed again
-(@tbl-fw-coding-again). Leave it out and go on with the step that comes next.
-
-| listing, typed again | what it prints | what it means |
-|:--|:--|:--|
-| the start of the coding | "is not empty; a coding starts in an empty directory. A coding is already started here and is unchanged" | the coding is started; `C` is set again, which a new terminal needs |
-| `coding page`, after the final answers | "both stages are taken in" | the coding is finished |
-| `coding intake` | "exists; a stage is taken in once" | this stage is taken in |
-| `git commit` | "nothing added to commit" or "nothing to commit" | the files of this step are committed |
-
-: What a listing of the coding prints when its step is done. {#tbl-fw-coding-again}
 
 ## The results {.unnumbered}
 
@@ -1236,18 +1184,17 @@ complete (@tbl-fw-last-lines).
 | line | what it prints when all is well | if it prints something else |
 |:--|:--|:--|
 | `gate report` | the ratings for each unit, every survivor with its proposal and its rating, how many planted and how many honest proposals were followed, and "what follows" | "the gate is not finished": the rating is not taken in; `gate check $G` says how far the gate came |
-| `coding report` | the own and the final answer of every coded run, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "no answer is taken in": the first page of the coding is not done. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
+| `coding report` | the category of every coded run beside the suggestion that was shown, how many planted and how many honest suggestions were followed, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "the coding is not finished": the answers are not taken in. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
 | `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
 | `git status --short` | nothing | a file is not committed; commit it with the step it belongs to. Lines that start with `??` and name the controls, the runs and their logs: the machine part was not committed. Commit it now as in @sec-fw-commit and note the late commit as a deviation |
-| `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the gate, the two answers of the coding. Without a rejected run the two answers are those of the practice coding | a commit that is missing belongs to a step that was skipped. The page in a terminal says which: [where the gate stands](full-workflow-terminal.qmd#sec-fw-gate-stage), [where the coding stands](full-workflow-terminal.qmd#sec-fw-coding-stage) |
+| `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the gate, the coding. Without a rejected run the last commit is that of the practice coding | a commit that is missing belongs to a step that was skipped. The page in a terminal says which: [where the gate stands](full-workflow-terminal.qmd#sec-fw-gate-stage), [where the coding stands](full-workflow-terminal.qmd#sec-fw-coding-stage) |
 
 : The last listing, line by line. {#tbl-fw-last-lines}
 
 In a study without a rejected run three things read differently, and all three are
 correct. `coding report` prints the answers of the practice coding, which are no result.
 The report of the whole study says "not done" for the coding (@sec-fw-report). And
-`git log` shows the two commits of the practice coding in the place of a coding of
-runs.
+`git log` shows the commit of the practice coding in the place of a coding of runs.
 
 The block "what follows" of a report is the part to act on. It names for every verdict
 and every category where a change is due (@tbl-fw-follows). The tool acts on none of
@@ -1280,8 +1227,8 @@ The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-arc
 | the tokens and the seconds of each session with the model | `prompt_tokens`, `completion_tokens` and `seconds` of each `[[session]]` in `run.toml` |
 | the aborted runs with their classes | `abort_class` in `run.toml` |
 | the reproduced verdicts | the output of `babregen rescore` |
-| the category of each rejected run, own and final answer | `coding report` |
-| the runs without a proposal that passed the check | the output of `propose_coding.py` |
+| the category of each rejected run and the suggestion that was shown | `coding report` |
+| the runs without a suggestion | the page of the coding, and `categories.toml` with an empty `proposal` |
 | every deviation from the protocol record | `deviations.toml` in the archive, written when the deviation occurs, with the listing of the page [in a terminal](full-workflow-terminal.qmd#sec-fw-deviations) |
 
 : What the study reports and where it is read. {#tbl-fw-archive}
@@ -1670,7 +1617,7 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | the log says that the server does not answer | the server of LM Studio is not started | `lms server start` |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
 | `uv run babregen --version` prints a version below 1.0.0 | the clone is not at the tag `babregen-v1.0.0` | clone again with `--branch babregen-v1.0.0`, then `uv sync` |
-| `babregen gate prepare` or `babregen coding start` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
+| `babregen gate prepare` or `babregen coding prepare` ends with "whose machine part is not committed" | the commit of the machine part was left out, or a file of `regen/runs/study/` was written or changed after it | type the command of the message, which is the commit of @sec-fw-commit, then start the step again |
 | the same commands end with "The runs of the study are not all reproduced" | the gate or the coding was started before the reproduction | finish the runs and @sec-fw-rescore, commit the machine part (@sec-fw-commit), then start the step again |
 | `babregen run` says `invalid choice: 'qwen4'` | babregen is older than the release of the tag, so the clone is not at the tag | the row above |
 | `babregen run` says that `--template qwen4` has no reasoning mode, or that it always writes the empty think block | `--reasoning` is `on` or `none` | `--reasoning off`, as in `GEN` (@sec-fw-canary) |
@@ -1678,9 +1625,10 @@ ARCHIVE=$(git rev-parse --abbrev-ref study@{upstream} 2>/dev/null | sed 's|^publ
 | `babregen gate prepare` ends with "this gate directory was written by an earlier babregen" | the directory holds a gate of babregen 0.36.0 or earlier | finish that gate with the version that started it, or start a new gate in an empty directory |
 | `propose_gate.py` prints "the reply could not be used" three times | the reply of the model was not one JSON object, or it did not name every survivor | start `babregen gate prepare` again with the same arguments; the reply is in the log `sealed/propose.log`, which you open only after the rating is taken in; if it happens again, take another proposer |
 | `propose_gate.py` says that a file exists | the script was started by hand after `gate prepare` had written the proposals | nothing is overwritten; `babregen gate prepare` starts the script when it is due |
-| `propose_coding.py` reports "no proposal passed" | the model did not write a proposal that passes the check | the run is coded without a proposal; count it |
+| `propose_coding.py` prints "the run gets no suggestion" in `sealed/propose.log` | the model gave no usable reply for a run in three tries | the run is asked without a suggestion; count it |
+| `gate prepare` or `coding prepare` ends with "the proposer did not deliver" soon after its start | a request does not fit the context of the model; the log `sealed/propose.log` then says "nothing was sent" | load the model with a longer context and pass its length with `--context-tokens`, or take a proposer with a longer context |
 | `intake` ends with `unrecognized arguments` and the name of a downloaded file | the command got two files, for example from a pattern `gate-*.toml` that fits an older download too | `ls -lt ~/Downloads/*.toml`, and name the newest file in full |
-| `coding start` says `no run directory was given` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
+| `coding prepare` says `give at least one run directory` | the command got no run directory, usually because no run was rejected | `grep -l "^accepted = false" $A/*-try*/run.toml`; if it prints nothing, the study has no coding, and the listing of @sec-fw-coding starts a practice coding |
 | `gate report` says "the gate is not finished", or `git status --short` lists `gate/gate.toml`, `gate/.gitignore` and the brief with `??` | the rating of the gate is not taken in | @sec-fw-gate-stage: `gate check` says how far the gate came, and the table names what is next |
 | a listing of the coding refuses with "is not empty", "both stages are taken in" or "a stage is taken in once" | the listing was typed a second time | nothing is changed; @sec-fw-coding-stage says which step is next |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | the edit of `regen/architecture.toml` at the freeze was skipped | @imp-fw-late-citation |
@@ -1718,7 +1666,7 @@ material. It says nothing about the quality of the proposals.
 |:--|:--|:--|
 | the proposals of the gate, as release 0.11.0 had them written | the 3 survivors of `primes` | the tool accepted the proposals and drew one survivor |
 | the gate of release 0.11.0 | the same survivors | the verdict *equivalent* for all three. The model had proposed *output* for the two survivors that were not drawn |
-| `propose_coding.py` | the control `fibonacci_binet`, as a practice coding | a proposal and a check that passed `coding check`, and the two pages of the coding |
+| `propose_coding.py` of release 0.11.0 | the control `fibonacci_binet`, as a practice coding | a proposal and a check that passed `coding check`, and the two pages of the coding of that release |
 | `babregen report --summary-model` | the report of that study | a summary of which every number stands in the report |
 
 : The steps of the person and of the proposer in the study of 2026-12-10. {#tbl-fw-tested}
@@ -1753,7 +1701,8 @@ assert used <= commands, used - commands
 assert {"check", "score", "mutate", "run", "rescore", "gate", "coding", "report"} <= used
 steps = {group: set(re.findall(rf"babregen {group} ([a-z]+)", listings)) for group in ("gate", "coding")}
 assert steps["gate"] == {"prepare", "intake", "check", "report"}, steps["gate"]
-assert steps["coding"] == {"start", "page", "intake", "check", "report"}, steps["coding"]
+assert steps["coding"] == {"prepare", "intake", "check", "report"}, steps["coding"]
+assert "-- uv run python $A/propose_coding.py {pass} {dir} --model $PROPOSER" in listings
 # The listing of the gate is one command, and the gate has this subcommand with the placeholders.
 assert "prepare" in steps["gate"] and "prepare" in tool("gate", "--help")
 assert "uv run babregen gate prepare $G $A/mutation/primes.toml -- uv run python $A/propose_gate.py {pass} {dir} --model $PROPOSER" in listings

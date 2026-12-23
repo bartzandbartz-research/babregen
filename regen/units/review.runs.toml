@@ -55,11 +55,6 @@ kind = "code"
 note = ""
 
 [[consumers]]
-ref = "tests/coding_project.py"
-kind = "test"
-note = ""
-
-[[consumers]]
 ref = "tests/test_regen_eval_review_runs.py"
 kind = "test"
 note = ""
@@ -165,12 +160,18 @@ evaluations, joined. A line after that block is no progress line. The result is 
 has no such attempt, the file is missing, or it holds no progress line. It names no evaluation."""
 reason = """
 The record of an attempt holds counts only, and equal counts hide that a repair fixed one
-evaluation and broke another. The coding page shows each evaluation of each attempt, and it must
-read the outcomes from the file that the judge wrote and not compute them again."""
+evaluation and broke another. The overview of the coding page shows each evaluation of each
+attempt, and it must read the outcomes from the file that the judge wrote and not compute them
+again."""
 evaluations = ["test_the_outcomes_of_an_attempt_are_the_progress_lines_of_pytest"]
-decisions = ["review-pages", "coding-page-rows"]
+decisions = ["review-pages", "one-step-coding"]
 
 [[consumers]]
 ref = "src/babregen/commands/runs.py"
 kind = "code"
 note = "prints runs_document for `babregen runs`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = ""

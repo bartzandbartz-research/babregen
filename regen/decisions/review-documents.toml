@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+# On 2026-12-23 an agent brought clauses (3) and (4) in line with the one-step coding (decision
+# one-step-coding). The maintainer reads the change.
+
 title = """
 A gate and a coding are printed as JSON documents, so that a report on a study reads the two
 human steps from the tool"""
@@ -19,10 +22,9 @@ decision = """
 and babregen coding report DIR --format json that of coding_document. (2) A document exists at
 every stage: it says whether the manifest is there and which result files are missing, and it
 holds the rows only when none is missing. (3) A document is refused with exit code 2 if the
-result files do not fit each other: the seal and gate.toml, the rater, the survivors, and each
-verdict as its rating. What needs sealed/ or the history stays with gate check and coding
-check. (4) Neither document reads a file below
-sealed/ or proposals/. (5) The sentences that a report writes about the rows stay in the
+result files do not fit each other: the seal and the manifest, the rater, the survivors or the
+items, and each verdict or category as its rating. What needs sealed/ or the history stays with
+gate check and coding check. (4) Neither document reads a file below sealed/. (5) The sentences that a report writes about the rows stay in the
 report."""
 approved_by = "the maintainer approved the audit and asked for the release on 2026-12-20, in the session that built it"
 evidence = [

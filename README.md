@@ -82,11 +82,11 @@ babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, u
 babregen run UNIT [--profile NAME]   # regenerate a unit with a local model; the profile of
                                      # regen/models.toml names the model and the protocol
 babregen trace RUN                   # the steps of one run as a tree, with their seconds
-babregen coding start DIR RUN...     # code why rejected runs were rejected: steps start,
-babregen coding check DIR [RUN]      #   check, page, intake and report; the rater answers on
-babregen coding page DIR             #   two offline pages: own answer, then final answer
-babregen coding intake DIR FILE
-babregen coding report DIR           #   what the answers say and the change each asks for
+babregen coding prepare DIR RUN... -- ARGV...
+                                     # code why rejected runs were rejected: steps prepare,
+babregen coding intake DIR FILE      #   intake, check and report; the rater answers on one
+babregen coding check DIR            #   offline page, one question for each cause, with the
+babregen coding report DIR           #   suggestion of the proposer ARGV
 babregen gate prepare DIR REPORT... -- ARGV...
                                      # rate the surviving mutants: steps prepare, intake, check
 babregen gate intake DIR FILE        #   and report; the rater answers on one offline page with

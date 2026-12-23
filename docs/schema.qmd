@@ -510,7 +510,7 @@ stability contract below.
 | `redraft` | the comparison was made | | unknown unit, a commit that does not exist, no git repository, or a spec or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |
 | `score`, `run` | `accept/2` accepts the candidate: its evaluations pass (at least one, none failed, errored or skipped) and no dependent fails | the candidate is not accepted, a pytest run timed out, or the driver produces no module | spec, unit, option or missing-tool error, a time limit that is not positive and finite |
-| `coding`, `gate` (every step) | the step succeeded, or `check` found no problem | content that was checked fails: a quote, a number, a hash, a chain, or a format or vocabulary error in a file that an agent wrote or that was downloaded from a page | an argument or spec error, a missing file, a step taken out of order, a target file that exists |
+| `coding`, `gate` (every step) | the step succeeded, or `check` found no problem | content that was checked fails: a number, a hash, a proposer that did not deliver, or a format or vocabulary error in a file that an agent wrote or that was downloaded from a page | an argument or spec error, a missing file, a step taken out of order, a target file that exists |
 
 : Exit codes. Exit 2 covers a malformed record (including invalid TOML), an unknown unit, a missing `regen/architecture.toml` and argparse errors. {#tbl-exit}
 
@@ -622,7 +622,7 @@ to the file; `line` and `end_line` refer to the file.
 ## The files of the two human steps {#sec-review-files}
 
 `babregen coding` and `babregen gate` (see [The two human steps](review.qmd)) read and write
-files of eleven kinds, and the file of `babregen mutate --out` is one of them. Every file
+files of thirteen kinds, and the file of `babregen mutate --out` is one of them. Every file
 is TOML and starts with `format = 1`. The reader of `babregen.review.formats` refuses a file
 without `format`, another format number, a key that the table does not hold, a missing
 required key, a value of the wrong type, a word outside its vocabulary, an empty text where
@@ -631,9 +631,8 @@ calendar and, where a table is required, a table without an entry. The
 writer writes `format` first, then the keys in the order of the table, then the arrays of
 tables, so the same data give the same bytes. A file holds no value that can be computed from
 the same file or from a rule alone. A value that sums up another file is kept only where
-`check` compares it with its source: `survivors` of `seal.toml`, `proposal` and `honest` of
-`verdicts.toml`, `has_report` of `coding.toml` and
-`evaluations_failed` and `evaluations_total` of a proposal.
+`check` compares it with its source: `survivors` and `items` of `seal.toml`, and `proposal`
+and `honest` of `verdicts.toml` and `categories.toml`.
 
 ```{python}
 #| label: tbl-review-files
@@ -644,10 +643,12 @@ from IPython.display import Markdown
 from babregen.review.formats import FIELDS as REVIEW_FIELDS
 
 FILES = {
-    "coding": ("`coding.toml`", "`coding start`"),
-    "proposal": ("`proposals/<run>.toml`", "an agent"),
-    "proposal-check": ("`proposals/<run>.check.toml`", "a second agent, optional"),
-    "coding-answers": ("`coding-<stage>-<hash8>.toml` (downloaded), `answers-<stage>.toml` (taken in)", "the page; `coding intake` copies the bytes"),
+    "coding": ("`coding.toml`", "`coding prepare`"),
+    "coding-proposals": ("`sealed/proposals.toml` (the honest suggestions), `sealed/planted.toml` (the planted ones)", "the proposer; `coding prepare` adds a salt"),
+    "coding-draw": ("`sealed/draw.toml`", "`coding prepare`"),
+    "coding-seal": ("`seal.toml`", "`coding prepare`"),
+    "coding-rating": ("`coding-<hash8>.toml` (downloaded), `rating.toml` (taken in)", "the page; `coding intake` copies the bytes"),
+    "coding-categories": ("`categories.toml`", "`coding intake`"),
     "mutation": ("the file of `mutate --out`", "`babregen mutate`"),
     "gate": ("`gate.toml`", "`gate prepare`"),
     "gate-proposals": ("`sealed/proposals.toml` (the honest proposals), `sealed/planted.toml` (the planted ones)", "the proposer; `gate prepare` adds a salt"),
@@ -665,9 +666,9 @@ Markdown("\n".join(rows))
 The fields of every kind follow, rendered from `babregen.review.formats.FIELDS`. The column
 *values* shows the vocabulary of a word or the pattern that a text must match; *blank*
 says that the empty string is allowed. An array of tables is shown as `[[name]]` with its keys
-below it. The vocabularies are the codebook `coding/1` and the gate `gate/2`: five categories
-of a failure, three confidence levels, three answers about the gap report, three verdicts,
-the answer `unknown` of a rater of the gate and the two stages of a coding. The manifests record the vocabulary they were written with.
+below it. The vocabularies are the coding `coding/2` and the gate `gate/2`: three categories of
+a failure, three verdicts, the answer `unknown` of a rater and the category `tool failure` of a
+run that nobody is asked about. The manifests record the vocabulary they were written with.
 
 ```{python}
 #| echo: false
@@ -705,8 +706,8 @@ block that lists what failed, because `run.toml` holds only the counts. The bloc
 with the line `babregen: failing evaluations`. After it come, in the order printed, the
 lines `FAILED <nodeid>` and `ERROR <nodeid>`, each followed by up to ten crash lines that
 are indented by four spaces. A reader takes the last such line in the file as the opening
-of the block, and a file without the line has no failures to read. The pages of the coding show the
-block as the failing evaluations of a run.
+of the block, and a file without the line has no failures to read. The coding forms the failure
+pattern of a run from this block.
 
 ## What the tests pin {#sec-stability}
 
@@ -757,10 +758,7 @@ test suite pins the list below, so that a change is made on purpose:
 * the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the
   files of the two human steps as `format = 1` ([the files of the two human
   steps](#sec-review-files)): the file kinds, their keys, types and vocabularies, and the
-  order of the keys. `babregen coding` has two stages, `own` and `final`, each with a page
-  (`coding-own.html`, `coding-final.html`) and an archived answers file (`answers-own.toml`,
-  `answers-final.toml`) of the kind `coding-answers`, whose `stage` is `own` or `final`; the
-  final answers carry the hash of `answers-own.toml` as `previous_sha256`;
+  order of the keys;
 * the block of failing evaluations of `evaluations-<n>.txt`
   ([its form](#sec-failing-evaluations));
 * the rule that a command that writes records only creates a file or appends one complete
@@ -774,7 +772,7 @@ test suite pins the list below, so that a change is made on purpose:
   and the markup of the page. `gate.toml` and `coding.toml` record `babregen_version`; with
   another version `check` verifies everything that does not depend on the rendering and
   prints a note that names the version needed for the page comparison, and `gate prepare`,
-  `coding page` and `intake` refuse (exit 2).
+  `coding prepare` and `intake` refuse (exit 2).
 
 Not part of the contract: message texts, the texts of `help`, line
 numbers and the look of the pages of the two human steps (their markup, style and script).

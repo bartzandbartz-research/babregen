@@ -2059,8 +2059,8 @@ one.
 [Scoring and regeneration](../drivers.qmd) lists the templates and the reasoning modes
 of `babregen run` and defines the hash of a model that is a folder. The second is the
 agents of the gate and of the coding. In the full workflow they are scripts that call
-the local model. `gate prepare` and `coding start` write a brief for each agent, so a
-fresh agent session that is told to follow its brief can take the place of a script.
+the local model. `gate prepare` and `coding prepare` write a brief for the agent, so a
+program that starts an agent session with the brief can take the place of a script.
 [The two human steps](../review.qmd) has the flow of commands for that case, with the
 files that each step writes.
 

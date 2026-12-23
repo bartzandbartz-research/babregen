@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The file formats of the review: one table of fields for the eleven kinds of file
+The file formats of the review: one table of fields for the thirteen kinds of file
 that the two human steps and `babregen mutate --out` write, a strict loader and a byte-stable
 writer. The words that the table allows are the vocabularies of the codebook and the gate, in
 `babregen.review.vocab`."""
 pace = "slow"
-public = ["FIELDS", "FORMAT", "KINDS", "Field", "dump", "load", "parse_time", "seconds", "validate"]
+public = ["FIELDS", "FORMAT", "KINDS", "Field", "dump", "load", "parse_time", "validate"]
 depends_on = ["babregen._tools", "babregen.review", "babregen.spec"]
 evaluations = ["tests/test_regen_eval_review_formats.py"]
 unit_tests = []
@@ -86,18 +86,18 @@ id = "FMT-1"
 scope = "FIELDS, KINDS, FORMAT and the vocabularies of babregen.review.vocab"
 invariant = """
 Every file of the two human steps and the file of `babregen mutate --out` has one kind in the
-single table FIELDS (eleven kinds), and the table is the only list of their keys. Every file
-starts with `format = 1`. The words that the table allows are the vocabularies of the codebook
-`coding/1` and of the gate `gate/2`: five categories, three confidence levels, three answers
-about the gap report and three verdicts. A rater of the gate may also answer unknown, and a
-proposal may not. A proposals file may carry a salt after format and may hold no proposal."""
+single table FIELDS (thirteen kinds), and the table is the only list of their keys. Every file
+starts with `format = 1`. The words that the table allows are the vocabularies of the coding
+`coding/2` and of the gate `gate/2`: three categories and three verdicts. A rater may also
+answer unknown, and a proposal may not; a run that the tool failed has the category
+`tool failure`, which nobody answers. A proposals file may carry a salt after format and may hold no proposal."""
 reason = """
 A reader of an archive must be able to tell what a file may hold without running the tool that
 wrote it, and counts of different projects stay comparable only while the words are the same. A
 second list of keys, or a vocabulary that a project could change, would let two files of the
 same kind differ without anyone noticing."""
 evaluations = [
-    "test_the_eleven_kinds_are_pinned",
+    "test_the_thirteen_kinds_are_pinned",
     "test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate",
     "test_a_rater_may_answer_unknown_and_a_proposal_may_not_be_unknown",
     "test_a_proposals_file_may_carry_a_salt_after_format_and_hold_no_proposal",
@@ -174,25 +174,6 @@ note = "names `FIELDS` as the table of the file formats"
 ref = "tests/study_help.py"
 kind = "test"
 
-[[intent]]
-id = "FMT-4"
-scope = "seconds"
-invariant = """
-seconds gives the whole seconds from one time stamp of the review files to another, the later
-minus the earlier, read by parse_time. It is None if one stamp names no moment, and negative if
-the second stamp is before the first. It is the one rule for the time that a step of a review
-took: the table that babregen coding intake prints after the last intake and the study report
-both use it."""
-reason = """
-Two reports show the time of a coding step. With two rules they could show two numbers for the
-same files."""
-evaluations = ["test_the_seconds_of_a_step_are_the_later_stamp_minus_the_earlier"]
-decisions = ["report-shows-both-answers"]
-
-[[consumers]]
-ref = "src/babregen/study.py"
-kind = "code"
-
 [[consumers]]
 ref = "tests/test_regen_eval_review_gate_prepare.py"
 kind = "test"
@@ -201,4 +182,9 @@ note = ""
 [[consumers]]
 ref = "tests/test_review_results.py"
 kind = "test"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/review/_sealed.py"
+kind = "code"
 note = ""

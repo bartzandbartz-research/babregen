@@ -38,16 +38,6 @@ kind = "code"
 note = ""
 
 [[consumers]]
-ref = "src/babregen/review/coding.py"
-kind = "code"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/review/gate.py"
-kind = "code"
-note = ""
-
-[[consumers]]
 ref = "src/babregen/review/runs.py"
 kind = "code"
 note = ""
@@ -238,3 +228,8 @@ decisions = ["git-calls-have-a-time-limit"]
 ref = "src/babregen/redraft.py"
 kind = "code"
 note = "resolves the commit with commit_of and reads the architecture of it with blob"
+
+[[consumers]]
+ref = "src/babregen/review/_sealed.py"
+kind = "code"
+note = ""

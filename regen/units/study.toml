@@ -39,7 +39,6 @@ depends_on = [
     "babregen.redraft",
     "babregen.review",
     "babregen.review._engine",
-    "babregen.review.formats",
     "babregen.review.results",
     "babregen.review.runs",
     "babregen.spec",
@@ -69,7 +68,7 @@ scope = "read_study"
 invariant = """
 read_study reads a study directory by the places of its files: DIR/<run>/run.toml for the runs
 and the canary, DIR/controls/, DIR/mutation/, DIR/rescore/, DIR/gate/verdicts.toml and
-DIR/coding/answers-final.toml with DIR/coding/answers-own.toml. The numbers of the Study are those of the files. A run names its
+DIR/coding/categories.toml. The numbers of the Study are those of the files. A run names its
 unit by a suffix and is counted under the dotted name. A control whose name ends in -positive is
 expected to be accepted, one that ends in -negative to be rejected, and another name carries no
 expectation. A run is reproduced if its rescored copy has the same verdict and the same hash of
@@ -598,22 +597,19 @@ note = "documents the report, its sections and the research questions"
 id = "STU-23"
 scope = "read_study, report_markdown, report_html, report_document"
 invariant = """
-For a complete coding each row of Study.categories holds the final answer of answers-final.toml
-and, from answers-own.toml, the own category and confidence of the same run, whether the two
-categories differ, and the seconds of each step as saved_at minus started_at. Without
-answers-own.toml, without a row of the run in it, or with a stamp that names no moment, the
-value is empty or None, and nothing is guessed. The section \"Coding of the rejected runs\" shows
-one row for each run with the columns run, unit, own answer, final answer, revised, seconds own,
-seconds final and what the final answer says; a missing value is \"-\". A sentence below the table
-says that the seconds include every pause. No text of a file below proposals/ is in the report."""
+For a complete coding each row of Study.categories holds, from categories.toml, the run, its
+category, the reason, the item, the cause that the page showed, the category of the suggestion
+shown and the honest category. The section \"Coding of the rejected runs\" shows one row for each
+run with the columns run, unit, item, suggestion shown, category and what it says. It counts by
+item how many planted and how many honest suggestions were followed, lists the drawn items, and
+says that no answer was given without a suggestion. A followed planted suggestion is a
+recommendation of priority high. A coding directory of an earlier babregen is named as not
+read, and no category of it is counted."""
 reason = """
-A revision after the proposal and the time of an answer are findings of a study. A reader of the
-report must see them without a second command, and must not take a time for a measure of effort."""
-evaluations = [
-    "test_the_coding_section_shows_the_own_answer_the_final_answer_and_the_seconds",
-    "test_a_coding_without_an_own_answer_or_a_time_shows_a_dash",
-]
-decisions = ["report-shows-both-answers"]
+Whether a person followed a planted suggestion is a finding of a study. A reader of the report
+must see it without a second command, and must not take a count of one study for a rate."""
+evaluations = ["test_the_coding_section_shows_the_suggestion_and_the_category_of_each_run"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "STU-24"

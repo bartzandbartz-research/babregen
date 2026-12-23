@@ -101,7 +101,8 @@ No import cycle is accepted. `[pace]` holds the verification policy of each pace
 | `git-has-one-starter`, `git-calls-have-a-time-limit` | babregen starts git in one function of `_git`, with a time limit |
 | `study-report`, `report-checks-the-archive`, `report-shares-the-study-rules` | `babregen report` reads a study directory, recomputes the hashes of the archive and counts with the rules of `studyfacts` |
 | `drafts-are-compared-in-the-report` | the tool compares the draft of a unit record with the record |
-| `coding-page-rows`, `report-shows-both-answers`, `coding-report-compares-the-proposal` | what the coding pages and the coding report show |
+| `one-step-coding` | the coding of the rejected runs: one page, one question for each cause, planted suggestions |
+| `coding-page-rows`, `report-shows-both-answers`, `coding-report-compares-the-proposal` | superseded by `one-step-coding` |
 | `suggestions-are-accepted-by-a-person` | a suggested intent item is a record of its own outside the bundle, and only a person makes it an intent item |
 
 ## Runs

@@ -140,7 +140,7 @@ service and no hosted assistant takes any (@tbl-fw-roles).
 | letter | role | what it does | who it is on this page |
 |:--|:--|:--|:--|
 | M | maintainer | approves the records and the protocol, starts the commands of the machine part, rates the surviving mutants, codes the rejected runs | you |
-| O | operator of the gate | starts the gate, has the proposals written, draws the planted ones, seals, and decides nothing | the command `babregen gate prepare`, which you may start because it prints counts and no verdict and no reason |
+| O | operator of the gate and of the coding | starts the step, has the proposals written, draws the planted ones, seals, and decides nothing | the commands `babregen gate prepare` and `babregen coding prepare`, which you may start because they print counts and no answer and no reason |
 | P | proposing agent | writes proposals that the maintainer may follow or not | the local model, called by the scripts `propose_gate.py` and `propose_coding.py` |
 | G | local generator | writes the candidates | the same local model, Qwen4-35B-A3B in LM Studio, called by `babregen run` |
 | J | judge without a model | checks the records, grades the durable evaluations, and applies the acceptance rule | babregen |
@@ -151,8 +151,8 @@ A label of the figure, such as M3, is the letter of a role and the number of one
 steps. You type every command of the machine part. A box still has the letter J where
 the judgement of the tool is the step, as for `check`, `mutate` and `rescore`. Boxes
 with the same label belong to one step: the four boxes M6 are the coding, and the three
-boxes M7 are your part of the gate. The figure draws the gate of the study of 2026-12-10,
-which had three pages. The gate of this tutorial has one.
+boxes M7 are your part of the gate. The figure draws the gate and the coding of the study
+of 2026-12-10, which had three pages and two. In this tutorial each has one.
 
 One model takes the roles P and G in this tutorial, so the proposing agent is the model
 that made the runs. A proposal about a rejected run then comes from the model whose
@@ -441,9 +441,14 @@ library of Python only and talk to `http://127.0.0.1:1234`, the server of LM Stu
 | script | role | what it does |
 |:--|:--|:--|
 | `propose_gate.py` | P | sends the brief of the gate and the files that the brief allows to the proposer and writes the proposal file of its pass |
-| `propose_coding.py` | P | does the same for the coding, runs `babregen coding check` on its file and sends the messages of the check back to the model |
+| `propose_coding.py` | P | does the same for the coding, with one request for each rejected run: the brief and the material of that run |
 
 : The helper scripts. {#tbl-fw-scripts}
+
+Both scripts estimate the size of a request before they send it, with 3 characters for a
+token, and refuse a request that does not fit the context of the model. The option
+`--context-tokens` takes the context length with which the model is loaded; the default is
+32768, the value of clause (6).
 
 The scripts go into the folder `regen/runs/study/`, where the whole archive of the study
 will be. The examples hold them as templates in the folder `templates/study/`, together
@@ -472,7 +477,7 @@ The last command must list `regen/agents.toml` and the two scripts. Read the scr
 before you use them. They run with your rights. @sec-fw-listings shows them in full.
 
 The graphical interface of the package babregen-slm (`babregen-slm start`) starts the
-proposer of the gate and the script of the coding by a button and reads the commands from
+proposers of the gate and of the coding by a button and reads the commands from
 `regen/agents.toml`. The file is copied now, so that it is part of the freeze. The study of
 this tutorial types the scripts in a terminal and does not need the file. This is its
 content:
@@ -483,12 +488,11 @@ content:
 print(f"```toml\n{(TEMPLATES / 'agents.toml').read_text(encoding='utf-8').rstrip()}\n```")
 ```
 
-`{brief}` is replaced by the path of the brief of the role. The interface runs a command of
-this file only after you have approved it once in a terminal. `babregen-slm start` asks for
-the approval and shows every argument before it asks.
+The interface runs a command of this file only after you have approved it once in a
+terminal. `babregen-slm start` asks for the approval and shows every argument before it asks.
 
 The file names no model. `{model}` is the model of the plan, and `{pass}` and `{dir}` are
-filled in by `babregen gate prepare`.
+filled in by `babregen gate prepare` and `babregen coding prepare`.
 
 ## The protocol and the freeze {#sec-fw-freeze}
 
@@ -551,11 +555,14 @@ in every run. Twenty seeds make a rejected run more likely. The number is fixed 
 no run is added after a verdict is known. An aborted run is repeated with the same seed, \
 at most three tries. A completed run is never repeated. \
 (9) Reproduction: every final candidate is scored again at the tag. \
-(10) Coding: every rejected run is coded with babregen coding; one coder. The proposals \
-and their checks are written by the model of clause (6) through \
-regen/runs/study/propose_coding.py, at most four replies for each run. A run without a \
-proposal that passes the check is coded without a proposal. If no run is rejected, the \
-study has no coding. \
+(10) Coding: every rejected run is coded with babregen coding, one answer for the runs \
+that fail the same evaluations in the same way and get the same suggestion; one coder. \
+The operator is the command babregen coding prepare. The suggestions are written by the \
+model of clause (6) through regen/runs/study/propose_coding.py: one request for each \
+rejected run and, if an item was drawn, one more for each of its runs, at most three \
+tries each. A run without a usable reply is coded without a suggestion. An item is \
+planted with probability 0.1. An answer that follows a planted suggestion stands, and \
+the report names it. If no run is rejected, the study has no coding. \
 (11) Limits: the proposing agent is the model that made the runs, a local model of the \
 35B class. Its proposals are proposals and never verdicts. The tutorial of the tool and \
 earlier studies describe the surviving mutants of these units. A rater who has read or \
@@ -614,7 +621,7 @@ Five clauses say more than the plan of the study needs:
   [Change and regeneration](full-workflow-terminal.qmd#sec-fw-change) makes the changes.
 
 The file `regen/ui.toml` keeps three values of the study: the protocol record, the study
-directory and the plan. `babregen gate prepare` and `babregen coding start` read it, and so
+directory and the plan. `babregen gate prepare` and `babregen coding prepare` read it, and so
 does the graphical interface of the package babregen-slm (`babregen-slm start`). One command
 writes all three:
 
@@ -626,7 +633,7 @@ uv run babregen plan templates/study/plan.toml --protocol my-study --study study
 * `--protocol my-study` names the record of the protocol, which every run of the study
   cites.
 * `--study study` names `regen/runs/study` as the study directory. `gate prepare` and
-  `coding start` refuse a directory below it until the machine part of the study is
+  `coding prepare` refuse a directory below it until the machine part of the study is
   reproduced and committed.
 * `templates/study/plan.toml` is the plan as data. It repeats what clauses of the
   protocol record say in words: the seven controls with the verdict that each must
@@ -943,11 +950,12 @@ used = set(re.findall(r"babregen (?:--root \S+ )?([a-z][a-z-]*)", listings))
 assert used <= commands, used - commands
 # The boxes of the figure that this page takes have a listing.
 assert {"check", "unit", "add"} <= used
-# No step of the gate or of the coding is typed on this page. Clause (5) names the one command
-# that operates the gate, and the gate has this subcommand.
-assert re.findall(r"babregen (?:gate|coding) [a-z]+", listings) == ["babregen gate prepare"]
+# No step of the gate or of the coding is typed on this page. Clauses (5) and (10) name the
+# commands that operate the two steps, and both groups have this subcommand.
+assert re.findall(r"babregen (?:gate|coding) [a-z]+", listings) == ["babregen gate prepare", "babregen coding prepare"]
 assert "operator is the command babregen gate prepare." in " ".join(PAGE.replace("\\\n", " ").split())
-assert "prepare" in tool("gate", "--help")
+assert "operator is the command babregen coding prepare." in " ".join(PAGE.replace("\\\n", " ").split())
+assert "prepare" in tool("gate", "--help") and "prepare" in tool("coding", "--help")
 # Clause (6) of the protocol record names options of `run`, which no listing of this page calls.
 helps = [top] + [tool(command, "--help") for command in sorted(used | {"run"})]
 # `add` has one sub-command for each kind, and each has its own options.
@@ -965,9 +973,9 @@ assert "--attempts 3 --temperature 0.7 --top-p 0.8 --top-k 20 --score-timeout 12
 # The agent commands of the template are the ones that the interface of babregen-slm accepts.
 agents = (TEMPLATES / "agents.toml").read_text(encoding="utf-8")
 roles = {a["role"]: a["argv"] for a in tomllib.loads(agents)["agent"]}
-assert list(roles) == ["gate-propose", "coding-propose", "coding-check"]
-assert roles["gate-propose"][3] == "regen/runs/study/propose_gate.py" and {"{pass}", "{dir}"} <= set(roles["gate-propose"])
-assert all("{brief}" in argv and argv[3] == "regen/runs/study/propose_coding.py" for role, argv in roles.items() if role != "gate-propose")
+assert list(roles) == ["gate-propose", "coding-propose"]
+assert [argv[3] for argv in roles.values()] == ["regen/runs/study/propose_gate.py", "regen/runs/study/propose_coding.py"]
+assert all({"{pass}", "{dir}"} <= set(argv) for argv in roles.values())
 # The file names no model, and the interface fills the placeholder with the model of the plan.
 assert all(argv[-2:] == ["--model", "{model}"] for argv in roles.values())
 assert "qwen4" not in agents and "perl -pi" not in listings

@@ -534,16 +534,6 @@ kind = "test"
 note = "imports the module"
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_coding_cli.py"
-kind = "test"
-note = "calls or imports `load_spec`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_coding_status.py"
-kind = "test"
-note = "calls or imports `load_spec`"
-
-[[consumers]]
 ref = "src/babregen/review/coding.py"
 kind = "code"
 note = "calls or imports `RegenSpec`"
@@ -570,7 +560,7 @@ note = "checks the units and the protocol record of a plan against the loaded sp
 ref = "src/babregen/commands/_study.py"
 kind = "code"
 note = """
-gate start and coding start ask whether the machine part of the study is closed and committed"""
+gate prepare and coding prepare ask whether the machine part of the study is closed and committed"""
 
 [[consumers]]
 ref = "src/babregen/studyplan.py"
@@ -586,11 +576,6 @@ kind = "code"
 note = """
 make regen-score reads the units and their module paths to score each unit against its own
 module"""
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_coding.py"
-kind = "test"
-note = "loads the records to call rebuild_page"
 
 [[consumers]]
 ref = "src/babregen/redraft.py"
@@ -761,3 +746,8 @@ note = "reads the evidence records that the command settled"
 ref = "tests/test_regen_eval_observe.py"
 kind = "test"
 note = "loads the evidence records that a run wrote and expects SpecError for an unknown unit"
+
+[[consumers]]
+ref = "tests/coding_project.py"
+kind = "test"
+note = ""

@@ -1,10 +1,13 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+# Superseded on 2026-12-23 by the decision one-step-coding: the coding is one step, and the
+# pages, the answers and the comparison that this record describes no longer exist.
+
 title = """
 The coding pages show the attempts of a run as marks and the failing test as an excerpt"""
 date = 2026-12-17
-status = "active"
+status = "superseded"
 driver = """
 On the walk of 2026-12-17 the first coding page was hard to read. The attempts of a run were one
 line of counts, which hid that a repair fixed one evaluation and broke another. The code of a

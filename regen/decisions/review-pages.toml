@@ -8,7 +8,10 @@
 # per stage, and not one page with an in-page reveal: clauses (3), (6) and (9)
 # and the alternatives were changed to say so. On 2026-12-22 the gate became one step: clauses
 # (7) and (8) went to the decision one-step-gate, and an agent brought the other clauses in line
-# with it. The maintainer reads the record, rewrites what he sees differently and sets
+# with it. On 2026-12-23 the coding became one step: clause (6) went to the decision
+# one-step-coding, an agent brought clauses (1), (3), (5), (9) and (10) in line with it and
+# removed the alternative of a page with a reveal, which compared two designs of the two-stage
+# coding. The maintainer reads the record, rewrites what he sees differently and sets
 # approved_by; nobody else does.
 
 title = "The two human steps of the study, the coding of failures and the gate on surviving mutants, are the command groups coding and gate, with offline pages and numbered file formats"
@@ -27,31 +30,30 @@ evaluations of a run are not machine-readable. Every later study that uses the s
 copy the scripts and their defects. The steps belong in the tool, under the stability
 contract, so that an archive can be checked by a reader who did not run them."""
 decision = """
-(1) Two command groups. `babregen coding` has the subcommands start, check, page and intake;
-`babregen gate` has prepare, intake and check (decision one-step-gate). They
+(1) Two command groups. `babregen coding` and `babregen gate` have the subcommands prepare,
+intake, check and report (decisions one-step-coding and one-step-gate). They
 stand after add-consumer in the order of --help (positions 16 and 17). Both take the review
 directory DIR as the first argument, need regen/, and share one engine in the subpackage
 babregen.review. Exit codes are the same for every subcommand: 0 on success; 1 when content
-that was checked fails (a quote, a number, a hash, a chain, and, as built, a format or
+that was checked fails (a number, a hash, and, as built, a format or
 vocabulary error in a file that an agent wrote or that was downloaded from a page), printed
-as {path}:{line}: {message}; 2 for a spec or argument error, a missing file, a stage taken out
+as {path}:{line}: {message}; 2 for a spec or argument error, a missing file, a step taken out
 of order or a target file that exists.
 (2) Where review directories live (Q1). A review directory is any directory below
 regen/runs/ that holds no run.toml, for example regen/runs/<study>/coding/ and
 regen/runs/<study>/gate/. check reads only run.toml there, and REUSE already annotates the
 tree. There is no new regen/reviews/.
 (3) One engine and one file table. babregen.review builds every page from one description
-(title, stage, ordered items with their facts, and the
-fields; a saved answer is final) and holds one table of the fields of every file kind. Every file starts with
+(title, ordered items with their facts, and the
+fields; the hand-in of a page is final) and holds one table of the fields of every file kind. Every file starts with
 `format = 1` and is written and read through that table: a reader refuses an unknown key, a
 wrong type, a value outside its vocabulary or another format number, and a writer writes
 the keys in the order of the table, so the bytes are stable. A reader also refuses a text of
 white space only and a time stamp that is no date of the calendar. No file holds a value that
-can be computed from the same file or from a rule alone (revised, followed, seconds per step,
+can be computed from the same file or from a rule alone (followed, seconds per step,
 the key of a survivor, the first line of its excerpt). A value that sums up another file is
-kept only where check compares it with its source: survivors in seal.toml, the shown and the
-honest proposal in verdicts.toml, has_report in coding.toml, evaluations_failed and
-evaluations_total in a proposal.
+kept only where check compares it with its source: survivors and items in seal.toml, the shown
+and the honest proposal in verdicts.toml and in categories.toml.
 (4) Pages are offline, deterministic and make no choice for the rater. A page is one HTML
 file with its style and script inlined and the data as JSON in one block; it loads nothing
 from a network, names no absolute path of the root, pre-selects no answer, and contains no
@@ -60,63 +62,27 @@ canonical data and of the visible markup, so it changes with everything that the
 The answers are stored in the browser under a key that includes page_sha256. The
 export file is written by one pure function of the page script, and a test runs it outside
 a browser where node exists.
-(5) Vocabularies are fixed in the tool (Q6). The categories of failures (missing
-knowledge, ambiguous knowledge, byte-level pinning, generator error, harness error), the
-verdicts of the gate (gap, output, equivalent), the confidence levels and the answers about
-the gap report define concepts of babregen and keep counts of different projects
-comparable. The manifests record vocabulary = "coding/1" and "gate/2". A project with
-another codebook cannot use the commands in 0.2.0.
-(6) Coding, in two stages with one offline page each. start takes the run
-directories in the order of the page, refuses a run that is accepted, aborted or a canary (Q7)
-and a DIR that is not empty, and writes coding.toml, the briefs and an empty proposals/. A
-proposal is a file with quotes from the evidence; check reads every quote from its file, and
-files below tests/ and src/ at the commit recorded as base, not from the working tree. Stage
-own: `coding page` builds coding-own.html from the run directories only, with the facts and the
-evidence of each run (the failing evaluations, read from the block after the line
-`babregen: failing evaluations` of evaluations-<n>.txt, which joins the contract) and the form:
-category, confidence, the answer about the gap report where report.md exists, and one required
-line of reason (Q3). A saved answer is final. The page holds no proposal, neither in its markup
-nor in its JSON block, and its bytes and page_sha256 do not depend on the proposals; building,
-checking and taking in this stage read nothing below proposals/, which may be empty, so that
-proposals can also be written after the own answers. `coding intake` copies the downloaded file
-byte for byte to answers-own.toml. Stage final: only after answers-own.toml is taken in and
-committed and unchanged does `coding
-page` build coding-final.html. It holds, for every run that has a proposal and for no other, the
-same facts, the own answer, the checked proposal with its quotes and the check of a second
-agent, and asks for the final category and confidence, with a reason that is required where the
-final category differs from the own one. A run without a proposal is finished after the first
-stage; if no run has a proposal there is no second stage, and page says so. The second page is
-refused while a proposal fails check. The final answers carry the hash of answers-own.toml as
-previous_sha256, and intake checks it. Files: coding-own.html, answers-own.toml,
-coding-final.html and answers-final.toml, of the kind coding-answers, whose stage is own or
-final. check verifies what exists: both pages and both answers files against a rebuild, the
-chain, that the own answers were committed before and not together with the final answers, that
-a committed answers file is unchanged, the order of the times across the stages and the proposal
-checks; before the own answers are in it reads no proposal, and `check DIR RUN` reads the one
-proposal that the agent that writes it names. As built, `coding page` refuses a run file that
-contains the absolute path of the project, because the page would carry it, and a page file that
-exists must be the page that the files give. intake validates the downloaded file against a
-rebuild of the page (page_sha256, the stage, the order of the times, the vocabularies, the
-reasons) and refuses a stage taken in twice or out of order.
+(5) Vocabularies are fixed in the tool (Q6). The categories of failures (records, generator,
+evaluation) and the verdicts of the gate (gap, output, equivalent) define concepts of babregen
+and keep counts of different projects comparable. The manifests record
+vocabulary = "coding/2" and "gate/2". A project with another codebook cannot use the commands.
+(6) The coding is decided in the decision one-step-coding.
 (7) and (8) The gate is decided in the decision one-step-gate.
-(9) Stated limits. The first page of the coding does not
-contain the proposal, but a person who operates the commands and also rates could open
-proposals/ in the file system; the roles are separated, and the archive shows that the own
-answers were committed before the second page was built. Times come from the client clock, so they show a
+(9) Stated limits. The limits of each step stand in its decision. Times come from the client
+clock, so they show a
 plausible order and nothing more. One rater serves each directory (Q10). Every number from
 these steps is reported with these limits.
 (10) Archiving and files. The generated pages are committed to the archive, because they are
-deterministic and check rebuilds and compares them (Q9). The briefs are files that start
+deterministic and check rebuilds and compares them (Q9). The briefs are files that prepare
 writes, so that the archive keeps the exact text the agents got (Q11). A project that wants
 to code a run archives it under regen/runs/ first (babregen score FILE --out DIR). A page is
 verifiable with the babregen version that built it, because page_sha256 covers the wording
 and the markup of the page, so a later change of a sentence or of the style gives another
 hash and another file. gate.toml and coding.toml record babregen_version. When the running
 version differs, check still verifies everything that does not depend on the rendering (the
-hashes, the chain of previous_sha256, the order of the commits, the rules,
-the vocabularies and the order of the times) and prints a note that names the version needed
+hashes, the rules, the vocabularies and the order of the times) and prints a note that names the version needed
 for the page comparison, instead of failing on page_sha256 and on the page file; the exit
-code is decided by the remaining checks. page and intake refuse with exit 2 and name the
+code is decided by the remaining checks. prepare and intake refuse with exit 2 and name the
 version: a page is built and taken in by the version that built it.
 (11) The file of babregen mutate --out is part of the contract as format 1: it starts with
 format, then unit, module and module_sha256, and each mutant has end_line and diff besides
@@ -154,7 +120,3 @@ rejected_because = "the categories define concepts of babregen (the records, the
 [[alternatives]]
 option = "a secret inside one static page, for example the key in the data of the page or in localStorage, hidden by the script"
 rejected_because = "everything in a page can be read from its source; a page holds only what the rater may see, and what must stay closed lies in a file that the page does not contain"
-
-[[alternatives]]
-option = "one page with a reveal after saving: the coding page holds the proposal in its data block and shows it after the rater saved an own answer"
-rejected_because = "the page source holds the proposal from the start, so the archive documents only the order of the inputs and not that the page on which the own answer was given did not contain the proposal; two pages, one per stage, give the stronger statement"

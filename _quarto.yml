@@ -19,14 +19,12 @@ project:
     - "docs/*.qmd"
     - "docs/tutorials/*.qmd"
     - "docs/reference/*.qmd"
-  # The script of docs/tutorials/walkthrough.qmd, offered for download by that page, and
-  # the page that docs/review.qmd offers to try (section "A page to try").
+  # The script of docs/tutorials/walkthrough.qmd, offered for download by that page.
   resources:
     - "docs/tutorials/walkthrough.sh"
     # The helper scripts of docs/tutorials/full-workflow-setup.qmd, offered for download by that page.
     - "docs/tutorials/full-workflow/propose_gate.py"
     - "docs/tutorials/full-workflow/propose_coding.py"
-    - "docs/demo/coding-own.html"
     # The entry for BibTeX, offered for download by docs/cite.qmd.
     - "CITATION.bib"
   pre-render: docs/pre-render.py
@@ -459,8 +457,6 @@ website:
                     file: docs/reference/review.formats.load.qmd
                   - text: "parse_time"
                     file: docs/reference/review.formats.parse_time.qmd
-                  - text: "seconds"
-                    file: docs/reference/review.formats.seconds.qmd
                   - text: "validate"
                     file: docs/reference/review.formats.validate.qmd
               - section: "review.vocab"
@@ -471,16 +467,14 @@ website:
                     file: docs/reference/review.vocab.names.qmd
                   - text: "CATEGORIES"
                     file: docs/reference/review.vocab.CATEGORIES.qmd
-                  - text: "CONFIDENCE"
-                    file: docs/reference/review.vocab.CONFIDENCE.qmd
-                  - text: "GAP_ANSWERS"
-                    file: docs/reference/review.vocab.GAP_ANSWERS.qmd
+                  - text: "CODINGS"
+                    file: docs/reference/review.vocab.CODINGS.qmd
+                  - text: "TOOL_FAILURE"
+                    file: docs/reference/review.vocab.TOOL_FAILURE.qmd
                   - text: "VERDICTS"
                     file: docs/reference/review.vocab.VERDICTS.qmd
                   - text: "RATINGS"
                     file: docs/reference/review.vocab.RATINGS.qmd
-                  - text: "CODING_STAGES"
-                    file: docs/reference/review.vocab.CODING_STAGES.qmd
                   - text: "GATE_STATUS"
                     file: docs/reference/review.vocab.GATE_STATUS.qmd
                   - text: "GATE_STEPS"
@@ -491,8 +485,6 @@ website:
                     file: docs/reference/review.vocab.CODING_STEPS.qmd
                   - text: "PROTOCOLS"
                     file: docs/reference/review.vocab.PROTOCOLS.qmd
-                  - text: "QUOTE_ROLES"
-                    file: docs/reference/review.vocab.QUOTE_ROLES.qmd
                   - text: "CODING_VOCABULARY"
                     file: docs/reference/review.vocab.CODING_VOCABULARY.qmd
                   - text: "GATE_VOCABULARY"
@@ -557,40 +549,34 @@ website:
                     file: docs/reference/review.runs.session_replies.qmd
               - section: "review.coding"
                 contents:
-                  - text: "start"
-                    file: docs/reference/review.coding.start.qmd
-                  - text: "check"
-                    file: docs/reference/review.coding.check.qmd
-                  - text: "page"
-                    file: docs/reference/review.coding.page.qmd
+                  - text: "prepare"
+                    file: docs/reference/review.coding.prepare.qmd
+                  - text: "failure_pattern"
+                    file: docs/reference/review.coding.failure_pattern.qmd
+                  - text: "draw"
+                    file: docs/reference/review.coding.draw.qmd
                   - text: "intake"
                     file: docs/reference/review.coding.intake.qmd
-                  - text: "summary_table"
-                    file: docs/reference/review.coding.summary_table.qmd
-                  - text: "Problem"
-                    file: docs/reference/review.coding.Problem.qmd
-                  - text: "Evidence"
-                    file: docs/reference/review.coding.Evidence.qmd
-                  - text: "Paged"
-                    file: docs/reference/review.coding.Paged.qmd
-                  - text: "Taken"
-                    file: docs/reference/review.coding.Taken.qmd
+                  - text: "check"
+                    file: docs/reference/review.coding.check.qmd
+                  - text: "Prepared"
+                    file: docs/reference/review.coding.Prepared.qmd
+                  - text: "Intaken"
+                    file: docs/reference/review.coding.Intaken.qmd
+                  - text: "Checked"
+                    file: docs/reference/review.coding.Checked.qmd
+                  - text: "Failed"
+                    file: docs/reference/review.coding.Failed.qmd
                   - text: "status"
                     file: docs/reference/review.coding.status.qmd
-                  - text: "rebuild_page"
-                    file: docs/reference/review.coding.rebuild_page.qmd
-                  - text: "next_stage"
-                    file: docs/reference/review.coding.next_stage.qmd
-                  - text: "proposal_comparison"
-                    file: docs/reference/review.coding.proposal_comparison.qmd
+                  - text: "page_problem"
+                    file: docs/reference/review.coding.page_problem.qmd
               - section: "review.gate"
                 contents:
                   - text: "prepare"
                     file: docs/reference/review.gate.prepare.qmd
                   - text: "draw"
                     file: docs/reference/review.gate.draw.qmd
-                  - text: "new_seed"
-                    file: docs/reference/review.gate.new_seed.qmd
                   - text: "intake"
                     file: docs/reference/review.gate.intake.qmd
                   - text: "check"
@@ -637,6 +623,10 @@ website:
                     file: docs/reference/review.results.UNKNOWN_ACTION.qmd
                   - text: "PLANTED_ACTION"
                     file: docs/reference/review.results.PLANTED_ACTION.qmd
+                  - text: "CODING_UNKNOWN_ACTION"
+                    file: docs/reference/review.results.CODING_UNKNOWN_ACTION.qmd
+                  - text: "CODING_PLANTED_ACTION"
+                    file: docs/reference/review.results.CODING_PLANTED_ACTION.qmd
           - section: "Study report"
             contents:
               - text: "read_study"
@@ -917,22 +907,19 @@ quartodoc:
         - review.formats.dump
         - review.formats.load
         - review.formats.parse_time
-        - review.formats.seconds
         - review.formats.validate
         - review.vocab.Term
         - review.vocab.names
         - review.vocab.CATEGORIES
-        - review.vocab.CONFIDENCE
-        - review.vocab.GAP_ANSWERS
+        - review.vocab.CODINGS
+        - review.vocab.TOOL_FAILURE
         - review.vocab.VERDICTS
         - review.vocab.RATINGS
-        - review.vocab.CODING_STAGES
         - review.vocab.GATE_STATUS
         - review.vocab.GATE_STEPS
         - review.vocab.CODING_STATUS
         - review.vocab.CODING_STEPS
         - review.vocab.PROTOCOLS
-        - review.vocab.QUOTE_ROLES
         - review.vocab.CODING_VOCABULARY
         - review.vocab.GATE_VOCABULARY
         - review.vocab.PLANT_PROBABILITY
@@ -962,22 +949,19 @@ quartodoc:
         - review.runs.file_at
         - review.runs.runs_document
         - review.runs.session_replies
-        - review.coding.start
-        - review.coding.check
-        - review.coding.page
+        - review.coding.prepare
+        - review.coding.failure_pattern
+        - review.coding.draw
         - review.coding.intake
-        - review.coding.summary_table
-        - review.coding.Problem
-        - review.coding.Evidence
-        - review.coding.Paged
-        - review.coding.Taken
+        - review.coding.check
+        - review.coding.Prepared
+        - review.coding.Intaken
+        - review.coding.Checked
+        - review.coding.Failed
         - review.coding.status
-        - review.coding.rebuild_page
-        - review.coding.next_stage
-        - review.coding.proposal_comparison
+        - review.coding.page_problem
         - review.gate.prepare
         - review.gate.draw
-        - review.gate.new_seed
         - review.gate.intake
         - review.gate.check
         - review.gate.excerpt
@@ -1000,6 +984,8 @@ quartodoc:
         - review.results.UNKNOWN_SAYS
         - review.results.UNKNOWN_ACTION
         - review.results.PLANTED_ACTION
+        - review.results.CODING_UNKNOWN_ACTION
+        - review.results.CODING_PLANTED_ACTION
     - title: "Study report"
       desc: |
         `babregen report`: what a study directory holds, the deviations that its files show,

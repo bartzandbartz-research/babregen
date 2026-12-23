@@ -45,7 +45,7 @@ make test-fast       # tests without the slow end-to-end tests
   `interface-moves-to-babregen-slm`), and the rules of ADR 0002 for the server hold there.
 * `babregen.studyplan` reads and writes `regen/ui.toml`, the tracked file of a study with its
   plan. `babregen.studyfacts` counts what a study directory holds against that plan and holds
-  the rule that `gate prepare` and `coding start` ask. Neither imports a driver, a judge or a
+  the rule that `gate prepare` and `coding prepare` ask. Neither imports a driver, a judge or a
   mutation module. Each has a unit record, and babregen-slm builds on both, so a change of
   their public names is a change for that package too.
 * The `local` driver is non-deterministic and never belongs in `make guard`. No core

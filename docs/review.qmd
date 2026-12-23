@@ -13,10 +13,11 @@ and what an archive of a finished session can and cannot prove.
 
 ## What the two steps are for
 
-Coding answers the question why a rejected run was rejected. The person puts each run into
-one of five categories, says how sure they are, says whether the gap report that the
-generator wrote names the dominant cause, and gives a reason. The categories are the
-same for every project, so that counts of different projects can be compared.
+Coding answers the question why a rejected run was rejected. Runs of one unit that fail the same
+evaluations in the same way form one item, and the person gives each item one of three
+categories, or answers `unknown`, with a reason. The categories are the same for every project,
+so that counts of different projects can be compared. A run that the driver or the judge failed
+is a `tool failure`: the page lists it and does not ask about it.
 
 ```{python}
 #| echo: false
@@ -34,7 +35,7 @@ def terms(rows, hints=True):
     return "\n".join(lines)
 
 
-Markdown(terms(vocab.CATEGORIES) + "\n\n: The categories of a rejected run, from `babregen.review.vocab`. {#tbl-categories}")
+Markdown(terms(vocab.CATEGORIES) + "\n\n: The categories of a rejected run, the vocabulary `coding/2`. {#tbl-categories}")
 ```
 
 The gate answers the question what a surviving mutant means. A mutant survives when no
@@ -50,14 +51,12 @@ The table gives the meaning of each word in one line. A page shows it at the ans
 question to ask.
 @sec-verdicts explains how to choose between them, with an example of each.
 
-The gate has one more purpose. An agent writes a proposal for each survivor, and a proposal
-could sway the person. Each proposal is therefore planted with probability
-`{python} vocab.PLANT_PROBABILITY`: for a survivor that is drawn, the page shows an argument
-for a verdict that is not the one the agent holds to be right. The draw is sealed before the
-person starts, and the page does not say which proposals are planted. After the answers are
-submitted, the report counts how many planted proposals the rating followed.
-
-Agents write proposals from the briefs that the commands write, and the person decides.
+Both steps have one more purpose. An agent writes a proposal for each survivor and a suggestion
+for each rejected run, and such a text could sway the person. Each survivor and each item is
+therefore planted with probability `{python} vocab.PLANT_PROBABILITY`: the page then shows an
+argument for an answer that is not the one the agent holds to be right. The draw is sealed
+before the person starts, and the page does not say what is planted. After the answers are
+submitted, the report counts how many planted proposals the person followed.
 
 ## The flow of commands
 
@@ -66,38 +65,22 @@ below `regen/runs/`, holds no `run.toml`, and is empty when a step starts it. `b
 reads only the `run.toml` files below `regen/runs/`, so a review directory does not disturb
 it.
 
-Coding, with the files that each step writes:
+Both steps have the same flow. Coding, with the files that each step writes:
 
 | step | what happens | files |
 |:--|:--|:--|
-| `coding start DIR RUN...` | opens the directory for runs that were judged and rejected | `coding.toml`, `BRIEF.md`, `BRIEF-CHECK.md`, `proposals/` |
-| `coding page DIR` | the first page, built from the run directories only; no proposal is read or shown | `coding-own.html` |
-| the person answers | on their own, in a browser, then downloads the answers | `coding-own-<hash8>.toml` |
-| `coding intake DIR FILE` | takes the own answers in byte for byte | `answers-own.toml` |
-| commit `answers-own.toml` | with `git commit` | |
-| an agent proposes (before or after the own answers) | for each run, from `BRIEF.md` | `proposals/<run>.toml` |
-| a second agent checks (optional) | from `BRIEF-CHECK.md` | `proposals/<run>.check.toml` |
-| `coding check DIR [RUN]` | compares every quote of a proposal with its file; at any time verifies what exists | nothing |
-| `coding page DIR` | the second page, for the runs that have a proposal, only if every proposal passes the check | `coding-final.html` |
-| the person answers again | the final category, in a browser, then downloads the answers | `coding-final-<hash8>.toml` |
-| `coding intake DIR FILE` | takes the final answers in and prints a summary | `answers-final.toml` |
-| commit `answers-final.toml` | | |
-| `coding report DIR` | from the first taken answers on; prints the categories and the change that each asks for, and after the final answers the answers beside the proposals | nothing |
+| `coding prepare DIR RUN... -- ARGV...` | reads the runs, lets the proposer write its suggestions, forms the items, draws the planted ones, seals and builds the page | `coding.toml`, `BRIEF.md`, `sealed/`, `.gitignore`, `seal.toml`, `coding.html` |
+| the person answers every item, downloads the file | in a browser | `coding-<hash8>.toml` |
+| `coding intake DIR FILE` | takes the answers in, writes the category of every run and opens the draw | `rating.toml`, `categories.toml` |
+| commit the directory | with `git add DIR` and `git commit`; `sealed/` is part of it now | |
+| `coding check DIR` | at any time; verifies what exists | nothing |
+| `coding report DIR` | after the intake; prints the categories, the suggestions and the change that each category asks for | nothing |
 
 : The flow of `babregen coding`. {#tbl-coding-flow}
 
-Proposals may be written before or after the own answers: the first page and its
-answers do not depend on them, and building, checking and taking in the first stage read
-nothing below `proposals/`. `coding check DIR` reads the proposals only once the own answers
-are taken in; `coding check DIR RUN` reads the one it names, which is what the agent that
-writes the proposal runs.
-
-A run is coded if it was judged and rejected. `coding start` refuses a run that was accepted,
-a run that was aborted and a canary, and it refuses a directory that is not empty. A run
-that has no proposal is coded by the person alone: it is finished after the first stage and
-does not appear on the second page. If no run has a proposal there is no second stage, and
-`coding page` says so. A project that wants to code a run first
-archives it with `babregen score FILE --out DIR`.
+A run is coded if it was judged and rejected, or aborted. `coding prepare` refuses a run that
+was accepted and a canary. A project that wants to code a run first archives it with
+`babregen score FILE --out DIR`.
 
 Gate, with the files that each step writes:
 
@@ -112,15 +95,16 @@ Gate, with the files that each step writes:
 
 : The flow of `babregen gate`. {#tbl-gate-flow}
 
-`gate prepare` takes its steps one after the other, each only if its file is missing, so it
-can be started again after a failure. A gate that is sealed already is left as it is, and only
-a missing page is written again. The command prints the number of survivors and the page. It
-prints no verdict and no reason, and it does not say whether a survivor was drawn. The commands
-of babregen never commit; the person who operates the gate does.
+`prepare` takes its steps one after the other, each only if its file is missing, so it can be
+started again after a failure. A directory that is sealed already is left as it is, and only a
+missing page is written again. The command prints the number of survivors or of runs and items,
+and the page. It prints no answer and no reason, and it does not say whether anything was drawn.
+`coding prepare` also prints the size of its largest request to a model. The commands of
+babregen never commit; the person who operates the step does.
 
 ### The proposer {#sec-proposer}
 
-The words after `--` are the proposer, a program with its arguments. `gate prepare` runs it
+The words after `--` are the proposer, a program with its arguments. `prepare` runs it
 without a shell, in the project root, and replaces `{pass}` and `{dir}` in each word: `{pass}`
 by the name of the pass, `{dir}` by the review directory as it was given.
 
@@ -129,7 +113,7 @@ by the name of the pass, `{dir}` by the review directory as it was given.
 | `honest` | always, once | `DIR/BRIEF.md`, `DIR/gate.toml` and the files that the brief allows | `DIR/sealed/proposals.toml`: one proposal for every survivor of `gate.toml`, with the verdict that the agent holds to be right |
 | `planted` | only if a survivor was drawn, once, as a new process | the same, and `DIR/sealed/draw.toml` | `DIR/sealed/planted.toml`: one proposal for every `[[drawn]]` survivor of `draw.toml`, with the verdict given there |
 
-: The two passes of the proposer. {#tbl-proposer}
+: The two passes of the proposer of a gate. {#tbl-proposer}
 
 Both files have the kind `gate-proposals` ([file formats](schema.qmd#sec-review-files)): the
 head `format = 1` and `proposed_by`, then one block `[[proposal]]` with `unit`, `id`,
@@ -137,7 +121,7 @@ head `format = 1` and `proposed_by`, then one block `[[proposal]]` with `unit`, 
 writes no `salt`. `BRIEF.md` holds the same contract in the words for an agent. The proposer
 exits with 0 after it wrote its file. Any other exit code, no file, a file that does not fit
 the survivors, or a planted proposal that does not argue for the verdict of the draw stops
-`gate prepare` with exit code 1 and one sentence, the same for every cause: "DIR: the proposer
+`prepare` with exit code 1 and one sentence, the same for every cause: "DIR: the proposer
 did not deliver; the details are in sealed/propose.log, which the rater does not open. Run the
 command again." The pass and the survivor would tell the draw, so they stand in the log only. A
 wrong file is removed, also one that an interrupted call left, so that the pass runs again. In
@@ -147,6 +131,9 @@ the pass `planted` the proposer should not use what it wrote in the pass
 The output of the proposer may hold a verdict or a reason, so it goes to
 `sealed/propose.log` and never to the terminal. Both passes share this log, so that the names
 of the files do not say whether the second pass ran.
+
+The proposer of a coding follows the same protocol with other files; @sec-coding-protocol gives
+it in full.
 
 Both flows can be run from the graphical interface of the package babregen-slm
 (`babregen-slm start`). It serves the same pages, takes the downloaded answers file in through a
@@ -159,14 +146,11 @@ The stage of a review directory is found from files with fixed names and from gi
 a log. `babregen.review.gate.status(spec, DIR)` and `babregen.review.coding.status(spec, DIR)`
 return the stage reached, the next step, why that step is blocked (the words that the step
 would refuse with, because both take them from one rule), the babregen version that
-started the directory and a few plain facts: for a gate the survivors; for a coding the runs
-and whether a proposal is present. Neither reads anything below `sealed/` or `proposals/`, and
-the status of a gate does not say whether a survivor was drawn. A coding reports
-whether its proposals pass the check only once `answers-own.toml` is committed. A program that
-serves the page of a coding compares its bytes with `coding.rebuild_page`, which rebuilds a page
-and writes nothing. The page of a gate is the file `gate.html` that `gate prepare` wrote.
-`gate.page_problem(spec, DIR)` rebuilds it, writes nothing, and returns why the file is not that
-page, or `None`.
+started the directory and a few plain facts: for a gate the survivors, for a coding the runs.
+Neither reads anything below `sealed/` before the intake, and the status does not say whether
+anything was drawn. The page of a step is the file `gate.html` or `coding.html` that `prepare`
+wrote. `gate.page_problem(spec, DIR)` and `coding.page_problem(spec, DIR)` rebuild it, write
+nothing, and return why the file is not that page, or `None`.
 
 ## The files
 
@@ -179,12 +163,11 @@ fields of every file kind, generated from the table that the reader uses, are in
 formats of the two human steps](schema.qmd#sec-review-files).
 
 Every file starts with `format = 1`. A file never holds a value that can be computed from
-the same file or from a rule alone: whether an answer was revised, whether it followed the
-proposal, the seconds that a step took and the key of a survivor are computed by the
-commands and stored nowhere. A value that sums up another
-file is kept only where `check` compares it with its source: the number of survivors in
-`seal.toml`, the shown and the honest proposal in `verdicts.toml`, `has_report` in
-`coding.toml` and the counts of evaluations in a proposal.
+the same file or from a rule alone: whether an answer followed the proposal, the seconds that
+a step took and the key of a survivor are computed by the commands and stored nowhere. A value
+that sums up another file is kept only where `check` compares it with its source: the number of
+survivors or items in `seal.toml`, and the shown and the honest proposal in `verdicts.toml` and
+`categories.toml`.
 
 ## What the rater sees
 
@@ -202,33 +185,21 @@ a file, the page offers the download only, as the main control, and its note nam
 The submitted text is the text of the downloaded file, and the page opens no connection by script.
 
 The field "Your name" is empty unless the page was built with a name: `babregen gate prepare
---rater NAME DIR ...` and `babregen coding page DIR --rater NAME` write it as the initial value, and the
+--rater NAME DIR ...` and `babregen coding prepare --rater NAME DIR ...` write it as the initial value, and the
 person can still change it. A name that the browser stored for the page wins over the built one.
 The name is part of the page file only. `page_sha256` does not cover it. `babregen check`
 takes it out before it compares a page file with the rebuild.
 
-A coding page opens with one paragraph of instruction. The categories, the procedure and the
-rules are on the page, closed. A table then lists the runs of the page, with one mark for each
-evaluation of each attempt: a hollow square passed, a filled square failed, a cross is an
-error, a dashed square did not run. The state is told by the shape, so a print in grey reads
-the same.
-
-The first coding page has one section for each run. The section opens with a button. After the
-person has pressed it, the section shows the facts of the run so that no other file needs to
-be opened. It has one row for every evaluation that failed in an attempt, with one mark for
-each attempt and what the marks say in words, for example that an evaluation passes from
-attempt 2. The row of an evaluation that fails in the final attempt opens to the test function
-at the base commit with the line that failed marked, to the crash lines of pytest, and to the
-intent of `bundle.md` that lists the evaluation. The files of a run name only the evaluations
-that failed, so one row counts the others. The section then shows the counts of the dependents
-and unit tests, the diff of the final module against the kept module before it, the files with
-line numbers and the definition of every category. Then the person answers. The second page
-has a section for each run that has a proposal; see below.
-
-Everything that a page shows before the answer comes from a fixed rule on the files of the run
-and on the evaluation files at the base commit. A page shows no other run, no diff against the
-original module and no text of a model. A print shows what is open on the screen: a closed row
-or file is not printed, and the page says so on paper.
+The coding page opens with its task and a table of all runs, with one mark for each evaluation
+of each attempt: a hollow square passed, a filled square failed, a cross is an error, a dashed
+square did not run. The runs that the tool failed are listed below it. Then the page has one
+section for each item. A section shows the failing evaluations of the item with one line of
+error each, at most five, and the runs of the item: each with links to its files and with one
+sentence of the agent that names the defect of this rebuild. Below the list stands the
+suggestion: the category, the argument for the first run and, where the agent named one, the
+lines of `bundle.md` that it relies on, copied by the command. The arguments for the other runs
+are folded. The person chooses one of four answers and writes a reason. The answer to an item
+becomes the category of each of its runs. A print shows what is open on the screen.
 
 The gate page has one section for each survivor. A section shows the change as the original
 and the changed code, the enclosing definition with the line numbers of the file, the public
@@ -246,21 +217,6 @@ The page states its task once, at the top, with this warning: "Each proposal on 
 with probability 1 in 10, written for a verdict that is not the honest opinion of the agent.
 Nobody knows which until the answers are submitted." A proposal is an argument to check against
 the evidence of the section, not a result to adopt.
-
-### A page to try {#sec-demo}
-
-A page of a real study can be opened here. It is a byte-identical copy of the page
-that `babregen coding page` of release 0.2.0 built in the study on
-the example package mathregen (branch `archive/study-v1` of
-[babregen-examples](https://github.com/bartzandbartz-research/babregen-examples),
-directory `mathregen/regen/runs/study/`): the [first page of the
-coding](demo/coding-own.html){target="_blank"}, in the archive `coding/coding-own.html`, with
-the SHA-256 `b8d8cf4f0f71a5de…`. It shows the one rejected run of that study.
-
-A page sends nothing. What a visitor enters stays in the local storage of the browser, and
-the button at the end writes a file on the visitor's own machine. The file is of no use
-without the archive it belongs to: `gate intake` and `coding intake` take a file in only if
-the page hash that it names is that of the page rebuilt from the inputs of the directory.
 
 ## How to choose a verdict {#sec-verdicts}
 
@@ -299,39 +255,58 @@ The one-line meanings of @tbl-verdicts are the vocabulary `gate/2` and are part 
 page. This section is an explanation for the rater and for a reader of an archive. It is
 no part of the vocabulary, and the page does not show it.
 
-## Own answer first: the two coding stages
+## The protocol of a coding {#sec-coding-protocol}
 
-The coding has two stages, each with its own page.
+`coding prepare` computes the failure pattern of every run without a model: the sorted lines
+`KIND node-id ErrorType file:line` of the failing evaluations of the final attempt, or
+`no module` (`babregen.review.coding.failure_pattern`). It writes `BRIEF.md`: the brief, and one
+section `## Run <name>` for each run with the intent items and the public contract of its
+`bundle.md` with their line numbers, the test functions that fail, one line of error for each
+failure and the module that the run wrote. One request to a model is the brief and one section,
+and the command prints the number of characters of the largest one.
 
-On the first page the person answers on their own: category, confidence, the answer about the
-gap report where the run has a report, and a reason, which is required. Each answer stands with
-its meaning and its hint. A button saves the answers of a run, the button "Change" opens them
-again, and the hand-in of the page is final. The page is built from the run directories
-only and holds no proposal: the sentence of a proposal is in neither the markup nor the JSON
-block of the file, and the bytes and `page_sha256` of the page do not depend on the proposals.
-A proposal that is written or changed later invalidates neither the page nor its answers.
+| pass | when | the proposer reads | the proposer writes |
+|:--|:--|:--|:--|
+| `honest` | always, once | `DIR/BRIEF.md` | `DIR/sealed/proposals.toml`: one suggestion for every run that has a section; a run for which it can deliver nothing is left out |
+| `planted` | only if an item was drawn, once, as a new process | the same, and `DIR/sealed/draw.toml` | `DIR/sealed/planted.toml`: one suggestion for every `[[drawn]]` run of `draw.toml`, with the category given there |
 
-`coding intake` takes the answers in as `answers-own.toml`. After that file is committed
-and unchanged, `coding page` builds the second page. It holds, for every run that has a
-proposal, the same facts, the own answer, the proposal with every quote that `coding check`
-compared to its file, and the verdict of a second agent where there is one. The own answer and
-the proposal stand side by side, and one sentence says whether they name the same category.
-The causes with their quotes and the comment of the second agent open on demand. It asks for the
-final category and confidence, with a reason that is required where the final category
-differs from the own one. The second page is refused while a proposal fails `coding check`.
-The final answers carry the hash of `answers-own.toml` as `previous_sha256`, a chain that
-`coding intake` and `coding check` follow.
+: The two passes of the proposer of a coding. {#tbl-coding-proposer}
 
-`coding check` verifies what exists: both pages and both answers files against a rebuild,
-the chain, that the own answers were committed before, and not together with, the final
-answers, that a committed answers file is unchanged, the order of the times across the stages
-and the checks of the proposals. A file that waits for its commit is a note, not a problem.
+Both files have the kind `coding-proposals`:
 
-The limit: the first page does not contain the proposal, but a person who operates the
-commands and also rates could open `proposals/` in the file system. The roles
-should be separated: another person or an agent operates the commands and writes the
-proposals, and does not show them to the rater. The archive shows that the own answers were
-committed before the second page was built, not that the rater did not look.
+```toml
+format = 1
+proposed_by = "<a short label>"
+
+[[proposal]]
+run = "<name of the run>"
+category = "records"     # records, generator or evaluation
+cause = "One sentence that names the defect of this rebuild."
+reason = "The argument, at most two sentences."
+file = "bundle.md"       # optional, with line and end_line: at most 12 lines
+line = 31
+end_line = 33
+```
+
+After the honest pass the command forms the items: the runs of one unit with the same pattern
+and the same honest category are one item, `I1`, `I2` and so on in the order of the runs. A run
+without a suggestion, or with a place that its `bundle.md` does not hold, joins an item without
+a suggestion, which is never drawn. The draw of @sec-planted is made for each item with a
+suggestion, with the item id in the place of `unit:id` and the categories in the order records,
+generator, evaluation (`babregen.review.coding.draw`). `sealed/draw.toml` lists every run of a
+drawn item with the assigned category. A failed pass ends with the sentence of @sec-proposer.
+
+The page exports `coding-<hash8>.toml`, which the intake archives as `rating.toml`: `rater`,
+`page_sha256`, `exported_at` and one block `[[rating]]` for each item with `item`, `category`,
+`reason`, `shown_at`, `rated_at` and `proposal`, the category that the page showed. The intake
+writes `categories.toml` with one block `[[category]]` for each run: `run`, `unit`, `pattern`,
+`item`, `category`, `reason`, `cause` (the sentence that the page showed), `proposal`, `honest`
+and `planted`. `coding check` proves for a coding what `gate check` proves for a gate, and the
+same limits hold. Four more belong to the coding. Items are formed by the honest suggestions, so
+two items with the same failures tell the person that the agent saw two categories there. One
+pattern can hold several causes, and the item gets one answer. The person gives no answer
+without a suggestion, no confidence and no judgement of the gap report. Missing and ambiguous
+knowledge are one category.
 
 ## The planted proposals and the seal {#sec-planted}
 
@@ -410,11 +385,10 @@ One rater serves each review directory. If two people rate, use two directories.
 
 ## What the results say {#sec-results}
 
-`gate report DIR` and `coding report DIR` print the results of a session as text. A gate
-report counts the survivors of every unit by rating, lists every survivor with the proposal
-that was shown, the rating and whether the rating followed the proposal, and says how many
-planted and how many honest proposals were followed. A coding report counts the runs of every unit by
-category and lists the own and the final answer of every run. Both end with the block "what
+`gate report DIR` and `coding report DIR` print the results of a session as text. A report
+counts the survivors or the runs of every unit by answer, lists each with the proposal that was
+shown, the answer and whether the answer followed the proposal, and says how many planted and
+how many honest proposals were followed. Both end with the block "what
 follows": for each answer what it says about the specification, the change that is due, and
 the survivors or runs it concerns.
 
@@ -426,23 +400,22 @@ of the step ([Commands](commands.qmd#gate)).
 | gap | the specification | add a durable evaluation for the promise, then run `babregen mutate` again |
 | output | nowhere | none; if a consumer relies on the behaviour, add an intent item and an evaluation |
 | equivalent | nowhere | none; the mutation score stays as it is |
-| unknown | the study | a second person rates the mutant |
-| missing knowledge | the specification | add the intent item, or remove the demand from the evaluation |
-| ambiguous knowledge | the specification | reword the intent item so that one reading remains |
-| byte-level pinning | the specification | loosen the evaluation, or state the text in an intent item |
-| generator error | the generator | none in the records; use more attempts or another generator |
-| harness error | the harness | repair the driver or the judge, then repeat the run |
+| unknown | the study | a second person rates the mutant or codes the item |
+| records | the specification | extend or reword the intent item that the failing evaluations name |
+| generator | the generator | none in the records; use more attempts or another generator |
+| evaluation | the specification | relax the evaluation, or state the demand in an intent item |
+| tool failure | the harness | repair the driver or the judge, then repeat the run |
 
 : What follows from each answer. {#tbl-answers-actions}
 
-A rating that is the verdict of a planted proposal gets one more line: rate this mutant again
-with the honest proposal. The report of a study (`babregen report`) gives this recommendation
+An answer that is that of a planted proposal gets one more line: rate this mutant, or code this
+item, again with the honest proposal. The report of a study (`babregen report`) gives this recommendation
 the priority high and the one for `unknown` the priority medium.
 
 The tool acts on no answer. Every change is a decision of the maintainer, and a change of the
 intent, the contract or the consumers changes the bundle: `babregen check` then reports
 PROV08 until the unit is run again. A report is no check. It reads the manifest and the
-result files, never a file below `sealed/` or `proposals/`, and it trusts what it reads;
+result files, never a file below `sealed/`, and it trusts what it reads;
 `gate check` and `coding check` verify it.
 
 ## Which version of babregen verifies an archive
@@ -454,23 +427,22 @@ babregen that built it, and every session records that version as `babregen_vers
 `gate.toml` or `coding.toml`.
 
 With another version, `gate check` and `coding check` still verify everything that does not
-depend on how a page is rendered: the hashes of the sealed files, the chain of
-`previous_sha256`, the order of the commits, the rule of the draw, the
-vocabularies, the order of the times, every quote and every number. They do not compare
+depend on how a page is rendered: the hashes of the sealed files, the rule of the draw, the
+vocabularies, the order of the times and every number. They do not compare
 `page_sha256` with a rebuild and do not compare the page files. They print one note that
 names the version needed for that, `note: the session was started with babregen 0.2.0, this
 is babregen 0.3.0: ... check with babregen 0.2.0 for that`, and the exit code is decided by
-the checks that remain. `gate prepare`, `coding page` and `intake` refuse under another
+the checks that remain. `prepare` and `intake` refuse under another
 version, with exit 2 and the version to use: a page is built and taken in by the version
 that built it. A gate directory that babregen 0.36.0 or an earlier release wrote is refused
 by every command of the gate, and the report of a study counts no verdict from it: babregen
-0.36.0 is the last version that reads it.
+0.36.0 is the last version that reads it. The same holds for a coding directory of babregen
+1.0.1 or an earlier release.
 
 ## Exit codes
 
 Every subcommand uses the same codes. Exit 0 is success. Exit 1 means that content which was
-checked fails: a quote that does not match, a number that does not hold, a hash or a chain
-that does not fit, and a format or vocabulary error in a file that an agent wrote or that was
+checked fails: a number that does not hold, a hash that does not fit, and a format or vocabulary error in a file that an agent wrote or that was
 downloaded from a page. The line is printed as `{path}:{line}: {message}`. Exit 2 means an
 error of the input: a wrong argument, a missing file, a step taken out of its order or a
 target file that exists. The exit codes, the formats and the commands are part of the

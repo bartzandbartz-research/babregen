@@ -16,19 +16,18 @@ public = [
     "draw",
     "excerpt",
     "intake",
-    "new_seed",
     "page_problem",
     "prepare",
     "reached_from",
     "status",
 ]
 depends_on = [
-    "babregen._git",
     "babregen._tools",
     "babregen.judge",
     "babregen.review",
     "babregen.review._engine",
     "babregen.review._briefs_gate",
+    "babregen.review._sealed",
     "babregen.review.page",
     "babregen.review.runs",
     "babregen.spec",
@@ -45,7 +44,7 @@ note = ""
 [[consumers]]
 ref = "tests/gate_project.py"
 kind = "test"
-note = "replaces `new_seed` to fix the draw"
+note = ""
 
 [[consumers]]
 ref = "tests/test_regen_eval_review_gate_prepare.py"
@@ -308,3 +307,8 @@ evaluations = [
     "test_page_problem_names_a_missing_and_a_changed_page_and_writes_nothing",
 ]
 decisions = ["one-step-gate"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = "prepares a gate for the proposer script of the tutorial"

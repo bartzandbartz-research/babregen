@@ -1,0 +1,103 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-23, from the plan that the owner approved on that day. The owner
+# reads the record, rewrites what he sees differently and sets approved_by; nobody else does.
+
+title = "The coding of the rejected runs is one step: one page, one question for each cause, one submission"
+date = 2026-12-23
+status = "active"
+driver = """
+The coding asked a person to code each rejected run twice, on two pages, with a commit between
+them, after an agent had written a proposal with quotes for each run and a second agent had
+checked it. In the study on cmaregen of December 2026 seven of the eight rejected runs failed
+the same five evaluations and one failed by a division by zero, so the same question was asked
+seven times. The owner judged on 2026-12-23 that the coding is too complicated and decided that
+it becomes one step, like the gate (decision one-step-gate), as a clean cut."""
+decision = """
+(1) One page holds every item with its evidence and the suggestion of an agent. An item is the
+runs of one unit that fail the same evaluations in the same way and for which the agent
+suggested the same category. The failure pattern of a run is computed without a model from its
+final attempt (babregen.review.coding.failure_pattern). The page lists the runs of an item, each
+with one sentence of the agent that names the defect of this rebuild, and the argument of the
+agent for each run. The rater answers one question for each item, with the options records,
+generator, evaluation and unknown, and a reason. No option is preselected, and an answer can be
+changed until the answers are submitted. There is one submission and one intake. The answer to
+an item is the category of each of its runs.
+(2) The categories. records: the records are silent or open to the reading of the rebuild.
+generator: the records say it and the rebuild does not do it. evaluation: an evaluation demands
+what no record states. A run that the driver or the judge failed (status aborted) is a tool
+failure: it is listed on the page, not asked, and gets the category `tool failure`. The
+vocabulary is coding/2. The page asks no confidence and nothing about the gap report.
+(3) The agent makes one suggestion for each rejected run: a category, one sentence that names
+the defect, an argument of at most two sentences and, optionally, one place of at most 12 lines
+in bundle.md of the run. Its material for a run is one section of BRIEF.md: the intent items and
+the public contract, the test functions that fail, one line of error for each failure, and the
+module that the run wrote. No log is sent. A run whose suggestion is not delivered, or names a
+place that does not exist, forms an item without a suggestion and is answered like the others.
+(4) Each item with a suggestion is drawn on its own with probability 0.1. A drawn item shows a
+planted suggestion for every run of it: the agent argues for a category that the command
+assigns among the two that are not the honest one. The draw is a function of a seed and of the
+honest categories that uses SHA-256 only (babregen.review.coding.draw), and the seed is sealed.
+(5) Until the submission, the draw and the honest suggestions lie in sealed/, which .gitignore
+keeps out of every commit. seal.toml holds salted hashes of the sealed files and the hash of
+the page. The page, coding.toml, seal.toml, the output of the commands and the names and the
+number of the files do not say whether an item was drawn. Nothing reads sealed/ before the
+intake but `babregen coding prepare` and the proposer that it starts. The intake opens the
+draw: it writes categories.toml with one row for each run, and sealed/ is committed with the
+rating.
+(6) An answer that is the category of a planted suggestion stands. The report flags its runs
+with priority high and recommends to code the item again with the honest suggestion. An answer
+unknown has priority medium, and the report recommends that a second person codes the item. The
+report prints counts by item and no rate: k of m planted suggestions were followed, and j of
+the honest ones.
+(7) The commands are `babregen coding prepare`, `intake`, `check` and `report`. The files of a
+coding directory are coding.toml, BRIEF.md, sealed/proposals.toml, sealed/planted.toml,
+sealed/draw.toml, sealed/propose.log, seal.toml, coding.html, rating.toml and categories.toml. A
+directory of an earlier babregen is refused with one sentence that names babregen 1.0.1 as the
+last version that reads it.
+(8) What is lost. No answer is given without a suggestion, so the coding cannot show whether a
+suggestion changed an answer, and an answer that follows a suggestion cannot be told from the
+coder's own opinion. The confidence of the coder and the question whether the gap report of the
+model names the cause are no longer asked. Missing and ambiguous knowledge are one category, and
+byte-level pinning has no category of its own. A failure pattern can hold several causes; the
+item gets one answer. The items are formed by the honest suggestions, so two items with the same
+failures tell the rater that the agent, in its honest pass, saw two categories there; this
+holds for a drawn item too, and nothing is built against it. The quotes of a proposal are no
+longer checked against their files by a second agent: the page shows one place that the command
+copies from bundle.md. The planted category is never the honest one, which makes agreement by
+chance less likely and not impossible. With few items a study often has no drawn item, so the
+counts of one study support no estimate; they are pooled over studies. A person who operates
+the coding and also rates can open sealed/ at any time: the files cannot enforce that nobody
+does before the submission. Times come from the clock of the browser. One rater serves each
+directory."""
+approved_by = "the owner decided clauses (1), (2), (4) and the dropping of confidence and gap report on 2026-12-23 and approved the plan of the change; he has not yet read the text of this record"
+evidence = [
+    "file:src/babregen/review/coding.py",
+    "file:src/babregen/review/_sealed.py",
+    "file:src/babregen/review/results.py",
+    "file:regen/decisions/one-step-gate.toml",
+    "file:regen/decisions/no-backward-compatibility.toml",
+]
+assumes = [
+    "runs that fail the same evaluations with the same error at the same place share a cause often enough that one answer for them is fair",
+    "a rater who cannot decide says so if the page offers the answer",
+    "studies are repeated often enough that the counts of the planted suggestions can be pooled",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "one question for each run"
+rejected_because = "in the study on cmaregen seven of eight runs would have asked the same question; the owner chose one question for each cause"
+
+[[alternatives]]
+option = "keep the five categories of the codebook coding/1, or use four answers"
+rejected_because = "the owner chose three answers and unknown on 2026-12-23"
+
+[[alternatives]]
+option = "no planted suggestion, or two suggestions side by side"
+rejected_because = "in the gate of the same study the rating equalled the proposal shown in 11 of 14 items and 2 of 4 planted proposals were followed; without a planted suggestion the coding has no observation of this, and the owner chose the plant with probability 0.1"
+
+[[alternatives]]
+option = "form the items by the failure pattern alone and draw before the honest pass is read"
+rejected_because = "one pattern can hold runs for which the agent sees different causes, and one planted text would then stand for runs that the honest pass separates; the plan was refined on 2026-12-23 so that an item is a pattern and an honest category"

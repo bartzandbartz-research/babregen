@@ -210,11 +210,6 @@ kind = "test"
 note = "calls or imports `ConfigurationError`"
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_coding_cli.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
 ref = "tests/test_regen_eval_review_formats.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
@@ -246,11 +241,6 @@ note = "calls or imports `ConfigurationError`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_review_gate_prepare.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_coding_status.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
 
@@ -289,7 +279,7 @@ note = "raises ConfigurationError for a value that regen/ui.toml does not take"
 ref = "src/babregen/commands/_study.py"
 kind = "code"
 note = """
-gate start and coding start ask whether the machine part of the study is closed and committed"""
+gate prepare and coding prepare ask whether the machine part of the study is closed and committed"""
 
 [[consumers]]
 ref = "src/babregen/studyplan.py"
@@ -414,3 +404,8 @@ the source tree"""
 ref = "tests/test_regen_eval_observe.py"
 kind = "test"
 note = "expects ConfigurationError from the run against a package that is not observed"
+
+[[consumers]]
+ref = "src/babregen/review/_sealed.py"
+kind = "code"
+note = ""

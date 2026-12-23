@@ -1,9 +1,12 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+# Superseded on 2026-12-23 by the decision one-step-coding: the coding is one step, and the
+# pages, the answers and the comparison that this record describes no longer exist.
+
 title = "The coding report prints the answers beside the proposals after the final answers"
 date = 2026-12-17
-status = "active"
+status = "superseded"
 driver = """
 The table with the category of the proposal and the values followed and matched was printed
 once, by babregen coding intake after the last intake. Afterwards no command gave it again, and
@@ -25,7 +28,6 @@ rater sees a proposal through this command before the final answer."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
 evidence = [
     "file:tests/test_regen_eval_review_coding.py",
-    "file:tests/test_regen_eval_review_coding_cli.py",
 ]
 
 [[alternatives]]

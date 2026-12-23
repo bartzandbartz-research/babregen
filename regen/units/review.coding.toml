@@ -2,42 +2,39 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The coding of the failures of rejected runs by a person: `start`, `check`, `page` and
-`intake` of `babregen coding`, in two stages with one offline page each. The first page is
-built from the run directories only and holds no proposal; the rater gives a category of their
-own on it. Only after the own answers are taken in and committed does the second page show the
-proposal of an agent (grouped causes with quotes that `check` compared with their files) and
-ask for a final answer."""
+The coding of the rejected runs, in one step: `prepare`, `intake`, `check` and `status` of
+`babregen coding`. Runs of one unit that fail the same evaluations in the same way and get the
+same suggestion form one item. A person answers one question for each item on one page, with
+the suggestion of an agent beside the evidence. Each item is planted with probability 0.1, and
+the sealed draw is opened by the intake."""
 pace = "slow"
-public = ["next_stage", "Evidence", "Paged", "Problem", "Taken", "check", "intake", "page", "proposal_comparison", "rebuild_page", "start", "status", "summary_table"]
+public = [
+    "Checked",
+    "Failed",
+    "Intaken",
+    "Prepared",
+    "check",
+    "draw",
+    "failure_pattern",
+    "intake",
+    "page_problem",
+    "prepare",
+    "status",
+]
 depends_on = [
-    "babregen.review._engine",
-    "babregen._git",
     "babregen._tools",
     "babregen.judge",
     "babregen.review",
     "babregen.review._briefs_coding",
     "babregen.review._coding_view",
+    "babregen.review._engine",
+    "babregen.review._sealed",
     "babregen.review.page",
     "babregen.review.runs",
     "babregen.spec",
 ]
-evaluations = ["tests/test_regen_eval_review_coding.py", "tests/test_regen_eval_review_coding_cli.py", "tests/test_regen_eval_review_coding_status.py"]
+evaluations = ["tests/test_regen_eval_review_coding.py"]
 unit_tests = []
-
-[[intent]]
-id = "COD-9"
-scope = "check: an answers file is committed once"
-invariant = """
-check reports answers-own.toml and answers-final.toml if more than one commit changed the
-file, with the number of the commits, whatever the file holds now."""
-reason = """
-The own answers come before the proposals, and the history is what shows it. Own answers that
-were rewritten after the final page showed the proposals, and committed again, equalled their
-committed version, and the finished coding checked with 0 problems (deep check of 2026-12-05, finding F6,
-decision D7)."""
-evaluations = ["test_answers_that_a_second_commit_changed_are_named_whatever_they_hold_now"]
-decisions = ["review-pages"]
 
 [[consumers]]
 ref = "src/babregen/commands/coding.py"
@@ -45,385 +42,215 @@ kind = "code"
 note = ""
 
 [[consumers]]
+ref = "tests/coding_project.py"
+kind = "test"
+note = "prepares and takes in a coding with a proposer of the tests"
+
+[[consumers]]
 ref = "tests/test_regen_eval_review_coding.py"
 kind = "test"
 note = ""
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_coding_status.py"
-kind = "test"
-note = ""
-
-# Add what the tree cannot show as kind = "external": downstream files
-# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
-# `babregen add consumer` appends a consumer; say in its note what it relies on.
+ref = "docs/review.qmd"
+kind = "doc"
+note = "names `status`, `draw` and `failure_pattern`"
 
 [[intent]]
 id = "COD-1"
-scope = "start, the briefs"
+scope = "failure_pattern, prepare: items"
 invariant = """
-start opens a review directory below regen/runs/ that holds no run.toml and is empty, for runs
-that are rejected (not accepted, not aborted, not a canary) and named once each, and writes
-coding.toml with the runs in the order given, the two briefs and an empty proposals/. The briefs
-name the directory, the commands and the definitions, and no study, no version and no path of
-one. A run that wrote no module has no final attempt in the manifest. The refusal of a
-directory that already holds a coding.toml says that this coding is unchanged and names the
-command that goes on with it."""
+failure_pattern gives the failures of the final attempt of a run as sorted lines, one for each
+failing evaluation with its kind, its node id, the type of its error and the place of the
+crash, without a model; a run that wrote no module has the pattern `no module`. prepare gives
+the runs of one unit with the same pattern and the same category of the honest suggestion one
+item, in the order given. Runs of one pattern whose suggestions differ are different items.
+The page lists each run of an item with the cause that its suggestion names, shows the
+argument for the first run and folds the others."""
 reason = """
-The coding must start from a fixed list of runs and a fixed text that the agents got, so that an
-archive can show exactly what they were told, and so that nothing but a rejected run is coded."""
+In the study on cmaregen of December 2026 seven of the eight rejected runs failed the same five
+evaluations, and the earlier coding asked the same question once for each of them. The owner
+decided on 2026-12-23 that a question is asked once for each cause."""
 evaluations = [
-    "test_start_writes_the_manifest_the_briefs_and_an_empty_proposals_directory",
-    "test_the_briefs_name_the_directory_the_commands_and_the_definitions_only",
-    "test_the_briefs_name_no_study_no_version_and_no_path_of_one",
-    "test_start_refuses_a_run_that_is_not_a_rejected_run",
-    "test_start_refuses_a_directory_that_is_not_empty_or_not_below_runs",
-    "test_start_refuses_a_directory_that_holds_or_lies_in_a_run",
-    "test_start_refuses_a_run_twice_and_a_missing_run_and_no_run",
-    "test_start_keeps_the_order_of_the_runs_and_records_a_report",
-    "test_a_run_that_wrote_no_module_has_no_final_attempt_in_the_manifest",
-    "test_a_report_added_after_the_start_is_noticed",
+    "test_the_pattern_of_a_run_is_computed_from_its_final_attempt",
+    "test_runs_with_the_same_failing_evaluations_and_suggestion_form_one_item",
+    "test_runs_of_one_pattern_with_different_suggestions_are_different_items",
 ]
-decisions = ["review-pages"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-2"
-scope = "check, the proposals"
+scope = "intake: categories.toml"
 invariant = """
-check reads every quote of a proposal from its file: from the run directory, or from tests/ and
-src/ at the commit recorded as base and never from the working tree. A quote that does not match
-fails at the line of its table; the numbers of a proposal must hold, the dominant group is the
-largest one and has the category of the run, and a run with a report needs the answer about the
-gap report and a quote from the report. A proposal that fails its format is a problem of the
-content, and a run that changed after the start is noticed. A stray file in proposals/ is a
-problem and a hidden file is not. `check DIR` reads the proposals only once the own answers are
-taken in; `check DIR RUN` reads the one proposal that it names, which is what the agent that
-writes it runs."""
+intake copies the downloaded file to rating.toml and writes categories.toml with one row for
+each run: the answer to its item as the category, the reason, the pattern, the item, the cause
+that the page showed, the category shown, the honest category and whether the suggestion was
+planted. .gitignore is removed, so that sealed/ is committed with the rating."""
 reason = """
-A proposal that cites what is not there would give the rater a false fact to react to. The
-quotes are the evidence; they are checked by the tool and not by the agent that wrote them."""
-evaluations = [
-    "test_a_valid_proposal_and_its_second_check_pass",
-    "test_a_started_coding_without_proposals_has_no_problem",
-    "test_a_quote_that_does_not_match_fails_at_the_line_of_its_table",
-    "test_a_wrong_line_number_fails_and_a_blank_or_zero_line_is_refused",
-    "test_the_quote_rules_one_to_six_lines_and_an_excerpt_of_one_long_line",
-    "test_a_quote_names_a_file_of_the_run_and_nothing_outside_it",
-    "test_a_test_file_is_read_at_the_base_commit_not_from_the_working_tree",
-    "test_a_file_that_is_not_at_the_base_commit_is_a_problem",
-    "test_a_source_file_is_pinned_too",
-    "test_the_numbers_of_a_proposal_must_hold",
-    "test_the_dominant_group_is_the_largest_and_has_the_category_of_the_run",
-    "test_groups_need_their_roles_counts_and_distinct_evaluations",
-    "test_a_run_without_a_report_has_no_gap_report_in_its_proposal",
-    "test_a_run_with_a_report_needs_the_answer_and_a_quote_of_the_report",
-    "test_a_proposal_that_fails_its_format_is_a_problem_of_the_content",
-    "test_a_second_check_must_name_the_hash_and_agree_with_its_category",
-    "test_a_stray_file_in_proposals_is_reported_and_a_hidden_file_is_not",
-    "test_check_notices_a_run_that_changed_after_the_start",
-    "test_check_needs_a_started_coding_and_a_known_run",
-    "test_lines_are_counted_as_grep_counts_them_in_the_checker_and_on_the_page",
-    "test_check_before_the_own_answers_reads_no_proposal_but_a_named_run_does",
-    "test_check_with_the_own_answers_in_checks_the_proposals_too",
-]
-decisions = ["review-pages"]
+The study counts runs, and the person answers items. The row of a run must say which answer it
+got and what the person saw beside the question."""
+evaluations = ["test_the_answer_of_an_item_is_the_category_of_each_of_its_runs"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-3"
-scope = "page, the first stage"
+scope = "the page: the question"
 invariant = """
-The first page is built from the run directories only: the facts and the evidence of each run,
-and the form (category, confidence, the answer about the gap report where the run has a
-report.md, one required line of reason, an optional note). It holds no proposal, neither in the
-markup nor in the JSON block, and its bytes and page_sha256 do not depend on the proposals:
-building, checking and taking in this stage read nothing below proposals/, which may be empty,
-and a proposal written or changed later invalidates neither the page nor its answers. A saved
-answer is final. The page is deterministic and offline, selects nothing, shows the facts so that
-no other file needs to be opened (also the evaluations of the final attempt that did not run
-to a verdict, with their count and their reasons, where the run record counts some), is refused if it would hold the absolute path of the project
-or if a run changed since the start, and a page file that exists must be the page that the files
-give."""
+The page asks one question for each item, with the answers records, generator, evaluation and
+unknown and a reason. No answer is preselected. The page asks no confidence and nothing about
+the gap report. It shows at most five failures of a run with one line of error each and no log,
+links the files of a run by relative paths, and holds a second button for the submission below
+the table of the answers."""
 reason = """
-The own answer first is what the study measures: a rater who has seen the proposal no longer
-gives an independent category. A static page cannot keep a secret from a person who reads its
-source, so the first page does not contain the proposal at all, and the archive can show that the
-page on which the own answer was given did not hold it."""
-evaluations = [
-    "test_the_first_page_is_deterministic_offline_and_selects_nothing",
-    "test_the_page_shows_the_evaluations_that_did_not_run",
-    "test_a_page_of_a_run_without_such_a_count_says_nothing_about_it",
-    "test_acceptance_a_proposal_marker_is_absent_from_the_first_page_and_present_on_the_second",
-    "test_building_checking_and_taking_in_the_first_stage_read_nothing_below_proposals",
-    "test_the_first_page_works_with_an_empty_proposals_directory",
-    "test_a_proposal_written_or_changed_later_does_not_change_the_first_page_or_its_answers",
-    "test_the_first_page_shows_the_facts_so_that_no_other_file_needs_opening",
-    "test_the_first_page_asks_the_gap_report_only_where_there_is_a_report",
-    "test_the_first_page_has_the_own_questions_and_the_export_table_of_the_format",
-    "test_the_page_is_not_built_while_a_run_changed_and_refuses_the_project_path",
-    "test_a_page_that_exists_must_be_the_page_the_files_give",
-]
-decisions = ["review-pages"]
+A preselected answer is an anchor. The owner chose the three answers on 2026-12-23 in the place
+of the five categories of the earlier codebook, and dropped the confidence and the question on
+the gap report."""
+evaluations = ["test_the_page_asks_three_answers_and_unknown_and_preselects_none"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-4"
-scope = "intake, summary_table"
+scope = "prepare: which runs are coded"
 invariant = """
-intake takes the answers of the next stage in, byte for byte, as answers-own.toml and
-answers-final.toml, after validating the downloaded file against a rebuild of the page (the
-page hash, the stage, the order of the times, the vocabularies, the reason that is required for
-the own answer and, for the final answer, where the final category differs from the own one, no
-time in the future). The own answers name no proposal and are taken in without reading
-proposals/. The final answers name the proposal hash of each run, carry the hash of the own
-answers file as previous_sha256 and the same coder, start no earlier than the own answers were
-exported and committed, and are taken in only while the own answers are committed and unchanged,
-some run has a proposal and every proposal passes the check. A stage is taken in once, and out of
-order is refused. The derived values (revised, followed, matched, seconds per step) are computed
-in the summary of the last intake and stored nowhere. A file that is not an answers file is a
-failure and a missing file is a usage error. The bytes that are archived are those that were
-read before the validation; if the file is no longer these bytes when the validation is done,
-intake raises ConfigurationError ("changed while it was taken in") and archives nothing. The
-archive is written in one step."""
+prepare takes runs that are rejected or aborted, named once each, and refuses an accepted run, a
+run without a verdict and a canary before it writes anything. An aborted run is a tool failure:
+it is listed on the page with its reason, belongs to no item, gets no suggestion, and its row in
+categories.toml has the category `tool failure`. A call whose runs are all tool failures is
+refused."""
 reason = """
-What the rater typed must reach the archive unchanged, and nothing that can be computed from it
-may be stored, or the file could contradict itself. The chain and the order are what the archive
-has to show: the own answers existed, committed, before the second page was built."""
+A run that the driver or the judge failed says nothing about the records. Asking a person about
+it costs attention and gives a category that the files already hold."""
 evaluations = [
-    "test_the_own_answers_are_copied_byte_for_byte_and_nothing_else_is_printed",
-    "test_intake_archives_what_it_validated_or_nothing",
-    "test_intake_of_the_final_answers_copies_the_bytes_and_prints_the_derived_values",
-    "test_the_derived_values_are_computed_and_never_stored",
-    "test_a_changed_final_answer_is_revised_and_a_kept_one_follows_the_proposal",
-    "test_intake_checks_the_page_hash_against_a_rebuild",
-    "test_intake_refuses_own_answers_that_break_a_rule",
-    "test_intake_refuses_own_answers_with_a_chain_and_a_stage_out_of_order",
-    "test_intake_refuses_final_answers_that_break_a_rule",
-    "test_the_final_answers_carry_the_hash_of_the_own_answers_and_the_same_coder",
-    "test_the_final_stage_is_taken_in_only_after_the_own_answers_are_committed",
-    "test_a_time_in_the_future_and_a_wrong_run_list_are_refused",
-    "test_intake_refuses_a_file_outside_the_vocabularies_and_types",
-    "test_the_reason_is_not_needed_if_the_final_category_equals_the_own_one",
-    "test_a_file_that_is_not_an_answers_file_is_a_problem_and_a_missing_file_an_error",
-    "test_intake_does_not_take_the_final_answers_in_while_a_proposal_fails",
-    "test_intake_of_the_final_answers_needs_a_proposal_for_some_run",
+    "test_a_tool_failure_is_listed_and_not_asked",
+    "test_only_rejected_and_aborted_runs_are_coded",
 ]
-decisions = ["review-pages"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-5"
-scope = "the command line of babregen coding"
+scope = "draw, prepare: planted suggestions"
 invariant = """
-The group has five subcommands and a place in the help. start prints what it wrote and exits 0,
-and exits 2 for a run it refuses and for a second start. Without a run it exits 2 and says
-that no run directory was given and that nothing is to code if no run was rejected. check prints ok, or the problems as
-path:line: message, and exits 0 or 1, and 2 when nothing was started; it prints what it cannot
-verify (a file that waits for its commit, another version of babregen) as notes. page writes the
-page of the next stage with its stage and size, which is the size of the file also for a page
-that exists and was built with the name of the rater, needs no proposal for the first page, exits 1
-for a failing proposal and 2 where there is no second stage or the own answers are not
-committed. intake prints a short line for the own answers and the summary for the final ones,
-says what to commit next, refuses a second time with 2, exits 1 for invalid answers and 2 for a
-missing file."""
+draw gives, from a seed and the honest category of each item, the drawn items with the category
+assigned to each, using SHA-256 only: the same input gives the same draw, each item is drawn
+with probability 0.1, and the assigned category is never the honest one. A drawn item shows the
+planted suggestion for every run of it. A run whose suggestion was not delivered, or names a
+place that bundle.md of the run does not hold, forms an item without a suggestion that is never
+drawn and is answered like the others."""
 reason = """
-Scripts and the documentation rely on the exit codes: 1 for a content that was checked and
-fails, 2 for an input or a stage that is wrong."""
+In the gate of the study on cmaregen of December 2026 the rating equalled the proposal shown in
+11 of 14 items, and 2 of 4 planted proposals were followed. A planted suggestion is the only observation of whether a person follows what is shown, and it
+must be reproducible from the archive."""
 evaluations = [
-    "test_the_command_has_five_subcommands_and_a_place_in_the_help",
-    "test_start_prints_what_it_wrote_and_exits_0",
-    "test_start_exits_2_for_a_run_it_refuses_and_for_a_second_start",
-    "test_start_without_a_run_exits_2_and_says_that_nothing_is_to_code",
-    "test_check_prints_ok_or_the_problems_with_exit_0_or_1",
-    "test_check_exits_2_when_nothing_was_started",
-    "test_page_writes_the_first_page_and_needs_no_proposal",
-    "test_page_takes_the_name_of_the_coder_and_the_check_accepts_the_page",
-    "test_page_without_the_option_leaves_the_field_empty",
-    "test_the_two_stages_from_page_to_intake_and_the_commits_between",
-    "test_page_exits_1_for_a_failing_proposal_and_2_without_a_proposal",
-    "test_check_prints_the_note_of_another_version_and_the_commands_refuse_it",
-    "test_intake_exits_1_for_invalid_answers_and_2_for_a_missing_file",
-    "test_main_finds_the_command_by_itself_and_maps_errors_to_exit_2",
+    "test_the_draw_is_reproducible_and_never_plants_the_honest_category",
+    "test_a_run_without_a_suggestion_is_asked_without_one_and_never_drawn",
 ]
-decisions = ["review-pages"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-6"
-scope = "page, the second stage"
+scope = "prepare, status, check: before the submission"
 invariant = """
-The second page is built only after answers-own.toml is taken in and committed and unchanged
-(the rule `_engine.order_problem`), and only while every proposal passes
-the check. It holds, for every run that has a proposal and for no other, the facts of the first
-page, the own answer of the rater, the checked proposal with its quotes and the check of a second
-agent, all in the visible markup, and asks for the final category and confidence, with a reason
-that is required where the final category differs from the own one. The own answer and the
-proposal stand side by side, and one sentence says whether they name the same category; the
-causes with their quotes and the comment of the second agent are in the markup, closed. A run without a proposal is
-finished after the first stage. If no run has a proposal there is no second stage, and page
-says so. Once both stages are taken in there is nothing left to build, and a page that exists
-must be the rebuild."""
+Before the intake, nothing outside sealed/ tells whether an item was drawn: the page with its
+hashes removed, coding.toml, seal.toml, the output of the command, and the names and the number
+of the files are the same for a coding with and without a drawn item. status and check read
+nothing below sealed/ until rating.toml exists. After the intake, status gives coded and then
+complete once the files are committed."""
 reason = """
-The proposal may only reach the rater after the own answer is archived, and a reader must see
-that the second page held exactly the checked proposals; a run that has none has nothing to
-revise."""
+A person who learns that an item was drawn no longer answers the question that the study asks."""
 evaluations = [
-    "test_the_second_page_is_built_only_after_the_own_answers_are_taken_in_and_committed",
-    "test_the_second_page_holds_the_facts_the_own_answer_and_the_checked_proposal",
-    "test_a_run_without_a_proposal_is_finished_after_the_first_stage",
-    "test_without_a_proposal_there_is_no_second_stage_and_page_says_so",
-    "test_the_second_page_is_refused_while_a_proposal_fails",
-    "test_the_second_page_is_not_built_from_a_changed_own_answers_file",
-    "test_nothing_is_left_to_build_when_both_stages_are_taken_in",
+    "test_nothing_outside_sealed_tells_a_drawn_item_before_the_submission",
+    "test_status_and_check_read_nothing_below_sealed_before_the_intake",
 ]
-decisions = ["review-pages"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-7"
-scope = "check, the pages and the answers"
+scope = "prepare: the proposer"
 invariant = """
-check verifies what exists against a rebuild: both pages and both answers files, the chain
-(previous_sha256 is the hash of answers-own.toml), that the own answers were committed before and
-not together with the final answers, that a committed answers file is unchanged, the order of
-the times across the stages and the proposal checks. The order of the commits is checked for
-every answers file that HEAD holds, also for one that changed since its commit, by one
-function with one text. An answers file that waits for its commit is
-a note, never a problem. Before the own answers are in it needs no proposal and reads none. A
-page is verifiable with the babregen that built it: under another version than the recorded
-babregen_version, check compares no page hash and no page file, prints one note that names the
-version, and checks the rest; page and intake refuse. Where no run has a proposal there is
-no final page and no final answers."""
+prepare starts the proposer once for the pass honest and, if an item was drawn, once for the
+pass planted. A pass that fails ends the command with one fixed sentence that names
+sealed/propose.log and no pass and no item. The next call resumes: it keeps the honest
+suggestions and the draw that exist. A sealed coding starts no proposer, and a call without a
+proposer is refused."""
 reason = """
-An archive of a finished coding is to be checked by a reader who did not run it: the order of the
-stages is shown by the commits, and nothing may change after the commit that followed it."""
-evaluations = [
-    "test_check_follows_the_session_stage_by_stage",
-    "test_a_complete_session_passes_and_check_notices_a_changed_page_or_answers",
-    "test_check_compares_the_final_page_and_answers_with_the_proposal_of_today",
-    "test_the_own_answers_must_be_committed_before_and_not_together_with_the_final_ones",
-    "test_the_order_of_two_commits_is_one_rule_with_one_text",
-    "test_final_answers_while_the_own_answers_are_not_committed_are_a_problem",
-    "test_final_files_without_the_own_answers_are_a_problem",
-    "test_check_follows_the_time_order_across_the_stages",
-    "test_check_notices_a_final_page_or_answers_where_no_run_has_a_proposal",
-    "test_another_version_checks_all_but_the_pages_and_refuses_page_and_intake",
-    "test_a_check_without_pages_or_answers_has_no_note_for_another_version",
-]
-decisions = ["review-pages"]
-
-[[consumers]]
-ref = "tests/coding_project.py"
-kind = "test"
-note = "builds the project and the answers files of the coding tests"
+A message that names the pass that failed tells the person that an item was drawn. A draw that
+is made again after a failure could be repeated until it suits."""
+evaluations = ["test_a_failed_pass_says_one_fixed_sentence_and_the_next_call_resumes"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-8"
-scope = "status, rebuild_page"
+scope = "prepare: BRIEF.md, the material of a run"
 invariant = """
-status names the stage that a coding directory has reached and what moves it on from coding.toml,
-the page files, the answers files and git. Whether a proposal file is present is a test of the
-files with fixed names; whether the proposals pass is reported only once answers-own.toml is
-committed, because the first stage reads nothing below proposals/. The reason that blocks the next
-step is what page raises, or the problems that it returns joined by a semicolon, in the same
-state. rebuild_page returns the bytes of the page of a stage and writes nothing; a page file
-written by page equals it."""
+BRIEF.md holds the brief and one section for each run that is asked: the intent items and the
+public contract of bundle.md with their line numbers, the test functions that fail, one line of
+error for each failure, and the module that the run wrote. It holds no log and no other part of
+the bundle. Prepared.largest is the number of characters of the brief with the largest section,
+which is one request to a model. The place that a suggestion names is copied to the page from
+bundle.md of its run."""
 reason = """
-A server that shows the state of a coding must not show a rater a proposal before the own answer
-is in, and it may serve a page file only if the files give exactly those bytes. Two texts for one
-rule would drift apart."""
+A request that is larger than the context of a local model fails late, or the server cuts it
+without a word. A request that is small and whose size is printed can be compared with the
+context before anything is sent."""
 evaluations = [
-    "test_every_stage_of_a_coding_directory_gives_its_stage_and_next_step",
-    "test_a_run_that_changed_blocks_with_the_problems_that_page_returns",
-    "test_a_directory_of_another_version_reports_the_reason_of_page",
-    "test_the_proposals_are_not_read_before_the_own_answers_are_committed",
-    "test_malformed_proposals_after_the_commit_give_a_status_not_an_error",
-    "test_a_directory_that_is_no_coding_is_refused",
-    "test_the_rebuild_equals_the_page_file_that_page_wrote_for_every_stage",
-    "test_the_next_stage_of_a_coding_follows_the_answers_that_exist",
-    "test_the_rebuild_demands_the_version_that_started_the_directory",
-    "test_the_rebuild_of_the_final_page_needs_the_own_answers",
-    "test_the_rebuild_of_the_final_page_needs_the_own_answers_committed",
+    "test_the_material_of_a_run_is_compact_and_holds_no_log",
+    "test_the_place_of_a_suggestion_is_copied_from_the_bundle_of_its_run",
+    "test_the_proposer_scripts_refuse_an_over_size_request_before_sending",
 ]
-decisions = ["review-pages"]
+decisions = ["one-step-coding"]
 
-[[consumers]]
-ref = "docs/review.qmd"
-kind = "doc"
-note = "names `status`, `rebuild_page`"
-
-[[consumers]]
-ref = "tests/test_review_results.py"
-kind = "test"
-note = "starts a coding with `start`"
+[[intent]]
+id = "COD-9"
+scope = "intake: what is refused"
+invariant = """
+intake refuses a file whose page_sha256 is not the hash of the sealed page, whose suggestion of
+an item is not what the page showed, or that does not rate every item, and writes nothing then.
+A coding is taken in once."""
+reason = """
+An answer counts only for the page that was sealed. A second intake would let an answer be
+replaced after the draw was opened."""
+evaluations = ["test_the_intake_refuses_a_file_that_is_not_the_export_of_the_page"]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-10"
-scope = "page, rebuild_page, intake"
+scope = "check"
 invariant = """
-The page of a stage is built by one function for page, rebuild_page and intake. The three demand
-the same things in the same order and refuse with the same words: a run that changed, own
-answers that are not taken in or not committed, a proposal that fails, and no run with a
-proposal, where each of them names that a run without a proposal is finished after the first
-stage. page returns the problems of a run or a proposal, intake returns them too, and
-rebuild_page raises them joined by a semicolon and a blank."""
+check compares coding.toml with the run files, the items with the runs, seal.toml with the
+manifest, the page and, after the intake, the sealed files, the draw with the seed, and
+categories.toml with the rating and the opened draw. It names each file that does not fit."""
 reason = """
-The intake compares the page_sha256 of the answers with a rebuild of the page, and the interface
-serves a page only as rebuild_page gives it. Three copies of the sequence drifted: the intake
-refused a second stage without proposals with a shorter sentence than the page. A rule that is
-added to one copy only would let a page be built that the intake then refuses, or the other way
-round."""
-evaluations = ["test_page_rebuild_and_intake_refuse_a_second_stage_with_the_same_words"]
-decisions = ["review-pages"]
+A reader of an archive must be able to see that the answers belong to the runs, that the draw
+is the one that the seed gives, and that no file was changed after the intake."""
+evaluations = [
+    "test_check_names_a_file_changed_after_the_intake",
+    "test_check_compares_the_patterns_with_the_run_files",
+]
+decisions = ["one-step-coding"]
 
 [[intent]]
 id = "COD-11"
-scope = "page, both stages: the picture of a run"
+scope = "every command: a directory of an earlier babregen"
 invariant = """
-A page opens with one paragraph of instruction; the vocabulary, the procedure and the rules are
-on it, closed. A table lists the runs of the page with one mark for each evaluation of each
-attempt, and the attempts in words as the label of the picture. Each run has one row for every
-evaluation that failed in an attempt, with one mark for each attempt and what the marks say in
-words, and one row that counts the evaluations that the files do not name. The row of an
-evaluation that fails in the final attempt opens to its node id, to the test function at the
-base commit with the line that the crash text names marked, to the unchanged crash text, and to
-the intent of bundle.md that lists the evaluation, with the line of its invariant. Where the
-failures that an attempt lists cannot be matched with its progress lines, the failures of the
-final attempt are listed without marks. The page shows the diff of the final module against the
-kept module before it, or says that there is none. The legend names the marks that occur and no
-other. The state of a mark is told by its shape. Everything of this comes from a fixed rule on
-the files of the run and on the evaluation files at the base commit: no other run, no original
-module and no text of a model. The print shows what is open on the screen, and the page says so
-on paper."""
+A directory that holds answers-own.toml, or a coding.toml with another vocabulary than coding/2,
+is refused by prepare, status, check, intake and the report with one sentence that names
+babregen 1.0.1 as the last version that reads it."""
 reason = """
-On the walk of 2026-12-17 the attempts of a run were one line of counts, and the code of a
-failing test was inside a file of more than a hundred lines behind a details element; four runs
-were coded in 438, 26, 22 and 21 seconds. A rater must see what failed, in which attempt, and
-where, without opening a file, and nothing that is shown before the answer may be an
-interpretation, because that would be a proposal on the page of the own answer."""
-evaluations = [
-    "test_the_first_page_shows_each_attempt_as_marks_and_what_a_repair_changed",
-    "test_a_row_opens_to_the_failing_test_with_its_line_marked_and_names_the_intent",
-    "test_a_run_whose_failures_cannot_be_matched_lists_them_without_marks",
-    "test_the_first_page_shows_the_diff_of_the_last_repair",
-    "test_a_run_with_one_attempt_says_that_no_module_came_before",
-    "test_the_introduction_shows_one_paragraph_the_runs_and_the_print_note",
-]
-decisions = ["review-pages", "coding-page-rows"]
+The two-stage coding and the one-step coding share no file format. Reading half of an old
+directory would give counts that no protocol describes."""
+evaluations = ["test_a_directory_of_an_earlier_babregen_is_refused"]
+decisions = ["one-step-coding", "no-backward-compatibility"]
 
 [[intent]]
 id = "COD-12"
-scope = "proposal_comparison, babregen coding report"
+scope = "intake, babregen coding report: the planted suggestions"
 invariant = """
-proposal_comparison gives the table of summary_table for a coding from its files: empty until
-answers-final.toml exists, and after that the same text that intake printed after the last
-intake. A proposal enters the table only if the hash of its file is the
-proposal_sha256 that the final answer of the run records; another run shows \"-\" in the columns
-of the proposal. babregen coding report prints the report of review.results and, only when the
-comparison is not empty, a block \"answers and proposals\" with the table and one line that says
-what followed and matched mean. Before the final answers the command prints nothing of a
-proposal."""
+intake returns each drawn item with the planted category, the honest category, the answer and
+whether the answer followed. The report counts by item: k of m planted suggestions were
+followed, and j of the honest ones. It prints no rate, flags the runs of a followed planted
+item for a new coding with the honest suggestion, and says that the counts are pooled over
+studies."""
 reason = """
-The comparison of an answer with the proposal is a finding of a coding and must be readable
-after the intake. Shown before the final answer it would let a proposal shape the answer through
-a side door."""
-evaluations = [
-    "test_the_comparison_with_the_proposal_is_given_again_after_the_final_answers",
-    "test_report_prints_the_comparison_with_the_proposal_only_after_the_final_answers",
-]
-decisions = ["coding-report-compares-the-proposal", "review-pages"]
+With p = 0.1 one study has few drawn items. A rate from them would look like a result."""
+evaluations = ["test_the_report_counts_the_followed_planted_suggestions"]
+decisions = ["one-step-coding"]

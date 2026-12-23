@@ -327,12 +327,12 @@ def test_the_review_page_states_the_proposer_contract_and_the_limits_of_the_gate
         "sealed/proposals.toml",
         "sealed/planted.toml",
         "sealed/draw.toml",
-        "own answer first",
         "no rating is made without a proposal",
         "support no estimate",
+        "## Run <name>",
+        "pattern can hold several causes",
     ):
         assert word in page.lower() or word in page, word
-    assert "does not contain the proposal" in page
     assert "spotregen" not in page.lower()
     assert "**" not in page
 
