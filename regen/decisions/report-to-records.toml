@@ -30,10 +30,13 @@ finished study is not changed.
 This edits inside an existing block, which the writers of babregen never do (decision
 writers-only-append). The person sees the patch before it is applied, and the loader must read
 the new record as the old one with exactly this name appended.
-(6) The plan of the next study names the study before it with `follows`. Its report compares
-the named mutants, the first candidates that fail each evaluation, the accepted runs and the
-attempts without a candidate, and names the evaluations that came from suggestions.
-(7) What is lost. A suggested evaluation is written from the mutant that it shall kill, so a
+(6) Planned and not built yet: the plan of the next study names the study before it with
+`follows`, and its report compares the named mutants, the first candidates that fail each
+evaluation, the accepted runs and the attempts without a candidate, and names the evaluations
+that came from suggestions. The kinds for the other recommendations are not built either.
+(7) `apply` is the first command of babregen that commits, which an assumption of decision
+git-has-one-starter excluded. It starts git through _git, as that decision asks.
+(8) What is lost. A suggested evaluation is written from the mutant that it shall kill, so a
 higher mutation score of the next study says nothing about other gaps. A person who accepts
 what he has not thought through turns a guess of a model into a promise of the records."""
 approved_by = "the owner approved the plan of the loop on 2026-12-23; he has not yet read the text of this record"
