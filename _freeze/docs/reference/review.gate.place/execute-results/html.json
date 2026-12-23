@@ -1,0 +1,12 @@
+{
+  "hash": "1b862506ef4003fa7d6ee5ab84561882",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.gate.place\n---\n\n\n\n```python\nreview.gate.place(source, line)\n```\n\nThe place of a line of a module: the lines of its statement and of its feeders.\n\nThe rule reads the syntax tree and uses no model. The statement of a line is the\ninnermost statement that holds it; of a compound statement (``if``, ``for``, ``with``,\n...) only the header counts, and a definition inside the function counts as one\nstatement. A statement that assigns exactly one name which exactly one other statement\nof the same function reads belongs to the place of that reader: a change of it can\nonly act through the reader. Two survivors with the same place change the same\ncomputation, and the gate asks them together.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description                   | Default    |\n|--------|--------------|-------------------------------|------------|\n| source | [str](`str`) | The text of the module.       | _required_ |\n| line   | [int](`int`) | A line of the module, from 1. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                  | Description                                                                                                                                                              |\n|--------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[int](`int`), ...\\] | tuple[int, ...]: The lines of the place, sorted. They hold `line`. A line outside every statement of its function, such as the line of a ``def``, is a place of its own. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#a4ac300f .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.gate import place\n\nsource = \"def f(x):\\n    bound = x + 1\\n    ok = x < bound\\n    return ok, x\\n\"\nprint(place(source, 2), place(source, 3), place(source, 4))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n(2, 3, 4) (2, 3, 4) (2, 3, 4)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.gate.place_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
