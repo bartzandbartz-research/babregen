@@ -49,9 +49,11 @@ git-has-one-starter excluded. It starts git through _git, as that decision asks.
 (8) What is lost. A suggested evaluation is written from the mutant that it shall kill, so a
 higher mutation score of the next study says nothing about other gaps. A person who accepts
 what he has not thought through turns a guess of a model into a promise of the records.
-(9) The leak rule for a sentence, and its limit. No line that a sentence adds may hold a line
+(9) The leak rule for a sentence, and its limit. What a sentence adds may not hold a line
 of four or more tokens of the module or of a candidate of the study, read without docstrings,
-or six tokens in a row of a longer line, or a number with five or more significant digits, unless the bundle of the unit held it before.
+or six tokens in a row of a longer line, or a number with five or more significant digits,
+unless the bundle of the unit held it before. A record is read with its values decoded, as the
+bundle shows them, and the added lines of a module are those of a positional diff.
 The rule finds a copy and cannot find a paraphrase: a sentence that says in words what a line
 of the module does passes, and a generator that reads it may then pass the evaluations without
 the records having promised the behaviour before. The page says this beside each sentence, the

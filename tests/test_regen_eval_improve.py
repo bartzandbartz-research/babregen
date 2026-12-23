@@ -648,3 +648,41 @@ def test_the_leak_rule_spares_what_the_bundle_holds_and_short_lines():
     assert "holds the number 3.14159" in fault("Give about 3.14159.")
     assert fault("Give about 3.14159.", "pi is 3.14159") == ""
     assert fault("Give at most 10000 or 3.14.") == ""
+
+
+def test_the_leak_rule_reads_an_added_line_that_the_module_holds_elsewhere():
+    module = 'def add(a, b):\n    """Add two numbers.\n    """\n    return a + b\n'
+    new = module.replace("numbers.\n", "numbers.\n\n    return a + b\n")
+    why = sentence_fault("r.toml", {"m.py": module}, {"m.py": new}, [module], "")
+    assert "copies from the line `return a + b`" in why
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        r'"Do d[\"a\"][\"b\"] = v."',
+        r'"Do d[\u0022a\u0022][\u0022b\u0022] = v."',
+        '"""Set x = a \\\n* 2 first."""',
+    ],
+)
+def test_the_leak_rule_reads_a_record_as_the_bundle_shows_it(value):
+    module = 'def f(d, v, a):\n    d["a"]["b"] = v\n    x = a * 2\n    return d, x\n'
+    old = {"r.toml": 'summary = "s"\n[[intent]]\nid = "C-1"\nreason = "r"\n'}
+    for key in ('"s"', '"r"'):
+        new = {"r.toml": old["r.toml"].replace(key, value)}
+        why = sentence_fault("r.toml", old, new, [module], "")
+        assert "copies from the line" in why
+
+
+def test_the_leak_rule_reads_a_docstring_as_the_bundle_shows_it():
+    module = 'def f(d, v):\n    """Give d."""\n    d["a"]["b"] = v\n    return d\n'
+    new = module.replace("Give d.", r"Do d[\"a\"][\"b\"] = v.")
+    why = sentence_fault("r.toml", {"m.py": module}, {"m.py": new}, [module], "")
+    assert "copies from the line" in why
+
+
+def test_the_leak_rule_compares_whole_numbers():
+    old, new = {"r.toml": 'summary = "s"\n'}, {"r.toml": 'summary = "Take 12345."\n'}
+    why = sentence_fault("r.toml", old, new, [], "The limit is 123456.")
+    assert "holds the number 12345," in why
+    assert sentence_fault("r.toml", old, new, [], "The limit is 12345.") == ""

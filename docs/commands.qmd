@@ -1228,10 +1228,11 @@ run of a suggested evaluation is stopped after `--timeout` seconds (120). A dire
 sealed is not built again: `prepare` says so and leaves the page. For new suggestions give a
 new directory.
 
-The leak rule keeps code out of the records. A sentence is not shown if a line that it adds
+The leak rule keeps code out of the records. A sentence is not shown if what it adds
 holds a line of four or more tokens of the module or of a candidate of the study, read
-without docstrings, or six tokens in a row of a longer line, or a number with five or more significant digits, unless the bundle of
-the unit held it before. The rule finds a copy. It does not find a paraphrase: a sentence
+without docstrings, or six tokens in a row of a longer line, or a number with five or more
+significant digits, unless the bundle of the unit held it before. A record is read with its
+values decoded, as the bundle shows them. The rule finds a copy. It does not find a paraphrase: a sentence
 that says in words what a line of the module does passes. The page says so beside each
 sentence. It also says that the cause of the failures is not known, so a sentence is a trial
 whose effect only new runs show.

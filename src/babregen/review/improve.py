@@ -151,6 +151,7 @@ _LIMIT = (
     "whose effect only new runs show."
 )
 _TOKEN = re.compile(r"\w+|[^\w\s]")
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _LEAK_TOKENS = 4
 """A line of the module or of a candidate with at least this many tokens must not be copied."""
 _LEAK_RUN = 6
@@ -257,6 +258,38 @@ def _bare_tree(source: str) -> str:
     return ast.dump(tree)
 
 
+def _added(old: str, new: str) -> list[str]:
+    """The lines that a positional diff of two texts adds."""
+    was, now = old.split("\n"), new.split("\n")
+    diff = difflib.SequenceMatcher(None, was, now, autojunk=False)
+    return [
+        line
+        for tag, _, _, start, end in diff.get_opcodes()
+        if tag in ("replace", "insert")
+        for line in now[start:end]
+    ]
+
+
+def _docstrings(source: str) -> str:
+    """The docstrings of a module as Python reads them, which is how a bundle shows them."""
+    kinds = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    return "\n".join(
+        ast.get_docstring(node, clean=False) or ""
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, kinds)
+    )
+
+
+def _prose(text: str) -> dict[tuple[str, str], str]:
+    """The decoded values of the prose fields of a unit record."""
+    data = tomllib.loads(text)
+    found = {("", "summary"): str(data.get("summary", ""))}
+    for item in data.get("intent", []):
+        for key in _PROSE:
+            found[(str(item.get("id")), key)] = str(item.get(key, ""))
+    return found
+
+
 def _tokens(text: str) -> str:
     return " " + " ".join(_TOKEN.findall(text)) + " "
 
@@ -272,10 +305,12 @@ def sentence_fault(
 
     The unit record must be the same without the summary and without the invariant and
     the reason of each intent item. Any other file is a module and must be the same
-    without the lines of its docstrings. No added line may hold a line of at least four
+    without the lines of its docstrings. What is added may not hold a line of at least four
     tokens of one of the `sources`, read without their docstrings, or six tokens in a row
     of a longer line, and no number with at least five significant digits, unless the
-    bundle holds it already.
+    bundle holds it already. Added are the changed prose fields of the record, with their
+    values as TOML reads them, and the lines that a positional diff of a module and of
+    its docstrings adds.
 
     The rule finds a copy. It does not find a paraphrase: a sentence that says in words
     what a line of the module does passes.
@@ -316,8 +351,12 @@ def sentence_fault(
                 if path == record
                 else f"changes a line of {path} that is no docstring line"
             )
-        before = set(old[path].split("\n"))
-        added += [line for line in text.split("\n") if line not in before]
+        if path == record:
+            was = _prose(old[path])
+            added += [v for k, v in _prose(text).items() if v != was.get(k)]
+        else:
+            added += _added(old[path], text)
+            added += _added(_docstrings(old[path]), _docstrings(text))
     text, held = _tokens("\n".join(added)), _tokens(bundle)
     for source in sources:
         try:
@@ -334,10 +373,11 @@ def sentence_fault(
                         f"copies from the line `{line.strip()}` of the module or a "
                         "candidate"
                     )
-    for number in re.findall(r"\d+(?:\.\d+)?", "\n".join(added)):
+    numbers = set(_NUMBER.findall(bundle))
+    for number in _NUMBER.findall("\n".join(added)):
         digits = number.replace(".", "").lstrip("0")
         digits = digits if "." in number else digits.rstrip("0")
-        if len(digits) >= _LEAK_DIGITS and number not in bundle:
+        if len(digits) >= _LEAK_DIGITS and number not in numbers:
             return f"holds the number {number}, which the bundle does not hold"
     return ""
 
