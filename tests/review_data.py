@@ -181,7 +181,7 @@ DATA: dict[str, dict] = {
     "gate": {
         "babregen_version": "0.2.0",
         "created": T0,
-        "vocabulary": "gate/2",
+        "vocabulary": "gate/3",
         "report": [
             {
                 "path": "regen/runs/mutation/primes.toml",
@@ -190,6 +190,15 @@ DATA: dict[str, dict] = {
                 "base": COMMIT,
                 "planted": 31,
                 "killed": 28,
+            }
+        ],
+        "place": [
+            {
+                "id": "P1",
+                "unit": "mathregen.primes",
+                "line": 9,
+                "end_line": 9,
+                "excerpt": "   6  def f():\n>  9      return None\n",
             }
         ],
         "survivor": [
@@ -203,7 +212,15 @@ DATA: dict[str, dict] = {
                 "original": "return False",
                 "mutated": "return None",
                 "diff": "-x\n+y\n",
-                "excerpt": "   6  def f():\n>  9      return None\n",
+                "place": "P1",
+            }
+        ],
+        "item": [
+            {
+                "id": "I1",
+                "unit": "mathregen.primes",
+                "place": "P1",
+                "survivors": ["M003"],
             }
         ],
     },
@@ -227,7 +244,7 @@ DATA: dict[str, dict] = {
     "gate-seal": {
         "sealed_at": T1,
         "gate_sha256": H["a"],
-        "survivors": 3,
+        "items": 3,
         "proposals_sha256": H["b"],
         "planted_sha256": H["c"],
         "draw_sha256": H["d"],
@@ -239,13 +256,15 @@ DATA: dict[str, dict] = {
         "exported_at": T3,
         "rating": [
             {
-                "unit": "mathregen.primes",
-                "id": "M003",
+                "item": "I1",
                 "verdict": "unknown",
                 "reason": "fixture reason",
                 "shown_at": T0,
                 "rated_at": T1,
                 "proposal": "gap",
+                "except": [
+                    {"unit": "mathregen.primes", "id": "M003", "verdict": "output"}
+                ],
             }
         ],
     },
@@ -260,6 +279,8 @@ DATA: dict[str, dict] = {
                 "reason": "fixture reason",
                 "proposal": "gap",
                 "honest": "equivalent",
+                "item": "I1",
+                "group": "unknown",
             }
         ],
     },

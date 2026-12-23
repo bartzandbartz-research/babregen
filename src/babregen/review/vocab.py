@@ -8,7 +8,7 @@ means text that no intent item pins, "tool failure" means that the driver or the
 failed. They are fixed here, not per project, so that counts from different projects
 stay comparable. Every file format validates against these tuples and every page embeds
 the same tuples, so Python and JavaScript read one source. The manifests record the
-version of a vocabulary as ``coding/2`` and ``gate/2``.
+version of a vocabulary as ``coding/2`` and ``gate/3``.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ __all__ = [
 CODING_VOCABULARY = "coding/2"
 """Version of the coding vocabulary, recorded in ``coding.toml``."""
 
-GATE_VOCABULARY = "gate/2"
+GATE_VOCABULARY = "gate/3"
 """Version of the gate vocabulary, recorded in ``gate.toml``."""
 
 

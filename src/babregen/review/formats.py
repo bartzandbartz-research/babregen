@@ -293,6 +293,10 @@ FIELDS: dict[str, tuple[Field, ...]] = {
             ),
         ),
         _table(
+            "place",
+            (_t("id"), _t("unit"), _i("line"), _i("end_line"), _t("excerpt")),
+        ),
+        _table(
             "survivor",
             (
                 _t("unit"),
@@ -304,8 +308,13 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _t("original", blank=True),
                 _t("mutated", blank=True),
                 _t("diff"),
-                _t("excerpt"),
+                _t("place"),
             ),
+        ),
+        _table(
+            "item",
+            (_t("id"), _t("unit"), _t("place"), Field("survivors", "texts")),
+            required=False,
         ),
     ),
     "gate-proposals": (
@@ -325,7 +334,7 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         _FORMAT,
         _time("sealed_at"),
         _sha("gate_sha256"),
-        _i("survivors"),
+        _i("items"),
         _sha("proposals_sha256"),
         _sha("planted_sha256"),
         _sha("draw_sha256"),
@@ -339,13 +348,17 @@ FIELDS: dict[str, tuple[Field, ...]] = {
         _table(
             "rating",
             (
-                _t("unit"),
-                _t("id"),
+                _t("item"),
                 _t("verdict", vocab=_RATING),
                 _t("reason", oneline=True),
                 _time("shown_at"),
                 _time("rated_at"),
                 _t("proposal", vocab=_VERDICT),
+                _table(
+                    "except",
+                    (_t("unit"), _t("id"), _t("verdict", vocab=_RATING)),
+                    required=False,
+                ),
             ),
         ),
     ),
@@ -362,6 +375,8 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _t("reason"),
                 _t("proposal", vocab=_VERDICT),
                 _t("honest", vocab=_VERDICT),
+                _t("item"),
+                _t("group", vocab=_RATING),
             ),
         ),
     ),
@@ -580,7 +595,7 @@ def dump(kind: str, data: dict[str, object]) -> str:
 
         print(dump("gate-seal", {
             "sealed_at": "2026-01-01T00:00:00Z", "gate_sha256": "a" * 64,
-            "survivors": 3, "proposals_sha256": "b" * 64, "planted_sha256": "c" * 64,
+            "items": 3, "proposals_sha256": "b" * 64, "planted_sha256": "c" * 64,
             "draw_sha256": "d" * 64, "page_sha256": "e" * 64,
         }))
         ```

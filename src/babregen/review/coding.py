@@ -484,15 +484,14 @@ def _groups(
 ) -> list[dict[str, object]]:
     """The items: the runs of one pattern whose honest suggestions name one category, and
     the runs of one pattern without a suggestion."""
-    found: dict[tuple[str, str], list[str]] = {}
-    for row in s.rows:
-        name = str(row["name"])
-        if row["pattern"]:
-            category = str(honest[name]["category"]) if name in honest else ""
-            found.setdefault((str(row["pattern"]), category), []).append(name)
+    asked = (
+        (name, str(row["pattern"]), str(honest.get(name, {}).get("category", "")))
+        for row in s.rows
+        if row["pattern"] and (name := str(row["name"]))
+    )
     return [
-        {"id": f"I{n}", "pattern": pattern, "suggested": bool(category), "runs": names}
-        for n, ((pattern, category), names) in enumerate(found.items(), 1)
+        {"id": ident, "pattern": pattern, "suggested": bool(category), "runs": names}
+        for ident, pattern, category, names in _sealed.groups(asked)
     ]
 
 

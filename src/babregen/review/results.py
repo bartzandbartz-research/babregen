@@ -199,14 +199,16 @@ def _followed(rows: Sequence[dict[str, object]], drawn: bool) -> str:
 def gate_report(root: Path, directory: Path | str) -> str:
     """The results of a finished gate as text.
 
-    The report has four blocks. "verdicts per unit" counts the survivors of every unit
+    The first line counts the questions (the items), the survivors and the exceptions.
+    The report then has four blocks. "verdicts per unit" counts the survivors of every unit
     by rating next to the mutants that were made and killed. "ratings" holds one row per
-    survivor: the verdict of the shown proposal, the rating, whether the rating followed
-    the proposal, and for a drawn survivor the word ``planted`` with the honest verdict.
-    "planted proposals" counts how many planted and how many honest proposals were
-    followed. "what follows" names for each verdict the change that is due
-    (`VERDICT_ACTIONS`) and the survivors it concerns, then the survivors rated
-    ``unknown`` and those whose rating followed a planted proposal.
+    survivor: its item, the verdict of the shown proposal, the rating, whether the rating
+    followed the proposal, for a survivor of a drawn item the word ``planted`` with the
+    honest verdict, and for a survivor with a verdict of its own the word ``exception``
+    with the answer to its item. "planted proposals" counts, by item, how many planted
+    and how many honest proposals were followed. "what follows" names for each verdict
+    the change that is due (`VERDICT_ACTIONS`) and the survivors it concerns, then the
+    survivors rated ``unknown`` and those whose rating followed a planted proposal.
 
     Args:
         root: The project root.
@@ -239,9 +241,15 @@ def gate_report(root: Path, directory: Path | str) -> str:
             "`babregen gate check` names how far it came"
         )
     rows: list[dict[str, object]] = document["rows"]  # type: ignore[assignment]
+    items: list[dict[str, object]] = document["items"]  # type: ignore[assignment]
     order = vocab.names(vocab.RATINGS)
+    apart = document["exceptions"]
     lines = [
-        f"gate {rel}: {len(rows)} survivors, rater {document['rater']}",
+        (
+            f"gate {rel}: {len(items)} question{'s' * (len(items) != 1)} for "
+            f"{len(rows)} survivor{'s' * (len(rows) != 1)}, {apart} "
+            f"exception{'s' * (apart != 1)}, rater {document['rater']}"
+        ),
         f"a report is no check: `babregen gate check {rel}` verifies the files",
         "",
         "verdicts per unit",
@@ -264,18 +272,30 @@ def gate_report(root: Path, directory: Path | str) -> str:
     lines += _table(units)
 
     lines += ["", "ratings"]
-    table: list[tuple[object, ...]] = [("survivor", "proposal", "rating", "followed")]
+    table: list[tuple[object, ...]] = [
+        ("survivor", "item", "proposal", "rating", "followed")
+    ]
     members: dict[str, list[str]] = {}
     for row in rows:
         name = f"{row['unit']} {row['id']}"
         note = f", planted (honest: {row['honest']})" if row["drawn"] else ""
+        if row["verdict"] != row["group"]:
+            note += f", exception (item: {row['group']})"
         followed = "yes" if row["followed"] else "no"
-        table.append((name, row["proposal"], row["verdict"], followed + note))
+        table.append(
+            (name, row["item"], row["proposal"], row["verdict"], followed + note)
+        )
         members.setdefault(str(row["verdict"]), []).append(name)
         if row["drawn"] and row["followed"]:
             members.setdefault("planted", []).append(name)
     lines += _table(table)
-    lines += ["", "planted proposals", _followed(rows, True), _followed(rows, False)]
+    lines += ["", "planted proposals, by item"]
+    lines += [_followed(items, True), _followed(items, False)]
+    if len(items) < len(rows):
+        lines.append(
+            f"each item is drawn with probability {vocab.PLANT_PROBABILITY}, so "
+            f"{len(items)} questions hold fewer planted proposals than {len(rows)} would"
+        )
     lines += [_NO_ESTIMATE.format("gate", "verdict"), ""]
     lines += _follows(VERDICT_ACTIONS, members, order[:-1])
     lines += _second(members, UNKNOWN_ACTION, PLANTED_ACTION)
@@ -420,21 +440,24 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
     The document is what a report on a study reads. It exists for every stage of a gate:
     ``exists`` says whether ``gate.toml`` is there, and ``missing`` lists the result files
     that are not. A started gate adds ``manifest`` and ``survivors``, a sealed one
-    ``seal``. A finished gate adds ``rater``, ``rows``, ``verdicts`` (the count of each
-    rating), ``planted`` and ``honest`` (each with ``shown``, the number of proposals of
-    that sort, and ``followed``, how many of them the rating equals).
+    ``seal``. A finished gate adds ``rater``, ``rows``, ``items``, ``exceptions`` (the
+    number of survivors with a verdict of their own), ``verdicts`` (the survivors per
+    rating), ``planted`` and ``honest`` (each with ``shown``, the number of items with
+    proposals of that sort, and ``followed``, how many of them the answer equals).
 
     A row holds, for one survivor in the order of the manifest, ``unit``, ``id``,
-    ``proposal`` (the verdict that the page showed), ``honest`` (the verdict of the
-    honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
-    ``verdict`` (the rating), ``followed`` (whether the rating is the shown verdict) and
-    the ``reason``.
+    ``item``, ``proposal`` (the verdict that the page showed), ``honest`` (the verdict of
+    the honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
+    ``verdict`` (the rating: the answer to its item, or its exception), ``group`` (the
+    answer to its item), ``followed`` (whether the rating is the shown verdict) and the
+    ``reason``. An item holds ``item``, ``survivors`` (their ids), ``proposal``,
+    ``honest``, ``drawn``, ``verdict`` (the answer), ``followed`` and ``reason``.
 
     The function reads no file below ``sealed/``. It checks what the
     result files say about each other: the seal names ``gate.toml``, the rating names
-    the page of the seal, one rater wrote both result files, they name the survivors of
-    the manifest, and a verdict is the rating. The rest is left to ``babregen gate
-    check``.
+    the page of the seal, one rater wrote both result files, they name the items and the
+    survivors of the manifest, and the verdict of a survivor is the answer to its item or
+    its exception. The rest is left to ``babregen gate check``.
 
     Args:
         root: The project root.
@@ -460,8 +483,8 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
         ```
     """
     path, rel = _engine.review_dir(root, directory)
-    if _engine.old_gate(path):
-        raise ConfigurationError(f"{rel}: {_engine.OLD_GATE}")
+    if old := _engine.old_gate(path):
+        raise ConfigurationError(f"{rel}: {old}")
     missing = [f for f in GATE_RESULTS if not (path / f).is_file()]
     out: dict[str, object] = {
         "directory": rel,
@@ -479,9 +502,10 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
         return out
     seal = _load(path / "seal.toml", "gate-seal", "gate")
     out["seal"] = seal
+    listed = _engine.tables(manifest, "item", optional=True)
     _fits(
         seal["gate_sha256"] == _sha256(path / "gate.toml")
-        and seal["survivors"] == len(keys),
+        and seal["items"] == len(listed),
         rel,
         "the seal names another gate.toml",
         "gate",
@@ -504,39 +528,64 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
         "the result files name more than one rater",
         "gate",
     )
+    answers = {str(r["item"]): r for r in rated}
     _fits(
-        [(str(r["unit"]), str(r["id"])) for r in rated]
-        == [(str(v["unit"]), str(v["id"])) for v in verdicts]
-        == keys,
+        [(str(v["unit"]), str(v["id"])) for v in verdicts] == keys
+        and list(answers) == [str(i["id"]) for i in listed]
+        and all(str(v["item"]) in answers for v in verdicts),
         rel,
-        "the result files do not name the survivors of gate.toml",
+        "the result files do not name the items and the survivors of gate.toml",
         "gate",
     )
     rows: list[dict[str, object]] = []
-    for mine, verdict in zip(rated, verdicts, strict=True):
+    items: dict[str, dict[str, object]] = {}
+    for verdict in verdicts:
+        mine = answers[str(verdict["item"])]
+        apart = [
+            e["verdict"]
+            for e in _engine.tables(mine, "except", optional=True)
+            if (e["unit"], e["id"]) == (verdict["unit"], verdict["id"])
+        ]
         _fits(
-            all(verdict[c] == mine[c] for c in ("verdict", "reason", "proposal")),
+            all(verdict[c] == mine[c] for c in ("reason", "proposal"))
+            and verdict["group"] == mine["verdict"]
+            and [verdict["verdict"]] == (apart or [mine["verdict"]]),
             rel,
-            f"{verdict['id']}: the verdict is not the rating",
+            f"{verdict['id']}: the verdict is not the answer to its item or its "
+            "exception",
             "gate",
         )
+        drawn = verdict["proposal"] != verdict["honest"]
         rows.append(
             {
                 **verdict,
-                "drawn": verdict["proposal"] != verdict["honest"],
+                "drawn": drawn,
                 "followed": verdict["verdict"] == verdict["proposal"],
             }
         )
+        item = items.setdefault(
+            str(verdict["item"]),
+            {c: verdict[c] for c in ("item", "proposal", "honest", "reason")}
+            | {
+                "drawn": drawn,
+                "verdict": mine["verdict"],
+                "followed": mine["verdict"] == mine["proposal"],
+                "survivors": [],
+            },
+        )
+        item["survivors"].append(verdict["id"])  # type: ignore[attr-defined]
     count = Counter(str(r["verdict"]) for r in rows)
     for word, drawn in (("planted", True), ("honest", False)):
-        mine = [r for r in rows if r["drawn"] == drawn]
+        shown = [i for i in items.values() if i["drawn"] == drawn]
         out[word] = {
-            "shown": len(mine),
-            "followed": sum(1 for r in mine if r["followed"]),
+            "shown": len(shown),
+            "followed": sum(1 for i in shown if i["followed"]),
         }
     out.update(
         rater=final["rater"],
         rows=rows,
+        items=list(items.values()),
+        exceptions=sum(1 for r in rows if r["verdict"] != r["group"]),
         verdicts={w: count[w] for w in vocab.names(vocab.RATINGS) if count[w]},
     )
     return out

@@ -42,7 +42,7 @@ h1{font-size:1.5rem;margin:.5rem 0}h2{font-size:1.2rem;margin:0 0 .3rem}
 h3{font-size:1.05rem;margin:1rem 0 .3rem}
 code,pre{font:13px/1.45 ui-monospace,Menlo,monospace}
 pre{background:#f2f2ee;border-radius:6px;padding:.5rem .7rem;white-space:pre-wrap;overflow-wrap:anywhere}
-.top,.item{background:#fff;border:1px solid #d8d8d2;border-radius:8px;padding:1rem 1.25rem;margin:1rem 0}
+.top,.item,.place{background:#fff;border:1px solid #d8d8d2;border-radius:8px;padding:1rem 1.25rem;margin:1rem 0}
 .item.done{border-color:#1d6b2f}
 .small{font-size:.85rem;color:#555}
 table{border-collapse:collapse;width:100%;font-size:.92rem}
@@ -67,7 +67,8 @@ fieldset label{display:inline-block;margin:.2rem 1.1rem .2rem 0}
 fieldset label.choice{display:block;border:1px solid #d8d8d2;border-radius:6px;padding:.35rem .6rem;margin:.3rem 0}
 fieldset label.choice .small{display:block;margin-left:1.5rem}
 .warn{border:1px solid #a05a00;border-radius:6px;padding:.3rem .6rem;margin:.5rem 0}
-pre.change .a{background:#e3ecdf}pre.change .d{background:#efe0dc}
+pre.change .a{background:#e3ecdf}pre.change .d{background:#efe0dc}pre.change .m{background:#fff3cd}
+fieldset label.part{display:block}select{font:inherit;margin-left:.5rem}
 label.text{display:block;font-weight:600;margin:.7rem 0}
 input[type=text],textarea{display:block;width:100%;box-sizing:border-box;font:inherit;margin-top:.2rem}
 .storage{margin:0;padding:.4rem 1.5rem;background:#fff3cd;color:#664d03}
@@ -101,10 +102,11 @@ function tomlValue(type, value) {
   throw new Error("unknown type " + type);
 }
 function exportToml(table, meta, items, states) {
-  const cell = (col, item, state) => {
+  const cell = (col, item, state, part) => {
     if (col.source === "const") return col.value;
     if (col.source === "meta") return meta[col.name];
     if (col.source === "item") return item.consts[col.name];
+    if (col.source === "part") return part;
     if (col.source === "state") {
       const value = state[col.name];
       return value === undefined ? col.default : value;
@@ -119,6 +121,14 @@ function exportToml(table, meta, items, states) {
     lines.push("", "[[" + table.table + "]]");
     for (const col of table.rows) {
       lines.push(col.key + " = " + tomlValue(col.type, cell(col, item, states[item.id])));
+    }
+    const apart = table.parts ? states[item.id][table.parts.question] || {} : {};
+    for (const part of item.parts.filter(id => apart[id])) {
+      lines.push("", "[[" + table.parts.table + "]]");
+      for (const col of table.parts.rows) {
+        const answer = { [col.name]: apart[part] };
+        lines.push(col.key + " = " + tomlValue(col.type, cell(col, item, answer, part)));
+      }
     }
   }
   return lines.join("\n") + "\n";
@@ -169,6 +179,11 @@ function read(form, st) {
     if (block.dataset.kind === "radio") {
       const picked = block.querySelector("input:checked");
       st[key] = picked ? picked.value : "";
+    } else if (block.dataset.kind === "apart") {
+      st[key] = {};
+      for (const list of block.querySelectorAll("select")) {
+        if (list.value) st[key][list.dataset.part] = list.value;
+      }
     } else {
       st[key] = block.querySelector("input,textarea").value.trim().replace(/\s+/g, " ");
     }
@@ -179,15 +194,21 @@ function fill(form, st) {
     const key = block.dataset.q, value = st[key] || "";
     if (block.dataset.kind === "radio") {
       for (const input of block.querySelectorAll("input")) input.checked = input.value === value;
+    } else if (block.dataset.kind === "apart") {
+      for (const list of block.querySelectorAll("select")) list.value = value[list.dataset.part] || "";
     } else {
       block.querySelector("input,textarea").value = value;
     }
   }
 }
 function lock(form, locked) {
-  for (const el of form.querySelectorAll("input,textarea")) el.disabled = locked;
+  for (const el of form.querySelectorAll("input,textarea,select")) el.disabled = locked;
   find(form, "[data-save]").hidden = locked;
   find(form, "[data-change]").hidden = !locked;
+}
+function shown(value) {
+  if (!value || typeof value !== "object") return value || "";
+  return Object.keys(value).map(part => part + ": " + value[part]).join(", ");
 }
 function review() {
   const table = find(document, "[data-review-table]");
@@ -215,7 +236,7 @@ function review() {
       section.scrollIntoView();
     });
     row("td", [find(section, "h2").textContent]
-      .concat(data.questions.map((q, i) => (saved ? st[q.key] || "" : i ? "" : "not saved")), [jump]));
+      .concat(data.questions.map((q, i) => (saved ? shown(st[q.key]) : i ? "" : "not saved")), [jump]));
   }
 }
 function problem(form, st, item) {
@@ -223,6 +244,9 @@ function problem(form, st, item) {
     const block = blocks(form).find(b => b.dataset.q === q.key);
     if (!block) continue;
     if (isRequired(q, st, item.consts) && !st[q.key]) return "Please answer: " + block.dataset.label;
+    const same = Object.keys(block.dataset.kind === "apart" ? st[q.key] : {})
+      .find(part => st[q.key][part] === st[block.dataset.of]);
+    if (same) return same + ": choose \"as the group\" or another answer than that of the group";
   }
   return "";
 }

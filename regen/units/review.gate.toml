@@ -3,9 +3,11 @@
 
 summary = """
 The gate on the surviving mutants, in one step: `prepare`, `intake`, `check` and `status` of
-`babregen gate`. A person rates every survivor on one page, with one proposal of an agent beside
-the evidence. Each proposal is planted with probability 0.1, written for a verdict that is not
-the honest one, and the sealed draw is opened by the intake."""
+`babregen gate`. A person answers one question for each item on one page: an item is the
+survivors of one place, a statement with the statement that feeds it, for which the agent
+proposes the same verdict. One member can get a verdict of its own. The proposal of each item
+is planted with probability 0.1, written for a verdict that is not the honest one, and the
+sealed draw is opened by the intake."""
 pace = "slow"
 public = [
     "Checked",
@@ -17,6 +19,7 @@ public = [
     "excerpt",
     "intake",
     "page_problem",
+    "place",
     "prepare",
     "reached_from",
     "status",
@@ -88,18 +91,19 @@ prepare takes mutate files of format 1 and refuses a file without format, a modu
 differs from module_sha256, a module path that leaves the project, zero survivors, a directory
 that is not empty and a bad place (outside regen/runs/, or in or around a run directory). It
 reads the module at the base commit when the working tree moved on, and writes gate.toml with
-the survivors and their excerpts (the enclosing method and not the class, or a window around a
-module-level statement), BRIEF.md and sealed/, which .gitignore keeps out of a commit. The
-brief describes both passes of the proposer and names no study, no version and no path. A
-directory that an earlier babregen wrote is refused in one sentence that names the last version
-that reads it, by every step of the gate and by the gate document and the gate report of
-`babregen.review.results`; the test is one function."""
+the places, each once with its excerpt (the enclosing method and not the class, or a window
+around a module-level statement, every line of the place marked), the survivors, each with its
+place, BRIEF.md and sealed/, which .gitignore keeps out of a commit. The brief describes both
+passes of the proposer and names no study, no version and no path. A directory that an earlier
+babregen wrote is refused in one sentence that names the last version that reads it (2.0.1 for
+a directory with one question for each survivor), by every step of the gate and by the gate
+document and the gate report of `babregen.review.results`; the test is one function."""
 reason = """
 The rater judges a survivor on the real source and the real change. The module that the mutants
 were made from has to be the one shown. A gate is finished with the version that began it, so
 no code reads an older directory."""
 evaluations = [
-    "test_prepare_writes_the_survivors_with_the_enclosing_definition_and_marked_lines",
+    "test_prepare_writes_each_place_once_with_its_definition_and_its_marked_lines",
     "test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_statement",
     "test_the_excerpt_numbers_the_lines_of_a_module_with_a_form_feed_as_the_syntax_tree_does",
     "test_the_brief_names_both_passes_and_no_study_version_or_path",
@@ -109,73 +113,85 @@ evaluations = [
     "test_prepare_refuses_zero_survivors_a_filled_directory_and_a_bad_place",
     "test_a_gate_directory_of_an_earlier_babregen_is_refused_in_one_sentence",
 ]
-decisions = ["one-step-gate"]
+decisions = ["one-step-gate", "grouped-gate"]
 
 [[intent]]
 id = "GAT-2"
 scope = "draw, the seal"
 invariant = """
-Each survivor is drawn on its own with probability 0.1, and a drawn survivor gets a planted
-verdict that is never the verdict of its honest proposal. The draw is a function of a seed and
+Each item is drawn on its own with probability 0.1, and a drawn item gets one planted verdict
+for all its members, which is never the verdict of its honest proposals. The items of one
+place show different verdicts after the draw too: a drawn item gets no verdict that another
+item of its place shows, and is not drawn if none is left. The draw is a function of a seed and
 of the honest verdicts that uses SHA-256 only, so a reader computes it again from
-sealed/draw.toml. The seed is fresh for every gate. The page shows the planted proposal of a
-drawn survivor and the honest proposal of every other one. Before the intake the draw cannot be
+sealed/draw.toml. The seed is fresh for every gate. The page shows the planted proposals of a
+drawn item and the honest proposals of every other one. Before the intake the draw cannot be
 read from the page, from gate.toml, from seal.toml, from the value that prepare returns or from
-the names and the number of the files: sealed/ holds the same files whether or not a survivor
-was drawn, and seal.toml holds salted hashes, which differ for equal content. A sealed gate is
-left as it is; only a missing page is written again."""
+the names and the number of the files: sealed/ holds the same files whether or not an item was
+drawn, the items of gate.toml do not depend on the draw, and seal.toml holds salted hashes,
+which differ for equal content. A sealed gate is left as it is; only a missing page is written
+again."""
 reason = """
 The planted proposal is the control that shows whether a proposal sways the rater. It controls
 something only if the rater cannot tell it from an honest proposal, and a count, a file name or
-an unsalted hash of a file with few possible contents would tell."""
+an unsalted hash of a file with few possible contents would tell. Two items of one place with
+one verdict would tell too, because the honest proposals never give them."""
 evaluations = [
-    "test_the_draw_takes_one_mutant_in_ten_and_never_plants_the_honest_verdict",
+    "test_the_draw_takes_one_item_in_ten_and_never_plants_the_honest_verdict",
+    "test_the_items_of_one_place_show_different_verdicts_after_the_draw",
     "test_the_draw_of_a_gate_is_the_one_that_its_sealed_seed_gives",
-    "test_a_drawn_mutant_shows_a_proposal_for_a_verdict_that_is_not_the_honest_one",
+    "test_a_drawn_item_plants_every_member_with_one_verdict_that_is_not_the_honest_one",
     "test_the_draw_is_not_readable_from_the_page_or_from_an_unsealed_file",
     "test_the_seal_commits_by_salted_hashes_that_differ_for_equal_content",
     "test_a_sealed_gate_is_left_as_it_is_and_a_missing_page_is_written_again",
 ]
-decisions = ["one-step-gate"]
+decisions = ["one-step-gate", "grouped-gate"]
 
 [[intent]]
 id = "GAT-3"
 scope = "the page"
 invariant = """
-One page holds every survivor. For each one it shows the change at its place in the definition
-that holds it, with the line numbers of the file, each original line marked with a minus and
-the whole lines of the mutant below it marked with a plus, the public names through which the
-line is reached (`reached_from`, from the syntax tree alone), the sentence that every evaluation
-of the unit passed on the mutant, and one proposal of the agent in two parts: what it proposes
-and its argument. The intent items stand once for a unit, in full, and below each item the tests
-that guard it, each with its numbered text folded below its name. The page states the task and
-says that each proposal is planted with probability 1 in 10. The one question of a survivor has
-the four options gap, output, equivalent and unknown, none of them preselected, and a reason.
-The page is deterministic. prepare may write it with the name of the rater as the initial value
-of its field, and returns the size of the page file in bytes."""
+One page holds every place once and every item below its place. For a place it shows the
+definition that holds it, with the line numbers of the file and the lines of the place marked,
+the public names through which the line is reached (`reached_from`, from the syntax tree
+alone) and the sentence that every evaluation of the unit passed on its survivors. For an item
+it shows each member with its change, each original line marked with a minus and the whole
+lines of the mutant below it marked with a plus, and the proposal of the agent: the verdict
+once, and the argument for each member folded, the first one open. The intent items stand once
+for a unit, in full, and below each item the tests that guard it, each with its numbered text
+folded below its name. The page states the task and says that the proposal of each item is
+planted with probability 1 in 10. The question of an item has the four options gap, output,
+equivalent and unknown, none of them preselected, and a reason. An item with several members
+offers each member a list whose first entry is "as the group" and whose other entries are the
+four options. The page is deterministic. prepare may write it with the name of the rater as
+the initial value of its field, and returns the size of the page file in bytes."""
 reason = """
 A rater decides from evidence that is on the page in the terms of the file. An answer that the
 page chose would be counted as a rating, and a rater who cannot decide needs an option that says
-so in place of a guess."""
+so in place of a guess. Code that stands once is read once."""
 evaluations = [
-    "test_one_page_holds_every_survivor_with_its_evidence_and_one_proposal",
-    "test_the_question_has_four_options_and_none_is_preselected",
+    "test_one_page_holds_every_place_once_and_every_item_with_its_members",
+    "test_the_question_has_four_options_none_is_preselected_and_a_member_can_differ",
     "test_a_line_is_reached_from_the_public_names_that_call_its_function_by_name",
     "test_prepare_takes_the_name_of_the_rater_and_names_the_size_of_the_file",
 ]
-decisions = ["one-step-gate", "review-pages-support-the-rater"]
+decisions = ["one-step-gate", "review-pages-support-the-rater", "grouped-gate"]
 
 [[intent]]
 id = "GAT-4"
 scope = "intake"
 invariant = """
 intake takes the downloaded rating file in byte for byte as rating.toml, after a check against a
-rebuild of the page: the page hash, the set of mutants, the proposal that each row says was
+rebuild of the page: the page hash, the set of items, the proposal that each row says was
 shown, and the times. The clock of the browser may differ from this machine by two minutes (the
 tolerance of the coding). A file that is not a rating is a failure and a missing file a usage
 error. A rating may be unknown, and a rating that is the verdict of a planted proposal stands.
-intake writes verdicts.toml with each rating, the shown proposal and the honest proposal,
-returns the drawn mutants with what the rater did, and removes .gitignore so that sealed/ is
+The verdict of an item is the verdict of each member, but for a member with an exception, which
+has the verdict of its exception. An exception that names a survivor outside its item, that
+repeats the verdict of its item or that is the second one of a survivor is refused. intake
+writes verdicts.toml with one row for each survivor: its verdict, the reason, the id and the
+answer of its item, the shown proposal and the honest proposal. It returns the drawn items
+with what the rater did, and removes .gitignore so that sealed/ is
 committed with the rating. The bytes that are archived are those that were read before the
 check; if the file is no longer these bytes when the check is done, intake refuses and archives
 nothing. It refuses a gate that is not sealed, a second intake, and a gate.toml or a sealed file
@@ -184,9 +200,13 @@ and intake refuse and name that version."""
 reason = """
 The ratings are the data of the study. The rating of a planted proposal is not replaced by a
 second answer, because a second answer after the reveal is given with knowledge of the draw;
-the report flags it."""
+the report flags it. What follows a gate, a new evaluation or none, is decided for each
+survivor, so the verdicts stay one row for each survivor, and a rater who judges one member
+differently must not have to answer the whole item for it."""
 evaluations = [
-    "test_intake_copies_the_bytes_writes_the_verdicts_and_opens_the_draw",
+    "test_intake_copies_the_bytes_writes_one_verdict_for_each_survivor_and_opens_the_draw",
+    "test_an_exception_gives_one_member_its_own_verdict",
+    "test_an_exception_outside_its_item_or_equal_to_its_verdict_is_refused",
     "test_unknown_is_accepted_and_a_rating_that_followed_a_planted_proposal_stands",
     "test_intake_archives_what_it_validated_or_nothing",
     "test_intake_refuses_a_rating_that_does_not_fit_the_page",
@@ -206,12 +226,16 @@ invariant = """
 check follows the gate as far as it came and reads nothing below sealed/ before rating.toml
 exists. It names a changed mutation file or gate.toml, a seal that does not fit gate.toml, and a
 seal, a rating or verdicts that differ from their commit or that more than one commit changed;
-a file that waits for its commit is a note. After the intake it names a sealed file that is
+a file that waits for its commit is a note. It names places and survivors that the mutation
+files and the source do not give, and items that do not hold each survivor once. After the
+intake it names a sealed file that is
 missing or has another hash than the seal holds, a draw that its seed does not give, a planted
-verdict that is the honest one, planted proposals that are not those of the drawn mutants, a
+verdict that is the honest one, planted proposals that are not those of the drawn items, items
+that are not the groups of one place and one honest verdict, a
 page file or a page hash that is not the rebuild, a rating for another page or with other rows
-or with a proposal that the sealed files do not give, and verdicts that are not the ratings with
-their proposals. A rating or verdicts without the step before are named. Under another babregen
+or with a proposal that the sealed files do not give, and verdicts that do not hold for each
+survivor the answer to its item, or its exception, with its proposals. A rating or verdicts
+without the step before are named. Under another babregen
 than the one that began the gate, check compares no page, runs every other check and prints a
 note that names the version. A directory without gate.toml is a usage error."""
 reason = """
@@ -224,6 +248,7 @@ evaluations = [
     "test_the_newest_files_may_wait_for_their_commit_as_a_note_and_never_as_a_problem",
     "test_a_directory_without_a_gate_file_is_a_usage_error",
     "test_a_changed_mutation_file_or_gate_file_is_named",
+    "test_places_or_items_that_the_files_do_not_give_are_named",
     "test_a_changed_or_a_missing_sealed_file_is_named_after_the_intake",
     "test_a_rating_or_verdicts_without_the_step_before_are_named",
     "test_a_draw_that_its_seed_does_not_give_is_named",
@@ -242,12 +267,14 @@ decisions = ["one-step-gate"]
 id = "GAT-6"
 scope = "prepare: the proposer"
 invariant = """
-prepare runs the manifest, the honest pass of the proposer, the draw, the planted pass if a
-survivor was drawn, the seal and the page, each only if its file is missing, so a call after a
-failure resumes at the step that failed. The proposer is an argument list that runs without a
+prepare runs the manifest, the honest pass of the proposer, the draw, the planted pass if an
+item was drawn, the seal and the page, each only if its file is missing, so a call after a
+failure resumes at the step that failed. The items are formed after the honest pass and are
+written to gate.toml only with the seal, so the planted pass does not read them. The proposer
+is an argument list that runs without a
 shell, in the project root, with {pass} and {dir} replaced in each word; its output goes to
 sealed/propose.log and never to the terminal, and neither the terminal nor the returned value
-names a verdict or a drawn mutant. A pass fails if the proposer does not start, exits non-zero,
+names a verdict or a drawn item. A pass fails if the proposer does not start, exits non-zero,
 exits 0 without its file, or writes a file that does not fit the survivors or the verdicts of
 the draw. Every such failure raises the same sentence, which names the log and neither the pass
 nor a mutant; the pass, the mutant and the cause are appended to sealed/propose.log. A proposal
@@ -266,8 +293,9 @@ evaluations = [
     "test_prepare_fails_when_the_proposer_exits_0_without_its_file",
     "test_prepare_substitutes_pass_and_dir_and_runs_in_the_project_root",
     "test_prepare_without_a_proposer_is_an_error_of_the_input",
+    "test_the_items_are_not_in_the_gate_file_before_the_seal",
 ]
-decisions = ["one-step-gate"]
+decisions = ["one-step-gate", "grouped-gate"]
 
 [[intent]]
 id = "GAT-7"
@@ -275,7 +303,7 @@ scope = "status"
 invariant = """
 status names the state that a gate directory has reached (started, sealed, rated, complete, or
 other-version) and the step that moves it on, from files with fixed names and from git. It
-reads nothing below sealed/ and does not say whether a mutant was drawn. The reason that blocks
+reads nothing below sealed/ and does not say whether an item was drawn. The reason that blocks
 the intake is the text that intake raises in the same state. A directory that is no gate is
 refused."""
 reason = """
@@ -283,7 +311,7 @@ A server that shows the state of a gate must not know more than the page shows. 
 one rule would drift apart."""
 evaluations = [
     "test_every_state_of_a_gate_directory_gives_its_stage_and_next_step",
-    "test_the_status_reads_nothing_below_sealed_and_names_no_drawn_mutant",
+    "test_the_status_reads_nothing_below_sealed_and_names_no_drawn_item",
     "test_a_changed_gate_file_blocks_the_intake_with_the_text_of_intake",
     "test_a_directory_of_another_version_reports_the_reason_of_intake",
     "test_a_directory_that_is_no_gate_is_refused",
@@ -307,6 +335,29 @@ evaluations = [
     "test_page_problem_names_a_missing_and_a_changed_page_and_writes_nothing",
 ]
 decisions = ["one-step-gate"]
+
+[[intent]]
+id = "GAT-9"
+scope = "place, the items"
+invariant = """
+The place of a survivor is the innermost statement that holds its line; the header of a
+compound statement counts as that statement. A statement that assigns exactly one name which
+exactly one other statement of the same function reads belongs to the place of that statement,
+and so does the statement that feeds it in the same way. A name that two statements read is
+merged into neither. `place` finds the place from the syntax tree alone, and prepare writes it
+for each survivor to gate.toml. An item is the survivors of one unit and one place for which
+the honest proposals give one verdict, so survivors of one place with different honest verdicts
+are different items, which stand below one copy of the code."""
+reason = """
+Mutants of one statement are judged on the same code, the same callers and the same
+evaluations, so one answer mostly holds for all of them. A rule that a reader computes again
+from the source needs no trust in a model. Splitting by the honest verdict keeps a question
+from mixing survivors that the agent itself judges differently."""
+evaluations = [
+    "test_survivors_on_one_statement_or_on_a_statement_that_only_it_reads_share_a_place",
+    "test_an_item_is_the_survivors_of_one_place_with_one_honest_verdict",
+]
+decisions = ["grouped-gate"]
 
 [[consumers]]
 ref = "tests/test_regen_eval_review_coding.py"

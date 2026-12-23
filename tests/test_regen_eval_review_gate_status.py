@@ -34,7 +34,7 @@ def test_every_state_of_a_gate_directory_gives_its_stage_and_next_step(flow):
         gate.prepare(flow.spec, flow.dir, [flow.root / REPORT], ["false"])
     seen = [status_of(flow)]
     assert seen[0] == ReviewStatus("started", "prepare", None, __version__, 3)
-    flow.prepare(drawn=["M002"])
+    flow.prepare(drawn=["I1"])
     seen.append(status_of(flow))
     assert seen[1] == ReviewStatus("sealed", "intake", None, __version__, 3)
     (flow.dir / "gate.html").unlink()
@@ -74,10 +74,10 @@ def test_every_state_of_a_gate_directory_gives_its_stage_and_next_step(flow):
     assert vocab.GATE_STEPS == ("prepare", "intake", "commit", "check", "none")
 
 
-def test_the_status_reads_nothing_below_sealed_and_names_no_drawn_mutant(
+def test_the_status_reads_nothing_below_sealed_and_names_no_drawn_item(
     flow, monkeypatch
 ):
-    flow.prepare(drawn=["M002", "M004"])
+    flow.prepare(drawn=["I1", "I2"])
     for name in ("proposals", "planted", "draw"):
         flow.sealed(name).write_bytes(b"\xff\xfe not a toml file \x00")
     refuse_reads(monkeypatch, "sealed")
@@ -129,7 +129,7 @@ def test_page_problem_names_a_missing_and_a_changed_page_and_writes_nothing(
         gate.prepare(flow.spec, flow.dir, [flow.root / REPORT], ["false"])
     with pytest.raises(ConfigurationError, match="seal.toml: the file is missing"):
         gate.page_problem(flow.spec, flow.dir)
-    flow.prepare(drawn=["M002"], rater="Ada")
+    flow.prepare(drawn=["I1"], rater="Ada")
     page = flow.dir / "gate.html"
     assert 'value="Ada"' in page.read_text(encoding="utf-8")
     before = {p: p.read_bytes() for p in flow.dir.rglob("*") if p.is_file()}
@@ -140,9 +140,7 @@ def test_page_problem_names_a_missing_and_a_changed_page_and_writes_nothing(
     monkeypatch.setattr(_sealed, "_propose", no_proposer)
     assert gate.page_problem(flow.spec, flow.dir) is None
     kept = page.read_text(encoding="utf-8")
-    page.write_text(
-        kept.replace("Survivor 1 of 3", "Survivor 1 of 4"), encoding="utf-8"
-    )
+    page.write_text(kept.replace("Item 1 of 2", "Item 1 of 3"), encoding="utf-8")
     assert kept != page.read_text(encoding="utf-8")
     said = gate.page_problem(flow.spec, flow.dir)
     assert said == "gate.html: is not the page that the files give"

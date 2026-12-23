@@ -1,28 +1,35 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The gate on surviving mutants: one page, one question for each survivor, one submission.
+"""The gate on surviving mutants: one page, one question for each item, one submission.
 
-``babregen mutate`` leaves survivors. A person rates each one (gap, output, equivalent, or
-unknown), with a proposal of an agent beside the evidence. Each proposal is planted with
-probability `vocab.PLANT_PROBABILITY`: written for a verdict that is not the honest one. The
-report then counts how many planted proposals the rater followed. The steps:
+``babregen mutate`` leaves survivors. A person rates them (gap, output, equivalent, or
+unknown), with a proposal of an agent beside the evidence. The survivors are not asked one
+by one. The place of a survivor is computed without a model from the source (`place`): the
+statement that it changes, with a statement whose value only that statement reads. An agent
+proposes a verdict for each survivor. The survivors of one place with the same proposed
+verdict form one item, and the answer to an item is the verdict of each of its survivors,
+unless the rater gives a survivor a verdict of its own (an exception). Each item is planted
+with probability `vocab.PLANT_PROBABILITY`: its proposals are written for a verdict that is
+not the honest one. The report then counts how many planted proposals the rater followed.
+The steps:
 
-1. `prepare` reads the mutation files and writes ``gate.toml`` (the survivors with an
-   excerpt of the real source) and ``BRIEF.md``. The proposer writes the honest proposal of
-   every survivor (``sealed/proposals.toml``). `draw` decides from a fresh seed which
-   survivors are drawn and which verdict is planted for each (``sealed/draw.toml``). For
-   the drawn survivors the proposer runs once more and argues for the planted verdict
-   (``sealed/planted.toml``). ``seal.toml`` then holds salted hashes of the three sealed
-   files and the hash of the page, and ``gate.html`` is written.
+1. `prepare` reads the mutation files and writes ``gate.toml`` (the places with an excerpt
+   of the real source, and the survivors) and ``BRIEF.md``. The proposer writes the honest
+   proposal of every survivor (``sealed/proposals.toml``). The items are formed. `draw`
+   decides from a fresh seed which items are drawn and which verdict is planted for each
+   (``sealed/draw.toml``). For the survivors of the drawn items the proposer runs once more
+   and argues for the planted verdict (``sealed/planted.toml``). The items are added to
+   ``gate.toml``, ``seal.toml`` then holds salted hashes of the three sealed files and the
+   hash of the page, and ``gate.html`` is written.
 2. The person answers on the page and submits or downloads the answers. `intake` checks the
-   file against the page, archives it as ``rating.toml``, writes ``verdicts.toml`` (each
-   rating with the shown and the honest proposal) and removes ``.gitignore``, so that
-   ``sealed/`` is committed with the rating. This opens the draw.
-3. `check` verifies the hashes, the draw against its seed, the planted proposals, the page,
-   the rating and the verdicts.
+   file against the page, archives it as ``rating.toml``, writes ``verdicts.toml`` (one row
+   for each survivor, with the shown and the honest proposal) and removes ``.gitignore``,
+   so that ``sealed/`` is committed with the rating. This opens the draw.
+3. `check` verifies the places, the hashes, the draw against its seed, the planted
+   proposals, the items, the page, the rating and the verdicts.
 
-A page cannot keep a secret, so the page holds the shown proposal of each survivor and
+A page cannot keep a secret, so the page holds the shown proposals of each item and
 nothing that tells a planted proposal from an honest one. The draw and the honest proposals
 lie in ``sealed/``, which stays out of every commit (``.gitignore``) until the intake. Only
 `prepare` reads it before the intake, and `check` after it. The protection is that nobody
@@ -34,7 +41,7 @@ from __future__ import annotations
 import ast
 import re
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
@@ -66,6 +73,7 @@ __all__ = [
     "excerpt",
     "intake",
     "page_problem",
+    "place",
     "prepare",
     "reached_from",
     "status",
@@ -73,27 +81,21 @@ __all__ = [
 
 _WINDOW = 8
 _REVIEW = _sealed.Review(
-    "gate",
-    ("unit", "id"),
-    ("unit", "id"),
-    True,
-    "verdict",
-    vocab.names(vocab.VERDICTS),
-    "survivors",
-    "mutant",
-    "verdicts.toml",
-    "rated",
-)
+    "gate", ("unit", "id"), ("item",), True, "verdict", vocab.names(vocab.VERDICTS),
+    "items", "item", "verdicts.toml", "rated",
+)  # fmt: skip
+_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
 @dataclass(frozen=True)
 class Prepared:
     """What `prepare` did.
 
-    It names no drawn mutant and not their number: the person who prepares may rate.
+    It names no drawn item and not their number: the person who prepares may rate.
 
     Attributes:
         survivors (int): The number of surviving mutants.
+        items (int): The number of items, one question each.
         page (Path): The page, ``gate.html``.
         size (int): The size of the page in bytes.
         sealed_now (bool): Whether this call sealed the gate; ``False`` if it was sealed
@@ -105,11 +107,12 @@ class Prepared:
 
         from babregen.review.gate import Prepared
 
-        print(Prepared(3, Path("gate.html"), 1, True).survivors)
+        print(Prepared(3, 2, Path("gate.html"), 1, True).items)
         ```
     """
 
     survivors: int
+    items: int
     page: Path
     size: int
     sealed_now: bool
@@ -120,22 +123,25 @@ class Intaken:
     """What `intake` did.
 
     Attributes:
-        ratings (int): The number of ratings in the file.
-        counts (dict[str, int]): The ratings per word of `vocab.RATINGS`.
-        planted (tuple[dict[str, object], ...]): The opened draw: for each drawn mutant
-            ``unit``, ``id``, ``proposal`` (the planted verdict that the page showed),
-            ``honest`` (the verdict of the honest proposal), ``verdict`` (the rating) and
-            ``followed`` (whether the rating is the planted verdict).
+        ratings (int): The number of answers in the file, one for each item.
+        exceptions (int): The survivors that got a verdict of their own.
+        counts (dict[str, int]): The survivors per word of `vocab.RATINGS`.
+        planted (tuple[dict[str, object], ...]): The opened draw: for each drawn item
+            ``item``, ``survivors`` (their ids), ``proposal`` (the planted verdict that the
+            page showed), ``honest`` (the verdict of the honest proposals), ``verdict``
+            (the answer to the item) and ``followed`` (whether the answer is the planted
+            verdict).
 
     Examples:
         ```{python}
         from babregen.review.gate import Intaken
 
-        print(Intaken(3, {"gap": 3}, ()).ratings)
+        print(Intaken(2, 0, {"gap": 3}, ()).ratings)
         ```
     """
 
     ratings: int
+    exceptions: int
     counts: dict[str, int]
     planted: tuple[dict[str, object], ...]
 
@@ -156,18 +162,79 @@ class _Session(_sealed.Session):
     survivors: list[dict[str, object]]
 
     @property
+    def items(self) -> list[dict[str, object]]:
+        return _engine.tables(self.gate, "item", optional=True)
+
+    @property
     def names(self) -> list[str]:
+        return [str(item["id"]) for item in self.items]
+
+    @property
+    def asked(self) -> list[str]:
         return [_name(s["unit"], s["id"]) for s in self.survivors]
+
+    def members(self, name: str) -> list[str]:
+        item = next(i for i in self.items if i["id"] == name)
+        return [_name(item["unit"], m) for m in _engine.strings(item, "survivors")]
+
+    @property
+    def together(self) -> list[list[str]]:
+        found: dict[str, list[str]] = {}
+        for item in self.items:
+            found.setdefault(str(item["place"]), []).append(str(item["id"]))
+        return list(found.values())
+
+    def grouped(self) -> None:
+        if not self.items:
+            self.gate["item"] = _items(self, _sealed.honest_proposals(self))
+
+    def settled(self) -> None:
+        _sealed.dump(self.path("gate.toml"), "gate", self.gate)
+
+    def faults(self, rating: Mapping[str, object]) -> list[str]:
+        out = []
+        for row in _engine.tables(rating, "rating"):
+            mine = self.members(str(row["item"])) if row["item"] in self.names else []
+            seen: set[str] = set()
+            for apart in _engine.tables(row, "except", optional=True):
+                name = _name(apart["unit"], apart["id"])
+                if name not in mine:
+                    why = "is no survivor of the item"
+                elif name in seen:
+                    why = "has two exceptions"
+                elif apart["verdict"] == row["verdict"]:
+                    why = "has an exception that repeats the verdict of the item"
+                else:
+                    why = ""
+                seen.add(name)
+                out += [f"{row['item']}: {name} {why}"] if why else []
+        return out
 
     def page_spec(self, shown: Mapping[str, dict]) -> PageSpec:
         return _page_spec(self, shown)
 
 
+def _items(s: _Session, honest: Mapping[str, Mapping[str, object]]) -> list[dict]:
+    """The items: the survivors of one place whose honest proposals name one verdict, in
+    the order of the places."""
+    unit = {str(p["id"]): p["unit"] for p in _engine.tables(s.gate, "place")}
+    asked = (
+        (str(r["id"]), place, str(honest[_name(r["unit"], r["id"])]["verdict"]))
+        for place in unit
+        for r in s.survivors
+        if r["place"] == place
+    )
+    return [
+        {"id": ident, "unit": unit[place], "place": place, "survivors": ids}
+        for ident, place, _, ids in _sealed.groups(asked)
+    ]
+
+
 def _review_dir(root: Path, directory: Path | str) -> Path:
     """The review directory, which must not be one of an earlier babregen."""
     path, rel = _engine.review_dir(root, directory)
-    if _engine.old_gate(path):
-        raise ConfigurationError(f"{rel}: {_engine.OLD_GATE}")
+    if old := _engine.old_gate(path):
+        raise ConfigurationError(f"{rel}: {old}")
     return path
 
 
@@ -201,7 +268,7 @@ def _mutation_file(path: Path) -> dict[str, object]:
     return formats.load(path, "mutation")
 
 
-def _module_source(root: Path, report: dict[str, object]) -> str:
+def _module_source(root: Path, report: Mapping[str, object]) -> str:
     """The module the mutants were made from: the working tree if its hash matches,
     else the file at ``base``; otherwise an error."""
     rel, want = str(report["module"]), str(report["module_sha256"])
@@ -242,36 +309,178 @@ def _definition(body: Sequence[ast.stmt], line: int) -> tuple[int, int] | None:
     return None
 
 
-def excerpt(source: str, line: int, end_line: int) -> tuple[int, str]:
-    """The definition that holds the changed lines, numbered, the changed lines marked ``>``.
+def excerpt(source: str, marked: Collection[int]) -> tuple[int, str]:
+    """The definition that holds the lines `marked`, numbered, these lines marked ``>``.
 
     Args:
         source: The text of the module.
-        line: The first changed line, from 1.
-        end_line: The last changed line.
+        marked: The lines of a place, from 1; the first of them chooses the definition.
 
     Returns:
         tuple[int, str]: The first line shown and the text. Without an enclosing
-            definition (a module-level statement) a window of a few lines around the change.
+            definition (a module-level statement) a window of a few lines around them.
 
     Examples:
         ```{python}
         from babregen.review.gate import excerpt
 
         source = "X = 1\\n\\ndef f():\\n    return 1\\n"
-        first, text = excerpt(source, 4, 4)
+        first, text = excerpt(source, [4])
         print(first)
         print(text)
         ```
     """
     lines = _engine.split_lines(source)
-    span = _definition(ast.parse(source).body, line)
-    first, last = span or (max(1, line - _WINDOW), min(len(lines), end_line + _WINDOW))
+    low, high = min(marked), max(marked)
+    span = _definition(ast.parse(source).body, low)
+    first, last = span or (max(1, low - _WINDOW), min(len(lines), high + _WINDOW))
     shown = [
-        f"{'>' if line <= n <= end_line else ' '} {n:4d}  {lines[n - 1].rstrip()}"
+        f"{'>' if n in marked else ' '} {n:4d}  {lines[n - 1].rstrip()}"
         for n in range(first, last + 1)
     ]
     return first, "\n".join(shown)
+
+
+def _inner(node: ast.AST) -> list[ast.stmt]:
+    """The statements that a compound statement holds. A definition holds none: it
+    counts as one statement of the function around it."""
+    out: list[ast.stmt] = []
+    for child in () if isinstance(node, _DEFINITIONS) else ast.iter_child_nodes(node):
+        if isinstance(child, ast.stmt):
+            out.append(child)
+        elif isinstance(child, ast.ExceptHandler | ast.match_case):
+            out += _inner(child)
+    return out
+
+
+def _reads(node: ast.AST) -> set[str]:
+    """The names that a statement reads itself, not the statements that it holds."""
+    found, todo = set(), [node]
+    while todo:
+        at = todo.pop()
+        if isinstance(at, ast.Name) and isinstance(at.ctx, ast.Load):
+            found.add(at.id)
+        if isinstance(at, ast.AugAssign) and isinstance(at.target, ast.Name):
+            found.add(at.target.id)
+        todo += [
+            child
+            for child in ast.iter_child_nodes(at)
+            if isinstance(node, _DEFINITIONS) or not isinstance(child, ast.stmt)
+        ]
+    return found
+
+
+def place(source: str, line: int) -> tuple[int, ...]:
+    """The place of a line of a module: the lines of its statement and of its feeders.
+
+    The rule reads the syntax tree and uses no model. The statement of a line is the
+    innermost statement that holds it; of a compound statement (``if``, ``for``, ``with``,
+    ...) only the header counts, and a definition inside the function counts as one
+    statement. A statement that assigns exactly one name which exactly one other statement
+    of the same function reads belongs to the place of that reader: a change of it can
+    only act through the reader. Two survivors with the same place change the same
+    computation, and the gate asks them together.
+
+    Args:
+        source: The text of the module.
+        line: A line of the module, from 1.
+
+    Returns:
+        tuple[int, ...]: The lines of the place, sorted. They hold `line`. A line outside
+            every statement of its function, such as the line of a ``def``, is a place
+            of its own.
+
+    Examples:
+        ```{python}
+        from babregen.review.gate import place
+
+        source = "def f(x):\\n    bound = x + 1\\n    ok = x < bound\\n    return ok, x\\n"
+        print(place(source, 2), place(source, 3), place(source, 4))
+        ```
+    """
+    tree = ast.parse(source)
+    scope = max(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, _DEFINITIONS)
+            and node.lineno <= line <= (node.end_lineno or node.lineno)
+        ),
+        key=lambda node: node.lineno,
+        default=tree,
+    )
+    units: list[tuple[int, ast.stmt]] = []
+    todo = [(0, node) for node in scope.body]
+    while todo:
+        depth, node = todo.pop()
+        units.append((depth, node))
+        todo += [(depth + 1, child) for child in _inner(node)]
+    reads = [_reads(node) for _, node in units]
+    group = list(range(len(units)))
+    for index, (_, node) in enumerate(units):
+        targets = (
+            node.targets
+            if isinstance(node, ast.Assign)
+            else [node.target] if isinstance(node, ast.AnnAssign) and node.value else []
+        )
+        if len(targets) != 1 or not isinstance(targets[0], ast.Name):
+            continue
+        readers = [
+            n for n, found in enumerate(reads) if n != index and targets[0].id in found
+        ]
+        if len(readers) == 1:
+            old, new = group[index], group[readers[0]]
+            group = [new if g == old else g for g in group]
+    held = [
+        n
+        for n, (_, node) in enumerate(units)
+        if node.lineno <= line <= (node.end_lineno or node.lineno)
+    ]
+    lines = {line}
+    for n, (_, node) in enumerate(units if held else ()):
+        if group[n] == group[max(held, key=lambda h: units[h][0])]:
+            below = min((child.lineno for child in _inner(node)), default=0)
+            last = below - 1 if below else (node.end_lineno or node.lineno)
+            lines.update(range(node.lineno, max(last, node.lineno) + 1))
+    return tuple(sorted(lines))
+
+
+def _described(
+    root: Path, reports: Sequence[Mapping[str, object]]
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """The tables ``[[place]]`` and ``[[survivor]]`` of the manifest, from the mutation
+    files and the source that the mutants were made from."""
+    places: dict[tuple[str, tuple[int, ...]], dict[str, object]] = {}
+    survivors: list[dict[str, object]] = []
+    for report in reports:
+        alive = [
+            m
+            for m in _engine.tables(report, "mutant", optional=True)
+            if not m["killed"]
+        ]
+        source = _module_source(root, report) if alive else ""
+        for mutant in alive:
+            lines = place(source, _engine.to_int(mutant["line"]))
+            found = places.setdefault(
+                (str(report["unit"]), lines),
+                {
+                    "id": f"P{len(places) + 1}",
+                    "unit": report["unit"],
+                    "line": lines[0],
+                    "end_line": lines[-1],
+                    "excerpt": excerpt(source, lines)[1],
+                },
+            )
+            keys = ("id", "line", "end_line", "operator", "original", "mutated", "diff")
+            survivors.append(
+                {
+                    "unit": report["unit"],
+                    "module": report["module"],
+                    "place": found["id"],
+                }
+                | {key: mutant[key] for key in keys}
+            )
+    return list(places.values()), survivors
 
 
 def _start(
@@ -295,7 +504,7 @@ def _start(
     if not reports:
         raise ConfigurationError("give at least one mutation file")
     rows: list[dict[str, object]] = []
-    survivors: list[dict[str, object]] = []
+    read: list[dict[str, object]] = []
     for given in reports:
         file = Path(given).resolve()
         if not file.is_relative_to(root):
@@ -316,32 +525,8 @@ def _start(
                 "killed": report["killed"],
             }
         )
-        alive = [
-            m
-            for m in _engine.tables(report, "mutant", optional=True)
-            if not m["killed"]
-        ]
-        source = _module_source(root, report) if alive else ""
-        for mutant in alive:
-            _, text = excerpt(
-                source,
-                _engine.to_int(mutant["line"]),
-                _engine.to_int(mutant["end_line"]),
-            )
-            survivors.append(
-                {
-                    "unit": unit,
-                    "id": mutant["id"],
-                    "module": report["module"],
-                    "line": mutant["line"],
-                    "end_line": mutant["end_line"],
-                    "operator": mutant["operator"],
-                    "original": mutant["original"],
-                    "mutated": mutant["mutated"],
-                    "diff": mutant["diff"],
-                    "excerpt": text,
-                }
-            )
+        read.append(report)
+    places, survivors = _described(root, read)
     if not survivors:
         raise ConfigurationError("no survivor, no gate")
     _sealed.start(path)
@@ -354,6 +539,7 @@ def _start(
             "created": utc_now(),
             "vocabulary": vocab.GATE_VOCABULARY,
             "report": rows,
+            "place": places,
             "survivor": survivors,
         },
     )
@@ -363,35 +549,44 @@ def _start(
 
 
 def draw(
-    seed: str, honest: Mapping[str, str], probability: float = vocab.PLANT_PROBABILITY
+    seed: str,
+    honest: Mapping[str, str],
+    probability: float = vocab.PLANT_PROBABILITY,
+    together: Sequence[Sequence[str]] = (),
 ) -> dict[str, str]:
-    """The drawn mutants of a gate and the verdict that is planted for each.
+    """The drawn items of a gate and the verdict that is planted for each.
 
     The rule uses SHA-256 only, so that a reader computes the same draw from the sealed
-    seed with any tool. A mutant ``unit:id`` is drawn if the first eight hexadecimal digits
-    of the hash of ``seed:unit:id:drawn``, read as a number and divided by 16**8, are below
+    seed with any tool. An item ``I<n>`` is drawn if the first eight hexadecimal digits of
+    the hash of ``seed:I<n>:drawn``, read as a number and divided by 16**8, are below
     `probability`. Its planted verdict is one of the two verdicts that are not the honest
-    one, in the order of `vocab.VERDICTS`: the first if the hash of ``seed:unit:id:verdict``
-    is an even number, else the second. Each mutant is drawn on its own.
+    one, in the order of `vocab.VERDICTS`: the first if the hash of ``seed:I<n>:verdict``
+    is an even number, else the second. A drawn item plants every survivor of it.
+
+    The items of one place show different verdicts, because the honest verdict separates
+    them. They do so after the draw too: a verdict that another item of the place shows
+    is not planted, and an item for which no verdict is left is not drawn. Two equal
+    verdicts at one place would tell that one of them is planted.
 
     Args:
         seed: The seed of the draw, 64 hexadecimal digits.
-        honest: For each mutant ``unit:id`` the verdict of its honest proposal.
-        probability: The probability with which a mutant is drawn.
+        honest: For each item the verdict of its honest proposals.
+        probability: The probability with which an item is drawn.
+        together: For each place with more than one item, the ids of its items.
 
     Returns:
-        dict[str, str]: For each drawn mutant the planted verdict, in the order of
+        dict[str, str]: For each drawn item the planted verdict, in the order of
             `honest`. It is never the honest verdict.
 
     Examples:
         ```{python}
         from babregen.review.gate import draw
 
-        honest = {f"unit:M{n:03d}": "gap" for n in range(1, 41)}
+        honest = {f"I{n}": "gap" for n in range(1, 41)}
         print(draw("0" * 64, honest))
         ```
     """
-    return _sealed.draw(seed, honest, _REVIEW.words, probability)
+    return _sealed.draw(seed, honest, _REVIEW.words, probability, together)
 
 
 def prepare(
@@ -404,15 +599,16 @@ def prepare(
     """Take a gate from the mutation files to its page, in one call.
 
     The steps: the manifest ``gate.toml`` with ``BRIEF.md``; the honest proposal of every
-    survivor; the draw (`draw`, with a fresh seed); for the drawn survivors the planted
-    proposals; the seal; the page ``gate.html``. Every step whose file exists is not
-    repeated, so a call after a failure resumes at the step that failed. A sealed gate is
-    left as it is, and only a missing page is written again.
+    survivor; the items; the draw (`draw`, with a fresh seed); for the survivors of the
+    drawn items the planted proposals; the seal, which adds the items to ``gate.toml``; the
+    page ``gate.html``. Every step whose file exists is not repeated, so a call after a
+    failure resumes at the step that failed. A sealed gate is left as it is, and only a
+    missing page is written again.
 
     The proposer is an argument list that runs without a shell, in the project root. In
     each word ``{pass}`` and ``{dir}`` (the directory as given) are replaced. It runs once
     with the pass ``honest`` and writes ``sealed/proposals.toml``: one proposal for every
-    survivor of ``gate.toml``. If a survivor was drawn it runs once more, as a new process,
+    survivor of ``gate.toml``. If an item was drawn it runs once more, as a new process,
     with the pass ``planted``: it reads ``sealed/draw.toml`` and writes
     ``sealed/planted.toml``, one proposal for every ``[[drawn]]`` mutant with the verdict
     given there. Both files have the kind ``gate-proposals`` without a ``salt``. The output
@@ -421,7 +617,9 @@ def prepare(
 
     A pass that fails says so in one fixed sentence, whatever failed: the pass and the
     mutant would tell the draw to the person who prepares, who may be the rater. The
-    details are appended to ``sealed/propose.log``.
+    details are appended to ``sealed/propose.log``. The items stand in ``gate.toml`` only
+    from the seal on, so a preparation that failed leaves the same files whichever pass
+    failed.
 
     Args:
         spec: The loaded records of the project.
@@ -432,8 +630,8 @@ def prepare(
             field starts empty. A page file that exists is left as it is.
 
     Returns:
-        Prepared: The number of survivors and the page. No verdict and no drawn mutant is
-            returned or printed.
+        Prepared: The numbers of survivors and of items, and the page. No verdict and no
+            drawn item is returned or printed.
 
     Raises:
         ConfigurationError: If the proposer is empty, the directory is one of an earlier
@@ -455,7 +653,7 @@ def prepare(
         _start(spec, directory, reports)
     s = _session(spec, directory)
     sealed_now, size = _sealed.prepare(s, proposer, directory, rater)
-    return Prepared(len(s.survivors), s.page, size, sealed_now)
+    return Prepared(len(s.survivors), len(s.items), s.page, size, sealed_now)
 
 
 def page_problem(spec: RegenSpec, directory: Path | str) -> str | None:
@@ -657,18 +855,18 @@ def _guard_html(name: str, facts: _Facts) -> str:
 
 
 def _guards_html(unit: str, facts: _Facts) -> str:
-    """That every evaluation passed on the mutant, and where the tests stand."""
+    """That every evaluation passed on the survivors, and where the tests stand."""
     files = ", ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
     return (
-        f"<h3>What did not notice it</h3><p>All {facts['passed']} evaluations of the "
-        f"unit passed on this mutant, in {files}. "
+        f"<h3>What did not notice them</h3><p>All {facts['passed']} evaluations of the "
+        f"unit passed on every survivor of this place, in {files}. "
         f'<a href="#{esc(_intent_anchor(unit))}">The intent items and the tests that '
         "guard them</a> stand once, at the top of this page.</p>"
     )
 
 
-def _reach_html(row: dict[str, object], facts: _Facts) -> str:
-    chains = reached_from(facts["source"], _engine.to_int(row["line"]), facts["public"])
+def _reach_html(line: int, facts: _Facts) -> str:
+    chains = reached_from(facts["source"], line, facts["public"])
     names = ", ".join(f"<code>{esc(p)}</code>" for p in facts["public"]) or "none"
     note = (
         '<p class="small">Computed from the text of the module: the functions at its top '
@@ -697,101 +895,149 @@ def _reach_html(row: dict[str, object], facts: _Facts) -> str:
     )
 
 
-def _change_html(row: dict[str, object]) -> str:
-    """The change at its place in the file: the definition that holds it with the line
-    numbers of the file, each original line marked ``-`` and, below the last of them, the
-    lines of the mutant marked ``+``. The lines of the mutant are the added lines of its
-    diff, so they stand whole and with their indentation."""
-    lines = (
-        f"line {row['line']}"
-        if row["line"] == row["end_line"]
-        else f"lines {row['line']} to {row['end_line']}"
-    )
-    added = [
-        f'<span class="a">+{" " * 7}{esc(text[1:])}</span>'
-        for text in str(row["diff"]).splitlines()
-        if text.startswith("+") and not text.startswith("+++")
-    ]
-    shown: list[str] = []
-    inside = False
-    for text in str(row["excerpt"]).split("\n"):
-        if text.startswith(">"):
-            shown.append(f'<span class="d">-{esc(text[1:])}</span>')
-            inside = True
-            continue
-        if inside:
-            shown += added
-            inside = False
-        shown.append(esc(text))
-    if inside:
-        shown += added
-    return (
-        f"<h3>The change, {lines} of {esc(row['module'])}</h3>"
-        f'<pre class="change">{chr(10).join(shown)}</pre>'
-        '<p class="small">The line numbers are those of the file. A line with '
-        "<code>-</code> is the original code. The line with <code>+</code> below it is "
-        "what the mutant holds in its place.</p>"
-    )
+def _lines(first: object, last: object) -> str:
+    return f"line {first}" if first == last else f"lines {first} to {last}"
 
 
-def _facts_html(row: dict[str, object], facts: _Facts) -> str:
+def _place_html(
+    place: Mapping[str, object], module: object, title: str, facts: _Facts
+) -> str:
+    """What the items of one place share, shown once above the first of them: the
+    definition that holds the place with the line numbers of the file, where it is
+    reached from, and that no evaluation noticed its survivors."""
+    code = "\n".join(
+        f'<span class="m">{esc(text)}</span>' if text.startswith(">") else esc(text)
+        for text in str(place["excerpt"]).split("\n")
+    )
     return (
-        _change_html(row)
-        + _reach_html(row, facts)
-        + _guards_html(str(row["unit"]), facts)
-        + f'<p class="small">Files to open for the context: <code>{esc(row["module"])}'
-        f"</code>, line {row['line']}; "
+        f'<div class="place" id="place-{esc(place["id"])}"><h2>{esc(title)}: '
+        f"{_lines(place['line'], place['end_line'])} of {esc(module)}</h2>"
+        f'<pre class="change">{code}</pre>'
+        '<p class="small">The line numbers are those of the file. The marked lines are '
+        "the place: the statement that the survivors below change, with a statement "
+        "whose value only that statement reads.</p>"
+        + _reach_html(_engine.to_int(place["line"]), facts)
+        + _guards_html(str(place["unit"]), facts)
+        + f'<p class="small">Files to open for the context: <code>{esc(module)}</code>, '
+        f"line {place['line']}; "
         + "; ".join(f"<code>{esc(e)}</code>" for e in facts["evaluations"])
-        + f"; <code>{esc(facts['record'])}</code>.</p>"
+        + f"; <code>{esc(facts['record'])}</code>.</p></div>\n"
     )
 
 
-def _proposal_html(label: str, verdict: str, reason: str) -> str:
-    """A proposal in its parts: what it proposes, and the argument to check."""
+def _members_html(rows: Sequence[Mapping[str, object]]) -> str:
+    """The change of each survivor of an item: its id and its operator, each original
+    line marked ``-`` with its number in the file and, below them, the lines of the
+    mutant marked ``+``. Both are lines of its diff, so they stand whole."""
+    blocks = []
+    for row in rows:
+        diff = [
+            text
+            for text in str(row["diff"]).splitlines()
+            if text.startswith(("+", "-")) and not text.startswith(("+++", "---"))
+        ]
+        gone = [text[1:] for text in diff if text.startswith("-")]
+        first = _engine.to_int(row["line"])
+        blocks.append(
+            f"<strong>{esc(row['id'])}</strong>  operator {esc(row['operator'])}, "
+            f"{_lines(row['line'], row['end_line'])}\n"
+            + "\n".join(
+                [
+                    f'<span class="d">- {n:4d}  {esc(text)}</span>'
+                    for n, text in enumerate(gone, first)
+                ]
+                + [
+                    f'<span class="a">+{" " * 7}{esc(text[1:])}</span>'
+                    for text in diff
+                    if text.startswith("+")
+                ]
+            )
+        )
     return (
-        f"<h3>{esc(label)}</h3>"
-        f"<table><tr><th>It proposes</th><td>{esc(verdict)}</td></tr>"
-        f"<tr><th>Its argument</th><td>{esc(reason)}</td></tr></table>"
+        f'<h3>The change of each survivor</h3><pre class="change">'
+        f"{(chr(10) * 2).join(blocks)}</pre>"
+        '<p class="small">A line with <code>-</code> is the original code. The line with '
+        "<code>+</code> below it is what the mutant holds in its place.</p>"
+    )
+
+
+def _proposal_html(
+    rows: Sequence[Mapping[str, object]], shown: Mapping[str, dict]
+) -> str:
+    """The proposal of an item: the verdict, and the argument for each survivor, folded;
+    the first one is open."""
+    found = [shown[_name(row["unit"], row["id"])] for row in rows]
+    return f"<h3>Proposal of the agent: {esc(found[0]['verdict'])}</h3>" + "".join(
+        details(
+            f"Its argument for {row['id']}",
+            f"<p>{esc(p['reason'])}</p>",
+            row is rows[0],
+        )
+        for row, p in zip(rows, found, strict=True)
     )
 
 
 def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
-    """The one page of a gate: every survivor with its evidence and its shown proposal."""
+    """The one page of a gate: every place with its code, and every item with the changes
+    of its survivors and their shown proposals."""
     facts = _report_facts(s)
     units = sorted({str(row["unit"]) for row in s.survivors})
     chance = round(1 / vocab.PLANT_PROBABILITY)
     intro = (
         f"<p>Unit{'s' if len(units) != 1 else ''}: {esc(', '.join(units))}.</p>"
         "<p><strong>Your task:</strong> a surviving mutant is a small change of the code "
-        "that every evaluation of its unit passed. Say for each one what that means: "
-        "<strong>gap</strong>, <strong>output</strong> or <strong>equivalent</strong>, as "
-        "each question defines them, or <strong>unknown</strong> if you cannot decide. "
-        "Give your reason in one or two sentences. A proposal is an argument that you "
-        "check against the evidence, not a result that you adopt. An answer can be changed "
-        "until you submit the answers.</p>"
-        f'<p class="warn">Each proposal on this page is, with probability 1 in {chance}, '
+        "that every evaluation of its unit passed. Say for each item what its survivors "
+        "mean: <strong>gap</strong>, <strong>output</strong> or "
+        "<strong>equivalent</strong>, as each question defines them, or "
+        "<strong>unknown</strong> if you cannot decide. Give your reason in one or two "
+        "sentences. Survivors that change the same statement, or a statement that only "
+        "it reads, are asked together if the agent proposes the same verdict for them. "
+        "Your answer to an item is the verdict of each of its survivors; a survivor that "
+        "you judge differently gets its own verdict below the reason. A proposal is an "
+        "argument that you check against the evidence, not a result that you adopt. An "
+        "answer can be changed until you submit the answers.</p>"
+        f'<p class="warn">The proposal of each item is, with probability 1 in {chance}, '
         "written for a verdict that is not the honest opinion of the agent. Nobody knows "
         "which until the answers are submitted.</p>"
         + "".join(_intent_html(unit, facts[unit]) for unit in units)
     )
+    places = _engine.tables(s.gate, "place")
     items = []
-    for number, row in enumerate(s.survivors, start=1):
-        proposal = shown[_name(row["unit"], row["id"])]
+    for number, item in enumerate(s.items, 1):
+        ids = _engine.strings(item, "survivors")
+        rows = [
+            r
+            for i in ids
+            for r in s.survivors
+            if (r["unit"], r["id"]) == (item["unit"], i)
+        ]
+        at = next(n for n, p in enumerate(places) if p["id"] == item["place"])
+        first = all(other["place"] != item["place"] for other in s.items[: number - 1])
+        count = "1 survivor" if len(ids) == 1 else f"{len(ids)} survivors"
+        title = f"Place {at + 1} of {len(places)}"
         items.append(
             Item(
-                f"m{number}",
-                f"Survivor {number} of {len(s.survivors)}: {row['id']}",
-                f"{esc(row['unit'])} · {esc(row['module'])}, line {row['line']} · "
-                f"operator {esc(row['operator'])}",
-                _facts_html(row, facts[str(row["unit"])])
-                + _proposal_html(
-                    "Proposal of the agent", proposal["verdict"], proposal["reason"]
-                ),
+                f"i{number}",
+                f"Item {number} of {len(s.items)}: {count} of {item['unit']}",
+                f"{esc(count)}: {esc(', '.join(ids))} · {esc(title.lower())}, "
+                f"{_lines(places[at]['line'], places[at]['end_line'])}",
+                _members_html(rows) + _proposal_html(rows, shown),
                 consts={
-                    "unit": str(row["unit"]),
-                    "id": str(row["id"]),
-                    "proposal": str(proposal["verdict"]),
+                    "item": str(item["id"]),
+                    "unit": str(item["unit"]),
+                    "proposal": str(shown[_name(item["unit"], ids[0])]["verdict"]),
                 },
+                parts=tuple(
+                    (str(r["id"]), f"{r['id']}, {_lines(r['line'], r['end_line'])}")
+                    for r in rows
+                ),
+                lead_html=(
+                    _place_html(
+                        places[at], rows[0]["module"], title, facts[str(item["unit"])]
+                    )
+                    if first
+                    else ""
+                ),
             )
         )
     return PageSpec(
@@ -807,10 +1053,24 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
                 help="Say what you checked, in one or two sentences. The report prints "
                 "it as written.",
             ),
+            Question(
+                "exceptions",
+                "A survivor that you judge differently",
+                kind="apart",
+                choices=vocab.RATINGS,
+                required=False,
+                of="verdict",
+                help='Leave "as the group" for a survivor that gets the verdict above.',
+            ),
+        ),
+        part_columns=(
+            Column("unit", "item"),
+            Column("id", "part"),
+            Column("verdict", "state"),
         ),
         start_key="shown_at",
         save_key="rated_at",
-        start_label="Show this mutant",
+        start_label="Show this item",
         save_label="Save rating",
         meta=(MetaField("rater", "Your name"),),
         kind="gate-rating",
@@ -822,8 +1082,7 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
             Column("exported_at", "meta"),
         ),
         columns=(
-            Column("unit", "item"),
-            Column("id", "item"),
+            Column("item", "item"),
             Column("verdict", "state"),
             Column("reason", "state"),
             Column("shown_at", "state"),
@@ -841,7 +1100,7 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
 
     The stage is found from ``gate.toml``, ``seal.toml``, ``gate.html``, ``rating.toml``
     and ``verdicts.toml`` and from git. Nothing below ``sealed/`` is read or hashed, and
-    the answer does not say whether a mutant was drawn.
+    the answer does not say whether an item was drawn.
 
     Returns:
         ReviewStatus: The stage (a word of `vocab.GATE_STATUS`), the next step (a word of
@@ -869,19 +1128,31 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
 
 
 def _verdict_rows(
-    data: Mapping[str, object], opened: _sealed.Opened
+    s: _Session, data: Mapping[str, object], opened: _sealed.Opened
 ) -> list[dict[str, object]]:
-    """The rows of ``verdicts.toml``: each rating with the shown and the honest proposal."""
-    return [
-        {
-            "unit": row["unit"],
-            "id": row["id"],
-            "verdict": row["verdict"],
-            "reason": row["reason"],
-            "proposal": row["proposal"],
-            "honest": opened.honest[_name(row["unit"], row["id"])]["verdict"],
+    """The rows of ``verdicts.toml``: one for each survivor of the manifest."""
+    rows = []
+    for rating in _engine.tables(data, "rating"):
+        apart = {
+            _name(e["unit"], e["id"]): e["verdict"]
+            for e in _engine.tables(rating, "except", optional=True)
         }
-        for row in _engine.tables(data, "rating")
+        for name in s.members(str(rating["item"])):
+            rows.append(
+                {
+                    "name": name,
+                    "verdict": apart.get(name, rating["verdict"]),
+                    "reason": rating["reason"],
+                    "proposal": rating["proposal"],
+                    "honest": opened.honest[name]["verdict"],
+                    "item": rating["item"],
+                    "group": rating["verdict"],
+                }
+            )
+    by_name = {str(row.pop("name")): row for row in rows}
+    return [
+        {"unit": r["unit"], "id": r["id"]} | by_name[_name(r["unit"], r["id"])]
+        for r in s.survivors
     ]
 
 
@@ -890,15 +1161,18 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
 
     The file is copied byte for byte to ``rating.toml`` after these checks: its
     ``page_sha256`` is the hash that ``seal.toml`` holds and the hash of a rebuild of the
-    page from the sealed files, every survivor is rated once, the times are in order and
-    not before the seal, and the proposals it names are the ones the page showed. Then
-    ``verdicts.toml`` is written: for every survivor the rating, its reason, the verdict of
-    the shown proposal and the verdict of the honest proposal. A rating that followed a
-    planted proposal stands. ``.gitignore`` is removed, so that ``sealed/`` is committed
-    with the rating.
+    page from the sealed files, every item is rated once, the times are in order and not
+    before the seal, the proposals it names are the ones the page showed, and an exception
+    names a survivor of its item, once, with another verdict than that of the item. Then
+    ``verdicts.toml`` is written, one row for each survivor: ``verdict`` (the answer to
+    its item, or its exception), ``reason`` (that of the item), ``proposal`` (the verdict
+    that the page showed), ``honest`` (the verdict of the honest proposal), ``item`` and
+    ``group`` (the answer to the item). A rating that followed a planted proposal stands.
+    ``.gitignore`` is removed, so that ``sealed/`` is committed with the rating.
 
     Returns:
-        Intaken: The number of ratings, their counts and the drawn mutants.
+        Intaken: The number of answers and of exceptions, the survivors per verdict and
+            the drawn items.
 
     Raises:
         ConfigurationError: If the file is missing, the gate is not sealed, a rating was
@@ -915,7 +1189,7 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
     """
     s = _session(spec, directory)
     data, opened = _sealed.take_in(s, file)
-    rows = _verdict_rows(data, opened)
+    rows = _verdict_rows(s, data, opened)
     _sealed.dump(
         s.path("verdicts.toml"),
         "gate-verdicts",
@@ -925,17 +1199,22 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
     counts: dict[str, int] = {}
     for row in rows:
         counts[str(row["verdict"])] = counts.get(str(row["verdict"]), 0) + 1
-    planted = tuple(
-        {
-            **{
-                key: row[key] for key in ("unit", "id", "proposal", "honest", "verdict")
-            },
-            "followed": row["verdict"] == row["proposal"],
-        }
-        for row in rows
-        if row["proposal"] != row["honest"]
-    )
-    return Intaken(len(rows), counts, planted)
+    planted = []
+    for item in s.items:
+        mine = [r for r in rows if r["item"] == item["id"]]
+        if mine[0]["proposal"] != mine[0]["honest"]:
+            planted.append(
+                {
+                    "item": item["id"],
+                    "survivors": [r["id"] for r in mine],
+                    "proposal": mine[0]["proposal"],
+                    "honest": mine[0]["honest"],
+                    "verdict": mine[0]["group"],
+                    "followed": mine[0]["group"] == mine[0]["proposal"],
+                }
+            )
+    exceptions = sum(1 for row in rows if row["verdict"] != row["group"])
+    return Intaken(len(s.items), exceptions, counts, tuple(planted))
 
 
 # ------------------------------------------------------------------------------- check
@@ -944,19 +1223,22 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
 def check(spec: RegenSpec, directory: Path | str) -> Checked:
     """Verify a gate directory as far as it has come.
 
-    Always checked: the hashes of the mutation files and of ``gate.toml``, ``seal.toml``
-    against its facts, and that ``seal.toml``, ``rating.toml`` and ``verdicts.toml`` equal
-    their committed version and were committed once (a file that waits for its commit is a
-    note). Before the intake nothing below ``sealed/`` is read. Once ``rating.toml``
-    exists, ``sealed/`` must be present and is read: its files have the hashes of the
-    seal, the draw is computed again from its
-    seed (`draw`), the planted proposals are those of the drawn mutants and argue for the
-    verdict of the draw, the page is rebuilt and compared with the hash of the seal and
+    Always checked: the hashes of the mutation files and of ``gate.toml``, that the places
+    and the survivors of ``gate.toml`` are those that the mutation files and the source
+    give (`place`), ``seal.toml`` against its facts, and that ``seal.toml``,
+    ``rating.toml`` and ``verdicts.toml`` equal their committed version and were committed
+    once (a file that waits for its commit is a note). Before the intake nothing below
+    ``sealed/`` is read. Once ``rating.toml`` exists, ``sealed/`` must be present and is
+    read: its files have the hashes of the seal, the draw is computed again from its seed
+    (`draw`), the planted proposals are those of the survivors of the drawn items and
+    argue for the verdict of the draw, the items are the groups that the places and the
+    honest proposals give, the page is rebuilt and compared with the hash of the seal and
     with ``gate.html``, the rating is checked as the intake checks it, and
-    ``verdicts.toml`` must hold each rating with the shown and the honest proposal. A page
-    is verifiable with the babregen that built it: if the running version is not the
-    ``babregen_version`` of ``gate.toml``, the page is not compared, the other checks run,
-    and a note names the version needed.
+    ``verdicts.toml`` must hold for each survivor the answer to its item, or its
+    exception, with the shown and the honest proposal. A page is verifiable with the
+    babregen that built it: if the running version is not the ``babregen_version`` of
+    ``gate.toml``, the page is not compared, the other checks run, and a note names the
+    version needed.
 
     Returns:
         Checked: What fails, what could not be verified here, and how far the gate came.
@@ -980,19 +1262,45 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
             problems.append(f"{row['path']}: the mutation file is missing")
         elif sha256(path) != row["sha256"]:
             problems.append(f"{row['path']}: changed since the gate began")
+    if not problems:
+        try:
+            given = [
+                formats.load(s.root / str(row["path"]), "mutation")
+                for row in _engine.tables(s.gate, "report")
+            ]
+            same = _described(s.root, given) == (
+                _engine.tables(s.gate, "place"),
+                s.survivors,
+            )
+        except ConfigurationError:
+            same = False
+        if not same:
+            problems.append(
+                "gate.toml: the places and the survivors are not those that the "
+                "mutation files and the source give"
+            )
+    listed = sorted(name for item in s.names for name in s.members(item))
+    if s.items and listed != sorted(s.asked):
+        problems.append("gate.toml: the items do not hold each survivor once")
+        return Checked(problems, [], "started")
 
     def results(data: dict[str, object], opened: _sealed.Opened) -> list[str]:
         verdicts = _sealed.load(s.path("verdicts.toml"), "gate-verdicts")
         out = []
         if verdicts["rater"] != data["rater"]:
             out.append("verdicts.toml: rater differs from the rating")
-        named = {_name(r["unit"], r["id"]) for r in _engine.tables(data, "rating")}
-        if set(opened.honest) == named and (
-            _engine.tables(verdicts, "verdict") != _verdict_rows(data, opened)
+        if s.items != _items(s, opened.honest):
+            out.append(
+                "gate.toml: the items are not the groups that the places and the "
+                "honest proposals give"
+            )
+        named = {str(r["item"]) for r in _engine.tables(data, "rating")}
+        if set(s.names) == named and (
+            _engine.tables(verdicts, "verdict") != _verdict_rows(s, data, opened)
         ):
             out.append(
-                "verdicts.toml: it does not hold each rating with the shown and the "
-                "honest proposal"
+                "verdicts.toml: it does not hold for each survivor the answer to its "
+                "item, or its exception, with the shown and the honest proposal"
             )
         return out
 

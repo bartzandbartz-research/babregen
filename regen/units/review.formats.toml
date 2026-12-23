@@ -88,9 +88,11 @@ invariant = """
 Every file of the two human steps and the file of `babregen mutate --out` has one kind in the
 single table FIELDS (thirteen kinds), and the table is the only list of their keys. Every file
 starts with `format = 1`. The words that the table allows are the vocabularies of the coding
-`coding/2` and of the gate `gate/2`: three categories and three verdicts. A rater may also
+`coding/2` and of the gate `gate/3`: three categories and three verdicts. A rater may also
 answer unknown, and a proposal may not; a run that the tool failed has the category
-`tool failure`, which nobody answers. A proposals file may carry a salt after format and may hold no proposal."""
+`tool failure`, which nobody answers. A proposals file may carry a salt after format and may
+hold no proposal. A gate file holds the code of a place once and not with each survivor, and
+the exceptions of a rating are a table inside the row of their item."""
 reason = """
 A reader of an archive must be able to tell what a file may hold without running the tool that
 wrote it, and counts of different projects stay comparable only while the words are the same. A
@@ -102,6 +104,7 @@ evaluations = [
     "test_a_rater_may_answer_unknown_and_a_proposal_may_not_be_unknown",
     "test_a_proposals_file_may_carry_a_salt_after_format_and_hold_no_proposal",
     "test_no_file_stores_a_value_that_it_holds_a_second_time",
+    "test_an_exception_of_a_rating_is_a_table_inside_its_row",
 ]
 decisions = ["review-pages"]
 

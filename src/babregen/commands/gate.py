@@ -5,8 +5,9 @@
 
 One command with four subcommands. ``prepare DIR REPORT... -- ARGV...`` opens a review
 directory below ``regen/runs/`` for the survivors of ``babregen mutate --out`` files, lets
-the proposer write its proposals, draws the planted ones, seals and writes the offline page
-``gate.html`` (it prints counts, never a verdict or a drawn mutant). ``intake DIR FILE``
+the proposer write its proposals, forms the items (the survivors of one place with one
+proposed verdict), draws the planted ones, seals and writes the offline page
+``gate.html`` (it prints counts, never a verdict or a drawn item). ``intake DIR FILE``
 takes the rating in and opens the draw, ``check DIR`` verifies the files, and ``report DIR``
 prints what a finished gate says: the ratings per unit, the rating of every survivor beside
 its proposal, how many planted proposals were followed and the change that each verdict
@@ -35,8 +36,11 @@ def _prepare(args: argparse.Namespace, spec: RegenSpec) -> int:
     done = gate.prepare(spec, args.dir, args.reports, args.proposer, args.rater)
     where = done.page.relative_to(spec.root.resolve()).as_posix()
     if done.sealed_now:
-        count = "1 survivor" if done.survivors == 1 else f"{done.survivors} survivors"
-        print(f"sealed: {count}; log in {args.dir}/sealed/propose.log")
+        print(
+            f"sealed: {done.items} question{'s' * (done.items != 1)} for "
+            f"{done.survivors} survivor{'s' * (done.survivors != 1)}; log in "
+            f"{args.dir}/sealed/propose.log"
+        )
     else:
         print(f"{args.dir} is sealed already")
     print(f"page: {where} ({done.size} bytes)")
@@ -52,17 +56,21 @@ def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
     summary = ", ".join(
         f"{word} {count}" for word, count in sorted(done.counts.items())
     )
-    print(f"took in rating.toml: {done.ratings} ratings ({summary})")
+    print(
+        f"took in rating.toml: {done.ratings} answer{'s' * (done.ratings != 1)} and "
+        f"{done.exceptions} exception{'s' * (done.exceptions != 1)}; the survivors: "
+        f"{summary}"
+    )
     print("wrote verdicts.toml")
     count = len(done.planted)
     print(
-        f"the draw is open: {count} of {done.ratings} proposals "
+        f"the draw is open: {count} of {done.ratings} items "
         f"{'was' if count == 1 else 'were'} planted"
     )
     for row in done.planted:
         print(
-            f"  {row['unit']} {row['id']}: planted {row['proposal']}, honest "
-            f"{row['honest']}, rated {row['verdict']}: "
+            f"  {row['item']} ({', '.join(row['survivors'])}): planted "  # type: ignore[arg-type]
+            f"{row['proposal']}, honest {row['honest']}, rated {row['verdict']}: "
             f"{'followed' if row['followed'] else 'not followed'}"
         )
     print("next: commit the directory with sealed/ (.gitignore is removed)")
@@ -178,7 +186,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         "Take a gate from the mutation files to its page gate.html, each step only if "
         "its file is missing. ARGV is the proposer, run without a shell in the project "
         "root. In each word {pass} and {dir} are replaced. It runs with the pass honest "
-        "and writes sealed/proposals.toml; if a mutant was drawn it runs once more with "
+        "and writes sealed/proposals.toml; if an item was drawn it runs once more with "
         "the pass planted, reads sealed/draw.toml and writes sealed/planted.toml. Its log "
         "goes to sealed/propose.log and never to the terminal. A sealed gate is left as "
         "it is."

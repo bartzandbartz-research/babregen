@@ -1030,7 +1030,8 @@ def test_gate_prepare_and_coding_prepare_refuse_while_the_machine_part_is_not_co
     code, out, err = run_main(
         sub, capsys, "gate", "prepare", f"{STUDY}/gate", report, *proposer
     )
-    assert (code, err) == (0, "") and out.startswith("sealed: 2 survivors"), (out, err)
+    assert (code, err) == (0, ""), (out, err)
+    assert out.startswith("sealed: 1 question for 2 survivors"), out
     code, out, err = run_main(
         sub, capsys, "coding", "prepare", f"{STUDY}/coding", rejected, *coder
     )

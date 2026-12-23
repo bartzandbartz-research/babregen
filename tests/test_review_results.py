@@ -49,41 +49,48 @@ def test_a_gate_report_needs_a_finished_gate(tmp_path):
 
 
 def planted_verdict(flow: Flow) -> str:
-    """The verdict that the draw planted for its one drawn mutant."""
+    """The verdict that the draw planted for its one drawn item."""
     return load(flow.sealed("draw"), "gate-draw")["drawn"][0]["verdict"]
 
 
-def test_a_gate_report_counts_the_ratings_and_the_followed_proposals(
+def test_a_gate_report_counts_the_questions_the_survivors_and_the_exceptions(
     tmp_path, monkeypatch
 ):
     flow = Flow(tmp_path)
-    flow.prepare(drawn=["M003"])
+    flow.prepare(drawn=["I2"])
     planted = planted_verdict(flow)
-    gate.intake(
-        flow.spec,
-        flow.dir,
-        flow.export({"M002": "gap", "M003": planted, "M004": "unknown"}),
-    )
+    answers = flow.export({"I1": "gap", "I2": planted}, apart={"M004": "unknown"})
+    gate.intake(flow.spec, flow.dir, answers)
     refuse_reads(monkeypatch, "sealed")
     text = results.gate_report(flow.root, flow.dir)
     lines = text.splitlines()
-    assert lines[0].endswith("3 survivors, rater fixture-rater")
+    assert lines[0].endswith(
+        ": 2 questions for 3 survivors, 1 exception, rater fixture-rater"
+    )
     assert "`babregen gate check" in lines[1]
+    # the verdicts are counted by survivor
     head, unit = (lines[lines.index("verdicts per unit") + n].split() for n in (1, 2))
     assert head[-4:] == ["gap", "output", "equivalent", "unknown"]
     assert sum(int(n) for n in unit[-4:]) == 3 and unit[-1] == "1"
     start = lines.index("ratings") + 2
+    drawn = ["planted", "(honest:", "gap)"]
     assert [r.split()[1:] for r in lines[start : start + 3]] == [
-        ["M002", "gap", "gap", "yes"],
-        ["M003", planted, planted, "yes,", "planted", "(honest:", "gap)"],
-        ["M004", "gap", "unknown", "no"],
+        ["M002", "I1", "gap", "gap", "yes"],
+        ["M003", "I2", planted, planted, "yes,", *drawn],
+        ["M004", "I2", planted, "unknown", "no,", *drawn[:2], "gap),", "exception"]
+        + ["(item:", f"{planted})"],
     ]
-    at = lines.index("planted proposals")
+    # the planted and the followed proposals are counted by item
+    at = lines.index("planted proposals, by item")
     assert lines[at + 1 : at + 3] == [
         "1 of 1 planted proposals were followed",
-        "1 of 2 honest proposals were followed",
+        "1 of 1 honest proposals were followed",
     ]
-    assert "support no estimate" in lines[at + 3]
+    assert lines[at + 3] == (
+        "each item is drawn with probability 0.1, so 2 questions hold fewer planted "
+        "proposals than 3 would"
+    )
+    assert "support no estimate" in lines[at + 4]
     assert "gap (1): " in text and "add a durable evaluation for the promise" in text
     assert "unknown (1): the rater could not decide" in text
     assert "  change: a second person rates the mutant" in text
@@ -100,7 +107,7 @@ def test_a_gate_report_without_a_gap_an_unknown_or_a_plant_names_no_change(tmp_p
         "a change is due in: specification 0, generator 0, harness 0, nowhere 3"
     )
     assert "0 of 0 planted proposals were followed" in text
-    assert "0 of 3 honest proposals were followed" in text
+    assert "0 of 2 honest proposals were followed" in text
     assert "unknown (" not in text and "planted (" not in text
 
 
@@ -142,30 +149,37 @@ def test_a_gate_document_exists_at_every_stage(tmp_path, monkeypatch):
     empty = results.gate_document(flow.root, flow.dir)
     assert (empty["exists"], empty["missing"]) == (False, list(results.GATE_RESULTS))
     assert set(empty) == {"directory", "exists", "missing"}
-    flow.prepare(drawn=["M002"])
+    flow.prepare(drawn=["I1"])
     planted = planted_verdict(flow)
     refuse_reads(monkeypatch, "sealed", "proposals")
     sealed = results.gate_document(flow.root, flow.dir)
     assert sealed["exists"] and sealed["missing"] == ["rating.toml", "verdicts.toml"]
     assert len(sealed["survivors"]) == 3 and "drawn" not in sealed["seal"]
-    assert not {"rows", "rater", "planted"} & set(sealed)
+    assert sealed["seal"]["items"] == 2
+    assert not {"rows", "rater", "planted", "items"} & set(sealed)
     monkeypatch.undo()
-    gate.intake(flow.spec, flow.dir, flow.export({"M002": "gap", "M003": "unknown"}))
+    answers = flow.export({"I1": "gap", "I2": "unknown"}, apart={"M004": "output"})
+    gate.intake(flow.spec, flow.dir, answers)
     refuse_reads(monkeypatch, "sealed", "proposals")
     done = results.gate_document(flow.root, flow.dir)
     assert done["missing"] == [] and done["rater"] == "fixture-rater"
     assert [[r["unit"], r["id"]] for r in done["rows"]] == done["survivors"]
     assert done["verdicts"] == {"gap": 1, "output": 1, "unknown": 1}
     assert [
-        (r["id"], r["proposal"], r["honest"], r["drawn"], r["verdict"], r["followed"])
+        (r["id"], r["item"], r["proposal"], r["drawn"], r["verdict"], r["group"])
         for r in done["rows"]
     ] == [
-        ("M002", planted, "gap", True, "gap", False),
-        ("M003", "gap", "gap", False, "unknown", False),
-        ("M004", "gap", "gap", False, "output", False),
+        ("M002", "I1", planted, True, "gap", "gap"),
+        ("M003", "I2", "gap", False, "unknown", "unknown"),
+        ("M004", "I2", "gap", False, "output", "unknown"),
     ]
+    assert [(i["item"], i["survivors"], i["drawn"]) for i in done["items"]] == [
+        ("I1", ["M002"], True),
+        ("I2", ["M003", "M004"], False),
+    ]
+    assert done["exceptions"] == 1
     assert done["planted"] == {"shown": 1, "followed": 0}
-    assert done["honest"] == {"shown": 2, "followed": 0}
+    assert done["honest"] == {"shown": 1, "followed": 0}
     assert json.loads(json.dumps(done)) == done  # plain data
 
 
@@ -175,8 +189,13 @@ def test_a_gate_document_exists_at_every_stage(tmp_path, monkeypatch):
         ("gate.toml", "format = 1", "format = 1\n", "the seal names another gate.toml"),
         ("rating.toml", 'page_sha256 = "', 'page_sha256 = "0000', "does not match"),
         ("verdicts.toml", "fixture-rater", "someone-else", "more than one rater"),
-        ("verdicts.toml", 'verdict = "output"', 'verdict = "gap"', "is not the rating"),
-        ("verdicts.toml", 'id = "M004"', 'id = "M009"', "do not name the survivors"),
+        (
+            "verdicts.toml",
+            'verdict = "output"',
+            'verdict = "gap"',
+            "M002: the verdict is not the answer to its item or its exception",
+        ),
+        ("verdicts.toml", 'id = "M004"', 'id = "M009"', "the items and the survivors"),
     ],
 )
 def test_a_gate_document_refuses_files_that_do_not_fit(

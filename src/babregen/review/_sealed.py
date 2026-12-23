@@ -22,7 +22,7 @@ from __future__ import annotations
 import secrets
 import subprocess
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,6 +48,8 @@ __all__ = [
     "check",
     "draw",
     "dump",
+    "groups",
+    "honest_proposals",
     "load",
     "new_seed",
     "page_problem",
@@ -176,14 +178,15 @@ class Session:
 
     @property
     def asked(self) -> list[str]:
-        """The names that a proposal can be about; for a gate the items."""
-        return self.names
+        """The names that a proposal can be about: the survivors of a gate, the runs of
+        a coding that have a pattern."""
+        raise NotImplementedError
 
     def members(self, name: str) -> list[str]:
         """The proposals of the item `name`, by their names; empty for an item that is
         asked without a proposal. All of them propose one answer, and a draw plants all.
         """
-        return [name]
+        raise NotImplementedError
 
     @property
     def together(self) -> Sequence[Sequence[str]]:
@@ -202,6 +205,11 @@ class Session:
     def refuse(self, row: dict) -> str:
         """Why a planted proposal that fits its format is refused, or the empty string."""
         return ""
+
+    def faults(self, rating: Mapping[str, object]) -> list[str]:
+        """What is wrong in a rating file that fits its format, beyond what every review
+        checks; one phrase each."""
+        return []
 
     def path(self, *parts: str) -> Path:
         return self.dir.joinpath(*parts)
@@ -415,8 +423,32 @@ def _pass(
         raise Failed([f"pass {name}: {line}" for line in problems])
 
 
-def _honest(s: Session) -> dict[str, dict]:
+def honest_proposals(s: Session) -> dict[str, dict]:
+    """The honest proposals of ``sealed/proposals.toml``, by the name each is about."""
     return _proposals(s, s.path(SEALED, "proposals.toml"), s.asked, s.review.complete)
+
+
+def groups(
+    asked: Iterable[tuple[str, str, str]],
+) -> list[tuple[str, str, str, list[str]]]:
+    """The items of a review, formed from the honest proposals.
+
+    `asked` gives, for each name that a proposal can be about, its key (what makes two
+    names similar without a model) and the answer of its honest proposal. The names of
+    one key with one answer form one item. The items are numbered ``I1``, ``I2``, ... in
+    the order in which `asked` first names them, which does not depend on the answer.
+
+    Returns:
+        list[tuple[str, str, str, list[str]]]: For each item its id, its key, its answer
+            and its names.
+    """
+    found: dict[tuple[str, str], list[str]] = {}
+    for name, key, answer in asked:
+        found.setdefault((key, answer), []).append(name)
+    return [
+        (f"I{n}", key, answer, names)
+        for n, ((key, answer), names) in enumerate(found.items(), 1)
+    ]
 
 
 def _drawn(s: Session, seed: str, honest: Mapping[str, dict]) -> dict[str, str]:
@@ -448,7 +480,7 @@ def _proposed(s: Session, proposer: Sequence[str], directory: object) -> None:
     target = s.path(SEALED, "draw.toml")
     s.grouped()
     if not target.is_file():
-        honest = _honest(s)
+        honest = honest_proposals(s)
         seed = new_seed()
         rows = [
             {**{c: honest[key][c] for c in review.ids}, review.answer: word}
@@ -510,7 +542,7 @@ def _open(s: Session, seal_data: Mapping[str, object] | None = None) -> Opened:
             )
     opened = Opened(
         s.review,
-        _honest(s),
+        honest_proposals(s),
         {},
         load(s.path(SEALED, "draw.toml"), f"{s.review.name}-draw"),
     )
@@ -713,7 +745,7 @@ def _rating_problems(
     rows = _engine.tables(data, "rating")
     keys = [s.review.key(r, rating=True) for r in rows]
     if len(set(keys)) != len(keys):
-        out.append(f"{at}: a {item} is rated twice")
+        out.append(f"{at}: {'an' if item[0] in 'aeiou' else 'a'} {item} is rated twice")
     for key in sorted(set(s.names) - set(keys)):
         out.append(f"{at}: {key} is not rated")
     for key in sorted(set(keys) - set(s.names)):
@@ -733,7 +765,7 @@ def _rating_problems(
             out.append(f"{at}: {key}: shown_at is before the seal")
         if key in s.names and row["proposal"] != _shown_answer(s, key, shown):
             out.append(f"{at}: {key}: proposal is not what the page showed")
-    return out
+    return out + [f"{at}: {fault}" for fault in s.faults(data)]
 
 
 def _shown_answer(s: Session, name: str, shown: Mapping[str, dict]) -> str:

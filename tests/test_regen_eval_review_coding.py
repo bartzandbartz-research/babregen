@@ -125,7 +125,7 @@ def test_a_run_without_a_suggestion_is_asked_without_one_and_never_drawn(tmp_pat
     assert coding.check(flow.spec, flow.dir).problems == []
     # the draw of every seed holds only items with a suggestion
     session = coding._session(flow.spec, flow.dir)
-    honest = _sealed._honest(session)
+    honest = _sealed.honest_proposals(session)
     for number in range(300):
         assert set(_sealed._drawn(session, f"{number:064x}", honest)) <= {"a1", "b1"}
 

@@ -13,7 +13,7 @@ import argparse
 import re
 
 import pytest
-from gate_project import DIR, REPORT, UNIT, Flow, seed_for
+from gate_project import DIR, REPORT, Flow, seed_for
 
 from babregen._tools import ConfigurationError
 from babregen.commands import gate as command
@@ -43,9 +43,8 @@ def run(flow: Flow, capsys, *argv: str) -> tuple[int, str]:
 
 @pytest.fixture
 def flow(tmp_path, monkeypatch):
-    """A project whose gate, prepared by the command, draws no mutant."""
-    honest = {f"{UNIT}:M00{n}": "gap" for n in (2, 3, 4)}
-    monkeypatch.setattr(_sealed, "new_seed", lambda: seed_for(honest, ()))
+    """A project whose gate, prepared by the command, draws no item."""
+    monkeypatch.setattr(_sealed, "new_seed", lambda: seed_for("gap", ()))
     return Flow(tmp_path)
 
 
@@ -91,7 +90,8 @@ def test_the_whole_gate_by_commands_with_the_exit_codes(flow, capsys):
     code, out = run(
         flow, capsys, "prepare", d, report, "--rater", "<b>&'", "--", *proposer
     )
-    assert code == 0 and out.startswith("sealed: 3 survivors; log in ")
+    assert code == 0
+    assert out.startswith("sealed: 2 questions for 3 survivors; log in ")
     assert f"page: {DIR}/gate.html (" in out and "babregen gate intake" in out
     assert not [w for w in WORDS if re.search(rf"\b{w}\b", out)] and "MARK" not in out
     text = flow.page()
@@ -100,31 +100,35 @@ def test_the_whole_gate_by_commands_with_the_exit_codes(flow, capsys):
     assert code == 0 and "sealed already" in out
     code, out = run(flow, capsys, "check", d)
     assert code == 0 and out.rstrip().endswith("ok (reached: sealed)")
-    download = str(flow.export({"M002": "unknown"}))
+    download = str(flow.export({"I1": "unknown"}, apart={"M004": "gap"}))
     code, out = run(flow, capsys, "intake", d, download)
-    assert code == 0 and "took in rating.toml: 3 ratings (output 2, unknown 1)" in out
+    assert code == 0 and (
+        "took in rating.toml: 2 answers and 1 exception; the survivors: "
+        "gap 1, output 1, unknown 1" in out
+    )
     assert "wrote verdicts.toml" in out and ".gitignore is removed" in out
     assert run(flow, capsys, "intake", d, download)[0] == 2  # taken in once
     flow.commit_all()
     code, out = run(flow, capsys, "check", d)
     assert (code, out.strip()) == (0, "ok (reached: complete)")
     code, out = run(flow, capsys, "report", d)
-    assert code == 0 and "0 of 3 honest proposals were followed" in out
+    assert code == 0 and "0 of 2 honest proposals were followed" in out
+    assert "2 questions for 3 survivors, 1 exception, rater" in out
 
 
 def test_intake_prints_the_opened_draw(flow, capsys):
-    flow.prepare(drawn=["M003"])
+    flow.prepare(drawn=["I2"])
     code, out = run(flow, capsys, "intake", str(flow.dir), str(flow.export()))
-    assert code == 0 and "the draw is open: 1 of 3 proposals was planted" in out
+    assert code == 0 and "the draw is open: 1 of 2 items was planted" in out
     assert re.search(
-        r"  samplepkg\.core\.calc M003: planted (output|equivalent), honest gap, "
+        r"  I2 \(M003, M004\): planted (output|equivalent), honest gap, "
         r"rated output: (followed|not followed)\n",
         out,
     )
     other = Flow(flow.tmp / "other")
     other.prepare()
     out = run(other, capsys, "intake", str(other.dir), str(other.export()))[1]
-    assert "the draw is open: 0 of 3 proposals were planted" in out
+    assert "the draw is open: 0 of 2 items were planted" in out
 
 
 def test_check_exits_1_and_names_every_problem(flow, capsys):

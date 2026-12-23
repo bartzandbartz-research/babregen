@@ -50,7 +50,11 @@ studies. A person who operates the gate and also rates can open sealed/ at any t
 protection is that nobody does before the submission, and the files cannot enforce it. The
 sizes of the files in sealed/ and the duration of `babregen gate prepare` grow with the number
 of drawn survivors, so a person who watches them can guess that number, not which survivors.
-Times come from the clock of the browser. One rater serves each directory."""
+Times come from the clock of the browser. One rater serves each directory.
+(8) Corrected on 2026-12-23 by decision grouped-gate: the question, the draw and the proposal
+of clauses (1), (2) and (5) are those of an item, a group of survivors at one place, and no
+longer of each survivor; the vocabulary of clause (6) is gate/3, and babregen 2.0.1 is the last
+version that reads a directory with one question for each survivor."""
 approved_by = "the owner decided clauses (1), (2), (4) and (6) on 2026-12-22 and approved the plan of the change; he has not yet read the text of this record"
 evidence = [
     "file:src/babregen/review/gate.py",

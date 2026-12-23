@@ -107,18 +107,39 @@ def test_an_unknown_key_is_refused_at_every_level(tmp_path: Path):
 
 
 def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
-    data = {k: v for k, v in DATA["gate-seal"].items() if k != "survivors"}
-    with pytest.raises(ConfigurationError, match="missing key `survivors`"):
+    data = {k: v for k, v in DATA["gate-seal"].items() if k != "items"}
+    with pytest.raises(ConfigurationError, match="missing key `items`"):
         dump("gate-seal", data)
     bare = {k: v for k, v in DATA["gate-draw"].items() if k != "drawn"}
     assert "drawn" not in dump("gate-draw", bare)
+    # a gate that is not sealed has no items, and a rating row needs no exception
+    for kind, table, key in (("gate", "", "item"), ("gate-rating", "rating", "except")):
+        data = dict(DATA[kind])
+        if table:
+            data[table] = [{k: v for k, v in data[table][0].items() if k != key}]
+        else:
+            del data[key]
+        assert key not in dump(kind, data)
+
+
+def test_an_exception_of_a_rating_is_a_table_inside_its_row():
+    text = dump("gate-rating", DATA["gate-rating"])
+    assert text.index("[[rating]]") < text.index("[[rating.except]]")
+    row = dict(DATA["gate-rating"]["rating"][0])
+    for change, message in (
+        ({"verdict": "maybe"}, r"except\[0\].verdict: 'maybe' is not one of"),
+        ({"line": 3}, "unknown key `line`"),
+    ):
+        row["except"] = [{**DATA["gate-rating"]["rating"][0]["except"][0], **change}]
+        with pytest.raises(ConfigurationError, match=message):
+            dump("gate-rating", {**DATA["gate-rating"], "rating": [row]})
 
 
 @pytest.mark.parametrize(
     ("kind", "key", "value", "message"),
     [
-        ("gate-seal", "survivors", "3", "must be an integer"),
-        ("gate-seal", "survivors", True, "must be an integer"),
+        ("gate-seal", "items", "3", "must be an integer"),
+        ("gate-seal", "items", True, "must be an integer"),
         ("gate-seal", "draw_sha256", 7, "must be a string"),
         ("gate-seal", "draw_sha256", "xyz", "does not match"),
         ("gate-seal", "sealed_at", "yesterday", "does not match"),
@@ -268,8 +289,9 @@ def test_no_file_stores_a_value_that_it_holds_a_second_time():
     assert not {"drawn", "followed"} & keys("gate-verdicts", "verdict")
     assert "drawn" not in keys("gate-seal") and "stage" not in keys("gate-rating")
     # what stays summarises another file, and `check` compares it with its source
-    assert "survivors" in keys("gate-seal")
-    assert "items" in keys("coding-seal")
+    assert "items" in keys("gate-seal") and "items" in keys("coding-seal")
+    # the code of a place stands once, not with each of its survivors
+    assert "excerpt" in keys("gate", "place") - keys("gate", "survivor")
     # the coding asks no confidence and no question on the gap report
     assert not {"confidence", "gap_report", "stage"} & keys("coding-rating", "rating")
     assert "drawn" not in keys("coding-seal") | keys("coding", "item")
@@ -281,4 +303,4 @@ def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
     assert names(CATEGORIES) == ("records", "generator", "evaluation")
     assert names(CODINGS) == (*names(CATEGORIES), "unknown")
     assert names(VERDICTS) == ("gap", "output", "equivalent")
-    assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/2", "gate/2")
+    assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/2", "gate/3")

@@ -27,7 +27,7 @@ from babregen.review.vocab import VERDICTS, names
 pytestmark = pytest.mark.regen
 
 WORDS = names(VERDICTS)
-NAMES = {f"{UNIT}:M00{n}": "gap" for n in (2, 3, 4)}
+MEMBERS = {"I1": ("M002",), "I2": ("M003", "M004")}  # the items of the honest `FAKE`
 
 
 def build() -> argparse.ArgumentParser:
@@ -63,7 +63,7 @@ FAKE = textwrap.dedent("""
     else:
         rows = tomllib.loads((sealed / "draw.toml").read_text())["drawn"]
     if f"wrong-{name}" in fail:
-        rows = [{**row, "verdict": "gap"} for row in rows[:1]]
+        rows = [{**row, "verdict": "gap"} for row in rows[: 1 if name == "honest" else 9]]
     proposal = [{**row, "reason": f"{name} reason {row['id']}."} for row in rows]
     if "--silent" not in extra:
         target = "proposals" if name == "honest" else "planted"
@@ -106,7 +106,7 @@ def prepare(
     flow: Flow, capsys, monkeypatch, *proposer: str, drawn: tuple[str, ...] = ()
 ) -> tuple[int, str]:
     """``gate prepare`` as ``cli.main`` runs it; everything that reaches the terminal."""
-    monkeypatch.setattr(_sealed, "new_seed", lambda: seed_for(NAMES, drawn))
+    monkeypatch.setattr(_sealed, "new_seed", lambda: seed_for("gap", drawn))
     args = build().parse_args(
         ["gate", "prepare", str(flow.dir), str(flow.root / REPORT), "--", *proposer]
     )
@@ -120,7 +120,7 @@ def prepare(
     return code, seen.out + seen.err
 
 
-@pytest.mark.parametrize("drawn", [(), ("M003",), ("M002", "M004")])
+@pytest.mark.parametrize("drawn", [(), ("I2",), ("I1", "I2")])
 def test_prepare_runs_every_step_and_the_terminal_names_no_verdict_and_no_draw(
     flow, capsys, monkeypatch, drawn
 ):
@@ -128,10 +128,10 @@ def test_prepare_runs_every_step_and_the_terminal_names_no_verdict_and_no_draw(
     code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=drawn)
     assert code == 0, shown
     assert gate.status(flow.spec, flow.dir).stage == "sealed"
-    # the same lines whatever was drawn: counts of survivors, the log and the page
+    # the same lines whatever was drawn: the questions, the log and the page
     size = (flow.dir / "gate.html").stat().st_size
     assert shown.splitlines()[:2] == [
-        f"sealed: 3 survivors; log in {flow.dir}/sealed/propose.log",
+        f"sealed: 2 questions for 3 survivors; log in {flow.dir}/sealed/propose.log",
         f"page: regen/runs/gate/gate.html ({size} bytes)",
     ]
     assert "REASONMARK" not in shown and "ERRMARK" not in shown
@@ -140,10 +140,10 @@ def test_prepare_runs_every_step_and_the_terminal_names_no_verdict_and_no_draw(
     ]
     log = (flow.dir / "sealed" / "propose.log").read_text()
     assert "equivalent" in log and "REASONMARK" in log and "ERRMARK" in log
-    # the honest pass runs once, the planted pass once if a mutant was drawn
+    # the honest pass runs once, the planted pass once if an item was drawn
     assert [c["pass"] for c in fake.calls()] == ["honest", "planted"][: 1 + bool(drawn)]
     planted = load(flow.sealed("planted"), "gate-proposals").get("proposal", [])
-    assert tuple(p["id"] for p in planted) == drawn
+    assert [p["id"] for p in planted] == [m for item in drawn for m in MEMBERS[item]]
     assert sorted(p.name for p in (flow.dir / "sealed").iterdir()) == [
         "draw.toml",
         "planted.toml",
@@ -156,7 +156,7 @@ def test_prepare_on_a_sealed_gate_runs_no_proposer_and_exits_0(
     flow, capsys, monkeypatch
 ):
     fake = Fake(flow)
-    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))[0] == 0
+    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("I2",))[0] == 0
     seal = (flow.dir / "seal.toml").read_text()
     code, shown = prepare(flow, capsys, monkeypatch, *fake.words())
     assert code == 0 and "sealed already" in shown and "page: " in shown
@@ -191,7 +191,7 @@ def test_a_failed_pass_says_one_fixed_sentence_and_the_next_call_resumes_at_that
     fake = Fake(flow)
     fake.fail(fail)
     # the terminal says the same whatever failed: no pass, no mutant, no verdict
-    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",)) == (
+    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("I2",)) == (
         1,
         said(flow),
     )
@@ -205,7 +205,7 @@ def test_a_failed_pass_says_one_fixed_sentence_and_the_next_call_resumes_at_that
     draw = flow.sealed("draw").read_bytes() if failing == "planted" else b""
     fake.fail()
     # the draw that was made is kept: another seed changes nothing
-    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("I2",))
     assert code == 0, shown
     passes = [c["pass"] for c in fake.calls()]
     assert passes.count(failing) == 2 and len(passes) == 3
@@ -218,12 +218,12 @@ def test_a_proposal_file_that_an_earlier_call_left_is_checked_like_a_new_one(
 ):
     fake = Fake(flow)
     fake.fail("planted")
-    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))[0] == 1
+    assert prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("I2",))[0] == 1
     # left behind: a planted file that holds the honest proposals, and half a file
     flow.sealed("planted").write_bytes(flow.sealed("proposals").read_bytes())
     flow.sealed("proposals").write_text("format = 1\nkind = ", encoding="utf-8")
     fake.fail()
-    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("M003",))
+    code, shown = prepare(flow, capsys, monkeypatch, *fake.words(), drawn=("I2",))
     assert code == 0, shown
     # both files were removed and both passes ran again
     assert [c["pass"] for c in fake.calls()] == ["honest", "planted"] * 2
@@ -232,7 +232,8 @@ def test_a_proposal_file_that_an_earlier_call_left_is_checked_like_a_new_one(
     assert [(p["id"], p["verdict"]) for p in planted] == [
         (d["id"], d["verdict"]) for d in drawn
     ]
-    assert [p["id"] for p in planted] == ["M003"] and planted[0]["verdict"] != "gap"
+    assert [p["id"] for p in planted] == ["M003", "M004"]
+    assert planted[0]["verdict"] == planted[1]["verdict"] != "gap"
     assert len(load(flow.sealed("proposals"), "gate-proposals")["proposal"]) == 3
 
 
@@ -257,7 +258,7 @@ def test_prepare_substitutes_pass_and_dir_and_runs_in_the_project_root(
 ):
     fake = Fake(flow)
     words = fake.words("a;touch injected", "$HOME", "$(echo x)")
-    assert prepare(flow, capsys, monkeypatch, *words, drawn=("M002",))[0] == 0
+    assert prepare(flow, capsys, monkeypatch, *words, drawn=("I1",))[0] == 0
     first, second = fake.calls()
     assert (first["pass"], second["pass"]) == ("honest", "planted")
     assert first["dir"] == second["dir"] == str(flow.dir)

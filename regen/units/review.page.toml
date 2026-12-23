@@ -101,8 +101,11 @@ id = "PGE-3"
 scope = "PageSpec, Item, Question"
 invariant = """
 A page holds what its spec gives and nothing else: the text of an item is in the visible markup
-and the JSON data block holds only its id and its constants, so no text can be hidden in the
-file. Each item has a start button, the facts and one set of fields. A save closes the fields,
+and the JSON data block holds only its id, its constants and the ids of its parts, so no text
+can be hidden in the file. Each item has a start button, the facts and one set of fields. An
+item that stands for several things names them as its parts, and a question of the kind
+`apart` offers each part a list with the entry "as the group" first and then the choices; an
+item with fewer than two parts is not asked it. A save closes the fields,
 the button "Change" opens them again, and a table at the end of the page lists the answers, so
 that the hand-in of the page is final and the single save is not. A choice stands with its
 definition and its hint. A skipped question is not asked. A question may need an answer only where two values differ, one
@@ -118,6 +121,7 @@ evaluations = [
     "test_a_skipped_question_is_not_asked_and_a_save_can_be_opened_again",
     "test_a_choice_stands_with_its_definition_and_its_hint",
     "test_a_page_with_bad_items_or_questions_is_refused",
+    "test_an_item_with_several_parts_offers_each_part_an_answer_of_its_own",
 ]
 decisions = ["review-pages", "review-pages-support-the-rater"]
 
@@ -127,7 +131,8 @@ scope = "the export table, the script of the page"
 invariant = """
 The page exports its answers with a pure function of its script, driven by the export table in
 the page data, and that table is the table of `babregen.review.formats` for the kind of file.
-The export equals `dump` byte for byte for coding and for the gate. A table that is not the one
+The export equals `dump` byte for byte for coding and for the gate, where a part with an answer
+of its own is one table inside the row of its item. A table that is not the one
 of the formats is refused. The script is valid JavaScript and holds no field names of its own.
 The rule that a reason is required where two values differ is a pure function of the script,
 run alone in a test. After the download the page says where the file goes. Served over http or

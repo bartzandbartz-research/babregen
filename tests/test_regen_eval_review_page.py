@@ -105,25 +105,41 @@ def coding_spec(with_reason: bool = True) -> PageSpec:
 
 
 def gate_spec() -> PageSpec:
-    """A gate page: Show button, facts, one field set, saving is final."""
+    """A gate page: one field set per item; the second item holds two survivors, each
+    of which can get a verdict of its own (the kind ``apart``)."""
+    members = ((), (("M002", "two <b>"), ("M003", "three")))
     return PageSpec(
         title="Gate",
         items=tuple(
             Item(
-                f"m{n}",
-                f"Survivor {n}",
+                f"i{n}",
+                f"Item {n}",
                 facts_html="<pre>code</pre>",
-                consts={"unit": "u.v", "id": f"M00{n}", "proposal": "gap"},
+                consts={"item": f"I{n}", "unit": "u.v", "proposal": "gap"},
+                parts=members[n - 1],
             )
             for n in (1, 2)
         ),
         questions=(
             Question("verdict", "Verdict", choices=VERDICTS),
             Question("reason", "Reason", kind="text"),
+            Question(
+                "own",
+                "Judged differently",
+                kind="apart",
+                choices=VERDICTS,
+                required=False,
+                of="verdict",
+            ),
+        ),
+        part_columns=(
+            Column("unit", "item"),
+            Column("id", "part"),
+            Column("verdict", "state"),
         ),
         start_key="shown_at",
         save_key="rated_at",
-        start_label="Show this mutant",
+        start_label="Show this item",
         save_label="Save rating",
         meta=(MetaField("rater", "Your name"),),
         kind="gate-rating",
@@ -135,8 +151,7 @@ def gate_spec() -> PageSpec:
             Column("exported_at", "meta"),
         ),
         columns=(
-            Column("unit", "item"),
-            Column("id", "item"),
+            Column("item", "item"),
             Column("verdict", "state"),
             Column("reason", "state"),
             Column("shown_at", "state"),
@@ -246,7 +261,11 @@ def test_the_data_block_holds_the_ids_and_constants_of_the_items_and_no_text():
     assert SECRET in without_data(page)
     data = data_of(page)
     assert SECRET not in json.dumps(data)
-    assert [sorted(item) for item in data["items"]] == [["consts", "id"]] * 2
+    assert [sorted(item) for item in data["items"]] == [["consts", "id", "parts"]] * 2
+    assert [i["parts"] for i in data_of(build_page(gate_spec()))["items"]] == [
+        [],
+        ["M002", "M003"],
+    ]
     assert data["steps"] == {"start_key": "shown_at", "save_key": "rated_at"}
     block = re.search(r'id="data">(.*?)</script>', page).group(1)
     assert "<" not in block and ">" not in block and "&" not in block
@@ -291,6 +310,27 @@ def test_a_page_with_bad_items_or_questions_is_refused():
     for bad in ((), (Question("verdict", "v"),), (Question("v", "v", kind="x"),)):
         with pytest.raises(ConfigurationError):
             build_page(replace(spec, questions=bad))
+    # an ``apart`` names a radio question, and stands for the table inside a row
+    verdict, reason, own = spec.questions
+    for bad in ((verdict, reason), (verdict, reason, replace(own, of="reason"))):
+        with pytest.raises(ConfigurationError):
+            build_page(replace(spec, questions=bad))
+    with pytest.raises(ConfigurationError, match="no column for id"):
+        build_page(replace(spec, part_columns=spec.part_columns[::2]))
+
+
+def test_an_item_with_several_parts_offers_each_part_an_answer_of_its_own():
+    first, second = without_data(build_page(gate_spec())).split('id="i2"')
+    # an item with fewer than two parts is not asked; nothing is chosen for a part
+    assert "<select" not in first and second.count("<select") == 2
+    assert (
+        'data-kind="apart" data-label="Judged differently" data-of="verdict">' in second
+    )
+    assert (
+        '<label class="part">two &lt;b&gt; <select name="i2__own__M002" '
+        'data-part="M002"><option value="">as the group</option>'
+        '<option value="gap">gap</option>' in second
+    )
 
 
 @pytest.mark.parametrize(
@@ -465,20 +505,28 @@ def test_the_export_equals_dump_byte_for_byte_for_the_gate(tmp_path: Path):
     spec = gate_spec()
     page = build_page(spec)
     meta = {"rater": RATER, "page_sha256": page_sha256(spec), "exported_at": T3}
-    states = {
-        "m1": {
-            "shown_at": T0,
-            "rated_at": T1,
-            "verdict": "gap",
-            "reason": NASTY,
-        },
-        "m2": {"shown_at": T1, "rated_at": T2, "verdict": "output", "reason": "ok"},
-    }
+    first = {"shown_at": T0, "rated_at": T1, "verdict": "gap", "reason": NASTY}
+    second = {"shown_at": T1, "rated_at": T2, "verdict": "output", "reason": "ok"}
+    # a part without an answer of its own ("" or no entry) writes no row
+    own = {"M002": "", "M003": "equivalent"}
+    states = {"i1": {**first, "own": {}}, "i2": {**second, "own": own}}
     text = run_node(tmp_path, page, meta, states)
-    assert text == expected(spec, meta, states)
-    assert tomllib.loads(text)["rating"][1]["id"] == "M002"
+    rows = [
+        {"item": "I1", **first, "proposal": "gap"},
+        {
+            "item": "I2",
+            **second,
+            "proposal": "gap",
+            "except": [{"unit": "u.v", "id": "M003", "verdict": "equivalent"}],
+        },
+    ]
+    assert text == dump("gate-rating", {"format": 1, **meta, "rating": rows})
+    assert text.count("[[rating.except]]") == 1
     assert text.startswith('format = 1\nrater = "fixture-rater"\n')
     formats.validate("gate-rating", tomllib.loads(text))
+    # without an exception the file is the plain table
+    plain = {"i1": first, "i2": second}
+    assert run_node(tmp_path, page, meta, plain) == expected(spec, meta, plain)
 
 
 @needs_node

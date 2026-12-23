@@ -56,12 +56,14 @@ def reseal(flow: Flow) -> None:
 
 @pytest.fixture
 def done(tmp_path):
-    """A gate that is taken in, with one drawn mutant whose planted proposal was followed
-    and one rating ``unknown``; nothing of it is committed."""
+    """A gate that is taken in: the item I2 (M003, M004) is drawn and its planted proposal
+    was followed but for M004, an exception; I1 is rated ``unknown``. Nothing of it is
+    committed."""
     flow = Flow(tmp_path)
-    flow.prepare(drawn=["M003"])
+    flow.prepare(drawn=["I2"])
     planted = load(flow.sealed("draw"), "gate-draw")["drawn"][0]["verdict"]
-    gate.intake(flow.spec, flow.dir, flow.export({"M003": planted, "M004": "unknown"}))
+    answers = flow.export({"I2": planted, "I1": "unknown"}, apart={"M004": "unknown"})
+    gate.intake(flow.spec, flow.dir, answers)
     assert problems(flow) == []
     return flow
 
@@ -76,7 +78,7 @@ def test_check_follows_the_gate_and_reads_nothing_below_sealed_before_the_intake
     with pytest.raises(gate.Failed):
         gate.prepare(flow.spec, flow.dir, [flow.root / REPORT], ["false"])
     assert gate.check(flow.spec, flow.dir) == gate.Checked([], [], "started")
-    flow.prepare(drawn=["M002"])
+    flow.prepare(drawn=["I1"])
     for name in ("proposals", "planted", "draw"):
         flow.sealed(name).write_bytes(b"\xff\xfe not a toml file \x00")
     refuse_reads(monkeypatch, "sealed")
@@ -121,8 +123,28 @@ def test_a_changed_mutation_file_or_gate_file_is_named(done):
     manifest = done.dir / "gate.toml"
     manifest.write_text(manifest.read_text() + "\n", encoding="utf-8")
     says(done, "seal.toml: gate_sha256 is not the hash of gate.toml")
-    rewrite(done.dir / "seal.toml", "gate-seal", lambda seal: seal.update(survivors=4))
-    says(done, "seal.toml: survivors is 4, gate.toml holds 3")
+    rewrite(done.dir / "seal.toml", "gate-seal", lambda seal: seal.update(items=4))
+    says(done, "seal.toml: items is 4, gate.toml holds 2")
+
+
+def test_places_or_items_that_the_files_do_not_give_are_named(done):
+    manifest = done.dir / "gate.toml"
+    kept = manifest.read_text(encoding="utf-8")
+    # a survivor moved to another place: not what the source gives
+    rewrite(manifest, "gate", lambda data: data["survivor"][0].update(place="P2"))
+    says(done, "gate.toml: the places and the survivors are not those")
+    manifest.write_text(kept, encoding="utf-8")
+
+    # an item split in two: not the group of one place and one honest verdict
+    def split(data):
+        data["item"][1]["survivors"] = ["M003"]
+        data["item"].append({**data["item"][1], "id": "I3", "survivors": ["M004"]})
+
+    rewrite(manifest, "gate", split)
+    says(done, "gate.toml: the items are not the groups that the places and")
+    manifest.write_text(kept, encoding="utf-8")
+    rewrite(manifest, "gate", lambda data: data["item"][1].update(survivors=["M003"]))
+    assert problems(done)[-1] == "gate.toml: the items do not hold each survivor once"
 
 
 @pytest.mark.parametrize("name", ["proposals", "planted", "draw"])
@@ -153,7 +175,7 @@ def test_a_rating_or_verdicts_without_the_step_before_are_named(tmp_path):
 def test_a_draw_that_its_seed_does_not_give_is_named(done):
     def one_more(draw):
         draw["drawn"].append(
-            {"unit": draw["drawn"][0]["unit"], "id": "M004", "verdict": "output"}
+            {"unit": draw["drawn"][0]["unit"], "id": "M002", "verdict": "output"}
         )
 
     rewrite(done.sealed("draw"), "gate-draw", one_more)
@@ -161,11 +183,11 @@ def test_a_draw_that_its_seed_does_not_give_is_named(done):
         done.sealed("planted"),
         "gate-proposals",
         lambda data: data["proposal"].append(
-            {**data["proposal"][0], "id": "M004", "verdict": "output"}
+            {**data["proposal"][0], "id": "M002", "verdict": "output"}
         ),
     )
     reseal(done)
-    says(done, "sealed/draw.toml: the drawn mutants are not those that the seed gives")
+    says(done, "sealed/draw.toml: the drawn items are not those that the seed gives")
     rewrite(done.sealed("draw"), "gate-draw", lambda draw: draw.update(probability=0.5))
     reseal(done)
     says(done, "sealed/draw.toml: probability is 0.5, the rule gives 0.1")
@@ -203,7 +225,7 @@ def test_a_shown_proposal_that_the_sealed_files_do_not_give_is_named(done):
     reseal(done)
     says(done, "seal.toml: page_sha256 is not the hash of the page that the files give")
     says(done, "gate.html: is not the page that the files give")
-    says(done, "rating.toml", "M002: proposal is not what the page showed")
+    says(done, "rating.toml", "I1: proposal is not what the page showed")
 
 
 # --- the page, the rating and the verdicts -----------------------------------------------
@@ -224,14 +246,14 @@ def test_a_rating_for_another_page_or_with_other_rows_is_named(done):
     )
     path.write_text(kept, encoding="utf-8")
     rewrite(path, "gate-rating", lambda data: data["rating"].pop())
-    says(done, "rating.toml", "M004 is not rated")
+    says(done, "rating.toml", "I2 is not rated")
     path.write_text(kept, encoding="utf-8")
     rewrite(
         path,
         "gate-rating",
         lambda data: data["rating"][0].update(shown_at="2026-01-01T00:00:00Z"),
     )
-    says(done, "rating.toml", "M002: shown_at is before the seal")
+    says(done, "rating.toml", "I1: shown_at is before the seal")
     path.write_text(
         kept.replace("exported_at = ", 'exported_at = "2026-13-45T25:61:61Z" #')
     )
@@ -241,14 +263,20 @@ def test_a_rating_for_another_page_or_with_other_rows_is_named(done):
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (lambda v: v["verdict"][0].update(verdict="equivalent"), "each rating"),
+        (lambda v: v["verdict"][0].update(verdict="equivalent"), "each survivor"),
         (
             lambda v: v["verdict"][1].update(honest=v["verdict"][1]["proposal"]),
-            "each rating",
+            "each survivor",
         ),
-        (lambda v: v["verdict"][0].update(proposal="output"), "each rating"),
-        (lambda v: v["verdict"][2].update(reason="another reason"), "each rating"),
-        (lambda v: v["verdict"].pop(), "each rating"),
+        (lambda v: v["verdict"][0].update(proposal="output"), "each survivor"),
+        (lambda v: v["verdict"][2].update(reason="another reason"), "each survivor"),
+        # the exception of M004 exchanged for the answer to its item
+        (
+            lambda v: v["verdict"][2].update(verdict=v["verdict"][2]["group"]),
+            "each survivor",
+        ),
+        (lambda v: v["verdict"][2].update(item="I1"), "each survivor"),
+        (lambda v: v["verdict"].pop(), "each survivor"),
         (lambda v: v.update(rater="someone-else"), "rater differs from the rating"),
     ],
 )

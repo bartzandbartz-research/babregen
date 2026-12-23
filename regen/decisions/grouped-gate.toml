@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-23, from the plan that the owner approved on that day. The owner
+# reads the record, rewrites what he sees differently and sets approved_by; nobody else does.
+
+title = "The gate asks one question for each group of survivors at one place, with an exception for each member"
+date = 2026-12-23
+status = "active"
+driver = """
+The gate asked one question for each surviving mutant (decision one-step-gate). In the study on
+cmaregen of December 2026 the unit cmaregen.update had 14 survivors. Eleven of them change one
+condition, which spans two lines and reads a value that one statement before it assigns. The
+rater answered the same question eleven times, gave nearly the same reason each time, and the
+page printed the function of about 100 lines once for each survivor. The coding asks one
+question for each cause since decision one-step-coding. The owner decided on 2026-12-23 that
+the gate gets the same shape, as a clean cut."""
+decision = """
+(1) The place of a survivor is the innermost statement that holds its line; the header of a
+compound statement counts as that statement. A statement that assigns exactly one name which
+exactly one other statement of the same function reads belongs to the place of that statement.
+The place is computed from the syntax tree, without a model (babregen.review.gate.place), and
+prepare writes it for each survivor to gate.toml, with the excerpt once for each place.
+(2) An item is the survivors of one unit and one place for which the honest proposals of the
+agent give the same verdict. The proposer still makes one proposal for each survivor, and its
+honest pass is unchanged. The items are formed after the honest pass and are written to
+gate.toml with the seal and not before.
+(3) The page shows each place once, with its code, the names that reach it and the evaluations
+that passed, and below it the items of the place. An item lists its members, each with its
+change, and the proposal of the agent: the verdict once and the argument for each member. The
+rater answers one question for each item, with the options gap, output, equivalent and unknown,
+and one reason. For each member of an item with several members the rater can choose another
+verdict than that of the item: an exception. Nothing is preselected for the verdict, and a
+member without a choice gets the verdict of its item.
+(4) Each item is drawn on its own with probability 0.1. A drawn item plants every member with
+one verdict that is not the honest one. The items of one place show different verdicts, and
+they do so after the draw: a verdict that another item of the place shows is not planted, and
+an item for which no verdict is left is not drawn.
+(5) rating.toml has one row for each item, with a table `except` for its exceptions. The intake
+refuses an exception that names a survivor outside its item, that repeats the verdict of its
+item, or that is the second one of a survivor. verdicts.toml keeps one row for each survivor:
+its verdict, the reason of its item, the id and the answer of its item, the shown and the
+honest proposal. What follows a gate is therefore still decided survivor by survivor.
+(6) The report says how many questions were asked for how many survivors and how many
+exceptions were made. It counts the verdicts by survivor and the planted and the followed
+proposals by item. A followed planted proposal flags each member that took the verdict of the
+item.
+(7) The vocabulary is gate/3. A directory with one question for each survivor is refused with
+one sentence that names babregen 2.0.1 as the last version that reads it.
+(8) What is lost. A proposal is no longer judged survivor by survivor: the rater reads up to
+one argument for each member and gives one answer, so a member whose change differs in a way
+that the place does not show gets the verdict of its group unless the rater makes an exception.
+The rule groups by where a mutant is, not by what it does; two mutants of one statement can
+have different effects, and two mutants of different statements the same one. Fewer questions
+mean fewer planted proposals: for 14 survivors in 6 items the expected number falls from 1.4 to
+0.6, and a place with three items has none. The items are formed by the honest proposals, so
+two items at one place tell the rater that the agent, in its honest pass, saw two verdicts
+there; this holds for a drawn item too, and nothing is built against it. A drawn item with
+several members shows several planted arguments, which may be easier to recognise than one.
+The limits of decision one-step-gate, clause (7), hold on."""
+approved_by = "the owner decided the rule of the place, the split by the honest verdict and the exception for each member on 2026-12-23 and approved the plan of the change; he has not yet read the text of this record"
+evidence = [
+    "file:src/babregen/review/gate.py",
+    "file:src/babregen/review/_sealed.py",
+    "file:src/babregen/review/results.py",
+    "file:regen/decisions/one-step-gate.toml",
+    "file:regen/decisions/one-step-coding.toml",
+    "file:regen/decisions/no-backward-compatibility.toml",
+]
+assumes = [
+    "mutants of one statement, or of a statement and the one that feeds it, mostly ask the rater the same question",
+    "a rater who judges one member differently uses the exception and does not answer the group against his opinion",
+    "studies are repeated often enough that the counts of the planted proposals can be pooled",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "group by the mutated line, or by the function"
+rejected_because = "on the survivors of cmaregen.update the line splits the one condition over two lines into two groups, and the function would put survivors of unrelated statements into one question; the owner chose the statement with its feeder on 2026-12-23"
+
+[[alternatives]]
+option = "let a model group the survivors by their effect"
+rejected_because = "a reader could not compute the groups again, and the grouping would be one more output of a model that needs a check"
+
+[[alternatives]]
+option = "one item for each place, whatever the honest proposals say"
+rejected_because = "a place can hold survivors for which the agent sees different verdicts, and one proposal would then stand for survivors that the honest pass separates; the owner chose the split by opinion, as in the coding"
+
+[[alternatives]]
+option = "no exception: a rater who disagrees for one member answers unknown for the item"
+rejected_because = "one doubtful member would cost the verdicts of all others; the owner chose an exception for each member"

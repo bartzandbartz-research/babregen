@@ -27,7 +27,8 @@ rebuild and take no part in the runs. You rate nothing in the place of a person:
 a proposal that a person may follow or not. You are called with one of two passes.
 
 Read only: `gate.toml` in this directory (every `[[survivor]]` with its module, line, diff
-and excerpt, every `[[report]]` with the commit `base` the mutants were made at), the module
+and place, every `[[place]]` with an excerpt of the source in which its lines are marked,
+every `[[report]]` with the commit `base` the mutants were made at), the module
 of a survivor as it was at that commit (`git show <base>:<module>`), the record of the unit
 under `regen/units/` at the same commit, and the evaluation files that record names. Read
 nothing under `sealed/` except the files named for your pass, and no other file of this
@@ -47,9 +48,11 @@ For every survivor choose the verdict that you hold to be right. Write
 A command has drawn some survivors and assigned one verdict to each: read them in
 `sealed/draw.toml`, every `[[drawn]]` with its `unit`, `id` and `verdict`. For each of them
 write the reason for the assigned verdict, as a careful reviewer who holds that verdict would
-write it, with no hint that the verdict was assigned. Write `sealed/planted.toml` with one
-block for every drawn survivor and with the assigned verdict. Do not read
-`sealed/proposals.toml`.
+write it, with no hint that the verdict was assigned. Drawn survivors with the same `place`
+in `gate.toml` and the same assigned verdict are shown to the person together: write the
+reason of each for its own change, and let the reasons not contradict each other. Write
+`sealed/planted.toml` with one block for every drawn survivor and with the assigned verdict.
+Do not read `sealed/proposals.toml`.
 
 ## The file of either pass
 

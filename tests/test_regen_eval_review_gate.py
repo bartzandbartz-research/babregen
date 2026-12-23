@@ -5,7 +5,9 @@
 
 They run on temporary git repositories. Every datum is a fixture: the rater is
 ``fixture-rater``, the proposals carry markers, and the seed of a draw is chosen so that
-the mutants that a test names are drawn.
+the items that a test names are drawn. With three survivors of the sample module and one
+honest verdict for all, the items are I1 (M002, in ``add``) and I2 (M003 and M004, on the
+one statement of ``_helper``).
 """
 
 from __future__ import annotations
@@ -54,29 +56,73 @@ def outside_sealed(flow: Flow) -> str:
     return "\n".join(p.read_text(encoding="utf-8") for p in files)
 
 
-# --- the manifest -----------------------------------------------------------------------
-
-
-def test_prepare_writes_the_survivors_with_the_enclosing_definition_and_marked_lines(
-    flow,
-):
-    assert flow.prepare().survivors == 3
+def items(flow: Flow) -> list[tuple[str, str, list[str]]]:
     data = load(flow.dir / "gate.toml", "gate")
-    assert [s["id"] for s in data["survivor"]] == ["M002", "M003", "M004"]
-    assert data["report"][0]["path"] == REPORT and data["vocabulary"] == "gate/2"
-    first = data["survivor"][0]  # a + b in add(): the whole function, line 6 marked
-    assert (first["unit"], first["id"]) == (UNIT, "M002")
+    return [(i["id"], i["place"], i["survivors"]) for i in data.get("item", ())]
+
+
+# --- the places -------------------------------------------------------------------------
+
+FUNCTION = (
+    "def f(x, n):\n"  # 1
+    "    bound = 2 + 4 / (n + 1)\n"  # 2: read by line 3 only
+    "    ok = 1.0 if x < bound else 0.0\n"  # 3: read by line 8 only, twice
+    "    twice = n * 2\n"  # 4: read by lines 5 and 8
+    "    if twice > 9:\n"  # 5
+    "        raise ValueError(\n"  # 6
+    "            'big')\n"  # 7
+    "    return ok * twice + ok\n"  # 8
+)
+
+
+def test_survivors_on_one_statement_or_on_a_statement_that_only_it_reads_share_a_place():
+    # a statement, the statement that feeds it, and the one that feeds that
+    assert {gate.place(FUNCTION, line) for line in (2, 3, 8)} == {(2, 3, 8)}
+    # a name that two statements read is merged into neither of them; the header of a
+    # compound statement is a statement, and so is a statement below it
+    assert gate.place(FUNCTION, 4) == (4,)
+    assert gate.place(FUNCTION, 5) == (5,)
+    assert gate.place(FUNCTION, 6) == gate.place(FUNCTION, 7) == (6, 7)
+    # a line outside every statement of its function is a place of its own
+    assert gate.place(FUNCTION, 1) == (1,)
+    # the feeder of a feeder belongs to the place of the last reader
+    chain = "def g(a):\n    b = a + 1\n    c = b * 2\n    return c\n"
+    assert {gate.place(chain, line) for line in (2, 3, 4)} == {(2, 3, 4)}
+    # a name is not merged into a reader of another function
+    two = "def f():\n    a = 1\n    return a\n\ndef g(a):\n    return a\n"
+    assert gate.place(two, 2) == (2, 3) and gate.place(two, 6) == (6,)
+
+
+def test_prepare_writes_each_place_once_with_its_definition_and_its_marked_lines(flow):
+    done = flow.prepare()
+    assert (done.survivors, done.items) == (3, 2)
+    data = load(flow.dir / "gate.toml", "gate")
+    assert [(s["id"], s["place"]) for s in data["survivor"]] == [
+        ("M002", "P1"),
+        ("M003", "P2"),
+        ("M004", "P2"),
+    ]
+    assert data["report"][0]["path"] == REPORT and data["vocabulary"] == "gate/3"
+    first, second = data["place"]  # a + b in add(): the whole function, line 6 marked
+    assert (first["id"], first["unit"], first["line"], first["end_line"]) == (
+        "P1",
+        UNIT,
+        6,
+        6,
+    )
     lines = first["excerpt"].splitlines()
     assert lines[0].startswith("     4  def add(")
     assert [ln for ln in lines if ln.startswith(">")] == [
         "> " + "   6      return a + b"
     ]
-    assert "-    return a + b\n+    return a - b" in first["diff"]
+    assert (second["id"], second["line"]) == ("P2", 10)
+    assert "-    return a + b\n+    return a - b" in data["survivor"][0]["diff"]
+    assert "excerpt" not in data["survivor"][0]
 
 
 def test_the_excerpt_numbers_the_lines_of_a_module_with_a_form_feed_as_the_syntax_tree_does():
     source = 'X = "a\x0cb"\n\ndef f():\n    return 1\n'
-    first, text = gate.excerpt(source, 4, 4)
+    first, text = gate.excerpt(source, [4])
     assert first == 3
     assert text.split("\n") == ["     3  def f():", ">    4      return 1"]
 
@@ -101,11 +147,13 @@ def test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_st
         "X = 1\n\nclass K:\n    A = 2\n\n    def f(self):\n        return 1\n\n"
         "    def g(self):\n        return 2\n\nY = 3\n"
     )
-    assert gate.excerpt(source, 7, 7)[0] == 6
-    assert gate.excerpt(source, 10, 10)[0] == 9
-    first, text = gate.excerpt(source, 12, 12)  # module level: a window
+    assert gate.excerpt(source, [7])[0] == 6
+    assert gate.excerpt(source, [10])[0] == 9
+    first, text = gate.excerpt(source, [12])  # module level: a window
     assert first == 4 and text.splitlines()[-1].startswith(">   12  Y = 3")
-    assert gate.excerpt(source, 4, 4)[0] == 1  # class attribute: a window
+    assert gate.excerpt(source, [4])[0] == 1  # class attribute: a window
+    marked = gate.excerpt(FUNCTION, [2, 3])[1].splitlines()  # every line of a place
+    assert [ln[:6] for ln in marked if ln.startswith(">")] == [">    2", ">    3"]
 
 
 def test_the_brief_names_both_passes_and_no_study_version_or_path(flow):
@@ -195,19 +243,53 @@ def test_prepare_refuses_zero_survivors_a_filled_directory_and_a_bad_place(tmp_p
     assert not (run / "deeper" / "gate").exists()
 
 
-# --- the draw and the seal --------------------------------------------------------------
+# --- the items, the draw and the seal ---------------------------------------------------
 
 
-def test_the_draw_takes_one_mutant_in_ten_and_never_plants_the_honest_verdict():
+def test_an_item_is_the_survivors_of_one_place_with_one_honest_verdict(tmp_path):
+    same, split = Flow(tmp_path / "a"), Flow(tmp_path / "b")
+    same.prepare()
+    assert items(same) == [("I1", "P1", ["M002"]), ("I2", "P2", ["M003", "M004"])]
+    split.prepare(honest="gap,M004=output")
+    assert items(split) == [
+        ("I1", "P1", ["M002"]),
+        ("I2", "P2", ["M003"]),
+        ("I3", "P2", ["M004"]),
+    ]
+    assert load(split.dir / "seal.toml", "gate-seal")["items"] == 3
+    # the items of one place stand below one copy of its code, each with its proposal
+    page = split.page()
+    assert page.count('<div class="place"') == 2
+    assert page.index('id="place-P2"') < page.index('id="i2"') < page.index('id="i3"')
+    assert "Proposal of the agent: gap" in page.split('id="i2"')[1].split('id="i3"')[0]
+    assert "Proposal of the agent: output" in page.split('id="i3"')[1]
+
+
+def test_the_items_are_not_in_the_gate_file_before_the_seal(flow, monkeypatch):
+    """A preparation that fails after the honest pass leaves a manifest without items."""
+    flow.prepare()
+    sealed = (flow.dir / "gate.toml").read_text(encoding="utf-8")
+    assert "[[item]]" in sealed
+    other = Flow(flow.tmp / "other")
+    monkeypatch.setattr(_sealed, "_seal", lambda s: (_ for _ in ()).throw(KeyError()))
+    with pytest.raises(KeyError):
+        other.prepare(drawn=["I2"])
+    assert other.sealed("planted").is_file()  # both passes ran
+    text = (other.dir / "gate.toml").read_text(encoding="utf-8")
+    assert "[[item]]" not in text and "[[place]]" in text
+    assert gate.status(other.spec, other.dir).stage == "started"
+
+
+def test_the_draw_takes_one_item_in_ten_and_never_plants_the_honest_verdict():
     assert PLANT_PROBABILITY == 0.1
-    honest = {f"unit:M{n:05d}": WORDS[n % 3] for n in range(20_000)}
+    honest = {f"I{n}": WORDS[n % 3] for n in range(20_000)}
     drawn = gate.draw("ab" * 32, honest)
     assert 0.09 < len(drawn) / len(honest) < 0.11
     assert all(verdict != honest[name] for name, verdict in drawn.items())
     for word in WORDS:  # both other verdicts are planted
         planted = {v for name, v in drawn.items() if honest[name] == word}
         assert planted == set(WORDS) - {word}
-    # the same seed gives the same draw, each mutant on its own, another seed another draw
+    # the same seed gives the same draw, each item on its own, another seed another draw
     assert gate.draw("ab" * 32, honest) == drawn
     some = dict(list(honest.items())[5000:5200])
     assert gate.draw("ab" * 32, some) == {k: v for k, v in drawn.items() if k in some}
@@ -216,51 +298,69 @@ def test_the_draw_takes_one_mutant_in_ten_and_never_plants_the_honest_verdict():
     assert len(gate.draw("ab" * 32, honest, 1.0)) == len(honest)
 
 
+def test_the_items_of_one_place_show_different_verdicts_after_the_draw():
+    for number in range(300):
+        seed = f"{number:064x}"
+        two = {"I1": "gap", "I2": "output"}
+        shown = two | gate.draw(seed, two, 1.0, [["I1", "I2"]])
+        assert len(set(shown.values())) == 2, seed
+        # with three items every verdict is shown, so none of them can be drawn
+        three = {"I1": "gap", "I2": "output", "I3": "equivalent"}
+        assert gate.draw(seed, three, 1.0, [["I1", "I2", "I3"]]) == {}
+    assert len(gate.draw("0" * 64, two, 1.0)) == 2  # items of two places are free
+
+
 def test_the_draw_of_a_gate_is_the_one_that_its_sealed_seed_gives(tmp_path):
     flow = Flow(tmp_path)
     gate.prepare(flow.spec, flow.dir, [flow.root / REPORT], flow.proposer())  # fresh
     draw = load(flow.sealed("draw"), "gate-draw")
-    honest = {
-        f"{p['unit']}:{p['id']}": p["verdict"]
-        for p in load(flow.sealed("proposals"), "gate-proposals")["proposal"]
+    given = gate.draw(draw["seed"], {"I1": "gap", "I2": "gap"})
+    members = {"I1": ["M002"], "I2": ["M003", "M004"]}
+    assert {d["id"]: d["verdict"] for d in draw.get("drawn", ())} == {
+        ident: word for item, word in given.items() for ident in members[item]
     }
-    recorded = {f"{d['unit']}:{d['id']}": d["verdict"] for d in draw.get("drawn", ())}
-    assert recorded == gate.draw(draw["seed"], honest)
     assert draw["probability"] == PLANT_PROBABILITY
     assert re.fullmatch("[0-9a-f]{64}", draw["seed"]) and draw["seed"] != "0" * 64
 
 
 @pytest.mark.parametrize("honest", WORDS)
-def test_a_drawn_mutant_shows_a_proposal_for_a_verdict_that_is_not_the_honest_one(
+def test_a_drawn_item_plants_every_member_with_one_verdict_that_is_not_the_honest_one(
     tmp_path, honest
 ):
     flow = Flow(tmp_path)
-    flow.prepare(drawn=["M003"], honest=honest)
+    flow.prepare(drawn=["I2"], honest=honest)
     page = flow.page()
-    assert "PLANTEDMARK-M003" in page and "HONESTMARK-M003" not in page
-    for other in ("M002", "M004"):
-        assert f"HONESTMARK-{other}" in page and f"PLANTEDMARK-{other}" not in page
-    (planted,) = load(flow.sealed("planted"), "gate-proposals")["proposal"]
-    (drawn,) = load(flow.sealed("draw"), "gate-draw")["drawn"]
-    assert planted["id"] == drawn["id"] == "M003"
-    assert planted["verdict"] == drawn["verdict"] != honest
+    for member in ("M003", "M004"):
+        assert f"PLANTEDMARK-{member}" in page and f"HONESTMARK-{member}" not in page
+    assert "HONESTMARK-M002" in page and "PLANTEDMARK-M002" not in page
+    planted = load(flow.sealed("planted"), "gate-proposals")["proposal"]
+    drawn = load(flow.sealed("draw"), "gate-draw")["drawn"]
+    assert [p["id"] for p in planted] == [d["id"] for d in drawn] == ["M003", "M004"]
+    (verdict,) = {row["verdict"] for row in planted + drawn}
+    assert verdict != honest
     shown = {
-        i["consts"]["id"]: i["consts"]["proposal"] for i in page_facts(page)[1]["items"]
+        i["consts"]["item"]: i["consts"]["proposal"]
+        for i in page_facts(page)[1]["items"]
     }
-    assert shown == {"M002": honest, "M003": planted["verdict"], "M004": honest}
+    assert shown == {"I1": honest, "I2": verdict}
 
 
 def test_the_draw_is_not_readable_from_the_page_or_from_an_unsealed_file(tmp_path):
     plain, planted = Flow(tmp_path / "a"), Flow(tmp_path / "b")
-    done = [plain.prepare(), planted.prepare(drawn=["M003"])]
+    done = [plain.prepare(), planted.prepare(drawn=["I2"])]
     # the same files in both gates, and the same answer of prepare and of status
     names_of = [sorted(p.name for p in f.dir.rglob("*")) for f in (plain, planted)]
     assert names_of[0] == names_of[1]
-    assert [(d.survivors, d.sealed_now) for d in done] == [(3, True)] * 2
+    assert [(d.survivors, d.items, d.sealed_now) for d in done] == [(3, 2, True)] * 2
     assert gate.status(plain.spec, plain.dir) == gate.status(planted.spec, planted.dir)
     seals = [load(f.dir / "seal.toml", "gate-seal") for f in (plain, planted)]
     assert list(seals[0]) == list(seals[1]) and "drawn" not in seals[1]
-    # no unsealed file holds the honest proposal of the drawn mutant, the seed or a salt
+    # the manifest is the same but for its time: the items do not depend on the draw
+    manifests = [load(f.dir / "gate.toml", "gate") for f in (plain, planted)]
+    assert all(
+        manifests[0][key] == manifests[1][key] for key in ("place", "survivor", "item")
+    )
+    # no unsealed file holds the honest proposal of a drawn survivor, the seed or a salt
     text = outside_sealed(planted)
     assert "HONESTMARK-M003" not in text and "PLANTEDMARK-M003" in text
     draw = load(planted.sealed("draw"), "gate-draw")
@@ -269,7 +369,7 @@ def test_the_draw_is_not_readable_from_the_page_or_from_an_unsealed_file(tmp_pat
         for name in ("proposals", "planted")
     ]
     assert len(set(secrets)) == 4 and not [s for s in secrets if s in text]
-    # the page says the same about the draw, whether a mutant was drawn or not
+    # the page says the same about the draw, whether an item was drawn or not
     assert planted.page().count("probability 1 in 10") == 1
     assert plain.page().count("probability 1 in 10") == 1
     # and git does not see sealed/ before the intake
@@ -287,14 +387,14 @@ def test_the_seal_commits_by_salted_hashes_that_differ_for_equal_content(tmp_pat
         assert seal_a[f"{name}_sha256"] == sha(a.sealed(name))
     assert seal_a["gate_sha256"] == sha(a.dir / "gate.toml")
     assert seal_a["page_sha256"] == page_facts(a.page())[0]
-    # without a drawn mutant the file of the planted proposals is there and holds none
+    # without a drawn item the file of the planted proposals is there and holds none
     assert "proposal" not in load(a.sealed("planted"), "gate-proposals")
 
 
 def test_a_sealed_gate_is_left_as_it_is_and_a_missing_page_is_written_again(flow):
-    first = flow.prepare(drawn=["M002"])
+    first = flow.prepare(drawn=["I1"])
     kept = {p: p.read_bytes() for p in flow.dir.rglob("*") if p.is_file()}
-    again = flow.prepare(drawn=["M004"])  # another seed: nothing is drawn again
+    again = flow.prepare(drawn=["I2"])  # another seed: nothing is drawn again
     assert (first.sealed_now, again.sealed_now) == (True, False)
     assert {p: p.read_bytes() for p in flow.dir.rglob("*") if p.is_file()} == kept
     (flow.dir / "gate.html").unlink()
@@ -327,60 +427,64 @@ def test_a_gate_directory_of_an_earlier_babregen_is_refused_in_one_sentence(flow
     )
     manifest = flow.dir / "gate.toml"
     text = manifest.read_text(encoding="utf-8")
-    for change in ("blind", "vocabulary"):
-        if change == "blind":
-            (flow.dir / "rating-blind.toml").write_text("format = 1\n")
+    # a directory of 2.0.1 has the vocabulary gate/2 and no places
+    for change, last in (("gate/2", "2.0.1"), ("gate/1", "0.36.0"), ("", "0.36.0")):
+        if change:
+            manifest.write_text(text.replace("gate/3", change), encoding="utf-8")
         else:
-            (flow.dir / "rating-blind.toml").unlink()
-            manifest.write_text(
-                text.replace('"gate/2"', '"gate/1"\ndrawn_rule = "x"'), encoding="utf-8"
-            )
+            manifest.write_text(text, encoding="utf-8")
+            (flow.dir / "rating-blind.toml").write_text("format = 1\n")
         for call in calls:
             with pytest.raises(ConfigurationError) as caught:
                 call()
             assert str(caught.value) == (
                 f"{DIR}: this gate directory was written by an earlier babregen; "
-                "babregen 0.36.0 is the last version that reads it"
+                f"babregen {last} is the last version that reads it"
             )
 
 
 # --- the page ---------------------------------------------------------------------------
 
 
-def test_one_page_holds_every_survivor_with_its_evidence_and_one_proposal(flow):
+def test_one_page_holds_every_place_once_and_every_item_with_its_members(flow):
     flow.prepare()
     assert [p.name for p in flow.dir.glob("*.html")] == ["gate.html"]
     text = flow.page()
     for needed in (
-        'return a + b</span>\n<span class="a">+           return a - b</span>',
-        "def add",
+        '<span class="d">-    6      return a + b</span>\n<span class="a">+       '
+        + "    return a - b</span>",
         "C-1",
         "add(a, b) == a + b",
         "tests/test_regen_eval_calc.py",
-        "Where the line is reached from",
-        "What did not notice it",
-        "Show this mutant",
+        "Show this item",
+        "Place 1 of 2: line 6 of src/samplepkg/core/calc.py",
+        "Item 1 of 2: 1 survivor of samplepkg.core.calc",
+        "Item 2 of 2: 2 survivors of samplepkg.core.calc",
+        "2 survivors: M003, M004 · place 2 of 2, line 10",
+        "are asked together if the agent proposes the same verdict for them",
     ):
         assert needed in text
-    for number, ident in enumerate(("M002", "M003", "M004"), start=1):
-        assert f"Survivor {number} of 3: {ident}" in text
+    # the function, its reach and its guards stand once for each place, not for each survivor
+    assert text.count("def _helper") == text.count('<span class="m">&gt;   10') == 1
+    for heading in ("Where the line is reached from", "What did not notice them"):
+        assert text.count(heading) == 2
+    # each member has its short block and its argument; the first argument is open
+    second = text.split('id="i2"')[1]
+    for ident in ("M003", "M004"):
+        assert second.count(f"<strong>{ident}</strong>  operator ") == 1
         assert text.count(f"HONESTMARK-{ident}") == 1
-    assert text.count("<h3>Proposal of the agent</h3>") == 3
-    assert (
-        text.count("<th>It proposes</th>") == text.count("<th>Its argument</th>") == 3
-    )
-    # the task and the warning stand once, above the survivors
+    assert second.count('<span class="d">-   10      return 1</span>') == 2
+    assert "<details open><summary>Its argument for M003</summary>" in second
+    assert "<details><summary>Its argument for M004</summary>" in second
+    assert text.count("<h3>Proposal of the agent: gap</h3>") == 2
+    # the task and the warning stand once, above the items
     assert text.count("<strong>Your task:</strong>") == text.count('class="warn"') == 1
     assert (
-        "Each proposal on this page is, with probability 1 in 10, written for a verdict "
+        "The proposal of each item is, with probability 1 in 10, written for a verdict "
         "that is not the honest opinion of the agent. Nobody knows which until the "
         "answers are submitted." in text
     )
-    assert text.index('class="warn"') < text.index("Survivor 1 of 3")
-    # the change stands at its place in the definition, with the numbers of the file
-    change = text.split('<pre class="change">', 1)[1].split("</pre>", 1)[0]
-    assert re.search(r'<span class="d">- +[0-9]+      return a \+ b</span>', change)
-    assert change.count('<span class="d">') == change.count('<span class="a">') == 1
+    assert text.index('class="warn"') < text.index("Place 1 of 2")
     # the intent items stand once for the unit, each test folded below its item
     guard = re.search(
         r"<details><summary><code>(test_\w+)</code></summary>"
@@ -392,63 +496,81 @@ def test_one_page_holds_every_survivor_with_its_evidence_and_one_proposal(flow):
     assert guard and f"def {guard[1]}(" in guard[3]
     assert guard[3].lstrip().startswith(guard[2])  # the lines carry their numbers
     assert text.count("Intent items of ") == 1
-    assert text.index("the tests that guard them, at") < text.index("Survivor 1 of")
-    assert text.count('<a href="#intent-') == text.count("What did not notice it") == 3
+    assert text.index("the tests that guard them, at") < text.index("Place 1 of")
+    assert text.count('<a href="#intent-') == 2
     assert str(flow.root) not in text and "http://" not in text
     assert "Your answers" in text and "Submit the answers" in text
 
 
-def test_the_question_has_four_options_and_none_is_preselected(flow):
+def test_the_question_has_four_options_none_is_preselected_and_a_member_can_differ(
+    flow,
+):
     flow.prepare()
     text = flow.page()
     assert names(RATINGS) == ("gap", "output", "equivalent", "unknown")
-    for number in (1, 2, 3):
+    for number in (1, 2):
         values = re.findall(
-            rf'<input type="radio" name="m{number}__verdict" value="(\w+)"', text
+            rf'<input type="radio" name="i{number}__verdict" value="(\w+)"', text
         )
         assert tuple(values) == names(RATINGS)
-    assert text.count("<strong>unknown</strong>: I cannot decide.") == 3
+    assert text.count("<strong>unknown</strong>: I cannot decide.") == 2
     for term in VERDICTS:
-        assert text.count(f"<strong>{term.name}</strong>: {term.definition}") == 3
+        assert text.count(f"<strong>{term.name}</strong>: {term.definition}") == 2
     assert not re.search(r"<(?:input|option)\b[^>]*\b(?:checked|selected)\b", text)
-    assert text.count('<textarea name="m1__reason"') == 1  # the reason, required
-    questions = page_facts(text)[1]["questions"]
-    assert [(q["key"], q["required"]) for q in questions] == [
+    assert text.count('<textarea name="i1__reason"') == 1  # the reason, required
+    data = page_facts(text)[1]
+    assert [(q["key"], q["required"]) for q in data["questions"]] == [
         ("verdict", True),
         ("reason", True),
+        ("exceptions", False),
     ]
+    # an item with one member asks for no exception; one with two offers each member
+    # "as the group", which stands first, and the four verdicts
+    assert [i["parts"] for i in data["items"]] == [["M002"], ["M003", "M004"]]
+    assert "i1__exceptions" not in text
+    for ident in ("M003", "M004"):
+        choice = text.split(f'<select name="i2__exceptions__{ident}"')[1]
+        assert re.findall(r'<option value="(\w*)">', choice.split("</select>")[0]) == [
+            "",
+            *names(RATINGS),
+        ]
 
 
 # --- the intake -------------------------------------------------------------------------
 
 
-def test_intake_copies_the_bytes_writes_the_verdicts_and_opens_the_draw(flow):
-    flow.prepare(drawn=["M003"])
+def test_intake_copies_the_bytes_writes_one_verdict_for_each_survivor_and_opens_the_draw(
+    flow,
+):
+    flow.prepare(drawn=["I2"])
     planted = load(flow.sealed("draw"), "gate-draw")["drawn"][0]["verdict"]
-    download = flow.export({"M002": "gap", "M003": "gap", "M004": "equivalent"})
+    download = flow.export({"I1": "gap", "I2": "equivalent"})
     done = gate.intake(flow.spec, flow.dir, download)
-    assert (done.ratings, done.counts) == (3, {"gap": 2, "equivalent": 1})
+    assert (done.ratings, done.exceptions) == (2, 0)
+    assert done.counts == {"gap": 1, "equivalent": 2}
     assert done.planted == (
         {
-            "unit": UNIT,
-            "id": "M003",
+            "item": "I2",
+            "survivors": ["M003", "M004"],
             "proposal": planted,
             "honest": "gap",
-            "verdict": "gap",
-            "followed": False,
+            "verdict": "equivalent",
+            "followed": planted == "equivalent",
         },
     )
     assert (flow.dir / "rating.toml").read_bytes() == download.read_bytes()
     verdicts = load(flow.dir / "verdicts.toml", "gate-verdicts")
     assert verdicts["rater"] == "fixture-rater"
+    # the verdict of an item is the verdict of each member without an exception
     assert [
-        (v["id"], v["verdict"], v["proposal"], v["honest"]) for v in verdicts["verdict"]
+        (v["id"], v["item"], v["verdict"], v["group"], v["proposal"], v["honest"])
+        for v in verdicts["verdict"]
     ] == [
-        ("M002", "gap", "gap", "gap"),
-        ("M003", "gap", planted, "gap"),
-        ("M004", "equivalent", "gap", "gap"),
+        ("M002", "I1", "gap", "gap", "gap", "gap"),
+        ("M003", "I2", "equivalent", "equivalent", planted, "gap"),
+        ("M004", "I2", "equivalent", "equivalent", planted, "gap"),
     ]
-    assert verdicts["verdict"][0]["reason"] == "RATING-M002 fixture reason"
+    assert verdicts["verdict"][2]["reason"] == "RATING-I2 fixture reason"
     with pytest.raises(ConfigurationError, match="a gate is taken in once"):
         gate.intake(flow.spec, flow.dir, download)
     # sealed/ is committed with the rating
@@ -460,19 +582,57 @@ def test_intake_copies_the_bytes_writes_the_verdicts_and_opens_the_draw(flow):
     )
 
 
+def test_an_exception_gives_one_member_its_own_verdict(flow):
+    flow.prepare()
+    done = gate.intake(
+        flow.spec, flow.dir, flow.export({"I2": "gap"}, apart={"M004": "unknown"})
+    )
+    assert (done.ratings, done.exceptions) == (2, 1)
+    assert done.counts == {"output": 1, "gap": 1, "unknown": 1}
+    verdicts = load(flow.dir / "verdicts.toml", "gate-verdicts")["verdict"]
+    assert [(v["id"], v["verdict"], v["group"]) for v in verdicts] == [
+        ("M002", "output", "output"),
+        ("M003", "gap", "gap"),
+        ("M004", "unknown", "gap"),
+    ]
+    assert verdicts[2]["reason"] == "RATING-I2 fixture reason"
+    assert gate.check(flow.spec, flow.dir).problems == []
+
+
+@pytest.mark.parametrize(
+    ("row", "apart", "message"),
+    [
+        (0, {"id": "M003", "verdict": "gap"}, "I1: .*M003 is no survivor of the item"),
+        (1, {"id": "M009", "verdict": "gap"}, "I2: .*M009 is no survivor of the item"),
+        (1, {"id": "M004", "verdict": "output"}, "M004 has an exception that repeats"),
+        (1, {"id": "M003", "verdict": "gap"}, "I2: .*M003 has two exceptions"),
+    ],
+)
+def test_an_exception_outside_its_item_or_equal_to_its_verdict_is_refused(
+    flow, row, apart, message
+):
+    flow.prepare()
+    data = load(flow.export(apart={"M003": "unknown"}), "gate-rating")
+    data["rating"][row].setdefault("except", []).append({"unit": UNIT, **apart})
+    file = flow.tmp / "tweaked.toml"
+    file.write_text(dump("gate-rating", data), encoding="utf-8")
+    with pytest.raises(gate.Failed, match=message):
+        gate.intake(flow.spec, flow.dir, file)
+    assert not (flow.dir / "rating.toml").exists()
+    assert not (flow.dir / "verdicts.toml").exists()
+
+
 def test_unknown_is_accepted_and_a_rating_that_followed_a_planted_proposal_stands(flow):
-    flow.prepare(drawn=["M002"])
+    flow.prepare(drawn=["I1"])
     planted = load(flow.sealed("draw"), "gate-draw")["drawn"][0]["verdict"]
     done = gate.intake(
-        flow.spec,
-        flow.dir,
-        flow.export({"M002": planted, "M003": "unknown", "M004": "gap"}),
+        flow.spec, flow.dir, flow.export({"I1": planted, "I2": "unknown"})
     )
-    assert done.counts == {planted: 1, "unknown": 1, "gap": 1}
+    assert done.counts == {planted: 1, "unknown": 2}
     (row,) = done.planted
-    assert (row["id"], row["verdict"], row["followed"]) == ("M002", planted, True)
+    assert (row["item"], row["verdict"], row["followed"]) == ("I1", planted, True)
     verdicts = load(flow.dir / "verdicts.toml", "gate-verdicts")["verdict"]
-    assert [v["verdict"] for v in verdicts] == [planted, "unknown", "gap"]
+    assert [v["verdict"] for v in verdicts] == [planted, "unknown", "unknown"]
     assert gate.check(flow.spec, flow.dir).problems == []
 
 
@@ -514,18 +674,18 @@ def _rows(flow: Flow, change) -> dict:
             lambda f: {"page_sha256": "e" * 64},
             "page_sha256 is not the hash of the page",
         ),
-        (lambda f: _rows(f, lambda rows: rows.pop()), "M004 is not rated"),
+        (lambda f: _rows(f, lambda rows: rows.pop()), "I2 is not rated"),
         (
-            lambda f: _rows(f, lambda rows: rows.append({**rows[0], "id": "M009"})),
-            "M009 is not on the page",
+            lambda f: _rows(f, lambda rows: rows.append({**rows[0], "item": "I9"})),
+            "I9 is not on the page",
         ),
         (
             lambda f: _rows(f, lambda rows: rows.append(dict(rows[0]))),
-            "a mutant is rated twice",
+            "an item is rated twice",
         ),
         (
             lambda f: _rows(f, lambda rows: rows[1].update(proposal="output")),
-            "M003: proposal is not what the page showed",
+            "I2: proposal is not what the page showed",
         ),
         (
             lambda f: _rows(f, lambda rows: rows[0].update(shown_at=shifted(30))),
@@ -534,7 +694,7 @@ def _rows(flow: Flow, change) -> dict:
         (lambda f: {"exported_at": shifted(600)}, "exported_at is in the future"),
         (
             lambda f: _rows(f, lambda rows: rows[0].update(shown_at=shifted(-600))),
-            "M002: shown_at is before the seal",
+            "I1: shown_at is before the seal",
         ),
     ],
 )
@@ -552,7 +712,7 @@ def test_intake_refuses_a_rating_that_does_not_fit_the_page(flow, tweak, message
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
-        ("RATING-M002 fixture reason", "   ", "reason: must not be only white space"),
+        ("RATING-I1 fixture reason", "   ", "reason: must not be only white space"),
         (
             "exported_at = ",
             'exported_at = "2026-13-45T25:61:61Z" # ',
@@ -580,7 +740,7 @@ def test_intake_tolerates_the_clock_skew_of_a_browser(flow):
         flow.dir,
         flow.export(times=(shifted(-60), ahead), exported_at=ahead),
     )
-    assert done.ratings == 3
+    assert done.ratings == 2
 
 
 def test_a_file_that_is_not_a_rating_is_a_failure_and_a_missing_file_a_usage_error(
@@ -648,12 +808,14 @@ def test_the_export_of_the_page_script_is_taken_in_by_intake(flow):
             "rated_at": now,
             "verdict": "unknown",
             "reason": 'fixture "reason" with a \\ and ä',
+            "exceptions": {"M004": "gap"} if len(item["parts"]) > 1 else {},
         }
         for item in data["items"]
     }
     text = run_node(flow.tmp, page, meta, states)
+    assert text.count("[[rating.except]]") == 1
     download = flow.tmp / f"gate-{digest[:8]}.toml"
     download.write_text(text, encoding="utf-8")
     done = gate.intake(flow.spec, flow.dir, download)
-    assert done.counts == {"unknown": 3}
+    assert (done.counts, done.exceptions) == ({"unknown": 2, "gap": 1}, 1)
     assert (flow.dir / "rating.toml").read_text(encoding="utf-8") == text

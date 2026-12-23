@@ -89,23 +89,31 @@ class ReviewStatus:
 
 
 OLD_GATE = (
-    "this gate directory was written by an earlier babregen; babregen 0.36.0 is the "
-    "last version that reads it"
+    "this gate directory was written by an earlier babregen; babregen {} is the last "
+    "version that reads it"
 )
-"""The one sentence for a gate directory of an earlier babregen, after its path."""
+"""The one sentence for a gate directory of an earlier babregen, after its path; the
+braces take the version."""
+_LAST_GATE = {"gate/2": "2.0.1"}
+"""The last version that reads a gate directory, by its vocabulary; else 0.36.0."""
 
 
-def old_gate(path: Path) -> bool:
-    """Whether `path` is a gate directory that an earlier babregen wrote.
+def old_gate(path: Path) -> str:
+    """The sentence `OLD_GATE` for a gate directory that an earlier babregen wrote, or
+    ``""``.
 
     The one test of the gate commands, of the gate document and of the study report: the
     directory holds ``rating-blind.toml``, or a ``gate.toml`` with another vocabulary than
     `vocab.GATE_VOCABULARY`. A ``gate.toml`` that is no TOML file is not old: the reader
     of the manifest names what is wrong with it.
     """
-    return (path / "rating-blind.toml").exists() or _other_vocabulary(
-        path / "gate.toml", vocab.GATE_VOCABULARY
-    )
+    found = _vocabulary(path / "gate.toml")
+    if (path / "rating-blind.toml").exists() or found not in (
+        None,
+        vocab.GATE_VOCABULARY,
+    ):
+        return OLD_GATE.format(_LAST_GATE.get(str(found), "0.36.0"))
+    return ""
 
 
 OLD_CODING = (
@@ -122,17 +130,18 @@ def old_coding(path: Path) -> bool:
     the directory holds ``answers-own.toml``, or a ``coding.toml`` with another vocabulary
     than `vocab.CODING_VOCABULARY`. A ``coding.toml`` that is no TOML file is not old.
     """
-    return (path / "answers-own.toml").exists() or _other_vocabulary(
-        path / "coding.toml", vocab.CODING_VOCABULARY
-    )
+    return (path / "answers-own.toml").exists() or _vocabulary(
+        path / "coding.toml"
+    ) not in (None, vocab.CODING_VOCABULARY)
 
 
-def _other_vocabulary(manifest: Path, vocabulary: str) -> bool:
+def _vocabulary(manifest: Path) -> object:
+    """The vocabulary that a manifest names; ``None`` for a file that is no TOML file."""
     try:
         data = tomllib.loads(manifest.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return False
-    return data.get("vocabulary") != vocabulary
+        return None
+    return data.get("vocabulary", "")
 
 
 def running_version() -> str:
