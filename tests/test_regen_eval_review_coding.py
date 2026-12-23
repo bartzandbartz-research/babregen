@@ -174,6 +174,10 @@ def test_the_page_asks_three_answers_and_unknown_and_preselects_none(flow):
     assert all(f"<tr><td>{name}</td>" in page for name in RUNS)
     assert "DID NOT RAISE TypeError" in page and "with pytest.raises" not in page
     assert 'href="../a1/bundle.md"' in page and str(flow.root) not in page
+    # the runs name their files alike, so the text of a link says what the file is
+    assert '<a href="../a2/bundle.md" title="../a2/bundle.md">records</a>' in page
+    assert re.search(r'title="\.\./a2/[\w-]+\.py">module of attempt \d</a>', page)
+    assert ">test output of attempt 1</a>" in page and ">bundle.md</a>" not in page
     assert page.count("data-submit-button") >= 1 and "data-submit-below" in page
 
 

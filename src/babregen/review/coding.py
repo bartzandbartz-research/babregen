@@ -584,16 +584,25 @@ def _fails_html(run: Run) -> str:
 
 
 def _links(s: _Session, run: Run) -> str:
-    """Links to the files of a run, relative to the review directory."""
+    """Links to the files of a run, relative to the review directory.
+
+    The text of a link says what the file is, and its title is the path. The files of
+    every run have the same names, so a name as the text would make the links of the runs
+    of one item look like one file.
+    """
     n = run.final_attempt
     module = candidate_file(run, n) if n else None
-    files = ["bundle.md", *([module.name] if module else []), f"evaluations-{n}.txt"]
-    return ", ".join(
-        f'<a href="{esc(Path(os.path.relpath(run.path / f, s.dir)).as_posix())}">'
-        f"{esc(f)}</a>"
-        for f in files
-        if (run.path / f).is_file()
-    )
+    files = [
+        ("bundle.md", "records"),
+        *([(module.name, f"module of attempt {n}")] if module else []),
+        (f"evaluations-{n}.txt", f"test output of attempt {n}"),
+    ]
+    out = []
+    for name, text in files:
+        if (run.path / name).is_file():
+            path = esc(Path(os.path.relpath(run.path / name, s.dir)).as_posix())
+            out.append(f'<a href="{path}" title="{path}">{esc(text)}</a>')
+    return ", ".join(out)
 
 
 def _argument_html(s: _Session, run: Run, row: Mapping[str, object]) -> str:

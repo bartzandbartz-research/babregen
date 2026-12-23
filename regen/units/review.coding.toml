@@ -99,7 +99,8 @@ invariant = """
 The page asks one question for each item, with the answers records, generator, evaluation and
 unknown and a reason. No answer is preselected. The page asks no confidence and nothing about
 the gap report. It shows at most five failures of a run with one line of error each and no log,
-links the files of a run by relative paths, and holds a second button for the submission below
+links the files of a run by relative paths with a text that says what each file is and the
+path as the title, and holds a second button for the submission below
 the table of the answers."""
 reason = """
 A preselected answer is an anchor. The owner chose the three answers on 2026-12-23 in the place
