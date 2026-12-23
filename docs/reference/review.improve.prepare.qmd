@@ -34,10 +34,10 @@ A step whose file exists is not repeated, as in the gate.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                             |
-|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is not started and there is no `material`, it holds files but no ``improve.toml``, or no suggestion passes the checks. |
-|        | [Failed](`babregen.review.improve.Failed`)                 | If the proposer does not deliver.                                                                                                       |
+| Name   | Type                                                       | Description                                                                                                                                                                                                |
+|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is not started and there is no `material`, it holds files but no ``improve.toml``, a file that the suggestions are made from changed before the seal, or no suggestion passes the checks. |
+|        | [Failed](`babregen.review.improve.Failed`)                 | If the proposer does not deliver.                                                                                                                                                                          |
 
 ## Examples {.doc-section .doc-section-examples}
 

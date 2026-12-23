@@ -193,7 +193,7 @@ accepted patch is committed alone.
 | [review.improve.prepare](review.improve.prepare.qmd#babregen.review.improve.prepare) | Ask the proposer, check its suggestions, seal and write the page ``improve.html``. |
 | [review.improve.intake](review.improve.intake.qmd#babregen.review.improve.intake) | Take in the answers of the page and write the patches. Nothing else is written. |
 | [review.improve.check](review.improve.check.qmd#babregen.review.improve.check) | Verify a directory of suggestions as far as it has come, as the gate does. |
-| [review.improve.apply](review.improve.apply.qmd#babregen.review.improve.apply) | Apply each accepted patch and commit it alone. |
+| [review.improve.apply](review.improve.apply.qmd#babregen.review.improve.apply) | Apply each accepted patch that is not applied yet and commit it alone. |
 | [review.improve.report](review.improve.report.qmd#babregen.review.improve.report) | What a directory of suggestions says, as Markdown. |
 | [review.improve.patched](review.improve.patched.qmd#babregen.review.improve.patched) | The files that a unified diff changes, with their new texts. |
 | [review.improve.sentence_fault](review.improve.sentence_fault.qmd#babregen.review.improve.sentence_fault) | Why changed files are no edit of prose that may reach the bundle, or ``""``. |
