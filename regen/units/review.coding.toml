@@ -132,7 +132,10 @@ scope = "draw, prepare: planted suggestions"
 invariant = """
 draw gives, from a seed and the honest category of each item, the drawn items with the category
 assigned to each, using SHA-256 only: the same input gives the same draw, each item is drawn
-with probability 0.1, and the assigned category is never the honest one. A drawn item shows the
+with probability 0.1, and the assigned category is never the honest one. The items of one
+failure pattern show different categories after the draw as before it: a category that another
+item of the pattern shows is not assigned, and an item with no category left is not drawn. The
+items are written to coding.toml with the seal and not before. A drawn item shows the
 planted suggestion for every run of it. A run whose suggestion was not delivered, or names a
 place that bundle.md of the run does not hold, forms an item without a suggestion that is never
 drawn and is answered like the others."""
@@ -187,7 +190,8 @@ public contract of bundle.md with their line numbers, the test functions that fa
 error for each failure, and the module that the run wrote. It holds no log and no other part of
 the bundle. Prepared.largest is the number of characters of the brief with the largest section,
 which is one request to a model. The place that a suggestion names is copied to the page from
-bundle.md of its run."""
+bundle.md of its run. The proposer script of the tutorial names the assigned category in the
+request of a planted suggestion and in no request of the honest pass."""
 reason = """
 A request that is larger than the context of a local model fails late, or the server cuts it
 without a word. A request that is small and whose size is printed can be compared with the
@@ -196,6 +200,7 @@ evaluations = [
     "test_the_material_of_a_run_is_compact_and_holds_no_log",
     "test_the_place_of_a_suggestion_is_copied_from_the_bundle_of_its_run",
     "test_the_proposer_scripts_refuse_an_over_size_request_before_sending",
+    "test_the_planted_request_of_the_script_names_the_assigned_category",
 ]
 decisions = ["one-step-coding"]
 
@@ -218,12 +223,14 @@ scope = "check"
 invariant = """
 check compares coding.toml with the run files, the items with the runs, seal.toml with the
 manifest, the page and, after the intake, the sealed files, the draw with the seed, and
-categories.toml with the rating and the opened draw. It names each file that does not fit."""
+categories.toml with the rating and the opened draw. It names each file that does not fit, and a
+suggestion that an item names and the sealed file no longer holds."""
 reason = """
 A reader of an archive must be able to see that the answers belong to the runs, that the draw
 is the one that the seed gives, and that no file was changed after the intake."""
 evaluations = [
     "test_check_names_a_file_changed_after_the_intake",
+    "test_check_names_a_suggestion_removed_after_the_intake",
     "test_check_compares_the_patterns_with_the_run_files",
 ]
 decisions = ["one-step-coding"]

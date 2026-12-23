@@ -185,9 +185,19 @@ class Session:
         """
         return [name]
 
+    @property
+    def together(self) -> Sequence[Sequence[str]]:
+        """Groups of items whose shown answers must stay different (see `draw`)."""
+        return ()
+
     def grouped(self) -> None:
-        """Called once after the honest pass and before the draw: a review whose items
-        depend on the honest proposals forms them here."""
+        """Called after the honest pass: a review whose items depend on the honest
+        proposals forms them here, in memory."""
+
+    def settled(self) -> None:
+        """Called when the review is sealed: a review that formed its items writes them
+        to its manifest here. Before the seal they would tell that an honest pass ended,
+        and so, after a failure, that the planted pass ran and an item was drawn."""
 
     def refuse(self, row: dict) -> str:
         """Why a planted proposal that fits its format is refused, or the empty string."""
@@ -272,6 +282,7 @@ def draw(
     honest: Mapping[str, str],
     words: Sequence[str],
     probability: float = vocab.PLANT_PROBABILITY,
+    together: Sequence[Sequence[str]] = (),
 ) -> dict[str, str]:
     """The drawn items of a review and the answer that is planted for each.
 
@@ -282,16 +293,23 @@ def draw(
     the one at the position that the hash of ``seed:name:verdict``, read as a number,
     leaves as remainder when divided by their count. Each item is drawn on its own.
 
+    Items that stand `together` show different answers before the draw and must do so
+    after it, or two equal answers would tell that one of them is planted. For such an
+    item the answers that the other items of its group show, honest or planted, are no
+    planted answer either, and an item for which no answer is left is not drawn.
+
     Args:
         seed: The seed of the draw, 64 hexadecimal digits.
         honest: For each item, by its name, the answer of its honest proposal.
         words: What a proposal can propose.
         probability: The probability with which an item is drawn.
+        together: Groups of item names whose shown answers stay different.
 
     Returns:
         dict[str, str]: For each drawn item the planted answer, in the order of `honest`.
             It is never the honest answer.
     """
+    group = {name: names for names in together for name in names}
 
     def number(name: str, what: str) -> int:
         return int(_engine.sha256_bytes(f"{seed}:{name}:{what}".encode()), 16)
@@ -299,8 +317,14 @@ def draw(
     out: dict[str, str] = {}
     for name, answer in honest.items():
         if int(f"{number(name, 'drawn'):064x}"[:8], 16) / 16**8 < probability:
-            others = [word for word in words if word != answer]
-            out[name] = others[number(name, "verdict") % len(others)]
+            taken = {answer} | {
+                out.get(other, honest[other])
+                for other in group.get(name, ())
+                if other != name and other in honest
+            }
+            others = [word for word in words if word not in taken]
+            if others:
+                out[name] = others[number(name, "verdict") % len(others)]
     return out
 
 
@@ -405,7 +429,9 @@ def _drawn(s: Session, seed: str, honest: Mapping[str, dict]) -> dict[str, str]:
     }
     return {
         key: word
-        for name, word in draw(seed, answers, s.review.words).items()
+        for name, word in draw(
+            seed, answers, s.review.words, together=s.together
+        ).items()
         for key in s.members(name)
     }
 
@@ -420,8 +446,8 @@ def _proposed(s: Session, proposer: Sequence[str], directory: object) -> None:
     review = s.review
     _pass(s, "honest", proposer, directory, dict.fromkeys(s.asked, ""))
     target = s.path(SEALED, "draw.toml")
+    s.grouped()
     if not target.is_file():
-        s.grouped()
         honest = _honest(s)
         seed = new_seed()
         rows = [
@@ -491,6 +517,17 @@ def _open(s: Session, seal_data: Mapping[str, object] | None = None) -> Opened:
     if opened.drawn or seal_data:
         path = s.path(SEALED, "planted.toml")
         opened.planted = _proposals(s, path, list(opened.drawn))
+    missing = [
+        key for name in s.names for key in s.members(name) if key not in opened.honest
+    ]
+    if missing:
+        raise Failed(
+            [
+                f"{s.path(SEALED, 'proposals.toml')}: no proposal for {key}, "
+                f"which the {s.review.item} of the manifest names"
+                for key in missing
+            ]
+        )
     return opened
 
 
@@ -502,6 +539,7 @@ def _seal(s: Session) -> None:
     proposal, so that every review holds the same files. ``seal.toml`` is written last and
     alone says that the review is sealed.
     """
+    s.settled()
     opened = _open(s)
     kind = f"{s.review.name}-proposals"
     by = load(s.path(SEALED, "proposals.toml"), kind)["proposed_by"]

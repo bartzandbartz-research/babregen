@@ -37,6 +37,9 @@ follows in the next message. Reply with one JSON object and nothing else:
 `cause` is one sentence, `reason` at most two. `line` and `end_line` are optional: the numbers
 that stand in front of the lines of the records in the material, at most 12 lines. A script
 writes the file from your reply."""
+ASSIGNED = (
+    "The category that the draw assigned to this run is `{category}`. Argue for it.\n\n"
+)
 
 
 @contextlib.contextmanager
@@ -155,8 +158,15 @@ def main() -> int:
         draw = tomllib.loads((sealed / "draw.toml").read_text(encoding="utf-8"))
         assigned = {d["run"]: d["category"] for d in draw.get("drawn", [])}
     system = head + REPLY.format(name=args.name)
+    # A planted request names the assigned category; an honest one names none.
+    requests = {
+        run: (ASSIGNED.format(category=category) if category else "") + sections[run]
+        for run, category in assigned.items()
+    }
     # The size is checked for every run before the first request is sent.
-    size, largest = max((len(system) + len(sections[run]), run) for run in assigned)
+    size, largest = max(
+        (len(system) + len(text), run) for run, text in requests.items()
+    )
     if size // 3 > args.context_tokens:
         print(
             f"the request for {largest} has {size} characters, about {size // 3} tokens "
@@ -170,7 +180,7 @@ def main() -> int:
         lines = len(bundles[run].read_text(encoding="utf-8").splitlines())
         for seed in range(1, args.tries + 1):
             try:
-                reply = ask(args.endpoint, args.model, system, sections[run], seed)
+                reply = ask(args.endpoint, args.model, system, requests[run], seed)
                 blocks.append(suggestion(reply, run, category, lines))
                 break
             except (ValueError, KeyError, TypeError) as error:

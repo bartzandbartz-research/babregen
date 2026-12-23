@@ -74,7 +74,7 @@ and its llama.cpp engine, a context length of 32768 and one prediction at a time
 listings ran from the tools to the publication, and the study went on in
 [the terminal](full-workflow-terminal.qmd). The hash of the model file was the value of
 @sec-fw-hash, and the outputs were those of the page. The listings
-now name the tag `babregen-v1.0.0`. It differs from that state in the pin of babregen,
+now name the tag `babregen-v2.0.0`. It differs from that state in the pin of babregen,
 the lock files, the comments of one template, the table `[plan.generator]` of the plan
 template, which now also holds the sampling and the time limit of a scoring call, the new
 template `protocol.toml`, which is the protocol record as data, and the file `agents.toml`,
@@ -362,17 +362,17 @@ its own:
 cd ~
 mkdir ~/regen-study
 cd ~/regen-study
-git clone --branch babregen-v1.0.0 https://github.com/bartzandbartz-research/babregen-examples.git
+git clone --branch babregen-v2.0.0 https://github.com/bartzandbartz-research/babregen-examples.git
 cd babregen-examples/mathregen
 git switch -c study
 uv sync
 pwd
 ```
 
-The tag `babregen-v1.0.0` is the state of the examples that was checked against babregen
-1.0.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+The tag `babregen-v2.0.0` is the state of the examples that was checked against babregen
+2.0.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 1.0.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 2.0.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -415,7 +415,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 1.0.0`, then `26 passed`, then
+The expected output is `babregen 2.0.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -424,7 +424,7 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 1.0.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 2.0.0, the clone is not at the tag: repeat @sec-fw-clone.
 An older release lacks commands and files that the listings of this page and of the
 study use.
 
@@ -890,12 +890,12 @@ that the first push set, and leaves it empty otherwise.
 |:--|:--|:--|
 | `git add` says that a path matches no file, or names a directory `regen/regen/` | the command was typed in `regen/` or in another directory | `cd ~/regen-study/babregen-examples/mathregen`, then repeat the listing (@imp-fw-directory) |
 | `lms ps` lists `qwen4-35b-a3b:2` | the model was loaded twice | `lms unload "qwen4-35b-a3b:2"` |
-| `uv run babregen --version` prints a version below 1.0.0 | the clone is not at the tag `babregen-v1.0.0` | clone again with `--branch babregen-v1.0.0`, then `uv sync` |
+| `uv run babregen --version` prints a version below 2.0.0 | the clone is not at the tag `babregen-v2.0.0` | clone again with `--branch babregen-v2.0.0`, then `uv sync` |
 | `babregen check --strict` reports `COMPACT06` for `my-study.toml` | `add decision` was typed without `--cite` | before the commit: `rm regen/decisions/my-study.toml`, then repeat the listing of @sec-fw-freeze with `--cite` |
 | `babregen plan` says that the plan names a unit without a unit record, or that the decision record does not exist | the plan file was changed, or `add decision` was not run | run the listing with `add decision` first; in a changed plan, write the units as `mathregen.fibonacci` and `mathregen.primes` |
 | a push to `publish` ends with "Could not read from remote repository" | `PUBLISH` holds the address of the placeholder or another address that you cannot push to | set `PUBLISH` to your address and type the listing of @sec-fw-publish again |
 | a push to `publish` is rejected with "already exists" or "fetch first" | `ARCHIVE` or `PUBLISHED_TAG` names an archive that the server holds already, for example an earlier study of babregen-examples | list the taken names with the `git ls-remote` of @sec-fw-publish, set both variables to a free number, and push again; never force the push |
-| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v1.0.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v1.0.0` |
+| `cp` says that `templates/study/...` does not exist | the clone is not at the tag `babregen-v2.0.0`, or the command was typed in another directory | `cd ~/regen-study/babregen-examples/mathregen`; if the folder `templates` is missing there, clone again with `--branch babregen-v2.0.0` |
 
 : Common problems. {#tbl-fw-trouble}
 

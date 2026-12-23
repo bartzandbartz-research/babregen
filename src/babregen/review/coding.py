@@ -423,8 +423,19 @@ class _Session(_sealed.Session):
         item = next(i for i in self.items if i["id"] == name)
         return _engine.strings(item, "runs") if item["suggested"] else []
 
+    @property
+    def together(self) -> list[list[str]]:
+        found: dict[str, list[str]] = {}
+        for item in self.items:
+            if item["suggested"]:
+                found.setdefault(str(item["pattern"]), []).append(str(item["id"]))
+        return list(found.values())
+
     def grouped(self) -> None:
         _group(self)
+
+    def settled(self) -> None:
+        _sealed.dump(self.path("coding.toml"), "coding", self.coding)
 
     def refuse(self, row: dict) -> str:
         return _place_problem(self, row)
@@ -486,7 +497,8 @@ def _groups(
 
 
 def _group(s: _Session) -> None:
-    """Form the items from the honest suggestions and add them to ``coding.toml``.
+    """Form the items from the honest suggestions, in memory; the seal writes them to
+    ``coding.toml``.
 
     A suggestion whose place is not in ``bundle.md`` of its run counts as not delivered:
     it is removed from ``sealed/proposals.toml``, and the log says so.
@@ -506,14 +518,16 @@ def _group(s: _Session) -> None:
             kept.append(row)
     _sealed.dump(path, "coding-proposals", {**data, "proposal": kept})
     s.coding["item"] = _groups(s, {str(row["run"]): row for row in kept})
-    _sealed.dump(s.path("coding.toml"), "coding", s.coding)
 
 
 # --------------------------------------------------------------- the draw and the page
 
 
 def draw(
-    seed: str, honest: Mapping[str, str], probability: float = vocab.PLANT_PROBABILITY
+    seed: str,
+    honest: Mapping[str, str],
+    probability: float = vocab.PLANT_PROBABILITY,
+    together: Sequence[Sequence[str]] = (),
 ) -> dict[str, str]:
     """The drawn items of a coding and the category that is planted for each.
 
@@ -524,10 +538,16 @@ def draw(
     if the hash of ``seed:I<n>:verdict`` is an even number, else the second. An item
     without a suggestion is not in `honest` and is never drawn.
 
+    The items of one failure pattern show different categories, because the honest
+    category separates them. They do so after the draw too: a category that another item
+    of the pattern shows is not planted, and an item for which no category is left is not
+    drawn. Two equal categories in one pattern would tell that one of them is planted.
+
     Args:
         seed: The seed of the draw, 64 hexadecimal digits.
         honest: For each item with a suggestion the category of its honest suggestions.
         probability: The probability with which an item is drawn.
+        together: For each failure pattern with more than one item, the ids of its items.
 
     Returns:
         dict[str, str]: For each drawn item the planted category, never the honest one.
@@ -540,7 +560,7 @@ def draw(
         print(draw("0" * 64, honest))
         ```
     """
-    return _sealed.draw(seed, honest, _WORDS, probability)
+    return _sealed.draw(seed, honest, _WORDS, probability, together)
 
 
 def _fails_html(run: Run) -> str:

@@ -11,7 +11,7 @@ both share and nothing specific to either:
 
 - `formats`: the file formats of every step, one table, a strict `load` and a
   byte-stable `dump`;
-- `vocab`: the closed vocabularies (categories, verdicts, confidence);
+- `vocab`: the closed vocabularies (categories, verdicts);
 - `runs`: reading a run directory;
 - `page`: the page engine, `build_page`.
 

@@ -303,7 +303,8 @@ writes `categories.toml` with one block `[[category]]` for each run: `run`, `uni
 `item`, `category`, `reason`, `cause` (the sentence that the page showed), `proposal`, `honest`
 and `planted`. `coding check` proves for a coding what `gate check` proves for a gate, and the
 same limits hold. Four more belong to the coding. Items are formed by the honest suggestions, so
-two items with the same failures tell the person that the agent saw two categories there. One
+two items with the same failures tell the person that the agent saw two categories there. The
+draw keeps their categories different, so an item of such a pattern is planted less often. One
 pattern can hold several causes, and the item gets one answer. The person gives no answer
 without a suggestion, no confidence and no judgement of the gap report. Missing and ambiguous
 knowledge are one category.

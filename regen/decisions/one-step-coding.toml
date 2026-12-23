@@ -37,12 +37,17 @@ module that the run wrote. No log is sent. A run whose suggestion is not deliver
 place that does not exist, forms an item without a suggestion and is answered like the others.
 (4) Each item with a suggestion is drawn on its own with probability 0.1. A drawn item shows a
 planted suggestion for every run of it: the agent argues for a category that the command
-assigns among the two that are not the honest one. The draw is a function of a seed and of the
-honest categories that uses SHA-256 only (babregen.review.coding.draw), and the seed is sealed.
+assigns among the two that are not the honest one. The items of one failure pattern show
+different categories, and they do so after the draw: a category that another item of the pattern
+shows is not planted, and an item for which no category is left is not drawn. The draw is a
+function of a seed, of the honest categories and of the patterns that uses SHA-256 only
+(babregen.review.coding.draw), and the seed is sealed.
 (5) Until the submission, the draw and the honest suggestions lie in sealed/, which .gitignore
 keeps out of every commit. seal.toml holds salted hashes of the sealed files and the hash of
 the page. The page, coding.toml, seal.toml, the output of the commands and the names and the
-number of the files do not say whether an item was drawn. Nothing reads sealed/ before the
+number of the files do not say whether an item was drawn. The items are written to coding.toml
+with the seal and not before, so a preparation that failed leaves the same files whichever pass
+failed. Nothing reads sealed/ before the
 intake but `babregen coding prepare` and the proposer that it starts. The intake opens the
 draw: it writes categories.toml with one row for each run, and sealed/ is committed with the
 rating.
@@ -63,7 +68,9 @@ model names the cause are no longer asked. Missing and ambiguous knowledge are o
 byte-level pinning has no category of its own. A failure pattern can hold several causes; the
 item gets one answer. The items are formed by the honest suggestions, so two items with the same
 failures tell the rater that the agent, in its honest pass, saw two categories there; this
-holds for a drawn item too, and nothing is built against it. The quotes of a proposal are no
+holds for a drawn item too, and nothing is built against it. In such a pattern a drawn item has
+fewer categories to plant, and with three items none, so its items are planted less often than
+with probability 0.1. The quotes of a proposal are no
 longer checked against their files by a second agent: the page shows one place that the command
 copies from bundle.md. The planted category is never the honest one, which makes agreement by
 chance less likely and not impossible. With few items a study often has no drawn item, so the

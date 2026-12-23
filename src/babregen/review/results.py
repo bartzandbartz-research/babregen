@@ -347,7 +347,8 @@ def coding_report(root: Path, directory: Path | str) -> str:
     order = (*vocab.names(vocab.CODINGS), vocab.TOOL_FAILURE)
     lines = [
         (
-            f"coding {rel}: {len(rows)} runs in {len(items)} items, rater "
+            f"coding {rel}: {len(rows)} run{'s' * (len(rows) != 1)} in "
+            f"{len(items)} item{'s' * (len(items) != 1)}, rater "
             f"{document['rater']}"
         ),
         f"a report is no check: `babregen coding check {rel}` verifies the files",

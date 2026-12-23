@@ -56,7 +56,9 @@ def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
     summary = ", ".join(
         f"{word} {count}" for word, count in sorted(done.counts.items())
     )
-    print(f"took in rating.toml: {done.ratings} answers (runs: {summary})")
+    print(
+        f"took in rating.toml: {done.ratings} answer{'s' * (done.ratings != 1)} (runs: {summary})"
+    )
     print("wrote categories.toml")
     count = len(done.planted)
     print(

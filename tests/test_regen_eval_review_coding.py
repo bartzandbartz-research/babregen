@@ -10,9 +10,12 @@ script of the tests. Every datum is a fixture; no category is the answer of a pe
 
 from __future__ import annotations
 
+import http.server
+import json
 import re
 import subprocess
 import sys
+import threading
 from functools import partial
 from pathlib import Path
 
@@ -210,6 +213,12 @@ def test_the_draw_is_reproducible_and_never_plants_the_honest_category(flow):
     assert 0 < len(drawn) < 100 and PLANT_PROBABILITY == 0.1
     assert all(word in WORDS and word != honest[name] for name, word in drawn.items())
     assert set(coding.draw("cd" * 32, honest)) != set(drawn)
+    # the items of one pattern show different categories after the draw too
+    two, three = dict(zip(("I1", "I2"), WORDS)), dict(zip(("I1", "I2", "I3"), WORDS))
+    both = coding.draw("ab" * 32, two, 1.0, [["I1", "I2"]])
+    assert both == {"I1": WORDS[2], "I2": WORDS[0]}
+    assert coding.draw("ab" * 32, three, 1.0, [["I1", "I2", "I3"]]) == {}
+    assert len(coding.draw("ab" * 32, three, 1.0)) == 3
     flow.complete(drawn=["I1"])
     draw = load(flow.sealed("draw"), "coding-draw")
     # the seed that is sealed gives the drawn item, and every run of it is planted
@@ -323,6 +332,8 @@ def test_a_failed_pass_says_one_fixed_sentence_and_the_next_call_resumes(flow):
     log = (flow.dir / "sealed/propose.log").read_text()
     assert "prepare: pass planted: the proposer exited with 1" in log
     assert not (flow.dir / "seal.toml").exists()
+    # the items are formed from the honest pass: before the seal the manifest holds none
+    assert "[[item]]" not in (flow.dir / "coding.toml").read_text()
     before = {name: flow.sealed(name).read_bytes() for name in ("proposals", "draw")}
     done = flow.prepare()  # the seed of this call is not used: the draw is there
     assert (
@@ -401,6 +412,69 @@ def test_check_names_a_file_changed_after_the_intake(flow, file, old, new, probl
     path.write_text(text.replace(old, new, 1))
     problems = coding.check(flow.spec, flow.dir).problems
     assert any(line.startswith(problem) for line in problems), problems
+
+
+def test_check_names_a_suggestion_removed_after_the_intake(flow):
+    flow.complete()
+    path = flow.sealed("proposals")
+    head, first, rest = path.read_text().partition("[[proposal]]")
+    path.write_text(
+        head + rest.partition("[[proposal]]")[1] + rest.partition("[[proposal]]")[2]
+    )
+    assert coding.check(flow.spec, flow.dir).problems
+
+
+def test_the_planted_request_of_the_script_names_the_assigned_category(flow):
+    bodies = []
+
+    class Model(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            bodies.append(body["messages"][1]["content"])
+            reply = {
+                "category": "generator",
+                "cause": "A cause.",
+                "reason": "A reason.",
+            }
+            text = json.dumps(
+                {"choices": [{"message": {"content": json.dumps(reply)}}]}
+            )
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(text.encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    endpoint = f"http://127.0.0.1:{server.server_port}/x"
+    script = [sys.executable, str(SCRIPTS / "propose_coding.py"), "{pass}", "{dir}"]
+    seed, fresh = (
+        seed_for({f"I{n}": "generator" for n in (1, 2)}, ["I2"]),
+        _sealed.new_seed,
+    )
+    _sealed.new_seed = lambda: seed
+    try:
+        coding.prepare(
+            flow.spec,
+            flow.dir,
+            flow.runs,
+            [*script, "--model", "m", "--endpoint", endpoint],
+        )
+    finally:
+        _sealed.new_seed = fresh
+        server.shutdown()
+    (drawn,) = load(flow.sealed("draw"), "coding-draw")["drawn"]
+    assert drawn["run"] == "b1" and drawn["category"] != "generator"
+    honest, planted = bodies[:4], bodies[4:]
+    assert not any("the draw assigned" in text for text in honest)
+    (text,) = planted
+    assert text.startswith(
+        f"The category that the draw assigned to this run is `{drawn['category']}`."
+    )
+    (row,) = load(flow.sealed("planted"), "coding-proposals")["proposal"]
+    assert row["category"] == drawn["category"]
 
 
 def test_check_compares_the_patterns_with_the_run_files(flow):

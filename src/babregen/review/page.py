@@ -7,9 +7,8 @@ A `PageSpec` lists ordered items. Per item the page offers a start button (the t
 noted), the facts and one set of fields that locks when saved (the time is noted). A saved
 answer can be opened again until the answers are submitted or downloaded: the stage is
 final, not the single save. A table at the end of the page lists the answers before they are
-sent. Both steps use it, one page for each stage: the two pages of the coding
-(the own answer; the final answer after the proposal) and the page of the gate (one item
-per survivor).
+sent. Both reviews use it, one page each: the page of the coding (one item for the runs of
+one cause) and the page of the gate (one item per survivor).
 
 The page is a single file with the style sheet and the script inlined, no external
 resource, no timestamp and no absolute path, so the same spec gives the same bytes.
