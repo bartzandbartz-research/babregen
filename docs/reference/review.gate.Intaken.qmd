@@ -1,23 +1,24 @@
 # review.gate.Intaken { #babregen.review.gate.Intaken }
 
 ```python
-review.gate.Intaken(ratings, counts, planted)
+review.gate.Intaken(ratings, exceptions, counts, planted)
 ```
 
 What `intake` did.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
-| Name    | Type                                                                        | Description                                                                                                                                                                                                                                               |
-|---------|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| ratings | [int](`int`)                                                                | The number of ratings in the file.                                                                                                                                                                                                                        |
-| counts  | [dict](`dict`)\[[str](`str`), [int](`int`)\]                                | The ratings per word of `vocab.RATINGS`.                                                                                                                                                                                                                  |
-| planted | [tuple](`tuple`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\], ...\] | The opened draw: for each drawn mutant ``unit``, ``id``, ``proposal`` (the planted verdict that the page showed), ``honest`` (the verdict of the honest proposal), ``verdict`` (the rating) and ``followed`` (whether the rating is the planted verdict). |
+| Name       | Type                                                                        | Description                                                                                                                                                                                                                                                                             |
+|------------|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ratings    | [int](`int`)                                                                | The number of answers in the file, one for each item.                                                                                                                                                                                                                                   |
+| exceptions | [int](`int`)                                                                | The survivors that got a verdict of their own.                                                                                                                                                                                                                                          |
+| counts     | [dict](`dict`)\[[str](`str`), [int](`int`)\]                                | The survivors per word of `vocab.RATINGS`.                                                                                                                                                                                                                                              |
+| planted    | [tuple](`tuple`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\], ...\] | The opened draw: for each drawn item ``item``, ``survivors`` (their ids), ``proposal`` (the planted verdict that the page showed), ``honest`` (the verdict of the honest proposals), ``verdict`` (the answer to the item) and ``followed`` (whether the answer is the planted verdict). |
 
 ## Examples {.doc-section .doc-section-examples}
 
 ```{python}
 from babregen.review.gate import Intaken
 
-print(Intaken(3, {"gap": 3}, ()).ratings)
+print(Intaken(2, 0, {"gap": 3}, ()).ratings)
 ```

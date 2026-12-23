@@ -8,7 +8,7 @@ Where a gate directory stands, and what moves it on.
 
 The stage is found from ``gate.toml``, ``seal.toml``, ``gate.html``, ``rating.toml``
 and ``verdicts.toml`` and from git. Nothing below ``sealed/`` is read or hashed, and
-the answer does not say whether a mutant was drawn.
+the answer does not say whether an item was drawn.
 
 ## Returns {.doc-section .doc-section-returns}
 

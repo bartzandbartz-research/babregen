@@ -37,18 +37,23 @@ from babregen.review.vocab import VERDICTS
 spec = PageSpec(
     title="Demo",
     items=(Item("a", "A", facts_html="<p>facts</p>",
-                consts={"unit": "u", "id": "M1"}),),
+                consts={"item": "I1", "unit": "u"},
+                parts=(("M1", "mutant 1"), ("M2", "mutant 2"))),),
     questions=(Question("verdict", "Verdict", choices=VERDICTS),
-               Question("reason", "Reason", kind="text")),
+               Question("reason", "Reason", kind="text"),
+               Question("own", "Judged differently", kind="apart",
+                        choices=VERDICTS, required=False, of="verdict")),
     start_key="shown_at", save_key="rated_at",
     meta=(MetaField("rater", "Your name"),),
     kind="gate-rating", file_prefix="demo",
     top=(Column("format", "const", value=1), Column("rater", "meta"),
          Column("page_sha256", "meta"), Column("exported_at", "meta")),
-    columns=(Column("unit", "item"), Column("id", "item"),
+    columns=(Column("item", "item"),
              Column("verdict", "state"), Column("reason", "state"),
              Column("shown_at", "state"), Column("rated_at", "state"),
              Column("proposal", "const", value="gap")),
+    part_columns=(Column("unit", "item"), Column("id", "part"),
+                  Column("verdict", "state")),
 )
 page = build_page(spec)
 print(page == build_page(spec), "checked" in page, len(page) > 1000)

@@ -9,21 +9,24 @@ A gate as data, from its manifest, its seal and its result files.
 The document is what a report on a study reads. It exists for every stage of a gate:
 ``exists`` says whether ``gate.toml`` is there, and ``missing`` lists the result files
 that are not. A started gate adds ``manifest`` and ``survivors``, a sealed one
-``seal``. A finished gate adds ``rater``, ``rows``, ``verdicts`` (the count of each
-rating), ``planted`` and ``honest`` (each with ``shown``, the number of proposals of
-that sort, and ``followed``, how many of them the rating equals).
+``seal``. A finished gate adds ``rater``, ``rows``, ``items``, ``exceptions`` (the
+number of survivors with a verdict of their own), ``verdicts`` (the survivors per
+rating), ``planted`` and ``honest`` (each with ``shown``, the number of items with
+proposals of that sort, and ``followed``, how many of them the answer equals).
 
 A row holds, for one survivor in the order of the manifest, ``unit``, ``id``,
-``proposal`` (the verdict that the page showed), ``honest`` (the verdict of the
-honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
-``verdict`` (the rating), ``followed`` (whether the rating is the shown verdict) and
-the ``reason``.
+``item``, ``proposal`` (the verdict that the page showed), ``honest`` (the verdict of
+the honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
+``verdict`` (the rating: the answer to its item, or its exception), ``group`` (the
+answer to its item), ``followed`` (whether the rating is the shown verdict) and the
+``reason``. An item holds ``item``, ``survivors`` (their ids), ``proposal``,
+``honest``, ``drawn``, ``verdict`` (the answer), ``followed`` and ``reason``.
 
 The function reads no file below ``sealed/``. It checks what the
 result files say about each other: the seal names ``gate.toml``, the rating names
-the page of the seal, one rater wrote both result files, they name the survivors of
-the manifest, and a verdict is the rating. The rest is left to ``babregen gate
-check``.
+the page of the seal, one rater wrote both result files, they name the items and the
+survivors of the manifest, and the verdict of a survivor is the answer to its item or
+its exception. The rest is left to ``babregen gate check``.
 
 ## Parameters {.doc-section .doc-section-parameters}
 

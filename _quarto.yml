@@ -583,6 +583,8 @@ website:
                     file: docs/reference/review.gate.check.qmd
                   - text: "excerpt"
                     file: docs/reference/review.gate.excerpt.qmd
+                  - text: "place"
+                    file: docs/reference/review.gate.place.qmd
                   - text: "reached_from"
                     file: docs/reference/review.gate.reached_from.qmd
                   - text: "Prepared"
@@ -965,6 +967,7 @@ quartodoc:
         - review.gate.intake
         - review.gate.check
         - review.gate.excerpt
+        - review.gate.place
         - review.gate.reached_from
         - review.gate.Prepared
         - review.gate.Intaken

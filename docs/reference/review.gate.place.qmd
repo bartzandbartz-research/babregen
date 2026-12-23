@@ -1,0 +1,37 @@
+# review.gate.place { #babregen.review.gate.place }
+
+```python
+review.gate.place(source, line)
+```
+
+The place of a line of a module: the lines of its statement and of its feeders.
+
+The rule reads the syntax tree and uses no model. The statement of a line is the
+innermost statement that holds it; of a compound statement (``if``, ``for``, ``with``,
+...) only the header counts, and a definition inside the function counts as one
+statement. A statement that assigns exactly one name which exactly one other statement
+of the same function reads belongs to the place of that reader: a change of it can
+only act through the reader. Two survivors with the same place change the same
+computation, and the gate asks them together.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                   | Default    |
+|--------|--------------|-------------------------------|------------|
+| source | [str](`str`) | The text of the module.       | _required_ |
+| line   | [int](`int`) | A line of the module, from 1. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                                                                                                                                                              |
+|--------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[int](`int`), ...\] | tuple[int, ...]: The lines of the place, sorted. They hold `line`. A line outside every statement of its function, such as the line of a ``def``, is a place of its own. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.gate import place
+
+source = "def f(x):\n    bound = x + 1\n    ok = x < bound\n    return ok, x\n"
+print(place(source, 2), place(source, 3), place(source, 4))
+```

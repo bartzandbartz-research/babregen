@@ -318,10 +318,11 @@ and the steps of the coding and of the gate.
 | [review.coding.status](review.coding.status.qmd#babregen.review.coding.status) | Where a coding directory stands, and what moves it on. |
 | [review.coding.page_problem](review.coding.page_problem.qmd#babregen.review.coding.page_problem) | Why ``coding.html`` of a sealed coding is not the page that the files give. |
 | [review.gate.prepare](review.gate.prepare.qmd#babregen.review.gate.prepare) | Take a gate from the mutation files to its page, in one call. |
-| [review.gate.draw](review.gate.draw.qmd#babregen.review.gate.draw) | The drawn mutants of a gate and the verdict that is planted for each. |
+| [review.gate.draw](review.gate.draw.qmd#babregen.review.gate.draw) | The drawn items of a gate and the verdict that is planted for each. |
 | [review.gate.intake](review.gate.intake.qmd#babregen.review.gate.intake) | Take in the rating file of the page, and open the draw. |
 | [review.gate.check](review.gate.check.qmd#babregen.review.gate.check) | Verify a gate directory as far as it has come. |
-| [review.gate.excerpt](review.gate.excerpt.qmd#babregen.review.gate.excerpt) | The definition that holds the changed lines, numbered, the changed lines marked ``>``. |
+| [review.gate.excerpt](review.gate.excerpt.qmd#babregen.review.gate.excerpt) | The definition that holds the lines `marked`, numbered, these lines marked ``>``. |
+| [review.gate.place](review.gate.place.qmd#babregen.review.gate.place) | The place of a line of a module: the lines of its statement and of its feeders. |
 | [review.gate.reached_from](review.gate.reached_from.qmd#babregen.review.gate.reached_from) | The public names through which a line of a module is reached, each with its calls. |
 | [review.gate.Prepared](review.gate.Prepared.qmd#babregen.review.gate.Prepared) | What `prepare` did. |
 | [review.gate.Intaken](review.gate.Intaken.qmd#babregen.review.gate.Intaken) | What `intake` did. |

@@ -6,19 +6,22 @@ review.gate.check(spec, directory)
 
 Verify a gate directory as far as it has come.
 
-Always checked: the hashes of the mutation files and of ``gate.toml``, ``seal.toml``
-against its facts, and that ``seal.toml``, ``rating.toml`` and ``verdicts.toml`` equal
-their committed version and were committed once (a file that waits for its commit is a
-note). Before the intake nothing below ``sealed/`` is read. Once ``rating.toml``
-exists, ``sealed/`` must be present and is read: its files have the hashes of the
-seal, the draw is computed again from its
-seed (`draw`), the planted proposals are those of the drawn mutants and argue for the
-verdict of the draw, the page is rebuilt and compared with the hash of the seal and
+Always checked: the hashes of the mutation files and of ``gate.toml``, that the places
+and the survivors of ``gate.toml`` are those that the mutation files and the source
+give (`place`), ``seal.toml`` against its facts, and that ``seal.toml``,
+``rating.toml`` and ``verdicts.toml`` equal their committed version and were committed
+once (a file that waits for its commit is a note). Before the intake nothing below
+``sealed/`` is read. Once ``rating.toml`` exists, ``sealed/`` must be present and is
+read: its files have the hashes of the seal, the draw is computed again from its seed
+(`draw`), the planted proposals are those of the survivors of the drawn items and
+argue for the verdict of the draw, the items are the groups that the places and the
+honest proposals give, the page is rebuilt and compared with the hash of the seal and
 with ``gate.html``, the rating is checked as the intake checks it, and
-``verdicts.toml`` must hold each rating with the shown and the honest proposal. A page
-is verifiable with the babregen that built it: if the running version is not the
-``babregen_version`` of ``gate.toml``, the page is not compared, the other checks run,
-and a note names the version needed.
+``verdicts.toml`` must hold for each survivor the answer to its item, or its
+exception, with the shown and the honest proposal. A page is verifiable with the
+babregen that built it: if the running version is not the ``babregen_version`` of
+``gate.toml``, the page is not compared, the other checks run, and a note names the
+version needed.
 
 ## Returns {.doc-section .doc-section-returns}
 

@@ -37,7 +37,7 @@ from babregen.review.formats import dump
 
 print(dump("gate-seal", {
     "sealed_at": "2026-01-01T00:00:00Z", "gate_sha256": "a" * 64,
-    "survivors": 3, "proposals_sha256": "b" * 64, "planted_sha256": "c" * 64,
+    "items": 3, "proposals_sha256": "b" * 64, "planted_sha256": "c" * 64,
     "draw_sha256": "d" * 64, "page_sha256": "e" * 64,
 }))
 ```

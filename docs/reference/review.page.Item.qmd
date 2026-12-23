@@ -8,6 +8,8 @@ review.page.Item(
     facts_html='',
     skip=(),
     consts=dict(),
+    parts=(),
+    lead_html='',
 )
 ```
 
@@ -23,6 +25,8 @@ One thing to answer on a page.
 | facts_html   | [str](`str`)                                                                                         | Visible after the start button; long material belongs in `details`.                                              |
 | skip         | [tuple](`tuple`)\[[str](`str`), ...\]                                                                | Keys of questions that are not asked for this item.                                                              |
 | consts       | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`) \| [int](`int`) \| [bool](`bool`)\] | Values for export columns with the source ``item``, and for the keys of `Question.differs` that are no question. |
+| parts        | [tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], ...\]                              | What the item holds, if one answer stands for several things: the id and the label of each (see ``apart``).      |
+| lead_html    | [str](`str`)                                                                                         | Shown above the item, outside it and always visible: what the item shares with the items that follow.            |
 
 ## Examples {.doc-section .doc-section-examples}
 

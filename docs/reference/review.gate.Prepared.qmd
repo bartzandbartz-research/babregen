@@ -1,18 +1,19 @@
 # review.gate.Prepared { #babregen.review.gate.Prepared }
 
 ```python
-review.gate.Prepared(survivors, page, size, sealed_now)
+review.gate.Prepared(survivors, items, page, size, sealed_now)
 ```
 
 What `prepare` did.
 
-It names no drawn mutant and not their number: the person who prepares may rate.
+It names no drawn item and not their number: the person who prepares may rate.
 
 ## Attributes {.doc-section .doc-section-attributes}
 
 | Name       | Type                   | Description                                                                                                        |
 |------------|------------------------|--------------------------------------------------------------------------------------------------------------------|
 | survivors  | [int](`int`)           | The number of surviving mutants.                                                                                   |
+| items      | [int](`int`)           | The number of items, one question each.                                                                            |
 | page       | [Path](`pathlib.Path`) | The page, ``gate.html``.                                                                                           |
 | size       | [int](`int`)           | The size of the page in bytes.                                                                                     |
 | sealed_now | [bool](`bool`)         | Whether this call sealed the gate; ``False`` if it was sealed already and only the page was kept or written again. |
@@ -24,5 +25,5 @@ from pathlib import Path
 
 from babregen.review.gate import Prepared
 
-print(Prepared(3, Path("gate.html"), 1, True).survivors)
+print(Prepared(3, 2, Path("gate.html"), 1, True).items)
 ```
