@@ -712,13 +712,16 @@ id = "STU-28"
 scope = "Study.verdicts, Study.recommendations, the section RQ2: Mutation analysis and gate"
 invariant = """
 A verdict of the gate carries the rating (gap, output, equivalent or unknown), the verdict of
-the proposal that the page showed and the verdict of the honest proposal; a proposal was
-planted if the two differ. The section of the gate counts the ratings of each unit with a
-column for unknown, lists each survivor with the proposal shown and the rating, and says how
-many planted and how many honest proposals were followed, as counts, with the sentence that the
+the proposal that the page showed, the verdict of the honest proposal, its item and the answer
+to that item; a proposal was planted if the two proposals differ, and a verdict that is not the
+answer to its item is an exception. The section of the gate says how many questions the rater
+answered for how many survivors and how many exceptions were made, counts the ratings of each
+unit with a column for unknown, lists each survivor with its item, the proposal shown and the
+rating, and says how many planted and how many honest proposals were followed, as counts by
+item, with the sentence that the
 counts of one study support no estimate. A study without a planted proposal says that no
-proposal was planted, not 0 of 0. If a mutant was drawn, a table gives its planted
-proposal, its honest proposal, its rating and whether the rating followed. A rating that is the
+proposal was planted, not 0 of 0. If an item was drawn, a table gives its survivors, its planted
+proposal, its honest proposal, its answer and whether the answer followed. A rating that is the
 verdict of a planted proposal gives a recommendation of the place study with the priority high:
 rate this mutant again with the honest proposal. A rating unknown gives one with the priority
 medium: a second person rates the mutant. The row of the summary counts unknown and the followed
@@ -726,7 +729,8 @@ planted proposals and is not clear with either. The chart of the mutants has a s
 unknown. A unit with an unknown rating is not confirmed to have no gap, and a unit with a rating
 that followed a planted proposal gets no confirmation about its survivors. A gate directory of
 an earlier babregen (the test of `babregen.review`) is not read: Study.gate is `not read`, no
-verdict and no rating time is counted from it, and the section says so in one sentence."""
+verdict and no rating time is counted from it, and the section says so in one sentence that
+names the last version that reads the directory (Study.gate_note)."""
 reason = """
 The gate has no rating without a proposal, so a rating that follows a planted proposal cannot
 be told from the rater's own opinion. The report must name these mutants, and it must not let a

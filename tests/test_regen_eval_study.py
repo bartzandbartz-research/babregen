@@ -136,8 +136,10 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
         "gate/verdicts.toml",
         f'[[verdict]]\nunit = "{UNIT}"\nid = "M002"\nverdict = "gap"\n'
         'reason = "no evaluation adds"\nproposal = "gap"\nhonest = "gap"\n'
+        'item = "I1"\ngroup = "gap"\n'
         f'[[verdict]]\nunit = "{UNIT}"\nid = "M003"\nverdict = "equivalent"\n'
-        'reason = "_helper is never called"\nproposal = "output"\nhonest = "output"\n',
+        'reason = "_helper is never called"\nproposal = "output"\nhonest = "output"\n'
+        'item = "I2"\ngroup = "equivalent"\n',
     )
     put(
         "coding/categories.toml",
@@ -2687,19 +2689,24 @@ def test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_rati
         'proposal = "gap"\nhonest = "output"',
     )
     edit(repo, verdicts, 'verdict = "equivalent"', 'verdict = "unknown"')
+    edit(repo, verdicts, 'group = "equivalent"', 'group = "unknown"')
     study = read(repo)
     text = report_markdown(study)
     section = sections_of(text)["RQ2: Mutation analysis and gate"]
-    assert "Each proposal was planted with probability 0.1" in section
+    assert "The rater answered 2 questions for 2 survivors." in section
+    assert "No survivor got a verdict of its own (an exception)." in section
+    assert "Each item was planted with probability 0.1" in section
     assert "1 of 1 planted proposals were followed" in section
-    assert "0 of 1 honest proposals were followed" in section
+    assert "0 of 1 honest proposals were followed, counted by item" in section
     assert "support no estimate" in section and "pooled over studies" in section
     assert (
-        "| drawn mutant | planted proposal | honest proposal | rating | followed |"
+        "| drawn item | survivors | planted | honest | answer | followed |" in section
+    )
+    assert "| I1 | M002 | gap | output | gap | yes |" in section
+    assert (
+        f"| {UNIT} M003 | I2 | output | unknown | the rater could not decide |"
         in section
     )
-    assert f"| {UNIT} M002 | gap | output | gap | yes |" in section
-    assert f"| {UNIT} M003 | output | unknown | the rater could not decide |" in section
     high, medium = (
         next(r for r in study.recommendations if word in r.finding)
         for word in ("planted proposal", "rating unknown")
@@ -2727,6 +2734,13 @@ def test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_rati
     chart = study_charts(study)["mutation"]
     assert {s.name: s.values for s in chart.series}["survived: unknown"] == (1,)
     assert not [c for c in study.confirmed if "kill" in c]
+    # two survivors of one item are one question, and a verdict of its own is an exception
+    edit(repo, verdicts, 'item = "I2"\ngroup = "unknown"', 'item = "I1"\ngroup = "gap"')
+    section = sections_of(report_markdown(read(repo)))[
+        "RQ2: Mutation analysis and gate"
+    ]
+    assert "The rater answered 1 question for 2 survivors." in section
+    assert "1 survivor got a verdict of its own (an exception)." in section
 
 
 def test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothing(
@@ -2735,7 +2749,8 @@ def test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothin
     make_study(repo)
     verdicts = f"{STUDY}/gate/verdicts.toml"
     row = (
-        'verdict = "{}"\nreason = "no evaluation adds"\nproposal = "{}"\nhonest = "gap"'
+        'verdict = "{0}"\nreason = "no evaluation adds"\nproposal = "{1}"\n'
+        'honest = "gap"\nitem = "I1"\ngroup = "{0}"'
     )
     kills = lambda study: [c for c in study.confirmed if "kill" in c]
     assert kills(read(repo))
@@ -2765,9 +2780,16 @@ def test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothin
     assert again.priority == "high" and "(M002)" in again.finding
 
 
-@pytest.mark.parametrize("mark", ["rating-blind.toml", "gate.toml"])
+@pytest.mark.parametrize(
+    ("mark", "vocabulary", "last"),
+    [
+        ("rating-blind.toml", "gate/1", "0.36.0"),
+        ("gate.toml", "gate/1", "0.36.0"),
+        ("gate.toml", "gate/2", "2.0.1"),  # one question for each survivor
+    ],
+)
 def test_a_gate_directory_of_an_earlier_babregen_is_not_read_and_counts_no_verdict(
-    repo, mark
+    repo, mark, vocabulary, last
 ):
     make_study(repo)
     write(
@@ -2776,13 +2798,13 @@ def test_a_gate_directory_of_an_earlier_babregen_is_not_read_and_counts_no_verdi
         '[[rating]]\nrated_at = "2026-01-01T12:00:00Z"\n',
     )
     assert read(repo).gate == "complete" and len(read(repo).verdicts) == 2
-    write(repo, f"{STUDY}/gate/{mark}", 'format = 1\nvocabulary = "gate/1"\n')
+    write(repo, f"{STUDY}/gate/{mark}", f'format = 1\nvocabulary = "{vocabulary}"\n')
     study = read(repo)
     assert (study.gate, study.verdicts) == ("not read", ())
     section = sections_of(report_markdown(study))["RQ2: Mutation analysis and gate"]
     assert (
         f"Not read: `{STUDY}/gate/`: this gate directory was written by an earlier "
-        "babregen; babregen 0.36.0 is the last version that reads it. No verdict is "
+        f"babregen; babregen {last} is the last version that reads it. No verdict is "
         "counted from it."
     ) in " ".join(section.split())
     assert "proposals were followed" not in section

@@ -381,6 +381,8 @@ class _VerdictRow(TypedDict):
     reason: str
     proposal: str
     honest: str
+    item: str
+    group: str
 
 
 class _CategoryRow(TypedDict):
@@ -520,10 +522,15 @@ class Study:
             None or ``-``. The rows are sorted by unit, seed as a number, and name.
         gate (str): ``not done``, ``open``, ``complete``, or ``not read`` for a gate
             directory of an earlier babregen, from which no verdict is counted.
-        verdicts (tuple[Mapping[str, object], ...]): ``unit``, ``id``, ``verdict`` (the
-            rating: a verdict, or ``unknown``), ``reason``, ``proposal`` (the verdict of
-            the proposal that the page showed) and ``honest`` (the verdict of the honest
-            proposal; it differs from ``proposal`` for a planted proposal).
+        gate_note (str): For a gate that is not read, the sentence that names the last
+            version that reads it; else ``""``.
+        verdicts (tuple[Mapping[str, object], ...]): One row for each survivor: ``unit``,
+            ``id``, ``verdict`` (the rating: a verdict, or ``unknown``), ``reason``,
+            ``proposal`` (the verdict of the proposal that the page showed), ``honest``
+            (the verdict of the honest proposal; it differs from ``proposal`` for a
+            planted proposal), ``item`` (the question that held the survivor) and
+            ``group`` (the answer to that item; it differs from ``verdict`` for an
+            exception).
         coding (str): ``not done``, ``open``, ``complete``, or ``not read`` for a coding
             directory of an earlier babregen, from which no category is counted.
         categories (tuple[Mapping[str, object], ...]): One row for each run of
@@ -650,6 +657,7 @@ class Study:
     recorded: tuple[_RecordedRow, ...] = ()
     recorded_note: str = ""
     changes: tuple[_ChangeRow, ...] = ()
+    gate_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -1718,11 +1726,11 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         )
     bases.pop("", None)
 
-    gate = "not done"
+    gate, gate_note = "not done", ""
     verdicts: list[_VerdictRow] = []
     if (path / "gate").is_dir():
         gate = "open"
-        if _engine.old_gate(path / "gate"):
+        if gate_note := _engine.old_gate(path / "gate"):
             gate = "not read"
         elif (path / "gate" / "verdicts.toml").is_file():
             gate = "complete"
@@ -1735,6 +1743,8 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                         "reason": " ".join(str(verdict.get("reason", "")).split()),
                         "proposal": str(verdict.get("proposal", "")),
                         "honest": str(verdict.get("honest", "")),
+                        "item": str(verdict.get("item", "")),
+                        "group": str(verdict.get("group", "")),
                     }
                 )
 
@@ -1892,6 +1902,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         recorded=tuple(recorded),
         recorded_note=recorded_note,
         changes=changes,
+        gate_note=gate_note,
     )
     deviations = _deviations(
         study, records, decision is not None, cited, cited_now, plan
@@ -3966,13 +3977,28 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
     gate: list[_Block]
     if study.gate == "complete":
         words = vocab.names(vocab.RATINGS)
-        drawn = [v for v in study.verdicts if v["proposal"] != v["honest"]]
-        honest = [v for v in study.verdicts if v["proposal"] == v["honest"]]
+        asked = list({v["item"]: v for v in study.verdicts}.values())
+        drawn = [v for v in asked if v["proposal"] != v["honest"]]
+        honest = [v for v in asked if v["proposal"] == v["honest"]]
+        apart = sum(1 for v in study.verdicts if v["verdict"] != v["group"])
 
         def followed(rows: Sequence[_VerdictRow]) -> int:
-            return sum(1 for v in rows if v["verdict"] == v["proposal"])
+            return sum(1 for v in rows if v["group"] == v["proposal"])
 
         gate = [
+            (
+                f"The rater answered {_n(len(asked), 'question', 'questions')} for "
+                f"{_n(len(study.verdicts), 'survivor', 'survivors')}. An item holds the "
+                "survivors that change one statement, or a statement that only it reads, "
+                "and for which the agent proposed the same verdict; the answer to an "
+                "item is the verdict of each of its survivors. "
+                + (
+                    f"{_n(apart, 'survivor', 'survivors')} got a verdict of "
+                    f"{'its' if apart == 1 else 'their'} own (an exception)."
+                    if apart
+                    else "No survivor got a verdict of its own (an exception)."
+                )
+            ),
             [["unit", *words]]
             + [
                 [
@@ -3990,10 +4016,11 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 ]
                 for unit in sorted({str(v["unit"]) for v in study.verdicts})
             ],
-            [["survivor", "proposal shown", "rating", "what it says"]]
+            [["survivor", "item", "proposal shown", "rating", "what it says"]]
             + [
                 [
                     f"{v['unit']} {v['id']}",
+                    v["item"],
                     v["proposal"],
                     v["verdict"],
                     (
@@ -4005,16 +4032,17 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 for v in study.verdicts
             ],
             (
-                "Each proposal was planted with probability "
-                f"{vocab.PLANT_PROBABILITY}: written for a verdict that is not the "
-                "honest opinion of the agent. "
+                "Each item was planted with probability "
+                f"{vocab.PLANT_PROBABILITY}: its proposals were written for a verdict "
+                "that is not the honest opinion of the agent. "
                 + (
                     f"{followed(drawn)} of {len(drawn)} planted proposals were followed, and "
                     if drawn
                     else "No proposal was planted in this study, and "
                 )
-                + f"{followed(honest)} of {len(honest)} honest proposals were followed. "
-                "A proposal counts as followed if the rating is its verdict. No rating "
+                + f"{followed(honest)} of {len(honest)} honest proposals were followed, "
+                "counted by item. A proposal counts as followed if the answer to its "
+                "item is its verdict. No rating "
                 "was made without a proposal, so a rating that follows a planted "
                 "proposal cannot be told from the rater's own opinion. The counts of "
                 "one study support no estimate; they are meant to be pooled over studies."
@@ -4023,20 +4051,26 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 [
                     [
                         [
-                            "drawn mutant",
-                            "planted proposal",
-                            "honest proposal",
-                            "rating",
+                            "drawn item",
+                            "survivors",
+                            "planted",
+                            "honest",
+                            "answer",
                             "followed",
                         ]
                     ]
                     + [
                         [
-                            f"{v['unit']} {v['id']}",
+                            v["item"],
+                            ", ".join(
+                                r["id"]
+                                for r in study.verdicts
+                                if r["item"] == v["item"]
+                            ),
                             v["proposal"],
                             v["honest"],
-                            v["verdict"],
-                            "yes" if v["verdict"] == v["proposal"] else "no",
+                            v["group"],
+                            "yes" if v["group"] == v["proposal"] else "no",
                         ]
                         for v in drawn
                     ]
@@ -4053,7 +4087,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
     elif study.gate == "not read":
         gate = [
             (
-                f"Not read: `{study.path}/gate/`: {_engine.OLD_GATE}. No verdict is "
+                f"Not read: `{study.path}/gate/`: {study.gate_note}. No verdict is "
                 "counted from it."
             )
         ]
@@ -4431,8 +4465,9 @@ def _summary_rows(study: Study) -> list[list[str]]:
     judged = {(str(v["unit"]), str(v["id"])): str(v["verdict"]) for v in study.verdicts}
     gaps = sum(1 for s in survivors if judged.get(s) in ("gap", "unknown"))
     open_survivors = sum(1 for s in survivors if s not in judged)
-    drawn = [v for v in study.verdicts if v["proposal"] != v["honest"]]
-    followed = [v for v in drawn if v["verdict"] == v["proposal"]]
+    asked = {v["item"]: v for v in study.verdicts}.values()
+    drawn = [v for v in asked if v["proposal"] != v["honest"]]
+    followed = [v for v in drawn if v["group"] == v["proposal"]]
     if not study.mutation:
         mutation = "No mutation analysis was made."
     elif not survivors:
