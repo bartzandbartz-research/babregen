@@ -180,8 +180,8 @@ def patched(files: Mapping[str, str], patch: str) -> dict[str, str]:
         ```{python}
         from babregen.review.improve import patched
 
-        patch = "--- a/r.toml\n+++ b/r.toml\n@@ -1 +1 @@\n-a = 1\n+a = 2\n"
-        print(patched({"r.toml": "a = 1\nb = 1\n"}, patch))
+        patch = "--- a/r.toml\\n+++ b/r.toml\\n@@ -1 +1 @@\\n-a = 1\\n+a = 2\\n"
+        print(patched({"r.toml": "a = 1\\nb = 1\\n"}, patch))
         ```
     """
     path, hunks = "", []
