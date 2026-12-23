@@ -446,7 +446,9 @@ library of Python only and talk to `http://127.0.0.1:1234`, the server of LM Stu
 : The helper scripts. {#tbl-fw-scripts}
 
 Both scripts estimate the size of a request before they send it, with 3 characters for a
-token, and refuse a request that does not fit the context of the model. The option
+token, and refuse a request that does not fit the context of the model together with the
+16384 tokens that they allow for the reply. The model of this page reasons before it answers,
+and a reply that is cut during the reasoning holds no answer. The option
 `--context-tokens` takes the context length with which the model is loaded; the default is
 32768, the value of clause (6).
 

@@ -27,6 +27,9 @@ import tomllib
 import urllib.request
 from pathlib import Path
 
+# A reasoning model spends most of its reply on reasoning, so the reply gets much room.
+REPLY_TOKENS = 16384
+
 CATEGORIES = ("records", "generator", "evaluation")
 SECTION = "\n## Run "
 REPLY = """
@@ -82,7 +85,7 @@ def ask(endpoint: str, model: str, system: str, user: str, seed: int) -> str:
         ],
         "temperature": 0.2,
         "seed": seed,
-        "max_tokens": 4096,
+        "max_tokens": REPLY_TOKENS,
         "stream": False,
     }
     request = urllib.request.Request(
@@ -167,11 +170,11 @@ def main() -> int:
     size, largest = max(
         (len(system) + len(text), run) for run, text in requests.items()
     )
-    if size // 3 > args.context_tokens:
+    if size // 3 + REPLY_TOKENS > args.context_tokens:
         print(
             f"the request for {largest} has {size} characters, about {size // 3} tokens "
-            f"(3 characters for a token), more than the context of {args.context_tokens} "
-            "tokens; nothing was sent",
+            f"(3 characters for a token); with {REPLY_TOKENS} tokens for the reply this is "
+            f"more than the context of {args.context_tokens} tokens; nothing was sent",
             file=sys.stderr,
         )
         return 2
