@@ -832,7 +832,11 @@ def _registered(text: str, intent: str, name: str, where: str) -> str:
     blocks[index] = block
     out = "".join(blocks)
     items[at].setdefault("evaluations", []).append(name)
-    if tomllib.loads(out) != wanted:
+    try:
+        same = tomllib.loads(out) == wanted
+    except tomllib.TOMLDecodeError:  # a comment in the list can hold a bracket
+        same = False
+    if not same:
         raise ConfigurationError(
             f"{where}: cannot add {name} to the evaluations of {intent}"
         )

@@ -777,15 +777,19 @@ def test_an_intent_item_without_a_list_or_in_single_quotes_takes_a_name(tmp_path
     assert found[-1]["evaluations"] == ["test_scale_doubles"]
 
 
-def test_a_suggestion_whose_patch_cannot_be_built_is_not_shown(tmp_path, capsys):
+@pytest.mark.parametrize(
+    "names",
+    ['"evaluations" = []', 'evaluations = [\n    "test_scale_of_nothing",  # [1]\n]'],
+)
+def test_a_suggestion_whose_patch_cannot_be_built_is_not_shown(tmp_path, capsys, names):
     root = make_study(tmp_path)
     record = root / RECORD
     record.write_text(
         record.read_text()
         + '\n[[intent]]\nid = "C-3"\nscope = "scale"\ninvariant = "scale(3) is 6"\n'
-        'reason = "x"\n"evaluations" = []\n'
+        f'reason = "x"\n{names}\n'
     )
-    git(root, "commit", "-q", "-a", "-m", "a quoted key")
+    git(root, "commit", "-q", "-a", "-m", "a list that cannot be edited")
     rows = [suggestion("M004", DOUBLES, "M005", intent="C-3"), GOOD[1]]
     assert prepare(root, tmp_path, rows) == 0
     manifest = formats.load(root / DIR / "improve.toml", "improve")
