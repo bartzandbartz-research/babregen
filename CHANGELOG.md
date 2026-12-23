@@ -10,6 +10,8 @@
 * **study:** the report says what needs a decision as a table with links
   * One row for each decision, and one row for recommendations that share their repair. Runs, evaluations, intent items, mutants, files and numbers R are links. Long lists are folded in the page. The chart of the stages has bars for the coding and the changes. The row of RQ5 names the cause of its status, and the section of RQ4 counts the honest suggestions that met `unknown`.
   * `Recommendation` gains `rule`, `unit`, `subject`, `short` and `todo`. `Study` gains `targets`.
+* **review:** the gate page is more compact for an item with many survivors
+  * The exceptions are folded behind "Judge one of the n survivors differently" and open when one is set. The argument for the first survivor is open and those for the others are folded together. Changes of the same lines show the lines of the file once, with one line for each survivor.
 * **review:** the gate page shows a function once
   * A place shows its marked lines with eight lines of context. The whole function stands folded on the page once, and later places of the same function link to it. A gate page of an earlier build has another hash, so finish a sealed gate with the build that wrote it.
 

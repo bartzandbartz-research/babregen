@@ -204,6 +204,7 @@ function fill(form, st) {
       for (const input of block.querySelectorAll("input")) input.checked = input.value === value;
     } else if (block.dataset.kind === "apart") {
       for (const list of block.querySelectorAll("select")) list.value = value[list.dataset.part] || "";
+      if (Object.keys(value).length) block.querySelector("details").open = true;
     } else if (block.dataset.kind === "code") {
       const box = block.querySelector("textarea");
       box.value = st[key] === undefined ? box.defaultValue : value;

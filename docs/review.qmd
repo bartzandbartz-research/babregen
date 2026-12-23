@@ -229,8 +229,12 @@ answers, each of which stands with its meaning and a question to ask, and writes
 a sentence or two. No answer is selected in advance. A saved rating opens again with "Change"
 until the answers are handed in, and a table at the end of the page lists them before that.
 
-An item with several survivors has one more field, "A survivor that you judge differently",
-with a list for each survivor. The list stands at "as the group". The person leaves it there
+An item with several survivors shows the argument of the agent for its first survivor open and
+those for the others folded together. Changes of the same lines stand together: the lines of
+the file once, and below them one line for each survivor with its id and operator. The item has
+one more block, "Judge one of the 11 survivors differently" for an item of 11. It is folded,
+opens by itself when an exception is set, and holds a list for each survivor. The list stands
+at "as the group". The person leaves it there
 for a survivor that gets the verdict of the item and chooses one of the four answers for a
 survivor that does not: an exception. The page refuses an exception that repeats the verdict of
 its item.

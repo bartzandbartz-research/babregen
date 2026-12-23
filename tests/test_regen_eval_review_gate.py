@@ -605,6 +605,23 @@ def test_the_removed_lines_of_a_change_are_lines_of_the_file_with_their_numbers(
     assert "They are written from the syntax tree" in text
 
 
+def test_members_of_the_same_lines_share_the_removed_lines():
+    source = "def f(x):\n    return x < 2\n"
+    rows = [
+        {k: getattr(m, k) for k in ("id", "line", "end_line", "operator", "diff")}
+        for m in generate_mutants(source)
+    ]
+    text = gate._members_html(rows, source)
+    assert len(rows) > 2 and text.count('class="d"') == 1
+    assert "line 2\n" in text
+    for row in rows:
+        front = (
+            f'<span class="a">+ <strong>{row["id"]}</strong> {row["operator"]}  return'
+        )
+        assert front in text, row["id"]
+    assert "x &lt;= 2" in text
+
+
 def test_one_page_holds_every_place_once_and_every_item_with_its_members(flow):
     flow.prepare()
     assert [p.name for p in flow.dir.glob("*.html")] == ["gate.html"]
@@ -627,14 +644,27 @@ def test_one_page_holds_every_place_once_and_every_item_with_its_members(flow):
     assert text.count("def _helper") == text.count('<span class="m">&gt;   10') == 1
     for heading in ("Where the line is reached from", "What did not notice them"):
         assert text.count(heading) == 2
-    # each member has its short block and its argument; the first argument is open
+    # members of the same line share it; each has its own line and argument
     second = text.split('id="i2"')[1]
     for ident in ("M003", "M004"):
-        assert second.count(f"<strong>{ident}</strong>  operator ") == 1
+        assert second.count(f"<strong>{ident}</strong> ") == 1
         assert text.count(f"HONESTMARK-{ident}") == 1
-    assert second.count('<span class="d">-   10      return 1</span>') == 2
-    assert "<details open><summary>Its argument for M003</summary>" in second
-    assert "<details><summary>Its argument for M004</summary>" in second
+    assert second.count('<span class="d">-   10      return 1</span>') == 1
+    assert re.findall(r'<span class="a">\+ <strong>(M\d+)</strong> \w+  ', second) == [
+        "M003",
+        "M004",
+    ]
+    argued = second.split("<p>Its argument, for M003 (the first of 2):</p>")[1]
+    opened, folded = argued.split(
+        "<details><summary>The argument for the other 1 survivor</summary>"
+    )
+    assert "HONESTMARK-M003" in opened and "HONESTMARK-M004" in folded
+    # the exceptions are folded; an item with one survivor has no such block
+    assert (
+        '<details class="apart"><summary>Judge one of the 2 survivors differently'
+        "</summary>" in second
+    )
+    assert 'class="apart"' not in text.split('id="i2"')[0]
     assert text.count("<h3>Proposal of the agent: gap</h3>") == 2
     # the task and the warning stand once, above the items
     assert text.count("<strong>Your task:</strong>") == text.count('class="warn"') == 1

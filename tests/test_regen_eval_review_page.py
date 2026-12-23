@@ -324,7 +324,8 @@ def test_an_item_with_several_parts_offers_each_part_an_answer_of_its_own():
     # an item with fewer than two parts is not asked; nothing is chosen for a part
     assert "<select" not in first and second.count("<select") == 2
     assert (
-        'data-kind="apart" data-label="Judged differently" data-of="verdict">' in second
+        'data-kind="apart" data-label="Judged differently" data-of="verdict">'
+        '<details class="apart"><summary>Judged differently</summary>' in second
     )
     assert (
         '<label class="part">two &lt;b&gt; <select name="i2__own__M002" '
@@ -659,6 +660,42 @@ def test_the_script_refuses_a_part_that_repeats_the_answer_of_its_item(tmp_path)
         "",
         'M003: choose "as the group" or another answer than that of the group',
     ]
+
+
+FILL_DRIVER = """
+const fs = require("fs");
+const fill = new Function("blocks",
+  fs.readFileSync(process.argv[2], "utf8") + "; return fill;")(form => form);
+const result = [];
+for (const own of [undefined, {}, { M002: "gap" }]) {
+  const list = { dataset: { part: "M002" }, value: "" };
+  const folded = { open: false };
+  const block = { dataset: { q: "own", kind: "apart" },
+    querySelectorAll: () => [list], querySelector: () => folded };
+  fill([block], { own });
+  result.push([folded.open, list.value]);
+}
+console.log(JSON.stringify(result));
+"""
+
+
+@needs_node
+def test_the_folded_parts_open_when_a_saved_answer_holds_one(tmp_path: Path):
+    """The function of the built page that shows a saved answer again."""
+    page = build_page(gate_spec())
+    head = page.index("function fill(")
+    (tmp_path / "fill.js").write_text(
+        page[head : page.index("function lock(")], encoding="utf-8"
+    )
+    (tmp_path / "driver.js").write_text(FILL_DRIVER, encoding="utf-8")
+    done = subprocess.run(
+        [NODE, str(tmp_path / "driver.js"), str(tmp_path / "fill.js")],
+        capture_output=True,
+        check=True,
+        timeout=60,
+        encoding="utf-8",
+    )
+    assert json.loads(done.stdout) == [[False, ""], [False, ""], [True, "gap"]]
 
 
 STORE_DRIVER = """

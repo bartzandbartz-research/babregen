@@ -951,9 +951,9 @@ survivor. Check the argument against
 the evidence: with probability 1 in 10 it was written for a verdict that the model does
 not hold. Choose `gap`, `output`, `equivalent` or, if the evidence does not settle the
 question, `unknown`, and give your reason in one or two sentences. The answer holds for
-every survivor of the item. If you judge one survivor differently, choose its verdict in
-the list "A survivor that you judge differently"; the list of the others stays at "as
-the group". No answer is selected
+every survivor of the item. If you judge one survivor differently, open the block "Judge
+one of the survivors differently" (it names their number) and choose its verdict in its
+list; the lists of the others stay at "as the group". No answer is selected
 in advance, and a saved answer can be changed until the download. Enter your name and
 press the download button. The browser saves a file `gate-<hash8>.toml` in
 `~/Downloads`, where `<hash8>` is eight digits of the hash of the page. Take the file in:

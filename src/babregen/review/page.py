@@ -99,8 +99,9 @@ class Question:
         label (str): The question as shown.
         kind (str): ``radio`` (one of `choices`), ``text`` (a few lines, kept as one
             line with single blanks), ``apart`` (for each part of the item a list with
-            "as the group" and the `choices`; asked only of an item with more than one
-            part, and exported as the table inside the row of the item) or ``code``
+            "as the group" and the `choices`, folded behind the label, in which ``{n}`` is
+            the number of parts; asked only of an item with more than one part, and
+            exported as the table inside the row of the item) or ``code``
             (a text that starts as `Item.code` and is kept with its lines).
         choices (tuple[Term, ...]): The options of a ``radio``; never pre-selected. Each
             is shown with its definition and its hint, so that the page needs no separate
@@ -366,9 +367,10 @@ def _question(item: Item, q: Question) -> str:
             f'data-part="{esc(part)}">{options}</select></label>'
             for part, text in item.parts
         )
+        summary = label.replace("{n}", str(len(item.parts)))
         return (
-            f'<fieldset {attrs} data-of="{esc(q.of)}"><legend>{label}{note}</legend>'
-            f"{rows}</fieldset>"
+            f'<fieldset {attrs} data-of="{esc(q.of)}"><details class="apart">'
+            f"<summary>{summary}</summary>{note}{rows}</details></fieldset>"
         )
     control = f'<textarea name="{esc(name)}" rows="3"></textarea>'
     if q.kind == "code":

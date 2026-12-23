@@ -1035,28 +1035,44 @@ def _place_html(
 
 
 def _members_html(rows: Sequence[Mapping[str, object]], source: str) -> str:
-    """The change of each survivor of an item: its id and its operator, the lines of the
-    file that hold the changed expression, marked ``-`` with their numbers, and below
-    them the added lines of its diff, marked ``+``."""
+    """The change of each survivor of an item: the lines of the file that hold the changed
+    expression, marked ``-`` with their numbers, and below them the added lines of its
+    diff, marked ``+``. Survivors of the same lines share the ``-`` lines, and each of
+    their ``+`` lines starts with its id and its operator."""
     lines = _engine.split_lines(source)
-    blocks = []
+    same: dict[tuple[int, int], list[Mapping[str, object]]] = {}
     for row in rows:
         first, last = _engine.to_int(row["line"]), _engine.to_int(row["end_line"])
-        blocks.append(
-            f"<strong>{esc(row['id'])}</strong>  operator {esc(row['operator'])}, "
-            f"{_lines(first, last)}\n"
-            + "\n".join(
-                [
-                    f'<span class="d">- {n:4d}  {esc(lines[n - 1].rstrip())}</span>'
-                    for n in range(first, last + 1)
-                ]
-                + [
-                    f'<span class="a">+{" " * 7}{esc(text[1:])}</span>'
-                    for text in str(row["diff"]).splitlines()
-                    if text.startswith("+") and not text.startswith("+++")
-                ]
-            )
+        same.setdefault((first, last), []).append(row)
+    blocks = []
+    for (first, last), members in same.items():
+        names = [
+            f"<strong>{esc(r['id'])}</strong> {esc(r['operator'])}" for r in members
+        ]
+        head = (
+            _lines(first, last)
+            if len(members) > 1
+            else f"<strong>{esc(members[0]['id'])}</strong>  operator "
+            f"{esc(members[0]['operator'])}, {_lines(first, last)}"
         )
+        added = []
+        for row, name in zip(members, names, strict=True):
+            new = [
+                text[1:]
+                for text in str(row["diff"]).splitlines()
+                if text.startswith("+") and not text.startswith("+++")
+            ]
+            for number, text in enumerate(new):
+                front = " " * 7
+                if len(members) > 1:
+                    front = f" {name}  " if not number else " " * 7
+                    text = text.lstrip() if not number else text
+                added.append(f'<span class="a">+{front}{esc(text)}</span>')
+        removed = [
+            f'<span class="d">- {n:4d}  {esc(lines[n - 1].rstrip())}</span>'
+            for n in range(first, last + 1)
+        ]
+        blocks.append("\n".join([head, *removed, *added]))
     return (
         f'<h3>The change of each survivor</h3><pre class="change">'
         f"{(chr(10) * 2).join(blocks)}</pre>"
@@ -1077,17 +1093,28 @@ _FIXED = (
 def _proposal_html(
     rows: Sequence[Mapping[str, object]], shown: Mapping[str, dict], fixed: bool
 ) -> str:
-    """The proposal of an item: the verdict, and the argument for each survivor, folded;
-    the first one is open. An item that no draw can plant says so (`fixed`)."""
+    """The proposal of an item: the verdict, the argument for its first survivor, open, and
+    those for the others folded together. An item that no draw can plant says so
+    (`fixed`)."""
     found = [shown[_name(row["unit"], row["id"])] for row in rows]
     head = f"<h3>Proposal of the agent: {esc(found[0]['verdict'])}</h3>"
-    return (head + _FIXED if fixed else head) + "".join(
-        details(
-            f"Its argument for {row['id']}",
-            f"<p>{esc(p['reason'])}</p>",
-            row is rows[0],
+    head += _FIXED if fixed else ""
+    first = f"<p>{esc(found[0]['reason'])}</p>"
+    if len(rows) == 1:
+        return head + details(f"Its argument for {rows[0]['id']}", first, True)
+    others = "".join(
+        f"<p><strong>{esc(row['id'])}</strong>: {esc(p['reason'])}</p>"
+        for row, p in zip(rows[1:], found[1:], strict=True)
+    )
+    rest = len(rows) - 1
+    return (
+        f"{head}<p>Its argument, for {esc(rows[0]['id'])} (the first of {len(rows)}):</p>"
+        + first
+        + details(
+            f"The argument{'s' if rest > 1 else ''} for the other "
+            f"{rest} survivor{'s' if rest > 1 else ''}",
+            others,
         )
-        for row, p in zip(rows, found, strict=True)
     )
 
 
@@ -1107,7 +1134,8 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
         "sentences. Survivors that change the same statement, or a statement that only "
         "it reads, are asked together if the agent proposes the same verdict for them. "
         "Your answer to an item is the verdict of each of its survivors; a survivor that "
-        "you judge differently gets its own verdict below the reason. A proposal is an "
+        "you judge differently gets its own verdict in the folded block below the reason. "
+        "A proposal is an "
         "argument that you check against the evidence, not a result that you adopt. An "
         "answer can be changed until you submit the answers.</p>"
         f'<p class="warn">The proposal of each item is, with probability 1 in {chance}, '
@@ -1177,7 +1205,7 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
             ),
             Question(
                 "exceptions",
-                "A survivor that you judge differently",
+                "Judge one of the {n} survivors differently",
                 kind="apart",
                 choices=vocab.RATINGS,
                 required=False,

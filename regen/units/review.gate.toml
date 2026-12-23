@@ -163,15 +163,18 @@ alone) and the sentence that every evaluation of the unit passed on its survivor
 it shows each member with its change: the lines of the file that hold the changed code, with
 their numbers and marked with a minus, and below them the statement of the mutant as its diff
 gives it, marked with a plus, and it says that these lines are written from the syntax tree.
+Members of the same lines share the lines with a minus, which stand once, and each of their
+lines with a plus starts with its id and operator.
 It shows the proposal of the agent: the verdict
-once, and the argument for each member folded, the first one open. The intent items stand once
+once, and the argument for the first member open. The arguments for the other members are
+folded together behind one line. The intent items stand once
 for a unit, in full, and below each item the tests that guard it, each with its numbered text
 folded below its name. The page states the task and says that the proposal of each item is
 planted with probability 1 in 10, but for an item that says that its proposal is the honest
 one. The question of an item has the four options gap, output,
 equivalent and unknown, none of them preselected, and a reason. An item with several members
 offers each member a list whose first entry is "as the group" and whose other entries are the
-four options. The page is deterministic. prepare may write it with the name of the rater as
+four options. The lists are folded behind one line that names the number of members. The page is deterministic. prepare may write it with the name of the rater as
 the initial value of its field, and returns the size of the page file in bytes."""
 reason = """
 A rater decides from evidence that is on the page in the terms of the file. An answer that the
@@ -181,6 +184,7 @@ evaluations = [
     "test_one_page_holds_every_place_once_and_every_item_with_its_members",
     "test_a_place_shows_its_lines_and_the_whole_function_stands_once",
     "test_the_removed_lines_of_a_change_are_lines_of_the_file_with_their_numbers",
+    "test_members_of_the_same_lines_share_the_removed_lines",
     "test_the_question_has_four_options_none_is_preselected_and_a_member_can_differ",
     "test_a_line_is_reached_from_the_public_names_that_call_its_function_by_name",
     "test_prepare_takes_the_name_of_the_rater_and_names_the_size_of_the_file",
