@@ -1,0 +1,12 @@
+{
+  "hash": "6dbd90ba5a7ad9da29f0a703408fc4d2",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.improve.report\n---\n\n\n\n```python\nreview.improve.report(root, directory)\n```\n\nWhat a directory of suggestions says, as Markdown.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name      | Type                                   | Description           | Default    |\n|-----------|----------------------------------------|-----------------------|------------|\n| root      | [Path](`pathlib.Path`)                 | The project root.     | _required_ |\n| directory | [Path](`pathlib.Path`) \\| [str](`str`) | The review directory. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                      |\n|--------|--------------|------------------------------------------------------------------|\n| str    | [str](`str`) | One table with a row for each suggestion, and what is not shown. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#7102a36b .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.improve import report\n\nprint(report.__name__)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nreport\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.improve.report_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

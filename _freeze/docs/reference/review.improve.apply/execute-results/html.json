@@ -1,0 +1,12 @@
+{
+  "hash": "525c137eff6c4fa9ebc5a69f8e34a658",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: review.improve.apply\n---\n\n\n\n```python\nreview.improve.apply(root, directory)\n```\n\nApply each accepted patch and commit it alone.\n\nNothing is applied unless the tree is clean and every patch applies.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name      | Type                                   | Description                                       | Default    |\n|-----------|----------------------------------------|---------------------------------------------------|------------|\n| root      | [Path](`pathlib.Path`)                 | The project root.                                 | _required_ |\n| directory | [Path](`pathlib.Path`) \\| [str](`str`) | The review directory, committed with its answers. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                             | Description                                                         |\n|--------|------------------------------------------------------------------|---------------------------------------------------------------------|\n|        | [list](`list`)\\[[tuple](`tuple`)\\[[str](`str`), [str](`str`)\\]\\] | list[tuple[str, str]]: For each commit the item and the new commit. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                                                                                                                |\n|--------|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If there are no decisions, the tree is not clean, a patch is not the one of the decisions or does not apply, or git fails. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#e55d0dde .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.review.improve import apply\n\nprint(apply.__name__)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\napply\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "review.improve.apply_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
