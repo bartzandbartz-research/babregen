@@ -420,6 +420,8 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _i("scored"),
                 _t("text", blank=True),
                 Field("runs", "texts"),
+                Field("attempts", "texts"),
+                Field("shows", "texts"),
                 Field("intents", "texts"),
             ),
             required=False,

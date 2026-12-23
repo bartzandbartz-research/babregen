@@ -35,6 +35,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
 from babregen.judge import sha256, utc_now
+from babregen.review import _coding_view as _view
 from babregen.review import _engine, _sealed, vocab
 from babregen.review._engine import esc
 from babregen.review.page import Column, Item, MetaField, PageSpec, Question, details
@@ -152,6 +153,10 @@ _LIMIT = (
 )
 _TOKEN = re.compile(r"\w+|[^\w\s]")
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_ABOVE = 12
+"""How many lines of an evaluation the page shows above the line that stops."""
+_LONG = re.compile(r"\d+\.\d{7,}")
+"""A number that the page shortens to six digits."""
 _LEAK_TOKENS = 4
 """A line of the module or of a candidate with at least this many tokens must not be copied."""
 _LEAK_RUN = 6
@@ -609,16 +614,93 @@ class _Session(_sealed.Session):
                 out.append(f"the accepted suggestions do not apply together: {exc}")
         return out
 
+    def _stops_html(self, failing: Mapping[str, object]) -> str:
+        """Where the first candidates fail an evaluation: its lines up to each line that
+        stops, marked, and for each run what pytest shows there, with its files."""
+        study, file = self.data["study"], str(failing["file"])
+        kept = {
+            (c["run"], Path(str(c["path"])).stem.rsplit("-", 1)[-1]): c["path"]
+            for c in _rows(self.data, "candidate")
+        }
+        places: dict[int, list[str]] = {}
+        first: dict[int, str] = {}
+        for run, n, shows in zip(
+            failing["runs"], failing["attempts"], failing["shows"], strict=True  # type: ignore[arg-type]
+        ):
+            at = _view.CRASH_AT.match(shows)
+            line = int(at[2]) if at and at[1] == file else 0
+            said = _LONG.sub(
+                lambda m: f"{float(m[0]):.6g}", shows[at.end() :] if line else shows
+            )
+            files = ", ".join(
+                self._link(path, words)
+                for path, words in (
+                    (kept.get((run, n)), "candidate"),
+                    (f"{study}/{run}/evaluations-{n}.txt", "test output"),
+                    (f"{study}/{run}/run.toml", "record of the run"),
+                )
+                if path
+            )
+            first.setdefault(
+                line, f"In {esc(run)} pytest shows <code>{esc(said)}</code>."
+            )
+            places.setdefault(line, []).append(
+                f"<tr><td>{esc(run)}</td><td><code>{esc(said)}</code></td>"
+                f"<td>{files}</td></tr>"
+            )
+        source = _at_commit(self, file).split("\n")
+        starts = [
+            node.lineno
+            for node in ast.walk(ast.parse("\n".join(source)))
+            if isinstance(node, ast.FunctionDef) and node.name == failing["evaluation"]
+        ]
+        out = lead = ""
+        for line, rows in sorted(places.items(), key=lambda p: -len(p[1])):
+            if line and starts and starts[0] <= line <= len(source):
+                top = max(starts[0], line - _ABOVE)
+                code = "\n".join(
+                    (
+                        f'<span class="m">{n:4d}  {esc(source[n - 1])}</span>'
+                        if n == line
+                        else f"{n:4d}  {esc(source[n - 1])}"
+                    )
+                    for n in range(top, line + 1)
+                )
+                out += (
+                    f"<p>In {len(rows)} of these runs it stops at line {line}, which "
+                    f'is marked:</p><pre class="change">{code}</pre>'
+                )
+                lead = lead or (
+                    f"<p>Most often it stops at line {line}, "
+                    f"<code>{esc(source[line - 1].strip())}</code>, in {len(rows)} of "
+                    f"these runs. {first[line]}</p>"
+                )
+            else:
+                out += (
+                    f"<p>In {len(rows)} of these runs it fails at another place, "
+                    "which the test output names:</p>"
+                )
+            out += (
+                "<table><tr><th>run</th><th>what pytest shows there</th>"
+                f"<th>files of the first scored candidate</th></tr>{''.join(rows)}</table>"
+            )
+        return lead + details("The runs that fail it, with their files", out)
+
     def _sentence_item(self, item: Mapping[str, object]) -> Item:
         failing = next(
             f
             for f in _rows(self.data, "failing")
             if (f["unit"], f["evaluation"]) == (item["unit"], item["function"])
         )
-        runs = ", ".join(
-            self._link(f"{self.data['study']}/{run}/", str(run))
-            for run in failing["runs"]
-        )
+        rows = []
+        for line in str(item["code"]).splitlines():
+            if line.startswith(("--- ", "+++ ")):
+                continue
+            kind = "h" if line.startswith("@@") else {"+": "a", "-": "d"}.get(line[:1])
+            rows.append(
+                f'<span class="{kind}">{esc(line)}</span>' if kind else esc(line)
+            )
+        stale = ", ".join(item["stale"]) or "no unit"  # type: ignore[arg-type]
         return Item(
             str(item["id"]),
             f"{item['id']}: a sentence for {item['function']}",
@@ -627,25 +709,31 @@ class _Session(_sealed.Session):
                 f"{esc(self._intent(item)['invariant'])}</p>"
             ),
             facts_html=(
-                f"<p><strong>changes prose of <code>{esc(item['path'])}</code>; "
-                "<code>babregen stale</code> then names "
-                f"{esc(', '.join(item['stale']) or 'no unit')}</strong></p>"  # type: ignore[arg-type]
-                f"<p>The evaluation <code>{esc(item['function'])}</code> of "
-                f"{self._link(failing['file'], str(failing['file']))} fails in the "
-                f"first scored candidate of {failing['count']} of {failing['scored']} "
-                f"runs: {runs}.</p>"
-                + f"<p>The failure: <code>{esc(failing['text'])}</code></p>"
-                * bool(failing["text"])
-                + f"<p>The model says: {esc(item['reason'])}</p>"
-                "<p>The patch below is the suggestion. It was applied in a copy: "
-                "<code>babregen check</code> reports nothing new but PROV08 and PROV09, the "
-                "evaluations and the code are unchanged, and the bundle changes. It "
-                "copies no line of the module or of a candidate of the study and holds "
-                "no long number that the bundle does not hold. <strong>A check cannot "
-                "see a paraphrase</strong>: read whether the sentence says what the "
-                "unit must do, or how the module does it. The cause of the failures "
-                "is not known, so the sentence is a trial, and only new runs show its "
-                "effect.</p>"
+                f"<p><strong>changes prose of "
+                f"{self._link(item['path'], str(item['path']))} and nothing else; "
+                f"<code>{esc(item['function'])}</code> fails in the first scored "
+                f"candidate of {failing['count']} of {failing['scored']} runs</strong>"
+                f"</p><p>The model says: {esc(item['reason'])}</p>"
+                "<p>The suggested change. A line that starts with <code>-</code> is "
+                "removed, a line that starts with <code>+</code> is new:</p>"
+                f'<pre class="diff">{"\n".join(rows)}</pre>'
+                "<p><strong>A check cannot see a paraphrase.</strong> Read whether the "
+                "new sentence says what the unit must do, or how the module does it.</p>"
+                f"<p>The evaluation is in "
+                f"{self._link(failing['file'], str(failing['file']))}.</p>"
+                + self._stops_html(failing)
+                + details(
+                    "What was checked, and what was not",
+                    "<ul><li>The change was applied in a copy. There <code>babregen "
+                    "check</code> reports nothing new but PROV08 and PROV09, which "
+                    "every change of the records gives, and the code and the "
+                    "evaluations are unchanged.</li>"
+                    "<li>It copies no line of the module or of a candidate of the "
+                    "study and holds no long number that the records do not hold.</li>"
+                    "<li>Once it is applied, <code>babregen stale</code> names "
+                    f"{esc(stale)}.</li><li>The cause of the failures is not known. The "
+                    "sentence is a trial, and only new runs show its effect.</li></ul>",
+                )
             ),
             consts={"item": str(item["id"]), "kind": "sentence"},
             code=str(item["code"]),
@@ -755,7 +843,7 @@ class _Session(_sealed.Session):
             words
             for kind, words in (
                 ("evaluation", "The additional durable evaluation"),
-                ("sentence", "the changed sentence as a patch"),
+                ("sentence", "the patch of the change that is shown above"),
             )
             if kind in kinds
         )
@@ -778,9 +866,9 @@ class _Session(_sealed.Session):
                     text[0].upper() + text[1:],
                     kind="code",
                     required=False,
-                    help="This text is applied if you accept: a function is added to the "
-                    "evaluation file, a patch changes the prose. Edit it only for the "
-                    "decision change.",
+                    help="This text is applied if you accept. Leave it as it is unless "
+                    "your decision is change: then edit the function, or the lines of "
+                    "the patch that start with +.",
                 ),
             ),
             start_key="shown_at",

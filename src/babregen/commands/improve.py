@@ -37,6 +37,8 @@ from babregen.context import build_context
 from babregen.graph import recorded_nodes, stale_units
 from babregen.judge import sha256
 from babregen.review import formats, improve
+from babregen.review._coding_view import error_line
+from babregen.review.runs import failing_evaluations
 from babregen.spec import RegenSpec, SpecError, load_spec, resolve_unit
 from babregen.study import Study, read_study
 from babregen.studyfacts import AGAIN
@@ -120,7 +122,19 @@ def _intent_rows(spec: RegenSpec, unit: str) -> list[dict]:
     return rows
 
 
-def _failing_rows(study: Study) -> list[dict]:
+def _shown(run: Path, n: int, name: str) -> str:
+    """What pytest shows for the evaluation `name` in attempt `n` of a run: the file, the
+    line and the compared values (`error_line`), or ``-`` if the output names none."""
+    file = run / f"evaluations-{n}.txt"
+    text = file.read_text(encoding="utf-8", errors="replace") if file.is_file() else ""
+    for failure in failing_evaluations(text):
+        test = failure.nodeid.partition("::")[2].rsplit("::", 1)[-1]
+        if test.split("[", 1)[0] == name and failure.crash:
+            return error_line(failure.crash)
+    return "-"
+
+
+def _failing_rows(spec: RegenSpec, study: Study) -> list[dict]:
     """The evaluations of the recommendations ``first-failure``, each with the runs whose
     first scored candidate fails it, the failure that most candidates show and the
     intent items that name it."""
@@ -130,9 +144,11 @@ def _failing_rows(study: Study) -> list[dict]:
             continue
         name = found.subject[0]
         firsts: dict[str, tuple] = {}
+        tried: dict[str, int] = {}
         for attempt in study.attempts:
             if attempt["unit"] == found.unit and attempt["scored"]:
                 firsts.setdefault(str(attempt["run"]), attempt["failing"])
+                tried.setdefault(str(attempt["run"]), int(attempt["n"]))
         mine = {
             run: entry
             for run, failing in firsts.items()
@@ -149,6 +165,11 @@ def _failing_rows(study: Study) -> list[dict]:
                 "scored": len(firsts),
                 "text": texts.most_common(1)[0][0] if texts else "",
                 "runs": sorted(mine),
+                "attempts": [str(tried[run]) for run in sorted(mine)],
+                "shows": [
+                    _shown(spec.root / study.path / run, tried[run], name)
+                    for run in sorted(mine)
+                ],
                 "intents": [
                     str(i["id"])
                     for i in study.intent
@@ -163,7 +184,7 @@ def _material(spec: RegenSpec, directory: Path) -> dict[str, object]:
     """What the suggestions are made from: the facts of the study and of the records."""
     root = spec.root.resolve()
     study = read_study(spec, directory)
-    failing = _failing_rows(study)
+    failing = _failing_rows(spec, study)
     gaps = {
         v["unit"]
         for v in study.verdicts

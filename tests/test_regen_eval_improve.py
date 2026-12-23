@@ -530,10 +530,17 @@ def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
     page = (root / DIR / "improve.html").read_text()
     assert "additional durable evaluations and changed sentences" in page
     assert "+invariant = &quot;scale(a) is twice a, also for zero, and" in page
-    assert 'href="../study/calc-seed1-try1"' in page
     assert "fails in the first scored candidate of 2 of 2 runs" in page
+    # every link names a file: the candidate, its test output and the record of the run
+    for file in ("calc-1.py", "evaluations-1.txt", "run.toml"):
+        assert f'href="../study/calc-seed1-try1/{file}"' in page
+    assert 'href="../study/calc-seed1-try1"' not in page
+    assert 'href="../../units/core.calc.toml"' in page
+    assert f'href="../../../{EVALUATIONS}"' in page
+    # the change stands in the item, and the failure is the line with its values
+    assert '<span class="a">+invariant = &quot;scale(a) is twice a' in page
     assert "<code>assert 1 == 0</code>" in page
-    assert "A check cannot see a paraphrase" in page
+    assert "<strong>A check cannot see a paraphrase.</strong>" in page
     assert "only new runs show its effect" in page
     capsys.readouterr()
     assert improve(root, "report", str(root / DIR)) == 0
