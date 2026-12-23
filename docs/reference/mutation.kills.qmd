@@ -1,0 +1,66 @@
+# mutation.kills { #babregen.mutation.kills }
+
+```python
+mutation.kills(
+    spec,
+    unit,
+    ids,
+    function,
+    *,
+    code='',
+    modules=None,
+    python=None,
+    timeout,
+)
+```
+
+Where one test function fails: the original, named mutants and other modules.
+
+The function runs alone in a copy of the repository. It runs twice on the unchanged
+module of the unit. If it fails there, nothing else is run.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                       | Description                                                                                           | Default    |
+|----------|----------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|------------|
+| spec     | [RegenSpec](`babregen.spec.RegenSpec`)                                     | The loaded spec.                                                                                      | _required_ |
+| unit     | [str](`str`)                                                               | The unit, as a dotted module name or its unique suffix.                                               | _required_ |
+| ids      | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\]                     | The mutants, by the ids of `generate_mutants` for the module as it is now.                            | _required_ |
+| function | [str](`str`)                                                               | The test as ``path::name``, the path relative to the project root.                                    | _required_ |
+| code     | [str](`str`)                                                               | Text to append to the file of the function in the copy, for a test that is not in the repository yet. | `''`       |
+| modules  | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] \| None | Further versions of the module, by a name of the caller's choice.                                     | `None`     |
+| python   | [Path](`pathlib.Path`) \| None                                             | Interpreter for pytest, as in `mutation_score`.                                                       | `None`     |
+| timeout  | [float](`float`)                                                           | Seconds one run may take. A run that takes longer fails.                                              | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                           | Description                                                                                                |
+|--------|------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [bool](`bool`)\] | dict[str, bool]: Whether the function fails, for ``original``, for each id and for each name of `modules`. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                 |
+|--------|------------------------------------------------------------|---------------------------------------------|
+|        | [SpecError](`babregen.spec.SpecError`)                     | If `unit` matches no unit or more than one. |
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If an id names no mutant of the module.     |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.mutation import kills
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    found = kills(
+        spec, "core.calc", [], "tests/test_regen_eval_calc.py::test_more",
+        code="\ndef test_more():\n    assert True\n",
+        python=Path(sys.executable), timeout=60,
+    )
+    print(found)
+```

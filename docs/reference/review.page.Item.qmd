@@ -10,6 +10,7 @@ review.page.Item(
     consts=dict(),
     parts=(),
     lead_html='',
+    code='',
 )
 ```
 
@@ -27,6 +28,7 @@ One thing to answer on a page.
 | consts       | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`) \| [int](`int`) \| [bool](`bool`)\] | Values for export columns with the source ``item``, and for the keys of `Question.differs` that are no question. |
 | parts        | [tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], ...\]                              | What the item holds, if one answer stands for several things: the id and the label of each (see ``apart``).      |
 | lead_html    | [str](`str`)                                                                                         | Shown above the item, outside it and always visible: what the item shares with the items that follow.            |
+| code         | [str](`str`)                                                                                         | The text that a ``code`` question starts with.                                                                   |
 
 ## Examples {.doc-section .doc-section-examples}
 

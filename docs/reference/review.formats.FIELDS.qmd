@@ -3,4 +3,4 @@
 `review.formats.FIELDS`
 
 The file kinds and their keys, in the order `dump` writes them. A key outside the
-table is an error. There are 12 kinds.
+table is an error. There are 19 kinds.

@@ -1,0 +1,6 @@
+# review.improve.Checker { #babregen.review.improve.Checker }
+
+`review.improve.Checker`
+
+The check of a suggestion, from the manifest and a row with unit, intent, code and the
+claimed kills. A suggestion passes only if every claimed mutant is killed.

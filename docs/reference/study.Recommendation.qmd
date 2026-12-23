@@ -9,6 +9,11 @@ study.Recommendation(
     priority='medium',
     evidence=(),
     check='',
+    rule='',
+    unit='',
+    subject=(),
+    short='',
+    todo='',
 )
 ```
 
@@ -25,6 +30,11 @@ One thing to do after a study, and the finding it rests on.
 | priority | [str](`str`)                          | ``high`` if the finding puts a verdict of the study in doubt, stands behind a rejected run or names a promise that no evaluation guards; ``medium`` if a step of the study is left or the finding costs attempts without a rejected run; ``low`` if nothing is required. |
 | evidence | [tuple](`tuple`)\[[str](`str`), ...\] | The facts behind the finding: a failure text, an intent item, the changed line of a mutant, the attempts of a run.                                                                                                                                                       |
 | check    | [str](`str`)                          | How the maintainer sees that the action worked; empty if the tool has no such test.                                                                                                                                                                                      |
+| rule     | [str](`str`)                          | The name of the rule that gave the recommendation, such as ``verdict``, ``first-failure`` or ``gap-reports``.                                                                                                                                                            |
+| unit     | [str](`str`)                          | The unit that the finding is about; empty for none or several.                                                                                                                                                                                                           |
+| subject  | [tuple](`tuple`)\[[str](`str`), ...\] | What the finding is about: the mutant ids of the rules ``verdict``, ``second-rating`` and ``equivalent``, the evaluation of ``first-failure``, the intent ids of ``gap-reports``, else the controls or runs.                                                             |
+| short    | [str](`str`)                          | The finding in a few words, for the table of the decisions.                                                                                                                                                                                                              |
+| todo     | [str](`str`)                          | What to do in a few words, for the same table.                                                                                                                                                                                                                           |
 
 ## Examples {.doc-section .doc-section-examples}
 

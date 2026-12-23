@@ -1,0 +1,36 @@
+# review.improve.apply { #babregen.review.improve.apply }
+
+```python
+review.improve.apply(root, directory)
+```
+
+Apply each accepted patch and commit it alone.
+
+Nothing is applied unless the tree is clean and every patch applies.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description                                       | Default    |
+|-----------|----------------------------------------|---------------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                 | The project root.                                 | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory, committed with its answers. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                             | Description                                                         |
+|--------|------------------------------------------------------------------|---------------------------------------------------------------------|
+|        | [list](`list`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\]\] | list[tuple[str, str]]: For each commit the item and the new commit. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                                                |
+|--------|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If there are no decisions, the tree is not clean, a patch is not the one of the decisions or does not apply, or git fails. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.improve import apply
+
+print(apply.__name__)
+```

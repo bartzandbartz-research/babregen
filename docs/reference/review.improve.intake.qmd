@@ -1,0 +1,40 @@
+# review.improve.intake { #babregen.review.improve.intake }
+
+```python
+review.improve.intake(root, directory, file, checker)
+```
+
+Take in the answers of the page and write the patches. Nothing else is written.
+
+An edited function is checked again. The files that the suggestions were made from
+must be as they were then.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                         | Description                                     | Default    |
+|-----------|----------------------------------------------|-------------------------------------------------|------------|
+| root      | [Path](`pathlib.Path`)                       | The project root.                               | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`)       | The review directory.                           | _required_ |
+| file      | [Path](`pathlib.Path`) \| [str](`str`)       | The downloaded file of the page.                | _required_ |
+| checker   | [Checker](`babregen.review.improve.Checker`) | The check of one suggestion, for an edited one. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                             | Description                                 |
+|--------|----------------------------------|---------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\] | list[dict]: The rows of ``decisions.toml``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                              |
+|--------|------------------------------------------------------------|--------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If a file changed since `prepare`, or the answers were taken in already. |
+|        | [Failed](`babregen.review.improve.Failed`)                 | If the file is invalid or an edited function fails its check.            |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.improve import intake
+
+print(intake.__name__)
+```

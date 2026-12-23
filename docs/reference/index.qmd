@@ -157,6 +157,7 @@ score (planted mutants; runs the evaluations, never part of `make guard`).
 | [measures.UnitMeasures](measures.UnitMeasures.qmd#babregen.measures.UnitMeasures) | The pace, the coverage and the size of the specification of one unit. |
 | [mutation.mutation_score](mutation.mutation_score.qmd#babregen.mutation.mutation_score) | Run the unit's evaluations against every mutant of its module. |
 | [mutation.generate_mutants](mutation.generate_mutants.qmd#babregen.mutation.generate_mutants) | All mutants of a module, in source order. |
+| [mutation.kills](mutation.kills.qmd#babregen.mutation.kills) | Where one test function fails: the original, named mutants and other modules. |
 | [mutation.score_markdown](mutation.score_markdown.qmd#babregen.mutation.score_markdown) | The surviving mutants and the mutation score, as Markdown. |
 | [mutation.score_toml](mutation.score_toml.qmd#babregen.mutation.score_toml) | The full result as TOML, one ``[[mutant]]`` table per mutant, for archiving. |
 | [mutation.ScoreReport](mutation.ScoreReport.qmd#babregen.mutation.ScoreReport) | Mutation score of one unit. |
@@ -179,6 +180,25 @@ field (`babregen redraft`; reads a throw-away worktree, calls no model).
 | [redraft.redraft_lines](redraft.redraft_lines.qmd#babregen.redraft.redraft_lines) | The line of each unit under the table: its check IDs and its gaps. |
 | [redraft.redraft_document](redraft.redraft_document.qmd#babregen.redraft.redraft_document) | The comparison as the document of ``babregen redraft --format json``. |
 | [redraft.DraftComparison](redraft.DraftComparison.qmd#babregen.redraft.DraftComparison) | The draft of one unit against its record. |
+
+## Suggestions
+
+The review of the suggestions that follow from a study (`babregen improve`): each
+suggestion is checked without a model, a person accepts them one by one, and each
+accepted patch is committed alone.
+
+
+| | |
+| --- | --- |
+| [review.improve.prepare](review.improve.prepare.qmd#babregen.review.improve.prepare) | Ask the proposer, check its suggestions, seal and write the page ``improve.html``. |
+| [review.improve.intake](review.improve.intake.qmd#babregen.review.improve.intake) | Take in the answers of the page and write the patches. Nothing else is written. |
+| [review.improve.check](review.improve.check.qmd#babregen.review.improve.check) | Verify a directory of suggestions as far as it has come, as the gate does. |
+| [review.improve.apply](review.improve.apply.qmd#babregen.review.improve.apply) | Apply each accepted patch and commit it alone. |
+| [review.improve.report](review.improve.report.qmd#babregen.review.improve.report) | What a directory of suggestions says, as Markdown. |
+| [review.improve.Result](review.improve.Result.qmd#babregen.review.improve.Result) | What the check of one suggested evaluation found. |
+| [review.improve.Checker](review.improve.Checker.qmd#babregen.review.improve.Checker) | The check of a suggestion, from the manifest and a row with unit, intent, code and the |
+| [review.improve.Checked](review.improve.Checked.qmd#babregen.review.improve.Checked) | What `check` found (see `babregen.review.gate.Checked`). |
+| [review.improve.Failed](review.improve.Failed.qmd#babregen.review.improve.Failed) | Checked content fails: one line for each problem (see `babregen.review.gate.Failed`). |
 
 ## Judge
 
@@ -259,7 +279,7 @@ and the steps of the coding and of the gate.
 | --- | --- |
 | [review.formats.FIELDS](review.formats.FIELDS.qmd#babregen.review.formats.FIELDS) | The file kinds and their keys, in the order `dump` writes them. A key outside the |
 | [review.formats.FORMAT](review.formats.FORMAT.qmd#babregen.review.formats.FORMAT) | The number of the format every review file starts with, as ``format = 1``. |
-| [review.formats.KINDS](review.formats.KINDS.qmd#babregen.review.formats.KINDS) | The names of the 12 file kinds. |
+| [review.formats.KINDS](review.formats.KINDS.qmd#babregen.review.formats.KINDS) | The names of the 19 file kinds. |
 | [review.formats.Field](review.formats.Field.qmd#babregen.review.formats.Field) | One key of a file kind. |
 | [review.formats.dump](review.formats.dump.qmd#babregen.review.formats.dump) | Write a file of `kind` as TOML text: the one writer of all review files. |
 | [review.formats.load](review.formats.load.qmd#babregen.review.formats.load) | Read a review file strictly. |

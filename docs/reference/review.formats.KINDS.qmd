@@ -2,4 +2,4 @@
 
 `review.formats.KINDS`
 
-The names of the 12 file kinds.
+The names of the 19 file kinds.

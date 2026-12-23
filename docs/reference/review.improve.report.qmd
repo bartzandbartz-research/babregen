@@ -1,0 +1,28 @@
+# review.improve.report { #babregen.review.improve.report }
+
+```python
+review.improve.report(root, directory)
+```
+
+What a directory of suggestions says, as Markdown.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                   | Description           | Default    |
+|-----------|----------------------------------------|-----------------------|------------|
+| root      | [Path](`pathlib.Path`)                 | The project root.     | _required_ |
+| directory | [Path](`pathlib.Path`) \| [str](`str`) | The review directory. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                      |
+|--------|--------------|------------------------------------------------------------------|
+| str    | [str](`str`) | One table with a row for each suggestion, and what is not shown. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.improve import report
+
+print(report.__name__)
+```
