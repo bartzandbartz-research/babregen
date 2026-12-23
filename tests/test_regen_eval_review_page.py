@@ -20,7 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from review_data import RATER, T0, T1, T2, T3, H
+from review_data import RATER, T0, T1, T2, T3
 
 from babregen._tools import ConfigurationError
 from babregen.review import build_page, dump, formats
@@ -44,7 +44,7 @@ from babregen.review.page import (
     page_file_matches,
     page_sha256,
 )
-from babregen.review.vocab import CATEGORIES, CONFIDENCE, GAP_ANSWERS, VERDICTS
+from babregen.review.vocab import CODINGS, VERDICTS
 
 pytestmark = pytest.mark.regen
 
@@ -52,60 +52,52 @@ SECRET = "FACT-TEXT-OF-A-RUN"
 NASTY = 'quote" back\\slash tab\t del\x7f umlaut ä emoji \U0001f600 </script> <!--'
 
 
-def coding_spec(with_report: bool = True) -> PageSpec:
-    """The first coding page: one field set per run, saving is final."""
+def coding_spec(with_reason: bool = True) -> PageSpec:
+    """A coding page: one field set per item."""
     state = "state"
     row = [
-        Column("name", "item"),
-        Column("run_sha256", "item"),
-        Column("started_at", state),
-        Column("saved_at", state),
+        Column("item", "item"),
         Column("category", state),
-        Column("confidence", state),
-        Column("gap_report", state),
         Column("reason", state),
-        Column("note", state),
+        Column("shown_at", state),
+        Column("rated_at", state),
+        Column("proposal", "item"),
     ]
     items = (
         Item(
             "run-1",
-            "Run 1 of 2: first",
+            "Item 1 of 2: first",
             summary_html="<p>5 of 10 pass</p>",
             facts_html=details("The bundle", "<pre>bundle text</pre>"),
-            skip=() if with_report else ("gap_report",),
-            consts={"name": "first", "run_sha256": H["a"]},
+            skip=() if with_reason else ("reason",),
+            consts={"item": "I1", "proposal": "records"},
         ),
         Item(
             "run-2",
-            "Run 2 of 2: second",
+            "Item 2 of 2: second",
             facts_html=f"<p>{SECRET}</p>",
-            consts={"name": "second", "run_sha256": H["b"]},
+            consts={"item": "I2", "proposal": ""},
         ),
     )
     return PageSpec(
-        title="Coding of two runs",
+        title="Coding of two items",
         intro_html="<p>How to code.</p>",
         items=items,
         questions=(
-            Question("category", "Category", choices=CATEGORIES),
-            Question("confidence", "Confidence", choices=CONFIDENCE),
-            Question("gap_report", "Gap report names the cause?", choices=GAP_ANSWERS),
+            Question("category", "Category", choices=CODINGS),
             Question("reason", "Reason", kind="text"),
-            Question("note", "Note", kind="text", required=False),
         ),
-        start_key="started_at",
-        save_key="saved_at",
+        start_key="shown_at",
+        save_key="rated_at",
         start_label="Start this run",
         save_label="Save my answer",
-        meta=(MetaField("coder", "Your name"),),
-        kind="coding-answers",
-        file_prefix="coding-own",
+        meta=(MetaField("rater", "Your name"),),
+        kind="coding-rating",
+        file_prefix="coding",
         top=(
             Column("format", "const", value=1),
-            Column("stage", "const", value="own"),
-            Column("coder", "meta"),
+            Column("rater", "meta"),
             Column("page_sha256", "meta"),
-            Column("previous_sha256", "const", value=""),
             Column("exported_at", "meta"),
         ),
         columns=tuple(row),
@@ -241,7 +233,7 @@ def test_an_export_table_that_is_not_the_formats_table_is_refused():
         {"top": spec.top[:-1]},  # no exported_at
         {"columns": (Column("unit", "elsewhere"), *spec.columns[1:])},  # source
         {"kind": "gate-draw"},  # kind with one table but other columns
-        {"kind": "proposal"},  # kind with two tables
+        {"kind": "coding"},  # kind with three tables
         {"kind": "report"},
     )
     for change in broken:
@@ -255,7 +247,7 @@ def test_the_data_block_holds_the_ids_and_constants_of_the_items_and_no_text():
     data = data_of(page)
     assert SECRET not in json.dumps(data)
     assert [sorted(item) for item in data["items"]] == [["consts", "id"]] * 2
-    assert data["steps"] == {"start_key": "started_at", "save_key": "saved_at"}
+    assert data["steps"] == {"start_key": "shown_at", "save_key": "rated_at"}
     block = re.search(r'id="data">(.*?)</script>', page).group(1)
     assert "<" not in block and ">" not in block and "&" not in block
     assert "<template" not in page
@@ -268,14 +260,15 @@ def test_the_markup_has_the_start_button_the_facts_and_one_field_set():
     first, second = page.split('<section class="item" id="run-2">')
     assert first.count("<form>") == 1 and second.count("<form>") == 1
     assert "data-set" not in page and "data-after" not in page
-    assert page.count('type="radio"') == 11 + 11
-    assert "<legend>Gap report names the cause?" in page
+    assert page.count('type="radio"') == 4 + 4
+    assert "<legend>Category" in page
+    assert page.count("data-submit-below hidden disabled>Submit the answers<") == 1
 
 
 def test_a_skipped_question_is_not_asked_and_a_save_can_be_opened_again():
-    page = without_data(build_page(coding_spec(with_report=False)))
+    page = without_data(build_page(coding_spec(with_reason=False)))
     first = page.split('<section class="item" id="run-2">')[0]
-    assert "Gap report names" not in first.split('id="run-1"')[1]
+    assert "<textarea" not in first.split('id="run-1"')[1]
     for built in (page, build_page(gate_spec())):
         assert built.count("data-change hidden>Change</button>") == 2
         assert built.count("(can be changed until the answers are submitted)") == 2
@@ -442,34 +435,29 @@ def test_the_export_equals_dump_byte_for_byte_for_coding(tmp_path: Path):
     spec = coding_spec()
     page = build_page(spec)
     sha = page_sha256(spec)
-    meta = {"coder": RATER, "page_sha256": sha, "exported_at": T3}
+    meta = {"rater": RATER, "page_sha256": sha, "exported_at": T3}
     states = {
         "run-1": {
-            "started_at": T0,
-            "saved_at": T1,
-            "category": "generator error",
-            "confidence": "high",
-            "gap_report": "partly",
+            "shown_at": T0,
+            "rated_at": T1,
+            "category": "generator",
             "reason": NASTY,
-            "note": "line one\nline two",
         },
         "run-2": {
-            "started_at": T0,
-            "saved_at": T1,
-            "category": "harness error",
-            "confidence": "medium",
+            "shown_at": T0,
+            "rated_at": T1,
+            "category": "unknown",
             "reason": "second\\ thoughts ä",
         },
     }
     text = run_node(tmp_path, page, meta, states)
     assert text == expected(spec, meta, states)
     parsed = tomllib.loads(text)
-    assert parsed["coder"] == RATER and parsed["page_sha256"] == sha
-    assert parsed["stage"] == "own" and parsed["previous_sha256"] == ""
-    assert parsed["run"][0]["reason"] == NASTY
-    assert parsed["run"][1]["gap_report"] == "" and parsed["run"][1]["note"] == ""
+    assert parsed["rater"] == RATER and parsed["page_sha256"] == sha
+    assert parsed["rating"][0]["reason"] == NASTY
+    assert parsed["rating"][1]["proposal"] == ""
     # the file is valid for its kind
-    formats.validate("coding-answers", parsed)
+    formats.validate("coding-rating", parsed)
 
 
 @needs_node

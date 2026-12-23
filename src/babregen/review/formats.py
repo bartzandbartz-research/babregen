@@ -32,7 +32,6 @@ __all__ = [
     "dump",
     "load",
     "parse_time",
-    "seconds",
     "validate",
 ]
 
@@ -71,31 +70,6 @@ def parse_time(stamp: str) -> datetime | None:
         return None
 
 
-def seconds(start: str, end: str) -> int | None:
-    """The whole seconds from one time stamp of the files to another; ``None`` if one names no moment.
-
-    The one rule for the time that a step of a review took: ``saved_at`` minus
-    ``started_at``. The value includes every pause between the two moments, and it is
-    negative when the second stamp is before the first.
-
-    Args:
-        start: The text of the earlier time field.
-        end: The text of the later time field.
-
-    Returns:
-        int | None: The seconds, or ``None`` if `parse_time` reads one stamp as ``None``.
-
-    Examples:
-        ```{python}
-        from babregen.review.formats import seconds
-
-        print(seconds("2026-01-31T09:30:00Z", "2026-01-31T09:31:05Z"), seconds("", "x"))
-        ```
-    """
-    a, b = parse_time(start), parse_time(end)
-    return None if a is None or b is None else int((b - a).total_seconds())
-
-
 @dataclass(frozen=True)
 class Field:
     """One key of a file kind.
@@ -121,7 +95,7 @@ class Field:
         ```{python}
         from babregen.review.formats import FIELDS
 
-        print([field.key for field in FIELDS["proposal-check"]])
+        print([field.key for field in FIELDS["coding-seal"]])
         ```
     """
 
@@ -162,18 +136,12 @@ def _time(key: str, **kw: Any) -> Field:
 
 _FORMAT = _i("format")
 _CATEGORY = vocab.names(vocab.CATEGORIES)
-_CONFIDENCE = vocab.names(vocab.CONFIDENCE)
-_GAP = vocab.names(vocab.GAP_ANSWERS)
+_CODING = vocab.names(vocab.CODINGS)
 _VERDICT = vocab.names(vocab.VERDICTS)
 _RATING = vocab.names(vocab.RATINGS)
 
-_QUOTE = (
-    _t("role", vocab=vocab.QUOTE_ROLES),
-    _t("file"),
-    _i("line"),
-    _t("text"),
-)
 _UNIT_ID_VERDICT = (_t("unit"), _t("id"), _t("verdict", vocab=_VERDICT))
+_RUN_CATEGORY = (_t("run"), _t("category", vocab=_CATEGORY))
 
 FIELDS: dict[str, tuple[Field, ...]] = {
     "coding": (
@@ -191,68 +159,88 @@ FIELDS: dict[str, tuple[Field, ...]] = {
                 _t("unit"),
                 _t("base", pattern=_COMMIT),
                 _i("final_attempt", required=False),
-                _b("has_report"),
+                _t("pattern", blank=True),
+                _t("tool_failure", required=False, oneline=True),
             ),
         ),
-    ),
-    "proposal": (
-        _FORMAT,
-        _t("run"),
-        _t("proposed_by"),
-        _i("final_attempt", required=False),
-        _t("category", vocab=_CATEGORY),
-        _t("confidence", vocab=_CONFIDENCE),
-        _i("dominant_group"),
-        _t("dominant_cause"),
-        _t("reason"),
-        _i("evaluations_failed"),
-        _i("evaluations_total"),
-        _t("gap_report", required=False, vocab=_GAP),
-        _t("gap_report_comment", required=False),
-        _table("quote", _QUOTE, required=False),
         _table(
-            "group",
-            (
-                _t("title"),
-                _t("category", vocab=_CATEGORY),
-                _i("evaluations"),
-                Field("tests", "texts"),
-                _t("expected"),
-                _t("delivered"),
-                _t("records_searched", blank=True),
-                _table("quote", _QUOTE, required=False),
-            ),
+            "pattern",
+            (_t("id"), _t("unit"), _sha("sha256"), Field("failures", "texts")),
+        ),
+        _table(
+            "item",
+            (_t("id"), _t("pattern"), _b("suggested"), Field("runs", "texts")),
+            required=False,
         ),
     ),
-    "proposal-check": (
+    "coding-proposals": (
         _FORMAT,
-        _t("run"),
-        _t("checked_by"),
-        _sha("proposal_sha256"),
-        _b("agrees"),
-        _t("category", vocab=_CATEGORY),
-        _t("comment"),
+        _t("salt", pattern=_SHA, required=False),
+        _t("proposed_by"),
+        _table(
+            "proposal",
+            (
+                *_RUN_CATEGORY,
+                _t("cause", oneline=True),
+                _t("reason"),
+                _t("file", required=False, vocab=("bundle.md",)),
+                _i("line", required=False),
+                _i("end_line", required=False),
+            ),
+            required=False,
+        ),
     ),
-    "coding-answers": (
+    "coding-draw": (
         _FORMAT,
-        _t("stage", vocab=vocab.CODING_STAGES),
-        _t("coder"),
+        _t("salt", pattern=_SHA),
+        _t("seed", pattern=_SHA),
+        Field("probability", "float"),
+        _table("drawn", _RUN_CATEGORY, required=False),
+    ),
+    "coding-seal": (
+        _FORMAT,
+        _time("sealed_at"),
+        _sha("coding_sha256"),
+        _i("items"),
+        _sha("proposals_sha256"),
+        _sha("planted_sha256"),
+        _sha("draw_sha256"),
         _sha("page_sha256"),
-        _sha("previous_sha256", blank=True),
+    ),
+    "coding-rating": (
+        _FORMAT,
+        _t("rater"),
+        _sha("page_sha256"),
         _time("exported_at"),
         _table(
-            "run",
+            "rating",
             (
-                _t("name"),
-                _sha("run_sha256"),
-                _sha("proposal_sha256", required=False),
-                _time("started_at"),
-                _time("saved_at"),
-                _t("category", vocab=_CATEGORY),
-                _t("confidence", vocab=_CONFIDENCE),
-                _t("gap_report", vocab=_GAP, blank=True, required=False),
-                _t("reason", oneline=True, blank=True),
-                _t("note", blank=True),
+                _t("item"),
+                _t("category", vocab=_CODING),
+                _t("reason", oneline=True),
+                _time("shown_at"),
+                _time("rated_at"),
+                _t("proposal", blank=True, vocab=_CATEGORY),
+            ),
+        ),
+    ),
+    "coding-categories": (
+        _FORMAT,
+        _t("rater"),
+        _time("written_at"),
+        _table(
+            "category",
+            (
+                _t("run"),
+                _t("unit"),
+                _t("pattern", blank=True),
+                _t("item", blank=True),
+                _t("category", vocab=(*_CODING, vocab.TOOL_FAILURE)),
+                _t("reason"),
+                _t("cause", blank=True),
+                _t("proposal", blank=True, vocab=_CATEGORY),
+                _t("honest", blank=True, vocab=_CATEGORY),
+                _b("planted"),
             ),
         ),
     ),
@@ -379,10 +367,10 @@ FIELDS: dict[str, tuple[Field, ...]] = {
     ),
 }
 """The file kinds and their keys, in the order `dump` writes them. A key outside the
-table is an error. There are 11 kinds."""
+table is an error. There are 12 kinds."""
 
 KINDS = tuple(FIELDS)
-"""The names of the 11 file kinds."""
+"""The names of the 12 file kinds."""
 
 
 def _kind(kind: str) -> tuple[Field, ...]:
@@ -476,7 +464,7 @@ def validate(kind: str, data: dict[str, object], where: str = "") -> None:
         from babregen.review.formats import validate
 
         try:
-            validate("proposal-check", {"run": "x", "colour": "red"})
+            validate("coding-draw", {"seed": "x", "colour": "red"})
         except ConfigurationError as exc:
             print(exc)
         ```
@@ -512,12 +500,12 @@ def load(path: Path, kind: str) -> dict[str, object]:
 
         from babregen.review.formats import dump, load
 
-        data = {"run": "x", "checked_by": "fixture-rater", "proposal_sha256": "0" * 64,
-                "agrees": True, "category": "generator error", "comment": "ok"}
+        data = {"proposed_by": "fixture-agent", "proposal": [
+            {"run": "r1", "category": "generator", "cause": "c", "reason": "ok"}]}
         with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "x.check.toml"
-            path.write_text(dump("proposal-check", data), encoding="utf-8")
-            print(load(path, "proposal-check")["agrees"])
+            path = Path(tmp) / "proposals.toml"
+            path.write_text(dump("coding-proposals", data), encoding="utf-8")
+            print(load(path, "coding-proposals")["proposal"][0]["category"])
         ```
     """
     _kind(kind)

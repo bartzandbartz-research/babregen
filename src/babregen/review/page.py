@@ -77,9 +77,11 @@ _AFTER_DOWNLOAD_SERVED = (
 _REVIEW = (
     '<div class="top" data-review><h2>Your answers</h2>'
     '<p class="small">Read them once more. A row opens its item with "Change". When every '
-    "item is saved, send the answers with the button in the bar at the top. After that "
-    "they are final.</p>"
-    "<table data-review-table></table></div>"
+    "item is saved, send the answers with the button in the bar at the top or below "
+    "this table. After that they are final.</p>"
+    "<table data-review-table></table>"
+    '<button type="button" data-submit-below hidden disabled>Submit the answers</button>'
+    "</div>"
 )
 """The table of the answers at the end of a page. The script fills it from the answers, so
 the file holds none of them."""
@@ -110,9 +112,9 @@ class Question:
     Examples:
         ```{python}
         from babregen.review.page import Question
-        from babregen.review.vocab import CONFIDENCE
+        from babregen.review.vocab import RATINGS
 
-        print(Question("confidence", "Confidence", choices=CONFIDENCE).kind)
+        print(Question("verdict", "Verdict", choices=RATINGS).kind)
         ```
     """
 
@@ -192,7 +194,7 @@ class Column:
         ```{python}
         from babregen.review.page import Column
 
-        print(Column("stage", "const", value="own"))
+        print(Column("format", "const", value=1))
         ```
     """
 

@@ -69,8 +69,8 @@ def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
-def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
-    done = gate.check(spec, args.dir)
+def print_checked(done: gate.Checked) -> int:
+    """Print what a check of a gate or of a coding found; the exit code."""
     for note in done.notes:
         print(f"note: {note}")
     for problem in done.problems:
@@ -82,6 +82,10 @@ def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
+def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
+    return print_checked(gate.check(spec, args.dir))
+
+
 def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     if args.format == "json":
         document = results.gate_document(spec.root, args.dir)
@@ -91,7 +95,7 @@ def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     return 0
 
 
-class _Parser(argparse.ArgumentParser):
+class Parser(argparse.ArgumentParser):
     """A parser for a step whose last words are a command: they follow the first ``--``.
 
     A parser with a ``proposer`` default takes everything after ``--`` as it is into
@@ -134,7 +138,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         required=True,
         metavar="STEP",
         help="the step of the gate",
-        parser_class=_Parser,
+        parser_class=Parser,
     )
 
     def step(name: str, action, help: str, *arguments: tuple[str, dict]):  # type: ignore[no-untyped-def]

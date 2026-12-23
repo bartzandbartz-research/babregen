@@ -33,35 +33,27 @@ from __future__ import annotations
 
 import ast
 import re
-import secrets
-import subprocess
-import time
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
-import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
-from babregen._tools import ConfigurationError, read_toml, write_atomic
+from babregen._tools import ConfigurationError, read_toml
 from babregen.judge import sha256, utc_now
-from babregen.review import _engine, formats, vocab
+from babregen.review import _engine, _sealed, formats, vocab
 from babregen.review._briefs_gate import BRIEF
 from babregen.review._engine import ReviewStatus, esc
-from babregen.review.page import (
-    Column,
-    Item,
-    MetaField,
-    PageSpec,
-    Question,
-    build_page,
-    details,
-    keep_or_write_page,
-    page_file_matches,
-    page_sha256,
-)
+from babregen.review.page import Column, Item, MetaField, PageSpec, Question, details
 from babregen.review.runs import file_at
 from babregen.spec import RegenSpec
+
+Checked = _sealed.Checked
+"""What `check` found: ``problems``, ``notes`` and ``reached`` (``started``, ``sealed`` or
+``complete``). The class is the same for the gate and the coding."""
+Failed = _sealed.Failed
+"""The exception of a gate whose content was checked and fails; the exit code is 1. Its
+``problems`` hold one line each, ``{path}: {message}``."""
 
 __all__ = [
     "Checked",
@@ -73,46 +65,25 @@ __all__ = [
     "draw",
     "excerpt",
     "intake",
-    "new_seed",
     "page_problem",
     "prepare",
     "reached_from",
     "status",
 ]
 
-_SEALED = "sealed"
-_GITIGNORE = f"{_SEALED}/\n"
 _WINDOW = 8
-_SEALED_FILES = ("proposals", "planted", "draw")
-"""The sealed files, in the order of ``seal.toml``."""
-_PASSES = {"honest": "proposals", "planted": "planted"}
-"""The passes of the proposer, each with the sealed file that it writes."""
-_NOT_DELIVERED = (
-    "the proposer did not deliver; the details are in sealed/propose.log, which the "
-    "rater does not open. Run the command again."
+_REVIEW = _sealed.Review(
+    "gate",
+    ("unit", "id"),
+    ("unit", "id"),
+    True,
+    "verdict",
+    vocab.names(vocab.VERDICTS),
+    "survivors",
+    "mutant",
+    "verdicts.toml",
+    "rated",
 )
-"""What `prepare` says for every failure of a pass: no pass and no mutant is named."""
-_NOT_THE_PAGE = "gate.html: is not the page that the files give"
-"""What `check` and `page_problem` say of a page file that is not the rebuild."""
-
-
-class Failed(Exception):
-    """Content was checked and fails: the exit code is 1.
-
-    Attributes:
-        problems (list[str]): One line per problem, ``{path}: {message}``.
-
-    Examples:
-        ```{python}
-        from babregen.review.gate import Failed
-
-        print(Failed(["gate.toml: x"]).problems)
-        ```
-    """
-
-    def __init__(self, problems: Sequence[str]) -> None:
-        super().__init__("; ".join(problems))
-        self.problems = list(problems)
 
 
 @dataclass(frozen=True)
@@ -169,70 +140,18 @@ class Intaken:
     planted: tuple[dict[str, object], ...]
 
 
-@dataclass(frozen=True)
-class Checked:
-    """What `check` found.
-
-    Attributes:
-        problems (list[str]): What fails, one line each; empty if the gate is in order.
-        notes (list[str]): What `check` could not verify here, and why.
-        reached (str): How far the gate has come: ``started``, ``sealed`` or ``complete``.
-
-    Examples:
-        ```{python}
-        from babregen.review.gate import Checked
-
-        print(Checked([], [], "sealed").reached)
-        ```
-    """
-
-    problems: list[str]
-    notes: list[str]
-    reached: str
-
-
-# ----------------------------------------------------------------------- small helpers
-
-
-def _epoch(stamp: object) -> int:
-    """Seconds since the epoch of a time of a loaded file, a date of the calendar."""
-    moment = formats.parse_time(str(stamp))
-    assert moment is not None, stamp
-    return int(moment.timestamp())
-
-
-def _one_line(text: str) -> str:
-    return " ".join(text.split())
+# ------------------------------------------------------------------------ the session
 
 
 def _name(unit: object, mutant: object) -> str:
     return f"{unit}:{mutant}"
 
 
-def _load(path: Path, kind: str) -> dict[str, object]:
-    """`_engine.load`, with a content failure of the file as `Failed`.
-
-    A file that is absent is a usage error (`ConfigurationError`); a file that is there
-    and wrong is what the check is about (`Failed`).
-    """
-    try:
-        return _engine.load(path, kind)
-    except _engine.Invalid as exc:
-        raise Failed([str(exc)]) from None
-
-
-def _dump(path: Path, kind: str, data: dict[str, object]) -> None:
-    """Write a file of the session in one step: an interrupt leaves no half of it."""
-    write_atomic(path, formats.dump(kind, data).encode("utf-8"))
-
-
 @dataclass
-class _Session:
-    """A review directory, read: the project, the directory and ``gate.toml``."""
+class _Session(_sealed.Session):
+    """A gate directory, read: the project and the survivors of ``gate.toml``."""
 
     spec: RegenSpec
-    root: Path
-    dir: Path
     gate: dict[str, object]
     survivors: list[dict[str, object]]
 
@@ -240,11 +159,8 @@ class _Session:
     def names(self) -> list[str]:
         return [_name(s["unit"], s["id"]) for s in self.survivors]
 
-    def path(self, *parts: str) -> Path:
-        return self.dir.joinpath(*parts)
-
-    def rel(self, *parts: str) -> str:
-        return self.path(*parts).relative_to(self.root).as_posix()
+    def page_spec(self, shown: Mapping[str, dict]) -> PageSpec:
+        return _page_spec(self, shown)
 
 
 def _review_dir(root: Path, directory: Path | str) -> Path:
@@ -258,29 +174,16 @@ def _review_dir(root: Path, directory: Path | str) -> Path:
 def _session(spec: RegenSpec, directory: Path | str) -> _Session:
     root = spec.root.resolve()
     path = _review_dir(root, directory)
-    gate = _load(path / "gate.toml", "gate")
-    return _Session(spec, root, path, gate, _engine.tables(gate, "survivor"))
-
-
-def _proposals(
-    path: Path, names: Sequence[str]
-) -> tuple[dict[str, object], dict[str, dict]]:
-    """A proposals file, with exactly one proposal for every mutant of `names`."""
-    data = _load(path, "gate-proposals")
-    found: dict[str, dict] = {}
-    problems: list[str] = []
-    for row in _engine.tables(data, "proposal", optional=True):
-        key = _name(row["unit"], row["id"])
-        if key in found:
-            problems.append(f"{path}: two proposals for {key}")
-        found[key] = {**row, "reason": _one_line(row["reason"])}
-    for key in sorted(set(names) - set(found)):
-        problems.append(f"{path}: no proposal for {key}")
-    for key in sorted(set(found) - set(names)):
-        problems.append(f"{path}: {key} is not asked for")
-    if problems:
-        raise Failed(problems)
-    return data, found
+    gate = _sealed.load(path / "gate.toml", "gate")
+    return _Session(
+        _REVIEW,
+        root,
+        path,
+        str(gate["babregen_version"]),
+        spec,
+        gate,
+        _engine.tables(gate, "survivor"),
+    )
 
 
 # -------------------------------------------------------------------------- manifest
@@ -441,11 +344,9 @@ def _start(
             )
     if not survivors:
         raise ConfigurationError("no survivor, no gate")
-    path.mkdir(parents=True, exist_ok=True)
-    (path / _SEALED).mkdir()
-    (path / ".gitignore").write_text(_GITIGNORE, encoding="utf-8")
+    _sealed.start(path)
     (path / "BRIEF.md").write_text(BRIEF, encoding="utf-8")
-    _dump(
+    _sealed.dump(
         path / "gate.toml",
         "gate",
         {
@@ -458,40 +359,7 @@ def _start(
     )
 
 
-# ---------------------------------------------------------- proposals, draw and seal
-
-
-def _propose(
-    s: _Session, name: str, proposer: Sequence[str], directory: Path | str
-) -> None:
-    """Run the proposer for one pass without a shell and keep its output in a log.
-
-    The output of the proposer may hold a verdict or a reason, so it is appended to
-    ``sealed/propose.log`` and never goes to the terminal. Both passes share the log, so
-    that the names of the files do not say whether the second pass ran.
-    """
-    words = [
-        word.replace("{pass}", name).replace("{dir}", str(directory))
-        for word in proposer
-    ]
-    target = s.path(_SEALED, f"{_PASSES[name]}.toml")
-    try:
-        with s.path(_SEALED, "propose.log").open("ab") as out:
-            done = subprocess.run(
-                words,
-                cwd=s.root,
-                stdin=subprocess.DEVNULL,
-                stdout=out,
-                stderr=subprocess.STDOUT,
-                check=False,
-            )
-    except OSError as exc:
-        raise Failed([f"the proposer did not start ({exc.strerror})"]) from exc
-    if done.returncode != 0:
-        target.unlink(missing_ok=True)  # a partial proposal is none
-        raise Failed([f"the proposer exited with {done.returncode}"])
-    if not target.is_file():
-        raise Failed([f"the proposer exited 0 but wrote no {target.name}"])
+# --------------------------------------------------------------- the draw and the page
 
 
 def draw(
@@ -523,122 +391,7 @@ def draw(
         print(draw("0" * 64, honest))
         ```
     """
-
-    def number(name: str, what: str) -> int:
-        text = f"{seed}:{name}:{what}".encode()
-        return int(_engine.sha256_bytes(text), 16)
-
-    words = vocab.names(vocab.VERDICTS)
-    out: dict[str, str] = {}
-    for name, verdict in honest.items():
-        if int(f"{number(name, 'drawn'):064x}"[:8], 16) / 16**8 < probability:
-            others = [word for word in words if word != verdict]
-            out[name] = others[number(name, "verdict") % len(others)]
-    return out
-
-
-def new_seed() -> str:
-    """A fresh seed for the draw of a gate.
-
-    `prepare` calls the function by this name, so a test that needs a known draw replaces
-    it.
-
-    Returns:
-        str: 64 hexadecimal digits from the random source of the operating system.
-
-    Examples:
-        ```{python}
-        from babregen.review.gate import new_seed
-
-        print(len(new_seed()))
-        ```
-    """
-    return secrets.token_hex(32)
-
-
-@dataclass
-class _Opened:
-    """The sealed files, read: the honest proposals, the planted ones and the draw."""
-
-    honest: dict[str, dict]
-    planted: dict[str, dict]
-    draw: dict[str, object]
-
-    @property
-    def drawn(self) -> dict[str, str]:
-        """For each drawn mutant the verdict that the draw assigned."""
-        return {
-            _name(d["unit"], d["id"]): str(d["verdict"])
-            for d in _engine.tables(self.draw, "drawn", optional=True)
-        }
-
-    @property
-    def shown(self) -> dict[str, dict]:
-        """The proposal that the page shows for each survivor."""
-        return {**self.honest, **self.planted}
-
-
-def _open(s: _Session, seal_data: Mapping[str, object] | None = None) -> _Opened:
-    """Read ``sealed/``. With `seal_data`, each file must have the hash that the seal holds.
-
-    Raises:
-        ConfigurationError: If a file is missing or changed since the seal.
-        Failed: If a file fails its format, or the proposals are not one for each
-            survivor and one for each drawn mutant.
-    """
-    for name in _SEALED_FILES if seal_data else ():
-        path = s.path(_SEALED, f"{name}.toml")
-        if not path.is_file():
-            raise ConfigurationError(f"{path}: the file is missing")
-        if sha256(path) != seal_data[f"{name}_sha256"]:
-            raise ConfigurationError(
-                f"{path}: changed since the seal (seal.toml holds another hash)"
-            )
-    opened = _Opened(
-        _proposals(s.path(_SEALED, "proposals.toml"), s.names)[1],
-        {},
-        _load(s.path(_SEALED, "draw.toml"), "gate-draw"),
-    )
-    if opened.drawn or seal_data:
-        path = s.path(_SEALED, "planted.toml")
-        opened.planted = _proposals(path, list(opened.drawn))[1]
-    return opened
-
-
-def _seal(s: _Session) -> None:
-    """Commit to the sealed files and to the page by hashes, in ``seal.toml``.
-
-    The two proposal files are written again with a salt each, so that equal content
-    gives different hashes; without a drawn mutant ``planted.toml`` is written with no
-    proposal, so that every gate holds the same files. ``seal.toml`` is written last and
-    alone says that the gate is sealed.
-    """
-    opened = _open(s)
-    by = _load(s.path(_SEALED, "proposals.toml"), "gate-proposals")["proposed_by"]
-    for name, rows in (("proposals", opened.honest), ("planted", opened.planted)):
-        _dump(
-            s.path(_SEALED, f"{name}.toml"),
-            "gate-proposals",
-            {
-                "salt": secrets.token_hex(32),
-                "proposed_by": by,
-                "proposal": list(rows.values()),
-            },
-        )
-    _dump(
-        s.path("seal.toml"),
-        "gate-seal",
-        {
-            "sealed_at": utc_now(),
-            "gate_sha256": sha256(s.path("gate.toml")),
-            "survivors": len(s.names),
-            **{
-                f"{name}_sha256": sha256(s.path(_SEALED, f"{name}.toml"))
-                for name in _SEALED_FILES
-            },
-            "page_sha256": page_sha256(_page_spec(s, opened.shown)),
-        },
-    )
+    return _sealed.draw(seed, honest, _REVIEW.words, probability)
 
 
 def prepare(
@@ -696,43 +449,13 @@ def prepare(
         print(prepare.__name__)
         ```
     """
-    if not any(word.strip() for word in proposer):
-        raise ConfigurationError(
-            "no proposer: give the program and its arguments after `--`, for example "
-            "`-- python propose.py {pass} {dir}`"
-        )
+    _sealed.require_proposer(proposer)
     path = _review_dir(spec.root.resolve(), directory)
     if not (path / "gate.toml").is_file():
         _start(spec, directory, reports)
     s = _session(spec, directory)
-    _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
-    sealed_now = not s.path("seal.toml").exists()
-    if sealed_now:
-        s.path(_SEALED).mkdir(exist_ok=True)
-        try:
-            _proposed(s, proposer, directory)
-        except Failed as failed:
-            # which pass failed, and for which mutant, would tell the draw: the log holds it
-            with s.path(_SEALED, "propose.log").open("a", encoding="utf-8") as log:
-                log.writelines(f"prepare: {line}\n" for line in failed.problems)
-            raise Failed([f"{directory}: {_NOT_DELIVERED}"]) from None
-        _seal(s)
-    built = _sealed_page(s)
-    page = s.path("gate.html")
-    size = keep_or_write_page(
-        page,
-        {build_page(built, s.root)},
-        lambda: build_page(built, s.root, rater),
-        str(page),
-    )
-    return Prepared(len(s.survivors), page, size, sealed_now)
-
-
-def _sealed_page(s: _Session) -> PageSpec:
-    """The page of a sealed gate, rebuilt from the sealed files, which must have the
-    hashes of ``seal.toml``."""
-    seal_data = _load(s.path("seal.toml"), "gate-seal")
-    return _page_spec(s, _open(s, seal_data).shown)
+    sealed_now, size = _sealed.prepare(s, proposer, directory, rater)
+    return Prepared(len(s.survivors), s.page, size, sealed_now)
 
 
 def page_problem(spec: RegenSpec, directory: Path | str) -> str | None:
@@ -765,90 +488,7 @@ def page_problem(spec: RegenSpec, directory: Path | str) -> str | None:
         print(page_problem.__name__)
         ```
     """
-    s = _session(spec, directory)
-    _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
-    built = build_page(_sealed_page(s), s.root)
-    page = s.path("gate.html")
-    if not page.is_file():
-        return "gate.html: the file is missing"
-    return None if page_file_matches(page, {built}) else _NOT_THE_PAGE
-
-
-def _proposed(s: _Session, proposer: Sequence[str], directory: Path | str) -> None:
-    """The honest pass, the draw and, if a survivor was drawn, the planted pass.
-
-    Raises:
-        Failed: If a pass fails, with the pass and the mutant in each line. `prepare`
-            writes the lines to the log and raises one fixed sentence in their place.
-    """
-    _pass(s, "honest", proposer, directory, dict.fromkeys(s.names, ""))
-    target = s.path(_SEALED, "draw.toml")
-    if not target.is_file():
-        honest = _proposals(s.path(_SEALED, "proposals.toml"), s.names)[1]
-        seed = new_seed()
-        drawn = draw(seed, {key: row["verdict"] for key, row in honest.items()})
-        rows = [
-            {**{c: honest[key][c] for c in ("unit", "id")}, "verdict": verdict}
-            for key, verdict in drawn.items()
-        ]
-        _dump(
-            target,
-            "gate-draw",
-            {
-                "salt": secrets.token_hex(32),
-                "seed": seed,
-                "probability": vocab.PLANT_PROBABILITY,
-                "drawn": rows,
-            },
-        )
-    asked = {
-        _name(d["unit"], d["id"]): str(d["verdict"])
-        for d in _engine.tables(_load(target, "gate-draw"), "drawn", optional=True)
-    }
-    if asked:
-        _pass(s, "planted", proposer, directory, asked)
-
-
-def _pass(
-    s: _Session,
-    name: str,
-    proposer: Sequence[str],
-    directory: Path | str,
-    asked: Mapping[str, str],
-) -> None:
-    """One pass of the proposer, unless its file is there and right.
-
-    `asked` names the mutants that need a proposal, each with the verdict that the
-    proposal must argue for, or ``""`` if the proposer chooses it. A file that is there
-    is checked like a new one: a wrong file that an interrupted call or the other pass
-    left is removed, and the pass runs. A wrong file of this pass is removed too, so that
-    the next call runs the pass again.
-    """
-    target = s.path(_SEALED, f"{_PASSES[name]}.toml")
-
-    def wrong() -> list[str]:
-        try:
-            found = _proposals(target, list(asked))[1]
-        except Failed as failed:
-            return failed.problems
-        return [
-            f"{target}: {key} does not argue for the verdict of the draw"
-            for key, verdict in asked.items()
-            if verdict and found[key]["verdict"] != verdict
-        ]
-
-    if target.is_file() and wrong():
-        target.unlink()
-    if target.is_file():
-        return
-    try:
-        _propose(s, name, proposer, directory)
-        problems = wrong()
-    except Failed as failed:
-        problems = failed.problems
-    if problems:
-        target.unlink(missing_ok=True)
-        raise Failed([f"pass {name}: {line}" for line in problems])
+    return _sealed.page_problem(_session(spec, directory))
 
 
 # ---------------------------------------------------------------------------- the page
@@ -889,7 +529,7 @@ def _report_facts(s: _Session) -> dict[str, _Facts]:
             "tests": {
                 test: (file, line, text)
                 for file in files
-                for test, (line, text) in _test_functions(
+                for test, (line, text) in _engine.test_functions(
                     file_at(s.root, base, file)
                 ).items()
             },
@@ -901,31 +541,6 @@ def _report_facts(s: _Session) -> dict[str, _Facts]:
             "source": _module_source(s.root, report),
         }
     return facts
-
-
-def _test_functions(source: str) -> dict[str, tuple[int, str]]:
-    """The functions at the top level of a test file: name -> first line and numbered text.
-
-    The file is parsed and not imported. A file that does not parse gives no function, so
-    the page then names the evaluations without their text.
-    """
-    try:
-        body = ast.parse(source).body
-    except SyntaxError:
-        return {}
-    lines = _engine.split_lines(source)
-    found = {}
-    for node in body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
-            last = node.end_lineno or node.lineno
-            found[node.name] = (
-                node.lineno,
-                "\n".join(
-                    f"{n:4d}  {lines[n - 1].rstrip()}" for n in range(first, last + 1)
-                ),
-            )
-    return found
 
 
 def reached_from(source: str, line: int, public: Sequence[str]) -> list[list[str]]:
@@ -1247,88 +862,14 @@ def status(spec: RegenSpec, directory: Path | str) -> ReviewStatus:
         ```
     """
     s = _session(spec, directory)
-    version, survivors = str(s.gate["babregen_version"]), len(s.survivors)
-    reason = _engine.version_reason(version, s.rel("gate.toml"))
-    if reason is not None:
-        return ReviewStatus("other-version", "check", reason, version, survivors)
-    if not s.path("seal.toml").is_file():
-        return ReviewStatus("started", "prepare", None, version, survivors)
-    if not s.path("rating.toml").exists():
-        seal_data = _load(s.path("seal.toml"), "gate-seal")
-        if sha256(s.path("gate.toml")) != seal_data["gate_sha256"]:
-            step, blocked = "check", "gate.toml changed since the seal"
-        elif not s.path("gate.html").is_file():
-            step = "prepare"
-            blocked = "gate.html is missing: `babregen gate prepare` writes it again"
-        else:
-            step, blocked = "intake", None
-        return ReviewStatus("sealed", step, blocked, version, survivors)
-    names = ("seal.toml", "rating.toml", "verdicts.toml")
-    done = s.path("verdicts.toml").exists() and all(
-        _git.is_committed_clean(s.root, s.rel(name)) for name in names
-    )
-    return ReviewStatus(
-        "complete" if done else "rated",
-        "none" if done else "commit",
-        (
-            None
-            if done
-            else "The rating, verdicts.toml and sealed/ wait for their commit."
-        ),
-        version,
-        survivors,
-        committed=done,
-    )
+    return _sealed.status(s, survivors=len(s.survivors))
 
 
 # ------------------------------------------------------------------------------ intake
 
 
-def _rating_problems(
-    path: Path,
-    data: dict[str, object],
-    s: _Session,
-    seal_data: Mapping[str, object],
-    shown: Mapping[str, dict] | None,
-    now: int | None = None,
-) -> list[str]:
-    """Why a rating file is wrong, one line per problem; empty if it is in order.
-
-    `shown` holds the proposals of the page, or ``None`` while ``sealed/`` is not read.
-    `now` is given by the intake, which also refuses a file exported in the future.
-    """
-    out: list[str] = []
-    at = str(path)
-    if data["page_sha256"] != seal_data["page_sha256"]:
-        out.append(f"{at}: page_sha256 is not the hash of the page that the seal names")
-    rows = _engine.tables(data, "rating")
-    keys = [_name(r["unit"], r["id"]) for r in rows]
-    if len(set(keys)) != len(keys):
-        out.append(f"{at}: a mutant is rated twice")
-    for key in sorted(set(s.names) - set(keys)):
-        out.append(f"{at}: {key} is not rated")
-    for key in sorted(set(keys) - set(s.names)):
-        out.append(f"{at}: {key} is not on the page")
-    exported = _epoch(data["exported_at"])
-    skew = int(_engine.SKEW.total_seconds())
-    if now is not None and exported > now + skew:
-        out.append(f"{at}: exported_at is in the future")
-    floor = _epoch(seal_data["sealed_at"]) - skew
-    for row, key in zip(rows, keys, strict=True):
-        shown_at, rated = _epoch(row["shown_at"]), _epoch(row["rated_at"])
-        if not shown_at <= rated <= exported:
-            out.append(
-                f"{at}: {key}: shown_at, rated_at and exported_at are not in order"
-            )
-        if shown_at < floor:
-            out.append(f"{at}: {key}: shown_at is before the seal")
-        if shown and key in shown and row["proposal"] != shown[key]["verdict"]:
-            out.append(f"{at}: {key}: proposal is not what the page showed")
-    return out
-
-
 def _verdict_rows(
-    data: Mapping[str, object], opened: _Opened
+    data: Mapping[str, object], opened: _sealed.Opened
 ) -> list[dict[str, object]]:
     """The rows of ``verdicts.toml``: each rating with the shown and the honest proposal."""
     return [
@@ -1373,38 +914,14 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
         ```
     """
     s = _session(spec, directory)
-    _engine.require_version(str(s.gate["babregen_version"]), s.rel("gate.toml"))
-    seal_path, target = s.path("seal.toml"), s.path("rating.toml")
-    if not seal_path.is_file():
-        raise ConfigurationError(f"{s.dir}: not sealed (run `babregen gate prepare`)")
-    if target.exists():
-        raise ConfigurationError(f"{target}: exists; a gate is taken in once")
-    seal_data = _load(seal_path, "gate-seal")
-    if sha256(s.path("gate.toml")) != seal_data["gate_sha256"]:
-        raise ConfigurationError("gate.toml changed since the seal")
-    source = Path(file)
-    raw = _engine.read_download(source, str(file))  # what is validated is archived
-    data = _load(source, "gate-rating")
-    opened = _open(s, seal_data)
-    problems = _rating_problems(
-        source, data, s, seal_data, opened.shown, int(time.time())
-    )
-    if page_sha256(_page_spec(s, opened.shown)) != seal_data["page_sha256"]:
-        problems.append(
-            "seal.toml: page_sha256 is not the hash of the page that the files give"
-        )
-    if problems:
-        raise Failed(problems)
-    _engine.archive(source, raw, target, str(file))
+    data, opened = _sealed.take_in(s, file)
     rows = _verdict_rows(data, opened)
-    _dump(
+    _sealed.dump(
         s.path("verdicts.toml"),
         "gate-verdicts",
         {"rater": data["rater"], "written_at": utc_now(), "verdict": rows},
     )
-    ignore = s.path(".gitignore")
-    if ignore.is_file() and ignore.read_text(encoding="utf-8") == _GITIGNORE:
-        ignore.unlink()
+    _sealed.unseal(s)
     counts: dict[str, int] = {}
     for row in rows:
         counts[str(row["verdict"])] = counts.get(str(row["verdict"]), 0) + 1
@@ -1422,14 +939,6 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
 
 
 # ------------------------------------------------------------------------------- check
-
-
-def _git_try[T](problems: list[str], what: str, call: Callable[[], T]) -> T | None:
-    try:
-        return call()
-    except ConfigurationError as exc:
-        problems.append(f"{what}: {exc}")
-        return None
 
 
 def check(spec: RegenSpec, directory: Path | str) -> Checked:
@@ -1465,134 +974,26 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
     """
     s = _session(spec, directory)
     problems: list[str] = []
-    notes: list[str] = []
     for row in _engine.tables(s.gate, "report"):
         path = s.root / str(row["path"])
         if not path.is_file():
             problems.append(f"{row['path']}: the mutation file is missing")
         elif sha256(path) != row["sha256"]:
             problems.append(f"{row['path']}: changed since the gate began")
-    seal_path, rating_path = s.path("seal.toml"), s.path("rating.toml")
-    rated = rating_path.exists()
-    if not seal_path.is_file():
-        if rated:
-            problems.append("rating.toml: exists but the gate is not sealed")
-        return Checked(problems, notes, "started")
-    try:
-        seal_data = _load(seal_path, "gate-seal")
-    except Failed as exc:
-        return Checked([*problems, *exc.problems], notes, "sealed")
-    if seal_data["gate_sha256"] != sha256(s.path("gate.toml")):
-        problems.append("seal.toml: gate_sha256 is not the hash of gate.toml")
-    if seal_data["survivors"] != len(s.names):
-        problems.append(
-            f"seal.toml: survivors is {seal_data['survivors']}, gate.toml holds "
-            f"{len(s.names)}"
-        )
-    for name in ("seal.toml", "rating.toml", "verdicts.toml"):
-        if not s.path(name).exists():
-            continue
-        where = _git_try(problems, name, lambda n=name: _git.state(s.root, s.rel(n)))
-        if where == "modified":
-            problems.append(f"{name}: changed since its commit")
-        elif where == "untracked":
-            notes.append(f"{name}: not yet committed")
-        elif where == "clean":
-            again = _git_try(
-                problems, name, lambda n=name: _engine.rewritten(s.root, s.rel(n))
-            )
-            if again:
-                problems.append(f"{name}: {again}")
-    if not rated:
-        if s.path("verdicts.toml").exists():
-            problems.append("verdicts.toml: exists but no rating is taken in")
-        return Checked(problems, notes, "sealed")
-    missing = False
-    for name in _SEALED_FILES:
-        path = s.path(_SEALED, f"{name}.toml")
-        if not path.is_file():
-            missing = True
-        elif sha256(path) != seal_data[f"{name}_sha256"]:
-            problems.append(
-                f"sealed/{name}.toml: changed since the seal (seal.toml holds another hash)"
-            )
-    if missing:
-        problems.append(
-            "sealed/: missing, but the rating is taken in; commit sealed/ with the rating"
-        )
-    else:
-        problems += _opened_problems(s, seal_data, notes)
-    return Checked(problems, notes, "complete")
 
-
-def _page_problems(
-    s: _Session, seal_data: Mapping[str, object], opened: _Opened
-) -> list[str]:
-    """The page, rebuilt, against the hash of the seal and against ``gate.html``."""
-    try:
-        built = _page_spec(s, opened.shown)
-    except ConfigurationError as exc:
-        return [f"gate.html: cannot rebuild the page ({exc})"]
-    out = []
-    if page_sha256(built) != seal_data["page_sha256"]:
-        out.append(
-            "seal.toml: page_sha256 is not the hash of the page that the files give"
-        )
-    page = s.path("gate.html")
-    if page.exists() and not page_file_matches(page, {build_page(built, s.root)}):
-        out.append(_NOT_THE_PAGE)
-    return out
-
-
-def _opened_problems(
-    s: _Session, seal_data: Mapping[str, object], notes: list[str]
-) -> list[str]:
-    """The draw, the planted proposals, the page, the rating and the verdicts, read from
-    ``sealed/`` after the intake."""
-    try:
-        opened = _open(s)
-        data = _load(s.path("rating.toml"), "gate-rating")
-    except Failed as exc:
-        return exc.problems
-    out: list[str] = []
-    honest = {key: str(row["verdict"]) for key, row in opened.honest.items()}
-    if opened.draw["probability"] != vocab.PLANT_PROBABILITY:
-        out.append(
-            f"sealed/draw.toml: probability is {opened.draw['probability']}, the rule "
-            f"gives {vocab.PLANT_PROBABILITY}"
-        )
-    elif opened.drawn != draw(str(opened.draw["seed"]), honest):
-        out.append(
-            "sealed/draw.toml: the drawn mutants are not those that the seed gives"
-        )
-    for key, verdict in opened.drawn.items():
-        if verdict == honest.get(key):
+    def results(data: dict[str, object], opened: _sealed.Opened) -> list[str]:
+        verdicts = _sealed.load(s.path("verdicts.toml"), "gate-verdicts")
+        out = []
+        if verdicts["rater"] != data["rater"]:
+            out.append("verdicts.toml: rater differs from the rating")
+        named = {_name(r["unit"], r["id"]) for r in _engine.tables(data, "rating")}
+        if set(opened.honest) == named and (
+            _engine.tables(verdicts, "verdict") != _verdict_rows(data, opened)
+        ):
             out.append(
-                f"sealed/draw.toml: {key}: the planted verdict is the honest one"
+                "verdicts.toml: it does not hold each rating with the shown and the "
+                "honest proposal"
             )
-        if opened.planted[key]["verdict"] != verdict:
-            out.append(
-                f"sealed/planted.toml: {key} does not argue for the verdict of the draw"
-            )
-    other = _engine.other_version(str(s.gate["babregen_version"]))
-    if other:
-        notes.append(other)
-    else:
-        out += _page_problems(s, seal_data, opened)
-    out += _rating_problems(s.path("rating.toml"), data, s, seal_data, opened.shown)
-    if not s.path("verdicts.toml").exists():
-        return [*out, "verdicts.toml: missing, but the rating is taken in"]
-    try:
-        verdicts = _load(s.path("verdicts.toml"), "gate-verdicts")
-    except Failed as exc:
-        return out + exc.problems
-    if verdicts["rater"] != data["rater"]:
-        out.append("verdicts.toml: rater differs from the rating")
-    if set(opened.honest) == {_name(r["unit"], r["id"]) for r in data["rating"]} and (
-        _engine.tables(verdicts, "verdict") != _verdict_rows(data, opened)
-    ):
-        out.append(
-            "verdicts.toml: it does not hold each rating with the shown and the honest "
-            "proposal"
-        )
-    return out
+        return out
+
+    return _sealed.check(s, problems, results)

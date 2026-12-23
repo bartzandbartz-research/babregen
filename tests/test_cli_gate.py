@@ -17,7 +17,7 @@ from gate_project import DIR, REPORT, UNIT, Flow, seed_for
 
 from babregen._tools import ConfigurationError
 from babregen.commands import gate as command
-from babregen.review import gate
+from babregen.review import _sealed
 from babregen.review.vocab import VERDICTS, names
 
 WORDS = names(VERDICTS)
@@ -45,7 +45,7 @@ def run(flow: Flow, capsys, *argv: str) -> tuple[int, str]:
 def flow(tmp_path, monkeypatch):
     """A project whose gate, prepared by the command, draws no mutant."""
     honest = {f"{UNIT}:M00{n}": "gap" for n in (2, 3, 4)}
-    monkeypatch.setattr(gate, "new_seed", lambda: seed_for(honest, ()))
+    monkeypatch.setattr(_sealed, "new_seed", lambda: seed_for(honest, ()))
     return Flow(tmp_path)
 
 

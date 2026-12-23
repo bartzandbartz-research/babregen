@@ -14,7 +14,7 @@ from review_data import refuse_reads
 
 from babregen import __version__
 from babregen._tools import ConfigurationError
-from babregen.review import _engine, gate, vocab
+from babregen.review import _engine, _sealed, gate, vocab
 from babregen.review._engine import ReviewStatus
 
 pytestmark = pytest.mark.regen
@@ -137,7 +137,7 @@ def test_page_problem_names_a_missing_and_a_changed_page_and_writes_nothing(
     def no_proposer(*args, **kwargs):
         raise AssertionError("page_problem runs no proposer")
 
-    monkeypatch.setattr(gate, "_propose", no_proposer)
+    monkeypatch.setattr(_sealed, "_propose", no_proposer)
     assert gate.page_problem(flow.spec, flow.dir) is None
     kept = page.read_text(encoding="utf-8")
     page.write_text(

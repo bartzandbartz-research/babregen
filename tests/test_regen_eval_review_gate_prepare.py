@@ -21,7 +21,7 @@ from gate_project import REPORT, UNIT, Flow, seed_for
 
 from babregen._tools import ConfigurationError
 from babregen.commands import gate as command
-from babregen.review import gate, load
+from babregen.review import _sealed, gate, load
 from babregen.review.vocab import VERDICTS, names
 
 pytestmark = pytest.mark.regen
@@ -106,7 +106,7 @@ def prepare(
     flow: Flow, capsys, monkeypatch, *proposer: str, drawn: tuple[str, ...] = ()
 ) -> tuple[int, str]:
     """``gate prepare`` as ``cli.main`` runs it; everything that reaches the terminal."""
-    monkeypatch.setattr(gate, "new_seed", lambda: seed_for(NAMES, drawn))
+    monkeypatch.setattr(_sealed, "new_seed", lambda: seed_for(NAMES, drawn))
     args = build().parse_args(
         ["gate", "prepare", str(flow.dir), str(flow.root / REPORT), "--", *proposer]
     )

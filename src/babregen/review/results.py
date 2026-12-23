@@ -3,12 +3,12 @@
 
 """What a finished gate or coding says, as text: ``babregen gate report`` and ``coding report``.
 
-The two human steps end with result files: ``rating.toml`` and ``verdicts.toml`` of a gate, and
-``answers-own.toml`` and ``answers-final.toml`` of a coding. This module reads these files
-and prints what a maintainer does next: the counts per unit, the answers of every survivor
-or run in their order, and for each answer where a change is due and which change. It
-reads the manifest and the result files only, never a file below ``sealed/`` or
-``proposals/``, and it writes nothing.
+The two human steps end with result files: ``rating.toml`` with ``verdicts.toml`` of a gate
+or ``categories.toml`` of a coding. This module reads these files and prints what a
+maintainer does next: the counts per unit, the answer for every survivor or run, how many
+planted proposals were followed, and for each answer where a change is due and which
+change. It reads the manifest, the seal and the result files only, never a file below
+``sealed/``, and it writes nothing.
 
 A report is no check. It trusts the files it reads; ``babregen gate check`` and
 ``babregen coding check`` verify the files against their hashes and their commits. The
@@ -17,7 +17,6 @@ tool acts on no answer: every change that a report names is a decision of the ma
 
 from __future__ import annotations
 
-import datetime
 import hashlib
 from collections import Counter
 from collections.abc import Sequence
@@ -29,6 +28,8 @@ from babregen.review import _engine, vocab
 
 __all__ = [
     "CATEGORY_ACTIONS",
+    "CODING_PLANTED_ACTION",
+    "CODING_UNKNOWN_ACTION",
     "PLACES",
     "PLANTED_ACTION",
     "UNKNOWN_ACTION",
@@ -100,33 +101,36 @@ PLANTED_ACTION = "rate this mutant again with the honest proposal"
 it cannot be told from the rater's own opinion."""
 
 CATEGORY_ACTIONS: dict[str, Action] = {
-    "missing knowledge": Action(
+    "records": Action(
         "specification",
-        "the records are silent",
-        "add the intent item, or remove the demand from the evaluation",
+        "the records are silent, or open to the reading of the rebuild",
+        "extend or reword the intent item that the failing evaluations name",
     ),
-    "ambiguous knowledge": Action(
-        "specification",
-        "the records allow two readings",
-        "reword the intent item so that one reading remains",
-    ),
-    "byte-level pinning": Action(
-        "specification",
-        "an evaluation demands more than the records",
-        "loosen the evaluation, or state the text in an intent item",
-    ),
-    "generator error": Action(
+    "generator": Action(
         "generator",
         "the records say it",
         "nothing in the records; use more attempts or another generator",
     ),
-    "harness error": Action(
+    "evaluation": Action(
+        "specification",
+        "an evaluation demands what no record states",
+        "relax the evaluation, or state the demand in an intent item",
+    ),
+    vocab.TOOL_FAILURE: Action(
         "harness",
         "the run says nothing about the records",
         "repair the driver or the judge, then repeat the run",
     ),
 }
-"""The consequence of each category of a coding, by the words of `vocab.CATEGORIES`."""
+"""The consequence of each category of a coding, by the words of `vocab.CATEGORIES` and
+`vocab.TOOL_FAILURE`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`."""
+
+CODING_UNKNOWN_ACTION = "a second person codes the item"
+"""What follows from the answer ``unknown`` of a coding."""
+
+CODING_PLANTED_ACTION = "code this item again with the honest suggestion"
+"""What follows from an answer that is the category of a planted suggestion. The answer
+stands; it cannot be told from the coder's own opinion."""
 
 _PROV08 = (
     "a change of the intent, the contract or the consumers changes the bundle: "
@@ -178,8 +182,8 @@ def _follows(
 
 
 _NO_ESTIMATE = (
-    "the counts of one gate support no estimate of how often a rater follows a planted "
-    "proposal: pool them over studies. A rating that equals a planted verdict may also be "
+    "the counts of one {} support no estimate of how often a rater follows a planted "
+    "proposal: pool them over studies. A rating that equals a planted {} may also be "
     "the rater's own opinion"
 )
 
@@ -272,10 +276,19 @@ def gate_report(root: Path, directory: Path | str) -> str:
             members.setdefault("planted", []).append(name)
     lines += _table(table)
     lines += ["", "planted proposals", _followed(rows, True), _followed(rows, False)]
-    lines += [_NO_ESTIMATE, "", *_follows(VERDICT_ACTIONS, members, order[:-1])]
+    lines += [_NO_ESTIMATE.format("gate", "verdict"), ""]
+    lines += _follows(VERDICT_ACTIONS, members, order[:-1])
+    lines += _second(members, UNKNOWN_ACTION, PLANTED_ACTION)
+    return "\n".join(lines)
+
+
+def _second(members: dict[str, list[str]], unknown: str, planted: str) -> list[str]:
+    """The blocks for the answers ``unknown`` and for those that followed a planted
+    proposal, which ask for a second answer."""
+    lines: list[str] = []
     for word, says, change in (
-        ("unknown", UNKNOWN_SAYS, UNKNOWN_ACTION),
-        ("planted", "the rating followed a planted proposal", PLANTED_ACTION),
+        ("unknown", UNKNOWN_SAYS, unknown),
+        ("planted", "the rating followed a planted proposal", planted),
     ):
         if members.get(word):
             lines += [
@@ -284,18 +297,20 @@ def gate_report(root: Path, directory: Path | str) -> str:
                 f"  change: {change}",
                 f"  for: {', '.join(members[word])}",
             ]
-    return "\n".join(lines)
+    return lines
 
 
 def coding_report(root: Path, directory: Path | str) -> str:
-    """The results of a coding as text, from the first taken answers on.
+    """The results of a finished coding as text.
 
-    The report has three blocks. "categories per unit" counts the coded runs of every
-    unit by the category that stands: the final one, or the own one of a run without a
-    final answer. "answers in their order" holds one row per run: the own category and
-    its confidence, the final category and its confidence, and whether the coder revised
-    the category. "what follows" names for each category the change that is due
-    (`CATEGORY_ACTIONS`) and the runs it concerns.
+    The report has four blocks. "categories per unit" counts the runs of every unit by
+    category. "runs" holds one row per run: its item, the category that the page
+    suggested, its category, whether the answer followed the suggestion, and for a drawn
+    item the word ``planted`` with the honest category. "planted suggestions" counts, by
+    item, how many planted and how many honest suggestions were followed. "what follows"
+    names for each category the change that is due (`CATEGORY_ACTIONS`) and the runs it
+    concerns, then the runs answered ``unknown`` and those whose answer followed a planted
+    suggestion.
 
     Args:
         root: The project root.
@@ -305,9 +320,9 @@ def coding_report(root: Path, directory: Path | str) -> str:
         str: The report, without a final newline.
 
     Raises:
-        ConfigurationError: If the directory is no coding directory, if no answer is
-            taken in (``answers-own.toml`` is missing), or if a result file fails its
-            format or does not fit the manifest.
+        ConfigurationError: If the directory is no coding directory or one of an earlier
+            babregen, if the coding is not finished (``categories.toml`` is missing), or
+            if a result file fails its format or does not fit the manifest.
 
     Examples:
         ```{python}
@@ -316,98 +331,78 @@ def coding_report(root: Path, directory: Path | str) -> str:
         print(coding_report.__name__)
         ```
     """
-    path, rel = _engine.review_dir(root, directory)
-    if not (path / "coding.toml").is_file():
+    document = coding_document(root, directory)
+    rel = document["directory"]
+    if not document["exists"]:
         raise ConfigurationError(
-            f"{rel}: no coding.toml; start it with `babregen coding start`"
+            f"{rel}: no coding.toml; start it with `babregen coding prepare`"
         )
-    if not (path / "answers-own.toml").is_file():
+    if "rows" not in document:
         raise ConfigurationError(
-            f"{rel}: no answers-own.toml: no answer is taken in; "
-            "`babregen coding page` writes the first page"
+            f"{rel}: no categories.toml: the coding is not finished; "
+            "`babregen coding check` names how far it came"
         )
-    manifest = _load(path / "coding.toml", "coding", "coding")
-    own_file = _load(path / "answers-own.toml", "coding-answers", "coding")
-    has_final = (path / "answers-final.toml").is_file()
-    final_file = (
-        _load(path / "answers-final.toml", "coding-answers", "coding")
-        if has_final
-        else {"run": []}
-    )
-    unit_of = {str(r["name"]): str(r["unit"]) for r in _engine.tables(manifest, "run")}
-    own = {str(r["name"]): r for r in _engine.tables(own_file, "run")}
-    final = {str(r["name"]): r for r in _engine.tables(final_file, "run")}
-    if list(own) != list(unit_of) or not set(final) <= set(own):
-        raise ConfigurationError(
-            f"{rel}: the answers do not name the runs of coding.toml; "
-            "`babregen coding check` names every problem"
-        )
-
-    order = vocab.names(vocab.CATEGORIES)
-    stands = {n: str((final.get(n) or own[n])["category"]) for n in own}
+    rows: list[dict[str, object]] = document["rows"]  # type: ignore[assignment]
+    items: list[dict[str, object]] = document["items"]  # type: ignore[assignment]
+    order = (*vocab.names(vocab.CODINGS), vocab.TOOL_FAILURE)
     lines = [
-        f"coding {rel}: {len(own)} runs, coder {own_file['coder']}, "
-        + (
-            "final answers taken in"
-            if has_final
-            else "own answers only (the final answers are not taken in)"
+        (
+            f"coding {rel}: {len(rows)} runs in {len(items)} items, rater "
+            f"{document['rater']}"
         ),
         f"a report is no check: `babregen coding check {rel}` verifies the files",
         "",
         "categories per unit",
     ]
     units: list[tuple[object, ...]] = [("unit", "runs", *order)]
-    for unit in dict.fromkeys(unit_of.values()):
-        count = Counter(c for n, c in stands.items() if unit_of[n] == unit)
+    for unit in dict.fromkeys(str(r["unit"]) for r in rows):
+        count = Counter(str(r["category"]) for r in rows if r["unit"] == unit)
         units.append((unit, sum(count.values()), *(count[w] for w in order)))
     lines += _table(units)
 
-    lines += ["", "answers in their order"]
-    rows: list[tuple[object, ...]] = [
-        ("run", "unit", "own", "confidence", "final", "confidence", "revised")
+    lines += ["", "runs"]
+    table: list[tuple[object, ...]] = [
+        ("run", "item", "suggestion", "category", "followed")
     ]
     members: dict[str, list[str]] = {}
-    for name, first in own.items():
-        last = final.get(name)
-        rows.append(
+    for row in rows:
+        name = str(row["run"])
+        note = f", planted (honest: {row['honest']})" if row["planted"] else ""
+        followed = "yes" if row["followed"] else "no"
+        table.append(
             (
                 name,
-                unit_of[name],
-                first["category"],
-                first["confidence"],
-                last["category"] if last else "-",
-                last["confidence"] if last else "-",
-                (
-                    ("yes" if last["category"] != first["category"] else "no")
-                    if last
-                    else "-"
-                ),
+                row["item"] or "-",
+                row["proposal"] or "-",
+                row["category"],
+                (followed + note) if row["proposal"] else "-",
             )
         )
-        members.setdefault(stands[name], []).append(name)
-    lines += _table(rows)
-    lines += ["", *_follows(CATEGORY_ACTIONS, members, order)]
+        members.setdefault(str(row["category"]), []).append(name)
+        if row["planted"] and row["followed"]:
+            members.setdefault("planted", []).append(name)
+    lines += _table(table)
+    lines += ["", "planted suggestions, by item"]
+    lines += [
+        f"{document[word]['followed']} of {document[word]['shown']} {word} "  # type: ignore[index]
+        "suggestions were followed"
+        for word in ("planted", "honest")
+    ]
+    lines += [_NO_ESTIMATE.format("coding", "category"), ""]
+    lines += _follows(CATEGORY_ACTIONS, members, list(CATEGORY_ACTIONS))
+    lines += _second(members, CODING_UNKNOWN_ACTION, CODING_PLANTED_ACTION)
     return "\n".join(lines)
 
 
 GATE_RESULTS = ("rating.toml", "verdicts.toml")
 """The result files of a gate: the rating and the verdicts."""
 
-CODING_RESULTS = tuple(f"answers-{s}.toml" for s in vocab.CODING_STAGES)
-"""The result files of a coding: the own and the final answers."""
+CODING_RESULTS = ("rating.toml", "categories.toml")
+"""The result files of a coding: the rating and the categories."""
 
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _seconds(start: object, end: object) -> int:
-    """The seconds between two time stamps of a review file (``YYYY-MM-DDTHH:MM:SSZ``)."""
-
-    def stamp(text: object) -> datetime.datetime:
-        return datetime.datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%SZ")
-
-    return int((stamp(end) - stamp(start)).total_seconds())
 
 
 def _fits(holds: object, rel: str, what: str, step: str) -> None:
@@ -434,7 +429,7 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
     ``verdict`` (the rating), ``followed`` (whether the rating is the shown verdict) and
     the ``reason``.
 
-    The function reads no file below ``sealed/`` or ``proposals/``. It checks what the
+    The function reads no file below ``sealed/``. It checks what the
     result files say about each other: the seal names ``gate.toml``, the rating names
     the page of the seal, one rater wrote both result files, they name the survivors of
     the manifest, and a verdict is the rating. The rest is left to ``babregen gate
@@ -547,22 +542,23 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
 
 
 def coding_document(root: Path, directory: Path | str) -> dict[str, object]:
-    """A coding as data, from its manifest and its two answer files.
+    """A coding as data, from its manifest, its seal and its result files.
 
     The document exists for every stage of a coding: ``exists`` says whether
-    ``coding.toml`` is there, and ``missing`` lists the answer files that are not. A
-    started coding adds ``manifest`` and ``runs``, the names of the coded runs. With both
-    answer files it adds ``coder``, ``rows``, and the counts ``own`` and ``final`` by
-    category.
+    ``coding.toml`` is there, and ``missing`` lists the result files that are not. A
+    started coding adds ``manifest`` and ``runs``, the names of the runs; a sealed one
+    ``seal``. A finished coding adds ``rater``, ``rows``, ``items``, ``categories`` (the
+    runs per category), ``planted`` and ``honest`` (each with ``shown``, the number of
+    items with a suggestion of that sort, and ``followed``).
 
-    A row holds the ``name`` of a run with its ``own`` and its ``final`` answer. An
-    answer holds ``category``, ``confidence``, ``gap_report``, ``reason`` and the
-    ``seconds`` between the start and the save. A run without a proposal has no second
-    stage: its ``final`` is ``None``, and its own category counts as the final one.
+    A row is a row of ``categories.toml`` for one run, in the order of the manifest, with
+    ``followed`` (the category is the suggested one). An item holds ``item``, ``runs``,
+    ``proposal``, ``honest``, ``planted``, ``category``, ``followed`` and ``reason``.
 
-    The function reads no file below ``proposals/``. It checks that the two files are
-    the two stages of one coder, that the final answers name the file of the own ones,
-    and that both name the runs of the manifest by their hashes.
+    The function reads no file below ``sealed/``. It checks what the result files say
+    about each other: the seal names ``coding.toml``, the rating names the page of the
+    seal, one rater wrote both result files, the categories name the runs of the
+    manifest, and the category of a run is the answer to its item.
 
     Args:
         root: The project root.
@@ -572,8 +568,8 @@ def coding_document(root: Path, directory: Path | str) -> dict[str, object]:
         dict[str, object]: The document. Its values are plain data for ``json.dumps``.
 
     Raises:
-        ConfigurationError: If the directory is no review directory, if a file fails its
-            format, or if the files do not fit each other.
+        ConfigurationError: If the directory is no review directory or one of an earlier
+            babregen, if a file fails its format, or if the files do not fit each other.
 
     Examples:
         ```{python}
@@ -588,74 +584,95 @@ def coding_document(root: Path, directory: Path | str) -> dict[str, object]:
         ```
     """
     path, rel = _engine.review_dir(root, directory)
+    if _engine.old_coding(path):
+        raise ConfigurationError(f"{rel}: {_engine.OLD_CODING}")
+    missing = [f for f in CODING_RESULTS if not (path / f).is_file()]
     out: dict[str, object] = {
         "directory": rel,
         "exists": (path / "coding.toml").is_file(),
-        "missing": [f for f in CODING_RESULTS if not (path / f).is_file()],
+        "missing": missing,
     }
     if not out["exists"]:
         return out
     manifest = _load(path / "coding.toml", "coding", "coding")
-    runs = _engine.tables(manifest, "run")
-    names = [str(r["name"]) for r in runs]
+    names = [str(r["name"]) for r in _engine.tables(manifest, "run")]
     out.update(manifest=manifest, runs=names)
-    if out["missing"]:
+    if not (path / "seal.toml").is_file():
         return out
-
-    own = _load(path / "answers-own.toml", "coding-answers", "coding")
-    final = _load(path / "answers-final.toml", "coding-answers", "coding")
+    seal = _load(path / "seal.toml", "coding-seal", "coding")
+    out["seal"] = seal
     _fits(
-        (own["stage"], final["stage"]) == vocab.CODING_STAGES
-        and own["coder"] == final["coder"],
+        seal["coding_sha256"] == _sha256(path / "coding.toml"),
         rel,
-        "the answer files are not the two stages of one coder",
+        "the seal names another coding.toml",
         "coding",
     )
-    _fits(
-        own["previous_sha256"] == ""
-        and final["previous_sha256"] == _sha256(path / "answers-own.toml")
-        and str(own["exported_at"]) <= str(final["exported_at"]),
-        rel,
-        "the final answers do not follow the own answers",
-        "coding",
-    )
-    hashes = {str(r["name"]): r["run_sha256"] for r in runs}
-    first = {str(r["name"]): r for r in _engine.tables(own, "run")}
-    second = {str(r["name"]): r for r in _engine.tables(final, "run")}
-    _fits(
-        list(first) == names
-        and set(second) <= set(names)
-        and all(
-            r["run_sha256"] == hashes[n]
-            for answers in (first, second)
-            for n, r in answers.items()
-        ),
-        rel,
-        "the answers do not name the runs of coding.toml",
-        "coding",
-    )
-
-    def answer(row: dict[str, object]) -> dict[str, object]:
-        keys = ("category", "confidence", "gap_report", "reason")
-        return {
-            **{k: row.get(k, "") for k in keys},
-            "seconds": _seconds(row["started_at"], row["saved_at"]),
+    if missing:
+        return out
+    rating = _load(path / "rating.toml", "coding-rating", "coding")
+    final = _load(path / "categories.toml", "coding-categories", "coding")
+    answers = {str(r["item"]): r for r in _engine.tables(rating, "rating")}
+    rows = [
+        {
+            **row,
+            "followed": bool(row["proposal"]) and row["category"] == row["proposal"],
         }
-
-    order = vocab.names(vocab.CATEGORIES)
-    by_own = Counter(str(r["category"]) for r in first.values())
-    by_final = Counter(str((second.get(n) or first[n])["category"]) for n in names)
+        for row in _engine.tables(final, "category")
+    ]
+    _fits(
+        rating["page_sha256"] == seal["page_sha256"],
+        rel,
+        "the rating names another page than the seal",
+        "coding",
+    )
+    _fits(
+        rating["rater"] == final["rater"],
+        rel,
+        "the result files name more than one rater",
+        "coding",
+    )
+    _fits(
+        [str(r["run"]) for r in rows] == names
+        and {str(r["item"]) for r in rows if r["item"]} == set(answers),
+        rel,
+        "the result files do not name the runs and the items of coding.toml",
+        "coding",
+    )
+    items: dict[str, dict[str, object]] = {}
+    for row in rows:
+        answer = answers.get(str(row["item"]))
+        if answer is None:
+            continue
+        _fits(
+            all(row[c] == answer[c] for c in ("category", "reason", "proposal")),
+            rel,
+            f"{row['run']}: the category is not the answer to its item",
+            "coding",
+        )
+        keys = (
+            "item",
+            "proposal",
+            "honest",
+            "planted",
+            "category",
+            "followed",
+            "reason",
+        )
+        item = items.setdefault(
+            str(row["item"]), {k: row[k] for k in keys} | {"runs": []}
+        )
+        item["runs"].append(row["run"])  # type: ignore[attr-defined]
+    for word, drawn in (("planted", True), ("honest", False)):
+        mine = [i for i in items.values() if i["proposal"] and i["planted"] == drawn]
+        out[word] = {
+            "shown": len(mine),
+            "followed": sum(1 for i in mine if i["followed"]),
+        }
+    count = Counter(str(r["category"]) for r in rows)
     out.update(
-        coder=own["coder"],
-        rows=[
-            {
-                "name": n,
-                "own": answer(first[n]),
-                "final": answer(second[n]) if n in second else None,
-            }
-            for n in names
-        ],
-        own={w: by_own[w] for w in order if by_own[w]},
-        final={w: by_final[w] for w in order if by_final[w]},
+        rater=final["rater"],
+        rows=rows,
+        items=list(items.values()),
+        categories={w: n for w, n in count.items()},
     )
     return out

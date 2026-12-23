@@ -791,33 +791,31 @@ the entry. Each loads with the strict loader.
 
 TEMPLATES: dict[str, str] = {
     "agents": """\
-# regen/agents.toml: the commands that the buttons of the graphical interface run for the
-# coding (`babregen-slm start`, package babregen-slm). Only a person writes this file, in an
-# editor; the browser has no form for a command line. A command runs only after you approved
-# it once in a terminal: `babregen-slm start` asks for it and shows every
+# regen/agents.toml: the proposers that the graphical interface runs for the gate and for
+# the coding (`babregen-slm start`, package babregen-slm). Only a person writes this file, in
+# an editor; the browser has no form for a command line. A command runs only after you
+# approved it once in a terminal: `babregen-slm start` asks for it and shows every
 # argument in full, the working directory, the resolved program and the time limit, and a
 # changed command, role or project needs a new approval.
 #
-# The command is a list of arguments. No shell is involved and nothing is expanded except the
-# two words {brief} and {target}, which are replaced by paths below the project: {brief} is
-# the brief of the role in the coding directory, and {target} is its proposals/ directory.
-# The agent starts in the project root, without standard input, in a process group of its own.
-# Its output is kept in a log that the page does not show until the coding is complete.
+# The command is a list of arguments: the program after `--` of `babregen gate prepare` or
+# of `babregen coding prepare`. No shell is involved and nothing is expanded except the words
+# {pass} and {dir}, which babregen replaces: {pass} is honest or planted, and {dir} is the
+# review directory. The proposer starts in the project root, without standard input. It runs
+# with the pass honest and, if an item was drawn, once more with the pass planted. Its output
+# is kept in sealed/propose.log, which the rater does not open.
 
 format = 1
 
 [[agent]]
-role = "coding-propose"                # writes a proposal for each run
-argv = ["<program>", "<argument>", "Read {brief} and write the proposals below {target}."]
+role = "gate-propose"                  # writes a proposal for each surviving mutant
+argv = ["<program>", "<script>", "{pass}", "{dir}"]
 timeout_s = 900
 
 [[agent]]
-role = "coding-check"                  # a second agent that checks each proposal
-argv = ["<program>", "<argument>", "Read {brief} and write the checks below {target}."]
+role = "coding-propose"                # writes a suggestion for each rejected run
+argv = ["<program>", "<script>", "{pass}", "{dir}"]
 timeout_s = 900
-
-# The proposer of the gate is the program after `--` of `babregen gate prepare`. It runs
-# with the pass honest and, if a mutant was drawn, once more with the pass planted.
 """,
 }
 """Templates of files that are no record: what ``babregen help example`` prints for them."""

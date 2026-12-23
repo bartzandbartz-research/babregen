@@ -5,14 +5,14 @@
 
 Private to `babregen.review`. It holds the escaping of text for a page, the hash of bytes,
 the one way a review file is read (a missing file is a usage error, a file that is there
-and wrong is `Invalid`), the one rule for the review directory and the one rule between two
-stages (the step before is committed). The parser of the time
+and wrong is `Invalid`) and the one rule for the review directory. The parser of the time
 stamps is `babregen.review.formats.parse_time`, because the table of the formats validates
 with it.
 """
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import html
 import tomllib
@@ -29,13 +29,12 @@ __all__ = [
     "Invalid",
     "ReviewStatus",
     "below_runs",
-    "committed_reason",
     "esc",
     "inside_project",
     "load",
+    "old_coding",
     "old_gate",
     "other_version",
-    "require_committed",
     "require_version",
     "review_dir",
     "running_version",
@@ -57,8 +56,7 @@ class Invalid(Exception):
 class ReviewStatus:
     """Where a gate or a coding directory stands, from files with fixed names and git only.
 
-    Nothing below ``sealed/`` or ``proposals/`` is read to make it, with the one exception
-    named at `babregen.review.coding.status`.
+    Nothing below ``sealed/`` is read to make it.
 
     Attributes:
         stage (str): The stage reached, a word of `vocab.GATE_STATUS` or
@@ -70,13 +68,8 @@ class ReviewStatus:
         version (str): The babregen version that started the directory.
         survivors (int | None): For a gate the number of survivors; else ``None``.
         runs (int | None): For a coding the number of runs; else ``None``.
-        proposals (bool | None): For a coding whether a proposal file is present; else
-            ``None``.
-        proposals_pass (bool | None): For a coding whether the proposals pass the check,
-            known only once ``answers-own.toml`` is committed and before the final answers
-            are taken in; else ``None``.
-        committed (bool | None): Whether the evidence file that the next step waits for is
-            committed and unchanged; ``None`` if there is no such file yet.
+        committed (bool | None): Once the answers are taken in, whether the result files
+            are committed and unchanged; ``None`` before.
 
     Examples:
         ```{python}
@@ -92,8 +85,6 @@ class ReviewStatus:
     version: str
     survivors: int | None = None
     runs: int | None = None
-    proposals: bool | None = None
-    proposals_pass: bool | None = None
     committed: bool | None = None
 
 
@@ -112,13 +103,36 @@ def old_gate(path: Path) -> bool:
     `vocab.GATE_VOCABULARY`. A ``gate.toml`` that is no TOML file is not old: the reader
     of the manifest names what is wrong with it.
     """
-    if (path / "rating-blind.toml").exists():
-        return True
+    return (path / "rating-blind.toml").exists() or _other_vocabulary(
+        path / "gate.toml", vocab.GATE_VOCABULARY
+    )
+
+
+OLD_CODING = (
+    "this coding directory was written by an earlier babregen; babregen 1.0.1 is the "
+    "last version that reads it"
+)
+"""The one sentence for a coding directory of an earlier babregen, after its path."""
+
+
+def old_coding(path: Path) -> bool:
+    """Whether `path` is a coding directory that an earlier babregen wrote.
+
+    The one test of the coding commands, of the coding document and of the study report:
+    the directory holds ``answers-own.toml``, or a ``coding.toml`` with another vocabulary
+    than `vocab.CODING_VOCABULARY`. A ``coding.toml`` that is no TOML file is not old.
+    """
+    return (path / "answers-own.toml").exists() or _other_vocabulary(
+        path / "coding.toml", vocab.CODING_VOCABULARY
+    )
+
+
+def _other_vocabulary(manifest: Path, vocabulary: str) -> bool:
     try:
-        manifest = tomllib.loads((path / "gate.toml").read_text(encoding="utf-8"))
+        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return False
-    return manifest.get("vocabulary") != vocab.GATE_VOCABULARY
+    return data.get("vocabulary") != vocabulary
 
 
 def running_version() -> str:
@@ -167,21 +181,10 @@ def require_version(recorded: str, where: str) -> None:
         raise ConfigurationError(reason)
 
 
-def committed_reason(root: Path, rel: str) -> str | None:
-    """Why a project file is not committed and unchanged, or ``None`` if it is.
-
-    This is the one text of the rule between two stages; `require_committed` raises it and
-    a status returns it.
-    """
-    if _git.is_committed_clean(root, rel):
-        return None
-    return f"{rel}: commit it first (it must be committed and unchanged)"
-
-
 def rewritten(root: Path, rel: str) -> str | None:
     """The problem of an evidence file that more than one commit changed, or ``None``.
 
-    A seal, a rating and an answers file are committed once. A second commit of the same file
+    A seal, a rating and a result file are committed once. A second commit of the same file
     is a rewriting after the fact, whatever it holds now, and the check of the directory says
     so: it asks which commit added the file, and without this rule a rating that was changed
     and committed again after the next page was seen would check clean.
@@ -201,57 +204,6 @@ machine that takes it in. Both steps compare the times of a download with the ti
 machine and with the time of a commit; without a tolerance a rating from a browser whose
 clock runs a second ahead is refused, and it is given once."""
 
-NO_ADDING_COMMIT = (
-    "no commit that added it was found, so its place in the order of the commits "
-    "cannot be checked"
-)
-"""The problem of an evidence file that is in ``HEAD`` while no commit is found to have
-added it: one text for both steps."""
-
-
-def order_problem(
-    root: Path, before: str, added_before: str, after: str, added_after: str
-) -> str | None:
-    """Why the evidence file `after` is not committed after the file `before`, or ``None``.
-
-    The rule of both steps, in one place: a file of the evidence is added by a commit of
-    its own that descends from the commit that added the file before it. `added_before`
-    and `added_after` are those two commits; `before` is named in the answer, and the
-    caller puts the name of `after` in front. `after` is only part of the signature so
-    that a call reads in the order of the files.
-
-    Raises:
-        ConfigurationError: If git cannot compare the two commits.
-    """
-    if added_before == added_after:
-        return f"committed together with {before}; it must come in a later commit"
-    if not _git.is_ancestor(root, added_before, added_after):
-        return f"its commit does not descend from the commit of {before}"
-    return None
-
-
-def require_committed(root: Path, rel: str) -> str:
-    """The commit that added a project file, which must be committed and unchanged.
-
-    The rule between two stages of either step: a page is built and an answer is taken in
-    only after the file of the step before is in the history and equals its committed
-    version.
-
-    Args:
-        root: The project root.
-        rel: The path of the file relative to the project root.
-
-    Returns:
-        str: The oldest commit in which the file appears.
-
-    Raises:
-        ConfigurationError: If the file is untracked, modified or only staged.
-    """
-    reason = committed_reason(root, rel)
-    if reason is not None:
-        raise ConfigurationError(reason)
-    return _git.added_in(root, rel)
-
 
 def esc(text: object) -> str:
     """`text` as HTML text, quotes included."""
@@ -269,6 +221,31 @@ def split_lines(text: str) -> list[str]:
     if lines[-1] == "":
         lines.pop()
     return lines
+
+
+def test_functions(source: str) -> dict[str, tuple[int, str]]:
+    """The functions at the top level of a test file: name -> first line and numbered text.
+
+    The file is parsed and not imported. A file that does not parse gives no function, so
+    a page then names the evaluations without their text.
+    """
+    try:
+        body = ast.parse(source).body
+    except SyntaxError:
+        return {}
+    lines = split_lines(source)
+    found = {}
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+            last = node.end_lineno or node.lineno
+            found[node.name] = (
+                node.lineno,
+                "\n".join(
+                    f"{n:4d}  {lines[n - 1].rstrip()}" for n in range(first, last + 1)
+                ),
+            )
+    return found
 
 
 def sha256_bytes(data: bytes) -> str:

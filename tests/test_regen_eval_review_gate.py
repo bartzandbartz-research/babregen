@@ -30,7 +30,7 @@ from test_regen_eval_review_page import needs_node, run_node
 from babregen import __version__
 from babregen._tools import ConfigurationError
 from babregen.judge import utc_now
-from babregen.review import _engine, dump, gate, load, results
+from babregen.review import _engine, _sealed, dump, gate, load, results
 from babregen.review.vocab import PLANT_PROBABILITY, RATINGS, VERDICTS, names
 
 pytestmark = pytest.mark.regen
@@ -481,20 +481,20 @@ def test_intake_archives_what_it_validated_or_nothing(flow, monkeypatch):
     flow.prepare()
     download = flow.export()
     validated = download.read_bytes()
-    real = gate._rating_problems
+    real = _sealed._rating_problems
 
     def validate_and_replace(*args):
         problems = real(*args)
         download.write_bytes(validated + b"# a second download\n")
         return problems
 
-    monkeypatch.setattr(gate, "_rating_problems", validate_and_replace)
+    monkeypatch.setattr(_sealed, "_rating_problems", validate_and_replace)
     with pytest.raises(ConfigurationError, match="changed while it was taken in"):
         gate.intake(flow.spec, flow.dir, download)
     assert not (flow.dir / "rating.toml").exists()
     assert not (flow.dir / "verdicts.toml").exists()
     assert (flow.dir / ".gitignore").exists()
-    monkeypatch.setattr(gate, "_rating_problems", real)
+    monkeypatch.setattr(_sealed, "_rating_problems", real)
     download.write_bytes(validated)
     gate.intake(flow.spec, flow.dir, download)
     assert (flow.dir / "rating.toml").read_bytes() == validated

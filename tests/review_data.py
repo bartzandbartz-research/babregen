@@ -17,14 +17,13 @@ T0, T1, T2, T3 = (f"2026-01-01T10:0{n}:00Z" for n in range(4))
 H = {c: c * 64 for c in "abcdef"}
 COMMIT = "0" * 40
 
-_QUOTE = {"role": "records", "file": "bundle.md", "line": 12, "text": 'say "x"\ttab'}
 _SURVIVOR_KEYS = ("unit", "id")
 
 DATA: dict[str, dict] = {
     "coding": {
-        "babregen_version": "0.2.0",
+        "babregen_version": "2.0.0",
         "created": T0,
-        "vocabulary": "coding/1",
+        "vocabulary": "coding/2",
         "run": [
             {
                 "name": "fibonacci-score-binet",
@@ -34,7 +33,7 @@ DATA: dict[str, dict] = {
                 "unit": "fibonacci",
                 "base": COMMIT,
                 "final_attempt": 1,
-                "has_report": False,
+                "pattern": "P1",
             },
             {
                 "name": "second-run",
@@ -43,61 +42,100 @@ DATA: dict[str, dict] = {
                 "protocol": "regeneration",
                 "unit": "calc",
                 "base": COMMIT,
-                "has_report": True,
+                "pattern": "",
+                "tool_failure": "timeout: no reply",
             },
         ],
-    },
-    "proposal": {
-        "run": "fibonacci-score-binet",
-        "proposed_by": "fixture-agent",
-        "final_attempt": 1,
-        "category": "generator error",
-        "confidence": "medium",
-        "dominant_group": 1,
-        "dominant_cause": "float arithmetic is inexact from n = 71",
-        "reason": "The records say exact ints; the rebuild uses floats.",
-        "evaluations_failed": 5,
-        "evaluations_total": 10,
-        "quote": [_QUOTE],
-        "group": [
+        "pattern": [
             {
-                "title": "floats",
-                "category": "generator error",
-                "evaluations": 2,
-                "tests": ["tests/t.py::a", "tests/t.py::b"],
-                "expected": "exact int",
-                "delivered": "float",
-                "records_searched": "",
-                "quote": [_QUOTE, {**_QUOTE, "role": "rebuild"}],
+                "id": "P1",
+                "unit": "fibonacci",
+                "sha256": H["c"],
+                "failures": ["FAILED tests/t.py::a AssertionError tests/t.py:3"],
+            }
+        ],
+        "item": [
+            {
+                "id": "I1",
+                "pattern": "P1",
+                "suggested": True,
+                "runs": ["fibonacci-score-binet"],
             }
         ],
     },
-    "proposal-check": {
-        "run": "fibonacci-score-binet",
-        "checked_by": "fixture-agent",
-        "proposal_sha256": H["c"],
-        "agrees": False,
-        "category": "missing knowledge",
-        "comment": "The records are silent.",
-    },
-    "coding-answers": {
-        "stage": "final",
-        "coder": RATER,
-        "page_sha256": H["d"],
-        "previous_sha256": H["e"],
-        "exported_at": T3,
-        "run": [
+    "coding-proposals": {
+        "salt": H["f"],
+        "proposed_by": "fixture-agent",
+        "proposal": [
             {
-                "name": "fibonacci-score-binet",
-                "run_sha256": H["a"],
-                "proposal_sha256": H["c"],
-                "started_at": T1,
-                "saved_at": T2,
-                "category": "missing knowledge",
-                "confidence": "low",
-                "reason": "changed my mind",
-                "note": "",
+                "run": "fibonacci-score-binet",
+                "category": "generator",
+                "cause": "The rebuild uses floats.",
+                "reason": 'The records say "exact ints";\tthe rebuild uses floats.',
+                "file": "bundle.md",
+                "line": 12,
+                "end_line": 13,
             }
+        ],
+    },
+    "coding-draw": {
+        "salt": H["a"],
+        "seed": H["b"],
+        "probability": 0.1,
+        "drawn": [{"run": "fibonacci-score-binet", "category": "records"}],
+    },
+    "coding-seal": {
+        "sealed_at": T0,
+        "coding_sha256": H["a"],
+        "items": 1,
+        "proposals_sha256": H["b"],
+        "planted_sha256": H["c"],
+        "draw_sha256": H["d"],
+        "page_sha256": H["e"],
+    },
+    "coding-rating": {
+        "rater": RATER,
+        "page_sha256": H["e"],
+        "exported_at": T3,
+        "rating": [
+            {
+                "item": "I1",
+                "category": "unknown",
+                "reason": "the runs differ",
+                "shown_at": T1,
+                "rated_at": T2,
+                "proposal": "records",
+            }
+        ],
+    },
+    "coding-categories": {
+        "rater": RATER,
+        "written_at": T3,
+        "category": [
+            {
+                "run": "fibonacci-score-binet",
+                "unit": "fibonacci",
+                "pattern": "P1",
+                "item": "I1",
+                "category": "unknown",
+                "reason": "the runs differ",
+                "cause": "The rebuild uses floats.",
+                "proposal": "records",
+                "honest": "generator",
+                "planted": True,
+            },
+            {
+                "run": "second-run",
+                "unit": "calc",
+                "pattern": "",
+                "item": "",
+                "category": "tool failure",
+                "reason": "timeout: no reply",
+                "cause": "",
+                "proposal": "",
+                "honest": "",
+                "planted": False,
+            },
         ],
     },
     "mutation": {

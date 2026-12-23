@@ -18,11 +18,10 @@ from review_data import DATA
 
 from babregen._tools import ConfigurationError
 from babregen.review import KINDS, dump, load
-from babregen.review.formats import FIELDS, FORMAT, parse_time, seconds, validate
+from babregen.review.formats import FIELDS, FORMAT, parse_time, validate
 from babregen.review.vocab import (
     CATEGORIES,
-    CONFIDENCE,
-    GAP_ANSWERS,
+    CODINGS,
     PLANT_PROBABILITY,
     RATINGS,
     VERDICTS,
@@ -33,9 +32,11 @@ pytestmark = pytest.mark.regen
 
 KIND_NAMES = {
     "coding",
-    "proposal",
-    "proposal-check",
-    "coding-answers",
+    "coding-proposals",
+    "coding-draw",
+    "coding-seal",
+    "coding-rating",
+    "coding-categories",
     "mutation",
     "gate",
     "gate-proposals",
@@ -52,7 +53,7 @@ def written(tmp_path: Path, kind: str, data: dict | None = None) -> Path:
     return path
 
 
-def test_the_eleven_kinds_are_pinned():
+def test_the_thirteen_kinds_are_pinned():
     assert set(KINDS) == KIND_NAMES == set(FIELDS) == set(DATA)
     assert FORMAT == 1
 
@@ -103,10 +104,6 @@ def test_an_unknown_key_is_refused_at_every_level(tmp_path: Path):
     nested["mutant"][1]["colour"] = "red"
     with pytest.raises(ConfigurationError, match=r"mutant\[1\]: unknown key `colour`"):
         dump("mutation", nested)
-    deep = copy.deepcopy(DATA["proposal"])
-    deep["group"][0]["quote"][0]["colour"] = "red"
-    with pytest.raises(ConfigurationError, match="unknown key"):
-        dump("proposal", deep)
 
 
 def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
@@ -128,14 +125,13 @@ def test_a_missing_required_key_is_refused_and_an_optional_one_is_left_out():
         ("gate-seal", "sealed_at", "2026-13-45T25:61:61Z", "not a date and time"),
         ("gate-seal", "sealed_at", "2026-02-30T10:00:00Z", "not a date and time"),
         ("gate-seal", "sealed_at", "2026-01-01T10:00:60Z", "not a date and time"),
-        ("proposal-check", "comment", "  \t ", "only white space"),
         ("gate-proposals", "proposed_by", " ", "only white space"),
         ("mutation", "dirty", "no", "true or false"),
         ("mutation", "timeout_s", 120, "float"),
         ("mutation", "evaluations", "t.py", "array of strings"),
         ("mutation", "base", "abc", "does not match"),
-        ("proposal-check", "category", "bad luck", "is not one of"),
-        ("proposal-check", "comment", "", "must not be empty"),
+        ("coding", "vocabulary", "coding/1", "is not one of"),
+        ("coding-seal", "items", "", "must be an integer"),
         ("gate-draw", "probability", 1, "must be a float"),
         ("gate", "vocabulary", "gate/1", "is not one of"),
         ("gate-draw", "salt", "a" * 63, "does not match"),
@@ -156,10 +152,10 @@ def test_white_space_alone_is_no_text_in_any_kind_and_in_a_nested_table():
     verdicts["verdict"][0]["reason"] = "\n"
     with pytest.raises(ConfigurationError, match="white space"):
         dump("gate-verdicts", verdicts)
-    answers = copy.deepcopy(DATA["coding-answers"])
-    answers["run"][0]["note"] = " "
+    categories = copy.deepcopy(DATA["coding-categories"])
+    categories["category"][0]["cause"] = " "
     with pytest.raises(ConfigurationError, match="white space"):
-        dump("coding-answers", answers)
+        dump("coding-categories", categories)
 
 
 def test_parse_time_accepts_the_calendar_only():
@@ -182,16 +178,20 @@ def test_vocabulary_errors_inside_tables_name_the_place():
 
 
 def test_blank_is_allowed_only_where_the_table_says_so():
-    data = copy.deepcopy(DATA["coding-answers"])
-    data["previous_sha256"] = ""
-    data["run"][0].update(reason="", note="", gap_report="")
-    load_text = dump("coding-answers", data)
-    assert 'reason = ""' in load_text and 'gap_report = ""' in load_text
-    for key in ("category", "confidence", "coder"):
+    data = copy.deepcopy(DATA["coding-categories"])
+    text = dump("coding-categories", data)  # the row of a tool failure holds blanks
+    assert 'proposal = ""' in text and 'item = ""' in text
+    for key in ("category", "reason", "run"):
         broken = copy.deepcopy(data)
-        (broken if key == "coder" else broken["run"][0])[key] = ""
+        broken["category"][1][key] = ""
         with pytest.raises(ConfigurationError):
-            dump("coding-answers", broken)
+            dump("coding-categories", broken)
+    rating = copy.deepcopy(DATA["coding-rating"])
+    rating["rating"][0]["proposal"] = ""  # an item without a suggestion
+    assert 'proposal = ""' in dump("coding-rating", rating)
+    rating["rating"][0]["proposal"] = "unknown"  # no suggestion says unknown
+    with pytest.raises(ConfigurationError, match="is not one of"):
+        dump("coding-rating", rating)
 
 
 def test_a_required_table_needs_an_entry_and_a_mutation_may_have_none():
@@ -203,10 +203,13 @@ def test_a_required_table_needs_an_entry_and_a_mutation_may_have_none():
 
 
 def test_strings_are_written_by_the_one_toml_string_writer():
-    data = copy.deepcopy(DATA["proposal"])
-    data["reason"] = 'tab\t quote" backslash\\ newline\n del\x7f umlä \U0001f600'
-    assert tomllib.loads(dump("proposal", data))["reason"] == data["reason"]
-    assert "\\u007f" in dump("proposal", data)
+    data = copy.deepcopy(DATA["coding-proposals"])
+    text = 'tab\t quote" backslash\\ newline\n del\x7f umlä \U0001f600'
+    data["proposal"][0]["reason"] = text
+    assert (
+        tomllib.loads(dump("coding-proposals", data))["proposal"][0]["reason"] == text
+    )
+    assert "\\u007f" in dump("coding-proposals", data)
 
 
 def test_load_names_the_file_and_refuses_what_is_not_toml(tmp_path: Path):
@@ -266,28 +269,16 @@ def test_no_file_stores_a_value_that_it_holds_a_second_time():
     assert "drawn" not in keys("gate-seal") and "stage" not in keys("gate-rating")
     # what stays summarises another file, and `check` compares it with its source
     assert "survivors" in keys("gate-seal")
-    assert "has_report" in keys("coding", "run")
-    assert {"evaluations_failed", "evaluations_total"} <= keys("proposal")
+    assert "items" in keys("coding-seal")
+    # the coding asks no confidence and no question on the gap report
+    assert not {"confidence", "gap_report", "stage"} & keys("coding-rating", "rating")
+    assert "drawn" not in keys("coding-seal") | keys("coding", "item")
 
 
 def test_the_vocabularies_are_the_ones_of_the_codebook_and_the_gate():
     from babregen.review.vocab import CODING_VOCABULARY, GATE_VOCABULARY
 
-    assert names(CATEGORIES) == (
-        "missing knowledge",
-        "ambiguous knowledge",
-        "byte-level pinning",
-        "generator error",
-        "harness error",
-    )
+    assert names(CATEGORIES) == ("records", "generator", "evaluation")
+    assert names(CODINGS) == (*names(CATEGORIES), "unknown")
     assert names(VERDICTS) == ("gap", "output", "equivalent")
-    assert names(CONFIDENCE) == ("high", "medium", "low")
-    assert names(GAP_ANSWERS) == ("yes", "partly", "no")
-    assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/1", "gate/2")
-
-
-def test_the_seconds_of_a_step_are_the_later_stamp_minus_the_earlier():
-    assert seconds("2026-01-31T09:30:00Z", "2026-01-31T09:31:05Z") == 65
-    assert seconds("2026-01-31T09:31:05Z", "2026-01-31T09:30:00Z") == -65
-    assert seconds("", "2026-01-31T09:30:00Z") is None
-    assert seconds("2026-01-31T09:30:00Z", "2026-13-45T25:61:61Z") is None
+    assert (CODING_VOCABULARY, GATE_VOCABULARY) == ("coding/2", "gate/2")

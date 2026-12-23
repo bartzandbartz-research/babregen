@@ -1,17 +1,16 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""``babregen coding start | check | page | intake | report``: code why rejected runs failed.
+"""``babregen coding prepare | intake | check | report``: code why rejected runs failed.
 
-One command with five subcommands. ``start DIR RUN...`` opens a review directory below
-``regen/runs/`` for the rejected runs, ``check DIR [RUN]`` checks proposals and answers,
-``page DIR`` writes the offline page of the next stage (``coding-own.html``, then
-``coding-final.html``), ``intake DIR FILE`` takes the downloaded answers of that stage
-in (``answers-own.toml``, ``answers-final.toml``) and ``report DIR`` prints what the
-answers say: the categories per unit, the answers of every run in their order and the
-change that each category asks for. Exit code 0 on success, 1 when checked content fails (printed as
-``path:line: message``), 2 for an error of the input (a stage out of turn, a missing file,
-a target that exists).
+One command with four subcommands, as ``babregen gate``. ``prepare DIR RUN... -- ARGV...``
+opens a review directory below ``regen/runs/`` for the rejected runs, lets the proposer
+write its suggestions, forms the items, draws the planted ones, seals and writes the offline
+page ``coding.html`` (it prints counts, never a category or a drawn item). ``intake DIR
+FILE`` takes the answers in and opens the draw, ``check DIR`` verifies the files, and
+``report DIR`` prints the category of every run, how many planted suggestions were followed
+and the change that each category asks for. Exit code 0 on success, 1 when checked content
+fails (one line per problem), 2 for an error of the input.
 """
 
 from __future__ import annotations
@@ -22,153 +21,144 @@ from pathlib import Path
 
 from babregen.commands import add_command, position
 from babregen.commands._study import after_machine_part
+from babregen.commands.gate import Parser, print_checked
 from babregen.review import coding, results
 from babregen.spec import RegenSpec
 
 __all__ = ["register"]
 
 
-def _report(problems: list[coding.Problem]) -> int:
-    for problem in problems:
-        print(problem.format())
-    return 1 if problems else 0
+def _prepare(args: argparse.Namespace, spec: RegenSpec) -> int:
+    if not (args.dir / "coding.toml").is_file():
+        after_machine_part(spec, args.dir, "coding")
+    done = coding.prepare(spec, args.dir, args.runs, args.proposer, args.rater)
+    where = done.page.relative_to(spec.root.resolve()).as_posix()
+    if done.sealed_now:
+        runs = "1 run" if done.runs == 1 else f"{done.runs} runs"
+        items = "1 item" if done.items == 1 else f"{done.items} items"
+        print(f"sealed: {runs} in {items}; log in {args.dir}/sealed/propose.log")
+    else:
+        print(f"{args.dir} is sealed already")
+    print(
+        f"largest request: {done.largest} characters, about {done.largest // 3} tokens "
+        "(the brief and the material of one run)"
+    )
+    print(f"page: {where} ({done.size} bytes)")
+    print(
+        f"next: open the page, answer, and run `babregen coding intake {args.dir} FILE` "
+        "with the downloaded file"
+    )
+    return 0
 
 
-def _start(args: argparse.Namespace, spec: RegenSpec) -> int:
-    after_machine_part(spec, args.dir, "coding")
-    for name in coding.start(spec.root, args.dir, args.runs):
-        print(f"wrote {name}")
+def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
+    done = coding.intake(spec, args.dir, args.file)
+    summary = ", ".join(
+        f"{word} {count}" for word, count in sorted(done.counts.items())
+    )
+    print(f"took in rating.toml: {done.ratings} answers (runs: {summary})")
+    print("wrote categories.toml")
+    count = len(done.planted)
+    print(
+        f"the draw is open: {count} of {done.ratings} items "
+        f"{'was' if count == 1 else 'were'} planted"
+    )
+    for row in done.planted:
+        print(
+            f"  {row['item']} ({', '.join(row['runs'])}): planted {row['proposal']}, "
+            f"honest {row['honest']}, answered {row['category']}: "
+            f"{'followed' if row['followed'] else 'not followed'}"
+        )
+    print("next: commit the directory with sealed/ (.gitignore is removed)")
     return 0
 
 
 def _check(args: argparse.Namespace, spec: RegenSpec) -> int:
-    notes: list[str] = []
-    problems = coding.check(spec.root, args.dir, args.run, notes=notes)
-    for note in notes:
-        print(f"note: {note}")
-    if not problems:
-        print("ok")
-    return _report(problems)
+    return print_checked(coding.check(spec, args.dir))
 
 
-def _page(args: argparse.Namespace, spec: RegenSpec) -> int:
-    done, problems = coding.page(spec.root, args.dir, args.rater)
-    if done is not None:
-        where = done.path.relative_to(spec.root.resolve()).as_posix()
-        print(f"wrote {where} (stage {done.stage}, {done.size} bytes)")
-    return _report(problems)
-
-
-def _intake(args: argparse.Namespace, spec: RegenSpec) -> int:
-    problems, taken = coding.intake(spec.root, args.dir, args.file)
-    if taken is not None:
-        if taken.summary:
-            print(taken.summary)
-        else:
-            print(f"took in {taken.path.name}: {taken.runs} answers")
-        print(f"wrote {taken.path.relative_to(spec.root.resolve()).as_posix()}")
-        print(
-            f"next: commit {taken.path.name}, then run `babregen coding page`"
-            if taken.stage == "own"
-            else f"next: commit {taken.path.name}"
-        )
-    return _report(problems)
-
-
-def _results(args: argparse.Namespace, spec: RegenSpec) -> int:
+def _report(args: argparse.Namespace, spec: RegenSpec) -> int:
     if args.format == "json":
         document = results.coding_document(spec.root, args.dir)
         print(json.dumps(document, indent=2, ensure_ascii=False))
         return 0
     print(results.coding_report(spec.root, args.dir))
-    compared = coding.proposal_comparison(spec.root, args.dir)
-    if compared:
-        print()
-        print("answers and proposals")
-        print(compared)
-        print(
-            "followed: the final category is that of the proposal; matched: the own "
-            "category was that of the proposal; a proposal whose file does not have "
-            "the hash that the final answer records shows `-`"
-        )
     return 0
 
 
 def _run(args: argparse.Namespace, spec: RegenSpec) -> int:
-    return args.action(args, spec)
+    try:
+        return args.action(args, spec)
+    except coding.Failed as failed:
+        for problem in failed.problems:
+            print(problem)
+        return 1
 
 
 @position(16)
 def register(sub: argparse._SubParsersAction) -> None:
-    """Add the ``coding`` command with its five subcommands."""
+    """Add the ``coding`` command with its four subcommands."""
     command = add_command(
         sub,
         "coding",
         _run,
-        help="code why rejected runs failed, on an offline page: start, check, page, intake, report",
+        help="code why rejected runs failed on one offline page, each item with a suggestion",
     )
     parts = command.add_subparsers(
         dest="coding_command",
         required=True,
         metavar="STEP",
-        help="start, check, page, intake or report",
+        help="the step of the coding",
+        parser_class=Parser,
     )
 
-    start = parts.add_parser(
-        "start", help="open a review directory for rejected runs and write the briefs"
+    def step(name: str, action, help: str) -> argparse.ArgumentParser:  # type: ignore[no-untyped-def]
+        parser = parts.add_parser(name, help=help)
+        parser.set_defaults(action=action)
+        parser.add_argument(
+            "dir", type=Path, help="the review directory, below regen/runs/"
+        )
+        return parser
+
+    prepare = step(
+        "prepare",
+        _prepare,
+        "write the suggestions, draw the planted ones, seal and write the page; the "
+        "proposer is the program after `--`",
     )
-    start.set_defaults(action=_start)
-    start.add_argument(
-        "dir", type=Path, help="the new review directory, below regen/runs/"
-    )
-    start.add_argument(
+    prepare.add_argument(
         "runs",
         nargs="*",
         metavar="RUN",
         type=Path,
-        help="directories of rejected runs, at least one, in the order of the page",
+        help="directories of rejected runs; needed until coding.toml exists",
     )
-
-    check = parts.add_parser(
-        "check",
-        help="check proposals (every quote against its file), the pages and the answers",
-    )
-    check.set_defaults(action=_check)
-    check.add_argument("dir", type=Path, help="the review directory")
-    check.add_argument(
-        "run", nargs="?", default=None, help="only the proposal of this run"
-    )
-
-    page = parts.add_parser(
-        "page",
-        help="write the page of the next stage: coding-own.html, then coding-final.html",
-    )
-    page.set_defaults(action=_page)
-    page.add_argument("dir", type=Path, help="the review directory")
-    page.add_argument(
+    prepare.add_argument(
         "--rater",
         metavar="NAME",
         default=None,
         help='the name that the field "Your name" of the page starts with (still editable)',
     )
-
-    intake = parts.add_parser(
-        "intake",
-        help="take the downloaded answers of the next stage in as answers-<stage>.toml",
+    prepare.set_defaults(proposer=[])
+    prepare.usage = "%(prog)s [-h] [--rater NAME] dir [RUN ...] -- ARGV [ARGV ...]"
+    prepare.description = (
+        "Take a coding from the run directories to its page coding.html, each step only "
+        "if its file is missing. ARGV is the proposer, run without a shell in the project "
+        "root. In each word {pass} and {dir} are replaced. It runs with the pass honest, "
+        "reads BRIEF.md and writes sealed/proposals.toml, one suggestion for each run; if "
+        "an item was drawn it runs once more with the pass planted, reads "
+        "sealed/draw.toml and writes sealed/planted.toml. Its log goes to "
+        "sealed/propose.log and never to the terminal. A sealed coding is left as it is."
     )
-    intake.set_defaults(action=_intake)
-    intake.add_argument("dir", type=Path, help="the review directory")
-    intake.add_argument(
-        "file", type=Path, help="the downloaded coding-<stage>-<hash8>.toml"
-    )
-
-    report = parts.add_parser(
+    step(
+        "intake", _intake, "take in the downloaded answers and open the draw"
+    ).add_argument("file", type=Path, help="the downloaded coding-<hash8>.toml")
+    step("check", _check, "verify the patterns, the draw, the page and the categories")
+    step(
         "report",
-        help="print what the answers say and the change that each category asks for",
-    )
-    report.set_defaults(action=_results)
-    report.add_argument("dir", type=Path, help="the review directory")
-    report.add_argument(
+        _report,
+        "print the category of every run and the change that each category asks for",
+    ).add_argument(
         "--format",
         choices=("text", "json"),
         default="text",

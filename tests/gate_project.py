@@ -27,7 +27,7 @@ from conftest import git
 from babregen import load_spec, make_sample_repo
 from babregen.judge import utc_now
 from babregen.mutation import generate_mutants
-from babregen.review import dump, gate, load
+from babregen.review import _sealed, dump, gate, load
 
 RATER = "fixture-rater"
 UNIT = "samplepkg.core.calc"
@@ -172,14 +172,14 @@ class Flow:
         names = {
             f"{UNIT}:{m['id']}": honest for m in report["mutant"] if not m["killed"]
         }
-        seed, fresh = seed_for(names, drawn), gate.new_seed
-        gate.new_seed = lambda: seed
+        seed, fresh = seed_for(names, drawn), _sealed.new_seed
+        _sealed.new_seed = lambda: seed
         try:
             return gate.prepare(
                 self.spec, self.dir, [self.root / REPORT], self.proposer(honest), rater
             )
         finally:
-            gate.new_seed = fresh
+            _sealed.new_seed = fresh
 
     def page(self) -> str:
         return (self.dir / "gate.html").read_text(encoding="utf-8")

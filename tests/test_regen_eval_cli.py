@@ -978,10 +978,24 @@ def _proposer(tmp_path_factory) -> tuple[str, ...]:
     return ("--", sys.executable, str(script), "{pass}", "{dir}", "gap")
 
 
-def test_gate_prepare_and_coding_start_refuse_while_the_machine_part_is_not_committed(
+def _coder(tmp_path_factory) -> tuple[str, ...]:
+    """The words after `--` of `coding prepare`: the proposer of the coding tests."""
+    import sys
+
+    from coding_project import PROPOSER
+
+    folder = tmp_path_factory.mktemp("coder")
+    (folder / "propose.py").write_text(PROPOSER, encoding="utf-8")
+    plan = {"honest": {}, "omit": [], "place": {}, "fail": []}
+    (folder / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    script, plan_file = str(folder / "propose.py"), str(folder / "plan.json")
+    return ("--", sys.executable, script, "{pass}", "{dir}", plan_file)
+
+
+def test_gate_prepare_and_coding_prepare_refuse_while_the_machine_part_is_not_committed(
     sub, capsys, monkeypatch, tmp_path_factory
 ):
-    proposer = _proposer(tmp_path_factory)
+    proposer, coder = _proposer(tmp_path_factory), _coder(tmp_path_factory)
     monkeypatch.chdir(sub)  # the commands are typed in the project root
     from conftest import git
     from study_help import STUDY
@@ -996,8 +1010,8 @@ def test_gate_prepare_and_coding_start_refuse_while_the_machine_part_is_not_comm
     )
     for what, argv in (
         ("gate", ("gate", "prepare", f"{STUDY}/gate", report, *proposer)),
-        ("coding", ("coding", "start", f"{STUDY}/coding", rejected)),
-        ("coding", ("coding", "start", f"{STUDY}/practice/coding", rejected)),
+        ("coding", ("coding", "prepare", f"{STUDY}/coding", rejected, *coder)),
+        ("coding", ("coding", "prepare", f"{STUDY}/practice/coding", rejected, *coder)),
     ):
         code, out, err = run_main(sub, capsys, *argv)
         assert (code, out) == (2, ""), (argv, out, err)
@@ -1018,12 +1032,12 @@ def test_gate_prepare_and_coding_start_refuse_while_the_machine_part_is_not_comm
     )
     assert (code, err) == (0, "") and out.startswith("sealed: 2 survivors"), (out, err)
     code, out, err = run_main(
-        sub, capsys, "coding", "start", f"{STUDY}/coding", rejected
+        sub, capsys, "coding", "prepare", f"{STUDY}/coding", rejected, *coder
     )
-    assert (code, err) == (0, "") and f"wrote {STUDY}/coding/coding.toml" in out
+    assert (code, err) == (0, "") and out.startswith("sealed: 1 run in 1 item"), out
 
 
-def test_gate_prepare_and_coding_start_refuse_before_the_runs_are_reproduced(
+def test_gate_prepare_and_coding_prepare_refuse_before_the_runs_are_reproduced(
     sub, capsys, monkeypatch
 ):
     monkeypatch.chdir(sub)
@@ -1035,7 +1049,7 @@ def test_gate_prepare_and_coding_start_refuse_before_the_runs_are_reproduced(
     shutil.rmtree(sub / STUDY / "rescore" / "core.calc-seed2-try1")
     for what, argv in (
         ("gate", ("gate", "prepare", f"{STUDY}/gate", report, "--", "true")),
-        ("coding", ("coding", "start", f"{STUDY}/coding", rejected)),
+        ("coding", ("coding", "prepare", f"{STUDY}/coding", rejected, "--", "true")),
     ):
         code, out, err = run_main(sub, capsys, *argv)
         assert (code, out) == (2, ""), (argv, out, err)
@@ -1048,7 +1062,7 @@ def test_gate_prepare_and_coding_start_refuse_before_the_runs_are_reproduced(
 def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
     sub, capsys, monkeypatch, tmp_path_factory
 ):
-    proposer = _proposer(tmp_path_factory)
+    proposer, coder = _proposer(tmp_path_factory), _coder(tmp_path_factory)
     monkeypatch.chdir(sub)
     from study_help import STUDY
 
@@ -1061,7 +1075,7 @@ def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
     )
     assert (code, err) == (0, "") and out.startswith("sealed: "), (out, err)
     code, out, err = run_main(
-        sub, capsys, "coding", "start", "regen/runs/coding-x", rejected
+        sub, capsys, "coding", "prepare", "regen/runs/coding-x", rejected, *coder
     )
     assert (code, err) == (0, ""), (out, err)
     # a project without a study: the same directory is opened
@@ -1240,16 +1254,16 @@ def test_gate_report_with_format_json_prints_the_document_at_every_stage(
 def test_coding_report_with_format_json_prints_the_document_of_a_coding_that_was_not_started(
     tmp_path, capsys
 ):
-    from coding_project import make_project
+    from coding_project import DIR, make_project
 
     from babregen.review import results
 
-    project = make_project(tmp_path)
-    argv = ["--root", str(project.root), "coding", "report", str(project.coding)]
+    root = make_project(tmp_path)
+    argv = ["--root", str(root), "coding", "report", str(root / DIR)]
     assert main(argv) == 2
     capsys.readouterr()
     assert main([*argv, "--format", "json"]) == 0
     document = json.loads(capsys.readouterr().out)
-    assert document == results.coding_document(project.root, project.coding)
+    assert document == results.coding_document(root, root / DIR)
     assert document["exists"] is False
     assert document["missing"] == list(results.CODING_RESULTS)

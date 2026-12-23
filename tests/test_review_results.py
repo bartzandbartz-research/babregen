@@ -12,24 +12,21 @@ from __future__ import annotations
 import json
 
 import pytest
-from coding_project import (
-    make_project,
-    page_hash,
-    take_in_final,
-    take_in_own,
-    write_proposal,
-)
+from coding_project import Flow as Coding
 from gate_project import Flow
 from review_data import refuse_reads
 
 from babregen._tools import ConfigurationError
 from babregen.cli import main
-from babregen.review import coding, gate, load, results, vocab
+from babregen.review import gate, load, results, vocab
 
 
 def test_every_answer_of_both_vocabularies_has_an_action_and_a_known_place():
     assert tuple(results.VERDICT_ACTIONS) == vocab.names(vocab.VERDICTS)
-    assert tuple(results.CATEGORY_ACTIONS) == vocab.names(vocab.CATEGORIES)
+    assert tuple(results.CATEGORY_ACTIONS) == (
+        *vocab.names(vocab.CATEGORIES),
+        vocab.TOOL_FAILURE,
+    )
     actions = [*results.VERDICT_ACTIONS.values(), *results.CATEGORY_ACTIONS.values()]
     assert {a.place for a in actions} <= set(results.PLACES)
     assert all(a.says and a.action for a in actions)
@@ -107,25 +104,25 @@ def test_a_gate_report_without_a_gap_an_unknown_or_a_plant_names_no_change(tmp_p
     assert "unknown (" not in text and "planted (" not in text
 
 
-def test_a_coding_report_starts_with_the_own_answers(tmp_path, monkeypatch):
-    project = make_project(tmp_path)
+def test_a_coding_report_needs_a_finished_coding(tmp_path, monkeypatch):
+    flow = Coding(tmp_path)
     with pytest.raises(ConfigurationError, match="no coding.toml"):
-        results.coding_report(project.root, project.coding)
-    coding.start(project.root, project.coding, [project.run])
-    with pytest.raises(ConfigurationError, match="no answer is taken in"):
-        results.coding_report(project.root, project.coding)
-    project.commit("coding.toml")
-    take_in_own(project, tmp_path, category="missing knowledge")
-    refuse_reads(monkeypatch, "proposals")
-    text = results.coding_report(project.root, project.coding)
+        results.coding_report(flow.root, flow.dir)
+    flow.prepare()
+    with pytest.raises(ConfigurationError, match="the coding is not finished"):
+        results.coding_report(flow.root, flow.dir)
+    flow.complete({"I1": "records", "I2": "unknown"})
+    refuse_reads(monkeypatch, "sealed")
+    text = results.coding_report(flow.root, flow.dir)
     lines = text.splitlines()
-    assert "1 runs, coder fixture-rater, own answers only" in lines[0]
-    assert "missing knowledge (1): the records are silent" in text
-    assert f"  for: {project.run.name}" in text
+    assert lines[0].endswith("coding: 5 runs in 2 items, rater fixture-rater")
+    assert "records (3): the records are silent" in text and "  for: a1, a2, a3" in text
+    assert "tool failure (1): the run says nothing about the records" in text
     assert (
-        "a change is due in: specification 1, generator 0, harness 0, nowhere 0" in text
+        "a change is due in: specification 3, generator 0, harness 1, nowhere 0" in text
     )
-    assert "PROV08" in lines[-1]
+    assert "unknown (1): the rater could not decide" in text
+    assert "  change: a second person codes the item\n  for: b1" in text
 
 
 def test_both_commands_print_the_report_and_exit_0_or_2(tmp_path, capsys):
@@ -133,11 +130,11 @@ def test_both_commands_print_the_report_and_exit_0_or_2(tmp_path, capsys):
     flow.complete()
     assert main(["--root", str(flow.root), "gate", "report", str(flow.dir)]) == 0
     assert capsys.readouterr().out.startswith("gate regen/runs/")
-    project = make_project(tmp_path / "c")
-    assert (
-        main(["--root", str(project.root), "coding", "report", str(project.coding)])
-        == 2
-    )
+    coding = Coding(tmp_path / "c")
+    argv = ["--root", str(coding.root), "coding", "report", str(coding.dir)]
+    assert main(argv) == 2
+    assert main([*argv, "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["exists"] is False
 
 
 def test_a_gate_document_exists_at_every_stage(tmp_path, monkeypatch):
@@ -196,16 +193,42 @@ def test_a_gate_document_refuses_files_that_do_not_fit(
 
 
 def test_a_coding_document_exists_at_every_stage(tmp_path, monkeypatch):
-    project = make_project(tmp_path)
-    empty = results.coding_document(project.root, project.coding)
+    flow = Coding(tmp_path)
+    empty = results.coding_document(flow.root, flow.dir)
     assert (empty["exists"], empty["missing"]) == (False, list(results.CODING_RESULTS))
-    coding.start(project.root, project.coding, [project.run])
-    project.commit("coding.toml")
-    started = results.coding_document(project.root, project.coding)
-    assert started["runs"] == [project.run.name] and "rows" not in started
-    take_in_own(project, tmp_path, category="missing knowledge")
-    own = results.coding_document(project.root, project.coding)
-    assert own["missing"] == ["answers-final.toml"] and "rows" not in own
+    flow.prepare(drawn=["I1"])
+    planted = load(flow.sealed("draw"), "coding-draw")["drawn"][0]["category"]
+    with monkeypatch.context() as patch:
+        refuse_reads(patch, "sealed")
+        sealed = results.coding_document(flow.root, flow.dir)
+    assert sealed["runs"] == ["a1", "a2", "a3", "b1", "t1"] and "rows" not in sealed
+    assert sealed["seal"]["items"] == 2
+    flow.complete({"I1": planted})
+    refuse_reads(monkeypatch, "sealed")
+    done = results.coding_document(flow.root, flow.dir)
+    assert done["missing"] == [] and done["rater"] == "fixture-rater"
+    assert [r["category"] for r in done["rows"]] == [
+        *[planted] * 3,
+        "records",
+        "tool failure",
+    ]
+    assert done["items"][0] == {
+        "item": "I1",
+        "runs": ["a1", "a2", "a3"],
+        "proposal": planted,
+        "honest": "generator",
+        "planted": True,
+        "category": planted,
+        "followed": True,
+        "reason": "RATING-I1 fixture reason",
+    }
+    assert done["planted"] == {"shown": 1, "followed": 1}
+    assert done["honest"] == {"shown": 1, "followed": 0}
+    assert json.loads(json.dumps(done)) == done
+    path = flow.dir / "categories.toml"
+    path.write_text(path.read_text().replace(f'"{planted}"', '"unknown"', 1))
+    with pytest.raises(ConfigurationError, match="a1: the category is not the answer"):
+        results.coding_document(flow.root, flow.dir)
 
 
 def test_both_commands_print_the_document_with_format_json(tmp_path, capsys):
@@ -215,33 +238,3 @@ def test_both_commands_print_the_document_with_format_json(tmp_path, capsys):
     assert main([*argv, "--format", "json"]) == 0
     printed = json.loads(capsys.readouterr().out)
     assert printed == results.gate_document(flow.root, flow.dir)
-    project = make_project(tmp_path / "c")
-    argv = ["--root", str(project.root), "coding", "report", str(project.coding)]
-    assert main([*argv, "--format", "json"]) == 0  # the text format exits with 2 here
-    assert json.loads(capsys.readouterr().out)["exists"] is False
-
-
-def test_a_finished_coding_document_holds_both_answers_of_each_run(tmp_path):
-    project = make_project(tmp_path)
-    coding.start(project.root, project.coding, [project.run])
-    project.commit("coding.toml")
-    take_in_own(project, tmp_path, category="missing knowledge")
-    proposal = write_proposal(project)
-    page_hash(project, "final")
-    problems, taken = take_in_final(project, tmp_path, proposal)
-    assert problems == [] and taken is not None
-    done = results.coding_document(project.root, project.coding)
-    assert done["missing"] == [] and done["coder"] == "fixture-rater"
-    (row,) = done["rows"]
-    assert row["name"] == project.run.name
-    assert row["own"]["category"] == "missing knowledge" and row["own"]["seconds"] >= 0
-    assert set(row["final"]) == {
-        "category",
-        "confidence",
-        "gap_report",
-        "reason",
-        "seconds",
-    }
-    assert done["own"] == {"missing knowledge": 1}
-    assert done["final"] == {row["final"]["category"]: 1}
-    assert json.loads(json.dumps(done)) == done
