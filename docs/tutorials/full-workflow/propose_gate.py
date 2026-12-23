@@ -10,8 +10,7 @@ The script is the proposer of `babregen gate prepare`, which calls it with the p
 review directory. It reads the files that the brief allows, sends them with the brief to the
 model, and writes sealed/proposals.toml (pass honest: one proposal for every survivor) or
 sealed/planted.toml (pass planted: one proposal for every survivor of sealed/draw.toml, with
-the verdict given there; the survivors of one drawn item have one verdict). The excerpts of
-the places in gate.toml are not sent: the modules are sent whole.
+the verdict given there). The excerpts of gate.toml are not sent: the modules are sent whole.
 Before it sends anything it compares the request with the context of the model and refuses if
 the request does not fit. It prints no verdict and no reason. Standard library only.
 """
@@ -46,7 +45,7 @@ def material(gate_dir: Path, drawn: list[dict] | None) -> tuple[str, list[dict]]
     all of them, or the `drawn` ones with their assigned verdicts."""
     text = (gate_dir / "gate.toml").read_text(encoding="utf-8")
     gate = tomllib.loads(text)
-    # The modules follow whole, so the excerpt of each place is left out.
+    # The modules follow whole, so the excerpt of each survivor is left out.
     kept = [line for line in text.splitlines() if not line.startswith("excerpt = ")]
     files = {"gate.toml without the excerpts": "\n".join(kept)}
     for report in gate["report"]:
