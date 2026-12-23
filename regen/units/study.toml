@@ -602,9 +602,10 @@ category, the reason, the item, the cause that the page showed, the category of 
 shown and the honest category. The section \"Coding of the rejected runs\" shows one row for each
 run with the columns run, unit, item, suggestion shown, category and what it says. It counts by
 item how many planted and how many honest suggestions were followed, lists the drawn items, and
-says that no answer was given without a suggestion. A followed planted suggestion is a
-recommendation of priority high. A coding directory of an earlier babregen is named as not
-read, and no category of it is counted."""
+says that no answer was given without a suggestion. A row says in `plantable` whether a draw
+could plant its item, and the items that none could plant are in neither count (STU-28). A
+followed planted suggestion is a recommendation of priority high. A coding directory of an
+earlier babregen is named as not read, and no category of it is counted."""
 reason = """
 Whether a person followed a planted suggestion is a finding of a study. A reader of the report
 must see it without a second command, and must not take a count of one study for a rate."""

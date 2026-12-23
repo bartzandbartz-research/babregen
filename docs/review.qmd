@@ -199,11 +199,19 @@ The coding page opens with its task and a table of all runs, with one mark for e
 of each attempt: a hollow square passed, a filled square failed, a cross is an error, a dashed
 square did not run. The runs that the tool failed are listed below it. Then the page has one
 section for each item. A section shows the failing evaluations of the item with one line of
-error each, at most five, and the runs of the item: each with links to its files and with one
-sentence of the agent that names the defect of this rebuild. Below the list stands the
-suggestion: the category, the argument for the first run and, where the agent named one, the
-lines of `bundle.md` that it relies on, copied by the command. The arguments for the other runs
-are folded. The person chooses one of four answers and writes a reason. The answer to an item
+error each, at most five; where a run has more, the page says how many it has of each kind. The
+line of error is the first crash line of pytest. Where that is a bare `assert False`, the page
+shows the first line of the explanation that holds the compared values, such as
+`where False = close(105.46, 534.57)`. Below stands the suggestion: the category, and then the
+causes, ordered by the places that the agent names. Each place of the records stands once, with
+its lines of `bundle.md`, their numbers and the number of runs that cite it. Below it stand the
+lines of the rebuild that the agent blames, with the line numbers of the module, once for the
+runs whose modules hold the same lines there. Below these each run has one line: links to its
+files and the sentence of the agent that names the defect of this rebuild. The argument for
+each run is folded. The command copies all lines from the files of the run; the agent gives line
+numbers only. Text in backquotes is shown as code, in the copied lines of the records and in the
+sentences of the agent, and every character is escaped. The person chooses one of four answers
+and writes a reason. The answer to an item
 becomes the category of each of its runs. A print shows what is open on the screen.
 
 The gate page shows each place once: the enclosing definition with the line numbers of the
@@ -337,12 +345,18 @@ reason = "The argument, at most two sentences."
 file = "bundle.md"       # optional, with line and end_line: at most 12 lines
 line = 31
 end_line = 33
+module_line = 12         # optional, with module_end_line: at most 12 lines
+module_end_line = 14
 ```
+
+`module_line` and `module_end_line` name the lines of the module of the final attempt that hold
+the defect. `BRIEF.md` prints the module of each run with its line numbers for this purpose. A
+proposer that writes neither place still works.
 
 After the honest pass the command forms the items: the runs of one unit with the same pattern
 and the same honest category are one item, `I1`, `I2` and so on in the order of the runs. A run
-without a suggestion, or with a place that its `bundle.md` does not hold, joins an item without
-a suggestion, which is never drawn. The draw of @sec-planted is made for each item with a
+without a suggestion, or with a place that its `bundle.md` or its module does not hold, joins an
+item without a suggestion, which is never drawn. The draw of @sec-planted is made for each item with a
 suggestion, with the item id in the place of `unit:id` and the categories in the order records,
 generator, evaluation (`babregen.review.coding.draw`). `sealed/draw.toml` lists every run of a
 drawn item with the assigned category. A failed pass ends with the sentence of @sec-proposer.
@@ -385,6 +399,12 @@ second pass does not read them.
 Fewer questions mean fewer planted proposals: a gate with 14 survivors in 6 items has 0.6
 drawn items on average, where 14 single questions had 1.4.
 
+A place with three items shows every verdict, so no item of it can be drawn, and a reader of
+the page can tell. Each of these items therefore says on the page that its proposal is the
+honest opinion of the agent, and the reports leave these items out of the counts of the planted
+and of the honest proposals and say how many they are. The same holds in a coding for a failure
+pattern with three items that have a suggestion.
+
 `seal.toml` holds the SHA-256 of `gate.toml`, of the three files `sealed/proposals.toml`,
 `sealed/planted.toml` and `sealed/draw.toml`, and the hash of the page. Each sealed file
 carries its own salt of 32 random bytes, so a hash says nothing about its content.
@@ -403,7 +423,9 @@ refuses an exception that names a survivor outside its item, that repeats the ve
 item, or that is the second one of a survivor. `verdicts.toml` has one block `[[verdict]]` for
 each survivor: `unit`, `id`, `verdict` (the answer to its item, or its exception), `reason`,
 the shown and the honest proposal, `item` and `group`, the answer to its item. The command
-prints which items were drawn and whether the answer followed. A
+prints which items were drawn and whether the answer followed. An answer follows a proposal if
+the answer to the item is the verdict that the item showed. A survivor with an exception has
+its own verdict: it follows nothing, also if that verdict is the planted one. A
 rating that followed a planted proposal stands: the intake changes no answer, and the report
 flags it. `sealed/` is then committed with the rating, and a reader can verify the hashes of
 `seal.toml`.
@@ -458,7 +480,8 @@ One rater serves each review directory. If two people rate, use two directories.
 `gate report DIR` and `coding report DIR` print the results of a session as text. A report
 counts the survivors or the runs of every unit by answer, lists each with its item, the
 proposal that was shown, the answer and whether the answer followed the proposal, and says how
-many planted and how many honest proposals were followed, counted by item. The first line of a
+many planted and how many honest proposals were followed, counted by item. Items that no draw
+could plant are in neither count, and one line says how many they are. The first line of a
 gate report says how many questions were asked for how many survivors and how many exceptions
 were made; a survivor with an exception is marked in the list. Both end with the block "what
 follows": for each answer what it says about the specification, the change that is due, and

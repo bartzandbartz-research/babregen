@@ -2,6 +2,23 @@
 ## Unreleased
 
 
+### Bug Fixes
+
+* **review:** findings of the review of the grouped gate
+  * `gate prepare` and `coding prepare` form the items anew in every call. Items that a failed seal left are no longer sealed with other proposals. A call in which the honest pass ran removes `sealed/draw.toml` and `sealed/planted.toml` of an earlier call.
+  * `gate check` names an item that names another place than that of its survivors. Before, such a `gate.toml` raised `StopIteration`.
+  * `gate intake` refuses an exception on an item with one survivor.
+  * "Followed" has one meaning in the gate, the coding and all reports: the answer to the item is the verdict or category that the item showed. A survivor whose exception equals a planted verdict is an exception and follows nothing; the report of a study no longer recommends a second rating for it.
+  * `gate report --format json` refuses a `verdicts.toml` whose `item` does not hold the survivor in `gate.toml`.
+  * A place with three items, or a failure pattern with three items with a suggestion, shows every answer, so no draw can plant one of these items and a reader can tell. Each of them now says on the page that its proposal is the honest one. The gate report, the coding report and the report of a study leave these items out of the counts of the planted and of the honest proposals and say how many they are. In the JSON documents a row and an item gain `plantable`, and the document gains `left_out`. A row of `Study.verdicts` and of `Study.categories` gains `plantable`. `babregen.review.results` gains `SHOWN_AT_PLACE` and `SHOWN_FOR_PATTERN`.
+* **review:** the coding page shows what an argument rests on
+  * A suggestion (`coding-proposals`) may name the lines of the rebuild that hold the defect: `module_line` and `module_end_line`, at most 12 lines of the module of the final attempt. `BRIEF.md` prints the module with its line numbers. Lines that the module does not hold make the suggestion count as not delivered. A proposer that does not write the fields still works; the vocabulary stays `coding/2`.
+  * Each place of the records stands once in an item, with the number of runs that cite it. Below it stand the lines of the rebuild, once for the runs with the same lines, and one line for each run with its cause. Every argument is folded.
+  * Text in RST double backquotes or in single backquotes is shown as code, in the copied lines of the records and in the sentences of the agent.
+  * A failure whose crash line is a bare `assert False` shows the first line of the explanation with the compared values.
+  * "And n more, in the file of pytest" counted failing dependents and skipped evaluations with the failing evaluations. The line now says how many failures there are of each kind.
+
+
 ### Features
 
 * **BREAKING:** **review:** the gate asks one question for each group of survivors - an item is the survivors of one place (a statement, with a statement whose value only it reads) for which the agent proposes the same verdict; the rater answers once for the item and can give one member another verdict (an exception). A gate directory that babregen 2.0.1 or an earlier release wrote is refused; babregen 2.0.1 is the last version that reads it.

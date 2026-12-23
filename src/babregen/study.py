@@ -532,17 +532,19 @@ class Study:
             ``id``, ``verdict`` (the rating: a verdict, or ``unknown``), ``reason``,
             ``proposal`` (the verdict of the proposal that the page showed), ``honest``
             (the verdict of the honest proposal; it differs from ``proposal`` for a
-            planted proposal), ``item`` (the question that held the survivor) and
+            planted proposal), ``item`` (the question that held the survivor),
             ``group`` (the answer to that item; it differs from ``verdict`` for an
-            exception).
+            exception) and ``plantable`` (whether a draw could plant the item; False
+            where its place showed every verdict).
         coding (str): ``not done``, ``open``, ``complete``, or ``not read`` for a coding
             directory of an earlier babregen, from which no category is counted.
         categories (tuple[Mapping[str, object], ...]): One row for each run of
             ``categories.toml``: ``run``, ``unit``, ``category`` (the answer to its item,
             ``unknown`` or ``tool failure``), ``reason``, ``item``, ``cause`` (the
             sentence of the suggestion that the page showed), ``proposal`` (the category
-            that the page suggested; empty without a suggestion) and ``honest`` (the
-            category of the honest suggestion; it differs for a planted one).
+            that the page suggested; empty without a suggestion), ``honest`` (the
+            category of the honest suggestion; it differs for a planted one) and
+            ``plantable`` (whether a draw could plant the item).
         deviations (tuple[str, ...]): What the files show against the protocol.
         recommendations (tuple[Recommendation, ...]): What follows, from fixed rules, in
             the order of the report: by place, and by priority within a place.
