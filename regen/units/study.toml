@@ -721,8 +721,14 @@ rating, and says how many planted and how many honest proposals were followed, a
 item, with the sentence that the
 counts of one study support no estimate. A study without a planted proposal says that no
 proposal was planted, not 0 of 0. If an item was drawn, a table gives its survivors, its planted
-proposal, its honest proposal, its answer and whether the answer followed. A rating that is the
-verdict of a planted proposal gives a recommendation of the place study with the priority high:
+proposal, its honest proposal, its answer and whether the answer followed. A proposal is
+followed if the answer to its item is its verdict, by the one rule of
+`babregen.review._engine` that the gate, the gate report and this report share: a survivor
+whose exception equals a planted verdict is an exception and follows nothing. An item that no
+draw could plant, because its place or its failure pattern already showed every answer
+(read from gate.toml and coding.toml), is in neither count, and the section says how many
+these are and why. A rating that follows a
+planted proposal gives a recommendation of the place study with the priority high:
 rate this mutant again with the honest proposal. A rating unknown gives one with the priority
 medium: a second person rates the mutant. The row of the summary counts unknown and the followed
 planted proposals and is not clear with either. The chart of the mutants has a series for
@@ -738,7 +744,8 @@ count of one study read like a rate."""
 evaluations = [
     "test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_ratings",
     "test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothing",
+    "test_a_proposal_is_followed_by_item_and_what_no_draw_could_plant_is_counted_apart",
     "test_a_gate_directory_of_an_earlier_babregen_is_not_read_and_counts_no_verdict",
 ]
-decisions = ["one-step-gate", "study-report"]
+decisions = ["one-step-gate", "grouped-gate", "study-report"]
 

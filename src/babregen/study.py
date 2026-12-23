@@ -83,6 +83,8 @@ from babregen.review.results import (
     CODING_PLANTED_ACTION,
     CODING_UNKNOWN_ACTION,
     PLANTED_ACTION,
+    SHOWN_AT_PLACE,
+    SHOWN_FOR_PATTERN,
     UNKNOWN_ACTION,
     UNKNOWN_SAYS,
     VERDICT_ACTIONS,
@@ -383,6 +385,7 @@ class _VerdictRow(TypedDict):
     honest: str
     item: str
     group: str
+    plantable: bool
 
 
 class _CategoryRow(TypedDict):
@@ -394,6 +397,7 @@ class _CategoryRow(TypedDict):
     cause: str
     proposal: str
     honest: str
+    plantable: bool
 
 
 class _ChangeRow(TypedDict):
@@ -699,6 +703,14 @@ def _toml(path: Path) -> dict[str, object]:
         raise ConfigurationError(f"{path}: is not a TOML file ({exc})") from None
     except OSError as exc:
         raise ConfigurationError(f"{path}: cannot read the file ({exc})") from None
+
+
+def _fixed(manifest: Path, key: str, words: Sequence[object]) -> set[str]:
+    """The items of a gate or a coding that no draw could plant
+    (`_engine.unplantable`); none if the manifest is missing."""
+    if not manifest.is_file():
+        return set()
+    return _engine.unplantable(_toml(manifest), key, words)
 
 
 def _table(record: Row, key: str) -> Row:
@@ -1734,6 +1746,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             gate = "not read"
         elif (path / "gate" / "verdicts.toml").is_file():
             gate = "complete"
+            fixed = _fixed(path / "gate" / "gate.toml", "place", vocab.VERDICTS)
             for verdict in _tables(_toml(path / "gate" / "verdicts.toml"), "verdict"):
                 verdicts.append(
                     {
@@ -1745,6 +1758,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                         "honest": str(verdict.get("honest", "")),
                         "item": str(verdict.get("item", "")),
                         "group": str(verdict.get("group", "")),
+                        "plantable": verdict.get("item") not in fixed,
                     }
                 )
 
@@ -1757,6 +1771,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             coding = "not read"
         elif (path / "coding" / "categories.toml").is_file():
             coding = "complete"
+            fixed = _fixed(path / "coding" / "coding.toml", "pattern", vocab.CATEGORIES)
             rows = _tables(_toml(path / "coding" / "categories.toml"), "category")
             for row in rows:
                 name = str(row.get("run", ""))
@@ -1770,6 +1785,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                         "cause": str(row.get("cause", "")),
                         "proposal": str(row.get("proposal", "")),
                         "honest": str(row.get("honest", "")),
+                        "plantable": row.get("item") not in fixed,
                     }
                 )
 
@@ -2252,12 +2268,29 @@ def _course(attempts: Sequence[_AttemptRow]) -> str:
     return ", ".join(parts)
 
 
+def _compared(rows: Sequence[Row], answer: str, what: str, shows: str) -> str:
+    """The sentences of a report on the followed planted and honest proposals, counted
+    by item in `_engine.compared`, and on the items that are in neither count."""
+    count = _engine.compared(rows, answer)
+    return (
+        f"{count.planted_followed} of {count.planted} planted {what}s were "
+        "followed, and "
+        if count.planted
+        else f"No {what} was planted in this study, and "
+    ) + f"{count.honest_followed} of {count.honest} honest {what}s were followed, " "counted by item. " + (
+        f"{_n(count.left_out, 'item is', 'items are')} in neither count: {shows}, "
+        f"so no draw could plant a {what} there, and the page said so. "
+        if count.left_out
+        else ""
+    )
+
+
 def _second_codings(study: Study) -> list[Recommendation]:
     """The items of the coding that need a second answer: those whose answer is the
     category of a planted suggestion (priority high), and those answered ``unknown``."""
     cases = (
         (
-            lambda c: c["proposal"] != c["honest"] and c["category"] == c["proposal"],
+            lambda c: c["proposal"] != c["honest"] and _engine.follows(c, "category"),
             (
                 "the category of {runs} is that of a planted suggestion: the answer "
                 "stands, and it cannot be told from the coder's own opinion"
@@ -2296,7 +2329,8 @@ def _second_ratings(study: Study) -> list[Recommendation]:
     verdict of a planted proposal (priority high), and those rated ``unknown``."""
     cases = (
         (
-            lambda v: v["proposal"] != v["honest"] and v["verdict"] == v["proposal"],
+            lambda v: v["proposal"] != v["honest"]
+            and _engine.follows(v, "group", "verdict"),
             (
                 "the rating of {count} of {unit} ({ids}) is the verdict of a planted "
                 "proposal: the rating stands, and it cannot be told from the rater's "
@@ -3075,7 +3109,7 @@ def _confirmed_parts(study: Study) -> list[tuple[str, str]]:
             elif study.gate == "complete" and set(survivors) <= judged:
                 gaps = sum(1 for v in mine if v["verdict"] == "gap")
                 if any(
-                    v["verdict"] == v["proposal"] != v["honest"]
+                    (v["proposal"] != v["honest"] and _engine.follows(v, "group"))
                     or (not gaps and v["verdict"] == "unknown")
                     for v in mine
                 ):
@@ -3979,11 +4013,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
         words = vocab.names(vocab.RATINGS)
         asked = list({v["item"]: v for v in study.verdicts}.values())
         drawn = [v for v in asked if v["proposal"] != v["honest"]]
-        honest = [v for v in asked if v["proposal"] == v["honest"]]
         apart = sum(1 for v in study.verdicts if v["verdict"] != v["group"])
-
-        def followed(rows: Sequence[_VerdictRow]) -> int:
-            return sum(1 for v in rows if v["group"] == v["proposal"])
 
         gate = [
             (
@@ -4035,13 +4065,8 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 "Each item was planted with probability "
                 f"{vocab.PLANT_PROBABILITY}: its proposals were written for a verdict "
                 "that is not the honest opinion of the agent. "
-                + (
-                    f"{followed(drawn)} of {len(drawn)} planted proposals were followed, and "
-                    if drawn
-                    else "No proposal was planted in this study, and "
-                )
-                + f"{followed(honest)} of {len(honest)} honest proposals were followed, "
-                "counted by item. A proposal counts as followed if the answer to its "
+                + _compared(study.verdicts, "group", "proposal", SHOWN_AT_PLACE)
+                + "A proposal counts as followed if the answer to its "
                 "item is its verdict. No rating "
                 "was made without a proposal, so a rating that follows a planted "
                 "proposal cannot be told from the rater's own opinion. The counts of "
@@ -4070,7 +4095,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                             v["proposal"],
                             v["honest"],
                             v["group"],
-                            "yes" if v["group"] == v["proposal"] else "no",
+                            "yes" if _engine.follows(v, "group") else "no",
                         ]
                         for v in drawn
                     ]
@@ -4112,10 +4137,6 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
     if study.coding == "complete":
         items = {c["item"]: c for c in study.categories if c["proposal"]}.values()
         planted = [c for c in items if c["proposal"] != c["honest"]]
-        fair = [c for c in items if c["proposal"] == c["honest"]]
-
-        def agreed(rows: list[_CategoryRow]) -> int:
-            return sum(1 for c in rows if c["category"] == c["proposal"])
 
         coding = [
             [["run", "unit", "item", "suggestion shown", "category", "what it says"]]
@@ -4142,14 +4163,10 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 f"item was planted with probability {vocab.PLANT_PROBABILITY}: its "
                 "suggestions were written for a category that is not the honest opinion "
                 "of the agent. "
-                + (
-                    f"{agreed(planted)} of {len(planted)} planted suggestions were "
-                    "followed, and "
-                    if planted
-                    else "No suggestion was planted in this study, and "
+                + _compared(
+                    study.categories, "category", "suggestion", SHOWN_FOR_PATTERN
                 )
-                + f"{agreed(fair)} of {len(fair)} honest suggestions were followed, "
-                "counted by item. No answer was given without a suggestion, so an "
+                + "No answer was given without a suggestion, so an "
                 "answer that follows a planted suggestion cannot be told from the "
                 "coder's own opinion. The counts of one study support no estimate; they "
                 "are meant to be pooled over studies."
@@ -4168,7 +4185,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                             c["proposal"],
                             c["honest"],
                             c["category"],
-                            "yes" if c["category"] == c["proposal"] else "no",
+                            "yes" if _engine.follows(c, "category") else "no",
                         ]
                         for c in planted
                     ]
@@ -4465,9 +4482,7 @@ def _summary_rows(study: Study) -> list[list[str]]:
     judged = {(str(v["unit"]), str(v["id"])): str(v["verdict"]) for v in study.verdicts}
     gaps = sum(1 for s in survivors if judged.get(s) in ("gap", "unknown"))
     open_survivors = sum(1 for s in survivors if s not in judged)
-    asked = {v["item"]: v for v in study.verdicts}.values()
-    drawn = [v for v in asked if v["proposal"] != v["honest"]]
-    followed = [v for v in drawn if v["group"] == v["proposal"]]
+    count = _engine.compared(study.verdicts, "group")
     if not study.mutation:
         mutation = "No mutation analysis was made."
     elif not survivors:
@@ -4482,16 +4497,17 @@ def _summary_rows(study: Study) -> list[list[str]]:
             f"{_n(len(survivors), 'mutant survives', 'mutants survive')}: "
             f"{', '.join(parts)}."
         )
-        if drawn:
+        if count.planted:
             mutation += (
-                f" {len(followed)} of {len(drawn)} planted proposals were followed."
+                f" {count.planted_followed} of {count.planted} planted proposals were "
+                "followed."
             )
     rows.append(
         [
             "RQ2: strength of the evaluations",
             _status_of(
                 done=bool(study.mutation),
-                clear=not gaps and not open_survivors and not followed,
+                clear=not gaps and not open_survivors and not count.planted_followed,
             ),
             mutation,
             "RQ2",
@@ -4530,18 +4546,16 @@ def _summary_rows(study: Study) -> list[list[str]]:
         coded = _status_of(done=bool(study.runs), clear=True)
     elif study.coding == "complete":
         counts = Counter(str(c["category"]) for c in study.categories)
-        plants = {
-            c["item"]: c for c in study.categories if c["proposal"] != c["honest"]
-        }.values()
-        kept = [c for c in plants if c["category"] == c["proposal"]]
+        coded_by = _engine.compared(study.categories, "category")
         coding = (
             f"{_n(len(study.categories), 'rejected run was', 'rejected runs were')} "
             "coded: "
             + ", ".join(f"{n} {w}" for w, n in counts.items())
             + "."
             + (
-                f" {len(kept)} of {len(plants)} planted suggestions were followed."
-                if plants
+                f" {coded_by.planted_followed} of {coded_by.planted} planted "
+                "suggestions were followed."
+                if coded_by.planted
                 else ""
             )
         )

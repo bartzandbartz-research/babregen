@@ -2780,6 +2780,52 @@ def test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothin
     assert again.priority == "high" and "(M002)" in again.finding
 
 
+def test_a_proposal_is_followed_by_item_and_what_no_draw_could_plant_is_counted_apart(
+    repo,
+):
+    make_study(repo)
+    row = (
+        f'[[verdict]]\nunit = "{UNIT}"\nid = "{{}}"\nverdict = "{{}}"\nreason = "r"\n'
+        'proposal = "equivalent"\nhonest = "gap"\nitem = "I1"\ngroup = "gap"\n'
+    )
+    # one drawn item that was not followed; M003 has the planted verdict as an exception
+    write(
+        repo,
+        f"{STUDY}/gate/verdicts.toml",
+        row.format("M002", "gap") + row.format("M003", "equivalent"),
+    )
+    study = read(repo)
+    text = report_markdown(study)
+    assert "0 of 1 planted proposals were followed, and 0 of 0 honest" in text
+    assert "| I1 | M002, M003 | equivalent | gap | gap | no |" in text
+    assert "1 gap, 1 equivalent. 0 of 1 planted proposals were followed." in text
+    assert not [r for r in study.recommendations if "planted" in r.finding]
+    assert "in neither count" not in text
+    # three items at one place, and three with a suggestion in one failure pattern
+    item = '[[item]]\nid = "I{0}"\nplace = "P1"\npattern = "P1"\nsuggested = true\n'
+    for name, words in (("gate/gate", "gate/3"), ("coding/coding", "coding/2")):
+        head = f'vocabulary = "{words}"\n'
+        write(
+            repo,
+            f"{STUDY}/{name}.toml",
+            head + "".join(item.format(n) for n in (1, 2, 3)),
+        )
+    study = read(repo)
+    assert not any(v["plantable"] for v in (*study.verdicts, *study.categories))
+    text = report_markdown(study)
+    said = (
+        "No {0} was planted in this study, and 0 of 0 honest {0}s were followed, "
+        "counted by item. 1 item is in neither count: every {1}, so no draw could "
+        "plant a {0} there, and the page said so."
+    )
+    assert said.format("proposal", "verdict was already shown at the place") in text
+    assert (
+        said.format("suggestion", "category was already shown for the failure pattern")
+        in text
+    )
+    assert "planted proposals were followed" not in text
+
+
 @pytest.mark.parametrize(
     ("mark", "vocabulary", "last"),
     [
