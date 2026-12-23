@@ -708,7 +708,8 @@ def test_report_writes_the_report_the_page_and_the_figures_and_reads_only(
         "report: 0 runs, 0 deviations, 1 recommendations",
     ]
     first = (study / "REPORT.md").read_bytes()
-    assert b"| samplepkg.core.calc | 2 | 1 | 1 | 50.0% | M002 |" in first
+    survivor = b"[M002](#mut-samplepkg.core.calc-M002)"
+    assert b"| samplepkg.core.calc | 2 | 1 | 1 | 50.0% | " + survivor + b" |" in first
     after = sorted(p for p in root.rglob("*") if p.is_file())
     assert after == sorted([*before, study / "REPORT.md"])
     figures = study / "figures"

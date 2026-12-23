@@ -414,8 +414,8 @@ def test_an_evaluation_that_the_first_candidates_fail_is_named_with_its_evidence
         ),
         (
             "the repair that passes, in 2 of 2 repaired runs: `return a - b` becomes "
-            f"`return a + b` (`diff {STUDY}/calc-seed1-try1/calc-1.py "
-            f"{STUDY}/calc-seed1-try1/calc-2.py`)"
+            f"`return a + b` (diff `{STUDY}/calc-seed1-try1/calc-1.py` "
+            f"`{STUDY}/calc-seed1-try1/calc-2.py`)"
         ),
         (
             "it is the only evaluation that a scored candidate of the unit fails "
@@ -427,7 +427,13 @@ def test_an_evaluation_that_the_first_candidates_fail_is_named_with_its_evidence
         ),
     )
     assert (
-        "the invariant of C-1" in first.action and "Keep the evaluation" in first.action
+        "the invariants of the intent items" in first.action
+        and "Keep the evaluation" in first.action
+    )
+    assert (first.rule, first.unit, first.subject) == (
+        "first-failure",
+        UNIT,
+        ("test_add",),
     )
     assert "3 of 3 first candidates" in first.check and "PROV08" in first.check
     assert first.where == (
@@ -508,7 +514,7 @@ def test_an_attempt_read_with_fences_of_two_lengths_is_counted(repo):
     )
     assert fences.evidence == (
         "2 replies open with 4 backticks and end with 3",
-        "2 of 4 runs: calc-seed1-try1, calc-seed2-try1",
+        "2 of 4 runs (calc-seed1-try1, calc-seed2-try1)",
     )
     assert fences.action.startswith("Nothing is required")
     assert "`fence_lengths`" in fences.where and "`sessions.jsonl`" in fences.check
@@ -703,7 +709,8 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         "No rule of this report names a finding for: harness, study, report.",
     ):
         assert wanted in text, wanted
-    order = re.findall(r"^\| (R\d) ", text, flags=re.MULTILINE)
+    body = sections_of(text)["Recommendations"]
+    order = re.findall(r"^\| (R\d) ", body, flags=re.MULTILINE)
     assert order == ["R1", "R2", "R3", "R4", "R5"]  # high first: R1 to R4, then low
     with_figures = report_markdown(study, "figures")
     assert with_figures.count("](figures/") == 4
@@ -745,7 +752,10 @@ def test_an_accepted_run_that_fails_the_unit_tests_is_a_finding_with_the_name_it
     text = report_markdown(study)
     summary = sections_of(text)["Summary"]
     assert "### What needs a decision" in summary
-    assert "- R1, priority high: " in summary and "What to do: " in summary
+    assert "| no. | priority | finding | where | what to do |" in summary
+    assert (
+        f"| R3 | high | 1 accepted run of {UNIT} with failing unit tests | " in summary
+    )
     assert (
         "| Unit tests of the project | look at this | 0 of 1 accepted run passes"
         in summary
@@ -1087,7 +1097,7 @@ def test_the_summary_has_one_row_for_each_question_and_each_check(git_repo):
     study = read(committed_study(git_repo))
     summary = sections_of(report_markdown(study))["Summary"]
     rows = [strip_cells(x) for x in summary.splitlines() if x.startswith("| ")]
-    assert rows[0] == ["part", "status", "finding", "details in"]
+    rows = rows[rows.index(["part", "status", "finding", "details in"]) :]
     assert [(r[0], r[3]) for r in rows[1:]] == [
         ("RQ1: drafts of the records", "RQ1"),
         ("RQ2: strength of the evaluations", "RQ2"),
@@ -2610,7 +2620,7 @@ def test_a_module_to_read_is_a_link_to_its_file_from_the_report(repo):
     page = report_html(study, links=".")
     assert f'<a href="calc-seed1-try1/calc-1.py"><code>{shown}</code></a>' in page
     hrefs = [h for h in re.findall(r'href="([^"]*)"', page) if not h.startswith("#")]
-    assert hrefs and all((repo / STUDY / h).is_file() for h in hrefs)
+    assert hrefs and all((repo / STUDY / h.split("#")[0]).exists() for h in hrefs)
     # a report elsewhere leads to the study directory first
     assert f'<a href="../study/calc-seed1-try1/calc-1.py"><code>{shown}</code>' in (
         report_html(study, links="../study")
@@ -2653,8 +2663,23 @@ def test_the_rating_of_the_gate_is_a_stage_whose_label_says_what_is_counted(repo
         "2026-01-01T12:30:00Z",
     ]
     section = sections_of(text)["Integrity of the archive"]
-    assert "For the rating of the gate, the records are the rated mutants" in section
+    assert "For a rating, the records are the answers" in section
     assert study_charts(study)["timeline"].rows[-1] == "rating of the gate"
+    # the coding and the changes have a bar where their files hold times
+    write(
+        repo,
+        f"{STUDY}/coding/rating.toml",
+        '[[rating]]\nrated_at = "2026-01-01T13:00:00Z"\n',
+    )
+    write(
+        repo,
+        f"{STUDY}/change/b/calc/run.toml",
+        'started = "2026-01-01T14:00:00Z"\nfinished = "2026-01-01T14:05:00Z"\n',
+    )
+    assert study_charts(read(repo))["timeline"].rows[-2:] == (
+        "rating of the coding",
+        "changes",
+    )
     # a rating before the end of the reproduction is named with the same words
     write(
         repo,
@@ -2936,3 +2961,102 @@ def test_a_study_without_a_rejected_run_needs_no_coding(repo):
     ]
     assert coding.count("Not needed: no run was rejected") == 1
     assert "Not done" not in coding
+
+
+def test_recommendations_of_one_repair_are_one_row_and_one_block(repo):
+    make_study(repo)
+    make_attempts(repo)
+    # two evaluations that no intent item names fail in the same first candidates
+    for file in (repo / STUDY).glob("calc-seed*/evaluations-*.txt"):
+        file.write_text(
+            file.read_text().replace(
+                f"FAILED {EVALUATIONS}::test_add\n",
+                f"FAILED {EVALUATIONS}::test_b\nFAILED {EVALUATIONS}::test_c\n",
+            )
+        )
+    study = read(repo)
+    first = [r for r in study.recommendations if r.rule == "first-failure"]
+    assert [r.subject for r in first] == [("test_b",), ("test_c",)]
+    text = report_markdown(study)
+    summary, body = (
+        sections_of(text)["Summary"],
+        sections_of(text)["Recommendations"],
+    )
+    assert "`test_b`, `test_c`" in summary and summary.count("| R3–R4 |") == 1
+    assert body.count("R3–R4, priority high: 2 evaluations of") == 1
+    assert body.count("What to do: The finding is a cost") == 1
+    assert "- R3: the evaluation `test_b` fails" in body
+    assert "- R4: the evaluation `test_c` fails" in body
+    assert body.count("- Evidence: the repair that passes") == 1
+
+
+def test_the_report_links_the_files_that_exist_and_nothing_sealed(repo):
+    make_study(repo)
+    make_attempts(repo)
+    write(repo, f"{STUDY}/coding/sealed/proposals.toml", "x = 1\n")
+    study = read(repo)
+    text = report_markdown(study, links=".")
+    for wanted in (
+        "[calc-seed3-try1](calc-seed3-try1/)",
+        "[`test_add`](../../../tests/test_regen_eval_calc.py#L",
+        "[C-1](../../../regen/units/core.calc.toml#L",
+        "[regen/units/core.calc.toml](../../../regen/units/core.calc.toml)",
+        "[src/samplepkg/core/calc.py](../../../src/samplepkg/core/calc.py)",
+        "[`regen/runs/study/calc-seed1-try1/calc-1.py`](calc-seed1-try1/calc-1.py)",
+        "| [R1](#rec-R1) | high |",
+        '<a id="rec-R1"></a>R1, priority high',
+        f"[M002](#mut-{UNIT}-M002)",
+        f'<a id="mut-{UNIT}-M002"></a>M002',
+    ):
+        assert wanted in text, wanted
+    assert "sealed" not in " ".join(re.findall(r"\]\(([^)]*)\)", text))
+    page = report_html(study, links=".")
+    anchors = set(re.findall(r'id="([^"]+)"', page))
+    for target in re.findall(r'href="([^"]*)"', page):
+        if target.startswith("#"):
+            assert target[1:] in anchors, target
+        else:
+            assert (repo / STUDY / target.split("#")[0]).exists(), target
+    # a name whose file does not exist stays text, and no place means no link
+    assert "](" not in report_markdown(study)
+    (repo / "src/samplepkg/core/calc.py").unlink()
+    assert "[src/samplepkg" not in report_markdown(read(repo), links=".")
+
+
+def test_a_long_list_is_folded_and_an_undecided_coder_is_named(repo):
+    make_study(repo)
+    runs = [f"calc-seed{n}-try1" for n in range(5, 10)]
+    for n, run in enumerate(runs, start=5):
+        put_record(repo, f"{run}/run.toml", run_toml("c0ffee", seed=n, accepted=False))
+    path = repo / STUDY / "coding/categories.toml"
+    path.write_text(
+        path.read_text()
+        + "".join(
+            f'[[category]]\nrun = "{run}"\ncategory = "unknown"\nitem = "I2"\n'
+            'reason = "unclear"\ncause = "c"\nproposal = "records"\n'
+            'honest = "records"\n'
+            for run in runs
+        )
+    )
+    study = read(repo)
+    text = report_markdown(study)
+    assert "category unknown for 5 runs (5 runs, listed below)" in text
+    assert f"The 5 runs: {', '.join(runs)}" in text
+    page = report_html(study, links=".")
+    assert "<summary>The 5 runs</summary><p><a href=" in page.replace("\n", "")
+    assert (
+        "1 of the 2 honest suggestions met the answer `unknown`: the person could not "
+        "decide" in sections_of(text)["RQ4: Coding of the rejected runs"]
+    )
+
+
+def test_the_summary_says_why_the_changes_need_a_look(repo):
+    make_study(repo)
+    planned_changes(repo, **{"b-unit": (UNIT,)})
+    change(repo, "b-unit", (UNIT,))
+    run = repo / STUDY / "change/b-unit/calc/run.toml"
+    run.write_text(run.read_text().replace("accepted = true", "accepted = false"))
+    assert (
+        "The part needs a look because 1 rebuild was rejected. | RQ5 |"
+        in report_markdown(read(repo))
+    )

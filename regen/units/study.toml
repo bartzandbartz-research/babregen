@@ -534,13 +534,15 @@ If the study directory holds deviations.toml, the part Deviations lists its bloc
 clause, text) under a line that says a person recorded them, apart from the deviations that
 the files show, and they are no part of Study.deviations. A file that cannot be read gives one
 sentence and no error. The section Integrity of the archive gives for the controls, the
-canary, the runs, the reproduction and the rating of the gate (rated_at in
-gate/rating.toml, never in sealed/) the earliest started and the latest finished, and says
+canary, the runs, the reproduction, the ratings of the gate and of the coding (rated_at in
+their rating.toml, never in sealed/) and the runs of the changes the earliest started and the
+latest finished, and says
 whether the stages are in the order controls and canary before the first run, runs before the
 reproduction, reproduction before the first rating. A stage that begins before the previous
 one ended is a deviation. A time that is missing is a dash and decides nothing. The stage of
-the gate has the label `rating of the gate` in the table, in the sentence below it, in a
-deviation and in the chart of the stages, and its records are the rated mutants."""
+the gate has the label `rating of the gate` in the table, in a deviation and in the chart of
+the stages, and the records of a rating are its answers. The report has no time of its own
+and no bar."""
 reason = """
 Only the person knows why a hash was changed or a server was down, and the protocol asks for
 the list. The order of the stages is the freeze: a control scored after the first run is not
@@ -750,3 +752,43 @@ evaluations = [
 ]
 decisions = ["one-step-gate", "grouped-gate", "study-report"]
 
+
+[[intent]]
+id = "STU-29"
+scope = "Study.recommendations, Study.targets, the part What needs a decision"
+invariant = """
+The summary shows what needs a decision as a table with the columns no., priority, finding,
+where and what to do, one row for each recommendation above the lowest priority, sorted by
+priority. Recommendations that share the rule, the unit, the priority, the action and the repair
+of their evidence are one row and one block that names each finding. A recommendation carries
+its rule, its unit and its subject as data. A run, a control, an evaluation with its line, an
+intent item with its line, a file that a recommendation names, a mutant (its row in the table of
+RQ2) and a number R (its block) are links relative from the report if the file exists, and no
+link leads below sealed or proposals. A list of more than four runs or mutants is folded in the
+page and stands on one line in Markdown."""
+reason = """
+The owner could not act on one long paragraph for each recommendation with names inline and no
+link. The loop from the report to the records reads the rule, the unit and the subject and not
+the prose."""
+evaluations = [
+    "test_recommendations_of_one_repair_are_one_row_and_one_block",
+    "test_the_report_links_the_files_that_exist_and_nothing_sealed",
+    "test_a_long_list_is_folded_and_an_undecided_coder_is_named",
+]
+decisions = ["report-names-what-needs-a-decision"]
+
+[[intent]]
+id = "STU-30"
+scope = "the summary row of RQ5 and the section of RQ4"
+invariant = """
+A summary row of RQ5 whose status is look at this names its cause when a change did not name the
+expected units, a rebuild was rejected or a stale unit was not regenerated. The sentence on the
+followed honest suggestions says how many of them met the answer unknown."""
+reason = """
+A status without its cause sends the reader to the wrong place, and a count of followed
+suggestions says nothing when the person could not decide."""
+evaluations = [
+    "test_the_summary_says_why_the_changes_need_a_look",
+    "test_a_long_list_is_folded_and_an_undecided_coder_is_named",
+]
+decisions = ["report-names-what-needs-a-decision"]

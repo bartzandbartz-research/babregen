@@ -56,10 +56,11 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import posixpath
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from html import escape
@@ -465,6 +466,15 @@ class Recommendation:
             intent item, the changed line of a mutant, the attempts of a run.
         check (str): How the maintainer sees that the action worked; empty if the tool
             has no such test.
+        rule (str): The name of the rule that gave the recommendation, such as
+            ``verdict``, ``first-failure`` or ``gap-reports``.
+        unit (str): The unit that the finding is about; empty for none or several.
+        subject (tuple[str, ...]): What the finding is about: the mutant ids of the
+            rules ``verdict``, ``second-rating`` and ``equivalent``, the evaluation of
+            ``first-failure``, the intent ids of ``gap-reports``, else the controls or
+            runs.
+        short (str): The finding in a few words, for the table of the decisions.
+        todo (str): What to do in a few words, for the same table.
 
     Examples:
         ```{python}
@@ -483,6 +493,11 @@ class Recommendation:
     priority: str = "medium"
     evidence: tuple[str, ...] = ()
     check: str = ""
+    rule: str = ""
+    unit: str = ""
+    subject: tuple[str, ...] = ()
+    short: str = ""
+    todo: str = ""
 
 
 @dataclass(frozen=True)
@@ -614,6 +629,10 @@ class Study:
             expects to be stale, or None), ``stale`` and ``current`` (the units as
             ``babregen stale`` named them), ``nodes`` (the changed nodes) and ``runs``
             (pairs of the unit and the verdict of each regeneration).
+        targets (tuple[tuple[str, str], ...]): What a name of the report links to: pairs
+            of the name (a run, a control, an evaluation, an intent item or a file) and
+            a path below the project root, with ``#L<line>`` for an evaluation and an
+            intent item. Every file exists, and none lies below ``sealed/``.
 
     Examples:
         ```{python}
@@ -664,6 +683,7 @@ class Study:
     recorded_note: str = ""
     changes: tuple[_ChangeRow, ...] = ()
     gate_note: str = ""
+    targets: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1351,6 +1371,8 @@ _STAGES = (
     "runs",
     "reproduction",
     "rating of the gate",
+    "rating of the coding",
+    "changes",
 )
 _BEFORE = (
     ("controls", "runs"),
@@ -1372,14 +1394,15 @@ def _times(records: Iterable[Row], key: str) -> list[str]:
     return sorted(t for t in found if isinstance(t, str) and _TIME.fullmatch(t))
 
 
-def _ratings(path: Path) -> list[str]:
-    """The times of the ratings of the gate, from ``gate/rating.toml``. The directory
-    ``gate/sealed/`` is not entered, and a file that cannot be read, or a directory of an
-    earlier babregen, has no time."""
-    if _engine.old_gate(path / "gate"):
+def _ratings(directory: Path) -> list[str]:
+    """The times of the answers of a gate or a coding, from its ``rating.toml``. The
+    directory ``sealed/`` is not entered, and a file that cannot be read, or a directory
+    of an earlier babregen, has no time."""
+    old = _engine.old_gate if directory.name == "gate" else _engine.old_coding
+    if old(directory):
         return []
     try:
-        text = (path / "gate" / "rating.toml").read_text(encoding="utf-8")
+        text = (directory / "rating.toml").read_text(encoding="utf-8")
         record = tomllib.loads(text)
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return []
@@ -1397,8 +1420,8 @@ def _order(
     first: dict[str, str] = {}
     last: dict[str, str] = {}
     for stage in _STAGES:
-        if stage == "rating of the gate":
-            begun = ended = _ratings(path)
+        if stage.startswith("rating of the "):
+            begun = ended = _ratings(path / stage.removeprefix("rating of the "))
             count = len(begun)
         else:
             begun = _times(stages[stage], "started")
@@ -1883,6 +1906,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
             "canary": canary_records,
             "runs": [r for _, _, r in generated],
             "reproduction": list(again.values()),
+            "changes": [_toml(f) for f in (path / CHANGES).glob("*/*/run.toml")],
         },
     )
     freeze, freeze_note = _freeze(root, rel if inside else None, protocol["base"])
@@ -1939,11 +1963,12 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         for name, count, listed in miscounted
     ]
     study = replace(study, deviations=tuple(deviations))
-    return replace(
+    study = replace(
         study,
         recommendations=tuple(_recommendations(spec, study)),
         confirmed=tuple(_confirmed(study)),
     )
+    return replace(study, targets=_targets(spec, study) if inside else ())
 
 
 # ------------------------------------------------------------------- rules: deviations
@@ -2240,6 +2265,11 @@ def _code(lines: Sequence[str]) -> str:
     return " / ".join("`" + line.replace("`", "'") + "`" for line in lines)
 
 
+def _code_each(names: Iterable[str]) -> str:
+    """Each name as inline code, with a blank between them."""
+    return " ".join(f"`{name}`" for name in names)
+
+
 def _by_run(study: Study) -> dict[str, list[_AttemptRow]]:
     """The attempts of each run, in their order."""
     found: dict[str, list[_AttemptRow]] = {}
@@ -2274,12 +2304,24 @@ def _compared(rows: Sequence[Row], answer: str, what: str, shows: str) -> str:
     """The sentences of a report on the followed planted and honest proposals, counted
     by item in `_engine.compared`, and on the items that are in neither count."""
     count = _engine.compared(rows, answer)
+    undecided = {
+        row["item"]
+        for row in rows
+        if row["proposal"] == row["honest"] != ""
+        and row["plantable"]
+        and row[answer] == "unknown"
+    }
     return (
         f"{count.planted_followed} of {count.planted} planted {what}s were "
         "followed, and "
         if count.planted
         else f"No {what} was planted in this study, and "
     ) + f"{count.honest_followed} of {count.honest} honest {what}s were followed, " "counted by item. " + (
+        f"{len(undecided)} of the {count.honest} honest {what}s met the answer "
+        "`unknown`: the person could not decide, so these say nothing against them. "
+        if undecided
+        else ""
+    ) + (
         f"{_n(count.left_out, 'item is', 'items are')} in neither count: {shows}, "
         f"so no draw could plant a {what} there, and the page said so. "
         if count.left_out
@@ -2321,6 +2363,12 @@ def _second_codings(study: Study) -> list[Recommendation]:
                     f"{study.path}/coding",
                     priority,
                     (f"reason of the coder: {mine[0]['reason']}",),
+                    rule="second-coding",
+                    subject=tuple(c["run"] for c in mine),
+                    short=finding.format(runs=_n(len(mine), "run", "runs")).split(":")[
+                        0
+                    ],
+                    todo="a second person codes the item",
                 )
             )
     return found
@@ -2368,6 +2416,11 @@ def _second_ratings(study: Study) -> list[Recommendation]:
                         f"{v['verdict']}"
                         for v in mine
                     ),
+                    rule="second-rating",
+                    unit=unit,
+                    subject=tuple(ids),
+                    short=f"rating of {count} of {unit} needs a second look",
+                    todo="a second rating",
                 )
             )
     return found
@@ -2475,18 +2528,18 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 shown = next(
                     r for r in repairs if (r["removed"], r["added"]) == (removed, added)
                 )
-                files = " ".join(shown["files"])
                 if 0 < len(added) <= 3 and len(removed) <= 3:
                     evidence.append(
                         f"the repair that passes, in {times} of {len(repairs)} repaired "
                         "runs: "
                         + (f"{_code(removed)} becomes " if removed else "it adds ")
-                        + f"{_code(added)} (`diff {files}`)"
+                        + f"{_code(added)} (diff {_code_each(shown['files'])})"
                     )
                 else:
                     evidence.append(
                         f"the repairs of the {len(repairs)} repaired runs change more "
-                        f"than three lines; one of them: `diff {files}`"
+                        "than three lines; one of them: diff "
+                        f"{_code_each(shown['files'])}"
                     )
             others = sorted(e for e in ever if e != (file, test))
             evidence.append(
@@ -2522,12 +2575,11 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 "case more directly where the generator reads it: "
             )
             if items:
-                ids = " and ".join(str(i["id"]) for i in items)
                 action += (
-                    f"compare the invariant of {ids}, the docstring of the public name "
-                    "and the evaluation, and add what the repairs add, as a sentence on "
-                    "the case or as a refused call in the Examples block of the "
-                    "docstring. "
+                    "compare the invariants of the intent items that name the "
+                    "evaluation, the docstring of the public name and the evaluation, "
+                    "and add what the repairs add, as a sentence on the case or as a "
+                    "refused call in the Examples block of the docstring. "
                 )
             else:
                 action += (
@@ -2558,6 +2610,11 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     tuple(evidence),
                     f"{_PROV08}. Run the unit with new seeds and compare the count with "
                     f"{count} of {len(scored)} first candidates here; {_NEW_STUDY}",
+                    rule="first-failure",
+                    unit=unit,
+                    subject=(name,),
+                    short=f"`{name}` fails in {count} of {len(scored)} first candidates",
+                    todo="keep the records and plan one repair, or state the case there",
                 )
             )
     return found
@@ -2594,6 +2651,9 @@ def _no_candidate(study: Study) -> list[Recommendation]:
     evidence.append(
         f"in {len(first)} of {len(by_run)} runs the first attempt gave no candidate"
     )
+    sessions = [f"{study.path}/{name}/sessions.jsonl" for name in rejected]
+    if sessions:
+        evidence.append(f"the replies of the rejected runs: {_code_each(sessions)}")
     evidence += [f"{name} (rejected): {_course(by_run[name])}" for name in rejected]
     action = (
         "An attempt without a candidate uses one of the attempts of the protocol and "
@@ -2635,6 +2695,10 @@ def _no_candidate(study: Study) -> list[Recommendation]:
             tuple(evidence),
             f"the same count under the new protocol record ({len(lost)} of "
             f"{len(known)} attempts here); {_NEW_STUDY}",
+            rule="no-candidate",
+            subject=tuple(rejected),
+            short=f"{len(lost)} of {len(known)} attempts gave no candidate",
+            todo="set the options of the next protocol record",
         )
     ]
 
@@ -2651,7 +2715,7 @@ def _fences_read(study: Study) -> list[Recommendation]:
         for pair, times in sorted(pairs.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
     runs = sorted({str(a["run"]) for a in read})
-    evidence.append(f"{len(runs)} of {len(_by_run(study))} runs: {', '.join(runs)}")
+    evidence.append(f"{len(runs)} of {len(_by_run(study))} runs ({', '.join(runs)})")
     return [
         Recommendation(
             "generator",
@@ -2667,6 +2731,8 @@ def _fences_read(study: Study) -> list[Recommendation]:
             tuple(evidence),
             "the reply of the attempt in `sessions.jsonl` ends with the fence that "
             "`fence_lengths` names",
+            rule="fence-lengths",
+            subject=tuple(runs),
         )
     ]
 
@@ -2745,6 +2811,12 @@ def _unit_test_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 "high",
                 evidence,
                 check,
+                rule="unit-tests",
+                unit=unit,
+                subject=tuple(str(r["name"]) for r in failing),
+                short=_n(len(failing), "accepted run", "accepted runs")
+                + f" of {unit} with failing unit tests",
+                todo="decide whether the unit tests or the record change",
             )
         )
     return found
@@ -2794,12 +2866,15 @@ def _gap_reports(spec: RegenSpec, study: Study) -> list[Recommendation]:
                         "the run: the statement of a model, no finding of the judge"
                     ),
                     *(
-                        [f"reports of rejected runs: {', '.join(rejected)}"]
+                        [f"reports of rejected runs ({', '.join(rejected)})"]
                         if rejected
                         else []
                     ),
                 ),
                 "",
+                rule="gap-reports",
+                unit=unit,
+                subject=tuple(item for item, _ in often),
             )
         )
     return found
@@ -2824,6 +2899,11 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     "high",
                     (),
                     "`babregen score` of the control gives the expected verdict",
+                    rule="control",
+                    unit=control["unit"],
+                    subject=(control["name"],),
+                    short=f"the control {control['name']} deviates",
+                    todo="use no verdict until the control behaves",
                 )
             )
     differs = [str(r["name"]) for r in study.runs if r["reproduction"] == "differs"]
@@ -2837,6 +2917,10 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 "high",
                 (),
                 "`babregen rescore` reports no difference",
+                rule="reproduction",
+                subject=tuple(differs),
+                short=f"{len(differs)} runs are not reproduced",
+                todo="use none of these verdicts",
             )
         )
     open_runs = [str(r["name"]) for r in study.runs if r["reproduction"] == "not done"]
@@ -2848,6 +2932,10 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 "score the final candidates again and keep the result",
                 f"babregen rescore {path} --out {path}/rescore",
                 check="this report then counts the runs as reproduced",
+                rule="rescore",
+                subject=tuple(open_runs),
+                short=f"{len(open_runs)} verdicts were not scored again",
+                todo="run `babregen rescore`",
             )
         )
     survivors = _survivors(study)
@@ -2871,6 +2959,9 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     f"babregen gate prepare {path}/gate {path}/mutation/*.toml -- ARGV...",
                 ),
                 check="`babregen gate check` ends without a finding",
+                rule="gate-open",
+                short=f"{len(survivors)} survivors have no verdict",
+                todo="finish the gate",
             )
         )
     for word in vocab.names(vocab.VERDICTS):
@@ -2892,6 +2983,12 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     "high",
                     _mutant_lines(study, unit, ids),
                     f"`babregen mutate {unit}` again: {', '.join(ids)} are killed",
+                    rule="verdict",
+                    unit=unit,
+                    subject=tuple(ids),
+                    short=f"verdict {word} for {_n(len(ids), 'mutant', 'mutants')} "
+                    f"of {unit}",
+                    todo=action.action.split(",")[0].split(".")[0],
                 )
             )
     found += _second_ratings(study)
@@ -2916,6 +3013,9 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     f"babregen coding prepare {path}/coding RUN... -- ARGV...",
                 ),
                 check="`babregen coding check` ends without a finding",
+                rule="coding-open",
+                short=f"{len(rejected)} rejected runs have no category",
+                todo="finish the coding",
             )
         )
     checks = {
@@ -2951,6 +3051,13 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     "high",
                     tuple(evidence),
                     checks.get(action.place, ""),
+                    rule="category",
+                    unit=unit,
+                    subject=tuple(names),
+                    short=f"category {word} for "
+                    + _n(len(names), "rejected run", "rejected runs")
+                    + f" of {unit}",
+                    todo=action.action.split(".")[0].split(";")[0],
                 )
             )
     found += _unit_test_failures(spec, study)
@@ -2996,6 +3103,9 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 _mutant_lines(study, unit, ids),
                 f"`babregen mutate {unit}` again: the survivors of a changed line are "
                 "gone, and the evaluations still pass",
+                rule="equivalent",
+                unit=unit,
+                subject=tuple(ids),
             )
         )
     found += _gap_reports(spec, study)
@@ -3009,6 +3119,7 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 "name each of them where the results are written up, with its reason; "
                 "do not delete a run and do not move a tag",
                 "the part Deviations of the section The archive of this report",
+                rule="deviations",
             )
         )
     order = {
@@ -3372,10 +3483,20 @@ class _Folded:
     blocks: list[_Block]
 
 
-_Block = str | list[str] | list[list[str]] | tuple[str, str] | _Heading | _Folded
+@dataclass(frozen=True)
+class _Names:
+    """A long list of names: folded on a page, one line in Markdown."""
+
+    title: str
+    names: str
+
+
+_Block = (
+    str | list[str] | list[list[str]] | tuple[str, str] | _Heading | _Folded | _Names
+)
 """A paragraph, a list of items, a table (the first row is the header), a figure as the
-pair of its chart name and its caption, the heading of a part of a section, or blocks
-that a page shows on demand."""
+pair of its chart name and its caption, the heading of a part of a section, blocks
+that a page shows on demand, or a long list of names."""
 
 
 def _is_table(block: list[str] | list[list[str]]) -> TypeGuard[list[list[str]]]:
@@ -3435,6 +3556,247 @@ def _total(values: Iterable[float | None]) -> float | None:
 
 def _pair_cells(value: tuple[int, ...] | None, width: int) -> list[str]:
     return [str(n) for n in value] if value is not None else ["-"] * width
+
+
+_PATH = re.compile(r"[\w.-]+(?:/[\w.-]+)+")
+_HIDDEN = ("sealed", "proposals")
+"""No link of a report leads below a directory of these names."""
+
+
+def _targets(spec: RegenSpec, study: Study) -> tuple[tuple[str, str], ...]:
+    """What a name of the report stands for, as a path below the project root: a run or a
+    control its directory, an evaluation and an intent item their line, and a file that
+    a recommendation names the file itself. A name of two places has no target, and a
+    file that does not exist has none."""
+    root = spec.root.resolve()
+    found: dict[str, set[str]] = {}
+
+    def add(name: str, target: str) -> None:
+        found.setdefault(name, set()).add(target)
+
+    for folder, rows in (("", study.runs), ("controls/", study.controls)):
+        for row in rows:
+            target = f"{study.path}/{folder}{row['name']}"
+            if (root / target).is_dir():
+                add(row["name"], target + "/")
+    texts = [
+        text
+        for r in study.recommendations
+        for text in (r.where, r.finding, *r.evidence)
+    ]
+    for unit in (spec.units.get(_full_unit(spec, u)) for u in _units(study)):
+        if unit is None:
+            continue
+        record = unit.source.resolve().relative_to(root).as_posix()
+        texts += [record, *unit.evaluations]
+        for number, line in enumerate(unit.source.read_text("utf-8").splitlines(), 1):
+            if match := re.match(r'id\s*=\s*"([^"]+)"', line):
+                add(match[1], f"{record}#L{number}")
+        for file in unit.evaluations:
+            if (root / file).is_file():
+                source = (root / file).read_text("utf-8", errors="replace")
+                for test, (number, _) in _engine.test_functions(source).items():
+                    if test.startswith("test"):  # a helper is no evaluation
+                        add(test, f"{file}#L{number}")
+    texts += [str(m["module"]) for m in study.mutation]
+    for text in texts:
+        for name in (p.rstrip(".") for p in _PATH.findall(text)):
+            file = root / name
+            if not set(_HIDDEN).intersection(name.split("/")) and file.exists():
+                add(name, name + "/" * file.is_dir())
+    return tuple(
+        sorted((name, next(iter(to))) for name, to in found.items() if len(to) == 1)
+    )
+
+
+def _names(study: Study, links: str) -> dict[str, str]:
+    """`Study.targets` as link targets from a report whose study directory is `links`."""
+    depth = [".."] * len(PurePosixPath(study.path).parts)
+    root = posixpath.normpath(posixpath.join(links, *depth))
+    found = {}
+    for name, target in study.targets:
+        file, mark, line = target.partition("#")
+        below = file.removeprefix(study.path + "/")
+        path = posixpath.normpath(
+            posixpath.join(root if below == file else links, below)
+        )
+        found[name] = quote(path + "/" * file.endswith("/")) + mark + line
+    return found
+
+
+def _mutant_anchor(unit: str, ident: str) -> str:
+    return f"mut-{unit}-{ident}"
+
+
+def _mutants(study: Study, unit: str, links: str | None) -> dict[str, str]:
+    """The survivors of `unit` as link targets: their rows in the table of RQ2."""
+    if links is None:
+        return {}
+    return {
+        str(d["id"]): "#" + _mutant_anchor(unit, str(d["id"]))
+        for m in study.mutation
+        if m["unit"] == unit
+        for d in m["details"]
+    }
+
+
+_TOKEN = re.compile(
+    r"\[(?:`[^`]*`|[^\[\]`])*\]\([^()\s]*\)|<a id=\"[\w.-]+\"></a>|`([^`]*)`|[\w./-]+"
+)
+"""A link or an anchor, which stays, a code span, or a word that may be a name."""
+
+
+def _link(text: str, targets: Mapping[str, str]) -> str:
+    """`text` with a Markdown link around every code span and every word that is a key
+    of `targets`."""
+
+    def one(match: re.Match[str]) -> str:
+        whole = match[0]
+        word = match[1] if match[1] is not None else whole.rstrip(".")
+        target = targets.get(word)
+        if target is None:
+            return whole
+        rest = "" if match[1] is not None else whole[len(word) :]
+        return f"[{whole[: len(whole) - len(rest)]}]({target}){rest}"
+
+    return _TOKEN.sub(one, text) if targets else text
+
+
+def _linked_block(block: _Block, targets: Mapping[str, str]) -> _Block:
+    if isinstance(block, str):
+        return _link(block, targets)
+    if isinstance(block, _Names):
+        return _Names(block.title, _link(block.names, targets))
+    if isinstance(block, _Folded):
+        return _Folded(block.title, [_linked_block(b, targets) for b in block.blocks])
+    if isinstance(block, (_Heading, tuple)):
+        return block
+    if _is_table(block):
+        return [block[0], *([_link(c, targets) for c in row] for row in block[1:])]
+    return [_link(str(item), targets) for item in block]
+
+
+_LISTED = re.compile(r"\(([^()]+)\)")
+_LONG = 4
+"""A list of more names than this is folded."""
+
+
+def _folded(text: str, listable: Collection[str]) -> tuple[str, list[_Names]]:
+    """`text` without its long lists of runs or mutants in parentheses, and these lists
+    as blocks of their own."""
+    found: list[_Names] = []
+
+    def one(match: re.Match[str]) -> str:
+        names = match[1].split(", ")
+        if len(names) <= _LONG or not all(name in listable for name in names):
+            return match[0]
+        noun = "mutants" if re.fullmatch(r"M\d+", names[0]) else "runs"
+        found.append(_Names(f"The {len(names)} {noun}", match[1]))
+        return f"({len(names)} {noun}, listed below)"
+
+    return _LISTED.sub(one, text), found
+
+
+def _grouped(
+    recommendations: Sequence[Recommendation],
+) -> list[list[tuple[int, Recommendation]]]:
+    """The recommendations with their numbers, those of one repair together: the same
+    rule, unit, priority, action and repair in the evidence."""
+    groups: dict[object, list[tuple[int, Recommendation]]] = {}
+    for n, r in enumerate(recommendations, start=1):
+        repair = tuple(e for e in r.evidence if e.startswith("the repair"))
+        key = (r.rule, r.unit, r.priority, r.action, repair) if repair else n
+        groups.setdefault(key, []).append((n, r))
+    return list(groups.values())
+
+
+def _numbers(group: Sequence[tuple[int, Recommendation]]) -> str:
+    numbers = [n for n, _ in group]
+    if len(numbers) > 1 and numbers[-1] - numbers[0] == len(numbers) - 1:
+        return f"R{numbers[0]}–R{numbers[-1]}"
+    return ", ".join(f"R{n}" for n in numbers)
+
+
+def _group_blocks(
+    study: Study, group: Sequence[tuple[int, Recommendation]], links: str | None
+) -> list[_Block]:
+    """The block of a recommendation, or of several that share their repair."""
+    first = group[0][1]
+    mutants = _mutants(study, first.unit, links)
+    listable = {r["name"] for r in study.runs} | {
+        ident for _, r in group for ident in r.subject
+    }
+    lists: list[_Names] = []
+
+    def short(text: str) -> str:
+        text, found = _folded(text, listable)
+        lists.extend(one for one in found if one not in lists)
+        return text
+
+    anchors = "".join(f'<a id="rec-R{n}"></a>' for n, _ in group) if links else ""
+    label = f"{_numbers(group)}, priority {first.priority}"
+    if len(group) == 1:
+        head: list[_Block] = [anchors + _stop(f"{label}: {short(first.finding)}")]
+        evidence = [f"Evidence: {short(e)}" for e in first.evidence]
+    else:
+        head = [
+            anchors
+            + f"{label}: {len(group)} evaluations of {first.unit} fail in the first "
+            "scored candidates, and one repair answers them.",
+            [_stop(f"R{n}: {short(r.finding)}") for n, r in group],
+        ]
+        shared = [e for e in first.evidence if all(e in r.evidence for _, r in group)]
+        evidence = [f"Evidence: {short(e)}" for e in shared] + [
+            f"Evidence of R{n}: {short(e)}"
+            for n, r in group
+            for e in r.evidence
+            if e not in shared
+        ]
+    checks = list(dict.fromkeys(r.check for _, r in group if r.check))
+    rows = (
+        [_stop(e) for e in evidence]
+        + [_stop(f"What to do: {_capital(first.action)}")]
+        + [_stop(f"How to check: {_capital(c)}") for c in checks]
+        + [f"Files or command: {w}" for w in dict.fromkeys(r.where for _, r in group)]
+    )
+    return [_linked_block(b, mutants) for b in [*head, *lists, rows]]
+
+
+def _decisions(study: Study, links: str | None) -> list[_Block]:
+    """The table of what needs a decision: every recommendation above the lowest
+    priority, one row for those that share their repair."""
+    groups = [
+        g
+        for g in _grouped(study.recommendations)
+        if g[0][1].priority != _PRIORITIES[-1]
+    ]
+    if not groups:
+        return []
+    table = [["no.", "priority", "finding", "where", "what to do"]]
+    for group in sorted(groups, key=lambda g: _PRIORITIES.index(g[0][1].priority)):
+        first = group[0][1]
+        number = _numbers(group)
+        finding = first.short or first.finding
+        if len(group) > 1:
+            names = ", ".join(f"`{s}`" for _, r in group for s in r.subject)
+            finding = (
+                f"{len(group)} evaluations of {first.unit} fail in the first scored "
+                f"candidates: {names}"
+            )
+        table.append(
+            [
+                f"[{number}](#rec-R{group[0][0]})" if links else number,
+                first.priority,
+                _capital(finding),
+                first.where,
+                _capital(first.todo or first.action),
+            ]
+        )
+    return [
+        _Heading("What needs a decision"),
+        table,
+        "The section Recommendations gives the evidence and the check of each.",
+    ]
 
 
 def _linked(shown: str, file: str, links: str | None) -> str:
@@ -3633,12 +3995,16 @@ def _opinion_tables(study: Study, accepted: Sequence[_RunRow]) -> list[_Block]:
     ]
 
 
-def _survivor_table(study: Study) -> list[_Block]:
+def _survivor_table(study: Study, links: str | None) -> list[_Block]:
     """The surviving mutants with their change, or the sentence that there is none."""
     rows = [
         [
             str(m["unit"]),
-            str(d["id"]),
+            (
+                f'<a id="{_mutant_anchor(m["unit"], d["id"])}"></a>{d["id"]}'
+                if links
+                else str(d["id"])
+            ),
             str(d["line"]) if d["line"] != "" else "-",
             d["operator"] or "-",
             _code([d["original"]]) if d["original"] else "-",
@@ -3775,9 +4141,8 @@ def _integrity_blocks(study: Study) -> list[_Block]:
             for r in study.order
         ],
         (
-            "For the rating of the gate, the records are the rated mutants, and the "
-            "columns give the earliest and the latest time of a rating. "
-            + study.order_note
+            "For a rating, the records are the answers, and the columns give the "
+            "earliest and the latest time of a saved answer. " + study.order_note
         ),
     ]
 
@@ -3899,7 +4264,8 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                     str(m["killed"]),
                     str(len(m["survivors"])),
                     _percent(_int(m["killed"]), _int(m["planted"])),
-                    ", ".join(m["survivors"]) or "-",
+                    _link(", ".join(m["survivors"]), _mutants(study, m["unit"], links))
+                    or "-",
                     _shown(m["baseline"]),
                     _shown(m["timed_out"]),
                 ]
@@ -3909,7 +4275,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 "mutation",
                 "Mutants of each unit: killed, and surviving by the verdict of the gate.",
             ),
-            *_survivor_table(study),
+            *_survivor_table(study, links),
         ]
         if study.mutation
         else [
@@ -4051,7 +4417,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
             [["survivor", "item", "proposal shown", "rating", "what it says"]]
             + [
                 [
-                    f"{v['unit']} {v['id']}",
+                    f"{v['unit']} " + _link(v["id"], _mutants(study, v["unit"], links)),
                     v["item"],
                     v["proposal"],
                     v["verdict"],
@@ -4260,7 +4626,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
 
     recommendations: list[_Block]
     if study.recommendations:
-        numbered = list(enumerate(study.recommendations, start=1))
+        groups = _grouped(study.recommendations)
         recommendations = [
             (
                 "Each recommendation comes from a fixed rule and names the finding it "
@@ -4275,29 +4641,25 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
             ),
             [["no.", "priority", "where a change is due", "files or command"]]
             + [
-                [f"R{n}", r.priority, r.place, r.where]
-                for n, r in sorted(
-                    numbered,
-                    key=lambda item: (_PRIORITIES.index(item[1].priority), item[0]),
+                [
+                    (f"[{_numbers(g)}](#rec-R{g[0][0]})" if links else _numbers(g)),
+                    g[0][1].priority,
+                    g[0][1].place,
+                    g[0][1].where,
+                ]
+                for g in sorted(
+                    groups, key=lambda g: _PRIORITIES.index(g[0][1].priority)
                 )
             ],
             "The table lists the recommendations by priority, the parts below by place.",
         ]
         for place in _PLACES:
-            mine = [(n, r) for n, r in numbered if r.place == place]
+            mine = [g for g in groups if g[0][1].place == place]
             if not mine:
                 continue
             recommendations.append(_Heading(_PLACE_TITLES[place]))
-            for n, r in mine:
-                recommendations.append(
-                    _stop(f"R{n}, priority {r.priority}: {r.finding}")
-                )
-                recommendations.append(
-                    [_stop(f"Evidence: {e}") for e in r.evidence]
-                    + [_stop(f"What to do: {_capital(r.action)}")]
-                    + ([_stop(f"How to check: {_capital(r.check)}")] if r.check else [])
-                    + [f"Files or command: {r.where}"]
-                )
+            for group in mine:
+                recommendations += _group_blocks(study, group, links)
         empty = [p for p in _PLACES if all(r.place != p for r in study.recommendations)]
         if empty:
             recommendations.append(
@@ -4385,7 +4747,7 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
             "Summary",
             None,
             [
-                *_summary_blocks(study),
+                *_summary_blocks(study, links),
                 *figure(
                     "grid",
                     "One mark for each run, by unit and seed. A seed with two marks was "
@@ -4431,7 +4793,9 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
                 *figure(
                     "timeline",
                     "The stages of the study from the first record. The text behind a "
-                    "bar is the time from its first start to its last end.",
+                    "bar is the time from its first start to its last end. The bar of "
+                    "a rating is the span of its saved answers. The report records no "
+                    "time of its writing and has no bar.",
                 ),
                 _Heading("Protocol and freeze"),
                 *head,
@@ -4440,7 +4804,9 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
     ]
     if appendix:
         sections.append(_Section("Appendix: tables for each run", None, appendix))
+    names = _names(study, links) if links is not None else {}
     for section in sections:
+        section.blocks[:] = [_linked_block(b, names) for b in section.blocks]
         if section.question:
             section.blocks.insert(0, _asked(section.question))
     return sections
@@ -4606,6 +4972,24 @@ def _summary_rows(study: Study) -> list[list[str]]:
                 else ""
             )
         )
+        rejected_builds = len(regenerated) - good
+        causes = [
+            cause
+            for cause, holds in (
+                (
+                    "a change did not name the expected units",
+                    len(match) < len(made) and bool(known),
+                ),
+                (
+                    _n(rejected_builds, "rebuild was", "rebuilds were") + " rejected",
+                    rejected_builds,
+                ),
+                ("a unit that was named stale was not regenerated", not complete),
+            )
+            if holds
+        ]
+        if causes and not left:
+            changes += f" The part needs a look because {_series(causes)}."
     rows.append(
         [
             "RQ5: changes of the records",
@@ -4706,8 +5090,8 @@ def _summary_rows(study: Study) -> list[list[str]]:
     return rows
 
 
-def _summary_blocks(study: Study) -> list[_Block]:
-    """The headline and the status table of the summary."""
+def _summary_blocks(study: Study, links: str | None) -> list[_Block]:
+    """The headline, what needs a decision and the status table of the summary."""
     rows = _summary_rows(study)
     look = [r[0] for r in rows if r[1] == STATUS_LOOK]
     left = [r[0] for r in rows if r[1] == STATUS_OPEN]
@@ -4741,23 +5125,9 @@ def _summary_blocks(study: Study) -> list[_Block]:
         )
     else:
         headline += " The report gives no recommendation."
-    first = [
-        f"R{n}, priority {r.priority}: {_stop(_capital(r.finding))} "
-        f"What to do: {_stop(_capital(r.action))}"
-        for n, r in enumerate(study.recommendations, start=1)
-        if r.priority != _PRIORITIES[-1]
-    ]
     return [
         headline,
-        *(
-            [
-                _Heading("What needs a decision"),
-                first,
-                "The section Recommendations gives the evidence and the check of each.",
-            ]
-            if first
-            else []
-        ),
+        *_decisions(study, links),
         [["part", "status", "finding", "details in"], *rows],
         (
             f"`{STATUS_CLEAR}` says that the part is done and that no rule of this "
@@ -4861,6 +5231,8 @@ def _markdown_blocks(blocks: Sequence[_Block], figures: str | None) -> list[str]
         elif isinstance(block, _Folded):
             out += [f"### {block.title}", ""]
             out += _markdown_blocks(block.blocks, figures)
+        elif isinstance(block, _Names):
+            out += [f"{block.title}: {block.names}", ""]
         elif isinstance(block, str):
             out += [block, ""]
         elif isinstance(block, tuple):
@@ -4955,6 +5327,8 @@ def _block_data(block: _Block) -> dict[str, object]:
         }
     if isinstance(block, str):
         return {"type": "text", "text": block}
+    if isinstance(block, _Names):
+        return {"type": "text", "text": f"{block.title}: {block.names}"}
     if isinstance(block, tuple):
         return {"type": "chart", "name": block[0], "caption": block[1]}
     if _is_table(block):
@@ -5072,6 +5446,11 @@ def _html_blocks(blocks: Sequence[_Block], charts: Mapping[str, Figure]) -> list
             out.append(f"<details>\n<summary>{_inline(block.title)}</summary>")
             out += _html_blocks(block.blocks, charts)
             out.append("</details>")
+        elif isinstance(block, _Names):
+            out.append(
+                f"<details>\n<summary>{_inline(block.title)}</summary>"
+                f"<p>{_inline(block.names)}</p>\n</details>"
+            )
         elif isinstance(block, str):
             out.append(f"<p>{_inline(block)}</p>")
         elif isinstance(block, tuple):
@@ -5104,18 +5483,30 @@ def _html_blocks(blocks: Sequence[_Block], charts: Mapping[str, Figure]) -> list
     return out
 
 
-_LINK = re.compile(r"\[(<code>[^<]*</code>)\]\(([^()\s:]+)\)")
-"""A Markdown link around code, as `_linked` writes it: the target is a relative path."""
+_SPAN = re.compile(
+    r"\[((?:`[^`]*`|[^\[\]`])+)\]\((?!/)([^()\s:]+)\)|`([^`]*)`"
+    r'|<a id="([\w.-]+)"></a>'
+)
+"""A Markdown link to a relative path or an anchor of the page, a code span, and an
+anchor."""
 
 
 def _inline(text: str) -> str:
-    """Escaped text in which a span between backquotes is code, and a Markdown link
-    around code to a relative path is a link."""
-    parts = escape(text).split("`")
-    marked = "".join(
-        f"<code>{part}</code>" if i % 2 else part for i, part in enumerate(parts)
-    )
-    return _LINK.sub(r'<a href="\2">\1</a>', marked)
+    """Escaped text in which a span between backquotes is code, and in which the links
+    and anchors of `_SPAN` are those of HTML."""
+    out, done = [], 0
+    for match in _SPAN.finditer(text):
+        label, href, code, anchor = match.groups()
+        out.append(escape(text[done : match.start()]))
+        if href is not None:
+            out.append(f'<a href="{escape(href)}">{_inline(label)}</a>')
+        elif code is not None:
+            out.append(f"<code>{escape(code)}</code>")
+        else:
+            out.append(f'<a id="{anchor}"></a>')
+        done = match.end()
+    out.append(escape(text[done:]))
+    return "".join(out)
 
 
 def report_html(
