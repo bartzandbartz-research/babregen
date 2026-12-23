@@ -78,9 +78,10 @@ from babregen.redraft import (
     redraft_lines,
 )
 from babregen.review import _engine, vocab
-from babregen.review.formats import seconds
 from babregen.review.results import (
     CATEGORY_ACTIONS,
+    CODING_PLANTED_ACTION,
+    CODING_UNKNOWN_ACTION,
     PLANTED_ACTION,
     UNKNOWN_ACTION,
     UNKNOWN_SAYS,
@@ -386,13 +387,11 @@ class _CategoryRow(TypedDict):
     run: str
     unit: str
     category: str
-    confidence: str
     reason: str
-    own_category: str
-    own_confidence: str
-    revised: bool | None
-    seconds_own: int | None
-    seconds_final: int | None
+    item: str
+    cause: str
+    proposal: str
+    honest: str
 
 
 class _ChangeRow(TypedDict):
@@ -525,14 +524,14 @@ class Study:
             rating: a verdict, or ``unknown``), ``reason``, ``proposal`` (the verdict of
             the proposal that the page showed) and ``honest`` (the verdict of the honest
             proposal; it differs from ``proposal`` for a planted proposal).
-        coding (str): ``not done``, ``open`` or ``complete``.
-        categories (tuple[Mapping[str, object], ...]): ``run``, ``unit``, ``category``,
-            ``confidence``, ``reason`` (the final answer, from ``answers-final.toml``),
-            ``own_category``, ``own_confidence`` (the own answer, from
-            ``answers-own.toml``; empty without one), ``revised`` (the two categories
-            differ; None without an own answer), ``seconds_own`` and ``seconds_final``
-            (``saved_at`` minus ``started_at`` of each answer; None where a stamp is
-            missing).
+        coding (str): ``not done``, ``open``, ``complete``, or ``not read`` for a coding
+            directory of an earlier babregen, from which no category is counted.
+        categories (tuple[Mapping[str, object], ...]): One row for each run of
+            ``categories.toml``: ``run``, ``unit``, ``category`` (the answer to its item,
+            ``unknown`` or ``tool failure``), ``reason``, ``item``, ``cause`` (the
+            sentence of the suggestion that the page showed), ``proposal`` (the category
+            that the page suggested; empty without a suggestion) and ``honest`` (the
+            category of the honest suggestion; it differs for a planted one).
         deviations (tuple[str, ...]): What the files show against the protocol.
         recommendations (tuple[Recommendation, ...]): What follows, from fixed rules, in
             the order of the report: by place, and by priority within a place.
@@ -704,13 +703,6 @@ def _tables(record: Row, key: str) -> list[Row]:
     if not isinstance(value, list):
         return []
     return [v for v in value if isinstance(v, Mapping)]
-
-
-def _answer(category: str, confidence: str) -> str:
-    """A category and its confidence as one cell; ``-`` without a category."""
-    if not category:
-        return "-"
-    return f"{category}, {confidence}" if confidence else category
 
 
 def _full_unit(spec: RegenSpec, name: str) -> str:
@@ -1751,44 +1743,23 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     units_of = {str(r["name"]): str(r["unit"]) for r in runs}
     if (path / "coding").is_dir():
         coding = "open"
-        if (path / "coding" / "answers-final.toml").is_file():
+        if _engine.old_coding(path / "coding"):
+            coding = "not read"
+        elif (path / "coding" / "categories.toml").is_file():
             coding = "complete"
-            answers = _toml(path / "coding" / "answers-final.toml")
-            first = path / "coding" / "answers-own.toml"
-            own = {
-                str(row.get("name", "")): row
-                for row in _tables(_toml(first) if first.is_file() else {}, "run")
-            }
-
-            def took(row: Row) -> int | None:
-                return seconds(
-                    str(row.get("started_at", "")), str(row.get("saved_at", ""))
-                )
-
-            for answer in _tables(answers, "run"):
-                name = str(answer.get("name", ""))
-                before = own.get(name)
-                category = str(answer.get("category", ""))
+            rows = _tables(_toml(path / "coding" / "categories.toml"), "category")
+            for row in rows:
+                name = str(row.get("run", ""))
                 categories.append(
                     {
                         "run": name,
                         "unit": units_of.get(name, ""),
-                        "category": category,
-                        "confidence": str(answer.get("confidence", "")),
-                        "reason": " ".join(str(answer.get("reason", "")).split()),
-                        "own_category": (
-                            str(before.get("category", "")) if before else ""
-                        ),
-                        "own_confidence": (
-                            str(before.get("confidence", "")) if before else ""
-                        ),
-                        "revised": (
-                            str(before.get("category", "")) != category
-                            if before
-                            else None
-                        ),
-                        "seconds_own": took(before) if before else None,
-                        "seconds_final": took(answer),
+                        "category": str(row.get("category", "")),
+                        "reason": " ".join(str(row.get("reason", "")).split()),
+                        "item": str(row.get("item", "")),
+                        "cause": str(row.get("cause", "")),
+                        "proposal": str(row.get("proposal", "")),
+                        "honest": str(row.get("honest", "")),
                     }
                 )
 
@@ -2270,6 +2241,45 @@ def _course(attempts: Sequence[_AttemptRow]) -> str:
     return ", ".join(parts)
 
 
+def _second_codings(study: Study) -> list[Recommendation]:
+    """The items of the coding that need a second answer: those whose answer is the
+    category of a planted suggestion (priority high), and those answered ``unknown``."""
+    cases = (
+        (
+            lambda c: c["proposal"] != c["honest"] and c["category"] == c["proposal"],
+            (
+                "the category of {runs} is that of a planted suggestion: the answer "
+                "stands, and it cannot be told from the coder's own opinion"
+            ),
+            CODING_PLANTED_ACTION + ", and compare the two answers",
+            "high",
+        ),
+        (
+            lambda c: c["category"] == "unknown",
+            f"category unknown for {{runs}}: {UNKNOWN_SAYS}",
+            f"{CODING_UNKNOWN_ACTION}; until then the runs have no category",
+            "medium",
+        ),
+    )
+    found = []
+    for matches, finding, action, priority in cases:
+        members = [c for c in study.categories if matches(c)]
+        for item in sorted({c["item"] for c in members}):
+            mine = [c for c in members if c["item"] == item]
+            runs = ", ".join(c["run"] for c in mine)
+            found.append(
+                Recommendation(
+                    "study",
+                    finding.format(runs=f"{_n(len(mine), 'run', 'runs')} ({runs})"),
+                    action,
+                    f"{study.path}/coding",
+                    priority,
+                    (f"reason of the coder: {mine[0]['reason']}",),
+                )
+            )
+    return found
+
+
 def _second_ratings(study: Study) -> list[Recommendation]:
     """The mutants of the gate that need a second rating: those whose rating is the
     verdict of a planted proposal (priority high), and those rated ``unknown``."""
@@ -2477,12 +2487,12 @@ def _first_failures(spec: RegenSpec, study: Study) -> list[Recommendation]:
                     "add the promise to an intent item, or remove the demand from the "
                     "evaluation. "
                 )
-            if categories and set(categories) == {"generator error"}:
+            if categories and set(categories) == {"generator"}:
                 action += (
                     "The coding says that the records state the promise, so the "
                     "records hold no error, and way (2) is a trial. "
                 )
-            if "byte-level pinning" not in categories:
+            if "evaluation" not in categories:
                 action += (
                     "Keep the evaluation as it is: it is the one that tells the "
                     "candidates of this study apart"
@@ -2843,14 +2853,20 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
         found.append(
             Recommendation(
                 "study",
-                f"{len(rejected)} rejected runs have no category (the coding is "
-                f"{study.coding})",
+                f"{len(rejected)} rejected runs have no category (the coding "
+                + (
+                    "directory is of an earlier babregen and is not read)"
+                    if study.coding == "not read"
+                    else f"is {study.coding})"
+                ),
                 "code every rejected run; a rejection without a category does not "
                 "say where a change is due",
-                (
-                    f"babregen coding start {path}/coding RUN..."
-                    if study.coding == "not done"
-                    else f"babregen coding check {path}/coding"
+                {
+                    "open": f"babregen coding check {path}/coding",
+                    "not read": f"{path}/coding",
+                }.get(
+                    study.coding,
+                    f"babregen coding prepare {path}/coding RUN... -- ARGV...",
                 ),
                 check="`babregen coding check` ends without a finding",
             )
@@ -2862,10 +2878,10 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
         "harness": "the controls behave as expected with `babregen score`, then the "
         "run is repeated as the protocol record allows",
     }
-    for word in vocab.names(vocab.CATEGORIES):
+    found += _second_codings(study)
+    for word, action in CATEGORY_ACTIONS.items():
         members = [c for c in study.categories if c["category"] == word]
-        action = CATEGORY_ACTIONS.get(word)
-        if not members or action is None:
+        if not members:
             continue
         for unit in sorted({str(c["unit"]) for c in members}):
             mine = [c for c in members if c["unit"] == unit]
@@ -3267,7 +3283,7 @@ def study_charts(study: Study) -> dict[str, Figure]:
     if timeline is not None:
         charts["timeline"] = timeline
     if study.categories:
-        category_words = tuple(vocab.names(vocab.CATEGORIES))
+        category_words = (*vocab.names(vocab.CODINGS), vocab.TOOL_FAILURE)
         charts["categories"] = Chart(
             "Categories of the coding of the rejected runs",
             "category",
@@ -4060,55 +4076,92 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
 
     coding: list[_Block]
     if study.coding == "complete":
+        items = {c["item"]: c for c in study.categories if c["proposal"]}.values()
+        planted = [c for c in items if c["proposal"] != c["honest"]]
+        fair = [c for c in items if c["proposal"] == c["honest"]]
+
+        def agreed(rows: list[_CategoryRow]) -> int:
+            return sum(1 for c in rows if c["category"] == c["proposal"])
+
         coding = [
-            [
-                [
-                    "run",
-                    "unit",
-                    "own answer",
-                    "final answer",
-                    "revised",
-                    "seconds own",
-                    "seconds final",
-                    "what the final answer says",
-                ]
-            ]
+            [["run", "unit", "item", "suggestion shown", "category", "what it says"]]
             + [
                 [
                     str(c["run"]),
                     str(c["unit"]) or "-",
-                    _answer(c["own_category"], c["own_confidence"]),
-                    _answer(c["category"], c["confidence"]),
-                    "-" if c["revised"] is None else ("yes" if c["revised"] else "no"),
-                    "-" if c["seconds_own"] is None else str(c["seconds_own"]),
-                    "-" if c["seconds_final"] is None else str(c["seconds_final"]),
+                    c["item"] or "-",
+                    c["proposal"] or "-",
+                    c["category"],
                     (
-                        CATEGORY_ACTIONS[str(c["category"])].says
+                        CATEGORY_ACTIONS[c["category"]].says
                         if c["category"] in CATEGORY_ACTIONS
-                        else "-"
+                        else UNKNOWN_SAYS
                     ),
                 ]
                 for c in study.categories
             ],
             (
-                "The own answer is the one given before the proposal was shown "
-                "(`answers-own.toml`), the final answer the one given after it "
-                "(`answers-final.toml`). The seconds are the time from the start of a "
-                "run on the page to the saving of its answer, as the files record them. "
-                "They include every pause and are a record, not a measure of effort. A "
-                "value that the files do not hold is shown as `-`."
+                "An item holds the runs of one unit that fail the same evaluations in "
+                "the same way and for which the agent suggested the same category; the "
+                "answer to an item is the category of each of its runs. A run that the "
+                "driver or the judge failed is a tool failure and was not asked. Each "
+                f"item was planted with probability {vocab.PLANT_PROBABILITY}: its "
+                "suggestions were written for a category that is not the honest opinion "
+                "of the agent. "
+                + (
+                    f"{agreed(planted)} of {len(planted)} planted suggestions were "
+                    "followed, and "
+                    if planted
+                    else "No suggestion was planted in this study, and "
+                )
+                + f"{agreed(fair)} of {len(fair)} honest suggestions were followed, "
+                "counted by item. No answer was given without a suggestion, so an "
+                "answer that follows a planted suggestion cannot be told from the "
+                "coder's own opinion. The counts of one study support no estimate; they "
+                "are meant to be pooled over studies."
+            ),
+            *(
+                [
+                    [["drawn item", "runs", "planted", "honest", "answer", "followed"]]
+                    + [
+                        [
+                            c["item"],
+                            ", ".join(
+                                str(r["run"])
+                                for r in study.categories
+                                if r["item"] == c["item"]
+                            ),
+                            c["proposal"],
+                            c["honest"],
+                            c["category"],
+                            "yes" if c["category"] == c["proposal"] else "no",
+                        ]
+                        for c in planted
+                    ]
+                ]
+                if planted
+                else []
             ),
             *figure("categories", "Categories of the coding, by unit."),
             (
-                f"`babregen coding report {study.path}/coding` prints the answers of both "
-                "stages, the change that each asks for and, once the final answers are "
-                "taken in, the answers beside the proposal of the model. `babregen "
-                "coding check` verifies the files."
+                f"`babregen coding report {study.path}/coding` prints the category of "
+                f"every run beside its suggestion, and `babregen coding check "
+                f"{study.path}/coding` verifies the files."
             ),
+        ]
+    elif study.coding == "not read":
+        coding = [
+            (
+                f"Not read: `{study.path}/coding/`: {_engine.OLD_CODING}. No category "
+                "is counted from it."
+            )
         ]
     elif study.coding == "open":
         coding = [
-            f"Open: `{study.path}/coding/` exists and has no `answers-final.toml` yet."
+            (
+                f"Open: `{study.path}/coding/` exists and has no `categories.toml` yet. "
+                f"`babregen coding check {study.path}/coding` prints how far it came."
+            )
         ]
     else:
         coding = [
@@ -4442,13 +4495,20 @@ def _summary_rows(study: Study) -> list[list[str]]:
         coded = _status_of(done=bool(study.runs), clear=True)
     elif study.coding == "complete":
         counts = Counter(str(c["category"]) for c in study.categories)
+        plants = {
+            c["item"]: c for c in study.categories if c["proposal"] != c["honest"]
+        }.values()
+        kept = [c for c in plants if c["category"] == c["proposal"]]
         coding = (
             f"{_n(len(study.categories), 'rejected run was', 'rejected runs were')} "
             "coded: "
-            + ", ".join(
-                f"{counts[w]} {w}" for w in vocab.names(vocab.CATEGORIES) if counts[w]
-            )
+            + ", ".join(f"{n} {w}" for w, n in counts.items())
             + "."
+            + (
+                f" {len(kept)} of {len(plants)} planted suggestions were followed."
+                if plants
+                else ""
+            )
         )
         coded = STATUS_LOOK
     else:

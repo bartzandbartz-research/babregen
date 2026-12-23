@@ -9,7 +9,7 @@ reproduction. `expected_verdict`, `reproduction`, `survivors` and `survivor_coun
 rules of one record, which ``babregen report`` (`babregen.study`) applies as well, so that
 the report and the pages cannot count differently. `reviews_wait` is the rule that ``babregen gate prepare`` and ``babregen coding
 start`` ask before they open a directory of the study, and `study_changes` lists the files of
-the machine part that are not committed. Nothing below ``sealed/`` or ``proposals/`` is
+the machine part that are not committed. Nothing below ``sealed/`` is
 opened. The graphical interface of the package babregen-slm builds its pages on the same
 functions, so that it counts as the commands do.
 """
@@ -101,7 +101,7 @@ def find_results(root: Path, study: str = "") -> Results:
     base = root / "regen" / "runs"
     places = [base / "mutate"] + ([root / study / "mutation"] if study else [])
     for here, dirs, files in os.walk(base):
-        dirs[:] = sorted(d for d in dirs if d not in ("sealed", "proposals"))
+        dirs[:] = sorted(d for d in dirs if d != "sealed")
         rel = Path(here).relative_to(root).as_posix()
         if "gate.toml" in files:
             found.gates.append(rel)
@@ -466,7 +466,7 @@ def reviews_wait(
     Both commit by themselves, and only their own files. A commit before the last run
     gives the runs another base commit than the controls, and a machine part that is not
     committed when they start stays out of the history of the study. The interface and
-    the commands ``babregen gate prepare`` and ``babregen coding start`` ask this one
+    the commands ``babregen gate prepare`` and ``babregen coding prepare`` ask this one
     function.
 
     Args:

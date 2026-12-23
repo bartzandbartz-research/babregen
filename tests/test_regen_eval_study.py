@@ -140,9 +140,11 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
         'reason = "_helper is never called"\nproposal = "output"\nhonest = "output"\n',
     )
     put(
-        "coding/answers-final.toml",
-        '[[run]]\nname = "calc-seed3-try1"\ncategory = "missing knowledge"\n'
-        'confidence = "high"\n',
+        "coding/categories.toml",
+        '[[category]]\nrun = "calc-seed3-try1"\ncategory = "records"\n'
+        'item = "I1"\nreason = "no item names the case"\n'
+        'cause = "The records name no rule for it."\n'
+        'proposal = "records"\nhonest = "records"\n',
     )
     return root / STUDY
 
@@ -253,7 +255,7 @@ def test_the_numbers_of_a_finished_study_are_those_of_its_files(repo):
         ("M003", "equivalent"),
     ]
     assert [(c["run"], c["unit"], c["category"]) for c in study.categories] == [
-        ("calc-seed3-try1", UNIT, "missing knowledge")
+        ("calc-seed3-try1", UNIT, "records")
     ]
     assert study.deviations == ()
     mutant, _ = mutation["details"]
@@ -281,7 +283,7 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     assert "![" not in report_markdown(empty, "figures")  # no chart without data
 
     make_study(repo)
-    for rel in ("gate/verdicts.toml", "coding/answers-final.toml"):
+    for rel in ("gate/verdicts.toml", "coding/categories.toml"):
         (study_dir / rel).unlink()
     for name in ("calc-seed1-try1", "calc-seed2-try1", "calc-seed3-try1"):
         (study_dir / "rescore" / name / "run.toml").unlink()
@@ -299,7 +301,7 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     (study_dir / "coding").rmdir()
     assert [r.where for r in read(repo).recommendations][1:] == [
         f"babregen gate prepare {STUDY}/gate {STUDY}/mutation/*.toml -- ARGV...",
-        f"babregen coding start {STUDY}/coding RUN...",
+        f"babregen coding prepare {STUDY}/coding RUN... -- ARGV...",
     ]
 
 
@@ -320,9 +322,12 @@ def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
     )
     assert gap.check == f"`babregen mutate {UNIT}` again: M002 are killed"
     assert missing.finding.startswith(
-        f"category missing knowledge for 1 rejected runs of {UNIT} (calc-seed3-try1)"
+        f"category records for 1 rejected runs of {UNIT} (calc-seed3-try1)"
     )
-    assert "add the intent item" in missing.action and "PROV08" in missing.check
+    assert (
+        "extend or reword the intent item" in missing.action
+        and "PROV08" in missing.check
+    )
     # an equivalent mutant asks for nothing and names the line that it changes
     assert code.finding == (
         f"verdict equivalent for 1 surviving mutants of {UNIT} (M003), on 1 lines of "
@@ -332,15 +337,10 @@ def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
     assert "_helper is never called" in code.evidence[0]
     # output asks for nothing; a generator error points at the generator
     edit(repo, f"{STUDY}/gate/verdicts.toml", '"gap"', '"output"')
-    edit(
-        repo,
-        f"{STUDY}/coding/answers-final.toml",
-        "missing knowledge",
-        "generator error",
-    )
+    edit(repo, f"{STUDY}/coding/categories.toml", '"records"', '"generator"')
     only, _ = read(repo).recommendations
     assert only.place == "generator" and "protocol record" in only.where
-    edit(repo, f"{STUDY}/coding/answers-final.toml", "generator error", "harness error")
+    edit(repo, f"{STUDY}/coding/categories.toml", '"generator"', '"tool failure"')
     assert read(repo).recommendations[0].place == "harness"
 
 
@@ -420,8 +420,8 @@ def test_an_evaluation_that_the_first_candidates_fail_is_named_with_its_evidence
             "(5 candidates)"
         ),
         (
-            "the coding gave 1 of the rejected runs the category missing knowledge: the "
-            "records are silent"
+            "the coding gave 1 of the rejected runs the category records: the "
+            "records are silent, or open to the reading of the rebuild"
         ),
     )
     assert (
@@ -438,6 +438,7 @@ def test_an_evaluation_that_the_first_candidates_fail_is_named_with_its_evidence
             "calc-seed3-try1: attempt 1 gave no candidate (`no_module`), attempt 2 fails "
             "`test_add`, attempt 3 gave no candidate (`unchanged`)"
         ),
+        "reason of the coder for calc-seed3-try1: no item names the case",
     )
     # without a rejected run the finding costs attempts only
     edit(
@@ -581,7 +582,7 @@ def test_the_deviations_that_the_run_files_show_are_named(repo):
     (repo / STUDY / "gate" / "verdicts.toml").write_text(
         f'[[verdict]]\nunit = "{UNIT}"\nid = "M002"\nverdict = "output"\n'
     )
-    (repo / STUDY / "coding" / "answers-final.toml").write_text("")
+    (repo / STUDY / "coding" / "categories.toml").write_text("")
     found = "\n".join(read(repo).deviations)
     for wanted in (
         "the runs name 2 protocol records: other, why-add",
@@ -664,7 +665,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         "| calc_other | samplepkg.core.calc | no expectation in the name | rejected | - |",
         "3 reproduced, 0 differ, 0 not scored again",
         f"| {UNIT} | 1 | 0 | 1 |",
-        "| calc-seed3-try1 | samplepkg.core.calc | - | missing knowledge, high | - | - | - |",
+        "| calc-seed3-try1 | samplepkg.core.calc | I1 | records | records |",
         "The rules of this report found no deviation in the files.",
         "The study has 3 completed runs of 1 unit with 1 generator.",
     ):
@@ -689,7 +690,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     for wanted in (
         f"| R1 | high | specification | regen/units/core.calc.toml, {EVALUATIONS} |",
         "| R5 | low | code | src/samplepkg/core/calc.py |",
-        "R2, priority high: category missing knowledge for 1 rejected runs",
+        "R2, priority high: category records for 1 rejected runs",
         (
             "- Evidence: M002, line 6: `a + b` becomes `a - b`. Reason of the rater: no "
             "evaluation adds."
@@ -785,7 +786,7 @@ def test_the_charts_count_what_the_tables_count(repo):
     timeline = charts["timeline"]
     assert timeline.rows == ("controls", "canary", "runs", "reproduction")
     assert timeline.spans[0] == (0.0, 1.0) and timeline.notes[0] == "60 s"
-    assert charts["categories"].categories[0] == "missing knowledge"
+    assert charts["categories"].categories[0] == "records"
     assert values("categories") == {"calc": (1, 0, 0, 0, 0)}
     assert DROPPED_CHARTS == ("runs", "attempts", "verdicts")
 
@@ -905,9 +906,9 @@ def test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviation
             "[generator]",
             f"[generator]\nattempts = {limit}",
         )
-    (repo / STUDY / "coding" / "answers-final.toml").write_text(
-        '[[run]]\nname = "calc-seed3-try1"\ncategory = "missing knowledge"\n'
-        '[[run]]\nname = "calc-negative"\ncategory = "generator error"\n'
+    (repo / STUDY / "coding" / "categories.toml").write_text(
+        '[[category]]\nrun = "calc-seed3-try1"\ncategory = "records"\n'
+        '[[category]]\nrun = "calc-negative"\ncategory = "generator"\n'
     )
     study = read(repo)
     found = "\n".join(study.deviations)
@@ -1112,7 +1113,7 @@ def test_the_summary_has_one_row_for_each_question_and_each_check(git_repo):
     ]
     assert by_part["RQ4: rejected runs"] == [
         "look at this",
-        "1 rejected run was coded: 1 missing knowledge.",
+        "1 rejected run was coded: 1 records.",
     ]
     assert by_part["Controls"] == ["clear", "2 of 2 controls behave as expected."]
     assert by_part["Reproduction"][0] == "clear"
@@ -2003,8 +2004,8 @@ def test_the_report_reads_nothing_below_sealed_or_proposals(repo, monkeypatch):
     poison = {
         "gate/sealed/run.toml": b"\xff\xfe this is [not toml\n",
         "gate/sealed/rating.toml": b'[[rating]]\nrated_at = "2000-01-01T00:00:00Z"\n',
-        "coding/proposals/run.toml": b"\xff\xfe this is [not toml\n",
-        "coding/proposals/bundle.md": b"poisoned",
+        "coding/sealed/run.toml": b"\xff\xfe this is [not toml\n",
+        "coding/sealed/proposals.toml": b"poisoned",
     }
     for rel, content in poison.items():
         (study / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -2401,100 +2402,33 @@ def test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_ht
     )
 
 
-def test_the_coding_section_shows_the_own_answer_the_final_answer_and_the_seconds(
-    repo,
-):
+def test_the_coding_section_shows_the_suggestion_and_the_category_of_each_run(repo):
     study_dir = make_study(repo)
-    coding = study_dir / "coding"
-    (coding / "answers-own.toml").write_text(
-        '[[run]]\nname = "calc-seed3-try1"\ncategory = "generator error"\n'
-        'confidence = "low"\nstarted_at = "2026-01-31T09:00:00Z"\n'
-        'saved_at = "2026-01-31T09:07:18Z"\n',
-        encoding="utf-8",
-    )
-    (coding / "answers-final.toml").write_text(
-        '[[run]]\nname = "calc-seed3-try1"\ncategory = "missing knowledge"\n'
-        'confidence = "high"\nstarted_at = "2026-01-31T10:00:00Z"\n'
-        'saved_at = "2026-01-31T10:00:10Z"\n',
-        encoding="utf-8",
-    )
-    (coding / "proposals").mkdir()
-    (coding / "proposals" / "calc-seed3-try1.toml").write_text(
-        'category = "PROPOSAL-TEXT"\nreason = "PROPOSAL-TEXT"\n', encoding="utf-8"
-    )
     study = read(repo)
     (row,) = study.categories
-    assert (row["own_category"], row["own_confidence"]) == ("generator error", "low")
-    assert (row["category"], row["confidence"]) == ("missing knowledge", "high")
-    assert (row["revised"], row["seconds_own"], row["seconds_final"]) == (True, 438, 10)
+    assert (row["item"], row["proposal"], row["honest"]) == ("I1", "records", "records")
     text = report_markdown(study)
-    assert (
-        "| run | unit | own answer | final answer | revised | seconds own | "
-        "seconds final | what the final answer says |"
-    ) in text
-    assert (
-        "| calc-seed3-try1 | samplepkg.core.calc | generator error, low | "
-        "missing knowledge, high | yes | 438 | 10 |"
-    ) in text
-    assert "They include every pause and are a record, not a measure of effort." in text
-    assert (
-        "the answers beside the proposal of the model. `babregen coding check`" in text
-    )
-    # the proposal of the model is no part of the study report, in any form
-    document = json.dumps(report_document(study))
-    for shown in (text, report_html(study), document):
-        assert "PROPOSAL-TEXT" not in shown
-    (table,) = [
-        block
-        for section in report_document(study)["sections"]
-        if section["title"] == "RQ4: Coding of the rejected runs"
-        for block in section["blocks"]
-        if block["type"] == "table"
-    ]
-    assert table["header"][2:7] == [
-        "own answer",
-        "final answer",
-        "revised",
-        "seconds own",
-        "seconds final",
-    ]
-    assert table["rows"][0][2:7] == [
-        "generator error, low",
-        "missing knowledge, high",
-        "yes",
-        "438",
-        "10",
-    ]
-
-
-def test_a_coding_without_an_own_answer_or_a_time_shows_a_dash(repo):
-    study_dir = make_study(repo)
-    (row,) = read(
-        repo
-    ).categories  # no answers-own.toml, and no stamp in the final file
-    assert (row["own_category"], row["own_confidence"]) == ("", "")
-    assert (row["revised"], row["seconds_own"], row["seconds_final"]) == (
-        None,
-        None,
-        None,
-    )
-    (study_dir / "coding" / "answers-own.toml").write_text(
-        '[[run]]\nname = "another-run"\ncategory = "generator error"\n'
-        '[[run]]\nname = "calc-seed3-try1"\ncategory = "missing knowledge"\n'
-        'started_at = "not a time"\nsaved_at = "2026-01-31T09:07:18Z"\n',
-        encoding="utf-8",
+    assert "| run | unit | item | suggestion shown | category | what it says |" in text
+    assert "| calc-seed3-try1 | samplepkg.core.calc | I1 | records | records |" in text
+    assert "No suggestion was planted in this study, and 1 of 1 honest" in text
+    edit(
+        repo,
+        f"{STUDY}/coding/categories.toml",
+        'honest = "records"',
+        'honest = "generator"',
     )
     study = read(repo)
-    (row,) = study.categories
-    assert (row["own_category"], row["revised"], row["seconds_own"]) == (
-        "missing knowledge",
-        False,
-        None,
-    )
-    assert (
-        "| calc-seed3-try1 | samplepkg.core.calc | missing knowledge | "
-        "missing knowledge, high | no | - | - |"
-    ) in report_markdown(study)
+    text = report_markdown(study)
+    assert "1 of 1 planted suggestions were followed" in text
+    assert "| I1 | calc-seed3-try1 | records | generator | records | yes |" in text
+    (second,) = [r for r in study.recommendations if "planted" in r.finding]
+    assert (second.priority, second.place) == ("high", "study")
+    assert second.action.startswith("code this item again with the honest suggestion")
+    # a directory of an earlier babregen is named and not counted
+    (study_dir / "coding" / "answers-own.toml").write_text("format = 1\n")
+    old = read(repo)
+    assert (old.coding, old.categories) == ("not read", ())
+    assert "babregen 1.0.1 is the last version that reads it" in report_markdown(old)
 
 
 # ------------------------------------------------------------ changes after the runs

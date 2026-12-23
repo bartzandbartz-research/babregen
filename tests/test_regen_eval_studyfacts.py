@@ -85,10 +85,10 @@ def test_the_facts_count_the_controls_the_runs_and_their_copies(sub):
     assert again.repeated == {("core.calc", "1")} and not again.closed
 
 
-def test_nothing_below_sealed_or_proposals_is_opened_and_a_corrupt_file_is_named(sub):
+def test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named(sub):
     closed_machine_part(sub, commit=False)
     study = sub / STUDY
-    for folder in ("gate/sealed/x", "coding/proposals/x"):
+    for folder in ("gate/sealed/x", "coding/sealed/x"):
         (study / folder).mkdir(parents=True)
         (study / folder / "run.toml").write_text("this is [not toml\n")
     (study / "gate" / "gate.toml").write_text("")
@@ -99,7 +99,7 @@ def test_nothing_below_sealed_or_proposals_is_opened_and_a_corrupt_file_is_named
     assert [name for name, _ in found.unreadable] == [
         f"{STUDY}/core.calc-seed9-try1/run.toml"
     ]
-    assert not any("sealed" in rel or "proposals" in rel for rel, _ in found.runs)
+    assert not any("sealed" in rel for rel, _ in found.runs)
 
 
 def test_the_rules_of_one_record_are_functions_that_the_report_shares():
