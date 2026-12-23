@@ -1,0 +1,37 @@
+# review.coding.draw { #babregen.review.coding.draw }
+
+```python
+review.coding.draw(seed, honest, probability=vocab.PLANT_PROBABILITY)
+```
+
+The drawn items of a coding and the category that is planted for each.
+
+The rule is the one of the gate and uses SHA-256 only. An item ``I<n>`` is drawn if the
+first eight hexadecimal digits of the hash of ``seed:I<n>:drawn``, read as a number and
+divided by 16**8, are below `probability`. Its planted category is one of the two
+categories that are not the honest one, in the order of `vocab.CATEGORIES`: the first
+if the hash of ``seed:I<n>:verdict`` is an even number, else the second. An item
+without a suggestion is not in `honest` and is never drawn.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                               | Description                                                             | Default                   |
+|-------------|--------------------------------------------------------------------|-------------------------------------------------------------------------|---------------------------|
+| seed        | [str](`str`)                                                       | The seed of the draw, 64 hexadecimal digits.                            | _required_                |
+| honest      | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [str](`str`)\] | For each item with a suggestion the category of its honest suggestions. | _required_                |
+| probability | [float](`float`)                                                   | The probability with which an item is drawn.                            | `vocab.PLANT_PROBABILITY` |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                         | Description                                                                     |
+|--------|----------------------------------------------|---------------------------------------------------------------------------------|
+|        | [dict](`dict`)\[[str](`str`), [str](`str`)\] | dict[str, str]: For each drawn item the planted category, never the honest one. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.coding import draw
+
+honest = {f"I{n}": "generator" for n in range(1, 41)}
+print(draw("0" * 64, honest))
+```

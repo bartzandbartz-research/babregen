@@ -20,5 +20,5 @@ One column of the export table: where the value of a key of the file comes from.
 ```{python}
 from babregen.review.page import Column
 
-print(Column("stage", "const", value="own"))
+print(Column("format", "const", value=1))
 ```

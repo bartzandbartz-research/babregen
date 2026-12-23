@@ -2,6 +2,7 @@
 
 `review.vocab.PLANT_PROBABILITY`
 
-The probability with which the proposal of a surviving mutant is planted: written for
-a verdict that is not the honest one. Each mutant is drawn on its own, so a gate may hold
-no planted proposal or several. Recorded as ``probability`` in ``gate.toml``.
+The probability with which the proposal of a surviving mutant or of a failure pattern is
+planted: written for an answer that is not the honest one. Each item is drawn on its own, so
+a review may hold no planted proposal or several. Recorded as ``probability`` in
+``sealed/draw.toml``.

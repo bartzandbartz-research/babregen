@@ -2,4 +2,5 @@
 
 `review.results.CATEGORY_ACTIONS`
 
-The consequence of each category of a coding, by the words of `vocab.CATEGORIES`.
+The consequence of each category of a coding, by the words of `vocab.CATEGORIES` and
+`vocab.TOOL_FAILURE`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`.

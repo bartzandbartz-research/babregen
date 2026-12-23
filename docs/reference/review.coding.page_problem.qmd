@@ -1,0 +1,19 @@
+# review.coding.page_problem { #babregen.review.coding.page_problem }
+
+```python
+review.coding.page_problem(spec, directory)
+```
+
+Why ``coding.html`` of a sealed coding is not the page that the files give.
+
+As `babregen.review.gate.page_problem`: the page is rebuilt in memory and compared
+with the file, nothing is written, and the answer is ``None`` or one of two fixed
+sentences.
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.coding import page_problem
+
+print(page_problem.__name__)
+```

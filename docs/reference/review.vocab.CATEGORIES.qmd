@@ -2,4 +2,4 @@
 
 `review.vocab.CATEGORIES`
 
-The categories of a rejected run, in the order of the codebook.
+The categories of a failure pattern: what a suggestion can be.

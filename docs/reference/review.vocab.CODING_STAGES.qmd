@@ -1,6 +1,0 @@
-# review.vocab.CODING_STAGES { #babregen.review.vocab.CODING_STAGES }
-
-`review.vocab.CODING_STAGES`
-
-The two stages of a coding, in order: the own answer, then the final answer after the
-proposal.

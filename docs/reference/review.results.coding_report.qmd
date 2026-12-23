@@ -4,14 +4,16 @@
 review.results.coding_report(root, directory)
 ```
 
-The results of a coding as text, from the first taken answers on.
+The results of a finished coding as text.
 
-The report has three blocks. "categories per unit" counts the coded runs of every
-unit by the category that stands: the final one, or the own one of a run without a
-final answer. "answers in their order" holds one row per run: the own category and
-its confidence, the final category and its confidence, and whether the coder revised
-the category. "what follows" names for each category the change that is due
-(`CATEGORY_ACTIONS`) and the runs it concerns.
+The report has four blocks. "categories per unit" counts the runs of every unit by
+category. "runs" holds one row per run: its item, the category that the page
+suggested, its category, whether the answer followed the suggestion, and for a drawn
+item the word ``planted`` with the honest category. "planted suggestions" counts, by
+item, how many planted and how many honest suggestions were followed. "what follows"
+names for each category the change that is due (`CATEGORY_ACTIONS`) and the runs it
+concerns, then the runs answered ``unknown`` and those whose answer followed a planted
+suggestion.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -28,9 +30,9 @@ the category. "what follows" names for each category the change that is due
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                                                                             |
-|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is no coding directory, if no answer is taken in (``answers-own.toml`` is missing), or if a result file fails its format or does not fit the manifest. |
+| Name   | Type                                                       | Description                                                                                                                                                                                               |
+|--------|------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is no coding directory or one of an earlier babregen, if the coding is not finished (``categories.toml`` is missing), or if a result file fails its format or does not fit the manifest. |
 
 ## Examples {.doc-section .doc-section-examples}
 

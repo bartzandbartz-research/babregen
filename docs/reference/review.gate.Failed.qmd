@@ -1,21 +1,6 @@
 # review.gate.Failed { #babregen.review.gate.Failed }
 
-```python
-review.gate.Failed(problems)
-```
+`review.gate.Failed`
 
-Content was checked and fails: the exit code is 1.
-
-## Attributes {.doc-section .doc-section-attributes}
-
-| Name     | Type                           | Description                                  |
-|----------|--------------------------------|----------------------------------------------|
-| problems | [list](`list`)\[[str](`str`)\] | One line per problem, ``{path}: {message}``. |
-
-## Examples {.doc-section .doc-section-examples}
-
-```{python}
-from babregen.review.gate import Failed
-
-print(Failed(["gate.toml: x"]).problems)
-```
+The exception of a gate whose content was checked and fails; the exit code is 1. Its
+``problems`` hold one line each, ``{path}: {message}``.

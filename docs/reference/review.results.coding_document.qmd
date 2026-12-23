@@ -4,22 +4,23 @@
 review.results.coding_document(root, directory)
 ```
 
-A coding as data, from its manifest and its two answer files.
+A coding as data, from its manifest, its seal and its result files.
 
 The document exists for every stage of a coding: ``exists`` says whether
-``coding.toml`` is there, and ``missing`` lists the answer files that are not. A
-started coding adds ``manifest`` and ``runs``, the names of the coded runs. With both
-answer files it adds ``coder``, ``rows``, and the counts ``own`` and ``final`` by
-category.
+``coding.toml`` is there, and ``missing`` lists the result files that are not. A
+started coding adds ``manifest`` and ``runs``, the names of the runs; a sealed one
+``seal``. A finished coding adds ``rater``, ``rows``, ``items``, ``categories`` (the
+runs per category), ``planted`` and ``honest`` (each with ``shown``, the number of
+items with a suggestion of that sort, and ``followed``).
 
-A row holds the ``name`` of a run with its ``own`` and its ``final`` answer. An
-answer holds ``category``, ``confidence``, ``gap_report``, ``reason`` and the
-``seconds`` between the start and the save. A run without a proposal has no second
-stage: its ``final`` is ``None``, and its own category counts as the final one.
+A row is a row of ``categories.toml`` for one run, in the order of the manifest, with
+``followed`` (the category is the suggested one). An item holds ``item``, ``runs``,
+``proposal``, ``honest``, ``planted``, ``category``, ``followed`` and ``reason``.
 
-The function reads no file below ``proposals/``. It checks that the two files are
-the two stages of one coder, that the final answers name the file of the own ones,
-and that both name the runs of the manifest by their hashes.
+The function reads no file below ``sealed/``. It checks what the result files say
+about each other: the seal names ``coding.toml``, the rating names the page of the
+seal, one rater wrote both result files, the categories name the runs of the
+manifest, and the category of a run is the answer to its item.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -36,9 +37,9 @@ and that both name the runs of the manifest by their hashes.
 
 ## Raises {.doc-section .doc-section-raises}
 
-| Name   | Type                                                       | Description                                                                                                 |
-|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
-|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is no review directory, if a file fails its format, or if the files do not fit each other. |
+| Name   | Type                                                       | Description                                                                                                                               |
+|--------|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the directory is no review directory or one of an earlier babregen, if a file fails its format, or if the files do not fit each other. |
 
 ## Examples {.doc-section .doc-section-examples}
 

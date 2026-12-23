@@ -1,5 +1,0 @@
-# review.vocab.CONFIDENCE { #babregen.review.vocab.CONFIDENCE }
-
-`review.vocab.CONFIDENCE`
-
-How sure the coder is of a category.

@@ -33,10 +33,10 @@ from tempfile import TemporaryDirectory
 
 from babregen.review.formats import dump, load
 
-data = {"run": "x", "checked_by": "fixture-rater", "proposal_sha256": "0" * 64,
-        "agrees": True, "category": "generator error", "comment": "ok"}
+data = {"proposed_by": "fixture-agent", "proposal": [
+    {"run": "r1", "category": "generator", "cause": "c", "reason": "ok"}]}
 with TemporaryDirectory() as tmp:
-    path = Path(tmp) / "x.check.toml"
-    path.write_text(dump("proposal-check", data), encoding="utf-8")
-    print(load(path, "proposal-check")["agrees"])
+    path = Path(tmp) / "proposals.toml"
+    path.write_text(dump("coding-proposals", data), encoding="utf-8")
+    print(load(path, "coding-proposals")["proposal"][0]["category"])
 ```

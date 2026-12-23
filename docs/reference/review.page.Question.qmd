@@ -30,7 +30,7 @@ One field of a field set.
 
 ```{python}
 from babregen.review.page import Question
-from babregen.review.vocab import CONFIDENCE
+from babregen.review.vocab import RATINGS
 
-print(Question("confidence", "Confidence", choices=CONFIDENCE).kind)
+print(Question("verdict", "Verdict", choices=RATINGS).kind)
 ```

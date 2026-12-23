@@ -1,0 +1,6 @@
+# review.results.CODING_PLANTED_ACTION { #babregen.review.results.CODING_PLANTED_ACTION }
+
+`review.results.CODING_PLANTED_ACTION`
+
+What follows from an answer that is the category of a planted suggestion. The answer
+stands; it cannot be told from the coder's own opinion.

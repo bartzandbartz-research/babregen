@@ -1,0 +1,47 @@
+# review.coding.failure_pattern { #babregen.review.coding.failure_pattern }
+
+```python
+review.coding.failure_pattern(run)
+```
+
+The failure pattern of a run, from the files of its final attempt and no model.
+
+One line for each failing evaluation: ``FAILED`` or ``ERROR``, its node id, the type of
+the error (the word before the first colon of its crash line; ``AssertionError`` for a
+bare ``assert``) and, if the crash lies in the evaluation file, its file and line. One
+line ``SKIPPED <node id>`` for each evaluation that did not run, and one line ``FAIL
+...`` for each failing dependent. A run without a module has the pattern ``no module``.
+The lines are sorted, and equal lines count once.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                              | Description   | Default    |
+|--------|-----------------------------------|---------------|------------|
+| run    | [Run](`babregen.review.runs.Run`) | The run.      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                                                                         |
+|--------|---------------------------------------|-------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: The lines; two runs of one unit with equal lines have one pattern. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.review.coding import failure_pattern
+from babregen.review.runs import read_run
+
+record = (
+    'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'
+    '[base]\ncommit = "' + "a" * 40 + '"\n[final]\nattempt = 1\n'
+    "[[attempt]]\nn = 1\nwrote_module = true\n"
+)
+text = "babregen: failing evaluations\nFAILED t.py::a\n    t.py:3: assert 1 == 2\n"
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "run.toml").write_text(record)
+    (Path(tmp) / "evaluations-1.txt").write_text(text)
+    print(failure_pattern(read_run(Path(tmp))))
+```

@@ -27,7 +27,7 @@ from babregen._tools import ConfigurationError
 from babregen.review.formats import validate
 
 try:
-    validate("proposal-check", {"run": "x", "colour": "red"})
+    validate("coding-draw", {"seed": "x", "colour": "red"})
 except ConfigurationError as exc:
     print(exc)
 ```

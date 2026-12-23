@@ -19,7 +19,7 @@ honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
 ``verdict`` (the rating), ``followed`` (whether the rating is the shown verdict) and
 the ``reason``.
 
-The function reads no file below ``sealed/`` or ``proposals/``. It checks what the
+The function reads no file below ``sealed/``. It checks what the
 result files say about each other: the seal names ``gate.toml``, the rating names
 the page of the seal, one rater wrote both result files, they name the survivors of
 the manifest, and a verdict is the rating. The rest is left to ``babregen gate

@@ -1,0 +1,6 @@
+# review.coding.Failed { #babregen.review.coding.Failed }
+
+`review.coding.Failed`
+
+The exception of a coding whose content was checked and fails; the exit code is 1. Its
+``problems`` hold one line each, ``{path}: {message}``.

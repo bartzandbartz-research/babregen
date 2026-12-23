@@ -35,5 +35,5 @@ One key of a file kind.
 ```{python}
 from babregen.review.formats import FIELDS
 
-print([field.key for field in FIELDS["proposal-check"]])
+print([field.key for field in FIELDS["coding-seal"]])
 ```

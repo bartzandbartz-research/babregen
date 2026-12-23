@@ -1,23 +1,6 @@
 # review.gate.Checked { #babregen.review.gate.Checked }
 
-```python
-review.gate.Checked(problems, notes, reached)
-```
+`review.gate.Checked`
 
-What `check` found.
-
-## Attributes {.doc-section .doc-section-attributes}
-
-| Name     | Type                           | Description                                                         |
-|----------|--------------------------------|---------------------------------------------------------------------|
-| problems | [list](`list`)\[[str](`str`)\] | What fails, one line each; empty if the gate is in order.           |
-| notes    | [list](`list`)\[[str](`str`)\] | What `check` could not verify here, and why.                        |
-| reached  | [str](`str`)                   | How far the gate has come: ``started``, ``sealed`` or ``complete``. |
-
-## Examples {.doc-section .doc-section-examples}
-
-```{python}
-from babregen.review.gate import Checked
-
-print(Checked([], [], "sealed").reached)
-```
+What `check` found: ``problems``, ``notes`` and ``reached`` (``started``, ``sealed`` or
+``complete``). The class is the same for the gate and the coding.

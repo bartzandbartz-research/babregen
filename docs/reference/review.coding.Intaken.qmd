@@ -1,0 +1,23 @@
+# review.coding.Intaken { #babregen.review.coding.Intaken }
+
+```python
+review.coding.Intaken(ratings, counts, planted)
+```
+
+What `intake` did.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                                                        | Description                                                                                                                                                                |
+|---------|-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ratings | [int](`int`)                                                                | The number of answers in the file, one for each item.                                                                                                                      |
+| counts  | [dict](`dict`)\[[str](`str`), [int](`int`)\]                                | The runs per category.                                                                                                                                                     |
+| planted | [tuple](`tuple`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\], ...\] | The opened draw: for each drawn item ``item``, ``runs``, ``proposal`` (the planted category that the page showed), ``honest``, ``category`` (the answer) and ``followed``. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.review.coding import Intaken
+
+print(Intaken(2, {"generator": 8}, ()).ratings)
+```
