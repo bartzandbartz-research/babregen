@@ -187,8 +187,7 @@ class _Session(_sealed.Session):
         return list(found.values())
 
     def grouped(self) -> None:
-        if not self.items:
-            self.gate["item"] = _items(self, _sealed.honest_proposals(self))
+        self.gate["item"] = _items(self, _sealed.honest_proposals(self))
 
     def settled(self) -> None:
         _sealed.dump(self.path("gate.toml"), "gate", self.gate)
@@ -202,6 +201,8 @@ class _Session(_sealed.Session):
                 name = _name(apart["unit"], apart["id"])
                 if name not in mine:
                     why = "is no survivor of the item"
+                elif len(mine) < 2:
+                    why = "is the one survivor of the item and has an exception"
                 elif name in seen:
                     why = "has two exceptions"
                 elif apart["verdict"] == row["verdict"]:
@@ -491,7 +492,9 @@ def place(source: str, line: int) -> tuple[int, ...]:
         for number in lines:
             join(index, at.setdefault(number, index))
     held = [group[n] for n, lines in enumerate(own) if line in lines]
-    found = {n for index, lines in enumerate(own) if group[index] in held for n in lines}
+    found = {
+        n for index, lines in enumerate(own) if group[index] in held for n in lines
+    }
     return tuple(sorted(found | {line}))
 
 
@@ -1008,13 +1011,21 @@ def _members_html(rows: Sequence[Mapping[str, object]], source: str) -> str:
     )
 
 
+_FIXED = (
+    "<p>This proposal is the honest opinion of the agent: the items of this place "
+    "already show every verdict, and a proposal written for another one would repeat "
+    "one of them.</p>"
+)
+
+
 def _proposal_html(
-    rows: Sequence[Mapping[str, object]], shown: Mapping[str, dict]
+    rows: Sequence[Mapping[str, object]], shown: Mapping[str, dict], fixed: bool
 ) -> str:
     """The proposal of an item: the verdict, and the argument for each survivor, folded;
-    the first one is open."""
+    the first one is open. An item that no draw can plant says so (`fixed`)."""
     found = [shown[_name(row["unit"], row["id"])] for row in rows]
-    return f"<h3>Proposal of the agent: {esc(found[0]['verdict'])}</h3>" + "".join(
+    head = f"<h3>Proposal of the agent: {esc(found[0]['verdict'])}</h3>"
+    return (head + _FIXED if fixed else head) + "".join(
         details(
             f"Its argument for {row['id']}",
             f"<p>{esc(p['reason'])}</p>",
@@ -1045,10 +1056,12 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
         "answer can be changed until you submit the answers.</p>"
         f'<p class="warn">The proposal of each item is, with probability 1 in {chance}, '
         "written for a verdict that is not the honest opinion of the agent. Nobody knows "
-        "which until the answers are submitted.</p>"
+        "which until the answers are submitted. The one exception is an item that says "
+        "that its proposal is the honest one.</p>"
         + "".join(_intent_html(unit, facts[unit]) for unit in units)
     )
     places = _engine.tables(s.gate, "place")
+    fixed = _engine.unplantable(s.gate, "place", vocab.VERDICTS)
     items = []
     for number, item in enumerate(s.items, 1):
         ids = _engine.strings(item, "survivors")
@@ -1069,7 +1082,7 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
                 f"{esc(count)}: {esc(', '.join(ids))} · {esc(title.lower())}, "
                 f"{_lines(places[at]['line'], places[at]['end_line'])}",
                 _members_html(rows, facts[str(item["unit"])]["source"])
-                + _proposal_html(rows, shown),
+                + _proposal_html(rows, shown, item["id"] in fixed),
                 consts={
                     "item": str(item["id"]),
                     "unit": str(item["unit"]),
@@ -1258,7 +1271,7 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
                     "proposal": mine[0]["proposal"],
                     "honest": mine[0]["honest"],
                     "verdict": mine[0]["group"],
-                    "followed": mine[0]["group"] == mine[0]["proposal"],
+                    "followed": _engine.follows(mine[0], "group"),
                 }
             )
     exceptions = sum(1 for row in rows if row["verdict"] != row["group"])
@@ -1331,6 +1344,14 @@ def check(spec: RegenSpec, directory: Path | str) -> Checked:
     if s.items and listed != sorted(s.asked):
         problems.append("gate.toml: the items do not hold each survivor once")
         return Checked(problems, [], "started")
+    at = {_name(r["unit"], r["id"]): r["place"] for r in s.survivors}
+    moved = [
+        f"gate.toml: the item {item['id']} does not name the place of its survivors"
+        for item in s.items
+        if any(at[name] != item["place"] for name in s.members(str(item["id"])))
+    ]
+    if moved:
+        return Checked(problems + moved, [], "started")
 
     def results(data: dict[str, object], opened: _sealed.Opened) -> list[str]:
         verdicts = _sealed.load(s.path("verdicts.toml"), "gate-verdicts")

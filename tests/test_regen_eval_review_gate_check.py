@@ -145,6 +145,15 @@ def test_places_or_items_that_the_files_do_not_give_are_named(done):
     manifest.write_text(kept, encoding="utf-8")
     rewrite(manifest, "gate", lambda data: data["item"][1].update(survivors=["M003"]))
     assert problems(done)[-1] == "gate.toml: the items do not hold each survivor once"
+    # an item moved to another place, or to one that the gate does not have
+    for place in ("P1", "P9"):
+        manifest.write_text(kept, encoding="utf-8")
+        data = load(manifest, "gate")
+        data["item"][1]["place"] = place
+        manifest.write_text(dump("gate", data), encoding="utf-8")
+        assert problems(done)[-1] == (
+            "gate.toml: the item I2 does not name the place of its survivors"
+        )
 
 
 @pytest.mark.parametrize("name", ["proposals", "planted", "draw"])

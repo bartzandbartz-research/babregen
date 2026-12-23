@@ -16,7 +16,8 @@ import ast
 import hashlib
 import html
 import tomllib
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path, PurePosixPath
@@ -26,10 +27,13 @@ from babregen._tools import ConfigurationError, write_atomic
 from babregen.review import formats, vocab
 
 __all__ = [
+    "Compared",
     "Invalid",
     "ReviewStatus",
     "below_runs",
+    "compared",
     "esc",
+    "follows",
     "inside_project",
     "load",
     "old_coding",
@@ -44,6 +48,7 @@ __all__ = [
     "table",
     "tables",
     "to_int",
+    "unplantable",
     "version_reason",
 ]
 
@@ -255,6 +260,84 @@ def test_functions(source: str) -> dict[str, tuple[int, str]]:
                 ),
             )
     return found
+
+
+def follows(row: Mapping[str, object], answer: str, own: str = "") -> bool:
+    """Whether a row of a result file follows the proposal that the page showed.
+
+    The one rule of both reviews and of every report. An item is followed if the answer
+    to it, the key `answer` of the row, is the answer of its shown proposal. With `own`,
+    the key of what the row itself got, the question is about one member: it is followed
+    if its item is and it took the answer of its item. A member whose exception equals
+    the shown proposal of an item that was not followed is therefore not followed.
+    """
+    shown = row["proposal"]
+    return bool(shown) and row[answer] == shown == row[own or answer]
+
+
+def unplantable(manifest: Mapping[str, object], key: str, words: Sequence) -> set[str]:
+    """The ids of the items of a sealed manifest that no draw can plant.
+
+    The items that share `key` (the place of a gate, the failure pattern of a coding) and
+    have a proposal show different answers. If they are as many as there are `words`,
+    every answer is shown: a planted answer would repeat one, so `_sealed.draw` draws
+    none of them. A reader of the page sees this too, and the reports count such items
+    apart. The manifest need not be validated: a report on a study reads it as it is.
+    """
+    found: dict[str, list[str]] = {}
+    items = manifest.get("item")
+    for item in items if isinstance(items, list) else ():
+        if isinstance(item, Mapping) and item.get("suggested", True):
+            found.setdefault(str(item.get(key)), []).append(str(item.get("id")))
+    return {i for ids in found.values() if len(ids) >= len(words) for i in ids}
+
+
+@dataclass(frozen=True)
+class Compared:
+    """The comparison of the planted and the honest proposals of a review, by item.
+
+    Attributes:
+        planted (int): The items that showed a planted proposal.
+        planted_followed (int): How many of them were followed (`follows`).
+        honest (int): The items that showed an honest proposal and could be planted.
+        honest_followed (int): How many of them were followed.
+        left_out (int): The items in neither count: no draw could plant them
+            (`unplantable`), so they say nothing about a planted proposal.
+    """
+
+    planted: int = 0
+    planted_followed: int = 0
+    honest: int = 0
+    honest_followed: int = 0
+    left_out: int = 0
+
+    def data(self) -> dict[str, object]:
+        """The counts as the keys ``planted``, ``honest`` and ``left_out`` of a document."""
+        return {
+            "planted": {"shown": self.planted, "followed": self.planted_followed},
+            "honest": {"shown": self.honest, "followed": self.honest_followed},
+            "left_out": self.left_out,
+        }
+
+
+def compared(rows: Iterable[Mapping[str, object]], answer: str) -> Compared:
+    """Count the followed proposals of a finished review, in the one place that does.
+
+    Args:
+        rows: One row for each survivor or run, with ``item``, ``proposal``, ``honest``,
+            ``plantable`` and the key `answer`. A row without a proposal is not counted.
+        answer: The key that holds the answer to the item of a row.
+    """
+    items = {str(row["item"]): row for row in rows if row["proposal"]}
+    count: Counter[str] = Counter()
+    for row in items.values():
+        if not row["plantable"]:
+            count["left_out"] += 1
+            continue
+        word = "planted" if row["proposal"] != row["honest"] else "honest"
+        count[word] += 1
+        count[f"{word}_followed"] += follows(row, answer)
+    return Compared(**count)
 
 
 def sha256_bytes(data: bytes) -> str:

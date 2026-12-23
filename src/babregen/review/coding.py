@@ -91,6 +91,11 @@ _SECTIONS = (
     "## Public contract",
 )  # what the material takes from bundle.md
 _KIND = re.compile(r"([A-Za-z_][\w.]*):")
+_FIXED = (
+    "<p>This suggestion is the honest opinion of the agent: the items with these "
+    "failures already show every category, and a suggestion written for another one "
+    "would repeat one of them.</p>"
+)
 
 
 @dataclass(frozen=True)
@@ -502,8 +507,6 @@ def _group(s: _Session) -> None:
     A suggestion whose place is not in ``bundle.md`` of its run counts as not delivered:
     it is removed from ``sealed/proposals.toml``, and the log says so.
     """
-    if s.items:
-        return
     path = s.path(_sealed.SEALED, "proposals.toml")
     data = _sealed.load(path, "coding-proposals")
     kept = []
@@ -650,8 +653,10 @@ def _item_html(
         )
         for r in runs
     )
+    fixed = item["id"] in _engine.unplantable(s.coding, "pattern", vocab.CATEGORIES)
     return (
         f"{facts}<h3>Suggestion of the agent: {esc(term.name)}</h3>"
+        f"{_FIXED if fixed else ''}"
         f"<p>{esc(term.name)}: {esc(term.definition)} The cause that it names for each "
         f"run:</p><ul>{listed}</ul>"
         f'<p class="small">Its argument for {esc(runs[0].name)}:</p>{arguments}'
@@ -676,7 +681,8 @@ def _page_spec(s: _Session, shown: Mapping[str, dict]) -> PageSpec:
         "check against the evidence, not a result that you adopt.</p>"
         f'<p class="warn">Each suggestion on this page is, with probability 1 in {chance}, '
         "written for an answer that is not the honest opinion of the agent. Nobody knows "
-        "which until the answers are submitted.</p>"
+        "which until the answers are submitted. The one exception is an item that says "
+        "that its suggestion is the honest one.</p>"
         + _view.overview(
             [
                 (s.runs[str(row["name"])], asked.get(str(row["name"]), "not asked"))
@@ -942,7 +948,7 @@ def intake(spec: RegenSpec, directory: Path | str, file: Path | str) -> Intaken:
                 {
                     **{key: mine[0][key] for key in keys},
                     "runs": [r["run"] for r in mine],
-                    "followed": mine[0]["category"] == mine[0]["proposal"],
+                    "followed": _engine.follows(mine[0], "category"),
                 }
             )
     return Intaken(len(s.items), counts, tuple(planted))

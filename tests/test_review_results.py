@@ -18,7 +18,7 @@ from review_data import refuse_reads
 
 from babregen._tools import ConfigurationError
 from babregen.cli import main
-from babregen.review import gate, load, results, vocab
+from babregen.review import dump, gate, load, results, vocab
 
 
 def test_every_answer_of_both_vocabularies_has_an_action_and_a_known_place():
@@ -211,6 +211,43 @@ def test_a_gate_document_refuses_files_that_do_not_fit(
         results.gate_document(flow.root, flow.dir)
 
 
+def test_a_gate_document_refuses_a_verdict_under_an_item_that_does_not_hold_it(
+    tmp_path,
+):
+    flow = Flow(tmp_path)
+    flow.prepare()
+    data = load(flow.export(), "gate-rating")
+    for row in data["rating"]:
+        row["reason"] = "one reason for both items"
+    file = flow.tmp / "same.toml"
+    file.write_text(dump("gate-rating", data), encoding="utf-8")
+    gate.intake(flow.spec, flow.dir, file)
+    path = flow.dir / "verdicts.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace('item = "I2"', 'item = "I1"', 1), encoding="utf-8")
+    with pytest.raises(ConfigurationError, match="the items and the survivors"):
+        results.gate_document(flow.root, flow.dir)
+
+
+def test_an_exception_that_equals_a_planted_verdict_follows_no_proposal(tmp_path):
+    """An item is followed if its answer is the verdict that it showed. A member with a
+    verdict of its own is an exception and nothing else, whatever that verdict is."""
+    flow = Flow(tmp_path)
+    flow.prepare(drawn=["I2"])
+    planted = planted_verdict(flow)
+    answers = flow.export({"I1": "gap", "I2": "unknown"}, apart={"M004": planted})
+    done = gate.intake(flow.spec, flow.dir, answers)
+    assert [p["followed"] for p in done.planted] == [False]
+    document = results.gate_document(flow.root, flow.dir)
+    assert [r["followed"] for r in document["rows"]] == [True, False, False]
+    assert [i["followed"] for i in document["items"]] == [True, False]
+    assert document["planted"] == {"shown": 1, "followed": 0}
+    text = results.gate_report(flow.root, flow.dir)
+    assert "0 of 1 planted proposals were followed" in text
+    assert "no, planted (honest: gap), exception (item: unknown)" in text
+    assert "yes, planted" not in text and "\nplanted (" not in text
+
+
 def test_a_coding_document_exists_at_every_stage(tmp_path, monkeypatch):
     flow = Coding(tmp_path)
     empty = results.coding_document(flow.root, flow.dir)
@@ -237,6 +274,7 @@ def test_a_coding_document_exists_at_every_stage(tmp_path, monkeypatch):
         "proposal": planted,
         "honest": "generator",
         "planted": True,
+        "plantable": True,
         "category": planted,
         "followed": True,
         "reason": "RATING-I1 fixture reason",

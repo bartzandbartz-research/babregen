@@ -97,6 +97,57 @@ def test_runs_of_one_pattern_with_different_suggestions_are_different_items(tmp_
     ]
 
 
+def test_a_seal_that_failed_gives_no_item_to_a_new_honest_pass(flow, monkeypatch):
+    def fail(spec):
+        raise ConfigurationError("the page cannot be built")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_sealed, "page_sha256", fail)
+        with pytest.raises(ConfigurationError):
+            flow.prepare()
+    assert len(items(flow)) == 2 and not (flow.dir / "seal.toml").exists()
+    flow.sealed("proposals").unlink()
+    flow.prepare(honest={"a2": "records"})
+    assert [runs for _, _, runs in items(flow)] == [["a1", "a3"], ["a2"], ["b1"]]
+    assert coding.check(flow.spec, flow.dir).problems == []
+
+
+def test_prepare_draws_no_item_of_a_pattern_that_shows_every_category(
+    flow, monkeypatch
+):
+    """`prepare` gives the items of one pattern to the draw. Three items of one pattern
+    show every category: none is drawn, the page says so, and the report counts them
+    apart."""
+    honest = {"I1": "generator", "I2": "records", "I3": "evaluation", "I4": "generator"}
+    full = ["I1", "I2", "I3"]
+    seed = next(
+        seed
+        for seed in (f"{n:064x}" for n in range(10_000))
+        if set(full) & set(coding.draw(seed, honest))
+        and not coding.draw(seed, honest, together=[full])
+    )
+    monkeypatch.setattr(_sealed, "new_seed", lambda: seed)
+    proposer = flow.proposer(honest={"a2": "records", "a3": "evaluation"})
+    coding.prepare(flow.spec, flow.dir, flow.runs, proposer)
+    assert "drawn" not in load(flow.sealed("draw"), "coding-draw")
+    page = flow.page()
+    said = "This suggestion is the honest opinion of the agent: the items with these"
+    assert page.count(said) == 3 and said not in page.split('id="i4"')[1]
+    assert "The one exception is an item that says that its suggestion is the" in page
+    coding.intake(flow.spec, flow.dir, flow.export({"I2": "records"}))
+    done = results.coding_document(flow.root, flow.dir)
+    assert [i["plantable"] for i in done["items"]] == [False, False, False, True]
+    assert (done["planted"]["shown"], done["honest"], done["left_out"]) == (
+        0,
+        {"shown": 1, "followed": 0},
+        3,
+    )
+    assert (
+        "3 items are in neither count: every category was already shown for the "
+        "failure pattern, so no draw could plant a suggestion there, and the page said so"
+    ) in results.coding_report(flow.root, flow.dir)
+
+
 def test_a_run_without_a_suggestion_is_asked_without_one_and_never_drawn(tmp_path):
     flow = Flow(tmp_path)
     place = {"file": "bundle.md", "line": 9000, "end_line": 9001}

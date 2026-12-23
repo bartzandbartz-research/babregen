@@ -382,14 +382,14 @@ def _pass(
     proposer: Sequence[str],
     directory: object,
     asked: Mapping[str, str],
-) -> None:
+) -> bool:
     """One pass of the proposer, unless its file is there and right.
 
     `asked` names the items that need a proposal, each with the answer that the proposal
     must argue for, or ``""`` if the proposer chooses it. A file that is there is checked
     like a new one: a wrong file that an interrupted call or the other pass left is
     removed, and the pass runs. A wrong file of this pass is removed too, so that the next
-    call runs the pass again.
+    call runs the pass again. Returns whether the proposer ran.
     """
     target = s.path(SEALED, f"{_PASSES[name]}.toml")
     answer, planted = s.review.answer, name == "planted"
@@ -412,7 +412,7 @@ def _pass(
     if target.is_file() and wrong():
         target.unlink()
     if target.is_file():
-        return
+        return False
     try:
         _propose(s, name, proposer, directory)
         problems = wrong()
@@ -421,6 +421,7 @@ def _pass(
     if problems:
         target.unlink(missing_ok=True)
         raise Failed([f"pass {name}: {line}" for line in problems])
+    return True
 
 
 def honest_proposals(s: Session) -> dict[str, dict]:
@@ -471,13 +472,18 @@ def _drawn(s: Session, seed: str, honest: Mapping[str, dict]) -> dict[str, str]:
 def _proposed(s: Session, proposer: Sequence[str], directory: object) -> None:
     """The honest pass, the draw and, if an item was drawn, the planted pass.
 
+    The items are formed anew in every call. If the honest pass ran, the draw and the
+    planted proposals of an earlier call are removed: they belong to other proposals.
+
     Raises:
         Failed: If a pass fails, with the pass and the item in each line. `prepare`
             writes the lines to the log and raises one fixed sentence in their place.
     """
     review = s.review
-    _pass(s, "honest", proposer, directory, dict.fromkeys(s.asked, ""))
     target = s.path(SEALED, "draw.toml")
+    if _pass(s, "honest", proposer, directory, dict.fromkeys(s.asked, "")):
+        target.unlink(missing_ok=True)
+        s.path(SEALED, "planted.toml").unlink(missing_ok=True)
     s.grouped()
     if not target.is_file():
         honest = honest_proposals(s)

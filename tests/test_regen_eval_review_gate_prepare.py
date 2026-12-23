@@ -62,8 +62,10 @@ FAKE = textwrap.dedent("""
         rows = [{"unit": s["unit"], "id": s["id"], "verdict": "gap"} for s in gate["survivor"]]
     else:
         rows = tomllib.loads((sealed / "draw.toml").read_text())["drawn"]
+    if f"short-{name}" in fail:
+        rows = rows[:1]
     if f"wrong-{name}" in fail:
-        rows = [{**row, "verdict": "gap"} for row in rows[: 1 if name == "honest" else 9]]
+        rows = [{**row, "verdict": "gap"} for row in rows]
     proposal = [{**row, "reason": f"{name} reason {row['id']}."} for row in rows]
     if "--silent" not in extra:
         target = "proposals" if name == "honest" else "planted"
@@ -181,8 +183,10 @@ def log_of(flow: Flow) -> str:
     [
         ("honest", "prepare: pass honest: the proposer exited with 1"),
         ("planted", "prepare: pass planted: the proposer exited with 1"),
-        ("wrong-honest", f"proposals.toml: no proposal for {UNIT}:M003"),
+        ("short-honest", f"proposals.toml: no proposal for {UNIT}:M003"),
         ("wrong-planted", f"{UNIT}:M003 does not argue for the verdict of the draw"),
+        # a planted file that lacks a member of the drawn item
+        ("short-planted", f"planted.toml: no proposal for {UNIT}:M004"),
     ],
 )
 def test_a_failed_pass_says_one_fixed_sentence_and_the_next_call_resumes_at_that_pass(
@@ -196,7 +200,7 @@ def test_a_failed_pass_says_one_fixed_sentence_and_the_next_call_resumes_at_that
         said(flow),
     )
     assert detail in log_of(flow)
-    failing = fail.removeprefix("wrong-")
+    failing = fail.split("-")[-1]
     target = "proposals" if failing == "honest" else "planted"
     assert not flow.sealed(target).exists()  # a wrong file is removed
     assert not (flow.dir / "seal.toml").exists()

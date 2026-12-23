@@ -20,6 +20,7 @@ import re
 import sys
 import textwrap
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from conftest import git
@@ -41,9 +42,11 @@ def sha(path: Path) -> str:
 
 
 def mutation_report(root: Path, survivors: int = 3) -> dict:
-    """The data of a mutation file in which the last `survivors` of 4 mutants survived."""
+    """The data of a mutation file in which the last `survivors` of 4 mutants survived.
+    With 5 survivors the last mutant stands twice, as M004 and as M005."""
     source = (root / MODULE).read_text(encoding="utf-8")
     mutants = generate_mutants(source)
+    mutants += [replace(mutants[-1], id="M005")] * (survivors > len(mutants))
     rows = [
         {
             "id": m.id,
@@ -139,7 +142,7 @@ PROPOSER = textwrap.dedent("""
 honest verdict, and after it the survivors with another one, as ``gap,M004=output``; the
 planted proposals have the verdicts of the draw."""
 
-PLACES = {"M001": "P1", "M002": "P1", "M003": "P2", "M004": "P2"}
+PLACES = {"M001": "P1", "M002": "P1", "M003": "P2", "M004": "P2", "M005": "P2"}
 """The places of the mutants of the sample module: the ``return`` of each function. With
 three survivors ``add`` holds M002, and ``_helper`` holds M003 and M004."""
 
@@ -150,7 +153,7 @@ def items_of(honest: str, survivors: int = 3) -> tuple[dict[str, str], list[list
     default, *own = honest.split(",")
     verdict = dict(pair.split("=") for pair in own)
     found: dict[tuple[str, str], str] = {}
-    for ident in list(PLACES)[len(PLACES) - survivors :]:
+    for ident in list(PLACES)[: max(4, survivors)][-survivors:]:
         key = (PLACES[ident], verdict.get(ident, default))
         found.setdefault(key, f"I{len(found) + 1}")
     places = sorted({place for place, _ in found})

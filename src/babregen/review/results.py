@@ -32,6 +32,8 @@ __all__ = [
     "CODING_UNKNOWN_ACTION",
     "PLACES",
     "PLANTED_ACTION",
+    "SHOWN_AT_PLACE",
+    "SHOWN_FOR_PATTERN",
     "UNKNOWN_ACTION",
     "UNKNOWN_SAYS",
     "VERDICT_ACTIONS",
@@ -188,12 +190,29 @@ _NO_ESTIMATE = (
 )
 
 
-def _followed(rows: Sequence[dict[str, object]], drawn: bool) -> str:
-    """The line "k of m planted proposals were followed", or the one of the honest ones."""
-    mine = [r for r in rows if r["drawn"] == drawn]
-    k = sum(1 for r in mine if r["followed"])
-    word = "planted" if drawn else "honest"
-    return f"{k} of {len(mine)} {word} proposals were followed"
+SHOWN_AT_PLACE = "every verdict was already shown at the place"
+"""Why no draw could plant an item of a gate whose place holds three items."""
+
+SHOWN_FOR_PATTERN = "every category was already shown for the failure pattern"
+"""Why no draw could plant an item of a coding whose pattern holds three items with a
+suggestion."""
+
+
+def _compared(document: dict[str, object], what: str, shows: str) -> list[str]:
+    """The lines "k of m planted proposals were followed", the same for the honest ones,
+    and how many items are in neither count because no draw could plant them."""
+    lines = [
+        f"{document[word]['followed']} of {document[word]['shown']} {word} "  # type: ignore[index]
+        f"{what}s were followed"
+        for word in ("planted", "honest")
+    ]
+    left = document["left_out"]
+    if left:
+        lines.append(
+            f"{left} item{' is' if left == 1 else 's are'} in neither count: {shows}, "
+            f"so no draw could plant a {what} there, and the page said so"
+        )
+    return lines
 
 
 def gate_report(root: Path, directory: Path | str) -> str:
@@ -290,7 +309,7 @@ def gate_report(root: Path, directory: Path | str) -> str:
             members.setdefault("planted", []).append(name)
     lines += _table(table)
     lines += ["", "planted proposals, by item"]
-    lines += [_followed(items, True), _followed(items, False)]
+    lines += _compared(document, "proposal", SHOWN_AT_PLACE)
     if len(items) < len(rows):
         lines.append(
             f"each item is drawn with probability {vocab.PLANT_PROBABILITY}, so "
@@ -404,11 +423,7 @@ def coding_report(root: Path, directory: Path | str) -> str:
             members.setdefault("planted", []).append(name)
     lines += _table(table)
     lines += ["", "planted suggestions, by item"]
-    lines += [
-        f"{document[word]['followed']} of {document[word]['shown']} {word} "  # type: ignore[index]
-        "suggestions were followed"
-        for word in ("planted", "honest")
-    ]
+    lines += _compared(document, "suggestion", SHOWN_FOR_PATTERN)
     lines += [_NO_ESTIMATE.format("coding", "category"), ""]
     lines += _follows(CATEGORY_ACTIONS, members, list(CATEGORY_ACTIONS))
     lines += _second(members, CODING_UNKNOWN_ACTION, CODING_PLANTED_ACTION)
@@ -443,21 +458,27 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
     ``seal``. A finished gate adds ``rater``, ``rows``, ``items``, ``exceptions`` (the
     number of survivors with a verdict of their own), ``verdicts`` (the survivors per
     rating), ``planted`` and ``honest`` (each with ``shown``, the number of items with
-    proposals of that sort, and ``followed``, how many of them the answer equals).
+    proposals of that sort, and ``followed``, how many of them the answer equals) and
+    ``left_out`` (the items in neither count: their place shows every verdict, so no
+    draw could plant them).
 
     A row holds, for one survivor in the order of the manifest, ``unit``, ``id``,
     ``item``, ``proposal`` (the verdict that the page showed), ``honest`` (the verdict of
     the honest proposal), ``drawn`` (whether the two differ: the proposal was planted),
-    ``verdict`` (the rating: the answer to its item, or its exception), ``group`` (the
-    answer to its item), ``followed`` (whether the rating is the shown verdict) and the
-    ``reason``. An item holds ``item``, ``survivors`` (their ids), ``proposal``,
-    ``honest``, ``drawn``, ``verdict`` (the answer), ``followed`` and ``reason``.
+    ``plantable`` (whether a draw could plant its item), ``verdict`` (the rating: the
+    answer to its item, or its exception), ``group`` (the answer to its item),
+    ``followed`` (whether its item was followed and it took the answer of its item) and
+    the ``reason``. An item holds ``item``, ``survivors`` (their ids), ``proposal``,
+    ``honest``, ``drawn``, ``plantable``, ``verdict`` (the answer), ``followed`` (the
+    answer is the shown verdict) and ``reason``. The rule of ``followed`` is
+    `babregen.review._engine.follows`, for every report.
 
     The function reads no file below ``sealed/``. It checks what the
     result files say about each other: the seal names ``gate.toml``, the rating names
     the page of the seal, one rater wrote both result files, they name the items and the
-    survivors of the manifest, and the verdict of a survivor is the answer to its item or
-    its exception. The rest is left to ``babregen gate check``.
+    survivors of the manifest, each verdict names the item that holds its survivor there,
+    and the verdict of a survivor is the answer to its item or its exception. The rest is
+    left to ``babregen gate check``.
 
     Args:
         root: The project root.
@@ -529,14 +550,20 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
         "gate",
     )
     answers = {str(r["item"]): r for r in rated}
+    holds = {
+        (str(i["unit"]), member): str(i["id"])
+        for i in listed
+        for member in _engine.strings(i, "survivors")
+    }
     _fits(
         [(str(v["unit"]), str(v["id"])) for v in verdicts] == keys
         and list(answers) == [str(i["id"]) for i in listed]
-        and all(str(v["item"]) in answers for v in verdicts),
+        and [str(v["item"]) for v in verdicts] == [holds.get(key) for key in keys],
         rel,
         "the result files do not name the items and the survivors of gate.toml",
         "gate",
     )
+    fixed = _engine.unplantable(manifest, "place", vocab.VERDICTS)
     rows: list[dict[str, object]] = []
     items: dict[str, dict[str, object]] = {}
     for verdict in verdicts:
@@ -555,32 +582,30 @@ def gate_document(root: Path, directory: Path | str) -> dict[str, object]:
             "exception",
             "gate",
         )
-        drawn = verdict["proposal"] != verdict["honest"]
+        shared = {
+            "drawn": verdict["proposal"] != verdict["honest"],
+            "plantable": verdict["item"] not in fixed,
+        }
         rows.append(
             {
                 **verdict,
-                "drawn": drawn,
-                "followed": verdict["verdict"] == verdict["proposal"],
+                **shared,
+                "followed": _engine.follows(verdict, "group", "verdict"),
             }
         )
         item = items.setdefault(
             str(verdict["item"]),
             {c: verdict[c] for c in ("item", "proposal", "honest", "reason")}
+            | shared
             | {
-                "drawn": drawn,
                 "verdict": mine["verdict"],
-                "followed": mine["verdict"] == mine["proposal"],
+                "followed": _engine.follows(verdict, "group"),
                 "survivors": [],
             },
         )
         item["survivors"].append(verdict["id"])  # type: ignore[attr-defined]
     count = Counter(str(r["verdict"]) for r in rows)
-    for word, drawn in (("planted", True), ("honest", False)):
-        shown = [i for i in items.values() if i["drawn"] == drawn]
-        out[word] = {
-            "shown": len(shown),
-            "followed": sum(1 for i in shown if i["followed"]),
-        }
+    out.update(_engine.compared(rows, "group").data())
     out.update(
         rater=final["rater"],
         rows=rows,
@@ -599,11 +624,14 @@ def coding_document(root: Path, directory: Path | str) -> dict[str, object]:
     started coding adds ``manifest`` and ``runs``, the names of the runs; a sealed one
     ``seal``. A finished coding adds ``rater``, ``rows``, ``items``, ``categories`` (the
     runs per category), ``planted`` and ``honest`` (each with ``shown``, the number of
-    items with a suggestion of that sort, and ``followed``).
+    items with a suggestion of that sort, and ``followed``) and ``left_out`` (the items
+    in neither count: their failure pattern shows every category, so no draw could
+    plant them).
 
     A row is a row of ``categories.toml`` for one run, in the order of the manifest, with
-    ``followed`` (the category is the suggested one). An item holds ``item``, ``runs``,
-    ``proposal``, ``honest``, ``planted``, ``category``, ``followed`` and ``reason``.
+    ``followed`` (the category is the suggested one) and ``plantable`` (whether a draw
+    could plant its item). An item holds ``item``, ``runs``, ``proposal``, ``honest``,
+    ``planted``, ``plantable``, ``category``, ``followed`` and ``reason``.
 
     The function reads no file below ``sealed/``. It checks what the result files say
     about each other: the seal names ``coding.toml``, the rating names the page of the
@@ -662,10 +690,12 @@ def coding_document(root: Path, directory: Path | str) -> dict[str, object]:
     rating = _load(path / "rating.toml", "coding-rating", "coding")
     final = _load(path / "categories.toml", "coding-categories", "coding")
     answers = {str(r["item"]): r for r in _engine.tables(rating, "rating")}
+    fixed = _engine.unplantable(manifest, "pattern", vocab.CATEGORIES)
     rows = [
         {
             **row,
-            "followed": bool(row["proposal"]) and row["category"] == row["proposal"],
+            "followed": _engine.follows(row, "category"),
+            "plantable": row["item"] not in fixed,
         }
         for row in _engine.tables(final, "category")
     ]
@@ -699,25 +729,12 @@ def coding_document(root: Path, directory: Path | str) -> dict[str, object]:
             f"{row['run']}: the category is not the answer to its item",
             "coding",
         )
-        keys = (
-            "item",
-            "proposal",
-            "honest",
-            "planted",
-            "category",
-            "followed",
-            "reason",
-        )
+        keys = ("item", "proposal", "honest", "planted", "plantable", "category", "followed", "reason")  # fmt: skip
         item = items.setdefault(
             str(row["item"]), {k: row[k] for k in keys} | {"runs": []}
         )
         item["runs"].append(row["run"])  # type: ignore[attr-defined]
-    for word, drawn in (("planted", True), ("honest", False)):
-        mine = [i for i in items.values() if i["proposal"] and i["planted"] == drawn]
-        out[word] = {
-            "shown": len(mine),
-            "followed": sum(1 for i in mine if i["followed"]),
-        }
+    out.update(_engine.compared(rows, "category").data())
     count = Counter(str(r["category"]) for r in rows)
     out.update(
         rater=final["rater"],

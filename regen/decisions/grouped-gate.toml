@@ -38,13 +38,16 @@ they do so after the draw: a verdict that another item of the place shows is not
 an item for which no verdict is left is not drawn.
 (5) rating.toml has one row for each item, with a table `except` for its exceptions. The intake
 refuses an exception that names a survivor outside its item, that repeats the verdict of its
-item, or that is the second one of a survivor. verdicts.toml keeps one row for each survivor:
+item, that is the second one of a survivor, or that stands on an item with one survivor.
+verdicts.toml keeps one row for each survivor:
 its verdict, the reason of its item, the id and the answer of its item, the shown and the
 honest proposal. What follows a gate is therefore still decided survivor by survivor.
 (6) The report says how many questions were asked for how many survivors and how many
 exceptions were made. It counts the verdicts by survivor and the planted and the followed
-proposals by item. A followed planted proposal flags each member that took the verdict of the
-item.
+proposals by item. A proposal is followed if the answer to its item is its verdict. A followed
+planted proposal flags each member that took the verdict of the item; a member whose exception
+equals the planted verdict of an item that was not followed is an exception and nothing else.
+The gate, the gate report and the report on a study decide this with one function.
 (7) The vocabulary is gate/3. A directory with one question for each survivor is refused with
 one sentence that names babregen 2.0.1 as the last version that reads it.
 (8) What is lost. A proposal is no longer judged survivor by survivor: the rater reads up to
@@ -57,7 +60,15 @@ mean fewer planted proposals: for 14 survivors in 6 items the expected number fa
 two items at one place tell the rater that the agent, in its honest pass, saw two verdicts
 there; this holds for a drawn item too, and nothing is built against it. A drawn item with
 several members shows several planted arguments, which may be easier to recognise than one.
-The limits of decision one-step-gate, clause (7), hold on."""
+The limits of decision one-step-gate, clause (7), hold on.
+(9) Decided by the owner on 2026-12-23, after the review of the change: say it and count apart.
+A place with three items shows every verdict, so no draw can plant one of them, and a reader of
+the page can tell. The page therefore says at each of these items that its proposal is the
+honest one, and its general sentence names this exception, so the probability 1 in 10 that it
+states holds for every other item. The gate report and the report on a study leave these items
+out of both counts of the comparison, the followed planted and the followed honest proposals,
+and say how many were left out and why. The same holds in the coding for three items with a
+suggestion in one failure pattern. The draw and its probability are not changed."""
 approved_by = "the owner decided the rule of the place, the split by the honest verdict and the exception for each member on 2026-12-23 and approved the plan of the change; he has not yet read the text of this record"
 evidence = [
     "file:src/babregen/review/gate.py",

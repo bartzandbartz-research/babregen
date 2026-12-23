@@ -130,15 +130,19 @@ read from the page, from gate.toml, from seal.toml, from the value that prepare 
 the names and the number of the files: sealed/ holds the same files whether or not an item was
 drawn, the items of gate.toml do not depend on the draw, and seal.toml holds salted hashes,
 which differ for equal content. A sealed gate is left as it is; only a missing page is written
-again."""
+again. prepare gives the items of each place to the draw. A place with three items shows every
+verdict, so none of its items is ever drawn; the reader of the page can see this, so each of
+these items says that its proposal is the honest one, and the reports count them apart."""
 reason = """
 The planted proposal is the control that shows whether a proposal sways the rater. It controls
 something only if the rater cannot tell it from an honest proposal, and a count, a file name or
 an unsalted hash of a file with few possible contents would tell. Two items of one place with
-one verdict would tell too, because the honest proposals never give them."""
+one verdict would tell too, because the honest proposals never give them. What a reader can
+work out is said, so that the sentence about the probability stays true."""
 evaluations = [
     "test_the_draw_takes_one_item_in_ten_and_never_plants_the_honest_verdict",
     "test_the_items_of_one_place_show_different_verdicts_after_the_draw",
+    "test_prepare_draws_no_item_of_a_place_that_shows_every_verdict",
     "test_the_draw_of_a_gate_is_the_one_that_its_sealed_seed_gives",
     "test_a_drawn_item_plants_every_member_with_one_verdict_that_is_not_the_honest_one",
     "test_the_draw_is_not_readable_from_the_page_or_from_an_unsealed_file",
@@ -162,7 +166,8 @@ It shows the proposal of the agent: the verdict
 once, and the argument for each member folded, the first one open. The intent items stand once
 for a unit, in full, and below each item the tests that guard it, each with its numbered text
 folded below its name. The page states the task and says that the proposal of each item is
-planted with probability 1 in 10. The question of an item has the four options gap, output,
+planted with probability 1 in 10, but for an item that says that its proposal is the honest
+one. The question of an item has the four options gap, output,
 equivalent and unknown, none of them preselected, and a reason. An item with several members
 offers each member a list whose first entry is "as the group" and whose other entries are the
 four options. The page is deterministic. prepare may write it with the name of the rater as
@@ -191,10 +196,12 @@ tolerance of the coding). A file that is not a rating is a failure and a missing
 error. A rating may be unknown, and a rating that is the verdict of a planted proposal stands.
 The verdict of an item is the verdict of each member, but for a member with an exception, which
 has the verdict of its exception. An exception that names a survivor outside its item, that
-repeats the verdict of its item or that is the second one of a survivor is refused. intake
+repeats the verdict of its item, that is the second one of a survivor or that stands on an item
+with one survivor is refused. intake
 writes verdicts.toml with one row for each survivor: its verdict, the reason, the id and the
 answer of its item, the shown proposal and the honest proposal. It returns the drawn items
-with what the rater did, and removes .gitignore so that sealed/ is
+with what the rater did; a drawn item counts as followed if the answer to the item is its
+planted verdict, whatever an exception says. It removes .gitignore so that sealed/ is
 committed with the rating. The bytes that are archived are those that were read before the
 check; if the file is no longer these bytes when the check is done, intake refuses and archives
 nothing. It refuses a gate that is not sealed, a second intake, and a gate.toml or a sealed file
@@ -230,7 +237,8 @@ check follows the gate as far as it came and reads nothing below sealed/ before 
 exists. It names a changed mutation file or gate.toml, a seal that does not fit gate.toml, and a
 seal, a rating or verdicts that differ from their commit or that more than one commit changed;
 a file that waits for its commit is a note. It names places and survivors that the mutation
-files and the source do not give, and items that do not hold each survivor once. After the
+files and the source do not give, items that do not hold each survivor once, and an item that
+names another place than that of its survivors. After the
 intake it names a sealed file that is
 missing or has another hash than the seal holds, a draw that its seed does not give, a planted
 verdict that is the honest one, planted proposals that are not those of the drawn items, items
@@ -273,13 +281,16 @@ invariant = """
 prepare runs the manifest, the honest pass of the proposer, the draw, the planted pass if an
 item was drawn, the seal and the page, each only if its file is missing, so a call after a
 failure resumes at the step that failed. The items are formed after the honest pass and are
-written to gate.toml only with the seal, so the planted pass does not read them. The proposer
+written to gate.toml only with the seal, so the planted pass does not read them. Every call
+forms them anew from the honest proposals, and a call in which the honest pass ran removes the
+draw and the planted proposals of an earlier call: items or a draw that a failed seal left are
+never sealed with other proposals. The proposer
 is an argument list that runs without a
 shell, in the project root, with {pass} and {dir} replaced in each word; its output goes to
 sealed/propose.log and never to the terminal, and neither the terminal nor the returned value
 names a verdict or a drawn item. A pass fails if the proposer does not start, exits non-zero,
 exits 0 without its file, or writes a file that does not fit the survivors or the verdicts of
-the draw. Every such failure raises the same sentence, which names the log and neither the pass
+the draw, such as a planted file that lacks a member of a drawn item. Every such failure raises the same sentence, which names the log and neither the pass
 nor a mutant; the pass, the mutant and the cause are appended to sealed/propose.log. A proposal
 file is checked whether this call or an earlier one wrote it, and a wrong one is removed, so
 that the pass runs again. An empty proposer is refused."""
@@ -297,6 +308,7 @@ evaluations = [
     "test_prepare_substitutes_pass_and_dir_and_runs_in_the_project_root",
     "test_prepare_without_a_proposer_is_an_error_of_the_input",
     "test_the_items_are_not_in_the_gate_file_before_the_seal",
+    "test_a_seal_that_failed_gives_no_item_and_no_draw_to_a_new_honest_pass",
 ]
 decisions = ["one-step-gate", "grouped-gate"]
 

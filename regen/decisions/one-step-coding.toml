@@ -77,7 +77,11 @@ chance less likely and not impossible. With few items a study often has no drawn
 counts of one study support no estimate; they are pooled over studies. A person who operates
 the coding and also rates can open sealed/ at any time: the files cannot enforce that nobody
 does before the submission. Times come from the clock of the browser. One rater serves each
-directory."""
+directory.
+(9) Corrected on 2026-12-23 by decision grouped-gate, clause (9): three items with a suggestion
+in one failure pattern show every category, so no draw can plant one of them, and a reader of
+the page can tell. Each of these items says on the page that its suggestion is the honest one,
+and the reports leave them out of both counts of clause (6) and say how many they are."""
 approved_by = "the owner decided clauses (1), (2), (4) and the dropping of confidence and gap report on 2026-12-23 and approved the plan of the change; he has not yet read the text of this record"
 evidence = [
     "file:src/babregen/review/coding.py",

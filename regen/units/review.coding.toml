@@ -135,8 +135,13 @@ draw gives, from a seed and the honest category of each item, the drawn items wi
 assigned to each, using SHA-256 only: the same input gives the same draw, each item is drawn
 with probability 0.1, and the assigned category is never the honest one. The items of one
 failure pattern show different categories after the draw as before it: a category that another
-item of the pattern shows is not assigned, and an item with no category left is not drawn. The
-items are written to coding.toml with the seal and not before. A drawn item shows the
+item of the pattern shows is not assigned, and an item with no category left is not drawn.
+prepare gives the items of each pattern to the draw. Three items with a suggestion in one
+pattern show every category, so none of them is ever drawn; the reader can see this, so each
+of them says on the page that its suggestion is the honest one. The
+items are written to coding.toml with the seal and not before, and every call of prepare forms
+them anew from the honest suggestions, so items that a failed seal left are never sealed with
+other suggestions. A drawn item shows the
 planted suggestion for every run of it. A run whose suggestion was not delivered, or names a
 place that bundle.md of the run does not hold, forms an item without a suggestion that is never
 drawn and is answered like the others."""
@@ -147,6 +152,8 @@ must be reproducible from the archive."""
 evaluations = [
     "test_the_draw_is_reproducible_and_never_plants_the_honest_category",
     "test_a_run_without_a_suggestion_is_asked_without_one_and_never_drawn",
+    "test_prepare_draws_no_item_of_a_pattern_that_shows_every_category",
+    "test_a_seal_that_failed_gives_no_item_to_a_new_honest_pass",
 ]
 decisions = ["one-step-coding"]
 
@@ -255,7 +262,9 @@ scope = "intake, babregen coding report: the planted suggestions"
 invariant = """
 intake returns each drawn item with the planted category, the honest category, the answer and
 whether the answer followed. The report counts by item: k of m planted suggestions were
-followed, and j of the honest ones. It prints no rate, flags the runs of a followed planted
+followed, and j of the honest ones. An item that no draw could plant, because its failure
+pattern already showed every category, is in neither count, and the report says how many
+these are and why. It prints no rate, flags the runs of a followed planted
 item for a new coding with the honest suggestion, and says that the counts are pooled over
 studies."""
 reason = """

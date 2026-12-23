@@ -23,6 +23,7 @@ from gate_project import (
     REPORT,
     UNIT,
     Flow,
+    items_of,
     mutation_report,
     page_facts,
     sha,
@@ -120,10 +121,15 @@ def test_a_statement_is_joined_to_its_reader_inside_one_function_only():
         shadow = f"def f():\n    a = 1\n    {inner}\n    return g\n"
         assert gate.place(shadow, 2) == (2,), inner
     assert gate.place("def f(ys):\n    x = 1\n    return [x for x in ys]\n", 2) == (2,)
-    closure = "def f():\n    a = 1\n    def g(b=1):\n        return a\n    return g, g\n"
+    closure = (
+        "def f():\n    a = 1\n    def g(b=1):\n        return a\n    return g, g\n"
+    )
     assert place_of(closure)[1:4] == [(2, 3), (2, 3), (4,)]
     # the first iterable of a comprehension and a default are read in the function
-    assert gate.place("def f(x):\n    x = x + 1\n    return [x for x in x]\n", 2) == (2, 3)
+    assert gate.place("def f(x):\n    x = x + 1\n    return [x for x in x]\n", 2) == (
+        2,
+        3,
+    )
     assert gate.place("def f():\n    a = 1\n    return lambda a=a: a\n", 2) == (2, 3)
 
 
@@ -145,7 +151,9 @@ def test_handlers_cases_decorators_and_shared_lines_have_their_places():
     ]  # fmt: skip
     # the decorators of a definition and its header are one place; the statements of a
     # definition inside a function have their own places
-    decorated = "@dec(1,\n     2)\ndef f():\n    def g():\n        return 1\n    return g\n"
+    decorated = (
+        "@dec(1,\n     2)\ndef f():\n    def g():\n        return 1\n    return g\n"
+    )
     assert place_of(decorated) == [(1, 2, 3)] * 3 + [(4,), (5,), (6,)]
     # a mutant has no column: the statements of one line are one place
     line = "def f(q):\n    a = q + 1; b = q + 2\n    print(a)\n    print(b)\n"
@@ -340,6 +348,80 @@ def test_the_items_are_not_in_the_gate_file_before_the_seal(flow, monkeypatch):
     assert gate.status(other.spec, other.dir).stage == "started"
 
 
+def test_a_seal_that_failed_gives_no_item_and_no_draw_to_a_new_honest_pass(
+    flow, monkeypatch
+):
+    """The seal fails after it wrote the items; the honest proposals are then made again
+    with other verdicts. The items are formed anew, and so is the draw."""
+
+    def fail(spec):
+        raise ConfigurationError("the page cannot be built")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_sealed, "page_sha256", fail)
+        with pytest.raises(ConfigurationError):
+            flow.prepare(drawn=["I2"])
+    assert not (flow.dir / "seal.toml").exists()
+    assert len(items(flow)) == 2 and flow.sealed("planted").is_file()
+    old = load(flow.sealed("draw"), "gate-draw")
+    assert [d["id"] for d in old["drawn"]] == ["M003", "M004"]
+    flow.sealed("proposals").unlink()
+    flow.prepare(honest="output,M004=equivalent")
+    assert items(flow) == [
+        ("I1", "P1", ["M002"]),
+        ("I2", "P2", ["M003"]),
+        ("I3", "P2", ["M004"]),
+    ]
+    new = load(flow.sealed("draw"), "gate-draw")
+    assert new["seed"] != old["seed"] and "drawn" not in new
+    assert "proposal" not in load(flow.sealed("planted"), "gate-proposals")
+    assert re.findall(r"Proposal of the agent: (\w+)", flow.page()) == [
+        "output",
+        "output",
+        "equivalent",
+    ]
+    assert gate.check(flow.spec, flow.dir).problems == []
+
+
+def test_prepare_draws_no_item_of_a_place_that_shows_every_verdict(
+    tmp_path, monkeypatch
+):
+    """`prepare` gives the items of one place to the draw. Three items at one place show
+    every verdict: none is drawn, the page says so, and the report counts them apart."""
+    honest = "gap,M004=output,M005=equivalent"
+    verdicts, together = items_of(honest, 5)
+    full = {"I2", "I3", "I4"}
+    seed = next(
+        seed
+        for seed in (f"{n:064x}" for n in range(10_000))
+        if full & set(gate.draw(seed, verdicts))
+        and not gate.draw(seed, verdicts, together=together)
+    )
+    flow = Flow(tmp_path, survivors=5)
+    monkeypatch.setattr(_sealed, "new_seed", lambda: seed)
+    gate.prepare(flow.spec, flow.dir, [flow.root / REPORT], flow.proposer(honest))
+    assert "drawn" not in load(flow.sealed("draw"), "gate-draw")
+    page = flow.page()
+    said = "This proposal is the honest opinion of the agent: the items of this place"
+    assert page.count(said) == 3 and said not in page.split('id="i2"')[0]
+    assert "The one exception is an item that says that its proposal is the" in page
+    gate.intake(flow.spec, flow.dir, flow.export({"I2": "gap"}))
+    done = results.gate_document(flow.root, flow.dir)
+    assert [i["plantable"] for i in done["items"]] == [True, False, False, False]
+    assert (done["planted"]["shown"], done["honest"], done["left_out"]) == (
+        0,
+        {"shown": 1, "followed": 0},
+        3,
+    )
+    lines = results.gate_report(flow.root, flow.dir).splitlines()
+    at = lines.index("planted proposals, by item")
+    assert lines[at + 2] == "0 of 1 honest proposals were followed"
+    assert lines[at + 3] == (
+        "3 items are in neither count: every verdict was already shown at the place, "
+        "so no draw could plant a proposal there, and the page said so"
+    )
+
+
 def test_the_draw_takes_one_item_in_ten_and_never_plants_the_honest_verdict():
     assert PLANT_PROBABILITY == 0.1
     honest = {f"I{n}": WORDS[n % 3] for n in range(20_000)}
@@ -509,12 +591,16 @@ def test_a_gate_directory_of_an_earlier_babregen_is_refused_in_one_sentence(flow
 def test_the_removed_lines_of_a_change_are_lines_of_the_file_with_their_numbers():
     source = "def f(x, g):\n    out = g(x,\n            'a',\n            2)  # two\n    return out\n"
     mutant = next(m for m in generate_mutants(source) if m.operator == "constant")
-    row = {k: getattr(mutant, k) for k in ("id", "line", "end_line", "operator", "diff")}
+    row = {
+        k: getattr(mutant, k) for k in ("id", "line", "end_line", "operator", "diff")
+    }
     text = gate._members_html([row], source)
     # the diff is made from the unparsed module, in which the statement stands on line 2
     assert (mutant.line, "-    out = g(x, 'a', 2)" in mutant.diff) == (4, True)
     assert '<span class="d">-    4              2)  # two</span>\n' in text
-    assert "out = g(x, &#x27;a&#x27;, 3)</span>" in text and text.count('class="d"') == 1
+    assert (
+        "out = g(x, &#x27;a&#x27;, 3)</span>" in text and text.count('class="d"') == 1
+    )
     assert "They are written from the syntax tree" in text
 
 
@@ -678,6 +764,7 @@ def test_an_exception_gives_one_member_its_own_verdict(flow):
         (1, {"id": "M009", "verdict": "gap"}, "I2: .*M009 is no survivor of the item"),
         (1, {"id": "M004", "verdict": "output"}, "M004 has an exception that repeats"),
         (1, {"id": "M003", "verdict": "gap"}, "I2: .*M003 has two exceptions"),
+        (0, {"id": "M002", "verdict": "gap"}, "M002 is the one survivor of the item"),
     ],
 )
 def test_an_exception_outside_its_item_or_equal_to_its_verdict_is_refused(

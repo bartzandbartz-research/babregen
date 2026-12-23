@@ -583,6 +583,40 @@ def test_a_reason_is_required_exactly_when_the_final_category_differs_from_the_o
     assert json.loads(done.stdout) == [True, False, True, True, False]
 
 
+PROBLEM_DRIVER = """
+const fs = require("fs");
+const data = { questions: [{ key: "verdict" }, { key: "own" }] };
+const problem = new Function("data", "blocks", "isRequired",
+  fs.readFileSync(process.argv[2], "utf8") + "; return problem;")(data, form => form, () => false);
+const form = [{ dataset: { q: "verdict", kind: "radio" } },
+              { dataset: { q: "own", kind: "apart", of: "verdict" } }];
+const ask = own => problem(form, { verdict: "gap", own: own }, { consts: {} });
+process.stdout.write(JSON.stringify([ask({ M002: "output" }), ask({ M002: "output", M003: "gap" })]));
+"""
+
+
+@needs_node
+def test_the_script_refuses_a_part_that_repeats_the_answer_of_its_item(tmp_path):
+    """The rule of the page before a save, run on the function of the built page."""
+    page = build_page(gate_spec())
+    head = page.index("function problem(")
+    (tmp_path / "problem.js").write_text(
+        page[head : page.index("function progress(")], encoding="utf-8"
+    )
+    (tmp_path / "driver.js").write_text(PROBLEM_DRIVER, encoding="utf-8")
+    done = subprocess.run(
+        [NODE, str(tmp_path / "driver.js"), str(tmp_path / "problem.js")],
+        capture_output=True,
+        check=True,
+        timeout=60,
+        encoding="utf-8",
+    )
+    assert json.loads(done.stdout) == [
+        "",
+        'M003: choose "as the group" or another answer than that of the group',
+    ]
+
+
 STORE_DRIVER = """
 const fs = require("fs");
 const createStore = new Function(fs.readFileSync(process.argv[2], "utf8") + "; return createStore;")();
