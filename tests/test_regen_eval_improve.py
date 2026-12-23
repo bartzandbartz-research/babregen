@@ -762,8 +762,10 @@ def test_answers_are_kept_usable_if_a_patch_would_not_apply(
     "item",
     [
         'id = "C-3"\nscope = "scale"\ninvariant = "scale(3) is 6"\nreason = "x"\n',
-        'id = \'C-3\'\nscope = "scale"\ninvariant = "scale(3) is 6"\n'
-        'reason = "x"\nevaluations = []\n',
+        (
+            'id = \'C-3\'\nscope = "scale"\ninvariant = "scale(3) is 6"\n'
+            'reason = "x"\nevaluations = []\n'
+        ),
     ],
 )
 def test_an_intent_item_without_a_list_or_in_single_quotes_takes_a_name(tmp_path, item):
