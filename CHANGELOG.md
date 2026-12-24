@@ -1,4 +1,28 @@
 
+## [3.1.0](https://github.com/bartzandbartz-research/babregen/compare/v3.0.0...v3.1.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* **review:** link the files of the coding page and order its runs by number ([68635e7](https://github.com/bartzandbartz-research/babregen/commit/68635e7095ee2dfe37c3c8abac5c374c8d05938a))
+* **review:** mark removed words in red and new words in green on the page of the suggestions ([88975f3](https://github.com/bartzandbartz-research/babregen/commit/88975f331e595cc880bd254c3a38310fe1142d0b))
+* **review:** name the suggested sentences that change the same lines ([f4c6b21](https://github.com/bartzandbartz-research/babregen/commit/f4c6b21fb5eb911590d9053bed5e7542fe9c6ac4))
+* **report:** say whether a study has the seeds of the study before it ([ea13960](https://github.com/bartzandbartz-research/babregen/commit/ea13960c247d7a50da3a9c612c7eb229eb0590c2))
+
+
+### Documentation
+
+* **tutorials:** the changes of a study come before its report ([e379d98](https://github.com/bartzandbartz-research/babregen/commit/e379d988b7dcb706f5f0a8aaed0b5a9caaf003d9))
+* **tutorials:** take the proposer of the suggestions as the examples have it now ([a9d5236](https://github.com/bartzandbartz-research/babregen/commit/a9d5236cc7cd66c05f909cd1219005159b988a81))
+* **tutorials:** name the tag of the examples for release 3.1.0 ([8aa7e8d](https://github.com/bartzandbartz-research/babregen/commit/8aa7e8db9be9b654b560287ea1ad739f2c535f20))
+* **tutorials:** the setup page expects babregen 3.1.0 ([b89186a](https://github.com/bartzandbartz-research/babregen/commit/b89186aa173b40bc1c091efadda3b1aa0168d446))
+
+
+### Features
+
+* **report:** recommend the changes that are left before the report ([8a6f22e](https://github.com/bartzandbartz-research/babregen/commit/8a6f22e27e0706526d324c1d2e5720b96e5af10b))
+
+
 ## [3.0.0](https://github.com/bartzandbartz-research/babregen/compare/v2.0.1...v3.0.0) (2026-12-24)
 
 
