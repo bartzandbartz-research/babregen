@@ -244,7 +244,8 @@ def main() -> int:
         for seed in range(1, args.tries + 1):
             try:
                 reply = ask(args.endpoint, args.model, one["system"], one["body"], seed)
-                (args.dir / "sealed" / f"reply-{name}-{seed}.txt").write_text(reply)
+                # the log of the proposer keeps the reply: babregen appends this output to it
+                print(f"reply for {name}, try {seed}:\n{reply}\n")
                 blocks += proposals(reply, one)
                 break
             except (ValueError, KeyError, TypeError, AttributeError) as error:
