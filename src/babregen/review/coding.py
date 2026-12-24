@@ -156,6 +156,14 @@ class Intaken:
 # ------------------------------------------------------------------ runs and patterns
 
 
+def _by_number(name: str) -> list[tuple[int, str]]:
+    """A sort key that reads the digits of a name as numbers."""
+    return [
+        (int(part), "") if part.isdigit() else (-1, part)
+        for part in re.split(r"(\d+)", name)
+    ]
+
+
 def _lines(run: Run, name: str) -> list[str]:
     """The lines of a file of the run directory; empty if there is none."""
     file = run.path / name
@@ -379,6 +387,8 @@ def _start(spec: RegenSpec, directory: Path | str, runs: Sequence[Path | str]) -
         if any(run.name == other.name for other, _ in read):
             raise ConfigurationError(f"{rel}: a run named {run.name} is given twice")
         read.append((run, rel))
+    # seed 2 before seed 10: the digits of a name count as a number
+    read.sort(key=lambda pair: _by_number(pair[0].name))
     tables, patterns = _described(read)
     if not patterns:
         raise ConfigurationError(
@@ -587,15 +597,58 @@ def draw(
     return _sealed.draw(seed, honest, _WORDS, probability, together)
 
 
-def _fails_html(run: Run) -> str:
+def _file_link(s: _Session | None, path: Path, html: str, line: int = 0) -> str:
+    """`html` as a link to a file, relative to the review directory. A `line` is kept as
+    ``data-line`` for an interface that opens the file in an editor. Without a session,
+    or if the file does not exist, `html` stands as it is."""
+    if s is None or not path.is_file():
+        return html
+    href = esc(Path(os.path.relpath(path, s.dir)).as_posix())
+    at = f' data-line="{line}"' if line else ""
+    return f'<a href="{href}" title="{href}"{at}>{html}</a>'
+
+
+def _test_link(s: _Session | None, nodeid: str) -> str:
+    """The name of an evaluation, linked to the line of the test file that defines it."""
+    file, _, name = nodeid.partition("::")
+    html = f"<code>{esc(name or nodeid)}</code>"
+    path = s.root / file if s and name else None
+    if path is None or not path.is_file():
+        return html
+    opens = re.compile(rf"\s*def {re.escape(name.split('[', 1)[0])}\(")
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    line = next((n for n, text in enumerate(lines, 1) if opens.match(text)), 0)
+    return _file_link(s, path, html, line)
+
+
+def _error_html(s: _Session | None, run: Run, error: str) -> str:
+    """One line of error, with its ``file:line`` linked. A line in the module of the unit
+    is a line of the rebuild, so the link opens the module of the final attempt in the
+    run directory and not the module of the project."""
+    where = _view.CRASH_AT.match(error)
+    if s is None or not where:
+        return f"<code>{esc(error)}</code>"
+    module = candidate_file(run, run.final_attempt) if run.final_attempt else None
+    rebuilt = module and Path(where[1]).stem == module.name.rsplit("-", 1)[0]
+    path = module if rebuilt else s.root / where[1]
+    place = _file_link(s, path, esc(f"{where[1]}:{where[2]}"), int(where[2]))
+    return f"<code>{place}{esc(error[where.end(2) :])}</code>"
+
+
+def _fails_html(run: Run, s: _Session | None = None) -> str:
     """What fails in a run: each evaluation with the intent item that names it and one
-    line of error, at most `_SHOWN` of them."""
+    line of error, at most `_SHOWN` of them. With a session the evaluation, the line of
+    ``bundle.md`` and the place of the error are links."""
     bundle = _lines(run, "bundle.md")
     failures = _failures(run)
+
+    def records(line: int) -> str:
+        return _file_link(s, run.path / "bundle.md", "<code>bundle.md</code>", line)
+
     rows = "".join(
-        f"<li><code>{esc(name.split('::', 1)[-1] or line)}</code>"
-        f"{_view.intent_note(bundle, name.split('::', 1)[-1]) if name else ''}"
-        f"<br><code>{esc(error[:200])}</code></li>"
+        f"<li>{_test_link(s, name) if name else f'<code>{esc(line)}</code>'}"
+        f"{_view.intent_note(bundle, name.split('::', 1)[-1], records) if name else ''}"
+        f"<br>{_error_html(s, run, error[:200])}</li>"
         for line, name, error in failures[:_SHOWN]
     )
     kinds = {"SKIPPED": "skipped evaluation", "FAIL": "failing dependent"}
@@ -616,14 +669,13 @@ def _fails_html(run: Run) -> str:
 def _links(s: _Session, run: Run) -> str:
     """Links to the files of a run, relative to the review directory.
 
-    The text of a link says what the file is, and its title is the path. The files of
-    every run have the same names, so a name as the text would make the links of the runs
-    of one item look like one file.
+    The text of a link names the file as the page names it elsewhere (``bundle.md``, the
+    module, the test output), and its title is the path, which tells the runs apart.
     """
     n = run.final_attempt
     module = candidate_file(run, n) if n else None
     files = [
-        ("bundle.md", "records"),
+        ("bundle.md", "bundle.md"),
         *([(module.name, f"module of attempt {n}")] if module else []),
         (f"evaluations-{n}.txt", f"test output of attempt {n}"),
     ]
@@ -659,14 +711,29 @@ def _causes_html(s: _Session, runs: Sequence[Run], shown: Mapping[str, dict]) ->
     for record, blamed in cited.items():
         count = sum(map(len, blamed.values()))
         runs_ = f"{count} run{'s' * (count != 1)}"
+        first = next(iter(blamed.values()))[0]
         out.append(
-            f"<h4>The records, <code>bundle.md</code> {_span(record)}, cited for "
-            f"{runs_}</h4>{_view.quote(*record)}"
+            "<h4>The records, "
+            + _file_link(
+                s,
+                first.path / "bundle.md",
+                "<code>bundle.md</code>",
+                record[0] if record else 0,
+            )
+            + f" {_span(record)}, cited for {runs_}</h4>{_view.quote(*record)}"
             if record
             else f"<h4>No place in the records is named for {runs_}</h4>"
         )
         for rebuild, members in blamed.items():
-            names = ", ".join(f"<code>{esc(r.name)}</code>" for r in members)
+            names = ", ".join(
+                _file_link(
+                    s,
+                    candidate_file(r, r.final_attempt) or r.path,
+                    f"<code>{esc(r.name)}</code>",
+                    rebuild[0] if rebuild else 0,
+                )
+                for r in members
+            )
             out.append(
                 f'<p class="small">The rebuild, {_span(rebuild)} of the module of '
                 f"{names}:</p>{_view.quote(*rebuild, code=True)}"
@@ -694,7 +761,7 @@ def _item_html(
     s: _Session, item: Mapping[str, object], shown: Mapping[str, dict]
 ) -> str:
     runs = [s.runs[name] for name in _engine.strings(item, "runs")]
-    facts = _fails_html(runs[0])
+    facts = _fails_html(runs[0], s)
     if not item["suggested"]:
         listed = "".join(
             f"<li><code>{esc(r.name)}</code> ({_links(s, r)})</li>" for r in runs

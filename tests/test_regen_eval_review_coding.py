@@ -189,7 +189,10 @@ def test_the_place_of_a_suggestion_is_copied_from_the_bundle_of_its_run(tmp_path
     flow.prepare(place={"a1": record | rebuild, "a2": record | rebuild, "a3": record})
     page = flow.page()
     # the place of the records stands once, with its line number and its code marked
-    head = "<h4>The records, <code>bundle.md</code> line 35, cited for 3 runs</h4>"
+    head = (
+        '<h4>The records, <a href="../a1/bundle.md" title="../a1/bundle.md" '
+        'data-line="35"><code>bundle.md</code></a> line 35, cited for 3 runs</h4>'
+    )
     quoted = (
         '<span class="n">  35</span>  - invariant: The result is an <code>int</code> '
         "and is exact"
@@ -197,8 +200,11 @@ def test_the_place_of_a_suggestion_is_copied_from_the_bundle_of_its_run(tmp_path
     assert page.count(head) == 1 and page.count(quoted) == 1
     # the lines of the rebuild stand once for the runs that name them, below the record
     blamed = (
-        '<p class="small">The rebuild, line 12 of the module of <code>a1</code>, '
-        "<code>a2</code>:</p><pre>  12      return round(PHI**n / 5**0.5)</pre>"
+        '<p class="small">The rebuild, line 12 of the module of '
+        '<a href="../a1/fibonacci-1.py" title="../a1/fibonacci-1.py" data-line="12">'
+        "<code>a1</code></a>, "
+        '<a href="../a2/fibonacci-1.py" title="../a2/fibonacci-1.py" data-line="12">'
+        "<code>a2</code></a>:</p><pre>  12      return round(PHI**n / 5**0.5)</pre>"
     )
     assert page.count(blamed) == 1 and page.index(head) < page.index(blamed)
     # each run stands below the places that its suggestion names: a3 names no rebuild
@@ -328,10 +334,21 @@ def test_the_page_asks_three_answers_and_unknown_and_preselects_none(flow):
     assert all(f"<tr><td>{name}</td>" in page for name in RUNS)
     assert "DID NOT RAISE TypeError" in page and "with pytest.raises" not in page
     assert 'href="../a1/bundle.md"' in page and str(flow.root) not in page
-    # the runs name their files alike, so the text of a link says what the file is
-    assert '<a href="../a2/bundle.md" title="../a2/bundle.md">records</a>' in page
+    # a link names its file as the page does, and its title tells the runs apart
+    assert '<a href="../a2/bundle.md" title="../a2/bundle.md">bundle.md</a>' in page
     assert re.search(r'title="\.\./a2/[\w-]+\.py">module of attempt \d</a>', page)
-    assert ">test output of attempt 1</a>" in page and ">bundle.md</a>" not in page
+    assert ">test output of attempt 1</a>" in page and ">records</a>" not in page
+    # an evaluation, the line of bundle.md that names it and the place of an error open
+    # the file at its line
+    assert re.search(
+        r'<a href="[./]+/tests/test_regen_eval_fibonacci\.py" title="[^"]+" '
+        r'data-line="\d+"><code>test_\w+</code></a> &middot; named by intent [\w-]+, '
+        r'<a href="\.\./a1/bundle\.md" title="[^"]+" data-line="\d+"><code>bundle\.md',
+        page,
+    )
+    assert re.search(
+        r'<code><a href="[^"]+" title="[^"]+" data-line="\d+">[\w/.]+:\d+</a>: ', page
+    )
     assert page.count("data-submit-button") >= 1 and "data-submit-below" in page
 
 
@@ -753,3 +770,12 @@ def test_the_proposer_scripts_refuse_an_over_size_request_before_sending(tmp_pat
     assert "excerpt = " in (rated.dir / "gate.toml").read_text()
     assert characters < len((rated.dir / "gate.toml").read_text()) + 20_000
     assert size < 12_000
+
+
+def test_the_runs_of_a_coding_stand_in_the_order_of_their_numbers():
+    names = ["update-seed10-try1", "update-seed2-try1", "update-seed1-try1"]
+    assert sorted(names, key=coding._by_number) == [
+        "update-seed1-try1",
+        "update-seed2-try1",
+        "update-seed10-try1",
+    ]

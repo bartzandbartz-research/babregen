@@ -14,7 +14,7 @@ the same.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from babregen.review._engine import esc
 from babregen.review.runs import Run, evaluation_outcomes
@@ -163,9 +163,12 @@ def strip(run: Run, label: str) -> str:
     )
 
 
-def intent_note(bundle: list[str] | None, name: str) -> str:
+def intent_note(
+    bundle: list[str] | None, name: str, link: Callable[[int], str] | None = None
+) -> str:
     """``named by intent ID, bundle.md line N`` for the intent of the bundle that lists the
-    evaluation `name`; empty if none does."""
+    evaluation `name`; empty if none does. `link` gives the HTML of the file name for a
+    line, so that a page can link it."""
     function = name.split("[", 1)[0]
     word = re.compile(rf"(?<![\w.]){re.escape(function)}(?![\w.])")
     text = bundle or []
@@ -181,10 +184,8 @@ def intent_note(bundle: list[str] | None, name: str) -> str:
         said = next(
             (i for i in range(head, at) if text[i].startswith("- invariant:")), head
         )
-        return (
-            f" &middot; named by intent {esc(title)}, <code>bundle.md</code> "
-            f"line {said + 1}"
-        )
+        file = link(said + 1) if link else "<code>bundle.md</code>"
+        return f" &middot; named by intent {esc(title)}, {file} line {said + 1}"
     return ""
 
 

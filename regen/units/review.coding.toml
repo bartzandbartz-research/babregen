@@ -103,15 +103,20 @@ The line of error is the first crash line of pytest; where that is a bare assert
 `assert False`, it is the first line of the explanation that holds the compared values. Where a
 run has more than five failures, the page says how many it has of each kind: failing
 evaluations, skipped evaluations and failing dependents. The page
-links the files of a run by relative paths with a text that says what each file is and the
-path as the title, and holds a second button for the submission below
-the table of the answers."""
+links the files of a run by relative paths with the path as the title: bundle.md under its
+name, the module and the test output of the final attempt. A failing evaluation is a link to
+its test function, and the line of bundle.md that names it, the place of an error, a cited
+place of the records and a blamed place of a rebuild are links that carry their line. A place
+of an error in the module of the unit opens the module of the final attempt in the run
+directory. The runs stand in the order of the numbers in their names, seed 2 before seed 10.
+The page holds a second button for the submission below the table of the answers."""
 reason = """
 A preselected answer is an anchor. The owner chose the three answers on 2026-12-23 in the place
 of the five categories of the earlier codebook, and dropped the confidence and the question on
 the gap report."""
 evaluations = [
     "test_the_page_asks_three_answers_and_unknown_and_preselects_none",
+    "test_the_runs_of_a_coding_stand_in_the_order_of_their_numbers",
     "test_a_bare_assertion_shows_the_compared_values",
     "test_the_page_counts_what_fails_by_kind_when_it_shows_a_part",
 ]
