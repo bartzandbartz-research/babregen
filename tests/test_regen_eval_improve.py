@@ -544,7 +544,9 @@ def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
         "Now, from line" in page
         and "Suggested. What is new is marked in green:" in page
     )
-    assert "pre.change.words .d{background:#f5b5ad" in page and "line-through" in page
+    # added text is green and removed text is red, as in the interface
+    assert "pre.change .a{background:#e6f2e8;color:#1d6b2f}" in page
+    assert "pre.change .d{background:#fbe9e9;color:#a01818}" in page and "line-through" in page
     assert '<pre class="change words">' in page and '<span class="a">' in page
     assert "<p data-sentence>" in page
     # the failure is the line with its file, and the whole evaluation can be opened

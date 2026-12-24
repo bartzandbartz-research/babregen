@@ -68,7 +68,7 @@ fieldset label{display:inline-block;margin:.2rem 1.1rem .2rem 0}
 fieldset label.choice{display:block;border:1px solid #d8d8d2;border-radius:6px;padding:.35rem .6rem;margin:.3rem 0}
 fieldset label.choice .small{display:block;margin-left:1.5rem}
 .warn{border:1px solid #a05a00;border-radius:6px;padding:.3rem .6rem;margin:.5rem 0}
-pre.change .a{background:#e3ecdf}pre.change .d{background:#efe0dc}pre.change .m{background:#fff3cd}
+pre.change .a{background:#e6f2e8;color:#1d6b2f}pre.change .d{background:#fbe9e9;color:#a01818}pre.change .m{background:#fff3cd}
 fieldset label.part{display:block}select{font:inherit;margin-left:.5rem}
 label.text{display:block;font-weight:600;margin:.7rem 0}
 textarea.code{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre;tab-size:4}
@@ -80,9 +80,9 @@ svg{vertical-align:middle}svg text{font:11px system-ui,sans-serif;fill:#1a1a1a}
 table.ov td,table.ov th{vertical-align:middle}
 section:has([data-sentence]) form:not(:has(input[value="change"]:checked)) label[data-kind="code"]{display:none}
 pre.change.words{white-space:pre-wrap}
-pre.change.words .d{background:#f5b5ad;color:#6d1208;text-decoration:line-through;font-weight:600;border-radius:2px;padding:0 .1em}
-pre.change.words .a{background:#a9dba0;color:#0f4a1c;font-weight:600;border-radius:2px;padding:0 .1em}
-pre.diff .a{background:#e3ecdf}pre.diff .d{background:#efe0dc}pre.diff .h{color:#555}
+pre.change.words .d{text-decoration:line-through;font-weight:600}
+pre.change.words .a{font-weight:600}
+pre.diff .a{background:#e6f2e8;color:#1d6b2f}pre.diff .d{background:#fbe9e9;color:#a01818}pre.diff .h{color:#555}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .two>div{border:1px solid #d8d8d2;border-radius:6px;padding:.5rem .8rem}
 .two h4{margin:.1rem 0 .3rem}.two dl{margin:0;font-size:.92rem}.two dt{font-weight:600;margin-top:.35rem}.two dd{margin:0}
