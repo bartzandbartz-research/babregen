@@ -2566,6 +2566,31 @@ def test_a_change_that_names_other_units_than_the_plan_is_a_deviation(repo):
     ) in text
 
 
+def test_a_report_before_the_last_change_recommends_the_changes_that_are_left(repo):
+    """The report of a study is written once, after the last change of its plan. A report
+    that is written earlier names the changes that are left as a step of the study."""
+    make_study(repo)
+    planned_changes(repo, a_outside=(), b_unit=(UNIT,))
+    change(repo, "a-outside")
+    study = read(repo)
+    (left,) = [r for r in study.recommendations if r.rule == "changes-open"]
+    assert (left.place, left.priority, left.subject) == ("study", "medium", ("b-unit",))
+    assert left.finding == "1 change of the plan is not made (b-unit)"
+    assert left.where == f"{STUDY}/change"
+    assert "Then write this report again" in left.action
+    assert "after the last change of its plan" in left.action
+    assert left.finding in report_markdown(study)
+    change(repo, "b-unit", (UNIT,))
+    assert not [r for r in read(repo).recommendations if r.rule == "changes-open"]
+
+
+def test_a_plan_without_changes_recommends_no_change(repo):
+    make_study(repo)
+    study = read(repo)
+    assert study.changes == ()
+    assert not [r for r in study.recommendations if r.rule == "changes-open"]
+
+
 def test_changes_without_a_plan_are_shown_without_an_expectation(repo):
     make_study(repo)
     change(repo, "b-unit", (UNIT,))

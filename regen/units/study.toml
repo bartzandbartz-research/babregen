@@ -825,3 +825,21 @@ evaluations = [
     "test_only_a_rebuild_rejected_by_new_evaluations_alone_counts_as_such",
 ]
 decisions = ["report-to-records"]
+
+[[intent]]
+id = "STU-32"
+scope = "Study.recommendations, the section Recommendations"
+invariant = """
+The report of a study is written once, after the last change of its plan. A report of a study
+whose plan names a change that is not made holds one recommendation of the place study and the
+priority medium (rule changes-open): it names the changes that are left and says to make them
+and then to write the report again. A study whose plan names no change, and a study whose
+changes are all made, has no such recommendation."""
+reason = """
+The changes of a plan come before the report. A report that is written earlier says not done
+for the fifth research question, and a reader could take it for the report of the study."""
+evaluations = [
+    "test_a_report_before_the_last_change_recommends_the_changes_that_are_left",
+    "test_a_plan_without_changes_recommends_no_change",
+]
+decisions = ["change-before-report"]

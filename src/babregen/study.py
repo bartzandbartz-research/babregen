@@ -3266,6 +3266,26 @@ def _recommendations(spec: RegenSpec, study: Study) -> list[Recommendation]:
                 todo="finish the coding",
             )
         )
+    left = [str(c["name"]) for c in study.changes if not c["done"]]
+    if left:
+        found.append(
+            Recommendation(
+                "study",
+                f"{_n(len(left), 'change of the plan is', 'changes of the plan are')} "
+                f"not made ({', '.join(left)})",
+                "make each change, store what `babregen stale` names and regenerate "
+                "the units that it names. Then write this report again: the report of "
+                "a study is written once, after the last change of its plan",
+                f"{path}/{CHANGES}",
+                check="the row of RQ5 in the summary no longer says that a change of "
+                "the plan was not made",
+                rule="changes-open",
+                subject=tuple(left),
+                short=_n(len(left), "change of the plan is", "changes of the plan are")
+                + " not made",
+                todo="make the changes, then write the report again",
+            )
+        )
     checks = {
         "specification": f"{_PROV08}; {_NEW_STUDY}",
         "generator": f"runs under a protocol record that names the changed option; "

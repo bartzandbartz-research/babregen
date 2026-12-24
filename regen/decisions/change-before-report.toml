@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+title = """
+The changes of a study are made before its report, and the report is written once"""
+date = 2026-12-24
+status = "active"
+driver = """
+A study wrote its report after the coding, made the changes of its plan and wrote the report a
+second time. The first report said not done for the fifth research question, and a study held
+two commits of one report."""
+decision = """
+The parts of a study are in this order: prepare, calibrate, run, reproduce, gate, coding,
+change, report, improve. The changes of the plan are made after the gate and the coding,
+because a change edits records and test files that the pages of the gate and the coding link.
+The report is written once, after the last change, or after the coding if the plan names no
+change. babregen report still reads a study at any moment and says not done for a part that is
+missing. If a change of the plan is not made, it recommends the changes that are left as a step
+of the study and says that the report is then written again."""
+approved_by = "the maintainer decided this order on 2026-12-24, for release 3.1.0"
+evidence = ["file:src/babregen/study.py", "file:docs/tutorials/full-workflow-terminal.qmd"]
+
+[[alternatives]]
+option = "The changes come before the gate and the coding"
+rejected_because = """
+The pages of the gate and the coding link the files of a unit by line. After a change a rater
+would read a file that is no longer the one that the runs were scored with."""
+
+[[alternatives]]
+option = "babregen report refuses a study with a change that is not made"
+rejected_because = """
+The report is also the way to see what is left in an unfinished study. A recommendation says
+what is left, and a refusal would hide every other part."""
