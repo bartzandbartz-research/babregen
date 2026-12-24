@@ -370,9 +370,9 @@ pwd
 ```
 
 The tag `babregen-v3.1.0` is the state of the examples that was checked against babregen
-3.0.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
+3.1.0. git prints an advice about a "detached HEAD", which `git switch -c study` ends
 by creating the branch `study`. `uv sync` creates the environment `.venv` in this folder
-and installs Python, pytest and babregen 3.0.0 into it, as the lock file says. Every
+and installs Python, pytest and babregen 3.1.0 into it, as the lock file says. Every
 later command starts with `uv run`, which uses this environment.
 
 `pwd` prints the directory you are in. It must print a path that ends in
@@ -415,7 +415,7 @@ uv run pytest -q
 uv run babregen check --strict
 ```
 
-The expected output is `babregen 3.0.0`, then `26 passed`, then
+The expected output is `babregen 3.1.0`, then `26 passed`, then
 
 ```text
 regen check: 2 units, 0 errors, 0 warnings
@@ -424,7 +424,7 @@ regen check: 2 units, 0 errors, 0 warnings
 `babregen check` is the first box of the figure, the static check. It reads the records
 below `regen/` and compares them with the source tree. It runs no test and no model.
 With `--strict` a warning counts as an error. The exit code is 0 if nothing was found.
-If the version is older than 3.0.0, the clone is not at the tag: repeat @sec-fw-clone.
+If the version is older than 3.1.0, the clone is not at the tag: repeat @sec-fw-clone.
 An older release lacks commands and files that the listings of this page and of the
 study use.
 
