@@ -522,10 +522,12 @@ class _Session(_sealed.Session):
             if (i["unit"], i["id"]) == (row["unit"], row["intent"])
         )
 
-    def _link(self, path: object, text: str) -> str:
-        """A link to a file of the project, relative to the review directory."""
+    def _link(self, path: object, text: str, line: int = 0) -> str:
+        """A link to a file of the project, relative to the review directory. A `line`
+        is kept as ``data-line`` for an interface that opens the file in an editor."""
         href = esc(Path(os.path.relpath(self.root / str(path), self.dir)).as_posix())
-        return f'<a href="{href}" title="{href}">{esc(text)}</a>'
+        at = f' data-line="{line}"' * bool(line)
+        return f'<a href="{href}" title="{href}"{at}>{esc(text)}</a>'
 
     def open_gaps(self, decisions: Mapping[str, Mapping] | None = None) -> list[dict]:
         """The mutants that no suggestion kills: no shown one, or with `decisions` (by
@@ -653,13 +655,14 @@ class _Session(_sealed.Session):
             if isinstance(node, ast.FunctionDef) and node.name == failing["evaluation"]
         ]
         top, end = spans[0] if spans else (0, 0)
-        where = self._link(file, file)
+        where = self._link(file, file, top)
         out = lead = ""
         for line, rows in sorted(places.items(), key=lambda p: -len(p[1])):
             if top <= line <= end and line:
                 out += f"<p>In {len(rows)} of these runs it stops at line {line}:</p>"
                 lead = lead or (
-                    f"<p>Most often it stops at line {line} of {where}, "
+                    f"<p>Most often it stops at line {line} of "
+                    f"{self._link(file, file, line)}, "
                     f"<code>{esc(source[line - 1].strip())}</code>, in {len(rows)} of "
                     f"these runs. {first[line]}</p>"
                 )
@@ -713,7 +716,8 @@ class _Session(_sealed.Session):
                     came if tag == "equal" else f'<span class="a">{came}</span>'
                 )
             out += (
-                f"<p>Now, from line {at} of {self._link(item['path'], str(item['path']))}. "
+                f"<p>Now, from line {at} of "
+                f"{self._link(item['path'], str(item['path']), at)}. "
                 + (
                     "What the suggestion removes is marked:</p>"
                     if 'class="d"' in "".join(now)
