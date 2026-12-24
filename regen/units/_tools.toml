@@ -434,8 +434,3 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/commands/improve.py"
 kind = "code"
-
-[[consumers]]
-ref = "CHANGELOG.md"
-kind = "doc"
-note = "names the three constants of the sizes for a new study"
