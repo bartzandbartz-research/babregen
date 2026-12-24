@@ -1,62 +1,73 @@
 
-## Unreleased
-
-
-### Features
-
-* **improve:** a second kind of suggestion, the sentence
-  * For an evaluation that the first scored candidate fails in at least half the runs of a unit, a proposer may suggest a patch of prose: the summary of the unit record, the invariant or the reason of an intent item, or docstring lines of the module. The patch is applied in a copy. `babregen check` must report nothing new but PROV08, the evaluation files and the code without docstrings must stay the same, and the bundle must change. A sentence that copies a line of four or more tokens of the module or of a candidate of the study, or holds a number of five or more significant digits, is not shown unless the bundle held it. The rule does not find a paraphrase, and the page and the report say so. `apply` commits a sentence alone, with a subject that starts with `docs:`, before the evaluations.
-  * The page links each accepted rebuild on which a suggested evaluation fails and shows the line that fails. The page and `improve report` list the gaps that no suggestion kills as still without an evaluation. `prepare` says that a sealed directory is not built again and refuses a directory that holds files but no `improve.toml`. `intake`, also of the gate and the coding, says that the page was built again and that the person reloads it.
-  * New: `review.improve.patched` and `sentence_fault`, the tables `failing` and `candidate` and the keys `fails_on`, `fails_with` and `stale` of `improve.toml`, the key `kind` of `decisions.toml`. `mutation.kills` returns the output of pytest where the function fails, and the empty string where it passes.
-* **study:** a study names the study that it follows
-  * The plan gains the table `[plan.follows]` with `study` and, optionally, `improve` (`studyplan.Follows`). The report of such a study has the section "Comparison with the study before": the accepted runs, the mutants killed and the survivors of both studies, and for each evaluation that came from an accepted suggestion the rejected rebuilds that the older evaluations accept. `Study` gains `follows`.
-* **improve:** a command brings the gaps of a study back as suggested evaluations
-  * `babregen improve prepare | intake | check | report | apply`. A proposer suggests test functions for surviving mutants with the verdict `gap`. Each one is run before a person reads it, and one that fails a check is not shown. No suggestion is planted. The intake writes one patch for each accepted suggestion, and `apply` commits each patch alone.
-  * New: the module `review/improve.py`, `babregen.mutation.kills`, six file kinds `improve*`, the question kind `code` of a review page and `Item.code`.
-* **BREAKING:** **cli:** larger sizes are the default for a new study
-  * `run --max-tokens` has the default 16384 (before 8192). `report --summary-tokens` and `summarise` have 32768 (before 16384). `run --report-tokens` stays at 4096. The proposer scripts of the tutorial allow 48000 tokens for a reply (before 16384) and take 65536 as the context length of the model (before 32768). The example profile of `babregen help profile`, the pages on the commands and the drivers and the tutorial of the full workflow name the context length 65536. `run --context-length` still has no default.
-  * Each value has one name: `CONTEXT_LENGTH`, `MAX_TOKENS` and `SUMMARY_TOKENS` in `babregen._tools`, `REPLY_TOKENS` and `CONTEXT_TOKENS` in each proposer script. A study that ran keeps the values of its protocol record.
-* **study:** the report says what needs a decision as a table with links
-  * One row for each decision, and one row for recommendations that share their repair. Runs, evaluations, intent items, mutants, files and numbers R are links. Long lists are folded in the page. The chart of the stages has bars for the coding and the changes. The row of RQ5 names the cause of its status, and the section of RQ4 counts the honest suggestions that met `unknown`.
-  * `Recommendation` gains `rule`, `unit`, `subject`, `short` and `todo`. `Study` gains `targets`.
-* **review:** the gate page is more compact for an item with many survivors
-  * The exceptions are folded behind "Judge one of the n survivors differently" and open when one is set. The argument for the first survivor is open and those for the others are folded together. Changes of the same lines show the lines of the file once, with one line for each survivor.
-* **review:** the gate page shows a function once
-  * A place shows its marked lines with eight lines of context. The whole function stands folded on the page once, and later places of the same function link to it. A gate page of an earlier build has another hash, so finish a sealed gate with the build that wrote it.
+## [3.0.0](https://github.com/bartzandbartz-research/babregen/compare/v2.0.1...v3.0.0) (2026-12-24)
 
 
 ### Bug Fixes
 
-* **review:** findings of the review of the grouped gate
-  * `gate prepare` and `coding prepare` form the items anew in every call. Items that a failed seal left are no longer sealed with other proposals. A call in which the honest pass ran removes `sealed/draw.toml` and `sealed/planted.toml` of an earlier call.
-  * `gate check` names an item that names another place than that of its survivors. Before, such a `gate.toml` raised `StopIteration`.
-  * `gate intake` refuses an exception on an item with one survivor.
-  * "Followed" has one meaning in the gate, the coding and all reports: the answer to the item is the verdict or category that the item showed. A survivor whose exception equals a planted verdict is an exception and follows nothing; the report of a study no longer recommends a second rating for it.
-  * `gate report --format json` refuses a `verdicts.toml` whose `item` does not hold the survivor in `gate.toml`.
-  * A place with three items, or a failure pattern with three items with a suggestion, shows every answer, so no draw can plant one of these items and a reader can tell. Each of them now says on the page that its proposal is the honest one. The gate report, the coding report and the report of a study leave these items out of the counts of the planted and of the honest proposals and say how many they are. In the JSON documents a row and an item gain `plantable`, and the document gains `left_out`. A row of `Study.verdicts` and of `Study.categories` gains `plantable`. `babregen.review.results` gains `SHOWN_AT_PLACE` and `SHOWN_FOR_PATTERN`.
-* **review:** the coding page shows what an argument rests on
-  * A suggestion (`coding-proposals`) may name the lines of the rebuild that hold the defect: `module_line` and `module_end_line`, at most 12 lines of the module of the final attempt. `BRIEF.md` prints the module with its line numbers. Lines that the module does not hold make the suggestion count as not delivered. A proposer that does not write the fields still works; the vocabulary stays `coding/2`.
-  * Each place of the records stands once in an item, with the number of runs that cite it. Below it stand the lines of the rebuild, once for the runs with the same lines, and one line for each run with its cause. Every argument is folded.
-  * Text in RST double backquotes or in single backquotes is shown as code, in the copied lines of the records and in the sentences of the agent.
-  * A failure whose crash line is a bare `assert False` shows the first line of the explanation with the compared values.
-  * "And n more, in the file of pytest" counted failing dependents and skipped evaluations with the failing evaluations. The line now says how many failures there are of each kind.
+* **review:** a place joins statements inside one function only, and a change shows lines of the file ([0ab27f2](https://github.com/bartzandbartz-research/babregen/commit/0ab27f2b12c4d1b9e70be9d834d384a9de5a63f2))
+* **review:** one rule for a followed proposal, and items that no draw can plant are said and counted apart ([199d1ca](https://github.com/bartzandbartz-research/babregen/commit/199d1ca0c16540dd2d7ad498f9510e69d679a786))
+* **study:** the report counts a followed proposal by the rule of the gate ([f30d55f](https://github.com/bartzandbartz-research/babregen/commit/f30d55fe27afddf161db03498bd81b4be04c714f))
+* **improve:** refuse to apply while runs of the plan are missing ([f9ec4ad](https://github.com/bartzandbartz-research/babregen/commit/f9ec4ad9b4c3370d44876d5e2dee0889d5353a11))
+* **improve:** the page says that a suggestion is an additional durable evaluation ([a5be4d5](https://github.com/bartzandbartz-research/babregen/commit/a5be4d57c532094454fa7eed962186a3a54a1ecb))
+* **improve:** name the rebuild a suggestion fails on, the open gaps and a rebuilt page ([27706d5](https://github.com/bartzandbartz-research/babregen/commit/27706d5b0c901ead065200497b3be5ec35e21693))
+* **improve:** the leak rule refuses a part of a line and code beside a docstring ([4a322eb](https://github.com/bartzandbartz-research/babregen/commit/4a322eba61548f1176dd00af5b4a69f52ebe4e51))
+* **improve:** a changed docstring line is no longer dropped for PROV09 ([dbc1d8f](https://github.com/bartzandbartz-research/babregen/commit/dbc1d8f1b8eb79a49db60f416f176da806b503da))
+* **improve:** the leak rule reads every added line, decoded values and whole numbers ([87ddc80](https://github.com/bartzandbartz-research/babregen/commit/87ddc8033d63dbc8044e057070af5140817f611d))
+* **improve:** nothing is shown or taken in whose patch does not apply ([a82644e](https://github.com/bartzandbartz-research/babregen/commit/a82644e17e9d80d91677e6ddc9be9ad101f1b504))
+* **improve:** apply commits only its patches, on unchanged inputs, and can be called again ([3869baa](https://github.com/bartzandbartz-research/babregen/commit/3869baaa43471122b3559e8269f09a0007d2a0a1))
+* **improve:** prepare refuses changed inputs and a directory inside the study ([889358b](https://github.com/bartzandbartz-research/babregen/commit/889358b7abb37367a006635270ab436d2f8541cd))
+* **improve:** a planned run whose tries are all used no longer blocks apply ([8f12805](https://github.com/bartzandbartz-research/babregen/commit/8f12805d6b887e09393eaf41cdaab3d490565e90))
+* **study:** count only applied suggestions and rebuilds that nothing else rejects ([8c01dd1](https://github.com/bartzandbartz-research/babregen/commit/8c01dd1d189935127277b9f75a7f997e7a078963))
+* **improve:** a record whose list cannot be edited drops the suggestion without a traceback ([b202bae](https://github.com/bartzandbartz-research/babregen/commit/b202bae9cf09abb6e70e9acc4015229b31decd7e))
+* **improve:** parenthesize the record text of one evaluation for ruff ([f114762](https://github.com/bartzandbartz-research/babregen/commit/f11476255da5eff7ab169539a836f798bac2ded7))
+* **improve:** the page of a sentence shows the change in the item and a failure that can be read ([954ab1c](https://github.com/bartzandbartz-research/babregen/commit/954ab1c2b6e013fcc196c01e61e6d8639cee09ea))
+* **improve:** a sentence is shown as the text now and the text suggested, and the page names the commands after the download ([f6905b6](https://github.com/bartzandbartz-research/babregen/commit/f6905b6eb72c30077635ffca466fc7257e08970c))
+
+
+### Code Refactoring
+
+* **study:** keep the run beside its final candidate, so that ty reads its type ([67c2f4e](https://github.com/bartzandbartz-research/babregen/commit/67c2f4e5478327ff48abc25af1a7c3547a3a3a4a))
+
+
+### Documentation
+
+* **review:** the pages describe the grouped gate ([75fa03e](https://github.com/bartzandbartz-research/babregen/commit/75fa03ede330dd0a33d661483139952d00c7dff5))
+* **api:** regenerate quartodoc reference stubs ([32fc9db](https://github.com/bartzandbartz-research/babregen/commit/32fc9dba35266fbb8663ec476174b500220355b3))
+* **tutorial:** the proposer script of the gate stays as the examples hold it ([64218b1](https://github.com/bartzandbartz-research/babregen/commit/64218b149877ccfe2c8a9e764eecc5b51e4f5988))
+* **tutorial:** the protocol clause of the gate stays as the examples hold it ([fcee2cd](https://github.com/bartzandbartz-research/babregen/commit/fcee2cd95417283c86c3f56d9d022a188f4d31bc))
+* **freeze:** refresh the freeze cache after the grouped gate ([fe83247](https://github.com/bartzandbartz-research/babregen/commit/fe8324715513b35649fb44f7493cd6ecc49f51ba))
+* **review:** the pages and the changelog describe the review fixes and the coding page ([517298e](https://github.com/bartzandbartz-research/babregen/commit/517298e2cac80d80fa75bb01dc47bf38d6e0253a))
+* **api:** regenerate quartodoc reference stubs ([0ba4936](https://github.com/bartzandbartz-research/babregen/commit/0ba49368bcc54b5017a6214962ae2e1f073f5e2c))
+* **freeze:** refresh the freeze cache after the review fixes and the coding page ([dff6a65](https://github.com/bartzandbartz-research/babregen/commit/dff6a65064f83fc2858ed57fba05363f0e81134e))
+* **decisions:** say what of the loop is not built and that apply commits ([9da61a1](https://github.com/bartzandbartz-research/babregen/commit/9da61a1acc3dcdea585386a311fefe1375f9a1b8))
+* **api:** regenerate quartodoc reference stubs ([b0d4ef6](https://github.com/bartzandbartz-research/babregen/commit/b0d4ef6c70f78e93bd58033e88846c952037217b))
+* **freeze:** refresh the freeze cache for the report, the gate page and improve ([1f9596d](https://github.com/bartzandbartz-research/babregen/commit/1f9596d55bbfde5c9c2af3ae815521fe144dc74b))
+* **improve:** describe the sentence, the comparison of two studies and the limit of the leak rule ([35855e8](https://github.com/bartzandbartz-research/babregen/commit/35855e8ed11694ac77cd187536bb3c0404074340))
+* **api:** regenerate quartodoc reference stubs ([dcfb2df](https://github.com/bartzandbartz-research/babregen/commit/dcfb2dffb6fa435388a543319f0e6a3962a0ca7f))
+* **api:** a docstring example of patched keeps its line ends escaped ([b8a08e6](https://github.com/bartzandbartz-research/babregen/commit/b8a08e60b252a0a2587bc93083fec124eebaf366))
+* **freeze:** refresh the freeze cache ([0ba3b94](https://github.com/bartzandbartz-research/babregen/commit/0ba3b945b757de02c4a6ac53aa396e8ba3374fec))
+* **api:** regenerate quartodoc reference stubs ([6535a7e](https://github.com/bartzandbartz-research/babregen/commit/6535a7e0555fffd84d1d2d8ffab60d3432c618bd))
+* **api:** regenerate quartodoc reference stubs ([c5200fa](https://github.com/bartzandbartz-research/babregen/commit/c5200fad57d2c18d4d5cca12964e3a1b2be96c9b))
+* **api:** regenerate quartodoc reference stubs ([b8d8dae](https://github.com/bartzandbartz-research/babregen/commit/b8d8daee1fdadb69b21412b1705ad0ce0529cae9))
+* **decisions:** improve apply may commit, and the report shows what needs a decision as a table ([e8b3057](https://github.com/bartzandbartz-research/babregen/commit/e8b3057b292e9dbda3ed28285f07907f040a8a11))
+* **freeze:** render the pages of the changed commands and references ([4a31fff](https://github.com/bartzandbartz-research/babregen/commit/4a31fff1e75b2ff13b2fe2e17f36e393c462bcbd))
+* **decisions:** the owner approved the records of the grouped gate, the coding and the loop ([a543245](https://github.com/bartzandbartz-research/babregen/commit/a543245af558eef64271c050d631aa2e61c66e0a))
+* **tutorials:** the full workflow uses the examples of 3.0.0 with the third helper script ([8702b2e](https://github.com/bartzandbartz-research/babregen/commit/8702b2e395d62e227a2caee847677a71797519fd))
 
 
 ### Features
 
-* **BREAKING:** **review:** the gate asks one question for each group of survivors - an item is the survivors of one place (a statement, with a statement whose value only it reads) for which the agent proposes the same verdict; the rater answers once for the item and can give one member another verdict (an exception). A gate directory that babregen 2.0.1 or an earlier release wrote is refused; babregen 2.0.1 is the last version that reads it.
-  * Vocabulary: `gate/3` replaces `gate/2`.
-  * `gate.toml` (kind `gate`): new table `[[place]]` (`id`, `unit`, `line`, `end_line`, `excerpt`); a `[[survivor]]` loses `excerpt` and gains `place`; new table `[[item]]` (`id`, `unit`, `place`, `survivors`), written with the seal.
-  * `seal.toml` (kind `gate-seal`): `items` replaces `survivors`.
-  * `rating.toml` and the download of the page (kind `gate-rating`): a `[[rating]]` has `item` in place of `unit` and `id`, and may hold tables `[[rating.except]]` (`unit`, `id`, `verdict`).
-  * `verdicts.toml` (kind `gate-verdicts`): still one `[[verdict]]` for each survivor; it gains `item` and `group` (the answer to its item).
-  * `sealed/draw.toml`: the draw takes each item, by the text `seed:I<n>:drawn`, and lists the survivors of the drawn items.
-  * The module of the gate (`review/gate.py`): new `place(source, line)`. `excerpt(source, line, end_line)` is now `excerpt(source, marked)`. `draw(seed, honest, probability)` takes the honest verdict of each item and a fourth argument `together`. `Prepared` gains `items` after `survivors`. `Intaken.ratings` counts the answers, `Intaken` gains `exceptions`, `Intaken.counts` counts survivors, and a row of `Intaken.planted` has the keys `item`, `survivors`, `proposal`, `honest`, `verdict`, `followed` (no `unit` and `id`).
-  * The module of the pages (`review/page.py`): `Item` gains `parts` and `lead_html`, `Question` gains `of` and the kind `apart`, `PageSpec` gains `part_columns`, and a `Column` may have the source `part`. The data block of every page names the parts of each item, so the hash of a coding page changes too.
-  * The results (`review/results.py`), `gate_document`: a row gains `item` and `group`; new keys `items` and `exceptions`; `planted` and `honest` count items. `gate_report` starts with "k questions for n survivors, e exceptions", its table of ratings has a column `item`, and its block is named "planted proposals, by item".
-  * `babregen gate prepare` prints "sealed: k questions for n survivors"; `babregen gate intake` prints "k answers and e exceptions; the survivors: ..." and the drawn items.
-  * The study report (`study.py`): `Study` gains `gate_note`; a row of `Study.verdicts` gains `item` and `group`; the section of the gate in the report counts questions, survivors and exceptions, and the followed proposals by item.
-  * `docs/tutorials/full-workflow/propose_gate.py` needs no change in a project: the proposer still writes one proposal for each survivor.
+* **BREAKING:** **review:** the gate asks one question for each group of survivors - a gate directory that babregen 2.0.1 or an earlier release wrote is refused, and babregen 2.0.1 is the last version that reads it. The vocabulary is gate/3. File formats: gate.toml has a table place (id, unit, line, end_line, excerpt) and from the seal on a table item (id, unit, place, survivors), and a survivor has place in place of excerpt; seal.toml has items in place of survivors; a rating row has item in place of unit and id and may hold tables except (unit, id, verdict); a verdict row gains item and group. Names of the gate module: new place; excerpt takes (source, marked); draw takes the honest verdict of each item and a fourth argument together; Prepared gains items; Intaken gains exceptions, counts its ratings by item and its planted rows by item. Names of the page module: Item gains parts and lead_html, Question gains of and the kind apart, PageSpec gains part_columns, Column the source part; the hash of a coding page changes too. The gate document gains items, exceptions and the row keys item and group. The outputs of gate prepare, gate intake and gate report name questions, survivors and exceptions. ([8e6ab81](https://github.com/bartzandbartz-research/babregen/commit/8e6ab81e5db3759db75ffc90c7aad76dc5eaf337))
+* **BREAKING:** **study:** the report reads the grouped gate - babregen report reads gate/verdicts.toml of the grouped gate, whose rows carry item and group; a gate directory of babregen 2.0.1 or earlier is not read. Study gains gate_note, and a row of Study.verdicts gains item and group. The table of a drawn mutant is now the table of a drawn item. ([f59795b](https://github.com/bartzandbartz-research/babregen/commit/f59795b3482cca36d86d2429ce63cc3a20a9d45d))
+* **review:** the coding page shows the record and the lines of the rebuild that a suggestion names ([4e5017d](https://github.com/bartzandbartz-research/babregen/commit/4e5017d42697a4c60d1117c4fba47d203631c813))
+* **review:** the gate page shows a function once ([10d0883](https://github.com/bartzandbartz-research/babregen/commit/10d0883b42007ec4b2295758312a6bd8c37db36c))
+* **study:** the report shows what needs a decision as a table with links ([0ba8b0f](https://github.com/bartzandbartz-research/babregen/commit/0ba8b0ff97ac0fe0d289a958563ae391ada19eb2))
+* **improve:** bring the gaps of a study back as suggested evaluations ([80495a6](https://github.com/bartzandbartz-research/babregen/commit/80495a621ce775aa4a6ac07061872da2001fe7ce))
+* **review:** fold the exceptions and arguments of a large gate item ([f2da20a](https://github.com/bartzandbartz-research/babregen/commit/f2da20ae207753e3a315d7181065c4ea91ba2e3b))
+* **improve:** suggest a changed sentence for an evaluation that fails in first candidates ([c091447](https://github.com/bartzandbartz-research/babregen/commit/c091447d09cc754bdd9790bc1b22a9c4bfbe236d))
+* **BREAKING:** **cli:** raise the default sizes for a new study - the defaults of run --max-tokens and report --summary-tokens are doubled. ([22bfe87](https://github.com/bartzandbartz-research/babregen/commit/22bfe8766383e87752908055f23df10d28b9845c))
+* **study:** a study names the study it follows and its report compares the two ([6ba50ea](https://github.com/bartzandbartz-research/babregen/commit/6ba50ea89e4e22dd54b6f6888dfece1b85f07db9))
+* **improve:** a link to a line of a file carries the line ([3dc0f4c](https://github.com/bartzandbartz-research/babregen/commit/3dc0f4cc99c7a3711419efe08c3d8abaed313e92))
 
 
 ## [2.0.1](https://github.com/bartzandbartz-research/babregen/compare/v2.0.0...v2.0.1) (2026-12-23)
