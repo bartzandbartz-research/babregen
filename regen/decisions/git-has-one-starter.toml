@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+# The assumption on commits was changed on 2026-12-24 by an agent, after the owner allowed
+# babregen improve apply to commit (answer to a question of that day).
 title = "babregen starts git in one function of _git; judge, checks and drivers may import _git"
 date = 2026-12-16
 status = "active"
@@ -26,8 +28,9 @@ approved_by = "Thomas Bartz-Beielstein, 2026-12-16"
 evidence = ["file:tests/test_regen_eval__git.py"]
 assumes = [
     """
-    no command of babregen commits or pushes; a caller that does (babregen-slm) keeps its own
-    runner""",
+    no command of babregen pushes, and one command commits: babregen improve apply, through
+    _git (decision report-to-records); another caller that commits or pushes (babregen-slm)
+    keeps its own runner""",
 ]
 review_after = 2027-12-16
 

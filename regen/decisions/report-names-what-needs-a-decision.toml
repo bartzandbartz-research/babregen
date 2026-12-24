@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+# Clause (3) was changed from a list to a table with links on 2026-12-24 by an agent, at the
+# request of the owner of 2026-12-23 and with their answer of 2026-12-24.
 title = """
 The report of a study opens with what needs a decision, counts the unit tests of the project,
 and names regenerated modules to read"""
@@ -22,8 +24,8 @@ that failed, the rule compares the name with the public names of the unit record
 two ways out: test through the public names, or declare the name with an intent item and an
 evaluation. Acceptance does not change: unit tests never affect it. (2) The summary has a row
 for the unit tests of the project, and such a run has a mark of its own in the chart of the
-runs. (3) The summary lists, before its table, every recommendation above the lowest priority
-with its finding and what to do. (4) A recommendation on gap reports names up to three reports
+runs. (3) Before its table the summary shows every recommendation above the lowest priority in a
+table of its own, with its finding, what to do and links to the files that it names. (4) A recommendation on gap reports names up to three reports
 to read: the first, the middle and the last of those that name the item, the rejected runs
 first. (5) The section on the runs counts the modules of the accepted runs that differ by their
 bytes and names modules to read by fixed rules: written most often, shortest, longest, and one
