@@ -34,7 +34,7 @@ ROOT = HERE.parents[1]
 EXAMPLES_URL = "https://github.com/bartzandbartz-research/babregen-examples.git"
 # The pinned state of the example: the tag that says which release of babregen the
 # examples were checked against (the tag names the commit).
-EXAMPLES_REF = "babregen-v3.0.0"
+EXAMPLES_REF = "babregen-v3.1.0"
 EXAMPLES_ENV = "BABREGEN_EXAMPLES"
 
 
