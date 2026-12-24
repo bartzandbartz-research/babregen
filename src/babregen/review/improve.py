@@ -719,12 +719,13 @@ class _Session(_sealed.Session):
                 f"<p>Now, from line {at} of "
                 f"{self._link(item['path'], str(item['path']), at)}. "
                 + (
-                    "What the suggestion removes is marked:</p>"
+                    "What the suggestion removes is marked in red and struck "
+                    "through:</p>"
                     if 'class="d"' in "".join(now)
                     else "The suggestion removes nothing:</p>"
                 )
                 + f'<pre class="change words">{"".join(now)}</pre>'
-                "<p>Suggested. What is new is marked:</p>"
+                "<p>Suggested. What is new is marked in green:</p>"
                 f'<pre class="change words">{"".join(then)}</pre>'
             )
         return out

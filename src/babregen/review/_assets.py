@@ -80,6 +80,8 @@ svg{vertical-align:middle}svg text{font:11px system-ui,sans-serif;fill:#1a1a1a}
 table.ov td,table.ov th{vertical-align:middle}
 section:has([data-sentence]) form:not(:has(input[value="change"]:checked)) label[data-kind="code"]{display:none}
 pre.change.words{white-space:pre-wrap}
+pre.change.words .d{background:#f5b5ad;color:#6d1208;text-decoration:line-through;font-weight:600;border-radius:2px;padding:0 .1em}
+pre.change.words .a{background:#a9dba0;color:#0f4a1c;font-weight:600;border-radius:2px;padding:0 .1em}
 pre.diff .a{background:#e3ecdf}pre.diff .d{background:#efe0dc}pre.diff .h{color:#555}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .two>div{border:1px solid #d8d8d2;border-radius:6px;padding:.5rem .8rem}
