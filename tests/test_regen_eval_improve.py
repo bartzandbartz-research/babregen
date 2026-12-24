@@ -547,7 +547,9 @@ def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
     assert "<code>assert 1 == 0</code>" in page
     assert "The evaluation: lines " in page and f"of {EVALUATIONS}</summary>" in page
     # after the download the page names the commands, with the directory and the file
-    assert "babregen improve intake regen/runs/" in page and "~/Downloads/improve-" in page
+    assert (
+        "babregen improve intake regen/runs/" in page and "~/Downloads/improve-" in page
+    )
     assert "babregen improve apply regen/runs/" in page
     # what holds for every sentence stands once, above the items
     assert page.count("<strong>A check cannot see a paraphrase</strong>") == 1
