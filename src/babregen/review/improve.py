@@ -611,7 +611,11 @@ class _Session(_sealed.Session):
             try:
                 _applicable(self, self.items, rating)
             except ConfigurationError as exc:
-                out.append(f"the accepted suggestions do not apply together: {exc}")
+                out.append(
+                    f"the accepted suggestions do not apply together: {exc}. Two of "
+                    "them change the same lines: the page names them. Accept one of "
+                    "them and refuse the other"
+                )
         return out
 
     def _stops_html(self, failing: Mapping[str, object]) -> str:
@@ -749,7 +753,8 @@ class _Session(_sealed.Session):
                 f"{self._link(item['path'], str(item['path']))} and nothing else; "
                 f"{self._link(failing['file'], str(item['function']))} fails in the first scored "
                 f"candidate of {failing['count']} of {failing['scored']} runs</strong>"
-                f"</p><p>The model says: {esc(item['reason'])}</p>"
+                f"</p>{self._rivals_html(item)}"
+                f"<p>The model says: {esc(item['reason'])}</p>"
                 + self._change_html(item)
                 + self._stops_html(failing)
                 + f"<p>Once it is applied, <code>babregen stale</code> names {esc(stale)}: "
@@ -757,6 +762,38 @@ class _Session(_sealed.Session):
             ),
             consts={"item": str(item["id"]), "kind": "sentence"},
             code=str(item["code"]),
+        )
+
+    def rivals(self, item: Mapping[str, object]) -> list[str]:
+        """The sentences that do not apply together with `item`: they change the same
+        lines of its file, so at most one of them can be accepted as it stands."""
+        out = []
+        for other in self.items:
+            if other is item or (other["kind"], other["path"]) != (
+                "sentence",
+                item["path"],
+            ):
+                continue
+            both = [
+                {"item": one["id"], "decision": "accept", "code": ""}
+                for one in (item, other)
+            ]
+            try:
+                _patches(self, self.items, {"rating": both})
+            except ConfigurationError:
+                out.append(str(other["id"]))
+        return out
+
+    def _rivals_html(self, item: Mapping[str, object]) -> str:
+        rivals = self.rivals(item)
+        if not rivals:
+            return ""
+        names = " and ".join(rivals)
+        return (
+            f'<p class="error">{esc(item["id"])} and {esc(names)} change the same lines '
+            f"of {esc(item['path'])}. Accept at most one of them and refuse the other. "
+            "To keep both sentences, choose change for one and write both into its "
+            "text.</p>"
         )
 
     def page_spec(self, shown: Mapping[str, dict]) -> PageSpec:

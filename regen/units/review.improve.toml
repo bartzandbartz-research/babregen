@@ -153,7 +153,10 @@ candidate, the test output and the record of each, and the units that stale name
 for every sentence stands once above the items, with PROV08 and PROV09 in words. Once the file
 is downloaded the page shows the commands of the intake, of the commit and of apply, and it says that a check cannot see a paraphrase and that
 the cause of the failures is not known. apply commits a sentence alone with a subject that
-starts with docs and names the unit and the intent item, before the evaluations."""
+starts with docs and names the unit and the intent item, before the evaluations. Two sentences
+that change the same lines of a file do not apply one after the other. The page names them at
+each of the two and says to accept at most one, and the intake refuses a rating that accepts
+both with the same advice."""
 reason = """
 A sentence reaches the bundle that every later generator reads. A copied line of the module
 would let a generator pass the evaluations without the records stating the behaviour, and the
@@ -165,6 +168,7 @@ evaluations = [
     "test_a_sentence_must_be_about_a_failing_evaluation_and_a_docstring_line_passes",
     "test_a_docstring_line_passes_although_an_archived_run_judged_the_module",
     "test_an_accepted_sentence_is_one_commit_of_prose_before_the_evaluations",
+    "test_two_sentences_for_the_same_lines_are_named_and_only_one_is_taken",
     "test_a_patch_is_placed_by_its_lines_and_refused_where_they_are_not_once",
     "test_the_leak_rule_spares_what_the_bundle_holds_and_short_lines",
     "test_the_leak_rule_reads_an_added_line_that_the_module_holds_elsewhere",

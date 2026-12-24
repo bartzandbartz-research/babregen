@@ -546,7 +546,10 @@ def test_a_sentence_is_shown_with_the_runs_it_rests_on_and_with_its_limit(
     )
     # added text is green and removed text is red, as in the interface
     assert "pre.change .a{background:#e6f2e8;color:#1d6b2f}" in page
-    assert "pre.change .d{background:#fbe9e9;color:#a01818}" in page and "line-through" in page
+    assert (
+        "pre.change .d{background:#fbe9e9;color:#a01818}" in page
+        and "line-through" in page
+    )
     assert '<pre class="change words">' in page and '<span class="a">' in page
     assert "<p data-sentence>" in page
     # the failure is the line with its file, and the whole evaluation can be opened
@@ -936,3 +939,35 @@ def test_prepare_writes_nothing_into_the_study(tmp_path, capsys):
         assert improve(root, *args) == 2
         assert "lies in the study" in capsys.readouterr().err
     assert git(root, "status", "--porcelain") == ""
+
+
+def test_two_sentences_for_the_same_lines_are_named_and_only_one_is_taken(
+    tmp_path, capfd
+):
+    root = make_study(tmp_path, failing=True)
+    # the first candidates fail a second evaluation of the same intent item
+    for run in ("calc-seed1-try1", "calc-seed2-try1"):
+        with (root / STUDY / run / "evaluations-1.txt").open("a") as file:
+            file.write(
+                "FAILED tests/test_regen_eval_calc.py::test_shift_gives_a_number\n"
+                "    tests/test_regen_eval_calc.py:18: assert None is not None\n"
+            )
+    git(root, "commit", "-q", "-a", "-m", "a second failing evaluation")
+    other = (PLAINER[0], "scale(a) is the double of a, with 0 for 0, and")
+    rows = [
+        sentence(root, RECORD, *PLAINER),
+        sentence(root, RECORD, *other, id="test_shift_gives_a_number"),
+    ]
+    assert prepare(root, tmp_path, rows) == 0
+    items = formats.load(root / DIR / "improve.toml", "improve")["item"]
+    assert [i["kind"] for i in items] == ["sentence", "sentence"]
+    page = (root / DIR / "improve.html").read_text()
+    # each of the two names the other, and says what to do
+    assert f"I1 and I2 change the same lines of {RECORD}." in page
+    assert f"I2 and I1 change the same lines of {RECORD}." in page
+    assert "Accept at most one of them and refuse the other." in page
+    file = answers(root, tmp_path, ("accept", ""), ("accept", ""))
+    assert improve(root, "intake", str(root / DIR), file) == 1
+    assert "Accept one of them and refuse the other" in capfd.readouterr().out
+    file = answers(root, tmp_path, ("accept", ""), ("refuse", ""))
+    assert improve(root, "intake", str(root / DIR), file) == 0
