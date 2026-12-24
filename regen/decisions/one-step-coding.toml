@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent on 2026-12-23, from the plan that the owner approved on that day. The owner
-# reads the record, rewrites what he sees differently and sets approved_by; nobody else does.
+# Drafted by an agent on 2026-12-23 from the plan that the owner approved on that day. The owner
+# read the record and approved it on 2026-12-24.
 
 title = "The coding of the rejected runs is one step: one page, one question for each cause, one submission"
 date = 2026-12-23
@@ -94,7 +94,7 @@ of the agent is escaped. A bare assertion such as `assert False` shows the first
 explanation that holds the compared values. Where the page shows a part of the failures, it
 says how many there are of each kind. The vocabulary stays coding/2: the fields are optional,
 and no answer and no category changes."""
-approved_by = "the owner decided clauses (1), (2), (4) and the dropping of confidence and gap report on 2026-12-23 and approved the plan of the change; he has not yet read the text of this record"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-24"
 evidence = [
     "file:src/babregen/review/coding.py",
     "file:src/babregen/review/_sealed.py",

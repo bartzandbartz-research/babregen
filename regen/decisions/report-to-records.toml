@@ -1,10 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent on 2026-12-23, from the plan that the owner approved on that day, extended
-# by an agent on the same day after the first trial (clauses 3, 6 and 9, the last assumption and
-# the third alternative). The owner reads the record, rewrites what he sees differently and sets
-# approved_by; nobody else does.
+# Drafted by an agent on 2026-12-23 from the plan that the owner approved on that day. The owner
+# read the record and approved it on 2026-12-24.
 
 title = "What a study report recommends comes back to the records as suggestions that a person accepts one by one"
 date = 2026-12-23
@@ -63,7 +61,7 @@ the records having promised the behaviour before. The page says this beside each
 report of the suggestions and the report of the next study say it too, and the person is the
 only check. The cause of the failures that a sentence is meant for is not coded by anyone, so a
 sentence is a trial whose effect only new runs show."""
-approved_by = "the owner approved the plan of the loop on 2026-12-23; he has not yet read the text of this record"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-24"
 evidence = [
     "file:src/babregen/review/improve.py",
     "file:src/babregen/mutation.py",

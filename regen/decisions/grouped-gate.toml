@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 bartzbeielstein
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# DRAFT by an agent on 2026-12-23, from the plan that the owner approved on that day. The owner
-# reads the record, rewrites what he sees differently and sets approved_by; nobody else does.
+# Drafted by an agent on 2026-12-23 from the plan that the owner approved on that day. The owner
+# read the record and approved it on 2026-12-24.
 
 title = "The gate asks one question for each group of survivors at one place, with an exception for each member"
 date = 2026-12-23
@@ -69,7 +69,7 @@ states holds for every other item. The gate report and the report on a study lea
 out of both counts of the comparison, the followed planted and the followed honest proposals,
 and say how many were left out and why. The same holds in the coding for three items with a
 suggestion in one failure pattern. The draw and its probability are not changed."""
-approved_by = "the owner decided the rule of the place, the split by the honest verdict and the exception for each member on 2026-12-23 and approved the plan of the change; he has not yet read the text of this record"
+approved_by = "Thomas Bartz-Beielstein, 2026-12-24"
 evidence = [
     "file:src/babregen/review/gate.py",
     "file:src/babregen/review/_sealed.py",
