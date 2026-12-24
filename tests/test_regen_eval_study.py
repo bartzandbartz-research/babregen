@@ -3272,6 +3272,9 @@ def test_a_study_that_follows_another_compares_its_counts_with_it(repo):
     assert "test_refused" not in section
     assert "I3 for C-1 of samplepkg.core.calc" in section
     assert "cannot find a paraphrase" in section and "not tested" in section
+    # the seeds 11 to 14 are not those of the study before, and the section says so
+    assert found["same_seeds"] is False
+    assert "The two studies differ in their seeds and in what was applied" in section
     assert "Comparison with the study before" in report_html(study)
     titles = [s["title"] for s in report_document(study)["sections"]]
     assert titles[1] == "Comparison with the study before"
@@ -3285,3 +3288,21 @@ def test_a_study_that_follows_another_compares_its_counts_with_it(repo):
     gone = read_study(load_spec(repo), repo / second)
     assert gone.follows["counts"] == [] and "is no directory" in gone.follows["note"]
     assert "is no directory, so nothing is compared" in report_markdown(gone)
+
+
+def test_a_study_with_the_seeds_of_the_study_before_says_so(repo):
+    make_study(repo)
+    seeds = sorted({str(r["seed"]) for r in read(repo).runs})
+    second = "regen/runs/study2"
+    text = run_toml("c0ffee", seed=int(seeds[0])) + "wrote_module = true\n"
+    write(repo, f"{second}/calc-seed{seeds[0]}-try1/run.toml", text)
+    follows = '[plan.follows]\nstudy = "study"\n'
+    plan = f'units = ["{UNIT}"]\nseeds = [{seeds[0]}]\n'
+    write(
+        repo, "regen/ui.toml", 'format = 1\nstudy = "study2"\n[plan]\n' + plan + follows
+    )
+    study = read_study(load_spec(repo), repo / second)
+    assert study.follows["same_seeds"] is True
+    text = report_markdown(study)
+    assert "differ in what was applied between them and not in their seeds" in text
+    assert "The two studies differ in their seeds" not in text

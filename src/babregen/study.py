@@ -2054,6 +2054,7 @@ def _follows(
         "study": f"regen/runs/{plan.follows.study}",
         "improve": improve,
         "note": "",
+        "same_seeds": False,
         "counts": [],
         "evaluations": [],
         "sentences": [],
@@ -2080,6 +2081,19 @@ def _follows(
     ]
     counts: list[list[str]] = []
     done = [r for r in runs if r["status"] == "completed"]
+    seeds = {
+        (
+            _full_unit(spec, str(record.get("unit", ""))),
+            str(_table(record, "generator").get("seed", "")),
+        )
+        for _, record in _records(before)
+        if record.get("protocol") not in ("canary", "score")
+        and record.get("status") == "completed"
+    }
+    # every run of this study has a run of the study before with its unit and seed
+    out["same_seeds"] = (
+        bool(done) and {(str(r["unit"]), str(r["seed"])) for r in done} <= seeds
+    )
     for unit in sorted({str(r["unit"]) for r in done} | {m["unit"] for m in mutation}):
         old = [accepted for name, accepted in earlier if name == unit]
         new = [r["accepted"] for r in done if r["unit"] == unit]
@@ -2165,8 +2179,15 @@ def _follows_blocks(study: Study) -> list[_Block]:
     blocks: list[_Block] = [
         f"The plan says that this study follows `{found['study']}`"
         + (f", after the suggestions of `{improve}` were applied" if improve else "")
-        + ". The two studies differ in their seeds and in what was applied between "
-        "them, so a difference of the counts is described and not tested."
+        + (
+            ". Every run of this study has the unit and the seed of a run of the study "
+            "before, so the two studies differ in what was applied between them and not "
+            "in their seeds. The counts are compared by unit and not run by run, and a "
+            "difference of the counts is described and not tested."
+            if found["same_seeds"]
+            else ". The two studies differ in their seeds and in what was applied "
+            "between them, so a difference of the counts is described and not tested."
+        )
     ]
     if found["counts"]:
         header = ["unit", "count", f"`{found['study']}`", f"`{study.path}`"]

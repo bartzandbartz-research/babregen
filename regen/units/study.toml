@@ -813,7 +813,9 @@ this unit, none was skipped and no dependent failed. A suggestion counts only if
 applied: its function is in an evaluation file of the unit, or the lines that the patch of a
 sentence adds are in its file. An accepted suggestion that was not applied is named as such. A
 refused suggestion has no row. Accepted sentences are named with the limit of their check. The section says that the
-difference of the counts is described and not tested. A missing earlier directory or a missing
+difference of the counts is described and not tested. It says whether the two studies differ in
+their seeds: they do not if every run of this study has the unit and the seed of a run of the
+study before. A missing earlier directory or a missing
 decisions.toml is said in one sentence, and a study that follows none has no such section."""
 reason = """
 The question after a round of suggestions is what it changed. The counts answer it only if
@@ -821,6 +823,7 @@ they stand beside those of the study before, and only with the limit stated: oth
 evaluations that were written from the mutants that they kill."""
 evaluations = [
     "test_a_study_that_follows_another_compares_its_counts_with_it",
+    "test_a_study_with_the_seeds_of_the_study_before_says_so",
     "test_an_accepted_suggestion_that_was_not_applied_is_not_counted",
     "test_only_a_rebuild_rejected_by_new_evaluations_alone_counts_as_such",
 ]
