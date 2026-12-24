@@ -80,7 +80,7 @@ template, which now also holds the sampling and the time limit of a scoring call
 template `protocol.toml`, which is the protocol record as data, and the file `agents.toml`,
 which has an entry for the proposer of the gate and names the model by the placeholder
 `{model}`, the names of the commands since release 0.26.0 (`babregen add decision`), and
-clause (14) of the protocol record, which plans three changes after the report. No person
+clause (14) of the protocol record, which plans three changes before the report. No person
 has typed the listings again with it.
 
 Two listings of that run had defects, which are repaired since then. The listing of the
@@ -578,15 +578,16 @@ regen/runs/study/deviations.toml when it occurs. A defect of the tool that is fo
 after the freeze is entered there and is not fixed before the last run. If the study is \
 published, the branch of the study and the tag are pushed after the freeze, and the \
 branch again after every later commit. \
-(14) Changes: after the report of the study is written, three changes are made, one after \
-the other, each in one commit. An evidence record about FIB-3 of fibonacci is added, which \
+(14) Changes: after the coding, or after the gate if no run was rejected, and before the \
+report of the study is written, three changes are made, one after the other, each in one \
+commit. An evidence record about FIB-3 of fibonacci is added, which \
 should leave both units current. The intent item FIB-4 of fibonacci is added with one \
 evaluation, which should make fibonacci stale and primes not. One convention is added to \
 regen/architecture.toml, which should make both units stale. After each change the output \
 of babregen stale is stored below regen/runs/study/change/, and every unit that it names \
 is regenerated once with the generator of clause (6) and seed 1. These runs are no part of \
-the 41 runs of clause (8). After the third change the report of the study is written once \
-more, so that it states what babregen stale named. \
+the 41 runs of clause (8). The report of the study is written once, after the third change, \
+so that it states what babregen stale named. \
 (15) Suggestions: after the report of the study is written, the model of the generator \
 clause may suggest evaluations for gaps that the gate found and sentences for evaluations \
 that first candidates fail, through regen/runs/study/propose_improve.py and babregen \
@@ -626,9 +627,10 @@ Five clauses say more than the plan of the study needs:
   listing of the page of the study, and never repaired in silence.
 * Clause (13) also says when a published study is pushed (@sec-fw-publish). A study
   that stays on one machine pushes nothing, and the clause asks for nothing then.
-* Clause (14) plans three changes of the records after the report, and names for each
-  the units that the tool should then report as stale. The expectation is fixed here,
-  before the first run, so that it cannot follow the result. The section
+* Clause (14) plans three changes of the records, and names for each the units that the
+  tool should then report as stale. The changes are made after the coding and before the
+  report, so the report is written once. The expectation is fixed here, before the first
+  run, so that it cannot follow the result. The section
   [Change and regeneration](full-workflow-terminal.qmd#sec-fw-change) makes the changes.
 
 The file `regen/ui.toml` keeps three values of the study: the protocol record, the study
@@ -1013,7 +1015,9 @@ assert [(c.name, len(c.stale)) for c in PLAN.changes] == [("1-outside", 0), ("2-
 assert "--timeout 10 for each unit" in clause and "at most three tries" in clause
 assert "seeds 1 to 20 for each unit, and seed 1 of fibonacci a second time, 41 runs" in clause
 # The record has fifteen clauses. Clause (13) names the file of the deviations, clause (14) the
-# changes, clause (15) the suggestions after the report.
+# changes before the report, clause (15) the suggestions after the report.
+assert "before the report of the study is written, three changes are made" in clause
+assert "The report of the study is written once, after the third change" in clause
 assert all(f"({n}) " in clause for n in range(1, 16)) and f"({15 + 1}) " not in clause
 assert "regen/runs/study/propose_improve.py and babregen improve" in clause
 assert "stored below regen/runs/study/change/" in clause

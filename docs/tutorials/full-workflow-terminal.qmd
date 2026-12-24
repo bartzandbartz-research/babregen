@@ -15,10 +15,11 @@ of that study. Nothing is assumed about babregen, regenerative software, mutatio
 analysis or local language models. A terminal, git and Python are assumed at a basic
 level.
 
-The page has three parts. The machine part needs no person: the controls, the mutation
+The page has four parts. The machine part needs no person: the controls, the mutation
 analysis, the canary, the runs and their reproduction (@sec-fw-controls to
 @sec-fw-commit). Two steps need a person, the gate and the coding (@sec-fw-person to
-@sec-fw-coding). The results are read last (@sec-fw-results). Every command is a
+@sec-fw-coding). The changes of the plan follow (@sec-fw-change). The results are read
+last, and the report of the study is written once, after the changes (@sec-fw-results). Every command is a
 listing to type. The review pages of the gate and of the coding are files that open in
 a browser. After the setup the page is complete in itself. Links to other pages give
 background and are never needed to go on.
@@ -87,8 +88,12 @@ the maintainer ran on 2026-12-18 with babregen 0.28.1 (the tag `mathregen-study-
 the three changes after it), in a copy to which the three entries `[[plan.changes]]` were
 added. It counts 41 accepted runs of 41 and no deviation, and its section of RQ5 states
 that the tool named the expected units in 3 of 3 changes and that the 3 regenerated
-candidates were accepted. The listing of @sec-fw-change-report and the line of the
-function `change` that replaces the home directory in a log were not typed by a person.
+candidates were accepted. The line of the function `change` that replaces the home
+directory in a log was not typed by a person.
+
+Since release 3.1.0 the changes of @sec-fw-change stand before the report, and the report
+is written once. In the tests named above the report was written before the changes and a
+second time after them. No person has typed the listings in the new order.
 
 The study found two defects of the page, which are repaired since then. The listing of
 the publication named the branch `archive/study-v2` and the tag `mathregen-study-v2`,
@@ -1172,211 +1177,7 @@ step that is done.
 
 : The steps of the coding and the files that show them. {#tbl-fw-coding-stages}
 
-## The results {.unnumbered}
-
-The results are read in the terminal. The listings need the variables `A`, `G`, `C` and
-`PROPOSER`, which the listings of the gate and of the coding set (@sec-fw-variables).
-
-## Results and the last check {#sec-fw-results}
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run babregen gate report $G
-uv run babregen coding report $C
-uv run babregen check --strict
-git status --short
-git log --oneline my-study-v1..HEAD
-```
-
-The six lines print the results of the two human steps and confirm that the archive is
-complete (@tbl-fw-last-lines).
-
-| line | what it prints when all is well | if it prints something else |
-|:--|:--|:--|
-| `gate report` | how many questions were asked for how many survivors, the ratings for each unit, every survivor with its item, its proposal and its rating, how many planted and how many honest proposals were followed, and "what follows" | "the gate is not finished": the rating is not taken in; `gate check $G` says how far the gate came |
-| `coding report` | the category of every coded run beside the suggestion that was shown, how many planted and how many honest suggestions were followed, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "the coding is not finished": the answers are not taken in. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
-| `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
-| `git status --short` | nothing | a file is not committed; commit it with the step it belongs to. Lines that start with `??` and name the controls, the runs and their logs: the machine part was not committed. Commit it now as in @sec-fw-commit and note the late commit as a deviation |
-| `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the gate, the coding. Without a rejected run the last commit is that of the practice coding | a commit that is missing belongs to a step that was skipped. The page in a terminal says which: [where the gate stands](full-workflow-terminal.qmd#sec-fw-gate-stage), [where the coding stands](full-workflow-terminal.qmd#sec-fw-coding-stage) |
-
-: The last listing, line by line. {#tbl-fw-last-lines}
-
-In a study without a rejected run three things read differently, and all three are
-correct. `coding report` prints the answers of the practice coding, which are no result.
-The report of the whole study says "not done" for the coding (@sec-fw-report). And
-`git log` shows the commit of the practice coding in the place of a coding of runs.
-
-The block "what follows" of a report is the part to act on. It names for every verdict
-and every category where a change is due (@tbl-fw-follows). The tool acts on none of
-them: every change of a record or of an evaluation is a decision of the maintainer
-after the study.
-
-| answer | what it says | where a change is due |
-|:--|:--|:--|
-| verdict `gap` | a promise of the unit is not guarded by an evaluation | specification: add a durable evaluation, then run `mutate` again |
-| verdict `output` | the mutant changes text that no intent item pins | nowhere, unless a consumer relies on the text |
-| verdict `equivalent` | no evaluation through the public names can detect the mutant | nowhere |
-| category `missing knowledge` | the records are silent | specification: add the intent item |
-| category `ambiguous knowledge` | the records allow two readings | specification: reword the intent item |
-| category `byte-level pinning` | an evaluation demands more than the records | specification: loosen the evaluation, or state the text |
-| category `generator error` | the records say it, and the model did not follow | generator: more attempts or another model |
-| category `harness error` | the run says nothing about the records | harness: repair, then repeat the run |
-
-: How to read a verdict and a category. {#tbl-fw-follows}
-
-The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-archive).
-
-| what | where it is read |
-|:--|:--|
-| the protocol | `regen/decisions/my-study.toml`, at the tag `my-study-v1` |
-| the controls and their verdicts | `controls/*/run.toml` |
-| the mutation score of each unit, with the number of mutants | `mutation/<unit>.toml` |
-| the rating of each survivor beside its proposal | `gate report` |
-| the accepted runs of each unit | `accepted` in the `run.toml` of each run |
-| the attempts of a run and the evaluations that failed | `[[attempt]]` in `run.toml`, `evaluations-<n>.txt` |
-| the tokens and the seconds of each session with the model | `prompt_tokens`, `completion_tokens` and `seconds` of each `[[session]]` in `run.toml` |
-| the aborted runs with their classes | `abort_class` in `run.toml` |
-| the reproduced verdicts | the output of `babregen rescore` |
-| the category of each rejected run and the suggestion that was shown | `coding report` |
-| the runs without a suggestion | the page of the coding, and `categories.toml` with an empty `proposal` |
-| every deviation from the protocol record | `deviations.toml` in the archive, written when the deviation occurs, with the listing of the page [in a terminal](full-workflow-terminal.qmd#sec-fw-deviations) |
-
-: What the study reports and where it is read. {#tbl-fw-archive}
-
-### One report of the whole study {#sec-fw-report}
-
-The table above names twelve places. The command `babregen report` reads all of them
-but the tokens and the seconds of the sessions. It writes one file:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run babregen report $A --html --figures $A/figures
-open $A/REPORT.html
-```
-
-The command prints one line for each file that it writes and a last line with the
-counts of the runs, the deviations and the recommendations. It writes three things
-(@tbl-fw-report-files), reads only, and calls no model.
-
-| file | what it is | for |
-|:--|:--|:--|
-| `regen/runs/study/REPORT.md` | the report as Markdown, ten sections | the archive; the same files, base commit and babregen version give the same bytes |
-| `regen/runs/study/REPORT.html` | the same report as one page with its charts | reading; the page loads nothing |
-| `regen/runs/study/figures/<name>.svg` and `.pdf` | the charts `grid`, `seconds`, `mutation`, `timeline` and, with a coding, `categories` | a paper; the PDF is a vector file in greys |
-
-: What `babregen report` writes. {#tbl-fw-report-files}
-
-The report is read from the top. Its first three sections are the result, the next five
-answer the research questions, and the last two are the evidence:
-
-- "Summary" has one row for each research question and one each for the controls, the
-  reproduction, the integrity of the archive and the deviations. A row gives a status
-  (`clear`, `look at this` or `not done`), a finding with the counts of the files, and the
-  section with the details. Below the table a grid shows every run as one mark, by unit
-  and seed. Every sentence comes from a fixed rule, and no model wrote it.
-- "Recommendations" has one numbered entry for each thing to do, from fixed rules: the
-  changes of @tbl-fw-follows with the files of the unit, the steps of the study that are
-  left, and what the attempts of the runs show. @sec-fw-recommendations reads them.
-- "Limits" says what a study of this size cannot show.
-- The sections "RQ1" to "RQ5" open with their question. The section of RQ3 holds the sums
-  of the runs by unit. The section of RQ5 says "not done" until the changes of
-  @sec-fw-change are made.
-- "The archive" has four parts. "Deviations" lists what the files show against a
-  protocol: a unit and seed with two completed runs, a protocol record whose
-  `approved_by` is still a placeholder, a citation of the record that was added after the
-  freeze, a control against its expectation, a run that is not reproduced, and every
-  difference that the plan of `regen/ui.toml` shows (a planned run that is missing, a run
-  that the plan does not name). The second run of seed 1 of `fibonacci` is no deviation,
-  because the plan names the repetition. The report states the deviations and does not
-  judge them, and it lists the blocks of `deviations.toml` apart from them. "Integrity of
-  the archive" recomputes the hashes of the bundles, the kept modules and the final
-  candidates, and compares the hashes of the inputs and the environment of the scoring
-  across the records. A difference is also a deviation. "Order in time" gives the stages
-  as a table and as a chart.
-- "Appendix: tables for each run" holds the tables with one row for each run. The page
-  folds them, and a click opens one.
-
-A part that is not there is reported as "not done", so the command can also be run in
-the middle of a study to see what is left. A study without a rejected run has no coding,
-and "not done" is then its last word on the coding: the practice coding in `practice/`
-is not read.
-
-A summary in plain words can be added by the model. This step is optional and not
-deterministic. The model must be loaded in LM Studio:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-uv run babregen report $A --html --figures $A/figures --summary-model $PROPOSER
-open $A/REPORT.html
-```
-
-In the test of this page the call took 38 s. It adds a last section "Summary written by
-a model", which names
-the model, the seed and the hash of the text that the model got. The section ends with
-every number of the summary that does not stand in the report. Treat the section as a
-reading aid: where it differs from the sections above it, they hold. A call without
-`--summary-model` writes the report without the section again.
-
-Commit the report with the study:
-
-```bash
-cd ~/regen-study/babregen-examples/mathregen
-git add $A/REPORT.md $A/REPORT.html $A/figures
-git commit -m "study: the report and its figures"
-```
-
-In a published study, push the branch now, with the line of the section
-[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup.
-
-### From the recommendations to a change {#sec-fw-recommendations}
-
-Every recommendation has the same parts: a number and a priority, the finding with its
-counts, the evidence, what to do, how to check, and the files. The table at the top of
-the section lists them by priority. Read the entries of the priority high first.
-
-The study of 2026-12-10, with babregen 0.11.0, had 41 runs and gave four entries. Three
-of them show how the results are used (@tbl-fw-recommendations). In that study no run
-was rejected and every first candidate passed, so the rules about the attempts and the
-coding found nothing. A study with rejected runs gives more entries.
-
-| entry of the report | what it showed | what the maintainer can do |
-|:--|:--|:--|
-| R4, medium: the files show 1 deviation | `fibonacci` with seed 1 has two completed runs | Clause (8) plans the second run, so the protocol allows it. Name it where the results are written up, with its reason. Do not delete a run and do not move the tag |
-| R1, low: the gap reports of the 21 runs of `fibonacci` name FIB-3 (21 reports), FIB-2 (17) and FIB-1 (15) | what the generator wrote about its bundle after each run: the statement of a model, no finding of the judge | Read what the reports say about FIB-3 and decide for each entry whether the bundle is silent, ambiguous or clear. Change the record only where your own reading agrees, and test the change in a new study |
-| R3, low: three survivors have the verdict `equivalent` | lines 9 and 13 of `src/mathregen/primes.py`, with your reasons | Nothing is required. A line that no public call reaches can be removed; `babregen mutate primes` then shows fewer survivors |
-
-: Three recommendations of the study of 2026-12-10 (`archive/study-v3` of babregen-examples), and their use. The counts are those of that study and differ in yours. {#tbl-fw-recommendations}
-
-A later version of babregen leaves out an entry like R4 if the plan of `regen/ui.toml`
-names the repetition, because the second run is then no deviation.
-
-Three rules keep a change honest. A change of a record or of the generator is a
-hypothesis, and only new runs test it. New runs belong to a new protocol record with a
-new tag: do not repeat a run of this study and do not move its tag. After a change of an
-intent item or of a docstring, `babregen check` reports PROV08 for the unit until it is
-run again, which is the reminder that the archived runs describe the old bundle.
-
-The sections of RQ2 and RQ3 each end with the part "What the results confirm". It lists
-what needs no change: the controls that behaved as expected, the runs that were
-reproduced, the evaluations that every candidate passed, and the mutants that the
-evaluations killed.
-
-### What the study can claim
-
-A study of this size supports counts: so many of twenty runs were accepted, so many
-survivors are gaps. It has one rater, one coder, one model and twenty runs for each
-unit, so it gives no rate and no significance. It says nothing about another model or another
-package. It says nothing about the quality of the proposals either: they come from the
-model that made the runs, and no second model and no second person has checked them.
-
-The clone has the remote `origin` of the author of the example, to which you cannot
-push. A study is kept on a server through a remote of your own. The section
-[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup adds it after the
-freeze, and the branch is pushed after each commit. A reader who left that section out
-can take it now: its listing pushes the whole branch and the tag. The server then shows
-the time of this push and not that of the freeze.
-
-## After the study {.unnumbered}
+## The changes of the plan {.unnumbered}
 
 ## Change and regeneration {#sec-fw-change}
 
@@ -1396,7 +1197,10 @@ unit is regenerated. `babregen why UNIT` lists the parts of one unit.
 
 :::
 
-The section comes after the report, so that no change touches the study itself. The
+The section comes after the gate and the coding and before the report. The pages of the
+gate and the coding link the files of the units, and a change edits such files, so the
+changes wait until the answers are taken in. The report is written once, after the last
+change (@sec-fw-report). No change touches a run of the study. The
 changes are planned by clause (14) of the protocol record. They are therefore no
 deviation, and they need no new record and no new tag. Their runs lie in the folder
 `change/` of the archive. `babregen rescore` does not read it. `babregen report` reads
@@ -1551,18 +1355,170 @@ units with what the tool named in your study.
 
 : The three changes of clause (14). {#tbl-fw-change}
 
-### The report after the changes {#sec-fw-change-report}
+## The results {.unnumbered}
 
-The plan of the study names the three changes with the units that each should make stale
-(`[[plan.changes]]` in `templates/study/plan.toml`). Write the report again. Its section
-of RQ5 now compares what the tool named with the plan:
+The results are read in the terminal. The listings need the variables `A`, `G`, `C` and
+`PROPOSER`, which the listings of the gate and of the coding set (@sec-fw-variables).
+
+## Results and the last check {#sec-fw-results}
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen gate report $G
+uv run babregen coding report $C
+uv run babregen check --strict
+git status --short
+git log --oneline my-study-v1..HEAD
+```
+
+The six lines print the results of the two human steps and confirm that the archive is
+complete (@tbl-fw-last-lines).
+
+| line | what it prints when all is well | if it prints something else |
+|:--|:--|:--|
+| `gate report` | how many questions were asked for how many survivors, the ratings for each unit, every survivor with its item, its proposal and its rating, how many planted and how many honest proposals were followed, and "what follows" | "the gate is not finished": the rating is not taken in; `gate check $G` says how far the gate came |
+| `coding report` | the category of every coded run beside the suggestion that was shown, how many planted and how many honest suggestions were followed, and "what follows". After a practice coding these are the answers for the control, which are no result of the study | "the coding is not finished": the answers are not taken in. "no coding.toml": `C` is not the directory of the coding (@sec-fw-variables) |
+| `check --strict` | `regen check: 2 units, 0 errors, 0 warnings` | read @imp-fw-late-citation |
+| `git status --short` | nothing | a file is not committed; commit it with the step it belongs to. Lines that start with `??` and name the controls, the runs and their logs: the machine part was not committed. Commit it now as in @sec-fw-commit and note the late commit as a deviation |
+| `git log --oneline my-study-v1..HEAD` | the commits of the study in their order: the machine part, the gate, the coding, and for each change of @sec-fw-change the commit of the change and the commit of its folder. Without a rejected run the commit of the practice coding stands in the place of the coding | a commit that is missing belongs to a step that was skipped. The page in a terminal says which: [where the gate stands](full-workflow-terminal.qmd#sec-fw-gate-stage), [where the coding stands](full-workflow-terminal.qmd#sec-fw-coding-stage) |
+
+: The last listing, line by line. {#tbl-fw-last-lines}
+
+In a study without a rejected run three things read differently, and all three are
+correct. `coding report` prints the answers of the practice coding, which are no result.
+The report of the whole study says "not done" for the coding (@sec-fw-report). And
+`git log` shows the commit of the practice coding in the place of a coding of runs.
+
+The block "what follows" of a report is the part to act on. It names for every verdict
+and every category where a change is due (@tbl-fw-follows). The tool acts on none of
+them: every change of a record or of an evaluation is a decision of the maintainer
+after the study.
+
+| answer | what it says | where a change is due |
+|:--|:--|:--|
+| verdict `gap` | a promise of the unit is not guarded by an evaluation | specification: add a durable evaluation, then run `mutate` again |
+| verdict `output` | the mutant changes text that no intent item pins | nowhere, unless a consumer relies on the text |
+| verdict `equivalent` | no evaluation through the public names can detect the mutant | nowhere |
+| category `missing knowledge` | the records are silent | specification: add the intent item |
+| category `ambiguous knowledge` | the records allow two readings | specification: reword the intent item |
+| category `byte-level pinning` | an evaluation demands more than the records | specification: loosen the evaluation, or state the text |
+| category `generator error` | the records say it, and the model did not follow | generator: more attempts or another model |
+| category `harness error` | the run says nothing about the records | harness: repair, then repeat the run |
+
+: How to read a verdict and a category. {#tbl-fw-follows}
+
+The archive is the folder `regen/runs/study/` on the branch `study` (@tbl-fw-archive).
+
+| what | where it is read |
+|:--|:--|
+| the protocol | `regen/decisions/my-study.toml`, at the tag `my-study-v1` |
+| the controls and their verdicts | `controls/*/run.toml` |
+| the mutation score of each unit, with the number of mutants | `mutation/<unit>.toml` |
+| the rating of each survivor beside its proposal | `gate report` |
+| the accepted runs of each unit | `accepted` in the `run.toml` of each run |
+| the attempts of a run and the evaluations that failed | `[[attempt]]` in `run.toml`, `evaluations-<n>.txt` |
+| the tokens and the seconds of each session with the model | `prompt_tokens`, `completion_tokens` and `seconds` of each `[[session]]` in `run.toml` |
+| the aborted runs with their classes | `abort_class` in `run.toml` |
+| the reproduced verdicts | the output of `babregen rescore` |
+| the category of each rejected run and the suggestion that was shown | `coding report` |
+| the runs without a suggestion | the page of the coding, and `categories.toml` with an empty `proposal` |
+| every deviation from the protocol record | `deviations.toml` in the archive, written when the deviation occurs, with the listing of the page [in a terminal](full-workflow-terminal.qmd#sec-fw-deviations) |
+
+: What the study reports and where it is read. {#tbl-fw-archive}
+
+### One report of the whole study {#sec-fw-report}
+
+The table above names twelve places. The command `babregen report` reads all of them
+but the tokens and the seconds of the sessions. It also reads the folder `change/` of
+@sec-fw-change. The report is written once, after the last change:
 
 ```bash
 cd ~/regen-study/babregen-examples/mathregen
 uv run babregen report $A --html --figures $A/figures
-git add $A/REPORT.md $A/REPORT.html $A/figures
-git commit -q -m "study: the report after the changes"
+open $A/REPORT.html
 ```
+
+The command prints one line for each file that it writes and a last line with the
+counts of the runs, the deviations and the recommendations. It writes three things
+(@tbl-fw-report-files), reads only, and calls no model.
+
+| file | what it is | for |
+|:--|:--|:--|
+| `regen/runs/study/REPORT.md` | the report as Markdown, ten sections | the archive; the same files, base commit and babregen version give the same bytes |
+| `regen/runs/study/REPORT.html` | the same report as one page with its charts | reading; the page loads nothing |
+| `regen/runs/study/figures/<name>.svg` and `.pdf` | the charts `grid`, `seconds`, `mutation`, `timeline` and, with a coding, `categories` | a paper; the PDF is a vector file in greys |
+
+: What `babregen report` writes. {#tbl-fw-report-files}
+
+The report is read from the top. Its first three sections are the result, the next five
+answer the research questions, and the last two are the evidence:
+
+- "Summary" has one row for each research question and one each for the controls, the
+  reproduction, the integrity of the archive and the deviations. A row gives a status
+  (`clear`, `look at this` or `not done`), a finding with the counts of the files, and the
+  section with the details. Below the table a grid shows every run as one mark, by unit
+  and seed. Every sentence comes from a fixed rule, and no model wrote it.
+- "Recommendations" has one numbered entry for each thing to do, from fixed rules: the
+  changes of @tbl-fw-follows with the files of the unit, the steps of the study that are
+  left, and what the attempts of the runs show. @sec-fw-recommendations reads them.
+- "Limits" says what a study of this size cannot show.
+- The sections "RQ1" to "RQ5" open with their question. The section of RQ3 holds the sums
+  of the runs by unit. The section of RQ5 compares what the tool named after each change
+  of @sec-fw-change with the plan (@sec-fw-change-report).
+- "The archive" has four parts. "Deviations" lists what the files show against a
+  protocol: a unit and seed with two completed runs, a protocol record whose
+  `approved_by` is still a placeholder, a citation of the record that was added after the
+  freeze, a control against its expectation, a run that is not reproduced, and every
+  difference that the plan of `regen/ui.toml` shows (a planned run that is missing, a run
+  that the plan does not name). The second run of seed 1 of `fibonacci` is no deviation,
+  because the plan names the repetition. The report states the deviations and does not
+  judge them, and it lists the blocks of `deviations.toml` apart from them. "Integrity of
+  the archive" recomputes the hashes of the bundles, the kept modules and the final
+  candidates, and compares the hashes of the inputs and the environment of the scoring
+  across the records. A difference is also a deviation. "Order in time" gives the stages
+  as a table and as a chart.
+- "Appendix: tables for each run" holds the tables with one row for each run. The page
+  folds them, and a click opens one.
+
+A part that is not there is reported as "not done", so the command can also be run in
+the middle of a study to see what is left. A report that is written before the last change
+says "not done" for RQ5 and recommends the changes that are left. It is then no report of
+the study: write it again after the last change, and commit it once. A study without a rejected run has no coding,
+and "not done" is then its last word on the coding: the practice coding in `practice/`
+is not read.
+
+A summary in plain words can be added by the model. This step is optional and not
+deterministic. The model must be loaded in LM Studio:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+uv run babregen report $A --html --figures $A/figures --summary-model $PROPOSER
+open $A/REPORT.html
+```
+
+In the test of this page the call took 38 s. It adds a last section "Summary written by
+a model", which names
+the model, the seed and the hash of the text that the model got. The section ends with
+every number of the summary that does not stand in the report. Treat the section as a
+reading aid: where it differs from the sections above it, they hold. A call without
+`--summary-model` writes the report without the section again.
+
+Commit the report with the study:
+
+```bash
+cd ~/regen-study/babregen-examples/mathregen
+git add $A/REPORT.md $A/REPORT.html $A/figures
+git commit -m "study: the report and its figures"
+```
+
+In a published study, push the branch now, with the line of the section
+[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup.
+
+### The changes in the report {#sec-fw-change-report}
+
+The plan of the study names the three changes with the units that each should make stale
+(`[[plan.changes]]` in `templates/study/plan.toml`). The section of RQ5 of the report
+compares what the tool named with the plan:
 
 ```text
 | change | expected stale | named stale | changed nodes | regenerated | as expected |
@@ -1572,13 +1528,62 @@ git commit -q -m "study: the report after the changes"
 | 3-shared | fibonacci, primes | fibonacci, primes | `conventions (changed)` | fibonacci accepted, primes accepted | yes |
 ```
 
-The row of RQ5 in the summary changes from `not done` to `clear`, and every other number
-of the report stays as it was. A `NO` in the last column is a deviation: the tool named
+The row of RQ5 in the summary then says `clear`. The runs of the changes are no runs of
+the study, so no other number of the report counts them. A `NO` in the last column is a
+deviation: the tool named
 other units than the plan expects, or a stale unit was not regenerated.
 
 The changes show that the tool tells three cases apart. They show nothing about a unit
 that imports another one: the two units of mathregen share records and no code. A
 regenerated candidate is judged and archived. It is not written into `src/`.
+
+### From the recommendations to a change {#sec-fw-recommendations}
+
+Every recommendation has the same parts: a number and a priority, the finding with its
+counts, the evidence, what to do, how to check, and the files. The table at the top of
+the section lists them by priority. Read the entries of the priority high first.
+
+The study of 2026-12-10, with babregen 0.11.0, had 41 runs and gave four entries. Three
+of them show how the results are used (@tbl-fw-recommendations). In that study no run
+was rejected and every first candidate passed, so the rules about the attempts and the
+coding found nothing. A study with rejected runs gives more entries.
+
+| entry of the report | what it showed | what the maintainer can do |
+|:--|:--|:--|
+| R4, medium: the files show 1 deviation | `fibonacci` with seed 1 has two completed runs | Clause (8) plans the second run, so the protocol allows it. Name it where the results are written up, with its reason. Do not delete a run and do not move the tag |
+| R1, low: the gap reports of the 21 runs of `fibonacci` name FIB-3 (21 reports), FIB-2 (17) and FIB-1 (15) | what the generator wrote about its bundle after each run: the statement of a model, no finding of the judge | Read what the reports say about FIB-3 and decide for each entry whether the bundle is silent, ambiguous or clear. Change the record only where your own reading agrees, and test the change in a new study |
+| R3, low: three survivors have the verdict `equivalent` | lines 9 and 13 of `src/mathregen/primes.py`, with your reasons | Nothing is required. A line that no public call reaches can be removed; `babregen mutate primes` then shows fewer survivors |
+
+: Three recommendations of the study of 2026-12-10 (`archive/study-v3` of babregen-examples), and their use. The counts are those of that study and differ in yours. {#tbl-fw-recommendations}
+
+A later version of babregen leaves out an entry like R4 if the plan of `regen/ui.toml`
+names the repetition, because the second run is then no deviation.
+
+Three rules keep a change honest. A change of a record or of the generator is a
+hypothesis, and only new runs test it. New runs belong to a new protocol record with a
+new tag: do not repeat a run of this study and do not move its tag. After a change of an
+intent item or of a docstring, `babregen check` reports PROV08 for the unit until it is
+run again, which is the reminder that the archived runs describe the old bundle.
+
+The sections of RQ2 and RQ3 each end with the part "What the results confirm". It lists
+what needs no change: the controls that behaved as expected, the runs that were
+reproduced, the evaluations that every candidate passed, and the mutants that the
+evaluations killed.
+
+### What the study can claim
+
+A study of this size supports counts: so many of twenty runs were accepted, so many
+survivors are gaps. It has one rater, one coder, one model and twenty runs for each
+unit, so it gives no rate and no significance. It says nothing about another model or another
+package. It says nothing about the quality of the proposals either: they come from the
+model that made the runs, and no second model and no second person has checked them.
+
+The clone has the remote `origin` of the author of the example, to which you cannot
+push. A study is kept on a server through a remote of your own. The section
+[Publish the freeze](full-workflow-setup.qmd#sec-fw-publish) of the setup adds it after the
+freeze, and the branch is pushed after each commit. A reader who left that section out
+can take it now: its listing pushes the whole branch and the tag. The server then shows
+the time of this push and not that of the freeze.
 
 ## Reference {.unnumbered}
 

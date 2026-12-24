@@ -606,8 +606,10 @@ stale = ["mathregen.fibonacci"]
 A change that names other units than the plan expects is a deviation, and so is a stale unit
 that was not regenerated. Without the entry in the plan the row shows what the tool named
 and no expectation. The runs of a change are not runs of the study, so the counts of the
-runs do not change. A study writes its report before the changes, as the protocol
-requires, and once more after them.
+runs do not change. A study makes the changes after the gate and the coding and writes its
+report once, after the last change. A report that is written while a change of the plan is
+not made says `not done` in the row of RQ5 and recommends, as a step of the study that is
+left, to make the changes and to write the report again.
 
 The part on the integrity of the archive recomputes the SHA-256 of the archived
 `bundle.md` of each run, of the kept module of each attempt and of the final candidate, and
