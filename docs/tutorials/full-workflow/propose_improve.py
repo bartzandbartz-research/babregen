@@ -176,11 +176,11 @@ def proposals(reply: str, asked: dict) -> list[dict]:
     found = {}
     for ident, rest in BLOCK.findall(reply):
         head = rest.split("```", 1)[0]
-        fields = dict(
-            (k.strip().lower(), v.strip())
+        fields = {
+            k.strip().lower(): v.strip()
             for k, _, v in (line.partition(":") for line in head.splitlines())
             if v.strip()
-        )
+        }
         fences = FENCE.findall(rest)
         try:
             if kind == "evaluation":
