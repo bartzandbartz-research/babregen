@@ -65,6 +65,9 @@ Where a study stands and what comes next.
 | [state.frozen](state.frozen.qmd#babregen.state.frozen) | Whether the plan and its protocol record are committed as they are. |
 | [state.document](state.document.qmd#babregen.state.document) | The state of a study as one object, which JSON can hold. |
 | [state.write](state.write.qmd#babregen.state.write) | Store the document `made` as ``regen/runs/state.json`` of the project at `root`. |
+| [freeze.propose](freeze.propose.qmd#babregen.freeze.propose) | The study that the tool proposes, as the content of ``regen/ui.toml``. |
+| [freeze.protocol_text](freeze.protocol_text.qmd#babregen.freeze.protocol_text) | The clauses of the protocol of a study, written from its plan. |
+| [freeze.freeze](freeze.freeze.qmd#babregen.freeze.freeze) | Write plan and protocol record, commit them and tag the commit. |
 
 ## Checks
 

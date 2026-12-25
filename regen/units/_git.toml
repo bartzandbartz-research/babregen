@@ -6,14 +6,15 @@ The git calls of babregen: the one function that starts git (UTF-8, no optional 
 the output of a call as text or as a refusal in one wording, the bytes of a file at a
 commit, and the questions that the judge, the review steps, the study and the interface
 ask about a project file and its commits. A project may be a subfolder of its repository;
-every path is relative to the project root. Every function reads the repository or lets
-its caller name the command; none commits or pushes."""
+every path is relative to the project root. commit is the one function that commits, the
+files that it is given and nothing else; no function pushes."""
 pace = "slow"
 public = [
     "TIMEOUT",
     "WORKTREE_TIMEOUT",
     "added_in",
     "blob",
+    "commit",
     "commit_of",
     "commit_time",
     "commits_of",
@@ -245,3 +246,21 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/state.py"
 kind = "code"
+
+[[intent]]
+id = "GIT-9"
+scope = "commit"
+invariant = """
+commit commits the paths that it is given and no other file, whatever else is staged or
+changed. A removed file is committed as removed and a named file that git ignores is added.
+Without a change nothing is committed. A refusal of git is a ConfigurationError."""
+reason = """
+The walk commits on the repository of a person. Work of the person that it took along would
+be in a commit that they did not make."""
+evaluations = ["test_commit_takes_the_named_paths_and_nothing_else"]
+decisions = ["walk-to-the-next-decision"]
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"
+note = "commits the frozen plan"

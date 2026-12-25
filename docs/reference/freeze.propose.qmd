@@ -1,0 +1,49 @@
+# freeze.propose { #babregen.freeze.propose }
+
+```python
+freeze.propose(spec, generator, *, units=())
+```
+
+The study that the tool proposes, as the content of ``regen/ui.toml``.
+
+A plan that the file holds already is kept and completed. Otherwise the plan has every
+unit with durable evaluations, the full bundle and the default limits. A unit without a
+control gets two: its module, which must be accepted, and the docstring of the module
+alone, which must be rejected. Nothing is written.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name      | Type                                                   | Description                                                         | Default    |
+|-----------|--------------------------------------------------------|---------------------------------------------------------------------|------------|
+| spec      | [RegenSpec](`babregen.spec.RegenSpec`)                 | The loaded spec.                                                    | _required_ |
+| generator | [Generator](`babregen.studyplan.Generator`)            | The model and its settings.                                         | _required_ |
+| units     | [Sequence](`collections.abc.Sequence`)\[[str](`str`)\] | The units that the person chose; those of the plan or all if empty. | `()`       |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name     | Type                                      | Description                                            |
+|----------|-------------------------------------------|--------------------------------------------------------|
+| UiConfig | [UiConfig](`babregen.studyplan.UiConfig`) | The protocol record, the study directory and the plan. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                         |
+|--------|------------------------------------------------------------|-------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If no unit has durable evaluations. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.freeze import propose
+from babregen.studyplan import Generator
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    ui = propose(spec, Generator(model="m"))
+    print(ui.study, ui.protocol, ui.plan.units)
+    print([c.name for c in ui.plan.controls])
+```

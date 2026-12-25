@@ -202,6 +202,12 @@ website:
                 file: docs/reference/state.document.qmd
               - text: "write"
                 file: docs/reference/state.write.qmd
+              - text: "propose"
+                file: docs/reference/freeze.propose.qmd
+              - text: "protocol_text"
+                file: docs/reference/freeze.protocol_text.qmd
+              - text: "freeze"
+                file: docs/reference/freeze.freeze.qmd
           - section: "Checks"
             contents:
               - text: "run_checks"
@@ -799,6 +805,9 @@ quartodoc:
         - state.frozen
         - state.document
         - state.write
+        - freeze.propose
+        - freeze.protocol_text
+        - freeze.freeze
     - title: "Checks"
       desc: |
         The static check: architecture, units and decisions against the source tree.

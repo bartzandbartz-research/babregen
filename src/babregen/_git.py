@@ -21,6 +21,7 @@ __all__ = [
     "WORKTREE_TIMEOUT",
     "added_in",
     "blob",
+    "commit",
     "commit_of",
     "commit_time",
     "commits_of",
@@ -208,6 +209,54 @@ def prefix(root: Path) -> str:
         ConfigurationError: If `root` is not inside a git repository.
     """
     return out(root, "rev-parse", "--show-prefix")
+
+
+def commit(root: Path, paths: Sequence[str], message: str) -> str:
+    """Commit the files `paths` and nothing else; what is staged besides stays staged.
+
+    Args:
+        root: The project root.
+        paths: Paths relative to `root`, taken as literal paths; a removed file is
+            committed as removed. A file that git ignores is added when it is named.
+        message: The message of the commit.
+
+    Returns:
+        str: The full SHA of ``HEAD``, which is unchanged if the files have no change.
+
+    Raises:
+        ConfigurationError: If git refuses, for example for a hook or a missing name.
+
+    Examples:
+        ```{python}
+        import subprocess
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen import _git
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for args in (["init", "-q"], ["config", "user.name", "t"],
+                         ["config", "user.email", "t@example.org"]):
+                subprocess.run(["git", *args], cwd=root, check=True)
+            (root / "a.txt").write_text("a")
+            print(len(_git.commit(root, ["a.txt"], "add a")))
+        ```
+    """
+    named = ["--literal-pathspecs"]
+    for args in (
+        ["add", "-A", "-f", "--", *paths],
+        ["commit", "-q", "-m", message, "--", *paths],
+    ):
+        if args[0] == "commit" and not out(
+            root, *named, "status", "--porcelain", "--", *paths
+        ):
+            break
+        done = run(root, *named, *args)
+        if done.returncode != 0:
+            said = (done.stderr or done.stdout).strip()
+            raise ConfigurationError(f"git {args[0]} failed in {root}: {said}")
+    return commit_of(root)
 
 
 def commit_of(root: Path, rev: str = "HEAD") -> str:

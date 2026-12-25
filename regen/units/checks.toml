@@ -551,3 +551,11 @@ decisions = ["observations-are-settled-by-a-person"]
 ref = "src/babregen/commands/improve.py"
 kind = "code"
 note = "the check of a suggested sentence reads the findings, the bundle and the stale units in a copy"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_freeze.py"
+kind = "test"

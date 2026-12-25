@@ -451,3 +451,7 @@ kind = "test"
 [[consumers]]
 ref = "src/babregen/state.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"

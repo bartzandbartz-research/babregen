@@ -1,0 +1,53 @@
+# freeze.freeze { #babregen.freeze.freeze }
+
+```python
+freeze.freeze(root, ui, approved_by)
+```
+
+Write plan and protocol record, commit them and tag the commit.
+
+On ``main`` or ``master`` the branch ``babregen/<study>`` is made first. What exists
+already is kept, so a freeze that was stopped is finished by the next call, and a
+study that is committed only gets its tag.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                      | Description                                              | Default    |
+|-------------|-------------------------------------------|----------------------------------------------------------|------------|
+| root        | [Path](`pathlib.Path`)                    | The project root.                                        | _required_ |
+| ui          | [UiConfig](`babregen.studyplan.UiConfig`) | The content of ``regen/ui.toml``, as `propose` gives it. | _required_ |
+| approved_by | [str](`str`)                              | Who approved the study, for a new protocol record.       | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description          |
+|--------|--------------|----------------------|
+| str    | [str](`str`) | The name of the tag. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                                        |
+|--------|------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If git ignores the runs of the study, the branch exists already, the records do not pass their check or git fails. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.freeze import freeze, propose
+from babregen.studyplan import Generator
+
+with TemporaryDirectory() as tmp:
+    root = make_sample_repo(Path(tmp) / "demo")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    for args in (["init", "-q"], ["config", "user.name", "t"],
+                 ["config", "user.email", "t@example.org"], ["add", "."],
+                 ["commit", "-qm", "i"]):
+        subprocess.run([*git, *args], cwd=root, check=True)
+    ui = propose(load_spec(root), Generator(model="m"))
+    print(freeze(root, ui, "t"))
+```

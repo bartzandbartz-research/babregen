@@ -766,3 +766,11 @@ kind = "code"
 [[consumers]]
 ref = "tests/walk_project.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_freeze.py"
+kind = "test"

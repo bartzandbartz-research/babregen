@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import os
 import stat
+import subprocess
 import time
 from pathlib import Path
 
@@ -48,6 +49,7 @@ def test_the_public_names_are_pinned():
         "WORKTREE_TIMEOUT",
         "added_in",
         "blob",
+        "commit",
         "commit_of",
         "commit_time",
         "commits_of",
@@ -264,3 +266,21 @@ def test_no_other_module_of_the_package_starts_git():
             ):
                 found.append(f"{path.relative_to(package).as_posix()}:{node.lineno}")
     assert [where.split(":")[0] for where in found] == ["_git.py"], found
+
+
+def test_commit_takes_the_named_paths_and_nothing_else(tmp_path):
+    for args in (
+        ["init", "-q"],
+        ["config", "user.name", "t"],
+        ["config", "user.email", "t@example.org"],
+    ):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True)
+    for name in ("a.txt", "b.txt"):
+        (tmp_path / name).write_text(name)
+    subprocess.run(["git", "add", "b.txt"], cwd=tmp_path, check=True)
+    head = _git.commit(tmp_path, ["a.txt"], "a")
+    assert _git.out(tmp_path, "show", "--name-only", "--format=") == "a.txt"
+    assert _git.out(tmp_path, "status", "--porcelain") == "A  b.txt"
+    assert _git.commit(tmp_path, ["a.txt"], "a again") == head
+    (tmp_path / "a.txt").unlink()
+    assert _git.commit(tmp_path, ["a.txt"], "gone") != head

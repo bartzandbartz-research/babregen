@@ -435,3 +435,7 @@ note = "writes and settles evidence records before it reads the queue"
 [[consumers]]
 ref = "tests/walk_project.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"

@@ -190,3 +190,7 @@ note = "the section of 0.24.0 names the module and its commands"
 ref = "src/babregen/commands/improve.py"
 kind = "code"
 note = "the check of a suggested sentence reads the findings, the bundle and the stale units in a copy"
+
+[[consumers]]
+ref = "src/babregen/freeze.py"
+kind = "code"

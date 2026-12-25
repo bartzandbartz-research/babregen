@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+A study proposed from the records and frozen before its first result: the plan with its
+controls, the clauses of the protocol written from that plan, one commit and a tag."""
+pace = "slow"
+public = ["freeze", "propose", "protocol_text"]
+depends_on = [
+    "babregen._git",
+    "babregen._tools",
+    "babregen.checks.run_checks",
+    "babregen.graph",
+    "babregen.spec",
+    "babregen.studyplan",
+    "babregen.write",
+]
+evaluations = ["tests/test_regen_eval_freeze.py"]
+unit_tests = []
+
+[[intent]]
+id = "FRZ-1"
+scope = "propose"
+invariant = """
+The proposal takes a plan that regen/ui.toml holds and completes it, else every unit with
+durable evaluations, the full bundle and the default limits. Each unit without a control gets
+its module, which must be accepted, and the docstring of the module alone, which must be
+rejected. A new study never takes the name of an existing directory or record. Nothing is
+written."""
+reason = """
+A new user does not know what a study needs. Controls that a person had to write by hand were
+left out or wrong."""
+evaluations = ["test_the_proposal_has_every_unit_its_controls_and_the_default_limits"]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "FRZ-2"
+scope = "protocol_text"
+invariant = """
+The clauses of the protocol state the units, the controls, the model with its hash, the
+numbers of the stopping rule, the tries, the judgements, the estimator and the deviations,
+all from the plan."""
+reason = """
+A record that was written by hand beside the plan could say another number than the plan that
+the tool runs."""
+evaluations = ["test_the_clauses_state_the_numbers_of_the_plan"]
+decisions = ["walk-to-the-next-decision", "stopping-rule"]
+
+[[intent]]
+id = "FRZ-3"
+scope = "freeze"
+invariant = """
+freeze commits regen/ui.toml, the protocol record, regen/architecture.toml, which cites it,
+and regen/runs/.gitignore, and no other file, and tags the commit. On main or master it makes
+a branch of the study first. A call after a stop finishes what is missing and changes nothing
+that is committed. Nothing is pushed."""
+reason = """
+The protocol must be fixed before the first result, and the tool must not move work of the
+person on their main branch or take it into a commit."""
+evaluations = [
+    "test_the_freeze_commits_plan_and_record_on_a_branch_and_tags_it",
+    "test_a_stop_between_commit_and_tag_is_repaired_by_the_next_call",
+]
+decisions = ["walk-to-the-next-decision"]
