@@ -71,6 +71,7 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # observe (ADR 0004, decision observations-are-settled-by-a-person) runs the durable
 # evaluations through the judge against the package that is installed, writes evidence
 # records through write and lists them; it asks no model and reads no trace.
+# limits (decision stopping-rule) is the stopping rule of a study; it imports nothing of babregen.
 # schema derives the JSON Schema from spec; explain holds the texts of `explain` and `example`
 # (data that reads the check table) and is imported only by the modules of `commands`.
 [allowed]
@@ -82,6 +83,7 @@ _pytest_runner = []
 spec = []
 sample = []
 scan = ["spec"]
+limits = []
 checks = ["_git", "_tools", "context", "graph", "scan", "spec"]
 events = []
 graph = ["context", "spec"]

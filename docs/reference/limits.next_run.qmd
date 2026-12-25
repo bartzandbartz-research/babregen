@@ -1,0 +1,35 @@
+# limits.next_run { #babregen.limits.next_run }
+
+```python
+limits.next_run(arms, outcomes, limits, hours_used)
+```
+
+The run that comes next in a study.
+
+It is the open arm with the smallest next seed, and among equal seeds the arm that
+stands first in the plan. All arms therefore advance together, compared arms get the
+same seeds, and the time limit cuts all of them at about the same seed.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                                                                                                                                                                 | Description                                                                             | Default    |
+|------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|------------|
+| arms       | [Sequence](`collections.abc.Sequence`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\]\]                                                                             | The pairs of unit and bundle, in the order of the plan.                                 | _required_ |
+| outcomes   | [Mapping](`collections.abc.Mapping`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], [Mapping](`collections.abc.Mapping`)\[[int](`int`), [bool](`bool`) \| None\]\] | The outcomes of each arm, as `course` reads them; an arm without a run may be left out. | _required_ |
+| limits     | [Limits](`babregen.limits.Limits`)                                                                                                                                   | The limits of the rule.                                                                 | _required_ |
+| hours_used | [float](`float`)                                                                                                                                                     | The machine hours of all runs of the study so far.                                      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                     | Description                                                                                                               |
+|--------|------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[tuple](`tuple`)\[[str](`str`), [str](`str`)\], [int](`int`)\] \| None | tuple[tuple[str, str], int] \| None: The arm and the seed, or None if every arm has stopped or the time limit is used up. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Limits, next_run
+
+arms = [("calc", "full"), ("text", "full")]
+print(next_run(arms, {("calc", "full"): {1: True}}, Limits(), 0.5))
+```

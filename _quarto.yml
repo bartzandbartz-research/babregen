@@ -172,6 +172,20 @@ website:
                 file: docs/reference/spec.module_path.qmd
               - text: "toml_string"
                 file: docs/reference/spec.toml_string.qmd
+          - section: "Stopping rule"
+            contents:
+              - text: "Limits"
+                file: docs/reference/limits.Limits.qmd
+              - text: "Course, course"
+                file: docs/reference/limits.counting.qmd
+              - text: "Estimate, estimate"
+                file: docs/reference/limits.rate.qmd
+              - text: "next_run"
+                file: docs/reference/limits.next_run.qmd
+              - text: "sentence"
+                file: docs/reference/limits.sentence.qmd
+              - text: "TIME_NOTE"
+                file: docs/reference/limits.TIME_NOTE.qmd
           - section: "Checks"
             contents:
               - text: "run_checks"
@@ -733,6 +747,32 @@ quartodoc:
         - spec.toml_tokens
         - spec.module_path
         - spec.toml_string
+    - title: "Stopping rule"
+      desc: |
+        Which run of a study comes next, when an arm stops and what its runs say.
+      contents:
+        - limits.Limits
+        # A class and the function of the same name share a page: on a file system that
+        # ignores case, two files cannot differ in case alone.
+        - kind: page
+          path: limits.counting
+          summary:
+            name: limits.Course, limits.course
+            desc: How far one arm of a study has come.
+          contents:
+            - limits.Course
+            - limits.course
+        - kind: page
+          path: limits.rate
+          summary:
+            name: limits.Estimate, limits.estimate
+            desc: The failure rate of an arm with its interval.
+          contents:
+            - limits.Estimate
+            - limits.estimate
+        - limits.next_run
+        - limits.sentence
+        - limits.TIME_NOTE
     - title: "Checks"
       desc: |
         The static check: architecture, units and decisions against the source tree.

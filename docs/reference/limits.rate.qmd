@@ -1,0 +1,62 @@
+# limits.Estimate, limits.estimate
+
+The failure rate of an arm with its interval.
+
+# limits.Estimate { #babregen.limits.Estimate }
+
+```python
+limits.Estimate(rate, low, high)
+```
+
+The failure rate of an arm with its 95 % interval.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type             | Description                                    |
+|--------|------------------|------------------------------------------------|
+| rate   | [float](`float`) | The estimate of the failure rate.              |
+| low    | [float](`float`) | The lower end of the Clopper-Pearson interval. |
+| high   | [float](`float`) | The upper end of the interval.                 |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Course, estimate
+
+print(estimate(Course(30, 2, "runs")))
+```
+
+# limits.estimate { #babregen.limits.estimate }
+
+```python
+limits.estimate(c)
+```
+
+The failure rate that the runs of an arm give, with its 95 % interval.
+
+An arm that stopped at its F-th failure in run n has the rate (F-1)/(n-1): the usual
+fraction F/n is too high under such a stop. Every other arm has the fraction of failed
+runs. Both together have no bias. The interval is that of Clopper and Pearson for the
+failures in the runs; it covers the true rate in at least 95 % of the cases for the
+limits of 5 and of 15 failures with 30 runs. The time limit is not part of this
+calculation (`TIME_NOTE`).
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                               | Description            | Default    |
+|--------|------------------------------------|------------------------|------------|
+| c      | [Course](`babregen.limits.Course`) | The course of the arm. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                           | Description                                                       |
+|--------|------------------------------------------------|-------------------------------------------------------------------|
+|        | [Estimate](`babregen.limits.Estimate`) \| None | Estimate \| None: The estimate, or None for an arm without a run. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Course, estimate
+
+print(estimate(Course(7, 5, "failures")))
+```

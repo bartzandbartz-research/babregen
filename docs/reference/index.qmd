@@ -37,6 +37,20 @@ Parse the `regen/` tree of a repository into frozen dataclasses.
 | [spec.module_path](spec.module_path.qmd#babregen.spec.module_path) | The repository-relative path of the module of a unit, derived from its name. |
 | [spec.toml_string](spec.toml_string.qmd#babregen.spec.toml_string) | The TOML basic string for `value`; the one string writer of the package. |
 
+## Stopping rule
+
+Which run of a study comes next, when an arm stops and what its runs say.
+
+
+| | |
+| --- | --- |
+| [limits.Limits](limits.Limits.qmd#babregen.limits.Limits) | The limits of the stopping rule. |
+| [limits.Course, limits.course](limits.counting.qmd) | How far one arm of a study has come. |
+| [limits.Estimate, limits.estimate](limits.rate.qmd) | The failure rate of an arm with its interval. |
+| [limits.next_run](limits.next_run.qmd#babregen.limits.next_run) | The run that comes next in a study. |
+| [limits.sentence](limits.sentence.qmd#babregen.limits.sentence) | One sentence that says what the runs of an arm show. |
+| [limits.TIME_NOTE](limits.TIME_NOTE.qmd#babregen.limits.TIME_NOTE) | The note below a table that has a row which the time limit stopped. |
+
 ## Checks
 
 The static check: architecture, units and decisions against the source tree.

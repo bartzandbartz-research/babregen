@@ -1,0 +1,61 @@
+# limits.Course, limits.course
+
+How far one arm of a study has come.
+
+# limits.Course { #babregen.limits.Course }
+
+```python
+limits.Course(runs, failed, stop)
+```
+
+How far one arm has come.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                                                                                                 |
+|--------|--------------|-------------------------------------------------------------------------------------------------------------|
+| runs   | [int](`int`) | The runs that count.                                                                                        |
+| failed | [int](`int`) | The failed runs among them.                                                                                 |
+| stop   | [str](`str`) | ``failures``, ``runs`` or ``time`` for an arm that stopped, and ``open`` for an arm that needs another run. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Course
+
+print(Course(7, 5, "failures"))
+```
+
+# limits.course { #babregen.limits.course }
+
+```python
+limits.course(outcomes, limits, time_up=False)
+```
+
+Count the runs of one arm, seed after seed, until the rule stops it.
+
+The seeds are read from ``limits.first_seed`` upwards. The count ends at the first seed
+without an outcome, and at the seed that gives the last allowed failure or the last
+allowed run; later runs do not count.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name     | Type                                                                         | Description                                                          | Default    |
+|----------|------------------------------------------------------------------------------|----------------------------------------------------------------------|------------|
+| outcomes | [Mapping](`collections.abc.Mapping`)\[[int](`int`), [bool](`bool`) \| None\] | Whether the run of each seed was accepted; None for a seed left out. | _required_ |
+| limits   | [Limits](`babregen.limits.Limits`)                                           | The limits of the rule.                                              | _required_ |
+| time_up  | [bool](`bool`)                                                               | Whether the time limit of the study is used up.                      | `False`    |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                               | Description                                                |
+|--------|------------------------------------|------------------------------------------------------------|
+| Course | [Course](`babregen.limits.Course`) | The runs and failures that count, and why the arm stopped. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Limits, course
+
+print(course({1: False, 2: True, 3: False, 5: False}, Limits(failures=2)))
+```

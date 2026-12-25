@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The stopping rule of a study: how many seeds an arm, which is one unit with one bundle,
+gets, which run comes next, what failure rate the runs give and in which words it is said.
+The module computes from outcomes that it is given. It reads no file and imports nothing of
+babregen."""
+pace = "slow"
+public = [
+    "TIME_NOTE",
+    "Course",
+    "Estimate",
+    "Limits",
+    "course",
+    "estimate",
+    "next_run",
+    "sentence",
+]
+depends_on = []
+evaluations = ["tests/test_regen_eval_limits.py"]
+unit_tests = []
+
+[[intent]]
+id = "LIM-1"
+scope = "Limits, Course, course"
+invariant = """
+The limits are 5 failed runs, 30 runs, 8 hours and the first seed 1 if none are given. course
+reads the seeds from the first seed upwards and ends at the first seed without an outcome. It
+stops counting at the seed that gives the last allowed failure or the last allowed run; the
+stop is failures if both happen at once. An arm that neither limit stopped has the stop time
+if the time of the study is up and open otherwise. A seed whose outcome is None was left out:
+it is passed over and not counted."""
+reason = """
+The rule is a function of the outcomes in seed order, so it gives one answer wherever and in
+whatever order the runs were made. A run past the stop is archived and must not change a
+count."""
+evaluations = [
+    "test_the_default_limits",
+    "test_an_arm_stops_at_its_fifth_failure",
+    "test_an_arm_stops_at_thirty_runs",
+    "test_the_time_limit_stops_an_arm_that_is_still_open",
+    "test_the_count_starts_at_the_first_seed_and_ends_at_a_gap",
+    "test_runs_after_the_stop_do_not_count",
+    "test_a_seed_that_was_left_out_is_passed_over",
+]
+decisions = ["stopping-rule"]
+
+[[intent]]
+id = "LIM-2"
+scope = "next_run"
+invariant = """
+next_run returns the open arm with the smallest next seed and among equal seeds the arm that
+stands first in the plan, with that seed. The next seed is the first one from the first seed
+upwards that has no outcome. It returns None if every arm has stopped or the hours used reach
+the time limit."""
+reason = """
+The arms advance together, so compared arms have the same seeds and the time limit cuts all
+of them at about the same seed."""
+evaluations = [
+    "test_the_arms_advance_together_in_the_order_of_the_plan",
+    "test_an_arm_that_stopped_gets_no_further_run",
+    "test_a_seed_that_was_left_out_is_passed_over",
+    "test_the_time_limit_stops_an_arm_that_is_still_open",
+]
+decisions = ["stopping-rule"]
+
+[[intent]]
+id = "LIM-3"
+scope = "Estimate, estimate"
+invariant = """
+An arm that stopped at its F-th failure in run n has the rate (F-1)/(n-1), and every other arm
+the fraction of its failed runs. The interval is the Clopper-Pearson interval of 95 % for the
+failures in the runs, and the rate lies inside it. An arm without a run has no estimate. For
+the limits of 5 and of 15 failures with 30 runs the estimator has no bias and the interval
+covers the true rate with a probability of at least 0.95, at every true rate."""
+reason = """
+The fraction of failed runs is too high for an arm that stops at a number of failures, and a
+study that reports it would overstate how often a unit fails."""
+evaluations = [
+    "test_the_estimate_has_no_bias_and_the_interval_covers_95_percent",
+    "test_an_arm_without_a_run_has_no_estimate",
+]
+decisions = ["stopping-rule"]
+
+[[intent]]
+id = "LIM-4"
+scope = "sentence, TIME_NOTE"
+invariant = """
+The sentence of an arm names the failed runs and the runs. An arm that the number of failures
+stopped says "stopped by the rule", one that the time limit stopped says "stopped by the time
+limit", and both say the failure rate with its interval to two places, as an arm with all its
+runs does. An open arm says "so far" and no rate. TIME_NOTE says that the time limit is not
+part of the exact calculation."""
+reason = """
+A count without why it ended is read as a finished number, and a rate without its interval as
+an exact one."""
+evaluations = [
+    "test_the_sentence_of_an_arm",
+    "test_an_arm_without_a_run_has_no_estimate",
+    "test_the_note_below_a_table_with_a_row_stopped_by_time",
+]
+decisions = ["stopping-rule"]
+
+# Add what the tree cannot show as kind = "external": downstream files
+# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
+# `babregen add consumer` appends a consumer; say in its note what it relies on.

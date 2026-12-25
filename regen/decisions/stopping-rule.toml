@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-25 from the plan of babregen 4.0 that the owner approved on that
+# day. The owner was asked for this record by its subject and approved it with his name; he has
+# not read this text.
+
+title = "A unit of a study runs seed after seed until five failed runs, thirty runs or the time limit"
+date = 2026-12-25
+status = "active"
+driver = """
+Every unit of a study got 10 seeds. An easy unit gave no failure to judge, and a rare failure
+had little chance to appear: at a failure rate of 0.03, 10 seeds find one in 26 % of the cases
+and 30 seeds in 60 %. A hard unit gave many failed runs of the same kind, which a person had
+to look at one by one."""
+decision = """
+(1) An arm, which is one unit with one bundle, runs seed after seed and stops at the first of:
+5 failed runs, 30 runs, or the time limit of the study of 8 hours. A plan may set other
+limits; planned comparisons use 15 failures, so that an arm near the rate 0.5 still gets 30
+runs. (2) All open arms advance together, seed by seed, so that compared arms have the same
+seeds. (3) The rule is a function of the outcomes in seed order. A run past the stop is
+archived and not counted. (4) The rate of an arm that stopped at its F-th failure in run n is
+(F-1)/(n-1), else the fraction of failed runs, with the Clopper-Pearson interval of 95 %.
+(5) A study that the time limit cut is described and not estimated exactly, because a failed
+run takes longer than an accepted one."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-25"
+evidence = [
+    "file:src/babregen/limits.py",
+    "file:tests/test_regen_eval_limits.py",
+]
+assumes = [
+    "the runs of an arm with different seeds are independent and fail with one rate",
+    "failed runs of one kind tell a person the same, so few of them are enough to judge",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "a fixed number of seeds for every unit"
+rejected_because = "it spends runs on a unit that fails every time and too few on one that rarely fails"
+
+[[alternatives]]
+option = "report the fraction of failed runs for every arm"
+rejected_because = "it is too high under a stop at a number of failures"

@@ -1,0 +1,188 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the stopping rule (`babregen.limits`)."""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+import pytest
+
+from babregen.limits import (
+    TIME_NOTE,
+    Course,
+    Limits,
+    course,
+    estimate,
+    next_run,
+    sentence,
+)
+
+pytestmark = pytest.mark.regen
+
+
+def seeds(text: str, first: int = 1) -> dict[int, bool]:
+    """``"a.f"`` as outcomes: ``.`` an accepted run, ``f`` a failed run."""
+    return {first + i: mark == "." for i, mark in enumerate(text)}
+
+
+def test_the_default_limits():
+    assert Limits() == Limits(failures=5, runs=30, hours=8.0, first_seed=1)
+
+
+def test_an_arm_stops_at_its_fifth_failure():
+    assert course(seeds("ff.fff"), Limits()) == Course(6, 5, "failures")
+    assert course(seeds("ff.ff"), Limits()) == Course(5, 4, "open")
+
+
+def test_an_arm_stops_at_thirty_runs():
+    assert course(seeds("." * 30), Limits()) == Course(30, 0, "runs")
+    assert course(seeds("." * 29), Limits()) == Course(29, 0, "open")
+    # the last allowed failure in the last allowed run is a stop by failures
+    assert course(seeds("." * 25 + "f" * 5), Limits()) == Course(30, 5, "failures")
+
+
+def test_the_time_limit_stops_an_arm_that_is_still_open():
+    assert course(seeds(".f"), Limits(), time_up=True) == Course(2, 1, "time")
+    assert course({}, Limits(), time_up=True) == Course(0, 0, "time")
+    assert course(seeds("fffff"), Limits(), time_up=True).stop == "failures"
+    assert next_run([("a", "full")], {}, Limits(hours=2.0), 2.0) is None
+    assert next_run([("a", "full")], {}, Limits(hours=2.0), 1.9) == (("a", "full"), 1)
+
+
+def test_the_count_starts_at_the_first_seed_and_ends_at_a_gap():
+    outcomes = {1: False, 2: True, 4: False, 5: False}
+    assert course(outcomes, Limits()) == Course(2, 1, "open")
+    assert course(outcomes, Limits(first_seed=4)) == Course(2, 2, "open")
+    assert course(outcomes, Limits(first_seed=11)) == Course(0, 0, "open")
+
+
+def test_runs_after_the_stop_do_not_count():
+    assert course(seeds("fffff..f"), Limits()) == Course(5, 5, "failures")
+    assert course(seeds("..f"), Limits(runs=2)) == Course(2, 0, "runs")
+
+
+def test_a_seed_that_was_left_out_is_passed_over():
+    outcomes = {1: False, 2: None, 3: True}
+    assert course(outcomes, Limits()) == Course(2, 1, "open")
+    arm = ("a", "full")
+    assert next_run([arm], {arm: outcomes}, Limits(), 0.0) == (arm, 4)
+
+
+def test_the_arms_advance_together_in_the_order_of_the_plan():
+    arms = [("b", "full"), ("a", "full"), ("a", "contract")]
+    outcomes: dict[tuple[str, str], dict[int, bool]] = {arm: {} for arm in arms}
+    made = []
+    for _ in range(7):
+        step = next_run(arms, outcomes, Limits(), 0.0)
+        assert step is not None
+        arm, seed = step
+        made.append((arm, seed))
+        outcomes[arm][seed] = True
+    assert made == [(arm, 1) for arm in arms] + [(arm, 2) for arm in arms] + [
+        (arms[0], 3)
+    ]
+
+
+def test_an_arm_that_stopped_gets_no_further_run():
+    hard, easy = ("hard", "full"), ("easy", "full")
+    outcomes = {hard: seeds("fffff"), easy: seeds(".....")}
+    assert next_run([hard, easy], outcomes, Limits(), 0.0) == (easy, 6)
+    assert next_run([hard], outcomes, Limits(), 0.0) is None
+
+
+def ends(limits: Limits) -> dict[Course, int]:
+    """Every course in which `course` stops an arm, with the number of ways to reach it."""
+    found: dict[Course, int] = {}
+    states = {(0, 0): 1}
+    while states:
+        following: dict[tuple[int, int], int] = {}
+        for (runs, failed), ways in states.items():
+            for mark in ".f":
+                before = "f" * failed + "." * (runs - failed)
+                reached = course(seeds(before + mark), limits)
+                if reached.stop == "open":
+                    state = (reached.runs, reached.failed)
+                    following[state] = following.get(state, 0) + ways
+                else:
+                    found[reached] = found.get(reached, 0) + ways
+        states = following
+    return found
+
+
+@pytest.mark.parametrize("failures", [5, 15])
+def test_the_estimate_has_no_bias_and_the_interval_covers_95_percent(failures):
+    limits = Limits(failures=failures)
+    table = []
+    for reached, ways in ends(limits).items():
+        found = estimate(reached)
+        assert found is not None and found.low <= found.rate <= found.high
+        rate = Fraction(found.rate).limit_denominator(1000)
+        table.append((reached, ways, rate, found.low, found.high))
+
+    def chance(reached: Course, ways: int, p):
+        return ways * p**reached.failed * (1 - p) ** (reached.runs - reached.failed)
+
+    # The expected estimate is a polynomial in p of degree 30 at most: exact equality
+    # with p at 65 points proves that the estimator has no bias at any p.
+    for k in range(65):
+        p = Fraction(k, 64)
+        assert sum(chance(c, w, p) for c, w, *_ in table) == 1
+        assert sum(chance(c, w, p) * rate for c, w, rate, *_ in table) == p
+    # The coverage jumps at the ends of the intervals only, so it is smallest next to one.
+    points = {k / 1000 for k in range(1001)}
+    for *_, low, high in table:
+        points |= {low - 1e-9, low + 1e-9, high - 1e-9, high + 1e-9}
+    lowest = min(
+        sum(chance(c, w, p) for c, w, _, low, high in table if low <= p <= high)
+        for p in points
+        if 0 <= p <= 1
+    )
+    assert lowest >= 0.95
+
+
+def test_an_arm_without_a_run_has_no_estimate():
+    assert estimate(Course(0, 0, "open")) is None
+    assert sentence(Course(0, 0, "time")) == (
+        "0 of 0 runs failed, stopped by the time limit."
+    )
+
+
+@pytest.mark.parametrize(
+    ("reached", "words"),
+    [
+        (
+            Course(7, 5, "failures"),
+            (
+                "5 of 7 runs failed, stopped by the rule; failure rate about 0.67 "
+                "(0.29 to 0.96)."
+            ),
+        ),
+        (
+            Course(30, 2, "runs"),
+            "2 of 30 runs failed; failure rate about 0.07 (0.01 to 0.22).",
+        ),
+        (
+            Course(30, 0, "runs"),
+            "0 of 30 runs failed; failure rate about 0.00 (0.00 to 0.12).",
+        ),
+        (
+            Course(9, 1, "time"),
+            (
+                "1 of 9 runs failed, stopped by the time limit; failure rate about 0.11 "
+                "(0.00 to 0.48)."
+            ),
+        ),
+        (Course(9, 3, "open"), "3 of 9 runs failed so far."),
+    ],
+)
+def test_the_sentence_of_an_arm(reached, words):
+    assert sentence(reached) == words
+
+
+def test_the_note_below_a_table_with_a_row_stopped_by_time():
+    assert TIME_NOTE == (
+        "The time limit is not part of the exact calculation, because a failed run takes "
+        "longer than an accepted one. Read that rate as a description."
+    )

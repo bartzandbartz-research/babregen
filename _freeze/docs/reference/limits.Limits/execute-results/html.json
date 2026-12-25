@@ -1,0 +1,12 @@
+{
+  "hash": "17bb3078f54743858aed3b8c6a9e3a1e",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: limits.Limits\n---\n\n\n\n```python\nlimits.Limits(failures=5, runs=30, hours=8.0, first_seed=1)\n```\n\nThe limits of the stopping rule.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name       | Type             | Description                                                    |\n|------------|------------------|----------------------------------------------------------------|\n| failures   | [int](`int`)     | An arm stops at this number of failed runs.                    |\n| runs       | [int](`int`)     | An arm stops at this number of runs.                           |\n| hours      | [float](`float`) | No run of the study starts after this number of machine hours. |\n| first_seed | [int](`int`)     | The seed of the first run of each arm.                         |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#5e4b84d8 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.limits import Limits\n\nprint(Limits())\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nLimits(failures=5, runs=30, hours=8.0, first_seed=1)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "limits.Limits_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

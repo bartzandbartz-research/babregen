@@ -1,0 +1,24 @@
+# limits.Limits { #babregen.limits.Limits }
+
+```python
+limits.Limits(failures=5, runs=30, hours=8.0, first_seed=1)
+```
+
+The limits of the stopping rule.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name       | Type             | Description                                                    |
+|------------|------------------|----------------------------------------------------------------|
+| failures   | [int](`int`)     | An arm stops at this number of failed runs.                    |
+| runs       | [int](`int`)     | An arm stops at this number of runs.                           |
+| hours      | [float](`float`) | No run of the study starts after this number of machine hours. |
+| first_seed | [int](`int`)     | The seed of the first run of each arm.                         |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Limits
+
+print(Limits())
+```

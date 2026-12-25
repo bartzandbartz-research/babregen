@@ -1,0 +1,5 @@
+# limits.TIME_NOTE { #babregen.limits.TIME_NOTE }
+
+`limits.TIME_NOTE`
+
+The note below a table that has a row which the time limit stopped.

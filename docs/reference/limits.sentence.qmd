@@ -1,0 +1,28 @@
+# limits.sentence { #babregen.limits.sentence }
+
+```python
+limits.sentence(c)
+```
+
+One sentence that says what the runs of an arm show.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                               | Description            | Default    |
+|--------|------------------------------------|------------------------|------------|
+| c      | [Course](`babregen.limits.Course`) | The course of the arm. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type         | Description                                                                                               |
+|--------|--------------|-----------------------------------------------------------------------------------------------------------|
+| str    | [str](`str`) | The counts, why the arm stopped, and the failure rate with its interval. An open arm has the counts only. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.limits import Course, sentence
+
+print(sentence(Course(7, 5, "failures")))
+print(sentence(Course(9, 3, "open")))
+```
