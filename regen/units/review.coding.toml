@@ -211,8 +211,7 @@ public contract of bundle.md with their line numbers, the test functions that fa
 error for each failure, and the module that the run wrote. It holds no log and no other part of
 the bundle. Prepared.largest is the number of characters of the brief with the largest section,
 which is one request to a model. The place that a suggestion names is copied to the page from
-bundle.md of its run. The proposer script of the tutorial names the assigned category in the
-request of a planted suggestion and in no request of the honest pass."""
+bundle.md of its run."""
 reason = """
 A request that is larger than the context of a local model fails late, or the server cuts it
 without a word. A request that is small and whose size is printed can be compared with the
@@ -220,8 +219,6 @@ context before anything is sent."""
 evaluations = [
     "test_the_material_of_a_run_is_compact_and_holds_no_log",
     "test_the_place_of_a_suggestion_is_copied_from_the_bundle_of_its_run",
-    "test_the_proposer_scripts_refuse_an_over_size_request_before_sending",
-    "test_the_planted_request_of_the_script_names_the_assigned_category",
 ]
 decisions = ["one-step-coding"]
 

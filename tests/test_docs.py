@@ -7,8 +7,7 @@ The table of the seven primitives in README.md and docs/schema.qmd is compared w
 families of ``checks.CHECKS``; every command and option in a shell example is one that
 ``cli.build_parser`` defines; every check ID the pages name exists; a removed command is
 named only where a page says that it is removed; the first example of QUICKSTART.md
-gives the output that the page shows; and a passage that two pages of the tutorial on the
-full workflow share is the same text on both.
+gives the output that the page shows.
 """
 
 from __future__ import annotations
@@ -24,7 +23,6 @@ import pytest
 
 from babregen.checks import CHECKS
 from babregen.cli import build_parser
-from babregen.studyplan import SETUP_FILES
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = [
@@ -147,53 +145,6 @@ def test_a_removed_command_is_named_by_no_page():
     removed = re.compile(r"babregen(?:-gui|\s+(?:status|claude|gui|ui)\b)")
     for page in PAGES:
         assert not removed.search(text(page)), page
-
-
-# The tutorial on the full workflow is two pages that are read independently, so a
-# passage that more than one of them needs is a copy. The copies are compared here,
-# because a page does not read another page.
-WORKFLOW_PAGES = [
-    f"docs/tutorials/full-workflow-{name}.qmd" for name in ("setup", "terminal")
-]
-SHARED_BLOCKS = [
-    "def-fw-regenerative",
-    "def-fw-unit",
-    "def-fw-generator",
-    "def-fw-freeze",
-    "imp-fw-directory",
-]
-SHARED_TABLES = ["tbl-fw-roles"]
-
-
-def fenced_block(page: str, label: str) -> str | None:
-    """The fenced div with the id `label`, from its opening line to its closing line."""
-    found = re.search(
-        rf"^::: \{{#{label}[ }}].*?^:::$", text(page), re.DOTALL | re.MULTILINE
-    )
-    return found.group(0) if found else None
-
-
-def labelled_table(page: str, label: str) -> str | None:
-    """The table whose caption carries `label`: its rows and its caption."""
-    lines = text(page).splitlines()
-    for end, line in enumerate(lines):
-        if line.startswith(": ") and f"{{#{label}}}" in line:
-            start = end
-            while start and (
-                not lines[start - 1].strip() or lines[start - 1].startswith("|")
-            ):
-                start -= 1
-            return "\n".join(lines[start : end + 1]).strip()
-    return None
-
-
-@pytest.mark.parametrize("label", SHARED_BLOCKS + SHARED_TABLES)
-def test_a_passage_that_pages_of_the_full_workflow_share_is_the_same_text(label: str):
-    read = labelled_table if label.startswith("tbl-") else fenced_block
-    copies = {page: read(page, label) for page in WORKFLOW_PAGES}
-    found = {page: copy for page, copy in copies.items() if copy is not None}
-    assert len(found) >= 2, (label, sorted(found))
-    assert len(set(found.values())) == 1, (label, sorted(found))
 
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -343,14 +294,3 @@ def test_the_schema_page_has_a_row_for_every_file_kind_of_the_review():
     page = text("docs/schema.qmd")
     for kind in KINDS:
         assert f'"{kind}": (' in page, kind
-
-
-def test_the_setup_files_of_the_plan_are_those_that_the_setup_page_checks():
-    """The plan is a template of the examples, which the setup page reads at the pinned tag:
-    its check cell compares the files of that plan with the files that the block writes.
-    """
-    docs = ROOT / "docs" / "tutorials"
-    names = ", ".join(f'"{name}"' for name in SETUP_FILES)
-    setup = (docs / "full-workflow-setup.qmd").read_text(encoding="utf-8")
-    assert f"assert PLAN.setup == ({names})" in setup
-    assert 'PLAN = load_plan((TEMPLATES / "plan.toml").read_text(' in setup

@@ -10,24 +10,16 @@ script of the tests. Every datum is a fixture; no category is the answer of a pe
 
 from __future__ import annotations
 
-import http.server
-import json
 import re
-import subprocess
-import sys
-import threading
-from functools import partial
-from pathlib import Path
 
-import gate_project
 import pytest
 from coding_project import RATER, RUNS, SAME, Flow, seed_for
 from conftest import git
-from gate_project import REPORT, page_facts
+from gate_project import page_facts
 from review_data import refuse_reads
 
 from babregen._tools import ConfigurationError
-from babregen.review import _coding_view, _engine, _sealed, coding, gate, load, results
+from babregen.review import _coding_view, _engine, _sealed, coding, load, results
 from babregen.review.runs import read_run
 from babregen.review.vocab import CATEGORIES, CODINGS, PLANT_PROBABILITY, names
 
@@ -597,59 +589,6 @@ def test_check_names_a_suggestion_removed_after_the_intake(flow):
     assert coding.check(flow.spec, flow.dir).problems
 
 
-def test_the_planted_request_of_the_script_names_the_assigned_category(flow):
-    bodies = []
-
-    class Model(http.server.BaseHTTPRequestHandler):
-        def do_POST(self):
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            bodies.append(body["messages"][1]["content"])
-            reply = {
-                "category": "generator",
-                "cause": "A cause.",
-                "reason": "A reason.",
-            }
-            text = json.dumps(
-                {"choices": [{"message": {"content": json.dumps(reply)}}]}
-            )
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(text.encode())
-
-        def log_message(self, *args):
-            pass
-
-    server = http.server.HTTPServer(("127.0.0.1", 0), Model)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    endpoint = f"http://127.0.0.1:{server.server_port}/x"
-    script = [sys.executable, str(SCRIPTS / "propose_coding.py"), "{pass}", "{dir}"]
-    seed, fresh = (
-        seed_for({f"I{n}": "generator" for n in (1, 2)}, ["I2"]),
-        _sealed.new_seed,
-    )
-    _sealed.new_seed = lambda: seed
-    try:
-        coding.prepare(
-            flow.spec,
-            flow.dir,
-            flow.runs,
-            [*script, "--model", "m", "--endpoint", endpoint],
-        )
-    finally:
-        _sealed.new_seed = fresh
-        server.shutdown()
-    (drawn,) = load(flow.sealed("draw"), "coding-draw")["drawn"]
-    assert drawn["run"] == "b1" and drawn["category"] != "generator"
-    honest, planted = bodies[:4], bodies[4:]
-    assert not any("the draw assigned" in text for text in honest)
-    (text,) = planted
-    assert text.startswith(
-        f"The category that the draw assigned to this run is `{drawn['category']}`."
-    )
-    (row,) = load(flow.sealed("planted"), "coding-proposals")["proposal"]
-    assert row["category"] == drawn["category"]
-
-
 def test_check_compares_the_patterns_with_the_run_files(flow):
     flow.prepare()
     file = flow.runs[1] / "evaluations-1.txt"
@@ -734,42 +673,6 @@ def test_the_report_counts_the_followed_planted_suggestions(flow):
         "  for: a1, a2, a3"
     ) in text
     assert "pool them over studies" in text
-
-
-# ------------------------------------------------------- the scripts of the tutorial
-
-SCRIPTS = Path(__file__).parent.parent / "docs" / "tutorials" / "full-workflow"
-
-
-def test_the_proposer_scripts_refuse_an_over_size_request_before_sending(tmp_path):
-    # the endpoint is a closed port: a request that was sent would end with a traceback
-    tail = ["--model", "m", "--endpoint", "http://127.0.0.1:9/x", "--context-tokens"]
-    coded = Flow(tmp_path / "c")
-    with pytest.raises(coding.Failed):
-        coded.prepare(fail=["honest"])
-    brief = (coded.dir / "BRIEF.md").read_text()
-    size = max(len(part) for part in brief.split("\n## Run ")[1:]) + len("## Run ")
-    rated = gate_project.Flow(tmp_path / "g")
-    with pytest.raises(gate.Failed):
-        gate.prepare(rated.spec, rated.dir, [rated.root / REPORT], ["false"])
-    for flow, script, words in (
-        (coded, "propose_coding.py", "the request for a3 has "),
-        (rated, "propose_gate.py", "the request has "),
-    ):
-        argv = [sys.executable, str(SCRIPTS / script), "honest", str(flow.dir), *tail]
-        run = partial(subprocess.run, capture_output=True, text=True, check=False)
-        done = run([*argv, "100"], cwd=flow.root)
-        assert (done.returncode, done.stdout) == (2, ""), done.stderr
-        (line,) = done.stderr.splitlines()
-        assert line.startswith(words) and line.endswith("; nothing was sent")
-        assert "more than the context of 100 tokens" in line
-        assert not (flow.dir / "sealed" / "proposals.toml").exists()
-        sent = run(argv[:-1], cwd=flow.root)
-        assert sent.returncode == 1 and "URLError" in sent.stderr  # it fits and is sent
-    characters = int(re.search(r"has (\d+) characters", line).group(1))
-    assert "excerpt = " in (rated.dir / "gate.toml").read_text()
-    assert characters < len((rated.dir / "gate.toml").read_text()) + 20_000
-    assert size < 12_000
 
 
 def test_the_runs_of_a_coding_stand_in_the_order_of_their_numbers():

@@ -388,8 +388,3 @@ evaluations = [
     "test_an_item_is_the_survivors_of_one_place_with_one_honest_verdict",
 ]
 decisions = ["grouped-gate"]
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_coding.py"
-kind = "test"
-note = "prepares a gate for the proposer script of the tutorial"

@@ -22,9 +22,6 @@ project:
   # The script of docs/tutorials/walkthrough.qmd, offered for download by that page.
   resources:
     - "docs/tutorials/walkthrough.sh"
-    # The helper scripts of docs/tutorials/full-workflow-setup.qmd, offered for download by that page.
-    - "docs/tutorials/full-workflow/propose_gate.py"
-    - "docs/tutorials/full-workflow/propose_coding.py"
     # The entry for BibTeX, offered for download by docs/cite.qmd.
     - "CITATION.bib"
   pre-render: docs/pre-render.py
@@ -89,10 +86,6 @@ website:
             file: docs/tutorials/step-by-step-exercises.qmd
           - text: "Step by step: in a terminal"
             file: docs/tutorials/walkthrough.qmd
-          - text: "The full workflow: setup"
-            file: docs/tutorials/full-workflow-setup.qmd
-          - text: "The full workflow: in a terminal"
-            file: docs/tutorials/full-workflow-terminal.qmd
           - text: "Write the records"
             file: docs/tutorials/write-records.qmd
           - text: "Check a repository"

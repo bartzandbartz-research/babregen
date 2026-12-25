@@ -18,7 +18,7 @@ change. babregen report still reads a study at any moment and says not done for 
 missing. If a change of the plan is not made, it recommends the changes that are left as a step
 of the study and says that the report is then written again."""
 approved_by = "the maintainer decided this order on 2026-12-24, for release 3.1.0"
-evidence = ["file:src/babregen/study.py", "file:docs/tutorials/full-workflow-terminal.qmd"]
+evidence = ["file:src/babregen/study.py"]
 
 [[alternatives]]
 option = "The changes come before the gate and the coding"

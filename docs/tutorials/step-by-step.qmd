@@ -90,7 +90,6 @@ reasons.
 | work on the text | `uv run quarto preview docs/tutorials/step-by-step.qmd` at the root of the babregen repository |
 | debug one cell | run all cells above it first, with the kernel of `.venv`; restart the kernel before a second pass |
 | try babregen yourself | the [exercise sheet](step-by-step-exercises.qmd): the same commands in a terminal, in a clone of the example |
-| run a full study yourself | the tutorial [The full workflow](full-workflow-setup.qmd): the freeze, the controls, the mutation analysis, the runs with a local model and the two human steps, in a clone of the example. @sec-study maps its stages to the sections of this page |
 | watch this page in a terminal | the script [`walkthrough.sh`](walkthrough.qmd): every step of this page as shell commands, in a temporary git repository, with a pause after each section |
 
 An interactive run needs `docs/tutorials/` as its working directory, because the cells
@@ -108,17 +107,13 @@ babregen-examples. The listings of @sec-archive are plain `bash` blocks, which Q
 never executes. Running them from the page would not work either, because they need LM
 Studio and commits.
 
-There are two things to run, in two places. Only the first is described on this page:
+There is one thing to run, in one place:
 
 | what | where to read it | where to run it | environment |
 |:--|:--|:--|:--|
 | the archive that this page needs: a canary and one run for each unit | @sec-archive | `~/workspace/babregen-examples`, from step 3 on in its folder `mathregen/` | `mathregen/.venv`, through `uv run` |
-| a full study: controls, mutation analysis, twenty seeds, gate and coding | the tutorial [The full workflow](full-workflow-setup.qmd) | a fresh clone, `~/regen-study/babregen-examples/mathregen` | `mathregen/.venv` of that clone, through `uv run` |
 
 : What is run where. {#tbl-where}
-
-The archive comes first. The study clones the tag `{python} EXAMPLES_REF`, which exists
-only after step 8 of @sec-archive.
 
 How to work through the archive:
 
@@ -132,11 +127,6 @@ How to work through the archive:
 
 Keep one terminal session for the whole procedure. The listings share the shell
 variables `MODEL` and `RUN`. A new terminal needs them set again.
-
-The study is the subject of [The full workflow](full-workflow-setup.qmd). That tutorial
-starts from zero. It installs the tools and the model and fills every agent role of the
-study with a script or with the local model. @sec-study says how its stages relate to
-the sections of this page.
 
 The only thing that runs from this file is the render of step 9, at the root of the
 babregen repository with its own `.venv`. It reads the finished archive and repeats no
@@ -1799,7 +1789,7 @@ For 0.8.0 and 0.9.0 the generator stayed: only `pyproject.toml` and the lock fil
 `mathregen` moved, and each new commit got its tag, `babregen-v0.8.0` and
 `babregen-v0.9.0`. For 0.10.0 the generator stayed as well: the commit of the tag
 `babregen-v0.10.0` moved the two files and added the folder `templates/study/`, which
-holds the templates of [the full workflow](full-workflow-setup.qmd). For 0.10.1 only the
+holds the templates of a study. For 0.10.1 only the
 two files moved again, with the tag `babregen-v0.10.1`. For 0.10.2 the two files moved,
 and the plan template of the study got twenty seeds in the place of five, with the tag
 `babregen-v0.10.2`. For 0.11.0 the generator stayed, and the release changed the lines
@@ -2025,43 +2015,34 @@ each unit, controls with a known answer, and two steps in which a person decides
 article of the note in @sec-idea reports such a study on `mathregen` in its sections
 *Study design* and *Study run*.
 
-This page does not carry out a study. The tutorial
-[The full workflow](full-workflow-setup.qmd) does, from the installation of the tools to
-the committed archive, on two pages. The [setup](full-workflow-setup.qmd) installs the
-tools and the model and freezes the protocol at a tag. The study itself is then taken
-[in a terminal](full-workflow-terminal.qmd). @tbl-study-stages lists the stages. For each stage it names the section
-of this page that introduces the command and the section of the full workflow that
-carries the stage out.
+This page does not carry out a study. @tbl-study-stages lists the stages of one. For each
+stage it names the commands and the section of this page that introduces them.
 
-| stage | commands | on this page | in the full workflow |
-|:--|:--|:--|:--|
-| freeze | `git`, `uv`, `babregen add decision`, `git tag` | decision records in @sec-decisions, the command in @sec-third | [The protocol and the freeze](full-workflow-setup.qmd#sec-fw-freeze) |
-| drafts of the records (optional) | `babregen unit --dry-run` | @sec-unit | [Drafts of the records](full-workflow-setup.qmd#sec-fw-drafts) |
-| controls | `babregen score` | @sec-regeneration | [Controls](full-workflow-terminal.qmd#sec-fw-controls) |
-| mutation analysis | `babregen mutate` | @sec-measures | [Mutation analysis](full-workflow-terminal.qmd#sec-fw-mutation) |
-| setup and canary | `shasum`, `pytest`, `babregen run --canary` | @sec-archive | [Setup and canary](full-workflow-terminal.qmd#sec-fw-canary) |
-| runs | `babregen run` | @sec-local | [The runs](full-workflow-terminal.qmd#sec-fw-runs) |
-| reproduction | `babregen rescore` | one candidate, with `score`, in @exm-rescore | [Reproduction](full-workflow-terminal.qmd#sec-fw-rescore) |
-| gate on the surviving mutants | `babregen gate` | not shown | [The gate on the surviving mutants](full-workflow-terminal.qmd#sec-fw-gate) |
-| coding of the rejected runs | `babregen coding` | not shown | [The coding of the rejected runs](full-workflow-terminal.qmd#sec-fw-coding) |
-| results | `babregen gate report`, `babregen coding report`, `babregen report`, `babregen check` | the check in @sec-faults | [Results and the last check](full-workflow-terminal.qmd#sec-fw-results) |
+| stage | commands | on this page |
+|:--|:--|:--|
+| freeze | `git`, `uv`, `babregen add decision`, `git tag` | decision records in @sec-decisions, the command in @sec-third |
+| drafts of the records (optional) | `babregen unit --dry-run` | @sec-unit |
+| controls | `babregen score` | @sec-regeneration |
+| mutation analysis | `babregen mutate` | @sec-measures |
+| setup and canary | `shasum`, `pytest`, `babregen run --canary` | @sec-archive |
+| runs | `babregen run` | @sec-local |
+| reproduction | `babregen rescore` | one candidate, with `score`, in @exm-rescore |
+| gate on the surviving mutants | `babregen gate` | not shown |
+| coding of the rejected runs | `babregen coding` | not shown |
+| results | `babregen gate report`, `babregen coding report`, `babregen report`, `babregen check` | the check in @sec-faults |
 
-: The stages of a study, the sections of this page that introduce their commands, and the sections of the full workflow that carry them out. {#tbl-study-stages}
+: The stages of a study and the sections of this page that introduce their commands. {#tbl-study-stages}
 
 Four commands belong to a study and are run nowhere on this page: `rescore`, `gate`,
 `coding` and `report`. The page [Commands](../commands.qmd) shows each of them with
 an example.
 
-The full workflow fixes two things that a study of your own may choose differently. The
-first is the generator. The full workflow names one tested model. Its section
-[The model](full-workflow-setup.qmd#sec-fw-models) says which places change for another
-one.
+A study fixes two things that you choose. The first is the generator.
 [Scoring and regeneration](../drivers.qmd) lists the templates and the reasoning modes
 of `babregen run` and defines the hash of a model that is a folder. The second is the
-agents of the gate and of the coding. In the full workflow they are scripts that call
-the local model. `gate prepare` and `coding prepare` write a brief for the agent, so a
-program that starts an agent session with the brief can take the place of a script.
-[The two human steps](../review.qmd) has the flow of commands for that case, with the
+agents of the gate and of the coding. `gate prepare` and `coding prepare` write a brief
+for the agent, so a script or a program that starts an agent session with the brief can
+take that role. [The two human steps](../review.qmd) has the flow of commands, with the
 files that each step writes.
 
 ## Summary {#sec-summary}
@@ -2096,4 +2077,4 @@ run in a terminal, take the [walkthrough](walkthrough.qmd).
 
 A study adds two commands that @tbl-summary does not list: `gate`, with which a person
 says what a surviving mutant means, and `coding`, with which a person says why a run was
-rejected. @sec-study leads to the tutorial that uses both.
+rejected. @sec-study lists the stages of a study that uses both.
