@@ -3306,3 +3306,20 @@ def test_a_study_with_the_seeds_of_the_study_before_says_so(repo):
     text = report_markdown(study)
     assert "differ in what was applied between them and not in their seeds" in text
     assert "The two studies differ in their seeds" not in text
+
+
+def test_the_bundle_hash_is_compared_for_each_unit_and_bundle(repo):
+    sound_study(repo)
+    lean = "the contract bundle\n"
+    rel = "calc-seed2-try1"
+    break_file(repo, f"{rel}/run.toml", sha(BUNDLE), sha(lean))
+    break_file(repo, f"{rel}/run.toml", "[inputs]\n", '[inputs]\nbundle = "contract"\n')
+    (repo / STUDY / rel / "bundle.md").write_text(lean, encoding="utf-8")
+    study = read(repo)
+    assert checks_of(report_markdown(study))["inputs.bundle_sha256"] == [
+        "2",
+        "2",
+        "0",
+        "0",
+    ]
+    assert study.deviations == ()

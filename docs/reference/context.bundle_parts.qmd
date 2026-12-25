@@ -1,7 +1,7 @@
 # context.bundle_parts { #babregen.context.bundle_parts }
 
 ```python
-context.bundle_parts(spec, name)
+context.bundle_parts(spec, name, variant='full')
 ```
 
 The bundle of one unit as parts, each from one node of the record graph.
@@ -14,12 +14,16 @@ one ``dependency`` for each entry of ``depends_on``, one ``evaluation`` for each
 evaluation file, and ``consumers``. A node that several units share has the same id
 and the same lines in each of them.
 
+The ``contract`` bundle is the title with its own task, then the parts ``contract``
+and ``dependency`` of the full bundle with their headings, and nothing else.
+
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                   | Description                               | Default    |
-|--------|----------------------------------------|-------------------------------------------|------------|
-| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |
-| name   | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |
+| Name    | Type                                   | Description                               | Default    |
+|---------|----------------------------------------|-------------------------------------------|------------|
+| spec    | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |
+| name    | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |
+| variant | [str](`str`)                           | One of `BUNDLES`.                         | `'full'`   |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -31,6 +35,7 @@ and the same lines in each of them.
 
 | Name   | Type                                     | Description                                                         |
 |--------|------------------------------------------|---------------------------------------------------------------------|
+|        | [ValueError](`ValueError`)               | If `variant` is not one of `BUNDLES`.                               |
 |        | [FileNotFoundError](`FileNotFoundError`) | If an evaluation file or a module of ``depends_on`` does not exist. |
 |        | [SyntaxError](`SyntaxError`)             | If the module or a dependency does not parse.                       |
 

@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-25 from the plan of babregen 4.0 that the owner approved on that
+# day. The owner was asked for this record by its subject and approved it with his name; he has
+# not read this text.
+
+title = "A unit has two bundles: all its records, or its signatures and docstrings only"
+date = 2026-12-25
+status = "active"
+driver = """
+The study of babregen 4.0 asks whether the records carry the knowledge that a rebuild needs.
+A rebuild rate from the full bundle alone cannot answer that: without the same rebuild from
+less, it may be the signatures and docstrings, or the model, that did the work."""
+decision = """
+(1) The full bundle is the bundle as before. The contract bundle holds a title, the task, the
+public contract of the unit and the contracts of what it may import, and nothing else: no
+purpose, architecture, intent, decision, evaluation or consumer. (2) A run records which
+bundle it was sent in inputs.bundle; the node hashes stay those of the full records. (3) The
+check for stale runs and the record graph pass over a run with the contract bundle, and a
+report compares the bundle hashes of a unit for each bundle on its own. (4) A failed run with
+the contract bundle is counted and not judged: what the model never saw cannot be blamed on
+the records. (5) The limit of the comparison: a repair of a run shows the failing evaluations,
+so from the second attempt on the lean arm sees a part of the records. The first attempt is
+therefore reported as well."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-25"
+evidence = ["file:src/babregen/context.py"]
+assumes = [
+    "the docstrings of a unit do not state everything that its records state",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "compare against a prompt with the signatures only"
+rejected_because = "docstrings belong to a public contract in Python, so a module without them is not what a maintainer would have left"

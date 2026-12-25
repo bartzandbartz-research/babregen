@@ -281,10 +281,17 @@ PINNED_RUN_KEYS = [
     ),
     (
         "inputs",
+        "bundle",
+        ("regeneration", "score"),
+        "always",
+        "which bundle was sent: `full` or `contract`",
+    ),
+    (
+        "inputs",
         "bundle_sha256",
         ("regeneration", "score"),
         "always",
-        "SHA-256 of the bundle at the base",
+        "SHA-256 of the bundle that was sent",
     ),
     (
         "inputs",

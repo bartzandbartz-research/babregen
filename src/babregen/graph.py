@@ -307,6 +307,7 @@ def recorded_nodes(spec: RegenSpec) -> dict[str, tuple[str, dict[str, str]]]:
             name is None
             or data.get("status") != "completed"
             or not isinstance(inputs, dict)
+            or inputs.get("bundle", "full") != "full"
         ):
             continue
         ids, digests = inputs.get("nodes"), inputs.get("nodes_sha256")

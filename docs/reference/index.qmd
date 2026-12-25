@@ -79,6 +79,7 @@ unit drafts and the writers of records.
 | --- | --- |
 | [reports.deletion_test](reports.deletion_test.qmd#babregen.reports.deletion_test) | Fowler's deletion test for one unit: the report and the verdict. |
 | [reports.DeletionResult](reports.DeletionResult.qmd#babregen.reports.DeletionResult) | The outcome of the deletion test of one unit. |
+| [context.BUNDLES](context.BUNDLES.qmd#babregen.context.BUNDLES) | The bundles of a unit: all its records, or the signatures and docstrings of the unit |
 | [context.public_contract](context.public_contract.qmd#babregen.context.public_contract) | The public contract of a unit: module docstring, signatures and docstrings, no bodies. |
 | [context.build_context](context.build_context.qmd#babregen.context.build_context) | The regeneration bundle of one unit, as Markdown. |
 | [context.bundle_parts](context.bundle_parts.qmd#babregen.context.bundle_parts) | The bundle of one unit as parts, each from one node of the record graph. |

@@ -4,7 +4,9 @@
 """The regeneration bundle of one unit: everything a generator needs, no bodies.
 
 The bundle is deterministic Markdown, joined from parts that each come from one node of
-the record graph (`bundle_parts`). A run records the SHA-256 of the bundle as
+the record graph (`bundle_parts`). There are two bundles (`BUNDLES`): the full one, with
+all records of the unit, and the contract bundle, with signatures and docstrings only,
+which says what a generator does without the other records. A run records the SHA-256 of the bundle as
 ``bundle_sha256`` and the SHA-256 of every part in its table ``[nodes]``.
 """
 
@@ -23,11 +25,13 @@ from babregen.spec import (
     Decision,
     RegenSpec,
     SpecError,
+    Unit,
     module_path,
     resolve_unit,
 )
 
 __all__ = [
+    "BUNDLES",
     "Part",
     "build_context",
     "bundle_parts",
@@ -38,6 +42,10 @@ __all__ = [
 
 
 _ELLIPSIS = ast.Constant(Ellipsis)
+
+BUNDLES = ("full", "contract")
+"""The bundles of a unit: all its records, or the signatures and docstrings of the unit
+and of what it may import."""
 
 
 def _parse(spec: RegenSpec, rel: str) -> ast.Module:
@@ -390,7 +398,34 @@ class Part:
     lines: tuple[str, ...]
 
 
-def bundle_parts(spec: RegenSpec, name: str) -> list[Part]:
+def _contract_parts(spec: RegenSpec, unit: Unit) -> list[Part]:
+    """The public contract of a unit and the contracts of its dependencies."""
+    parts: list[Part] = []
+
+    def add(node: str, lines: list[str]) -> None:
+        parts.append(Part(node, tuple(lines)))
+
+    add(
+        "",
+        ["## Public contract (signatures and docstrings, no bodies)", "", "```python"],
+    )
+    add(f"contract:{unit.name}", [public_contract(spec, unit.name).rstrip()])
+    add("", ["```", ""])
+    if unit.depends_on:
+        add("", ["## Contracts of dependencies", ""])
+        for entry in dict.fromkeys(unit.depends_on):
+            _, module, leaf = _locate_entry(spec, entry)
+            lines = [f"### {entry if leaf is None else f'{leaf} (from {module})'}", ""]
+            stubs = dependency_stubs(spec, entry)
+            if stubs:
+                lines += ["```python", _join(stubs).rstrip(), "```", ""]
+            else:
+                lines += ["No public name.", ""]
+            add(f"dependency:{entry}", lines)
+    return parts
+
+
+def bundle_parts(spec: RegenSpec, name: str, variant: str = "full") -> list[Part]:
     """The bundle of one unit as parts, each from one node of the record graph.
 
     The lines of all parts, joined by line ends, are the bundle: `build_context` joins
@@ -401,14 +436,19 @@ def bundle_parts(spec: RegenSpec, name: str) -> list[Part]:
     evaluation file, and ``consumers``. A node that several units share has the same id
     and the same lines in each of them.
 
+    The ``contract`` bundle is the title with its own task, then the parts ``contract``
+    and ``dependency`` of the full bundle with their headings, and nothing else.
+
     Args:
         spec: The loaded spec.
         name: Dotted module name, or its unique suffix.
+        variant: One of `BUNDLES`.
 
     Returns:
         list[Part]: The parts in the order of the bundle.
 
     Raises:
+        ValueError: If `variant` is not one of `BUNDLES`.
         FileNotFoundError: If an evaluation file or a module of ``depends_on`` does not exist.
         SyntaxError: If the module or a dependency does not parse.
 
@@ -425,7 +465,24 @@ def bundle_parts(spec: RegenSpec, name: str) -> list[Part]:
             print([part.node for part in bundle_parts(spec, "core.calc") if part.node])
         ```
     """
+    if variant not in BUNDLES:
+        raise ValueError(f"bundle {variant!r} is not one of {', '.join(BUNDLES)}")
     unit = resolve_unit(spec, name)
+    if variant == "contract":
+        title = Part(
+            "",
+            (
+                f"# Regeneration bundle: {unit.name}",
+                "",
+                (
+                    f"Write `{unit.path}` from scratch. Keep every public name and "
+                    "signature of the contract below. Import only the standard library "
+                    "and the modules whose contracts are shown."
+                ),
+                "",
+            ),
+        )
+        return [title, *_contract_parts(spec, unit)]
     arch = spec.architecture
     sub = unit.name.split(".")[1] if unit.name.count(".") else "__init__"
     if not unit.pace:
@@ -493,23 +550,7 @@ def bundle_parts(spec: RegenSpec, name: str) -> list[Part]:
         for key in decisions:
             if key in spec.decisions:
                 add(f"decision:{key}", decision_lines(spec.decisions[key]))
-    add(
-        "",
-        ["## Public contract (signatures and docstrings, no bodies)", "", "```python"],
-    )
-    add(f"contract:{unit.name}", [public_contract(spec, unit.name).rstrip()])
-    add("", ["```", ""])
-    if unit.depends_on:
-        add("", ["## Contracts of dependencies", ""])
-        for entry in dict.fromkeys(unit.depends_on):
-            _, module, leaf = _locate_entry(spec, entry)
-            lines = [f"### {entry if leaf is None else f'{leaf} (from {module})'}", ""]
-            stubs = dependency_stubs(spec, entry)
-            if stubs:
-                lines += ["```python", _join(stubs).rstrip(), "```", ""]
-            else:
-                lines += ["No public name.", ""]
-            add(f"dependency:{entry}", lines)
+    parts += _contract_parts(spec, unit)
     add("", ["## Durable evaluations", ""])
     for rel in unit.evaluations:
         path = spec.root / rel
@@ -537,7 +578,7 @@ def bundle_parts(spec: RegenSpec, name: str) -> list[Part]:
     return parts
 
 
-def build_context(spec: RegenSpec, name: str) -> str:
+def build_context(spec: RegenSpec, name: str, variant: str = "full") -> str:
     """The regeneration bundle of one unit, as Markdown.
 
     The bundle is everything a generator needs and nothing it must not copy: the
@@ -548,12 +589,19 @@ def build_context(spec: RegenSpec, name: str) -> str:
     consumers. Whether a regenerated file is accepted is decided by the rule ``accept/2``,
     `babregen.judge.accept`, and by nothing else.
 
+    With `variant` ``contract`` the bundle holds the public contract and the contracts of
+    the dependencies only (`bundle_parts`).
+
     Args:
         spec: The loaded spec.
         name: Dotted module name, or its unique suffix.
+        variant: One of `BUNDLES`.
 
     Returns:
         str: The Markdown bundle.
+
+    Raises:
+        ValueError: If `variant` is not one of `BUNDLES`.
 
     Examples:
         ```{python}
@@ -567,9 +615,11 @@ def build_context(spec: RegenSpec, name: str) -> str:
             bundle = build_context(spec, "core.calc")
             print(bundle.splitlines()[0])
             print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+            print("## Intent" in build_context(spec, "core.calc", "contract"))
         ```
     """
-    lines = [line for part in bundle_parts(spec, name) for line in part.lines]
+    parts = bundle_parts(spec, name, variant)
+    lines = [line for part in parts for line in part.lines]
     return "\n".join(lines) + "\n"
 
 

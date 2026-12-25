@@ -1,7 +1,7 @@
 # judge.base_inputs { #babregen.judge.base_inputs }
 
 ```python
-judge.base_inputs(root, commit, name)
+judge.base_inputs(root, commit, name, variant='full')
 ```
 
 Read a unit, its bundle and its module from `commit`, not from the working tree.
@@ -11,11 +11,12 @@ can be reproduced from the commit alone. The worktree is removed again.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                   | Description                                                  | Default    |
-|--------|------------------------|--------------------------------------------------------------|------------|
-| root   | [Path](`pathlib.Path`) | Repository root.                                             | _required_ |
-| commit | [str](`str`)           | A commit of the repository (a full SHA, from `base_commit`). | _required_ |
-| name   | [str](`str`)           | The unit, as a dotted module name or its unique suffix.      | _required_ |
+| Name    | Type                   | Description                                                                                                | Default    |
+|---------|------------------------|------------------------------------------------------------------------------------------------------------|------------|
+| root    | [Path](`pathlib.Path`) | Repository root.                                                                                           | _required_ |
+| commit  | [str](`str`)           | A commit of the repository (a full SHA, from `base_commit`).                                               | _required_ |
+| name    | [str](`str`)           | The unit, as a dotted module name or its unique suffix.                                                    | _required_ |
+| variant | [str](`str`)           | The bundle, one of `babregen.context.BUNDLES`. The nodes are those of the full records with either bundle. | `'full'`   |
 
 ## Returns {.doc-section .doc-section-returns}
 

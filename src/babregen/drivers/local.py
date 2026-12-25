@@ -1589,6 +1589,7 @@ def _recorded(
     (out / "bundle.md").write_bytes(bundle)
     allowed = _allowed_block(allowed_texts)
     record["inputs"] = {
+        "bundle": "full",
         "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
         "module_sha256": at_base.module_sha256,
         "allowed": list(args.allow),

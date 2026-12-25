@@ -22,7 +22,9 @@ import pytest
 
 from babregen import load_spec, make_sample_repo
 from babregen.context import (
+    BUNDLES,
     build_context,
+    bundle_parts,
     bundle_section,
     dependency_stubs,
     public_contract,
@@ -1280,3 +1282,39 @@ def test_a_section_of_the_bundle_runs_from_its_heading_to_the_next_heading(tmp_p
     )
     with pytest.raises(ValueError, match="no heading that starts with '## Nothing'"):
         bundle_section(bundle, "## Nothing")
+
+
+def test_the_contract_bundle_holds_the_contracts_and_nothing_else_of_the_records(
+    root: Path,
+):
+    put(root, "src/samplepkg/core/rules.py", "def check(v: int) -> bool:\n    ...\n")
+    swap(root, RECORD, "depends_on = []", 'depends_on = ["samplepkg.core.rules"]')
+    spec = load_spec(root)
+    full = build_context(spec, UNIT)
+    lean = build_context(spec, UNIT, "contract")
+    title = lean.split("## ")[0]
+    assert title == (
+        f"# Regeneration bundle: {UNIT}\n\n"
+        "Write `src/samplepkg/core/calc.py` from scratch. Keep every public name and "
+        "signature of the contract below. Import only the standard library and the "
+        "modules whose contracts are shown.\n\n"
+    )
+    assert [line for line in lean.splitlines() if line.startswith("## ")] == [
+        "## Public contract (signatures and docstrings, no bodies)",
+        "## Contracts of dependencies",
+    ]
+    # The two sections are those of the full bundle, byte for byte.
+    start = full.index("## Public contract")
+    assert lean[len(title) :] == full[start : full.index("## Durable evaluations")]
+    parts = bundle_parts(spec, UNIT, "contract")
+    assert [p.node for p in parts if p.node] == [
+        f"contract:{UNIT}",
+        "dependency:samplepkg.core.rules",
+    ]
+    assert build_context(spec, UNIT, "full") == full
+
+
+def test_an_unknown_bundle_is_refused(root: Path):
+    assert BUNDLES == ("full", "contract")
+    with pytest.raises(ValueError, match="bundle 'lean' is not one of full, contract"):
+        build_context(load_spec(root), UNIT, "lean")

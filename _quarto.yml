@@ -214,6 +214,8 @@ website:
                 file: docs/reference/reports.deletion_test.qmd
               - text: "DeletionResult"
                 file: docs/reference/reports.DeletionResult.qmd
+              - text: "BUNDLES"
+                file: docs/reference/context.BUNDLES.qmd
               - text: "public_contract"
                 file: docs/reference/context.public_contract.qmd
               - text: "build_context"
@@ -794,6 +796,7 @@ quartodoc:
       contents:
         - reports.deletion_test
         - reports.DeletionResult
+        - context.BUNDLES
         - context.public_contract
         - context.build_context
         - context.bundle_parts

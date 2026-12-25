@@ -497,7 +497,8 @@ invariant = """
 The report recomputes the SHA-256 of the bytes of the archived bundle.md of each run, of the
 kept module <module>-<n>.py of each attempt that wrote a module, and of the kept final
 candidate, and compares them with inputs.bundle_sha256, attempt.sha256 and final.sha256. It
-compares inputs.bundle_sha256 and inputs.module_sha256 across the runs of one unit, and
+compares inputs.bundle_sha256 across the runs of one unit and bundle and
+inputs.module_sha256 across the runs of one unit, and
 tool.python, tool.pytest and tool.packages_sha256 across the runs, the rescored copies, the
 controls and the mutation reports (python, pytest and packages_sha256 of that file); the most
 common value is the one that the others are compared with. On a tie there is no common value:
@@ -523,8 +524,9 @@ evaluations = [
     "test_several_files_for_one_attempt_are_a_difference",
     "test_a_symbolic_link_or_a_file_outside_the_run_is_a_difference_and_not_opened",
     "test_a_tie_for_the_most_common_value_names_no_reference_value",
+    "test_the_bundle_hash_is_compared_for_each_unit_and_bundle",
 ]
-decisions = ["study-report"]
+decisions = ["study-report", "two-bundles"]
 
 [[intent]]
 id = "STU-21"

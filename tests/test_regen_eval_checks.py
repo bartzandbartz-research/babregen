@@ -1857,3 +1857,23 @@ def test_a_suggestion_is_no_part_of_the_bundle_and_of_no_node(root):
         spec.suggestions
         and (build_context(spec, name), unit_nodes(spec, name)) == before
     )
+
+
+def test_a_run_with_the_contract_bundle_is_not_compared(root: Path):
+    bundle, module = hashes(root)
+    put_run(root, "2026-10-01-a", bundle=bundle, module=module)
+    put_run(
+        root,
+        "2026-10-02-b",
+        started="2026-10-02T10:00:00Z",
+        bundle="0" * 64,
+        module=module,
+    )
+    assert ids(root) == ["PROV08"]
+    swap(
+        root,
+        "regen/runs/2026-10-02-b/run.toml",
+        "[inputs]\n",
+        '[inputs]\nbundle = "contract"\n',
+    )
+    assert findings_of(root) == []

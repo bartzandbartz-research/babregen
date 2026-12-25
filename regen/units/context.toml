@@ -10,6 +10,7 @@ unit or of a dependency reaches it) and byte-stable (archived runs record its SH
 and the check compares it), so both are contracts."""
 pace = "slow"
 public = [
+    "BUNDLES",
     "Part",
     "build_context",
     "bundle_parts",
@@ -354,7 +355,7 @@ scope = "bundle_parts, decision_lines, Part, build_context"
 invariant = """
 The bundle is its parts: the lines of all parts of bundle_parts, joined by line ends and ended
 by one, are the text of build_context. A part names its node as <kind>:<name>, no node occurs
-twice in a bundle, the first node is the unit, and the headings between the sections belong to
+twice in a bundle, the first node of the full bundle is the unit, and the headings between the sections belong to
 no node. The part of a decision holds exactly the lines of decision_lines for that record."""
 reason = """
 The record graph hashes each part as one node, and a run records those hashes. Text of the
@@ -362,6 +363,25 @@ bundle outside every part could change with no node to name, and a decision that
 two ways would have two hashes for one record."""
 evaluations = ["test_the_bundle_is_its_parts_and_a_decision_part_is_decision_lines"]
 decisions = ["runs-bind-to-hashes"]
+
+[[intent]]
+id = "CTX-11"
+scope = "BUNDLES, build_context, bundle_parts"
+invariant = """
+There are two bundles, full and contract, and full is the default. The contract bundle is the
+title with the task to write the module from scratch, to keep every public name and signature of
+the contract and to import only the standard library and the modules whose contracts are shown,
+then the sections of the public contract and of the contracts of dependencies as the full bundle
+holds them. It has no purpose, architecture, intent, decision, evaluation or consumer. Another
+name of a bundle is a ValueError."""
+reason = """
+The study compares what a generator does with the records and without them. A line of a record
+in the lean bundle would make the two the same question."""
+evaluations = [
+    "test_the_contract_bundle_holds_the_contracts_and_nothing_else_of_the_records",
+    "test_an_unknown_bundle_is_refused",
+]
+decisions = ["two-bundles"]
 
 [[consumers]]
 ref = "src/babregen/commands/why.py"

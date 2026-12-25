@@ -191,7 +191,7 @@ whose record stem equals its `unit` value. A run record is read only as babregen
 it, and a check requires these keys of it: `unit`, a `status` that is `completed` (a
 record without `status`, or with another value such as `aborted`, is ignored), a table
 `inputs` with a bundle_sha256 or a module_sha256 string (a canary has none, so it is
-ignored), and `started`, the string `YYYY-MM-DDTHH:MM:SSZ` (a run whose `started` is
+ignored), whose bundle is not the contract bundle (`inputs.bundle`), and `started`, the string `YYYY-MM-DDTHH:MM:SSZ` (a run whose `started` is
 missing or has another type or spelling is the oldest, never the newest). Runs of other
 units are ignored. The newest run by `started` is compared with the current unit; runs
 that started together are ordered by their path, the later path being the newer.
@@ -213,6 +213,7 @@ a new run would be provenance that lies. A record that cannot be read must be re
 once, not guessed at and not repeated for every unit."""
 evaluations = [
     "test_the_newest_run_of_the_unit_is_compared",
+    "test_a_run_with_the_contract_bundle_is_not_compared",
     "test_prov08_names_the_parts_that_differ_when_the_run_recorded_its_nodes",
     "test_an_aborted_run_and_a_run_without_hashes_are_ignored",
     "test_a_run_without_a_readable_started_is_the_oldest_not_the_newest",
@@ -223,7 +224,7 @@ evaluations = [
     "test_a_bundle_that_cannot_be_built_gives_no_prov08",
     "test_a_depends_on_entry_that_names_nothing_is_compile08",
 ]
-decisions = ["runs-bind-to-hashes", "pilot-gaps-0.13"]
+decisions = ["runs-bind-to-hashes", "pilot-gaps-0.13", "two-bundles"]
 
 [[intent]]
 id = "CHK-9"

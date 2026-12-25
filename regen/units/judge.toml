@@ -262,8 +262,8 @@ ConfigurationError, naming the files, for a tracked change (staged or not) and f
 untracked file outside regen/runs/; an untracked file below regen/runs/ (an earlier run)
 is no change. head_state(root) returns that SHA and whether the tree is dirty in that
 sense, and refuses nothing but a directory that is not a git repository with a commit.
-base_inputs(root, commit, name) reads from the commit, never from the working tree, the
-unit (resolved by name, SpecError if it does not exist there), its bundle, the text and
+base_inputs(root, commit, name, variant) reads from the commit, never from the working tree, the
+unit (resolved by name, SpecError if it does not exist there), its bundle of that variant, the text and
 the SHA-256 of its module and the source directory. tool_versions(python, source_dir,
 timeout) returns the Python version, the pytest version and the SHA-256 of the installed
 distributions of the scoring interpreter, probed in a neutral directory; the hash is

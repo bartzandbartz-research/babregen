@@ -246,7 +246,20 @@ RUN_KEYS: tuple[tuple[str, str, tuple[str, ...], str, str], ...] = (
         "always",
         "upper bound, in characters, of the failure summary a repair sees",
     ),
-    ("inputs", "bundle_sha256", _JUDGED, "always", "SHA-256 of the bundle at the base"),
+    (
+        "inputs",
+        "bundle",
+        _JUDGED,
+        "always",
+        "which bundle was sent: `full` or `contract`",
+    ),
+    (
+        "inputs",
+        "bundle_sha256",
+        _JUDGED,
+        "always",
+        "SHA-256 of the bundle that was sent",
+    ),
     ("inputs", "module_sha256", _JUDGED, "always", "SHA-256 of the module at the base"),
     ("inputs", "allowed", _JUDGED, "always", "the `--allow` files, as given"),
     (
@@ -1873,7 +1886,7 @@ class BaseInputs:
     Attributes:
         unit (Unit): The unit as loaded at the commit: its evaluations, unit tests and
             consumers.
-        bundle (str): The regeneration bundle built from the commit.
+        bundle (str): The regeneration bundle built from the commit, full or contract.
         original (str): The text of the unit's module at the commit.
         module_sha256 (str): The SHA-256 of that module, as bytes.
         source_dir (str): The ``source_dir`` of the architecture at the commit.
@@ -1897,7 +1910,9 @@ class BaseInputs:
     nodes: tuple[tuple[str, str], ...] = ()
 
 
-def base_inputs(root: Path, commit: str, name: str) -> BaseInputs:
+def base_inputs(
+    root: Path, commit: str, name: str, variant: str = "full"
+) -> BaseInputs:
     """Read a unit, its bundle and its module from `commit`, not from the working tree.
 
     A scratch worktree of `commit` is loaded with `babregen.load_spec`, so a verdict
@@ -1907,6 +1922,8 @@ def base_inputs(root: Path, commit: str, name: str) -> BaseInputs:
         root: Repository root.
         commit: A commit of the repository (a full SHA, from `base_commit`).
         name: The unit, as a dotted module name or its unique suffix.
+        variant: The bundle, one of `babregen.context.BUNDLES`. The nodes are those of
+            the full records with either bundle.
 
     Returns:
         BaseInputs: The unit, bundle, module text and hash, and the source directory.
@@ -1945,7 +1962,7 @@ def base_inputs(root: Path, commit: str, name: str) -> BaseInputs:
         raw = (intact / unit.path).read_bytes()
         return BaseInputs(
             unit=unit,
-            bundle=build_context(spec, unit.name),
+            bundle=build_context(spec, unit.name, variant),
             original=raw.decode("utf-8"),
             module_sha256=hashlib.sha256(raw).hexdigest(),
             source_dir=spec.architecture.source_dir,
@@ -2094,6 +2111,7 @@ def score(
         "base": {"commit": commit},
         "tool": tool,
         "inputs": {
+            "bundle": "full",
             "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
             "module_sha256": at_base.module_sha256,
             "allowed": [],

@@ -1281,6 +1281,7 @@ def test_run_keys_select_the_keys_of_a_protocol_and_an_outcome():
     assert set(score_keys) == {"run", "base", "tool", "inputs", "attempt", "final"}
     assert "protocol_record" not in score_keys["run"]
     assert score_keys["inputs"] == (
+        "bundle",
         "bundle_sha256",
         "module_sha256",
         "allowed",

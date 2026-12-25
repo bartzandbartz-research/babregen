@@ -1299,7 +1299,7 @@ def _integrity(
     """
     lines: list[str] = []
     tallies = {
-        "bundle": _Tally("inputs.bundle_sha256: one value for each unit"),
+        "bundle": _Tally("inputs.bundle_sha256: one value for each unit and bundle"),
         "module": _Tally("inputs.module_sha256: one value for each unit"),
         "bundle.md": _Tally("bundle.md hashes to inputs.bundle_sha256"),
         "python": _Tally("tool.python: one value in the study"),
@@ -1310,12 +1310,16 @@ def _integrity(
     }
     for key in ("bundle", "module"):
         full = f"{key}_sha256"
+        found = []
+        for name, unit, r in runs:
+            inputs = _table(r, "inputs")
+            # a run with the contract bundle was sent other bytes than one with the full
+            if key == "bundle" and inputs.get("bundle", "full") != "full":
+                unit = f"{unit} with the {inputs['bundle']} bundle"
+            found.append((unit, f"{rel}/{name}/run.toml", _text(inputs.get(full))))
         _agreement(
             tallies[key],
-            [
-                (unit, f"{rel}/{name}/run.toml", _text(_table(r, "inputs").get(full)))
-                for name, unit, r in runs
-            ],
+            found,
             f"inputs.{full}",
             "of the runs of {}",
             lines,

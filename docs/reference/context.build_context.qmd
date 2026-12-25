@@ -1,7 +1,7 @@
 # context.build_context { #babregen.context.build_context }
 
 ```python
-context.build_context(spec, name)
+context.build_context(spec, name, variant='full')
 ```
 
 The regeneration bundle of one unit, as Markdown.
@@ -14,18 +14,28 @@ import (``depends_on``), the source of its durable evaluations and the list of i
 consumers. Whether a regenerated file is accepted is decided by the rule ``accept/2``,
 `babregen.judge.accept`, and by nothing else.
 
+With `variant` ``contract`` the bundle holds the public contract and the contracts of
+the dependencies only (`bundle_parts`).
+
 ## Parameters {.doc-section .doc-section-parameters}
 
-| Name   | Type                                   | Description                               | Default    |
-|--------|----------------------------------------|-------------------------------------------|------------|
-| spec   | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |
-| name   | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |
+| Name    | Type                                   | Description                               | Default    |
+|---------|----------------------------------------|-------------------------------------------|------------|
+| spec    | [RegenSpec](`babregen.spec.RegenSpec`) | The loaded spec.                          | _required_ |
+| name    | [str](`str`)                           | Dotted module name, or its unique suffix. | _required_ |
+| variant | [str](`str`)                           | One of `BUNDLES`.                         | `'full'`   |
 
 ## Returns {.doc-section .doc-section-returns}
 
 | Name   | Type         | Description          |
 |--------|--------------|----------------------|
 | str    | [str](`str`) | The Markdown bundle. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                       | Description                           |
+|--------|----------------------------|---------------------------------------|
+|        | [ValueError](`ValueError`) | If `variant` is not one of `BUNDLES`. |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -40,4 +50,5 @@ with TemporaryDirectory() as tmp:
     bundle = build_context(spec, "core.calc")
     print(bundle.splitlines()[0])
     print("def add(a: int, b: int) -> int:" in bundle, "return a + b" in bundle)
+    print("## Intent" in build_context(spec, "core.calc", "contract"))
 ```

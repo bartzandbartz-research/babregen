@@ -1,0 +1,6 @@
+# context.BUNDLES { #babregen.context.BUNDLES }
+
+`context.BUNDLES`
+
+The bundles of a unit: all its records, or the signatures and docstrings of the unit
+and of what it may import.
