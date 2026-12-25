@@ -1,0 +1,5 @@
+# decide.words.CODING { #babregen.decide.words.CODING }
+
+`decide.words.CODING`
+
+What a coder can answer for a failure pattern: a category, or ``unknown``.

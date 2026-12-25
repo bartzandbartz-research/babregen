@@ -6,13 +6,13 @@ Where a study stands: the place of the walk and what is left to do there, derive
 records, regen/ui.toml, the study directory and git, and the one document
 regen/runs/state.json that shows it."""
 pace = "slow"
-public = ["ANSWERS", "ONE_BY_ONE", "PLACES", "Position", "document", "position", "write"]
+public = ["ANSWERS", "PLACES", "Position", "document", "position", "write"]
 depends_on = [
     "babregen",
     "babregen._git",
     "babregen._tools",
+    "babregen.decide.items",
     "babregen.limits",
-    "babregen.review",
     "babregen.spec",
     "babregen.start",
     "babregen.studyfacts",
@@ -29,8 +29,9 @@ The place is derived from the files and git alone, in the order of PLACES: setup
 records need a command, plan until plan and protocol record are committed, then controls,
 mutation, rebuilds under the stopping rule, rescore, archive, gate, coding and done. A control
 with the wrong verdict, another result after scoring again and a seed that was aborted as
-often as the plan allows tries, not counting interrupted runs, are the place fault. A deleted
-state document changes nothing."""
+often as the plan allows tries, not counting interrupted runs, are the place fault. Runs past
+the stop of an arm and runs under the contract bundle are not asked, and a question with an
+answer in decisions.toml is closed. A deleted state document changes nothing."""
 reason = """
 A study that was interrupted, moved or repaired by hand must go on from what it holds. A
 stored place would disagree with the files after the first of these."""
@@ -40,23 +41,6 @@ evaluations = [
     "test_a_control_with_the_wrong_verdict_is_a_fault",
     "test_a_seed_that_stays_aborted_is_a_fault_until_it_is_left_out",
     "test_the_document_holds_the_fields_and_is_never_read_for_the_place",
-]
-decisions = ["walk-to-the-next-decision"]
-
-[[intent]]
-id = "STATE-2"
-scope = "position, ANSWERS, ONE_BY_ONE"
-invariant = """
-The gate asks one question for each place of a unit at which mutants survived. The coding asks
-one question for each unit and kind of failure under the full bundle, shows the run with the
-smallest seed with its failing evaluations, the intent items that name them and the difference
-to the original, and says how many runs the case stands for. Runs past the stop of an arm are
-not asked. A question with an answer in decisions.toml is closed."""
-reason = """
-Failed runs repeat themselves. One answer for each kind asks the person for what only a person
-can decide, and the count keeps the others in sight."""
-evaluations = [
-    "test_the_place_follows_from_the_files_alone",
     "test_failures_of_one_kind_are_one_question_and_later_runs_are_not_asked",
 ]
 decisions = ["walk-to-the-next-decision"]
@@ -75,27 +59,6 @@ read as a broken study."""
 evaluations = ["test_the_document_holds_the_fields_and_is_never_read_for_the_place"]
 decisions = ["walk-to-the-next-decision"]
 
-[[intent]]
-id = "STATE-4"
-scope = "position, Position"
-invariant = """
-Each piece of evidence holds its full text, and a short form where the full text is long. Of
-the code the short form is the def line of the function and at most five lines before the
-first and after the last changed line, every changed line marked, without an unchanged
-docstring. Of a change it is its removed and added lines alone, since the code stands above
-it. Of the failures it is at most three, each with its name and one line. Of the
-difference to the original it is at most 30 lines, without blank lines and spaces at line
-ends."""
-reason = """
-A question of a hundred lines hides the lines that decide it: a walked study cut off the
-changed lines of a function after its docstring."""
-evaluations = [
-    "test_the_code_is_shown_around_the_changed_lines",
-    "test_a_change_is_shown_by_its_removed_and_added_lines",
-    "test_a_long_failed_case_has_a_short_form",
-]
-decisions = ["walk-to-the-next-decision"]
-
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"
@@ -103,3 +66,7 @@ kind = "code"
 [[consumers]]
 ref = "docs/schema.qmd"
 kind = "doc"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_items.py"
+kind = "test"

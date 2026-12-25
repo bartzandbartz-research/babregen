@@ -1,6 +1,0 @@
-# review.vocab.TOOL_FAILURE { #babregen.review.vocab.TOOL_FAILURE }
-
-`review.vocab.TOOL_FAILURE`
-
-The category of a run that the driver or the judge failed (``status = "aborted"``). The
-tool decides it from ``run.toml``; nobody is asked, and no suggestion is written.

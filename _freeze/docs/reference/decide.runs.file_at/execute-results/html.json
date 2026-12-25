@@ -1,0 +1,12 @@
+{
+  "hash": "34bb1216ed3ebc68b48e82fb20ac47dc",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.runs.file_at\n---\n\n\n\n```python\ndecide.runs.file_at(root, commit, path)\n```\n\nThe text of a project file at `commit`, wherever the project lies in its repository.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description                                                | Default    |\n|--------|------------------------|------------------------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`) | The project root; it may be a subfolder of the repository. | _required_ |\n| commit | [str](`str`)           | A commit-ish, usually ``[base].commit`` of a run.          | _required_ |\n| path   | [str](`str`)           | The file, relative to `root`, with ``/`` separators.       | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description   |\n|--------|--------------|---------------|\n| str    | [str](`str`) | The content.  |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                                       | Description                             |\n|--------|------------------------------------------------------------|-----------------------------------------|\n|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the file does not exist at `commit`. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#cff9e8dc .cell execution_count=1}\n``` {.python .cell-code}\nimport subprocess\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import make_sample_repo\nfrom babregen.decide.runs import file_at\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    git = [\"git\", \"-c\", \"user.name=t\", \"-c\", \"user.email=t@e.org\"]\n    subprocess.run([\"git\", \"init\", \"-q\"], cwd=root, check=True)\n    subprocess.run([\"git\", \"add\", \".\"], cwd=root, check=True)\n    subprocess.run([*git, \"commit\", \"-qm\", \"x\"], cwd=root, check=True)\n    print(file_at(root, \"HEAD\", \"regen/architecture.toml\").splitlines()[0])\n```\n\n::: {.cell-output .cell-output-stdout}\n```\npackage = \"samplepkg\"\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.runs.file_at_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

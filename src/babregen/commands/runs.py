@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from babregen.commands import add_command, position
-from babregen.review.runs import runs_document
+from babregen.decide.runs import runs_document
 from babregen.spec import RegenSpec
 
 __all__ = ["register"]

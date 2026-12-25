@@ -1,0 +1,12 @@
+{
+  "hash": "f5419fcd2bb0ddde9ceeb3a80dfd8ee7",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.runs.dependents_failures\n---\n\n\n\n```python\ndecide.runs.dependents_failures(run)\n```\n\nThe lines ``FAIL ...`` of ``dependents.txt``, without the word ``FAIL``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                              | Description   | Default    |\n|--------|-----------------------------------|---------------|------------|\n| run    | [Run](`babregen.decide.runs.Run`) | The run.      | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                  | Description                                                                                     |\n|--------|---------------------------------------|-------------------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[str](`str`), ...\\] | tuple[str, ...]: One entry per failed dependent; empty if there is none or the file is missing. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#19414f14 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.decide.runs import read_run\n\nrecord = (\n    'unit = \"calc\"\\nprotocol = \"score\"\\nstatus = \"completed\"\\n'\n    '[base]\\ncommit = \"' + \"a\" * 40 + '\"\\n[final]\\nattempt = 1\\n'\n    \"[[attempt]]\\nn = 1\\nwrote_module = true\\n\"\n)\nfrom babregen.decide.runs import dependents_failures\n\nwith TemporaryDirectory() as tmp:\n    (Path(tmp) / \"run.toml\").write_text(record)\n    (Path(tmp) / \"dependents.txt\").write_text(\"PASS a\\nFAIL docs b\\n\")\n    print(dependents_failures(read_run(Path(tmp))))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n('docs b',)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.runs.dependents_failures_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,27 @@
+# decide.words.names { #babregen.decide.words.names }
+
+```python
+decide.words.names(terms)
+```
+
+The words of a vocabulary.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                          | Description                        | Default    |
+|--------|---------------------------------------------------------------|------------------------------------|------------|
+| terms  | [tuple](`tuple`)\[[Term](`babregen.decide.words.Term`), ...\] | A vocabulary such as `CATEGORIES`. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                           |
+|--------|---------------------------------------|---------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: The names, in order. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.words import VERDICTS, names
+
+print(names(VERDICTS))
+```

@@ -1,0 +1,45 @@
+# decide.runs.evaluation_skips { #babregen.decide.runs.evaluation_skips }
+
+```python
+decide.runs.evaluation_skips(run, n=None)
+```
+
+The evaluations of an attempt of `run` that did not run to a verdict.
+
+The judge of babregen 0.17.0 lists them in ``evaluations-<n>.txt`` after the line
+``babregen: skipped evaluations``, each as ``SKIPPED <nodeid>`` with the reason on
+indented lines, and its rule ``accept/2`` rejects a run that has one.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                              | Description                                | Default    |
+|--------|-----------------------------------|--------------------------------------------|------------|
+| run    | [Run](`babregen.decide.runs.Run`) | The run.                                   | _required_ |
+| n      | [int](`int`) \| None              | The attempt; the final attempt if omitted. | `None`     |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                               | Description                                                                                                                                                      |
+|--------|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Failure](`babregen.decide.runs.Failure`), ...\] | tuple[Failure, ...]: The entries, of kind ``SKIPPED``, with the reason as ``crash``; empty if the run has no such attempt, the file is missing or it lists none. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.runs import evaluation_skips, read_run
+
+record = (
+    'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'
+    '[base]\ncommit = "' + "a" * 40 + '"\n[final]\nattempt = 1\n'
+    "[[attempt]]\nn = 1\nwrote_module = true\nevaluations_skipped = 1\n"
+)
+text = "babregen: skipped evaluations\nSKIPPED t.py::a\n    skipped: no node\n"
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "run.toml").write_text(record)
+    (Path(tmp) / "evaluations-1.txt").write_text(text)
+    run = read_run(Path(tmp))
+    print(run.final.evaluations_skipped, evaluation_skips(run)[0].crash)
+```

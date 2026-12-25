@@ -26,7 +26,7 @@ a measure belongs to the tool."""
 approved_by = "the maintainer asked for this move and for release 0.30.0 on 2026-12-19, in the session that built it"
 evidence = [
     "file:src/babregen/jsonout.py",
-    "file:src/babregen/review/runs.py",
+    "file:src/babregen/decide/runs.py",
     "file:src/babregen/commands/records.py",
     "file:src/babregen/commands/runs.py",
 ]

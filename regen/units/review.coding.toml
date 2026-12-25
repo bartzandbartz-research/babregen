@@ -23,6 +23,8 @@ public = [
 ]
 depends_on = [
     "babregen._tools",
+    "babregen.decide.place",
+    "babregen.decide.runs",
     "babregen.judge",
     "babregen.review",
     "babregen.review._briefs_coding",
@@ -30,7 +32,6 @@ depends_on = [
     "babregen.review._engine",
     "babregen.review._sealed",
     "babregen.review.page",
-    "babregen.review.runs",
     "babregen.spec",
 ]
 evaluations = ["tests/test_regen_eval_review_coding.py"]

@@ -194,8 +194,6 @@ website:
                 file: docs/reference/state.PLACES.qmd
               - text: "ANSWERS"
                 file: docs/reference/state.ANSWERS.qmd
-              - text: "ONE_BY_ONE"
-                file: docs/reference/state.ONE_BY_ONE.qmd
               - text: "Position, position"
                 file: docs/reference/state.place_of.qmd
               - text: "document"
@@ -483,19 +481,19 @@ website:
               - section: "review.vocab"
                 contents:
                   - text: "Term"
-                    file: docs/reference/review.vocab.Term.qmd
+                    file: docs/reference/decide.words.Term.qmd
                   - text: "names"
-                    file: docs/reference/review.vocab.names.qmd
+                    file: docs/reference/decide.words.names.qmd
                   - text: "CATEGORIES"
-                    file: docs/reference/review.vocab.CATEGORIES.qmd
+                    file: docs/reference/decide.words.CATEGORIES.qmd
                   - text: "CODINGS"
-                    file: docs/reference/review.vocab.CODINGS.qmd
+                    file: docs/reference/decide.words.CODING.qmd
                   - text: "TOOL_FAILURE"
-                    file: docs/reference/review.vocab.TOOL_FAILURE.qmd
+                    file: docs/reference/decide.words.TOOL_FAILURE.qmd
                   - text: "VERDICTS"
-                    file: docs/reference/review.vocab.VERDICTS.qmd
+                    file: docs/reference/decide.words.VERDICTS.qmd
                   - text: "RATINGS"
-                    file: docs/reference/review.vocab.RATINGS.qmd
+                    file: docs/reference/decide.words.GATE.qmd
                   - text: "GATE_STATUS"
                     file: docs/reference/review.vocab.GATE_STATUS.qmd
                   - text: "GATE_STEPS"
@@ -538,38 +536,36 @@ website:
                     file: docs/reference/review.page.details.qmd
                   - text: "STYLE"
                     file: docs/reference/review.page.STYLE.qmd
-              - section: "review.runs"
+              - section: "decide.runs"
                 contents:
                   - text: "SUMMARY"
-                    file: docs/reference/review.runs.SUMMARY.qmd
+                    file: docs/reference/decide.runs.SUMMARY.qmd
                   - text: "Run"
-                    file: docs/reference/review.runs.Run.qmd
+                    file: docs/reference/decide.runs.Run.qmd
                   - text: "Attempt"
-                    file: docs/reference/review.runs.Attempt.qmd
+                    file: docs/reference/decide.runs.Attempt.qmd
                   - text: "Failure"
-                    file: docs/reference/review.runs.Failure.qmd
+                    file: docs/reference/decide.runs.Failure.qmd
                   - text: "read_run"
-                    file: docs/reference/review.runs.read_run.qmd
+                    file: docs/reference/decide.runs.read_run.qmd
                   - text: "failing_evaluations"
-                    file: docs/reference/review.runs.failing_evaluations.qmd
+                    file: docs/reference/decide.runs.failing_evaluations.qmd
                   - text: "failure_kind"
-                    file: docs/reference/review.runs.failure_kind.qmd
+                    file: docs/reference/decide.runs.failure_kind.qmd
                   - text: "evaluation_failures"
-                    file: docs/reference/review.runs.evaluation_failures.qmd
-                  - text: "evaluation_outcomes"
-                    file: docs/reference/review.runs.evaluation_outcomes.qmd
+                    file: docs/reference/decide.runs.evaluation_failures.qmd
                   - text: "evaluation_skips"
-                    file: docs/reference/review.runs.evaluation_skips.qmd
+                    file: docs/reference/decide.runs.evaluation_skips.qmd
                   - text: "dependents_failures"
-                    file: docs/reference/review.runs.dependents_failures.qmd
+                    file: docs/reference/decide.runs.dependents_failures.qmd
                   - text: "candidate_file"
-                    file: docs/reference/review.runs.candidate_file.qmd
+                    file: docs/reference/decide.runs.candidate_file.qmd
                   - text: "file_at"
-                    file: docs/reference/review.runs.file_at.qmd
+                    file: docs/reference/decide.runs.file_at.qmd
                   - text: "runs_document"
-                    file: docs/reference/review.runs.runs_document.qmd
+                    file: docs/reference/decide.runs.runs_document.qmd
                   - text: "session_replies"
-                    file: docs/reference/review.runs.session_replies.qmd
+                    file: docs/reference/decide.runs.session_replies.qmd
               - section: "review.coding"
                 contents:
                   - text: "prepare"
@@ -605,9 +601,15 @@ website:
                   - text: "check"
                     file: docs/reference/review.gate.check.qmd
                   - text: "excerpt"
-                    file: docs/reference/review.gate.excerpt.qmd
+                    file: docs/reference/decide.place.excerpt.qmd
                   - text: "place"
-                    file: docs/reference/review.gate.place.qmd
+                    file: docs/reference/decide.place.place.qmd
+                  - text: "split_lines"
+                    file: docs/reference/decide.place.split_lines.qmd
+                  - text: "gate_items"
+                    file: docs/reference/decide.items.gate_items.qmd
+                  - text: "coding_items"
+                    file: docs/reference/decide.items.coding_items.qmd
                   - text: "reached_from"
                     file: docs/reference/review.gate.reached_from.qmd
                   - text: "Prepared"
@@ -635,21 +637,21 @@ website:
                   - text: "coding_document"
                     file: docs/reference/review.results.coding_document.qmd
                   - text: "Action"
-                    file: docs/reference/review.results.Action.qmd
+                    file: docs/reference/decide.words.Action.qmd
                   - text: "VERDICT_ACTIONS"
-                    file: docs/reference/review.results.VERDICT_ACTIONS.qmd
+                    file: docs/reference/decide.words.VERDICT_ACTIONS.qmd
                   - text: "CATEGORY_ACTIONS"
-                    file: docs/reference/review.results.CATEGORY_ACTIONS.qmd
+                    file: docs/reference/decide.words.CATEGORY_ACTIONS.qmd
                   - text: "PLACES"
-                    file: docs/reference/review.results.PLACES.qmd
+                    file: docs/reference/decide.words.PLACES.qmd
                   - text: "UNKNOWN_SAYS"
-                    file: docs/reference/review.results.UNKNOWN_SAYS.qmd
+                    file: docs/reference/decide.words.UNKNOWN_SAYS.qmd
                   - text: "UNKNOWN_ACTION"
-                    file: docs/reference/review.results.UNKNOWN_ACTION.qmd
+                    file: docs/reference/decide.words.UNKNOWN_ACTION.qmd
                   - text: "PLANTED_ACTION"
                     file: docs/reference/review.results.PLANTED_ACTION.qmd
                   - text: "CODING_UNKNOWN_ACTION"
-                    file: docs/reference/review.results.CODING_UNKNOWN_ACTION.qmd
+                    file: docs/reference/decide.words.CODING_UNKNOWN_ACTION.qmd
                   - text: "CODING_PLANTED_ACTION"
                     file: docs/reference/review.results.CODING_PLANTED_ACTION.qmd
           - section: "Study report"
@@ -775,7 +777,6 @@ quartodoc:
       contents:
         - state.PLACES
         - state.ANSWERS
-        - state.ONE_BY_ONE
         - kind: page
           path: state.place_of
           summary:
@@ -979,13 +980,14 @@ quartodoc:
         - review.formats.load
         - review.formats.parse_time
         - review.formats.validate
-        - review.vocab.Term
-        - review.vocab.names
-        - review.vocab.CATEGORIES
-        - review.vocab.CODINGS
-        - review.vocab.TOOL_FAILURE
-        - review.vocab.VERDICTS
-        - review.vocab.RATINGS
+        - decide.words.Term
+        - decide.words.names
+        - decide.words.ONE_BY_ONE
+        - decide.words.CATEGORIES
+        - decide.words.CODING
+        - decide.words.TOOL_FAILURE
+        - decide.words.VERDICTS
+        - decide.words.GATE
         - review.vocab.GATE_STATUS
         - review.vocab.GATE_STEPS
         - review.vocab.CODING_STATUS
@@ -1006,21 +1008,20 @@ quartodoc:
         - review.page.keep_or_write_page
         - review.page.details
         - review.page.STYLE
-        - review.runs.SUMMARY
-        - review.runs.Run
-        - review.runs.Attempt
-        - review.runs.Failure
-        - review.runs.read_run
-        - review.runs.failing_evaluations
-        - review.runs.failure_kind
-        - review.runs.evaluation_failures
-        - review.runs.evaluation_outcomes
-        - review.runs.evaluation_skips
-        - review.runs.dependents_failures
-        - review.runs.candidate_file
-        - review.runs.file_at
-        - review.runs.runs_document
-        - review.runs.session_replies
+        - decide.runs.SUMMARY
+        - decide.runs.Run
+        - decide.runs.Attempt
+        - decide.runs.Failure
+        - decide.runs.read_run
+        - decide.runs.failing_evaluations
+        - decide.runs.failure_kind
+        - decide.runs.evaluation_failures
+        - decide.runs.evaluation_skips
+        - decide.runs.dependents_failures
+        - decide.runs.candidate_file
+        - decide.runs.file_at
+        - decide.runs.runs_document
+        - decide.runs.session_replies
         - review.coding.prepare
         - review.coding.failure_pattern
         - review.coding.draw
@@ -1036,8 +1037,11 @@ quartodoc:
         - review.gate.draw
         - review.gate.intake
         - review.gate.check
-        - review.gate.excerpt
-        - review.gate.place
+        - decide.place.excerpt
+        - decide.place.place
+        - decide.place.split_lines
+        - decide.items.gate_items
+        - decide.items.coding_items
         - review.gate.reached_from
         - review.gate.Prepared
         - review.gate.Intaken
@@ -1050,14 +1054,14 @@ quartodoc:
         - review.results.coding_report
         - review.results.gate_document
         - review.results.coding_document
-        - review.results.Action
-        - review.results.VERDICT_ACTIONS
-        - review.results.CATEGORY_ACTIONS
-        - review.results.PLACES
-        - review.results.UNKNOWN_SAYS
-        - review.results.UNKNOWN_ACTION
+        - decide.words.Action
+        - decide.words.VERDICT_ACTIONS
+        - decide.words.CATEGORY_ACTIONS
+        - decide.words.PLACES
+        - decide.words.UNKNOWN_SAYS
+        - decide.words.UNKNOWN_ACTION
         - review.results.PLANTED_ACTION
-        - review.results.CODING_UNKNOWN_ACTION
+        - decide.words.CODING_UNKNOWN_ACTION
         - review.results.CODING_PLANTED_ACTION
     - title: "Study report"
       desc: |

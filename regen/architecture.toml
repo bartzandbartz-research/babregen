@@ -51,6 +51,9 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # review (the human steps, ADR review-pages) builds on spec, judge and _tools and is
 # imported by the modules `coding` and `gate` of `commands`; it imports no driver
 # and no mutation module;
+# decide (decision one-step-gate) reads run directories and builds the questions of a study
+# from the reports and the runs; it imports no driver, so study can read it and still cannot
+# call a model.
 # _git alone starts git (ADR git-has-one-starter); the judge, checks, the drivers, review, study
 # and studyfacts build on it.
 # study (ADR study-report) reads a study directory and builds the report of `babregen report`;
@@ -97,18 +100,19 @@ reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
 cli = ["_tools", "commands", "drivers", "figures", "jsonout", "mutation", "spec", "study", "talk", "walk"]
-walk = ["_git", "_tools", "commands", "drivers", "freeze", "judge", "limits", "mutation", "spec", "state", "studyfacts", "studyplan"]
+walk = ["_git", "_tools", "commands", "decide", "drivers", "freeze", "judge", "limits", "mutation", "spec", "state", "studyfacts", "studyplan"]
 talk = ["walk"]
 figures = []
-study = ["_git", "_tools", "checks", "figures", "limits", "redraft", "review", "spec", "studyfacts", "studyplan"]
-commands = ["_tools", "checks", "compact", "context", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "redraft", "reports", "review", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
+study = ["_git", "_tools", "checks", "decide", "figures", "limits", "redraft", "review", "spec", "studyfacts", "studyplan"]
+commands = ["_tools", "checks", "compact", "context", "decide", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "redraft", "reports", "review", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_git", "_pytest_runner", "_tools", "context", "events", "judge", "spec", "studyplan"]
-review = ["__init__", "_git", "_tools", "judge", "spec"]
+review = ["__init__", "_git", "_tools", "decide", "judge", "spec"]
+decide = ["_git", "_tools", "judge", "spec"]
 start = ["_tools", "checks", "scan", "spec"]
 observe = ["_pytest_runner", "_tools", "judge", "spec", "write"]
 studyplan = ["_tools", "context", "limits", "spec"]
 studyfacts = ["_git", "_tools", "limits", "studyplan"]
 freeze = ["_git", "_tools", "checks", "graph", "spec", "studyplan", "write"]
-state = ["__init__", "_git", "_tools", "limits", "review", "spec", "start", "studyfacts", "studyplan"]
+state = ["__init__", "_git", "_tools", "decide", "limits", "spec", "start", "studyfacts", "studyplan"]

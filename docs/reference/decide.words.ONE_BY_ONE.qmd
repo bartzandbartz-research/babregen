@@ -1,0 +1,5 @@
+# decide.words.ONE_BY_ONE { #babregen.decide.words.ONE_BY_ONE }
+
+`decide.words.ONE_BY_ONE`
+
+The answer at the gate that asks the changes of a place singly.

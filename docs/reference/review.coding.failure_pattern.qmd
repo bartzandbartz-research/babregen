@@ -17,7 +17,7 @@ The lines are sorted, and equal lines count once.
 
 | Name   | Type                              | Description   | Default    |
 |--------|-----------------------------------|---------------|------------|
-| run    | [Run](`babregen.review.runs.Run`) | The run.      | _required_ |
+| run    | [Run](`babregen.decide.runs.Run`) | The run.      | _required_ |
 
 ## Returns {.doc-section .doc-section-returns}
 
@@ -32,7 +32,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from babregen.review.coding import failure_pattern
-from babregen.review.runs import read_run
+from babregen.decide.runs import read_run
 
 record = (
     'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'

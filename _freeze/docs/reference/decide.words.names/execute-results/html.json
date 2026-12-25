@@ -1,0 +1,12 @@
+{
+  "hash": "aa5de37c4ad19647fc70853e55f79eac",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.words.names\n---\n\n\n\n```python\ndecide.words.names(terms)\n```\n\nThe words of a vocabulary.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                          | Description                        | Default    |\n|--------|---------------------------------------------------------------|------------------------------------|------------|\n| terms  | [tuple](`tuple`)\\[[Term](`babregen.decide.words.Term`), ...\\] | A vocabulary such as `CATEGORIES`. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                  | Description                           |\n|--------|---------------------------------------|---------------------------------------|\n|        | [tuple](`tuple`)\\[[str](`str`), ...\\] | tuple[str, ...]: The names, in order. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#7072b763 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.words import VERDICTS, names\n\nprint(names(VERDICTS))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n('gap', 'output', 'equivalent')\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.words.names_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

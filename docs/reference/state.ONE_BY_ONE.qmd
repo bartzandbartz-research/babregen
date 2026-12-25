@@ -1,5 +1,0 @@
-# state.ONE_BY_ONE { #babregen.state.ONE_BY_ONE }
-
-`state.ONE_BY_ONE`
-
-The answer at the gate that asks the changes of a place singly.

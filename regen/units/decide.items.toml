@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The questions of a study with their evidence: one for each place of a unit at which mutants
+survived and one for each kind of failure of a unit."""
+pace = "slow"
+public = ["coding_items", "gate_items"]
+depends_on = [
+    "babregen.decide.place",
+    "babregen.decide.runs",
+    "babregen.decide.words",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_decide_items.py"]
+unit_tests = []
+
+[[intent]]
+id = "STATE-2"
+scope = "gate_items, coding_items"
+invariant = """
+gate_items gives one question for each place of a unit at which mutants survived, with the code
+of the place and each change, and one question for each change of a place that was answered one
+by one. coding_items gives one question for each unit and kind of failure, shows the run with the
+smallest seed with its failing evaluations, the intent items that name them and the difference to
+the original, and says how many runs the case stands for. Both read reports and run directories
+and no plan."""
+reason = """
+Failed runs repeat themselves. One answer for each kind asks the person for what only a person
+can decide, and the count keeps the others in sight."""
+evaluations = [
+    "test_a_long_failed_case_has_a_short_form",
+    "test_the_code_is_shown_around_the_changed_lines",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "STATE-4"
+scope = "gate_items, coding_items"
+invariant = """
+Each piece of evidence holds its full text, and a short form where the full text is long. Of
+the code the short form is the def line of the function and at most five lines before the
+first and after the last changed line, every changed line marked, without an unchanged
+docstring. Of a change it is its removed and added lines alone, since the code stands above
+it. Of the failures it is at most three, each with its name and one line. Of the
+difference to the original it is at most 30 lines, without blank lines and spaces at line
+ends."""
+reason = """
+A question of a hundred lines hides the lines that decide it: a walked study cut off the
+changed lines of a function after its docstring."""
+evaluations = [
+    "test_the_code_is_shown_around_the_changed_lines",
+    "test_a_change_is_shown_by_its_removed_and_added_lines",
+    "test_a_long_failed_case_has_a_short_form",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_items.py"
+kind = "test"

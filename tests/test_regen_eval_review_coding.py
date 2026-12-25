@@ -19,8 +19,8 @@ from gate_project import page_facts
 from review_data import refuse_reads
 
 from babregen._tools import ConfigurationError
+from babregen.decide.runs import read_run
 from babregen.review import _coding_view, _engine, _sealed, coding, load, results
-from babregen.review.runs import read_run
 from babregen.review.vocab import CATEGORIES, CODINGS, PLANT_PROBABILITY, names
 
 pytestmark = pytest.mark.regen

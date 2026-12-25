@@ -1,0 +1,31 @@
+# decide.place.split_lines { #babregen.decide.place.split_lines }
+
+```python
+decide.place.split_lines(text)
+```
+
+The lines of `text` as ``grep`` and an editor count them: split at ``\n`` only.
+
+``\r\n`` counts as one break, and a final newline ends the last line without starting
+another. ``str.splitlines`` also splits at a form feed, at U+0085 and at U+2028, which
+no editor shows as a line, so it must not number the lines of a quote or of a page.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description         | Default    |
+|--------|--------------|---------------------|------------|
+| text   | [str](`str`) | The text of a file. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                           | Description                                |
+|--------|--------------------------------|--------------------------------------------|
+|        | [list](`list`)\[[str](`str`)\] | list[str]: The lines without their breaks. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.place import split_lines
+
+print(split_lines("one\x0c\ntwo\n"))
+```

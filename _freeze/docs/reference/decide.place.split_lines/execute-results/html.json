@@ -1,0 +1,12 @@
+{
+  "hash": "ef6af8ce10cdb88575d3b312604e3443",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.place.split_lines\n---\n\n\n\n```python\ndecide.place.split_lines(text)\n```\n\nThe lines of `text` as ``grep`` and an editor count them: split at ``\\n`` only.\n\n``\\r\\n`` counts as one break, and a final newline ends the last line without starting\nanother. ``str.splitlines`` also splits at a form feed, at U+0085 and at U+2028, which\nno editor shows as a line, so it must not number the lines of a quote or of a page.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type         | Description         | Default    |\n|--------|--------------|---------------------|------------|\n| text   | [str](`str`) | The text of a file. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                                |\n|--------|--------------------------------|--------------------------------------------|\n|        | [list](`list`)\\[[str](`str`)\\] | list[str]: The lines without their breaks. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#a64558d7 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.place import split_lines\n\nprint(split_lines(\"one\\x0c\\ntwo\\n\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n['one\\x0c', 'two']\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.place.split_lines_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

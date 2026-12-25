@@ -1,0 +1,5 @@
+# decide.words.VERDICTS { #babregen.decide.words.VERDICTS }
+
+`decide.words.VERDICTS`
+
+The verdicts on a surviving mutant: what a proposal can be.

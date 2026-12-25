@@ -1,5 +1,0 @@
-# review.results.UNKNOWN_SAYS { #babregen.review.results.UNKNOWN_SAYS }
-
-`review.results.UNKNOWN_SAYS`
-
-What the rating ``unknown`` states.

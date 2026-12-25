@@ -1,0 +1,76 @@
+# decide.runs.Run { #babregen.decide.runs.Run }
+
+```python
+decide.runs.Run(
+    path,
+    name,
+    record,
+    run_sha256,
+    protocol,
+    unit,
+    base,
+    status,
+    accepted,
+    final_attempt,
+    attempts,
+    files,
+)
+```
+
+A run directory, read.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name          | Type                                                               | Description                                                 |
+|---------------|--------------------------------------------------------------------|-------------------------------------------------------------|
+| path          | [Path](`pathlib.Path`)                                             | The directory.                                              |
+| name          | [str](`str`)                                                       | Its name.                                                   |
+| record        | [dict](`dict`)\[[str](`str`), [object](`object`)\]                 | The parsed ``run.toml``.                                    |
+| run_sha256    | [str](`str`)                                                       | SHA-256 of ``run.toml``.                                    |
+| protocol      | [str](`str`)                                                       | ``score`` or ``regeneration``.                              |
+| unit          | [str](`str`)                                                       | The unit stem.                                              |
+| base          | [str](`str`)                                                       | The commit the run judged against.                          |
+| status        | [str](`str`)                                                       | ``completed`` or ``aborted``.                               |
+| accepted      | [bool](`bool`) \| None                                             | The verdict, ``None`` if the run has none.                  |
+| final_attempt | [int](`int`) \| None                                               | The attempt of the final module, ``None`` if there is none. |
+| attempts      | [tuple](`tuple`)\[[Attempt](`babregen.decide.runs.Attempt`), ...\] | The attempts in order.                                      |
+| files         | [tuple](`tuple`)\[[str](`str`), ...\]                              | The names of the files in the directory, sorted.            |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.runs import read_run
+
+record = (
+    'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'
+    '[base]\ncommit = "' + "a" * 40 + '"\n[final]\nattempt = 1\n'
+    "[[attempt]]\nn = 1\nwrote_module = true\n"
+)
+
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "run.toml").write_text(record)
+    print(read_run(Path(tmp)).files)
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [attempt](#babregen.decide.runs.Run.attempt) | The attempt `n`. |
+
+### attempt { #babregen.decide.runs.Run.attempt }
+
+```python
+decide.runs.Run.attempt(n)
+```
+
+The attempt `n`.
+
+#### Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                     |
+|--------|------------------------------------------------------------|---------------------------------|
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the run has no such attempt. |

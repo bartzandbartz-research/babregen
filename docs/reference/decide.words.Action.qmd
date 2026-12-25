@@ -1,0 +1,23 @@
+# decide.words.Action { #babregen.decide.words.Action }
+
+```python
+decide.words.Action(place, says, action)
+```
+
+What follows from one answer of a human step.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type         | Description                                     |
+|--------|--------------|-------------------------------------------------|
+| place  | [str](`str`) | Where a change is due, a word of `PLACES`.      |
+| says   | [str](`str`) | What the answer states about the specification. |
+| action | [str](`str`) | The change that the maintainer can make.        |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.words import VERDICT_ACTIONS
+
+print(VERDICT_ACTIONS["gap"].place, "-", VERDICT_ACTIONS["gap"].action)
+```

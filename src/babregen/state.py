@@ -16,11 +16,8 @@ has to repair or decide before the walk can go on.
 
 from __future__ import annotations
 
-import ast
-import difflib
 import json
 import os
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -29,8 +26,8 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen import __version__
 from babregen._tools import ConfigurationError, read_toml, write_atomic
+from babregen.decide.items import coding_items, gate_items
 from babregen.limits import Course, course, estimate, next_run, sentence
-from babregen.review import gate, runs, vocab
 from babregen.spec import RegenSpec, SpecError, load_spec
 from babregen.start import next_step
 from babregen.studyfacts import (
@@ -47,7 +44,6 @@ from babregen.studyplan import StudyPlan, UiConfig, load_ui
 
 __all__ = [
     "ANSWERS",
-    "ONE_BY_ONE",
     "PLACES",
     "Position",
     "document",
@@ -76,8 +72,6 @@ ANSWERS = "decisions.toml"
 
 _STATE = "regen/runs/state.json"
 _TRIES = 3
-ONE_BY_ONE = "one by one"
-"""The answer at the gate that asks the changes of a place singly."""
 
 
 @dataclass(frozen=True)
@@ -124,244 +118,30 @@ def _answers(study: Path) -> dict[str, dict]:
     return {str(b.get("id")): b for b in read_toml(path).get("decision", [])}
 
 
-def _item(
-    ident: str,
-    place: str,
-    unit: str,
-    names: list[str],
-    members: list[str],
-    question: str,
-    evidence: list[dict[str, object]],
-    terms: tuple[vocab.Term, ...],
-) -> dict[str, object]:
-    return {
-        "id": ident,
-        "place": place,
-        "unit": unit,
-        "names": names,
-        "members": members,
-        "question": question,
-        "evidence": evidence,
-        "options": [
-            {"key": t.name, "label": t.name, "hint": t.definition} for t in terms
-        ],
-        "needs_reason": True,
-    }
-
-
-def _shown(
-    title: str, kind: str, text: str, file: str = "", line: int = 0, **more: object
-) -> dict[str, object]:
-    """One piece of evidence: the full `text`; a view prints `short` in its place."""
-    return {
-        "title": title,
-        "kind": kind,
-        "text": text,
-        "file": file,
-        "line": line,
-    } | more
-
-
-def _window(source: str, first: int, code: str, marked: set[int]) -> str:
-    """Of the excerpt `code`, which starts at line `first`: the ``def`` line of the
-    function and five lines around the marked ones, without an unchanged docstring."""
-    low = min(marked)
-    keep = set(range(low - 5, max(marked) + 6))
-    inner = [
-        node
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-        and node.lineno <= low <= (node.end_lineno or low)
-    ]
-    if inner:
-        node = max(inner, key=lambda n: n.lineno)
-        if ast.get_docstring(node) is not None:
-            doc = set(range(node.body[0].lineno, (node.body[0].end_lineno or 0) + 1))
-            keep -= set() if doc & marked else doc
-        keep.add(node.lineno)
-    shown: list[str] = []
-    last = 0
-    for number, row in enumerate(code.split("\n"), first):
-        if number in keep:
-            if shown and number > last + 1:
-                shown.append("        ...")
-            shown.append(row)
-            last = number
-    return "\n".join(shown)
-
-
-def _changed(diff: str) -> str:
-    """Of a diff, the removed and the added lines alone: the code is shown above it."""
-    return "\n".join(
-        row
-        for row in diff.split("\n")
-        if row[:1] in "-+" and row[:3] not in ("---", "+++") and row
-    )
-
-
-def _gate_items(
-    spec: RegenSpec, facts: StudyFacts, plan: StudyPlan, answers: Mapping[str, dict]
-) -> list[dict[str, object]]:
-    """One question for each place of a unit at which mutants survived."""
-    items = []
-    for unit in plan.units:
-        report = read_toml(spec.root / facts.reports[unit])
-        alive = [m for m in report.get("mutant", []) if not m.get("killed")]
-        if not alive:
-            continue
-        module = str(report["module"])
-        source = runs.file_at(spec.root, str(report["base"]), module)
-        places: dict[tuple[int, ...], list[dict]] = {}
-        for mutant in alive:
-            places.setdefault(gate.place(source, int(mutant["line"])), []).append(
-                mutant
-            )
-        for lines, members in sorted(places.items()):
-            ident = f"gate-{unit}-{lines[0]}"
-            one = answers.get(ident, {}).get("answer") == ONE_BY_ONE
-            for group in [[m] for m in members] if one else [members]:
-                marked: set[int] = set()
-                for m in group:  # of an ``if``, the condition changed, not the block
-                    last = "line" if m.get("operator") == "condition" else "end_line"
-                    marked.update(range(m["line"], m.get(last, m["line"]) + 1))
-                first, code = gate.excerpt(source, marked)
-                names = [str(m["id"]) for m in group]
-                here = _shown("The code", "code", code, module, first)
-                here["short"] = _window(source, first, code, marked)
-                item = _item(
-                    f"gate-{unit}-{names[0]}" if one else ident,
-                    "gate",
-                    unit,
-                    names,
-                    names,
-                    f"The evaluations of {unit.split('.', 1)[-1]} did not notice "
-                    + (
-                        "this change of the code"
-                        if len(group) == 1
-                        else f"these {len(group)} changes of one place of the code"
-                    )
-                    + ". What is it?",
-                    [here]
-                    + [
-                        _shown(
-                            f"Change {m['id']}",
-                            "diff",
-                            str(m.get("diff", "")),
-                            short=_changed(str(m.get("diff", ""))),
-                        )
-                        for m in group
-                    ],
-                    vocab.RATINGS,
-                )
-                if len(group) > 1:
-                    item["options"].append(  # type: ignore[union-attr]
-                        {
-                            "key": ONE_BY_ONE,
-                            "label": "answer one by one",
-                            "hint": "the changes are not of one kind",
-                        }
-                    )
-                items.append(item)
-    return items
-
-
-def _evidence(spec: RegenSpec, unit: str, run: runs.Run) -> list[dict[str, object]]:
-    """The failing evaluations, the intent items that name them and the diff."""
-    failures = (*runs.evaluation_failures(run), *runs.evaluation_skips(run))
-    said = "\n".join(
-        "\n".join([f.nodeid, *(f"    {line}" for line in f.crash)]) for f in failures
-    )
-    if not said:
-        said = "\n".join(runs.failure_kind(run))
-    few = [
-        row
-        for f in failures[:3]
-        for row in [f.nodeid, *(f"    {line}" for line in f.crash[:1])]
-    ]
-    if more := max(len(failures) - 3, 0):
-        few.append(f"and {more} more failed evaluation{'s' if more > 1 else ''}")
-    shown = [_shown("What failed", "text", said, short="\n".join(few))]
-    tests = {re.sub(r"\[.*\]$", "", f.nodeid).rsplit("::", 1)[-1] for f in failures}
-    named = [i for i in spec.units[unit].intent if tests & set(i.evaluations)]
-    if named:
-        shown.append(
-            _shown(
-                "What the records demand",
-                "text",
-                "\n".join(f"{i.id}: {i.invariant.strip()}" for i in named),
-                short="\n".join(
-                    f"{i.id}: {' '.join(i.invariant.split())}" for i in named
-                ),
-                wrap=2,
-            )
-        )
-    final = run.final
-    candidate = runs.candidate_file(run, final.n) if final else None
-    if candidate is not None:
-        before = runs.file_at(spec.root, run.base, spec.units[unit].path)
-        texts = [before.splitlines(), candidate.read_text("utf-8").splitlines()]
-        near = [[x.rstrip() for x in text if x.strip()] for text in texts]
-        full, few = (
-            list(difflib.unified_diff(a, b, "original", "rebuild", lineterm=""))
-            for a, b in (texts, near)
-        )
-        few = ["@@" if x.startswith("@@") else x for x in few]  # no true numbers
-        if len(few) > 30:
-            few[30:] = [f"... {len(few) - 30} more lines"]
-        shown.append(
-            _shown(
-                "The rebuild against the original",
-                "diff",
-                "\n".join(full),
-                short="\n".join(few)
-                or "Only blank lines and spaces at line ends differ.",
-            )
-        )
-    return shown
-
-
-def _coding_items(
-    spec: RegenSpec, study: Path, facts: StudyFacts, plan: StudyPlan
-) -> list[dict[str, object]]:
-    """One question for each kind of failure of a unit under the full bundle."""
+def _items(
+    spec: RegenSpec, study: Path, facts: StudyFacts, plan: StudyPlan, answers: Mapping
+) -> tuple[tuple[str, list[dict[str, object]]], ...]:
+    """The questions of the gate and of the coding, answered or not."""
     blocks = read_deviations(study / DEVIATIONS)
-    items = []
+    reports = {u: read_toml(spec.root / facts.reports[u]) for u in plan.units}
+    failed: dict[str, list[tuple[int, Path]]] = {}
     for unit, bundle in plan.arms:
         if bundle != "full":  # the records that the model never saw cannot be blamed
             continue
         seeds = facts.arms.get((unit, bundle), {})
         results = outcomes(seeds, blocks, unit, bundle)
         past = past_stop(results, plan.limits)
-        failed = [
-            (seed, name)
+        failed[unit] = [
+            (seed, study / name)
             for seed, tries in sorted(seeds.items())
             if seed not in past and results.get(seed) is False
             for name, record in tries
             if record.get("accepted") is False
         ]
-        kinds: dict[tuple[str, ...], list[tuple[int, str]]] = {}
-        for seed, name in failed:
-            kind = runs.failure_kind(runs.read_run(study / name))
-            kinds.setdefault(kind, []).append((seed, name))
-        for kind, members in kinds.items():
-            case = runs.read_run(study / members[0][1])
-            listed = ", ".join(str(seed) for seed, _ in members)
-            items.append(
-                _item(
-                    f"coding-{unit}-{members[0][0]}",
-                    "coding",
-                    unit,
-                    list(kind),
-                    [name for _, name in members],
-                    f"Why did this rebuild of {unit.split('.', 1)[-1]} fail? This case stands for "
-                    f"{len(members)} of {len(failed)} failed "
-                    f"run{'s' if len(failed) > 1 else ''} "
-                    f"(seed{'s' if len(members) > 1 else ''} {listed}).",
-                    _evidence(spec, unit, case),
-                    vocab.CODINGS,
-                )
-            )
-    return items
+    return (
+        ("gate", gate_items(spec.root, reports, answers)),
+        ("coding", coding_items(spec, failed)),
+    )
 
 
 def _rebuild(
@@ -481,10 +261,7 @@ def position(root: Path) -> Position:
     if changed := tuple(study_changes(root, ui.study_dir)):
         return at("archive", "Next: commit the results.", names=changed)
     answers = _answers(study)
-    for place, items in (
-        ("gate", _gate_items(spec, facts, plan, answers)),
-        ("coding", _coding_items(spec, study, facts, plan)),
-    ):
+    for place, items in _items(spec, study, facts, plan, answers):
         if waiting := tuple(i for i in items if i["id"] not in answers):
             return at(place, f"{len(waiting)} questions wait for you.", items=waiting)
     return at("done", "The study is complete.")

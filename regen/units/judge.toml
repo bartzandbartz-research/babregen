@@ -459,7 +459,7 @@ kind = "code"
 note = "calls or imports `utc_now`"
 
 [[consumers]]
-ref = "src/babregen/review/runs.py"
+ref = "src/babregen/decide/runs.py"
 kind = "code"
 note = "calls or imports `sha256`"
 

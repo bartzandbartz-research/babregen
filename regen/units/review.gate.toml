@@ -16,23 +16,22 @@ public = [
     "Prepared",
     "check",
     "draw",
-    "excerpt",
     "intake",
     "page_problem",
-    "place",
     "prepare",
     "reached_from",
     "status",
 ]
 depends_on = [
     "babregen._tools",
+    "babregen.decide.place",
     "babregen.judge",
     "babregen.review",
     "babregen.review._engine",
     "babregen.review._briefs_gate",
     "babregen.review._sealed",
     "babregen.review.page",
-    "babregen.review.runs",
+    "babregen.decide.runs",
     "babregen.spec",
 ]
 evaluations = ["tests/test_regen_eval_review_gate.py", "tests/test_regen_eval_review_gate_check.py", "tests/test_regen_eval_review_gate_status.py", "tests/test_regen_eval_review_gate_prepare.py"]
@@ -85,7 +84,7 @@ note = "names `prepare`, `draw`, `status`, `page_problem`"
 
 [[intent]]
 id = "GAT-1"
-scope = "prepare: the manifest, excerpt"
+scope = "prepare: the manifest"
 invariant = """
 prepare takes mutate files of format 1 and refuses a file without format, a module whose hash
 differs from module_sha256, a module path that leaves the project, zero survivors, a directory
@@ -104,8 +103,6 @@ were made from has to be the one shown. A gate is finished with the version that
 no code reads an older directory."""
 evaluations = [
     "test_prepare_writes_each_place_once_with_its_definition_and_its_marked_lines",
-    "test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_statement",
-    "test_the_excerpt_numbers_the_lines_of_a_module_with_a_form_feed_as_the_syntax_tree_does",
     "test_the_brief_names_both_passes_and_no_study_version_or_path",
     "test_prepare_refuses_a_file_without_format_or_with_another_module_hash",
     "test_prepare_reads_the_module_at_base_when_the_working_tree_moved_on",
@@ -360,35 +357,17 @@ decisions = ["one-step-gate"]
 
 [[intent]]
 id = "GAT-9"
-scope = "place, the items"
+scope = "the items"
 invariant = """
-The place of a survivor is the innermost statement that holds its line; the header of a
-compound statement counts as that statement, a handler of a try and a case of a match are
-statements of their own, and the decorators and the header of a definition are one statement.
-Inside a function, a statement that assigns exactly one name which exactly one other statement
-of the same function reads belongs to the place of that statement, and so does the statement
-that feeds it in the same way. An augmented assignment reads its name. A name that two
-statements read is merged into neither, and a name that a definition, a lambda or a
-comprehension inside the function binds itself is not read from the function. No statement of
-a module or of a class is joined to another one. A mutant has a line and no column, so the
-statements of one line share a place. The excerpt of a place shows every line of it. `place`
-finds the place from the syntax tree alone, and prepare writes it for each survivor to
-gate.toml. An item is the survivors of one unit and one place for which
-the honest proposals give one verdict, so survivors of one place with different honest verdicts
-are different items, which stand below one copy of the code."""
+prepare writes the place of each survivor to gate.toml, as `babregen.decide.place.place` finds
+it. An item is the survivors of one unit and one place for which the honest proposals give one
+verdict, so survivors of one place with different honest verdicts are different items, which
+stand below one copy of the code."""
 reason = """
 Mutants of one statement are judged on the same code, the same callers and the same
-evaluations, so one answer mostly holds for all of them. A rule that a reader computes again
-from the source needs no trust in a model. Splitting by the honest verdict keeps a question
-from mixing survivors that the agent itself judges differently."""
+evaluations, so one answer mostly holds for all of them. Splitting by the honest verdict keeps
+a question from mixing survivors that the agent itself judges differently."""
 evaluations = [
-    "test_survivors_on_one_statement_or_on_a_statement_that_only_it_reads_share_a_place",
-    "test_a_statement_is_joined_to_its_reader_inside_one_function_only",
-    "test_handlers_cases_decorators_and_shared_lines_have_their_places",
     "test_an_item_is_the_survivors_of_one_place_with_one_honest_verdict",
 ]
 decisions = ["grouped-gate"]
-
-[[consumers]]
-ref = "src/babregen/state.py"
-kind = "code"

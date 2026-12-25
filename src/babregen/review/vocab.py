@@ -13,7 +13,15 @@ version of a vocabulary as ``coding/2`` and ``gate/3``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from babregen.decide import words
+
+CATEGORIES = words.CATEGORIES
+CODINGS = words.CODING
+RATINGS = words.GATE
+TOOL_FAILURE = words.TOOL_FAILURE
+VERDICTS = words.VERDICTS
+Term = words.Term
+names = words.names
 
 __all__ = [
     "CATEGORIES",
@@ -41,95 +49,6 @@ CODING_VOCABULARY = "coding/2"
 GATE_VOCABULARY = "gate/3"
 """Version of the gate vocabulary, recorded in ``gate.toml``."""
 
-
-@dataclass(frozen=True)
-class Term:
-    """One word of a vocabulary with its definition and a reading hint.
-
-    Attributes:
-        name (str): The word as written in files.
-        definition (str): What it means.
-        hint (str): How to tell it from its neighbour; empty if none is needed.
-
-    Examples:
-        ```{python}
-        from babregen.review.vocab import CATEGORIES
-
-        print(CATEGORIES[0].name, "-", CATEGORIES[0].definition)
-        ```
-    """
-
-    name: str
-    definition: str
-    hint: str = ""
-
-
-CATEGORIES: tuple[Term, ...] = (
-    Term(
-        "records",
-        "the records are at fault: silent, or open to the reading of the rebuild.",
-        "Ask: could a careful reader of the records have written this rebuild?",
-    ),
-    Term(
-        "generator",
-        "the records say it, the rebuild does not do it.",
-        "Ask: can you point to the sentence that the rebuild breaks?",
-    ),
-    Term(
-        "evaluation",
-        "an evaluation demands what no record states.",
-        "Ask: does the test ask for text or behaviour that no intent item names?",
-    ),
-)
-"""The categories of a failure pattern: what a suggestion can be."""
-
-CODINGS: tuple[Term, ...] = (
-    *CATEGORIES,
-    Term(
-        "unknown",
-        "I cannot decide.",
-        "Choose it if the evidence does not settle the question, or if the runs of the "
-        "item have different causes. The report then asks for a second person.",
-    ),
-)
-"""What a coder can answer for a failure pattern: a category, or ``unknown``."""
-
-TOOL_FAILURE = "tool failure"
-"""The category of a run that the driver or the judge failed (``status = "aborted"``). The
-tool decides it from ``run.toml``; nobody is asked, and no suggestion is written."""
-
-VERDICTS: tuple[Term, ...] = (
-    Term(
-        "gap",
-        "an evaluation is missing.",
-        "Ask: does a call through a public name give another result than the original? "
-        "Then an evaluation should have failed.",
-    ),
-    Term(
-        "output",
-        "the change alters only text that no record states.",
-        "Ask: does only a message, a format or a wording differ, and does no intent item "
-        "state it?",
-    ),
-    Term(
-        "equivalent",
-        "no behaviour changes.",
-        "Ask: can no call through a public name tell the mutant from the original, for "
-        "example because the line is never reached?",
-    ),
-)
-"""The verdicts on a surviving mutant: what a proposal can be."""
-
-RATINGS: tuple[Term, ...] = (
-    *VERDICTS,
-    Term(
-        "unknown",
-        "I cannot decide.",
-        "Choose it if the evidence on this page does not settle the question. The report "
-        "then asks for a second person.",
-    ),
-)
-"""What a rater can answer for a surviving mutant: a verdict, or ``unknown``."""
 
 SUGGESTIONS = ("evaluation", "sentence")
 """The kinds of a suggestion of `babregen improve`: a new evaluation for a gap, or a changed
@@ -162,22 +81,3 @@ CODING_STATUS = ("started", "sealed", "coded", "complete", "other-version")
 
 CODING_STEPS = GATE_STEPS
 """The next steps that `babregen.review.coding.status` reports."""
-
-
-def names(terms: tuple[Term, ...]) -> tuple[str, ...]:
-    """The words of a vocabulary.
-
-    Args:
-        terms: A vocabulary such as `CATEGORIES`.
-
-    Returns:
-        tuple[str, ...]: The names, in order.
-
-    Examples:
-        ```{python}
-        from babregen.review.vocab import VERDICTS, names
-
-        print(names(VERDICTS))
-        ```
-    """
-    return tuple(term.name for term in terms)

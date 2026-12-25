@@ -1,0 +1,40 @@
+# decide.items.coding_items { #babregen.decide.items.coding_items }
+
+```python
+decide.items.coding_items(spec, failed)
+```
+
+One question for each kind of failure of a unit.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                                                                                                                     | Description                                                                                                                                                                                                          | Default    |
+|--------|----------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------|
+| spec   | [RegenSpec](`babregen.spec.RegenSpec`)                                                                                                                   | The records of the project.                                                                                                                                                                                          | _required_ |
+| failed | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Sequence](`collections.abc.Sequence`)\[[tuple](`tuple`)\[[int](`int`), [Path](`pathlib.Path`)\]\]\] | The failed runs of each unit, by its name: the seed and the run directory, in the order of the seeds. A run under the contract bundle does not belong here, since records that the model never saw cannot be blamed. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                 | Description                                                                                                       |
+|--------|----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The items, as `gate_items` gives them; ``members`` are the names of the run directories. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                                     |
+|--------|--------------------------------------------|-------------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If a run directory cannot be read or git fails. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen import load_spec, make_sample_repo
+from babregen.decide.items import coding_items
+
+with TemporaryDirectory() as tmp:
+    spec = load_spec(make_sample_repo(Path(tmp) / "demo"))
+    print(coding_items(spec, {"core.calc": []}))
+```

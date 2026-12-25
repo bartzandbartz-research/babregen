@@ -1,0 +1,12 @@
+{
+  "hash": "dc6caeb2a94d8c2bf54f0eae562bc3ed",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.place.excerpt\n---\n\n\n\n```python\ndecide.place.excerpt(source, marked)\n```\n\nThe definition that holds the lines `marked`, numbered, these lines marked ``>``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                       | Description                                                             | Default    |\n|--------|------------------------------------------------------------|-------------------------------------------------------------------------|------------|\n| source | [str](`str`)                                               | The text of the module.                                                 | _required_ |\n| marked | [Collection](`collections.abc.Collection`)\\[[int](`int`)\\] | The lines of a place, from 1; the first of them chooses the definition. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                           | Description                                                                                                                                         |\n|--------|------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[int](`int`), [str](`str`)\\] | tuple[int, str]: The first line shown and the text. Without an enclosing definition (a module-level statement) a window of a few lines around them. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#1d300ac6 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.place import excerpt\n\nsource = \"X = 1\\n\\ndef f():\\n    return 1\\n\"\nfirst, text = excerpt(source, [4])\nprint(first)\nprint(text)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n3\n     3  def f():\n>    4      return 1\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.place.excerpt_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

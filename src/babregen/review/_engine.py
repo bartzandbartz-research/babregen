@@ -24,6 +24,7 @@ from pathlib import Path, PurePosixPath
 
 from babregen import __version__, _git
 from babregen._tools import ConfigurationError, write_atomic
+from babregen.decide.place import split_lines
 from babregen.review import formats, vocab
 
 __all__ = [
@@ -43,7 +44,6 @@ __all__ = [
     "review_dir",
     "running_version",
     "sha256_bytes",
-    "split_lines",
     "strings",
     "table",
     "tables",
@@ -222,19 +222,6 @@ clock runs a second ahead is refused, and it is given once."""
 def esc(text: object) -> str:
     """`text` as HTML text, quotes included."""
     return html.escape(str(text), quote=True)
-
-
-def split_lines(text: str) -> list[str]:
-    """The lines of `text` as ``grep`` and an editor count them: split at ``\\n`` only.
-
-    ``\\r\\n`` counts as one break, and a final newline ends the last line without starting
-    another. ``str.splitlines`` also splits at a form feed, at U+0085 and at U+2028, which
-    no editor shows as a line, so it must not number the lines of a quote or of a page.
-    """
-    lines = text.replace("\r\n", "\n").split("\n")
-    if lines[-1] == "":
-        lines.pop()
-    return lines
 
 
 def test_functions(source: str) -> dict[str, tuple[int, str]]:

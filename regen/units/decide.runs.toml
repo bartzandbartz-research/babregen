@@ -1,0 +1,180 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The reader of a run directory: the record of the run, its final attempt,
+the failing evaluations that the runner printed into `evaluations-<n>.txt`, the dependents that
+failed, and the question what a file was at a commit. It judges nothing and writes nothing."""
+pace = "slow"
+public = [
+    "SUMMARY",
+    "Attempt",
+    "Failure",
+    "Run",
+    "candidate_file",
+    "dependents_failures",
+    "evaluation_failures",
+    "evaluation_skips",
+    "failing_evaluations",
+    "failure_kind",
+    "file_at",
+    "read_run",
+    "runs_document",
+    "session_replies",
+]
+depends_on = ["babregen._git", "babregen._tools", "babregen.judge"]
+evaluations = ["tests/test_regen_eval_decide_runs.py"]
+unit_tests = []
+
+[[intent]]
+id = "RUN-6"
+scope = "runs_document, session_replies"
+invariant = """
+The document of the runs has the keys format (the integer 1), directory and runs. The runs are
+the subdirectories with a run.toml, sorted by name. A run has name, record, final_attempt and
+attempts, and with the option replies also replies. The record is the run.toml as written. An
+attempt has n, evaluations_pass and failing. evaluations_pass is true if the attempt wrote a
+module, at least one evaluation passed and none failed or ended in an error. failing lists the
+kind and the node id of each failing evaluation of evaluations-<n>.txt in the order printed.
+session_replies gives the replies of sessions.jsonl in the order of the log, the text of a
+completion or the content of a chat message, and leaves out a line that is no session with a
+reply. A path that is no directory is refused."""
+reason = """
+A report on a study reads the attempts, the failing evaluations and the replies of every run.
+Read from the files by the report, the rules for a passing attempt and for the block of failing
+evaluations exist twice (records-and-runs-as-json)."""
+evaluations = [
+    "test_the_runs_document_lists_the_runs_of_a_directory",
+    "test_an_attempt_passes_if_it_wrote_a_module_and_no_evaluation_failed",
+]
+decisions = ["records-and-runs-as-json"]
+
+[[intent]]
+id = "RUN-7"
+scope = "failure_kind"
+invariant = """
+failure_kind names a failed run by its final attempt, sorted and each name once: `no module`
+if there is no final module; else the node ids of the failing and of the skipped evaluations,
+without a trailing `[...]`; if there is none, the failed dependents as `dependent: <name>`; and
+`no failure is listed` if there is none of these. Unit tests are not read."""
+reason = """
+A person judges one run of each kind, and the count of the others stands beside it. Without the
+dependents, every run that a dependent alone rejected would look like one without a list. Unit
+tests do not decide a verdict."""
+evaluations = [
+    "test_a_run_without_a_final_module_is_of_the_kind_no_module",
+    "test_the_kind_is_the_failing_and_skipped_evaluations_without_their_values",
+    "test_a_run_that_only_a_dependent_rejects_is_named_by_the_dependent",
+    "test_a_run_that_lists_no_failure_says_so",
+]
+decisions = ["stopping-rule"]
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_runs.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/review/gate.py"
+kind = "code"
+note = ""
+
+[[intent]]
+id = "RUN-1"
+scope = "SUMMARY, failing_evaluations, evaluation_failures, dependents_failures"
+invariant = """
+The failing evaluations of an attempt are the lines `FAILED <nodeid>` and `ERROR <nodeid>` after
+the last line `babregen: failing evaluations` of `evaluations-<n>.txt`, each followed
+by its indented crash lines, and the line is the one that the runner prints. A text without
+that line has no failures, and the dependents that failed are read from dependents.txt."""
+reason = """
+run.toml does not list the failing evaluations, and the coding page needs them as facts. The
+block is part of the stability contract, so a reader of an old archive finds it in the same
+place."""
+evaluations = [
+    "test_the_summary_line_is_the_one_the_runner_prints",
+    "test_the_parsed_failures_are_the_failed_and_errors_of_the_attempt",
+    "test_errors_and_missing_blocks",
+    "test_the_dependents_that_failed_are_listed",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "RUN-2"
+scope = "read_run, candidate_file, Run"
+invariant = """
+A run directory is read as it was written: the record, the attempts, the final attempt, the list
+of its files. An attempt that wrote no module has no candidate
+file. A directory without run.toml is refused. Nothing is judged and nothing is written."""
+reason = """
+Coding and the gate rest on what the run holds. If the reader judged or repaired a run, the
+person would rate something other than what the archive shows."""
+evaluations = [
+    "test_a_run_directory_is_read_as_written",
+    "test_an_unwritten_attempt_is_read",
+    "test_a_directory_without_a_run_record_is_refused",
+]
+decisions = ["review-pages"]
+
+[[intent]]
+id = "RUN-3"
+scope = "file_at"
+invariant = """
+file_at returns the text of a file at a commit, also for a project that lies in a subfolder of
+its repository; a directory that is no repository is a ConfigurationError."""
+reason = """
+The quotes of a proposal are compared with the files at the commit that the run was judged
+against, not with the working tree, which may have moved on."""
+evaluations = [
+    "test_file_at_reads_a_project_in_a_subfolder_at_a_commit",
+    "test_the_git_questions_of_the_gate",
+    "test_not_a_repository_is_a_configuration_error",
+    "test_git_text_is_read_as_utf_8_and_other_bytes_are_a_configuration_error",
+]
+decisions = ["review-pages"]
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+note = """
+failing_evaluations reads the list of failing evaluations of an attempt for the report of a
+study"""
+
+[[intent]]
+id = "RUN-4"
+scope = "Attempt.evaluations_skipped, evaluation_skips"
+invariant = """
+An attempt carries the count of the evaluations that did not run to a verdict, read from
+evaluations_skipped of run.toml and 0 for a run record without the key. evaluation_skips lists
+them: the lines SKIPPED <nodeid> after the last line 'babregen: skipped evaluations' of
+evaluations-<n>.txt, each with its indented reason, and that line is the one the judge prints.
+The block ends before the failing evaluations, which are read as before."""
+reason = """
+The rule accept/2 rejects a run for an evaluation that did not run. A reader of such a run, and
+the coding page, must see the count and the reasons, or the run looks rejected without a cause."""
+evaluations = ["test_the_evaluations_that_did_not_run_are_counted_and_listed"]
+decisions = ["acceptance-counts-skips"]
+
+[[consumers]]
+ref = "src/babregen/review/_coding_view.py"
+kind = "code"
+note = "the outcomes and the failures of each attempt, and the kept modules"
+
+[[consumers]]
+ref = "src/babregen/commands/runs.py"
+kind = "code"
+note = "prints runs_document for `babregen runs`"
+
+[[consumers]]
+ref = "tests/test_regen_eval_review_coding.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "src/babregen/decide/items.py"
+kind = "code"

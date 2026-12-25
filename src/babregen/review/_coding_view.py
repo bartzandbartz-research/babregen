@@ -16,8 +16,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 
+from babregen.decide.runs import SUMMARY, Run
 from babregen.review._engine import esc
-from babregen.review.runs import Run, evaluation_outcomes
 
 __all__ = [
     "CRASH_AT",
@@ -89,6 +89,56 @@ def error_line(crash: Sequence[str]) -> str:
         if where:
             return (at[0] if at else "") + where[1]
     return head
+
+
+_PROGRESS = re.compile(
+    r"^([.FEsxX]+) +\[ *\d+%\]$", re.MULTILINE
+)  # a progress line of pytest -q
+
+
+def evaluation_outcomes(run: Run, n: int | None = None) -> str:
+    """The outcome of every evaluation of an attempt of `run`, in the order pytest ran them.
+
+    The judge runs pytest quietly, so ``evaluations-<n>.txt`` holds progress lines: one
+    character for each evaluation (``.`` passed, ``F`` failed, ``E`` error, ``s`` skipped,
+    ``x`` and ``X`` expected failures) and the percentage in brackets. The lines before
+    the block `SUMMARY` are joined. The file names only the evaluations that failed, so a
+    position has a name only where the reader matches it with `evaluation_failures`.
+
+    Args:
+        run: The run.
+        n: The attempt; the final attempt if omitted.
+
+    Returns:
+        str: One character for each evaluation; empty if the run has no such attempt, the
+            file is missing or it holds no progress line.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.decide.runs import read_run
+        from babregen.review._coding_view import evaluation_outcomes
+
+        record = (
+            'unit = "calc"\\nprotocol = "score"\\nstatus = "completed"\\n'
+            '[base]\\ncommit = "' + "a" * 40 + '"\\n[final]\\nattempt = 1\\n'
+            "[[attempt]]\\nn = 1\\nwrote_module = true\\n"
+        )
+        text = ".F.                    [100%]\\n1 failed, 2 passed in <time>\\n"
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "run.toml").write_text(record)
+            (Path(tmp) / "evaluations-1.txt").write_text(text)
+            print(evaluation_outcomes(read_run(Path(tmp))))
+        ```
+    """
+    n = n or run.final_attempt
+    file = run.path / f"evaluations-{n}.txt"
+    if not n or not file.is_file():
+        return ""
+    text = file.read_text(encoding="utf-8")
+    return "".join(_PROGRESS.findall(text.split(f"\n{SUMMARY}\n", 1)[0]))
 
 
 def _glyph(state: str) -> str:

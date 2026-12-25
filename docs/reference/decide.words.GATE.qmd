@@ -1,0 +1,5 @@
+# decide.words.GATE { #babregen.decide.words.GATE }
+
+`decide.words.GATE`
+
+What a rater can answer for a surviving mutant: a verdict, or ``unknown``.

@@ -71,6 +71,14 @@ from urllib.parse import quote
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.checks import CHECKS
+from babregen.decide.runs import failing_evaluations
+from babregen.decide.words import (
+    CATEGORY_ACTIONS,
+    CODING_UNKNOWN_ACTION,
+    UNKNOWN_ACTION,
+    UNKNOWN_SAYS,
+    VERDICT_ACTIONS,
+)
 from babregen.figures import Chart, Figure, Grid, Series, Spans, Strip, chart_svg
 from babregen.limits import course
 from babregen.redraft import (
@@ -81,17 +89,11 @@ from babregen.redraft import (
 )
 from babregen.review import _engine, vocab
 from babregen.review.results import (
-    CATEGORY_ACTIONS,
     CODING_PLANTED_ACTION,
-    CODING_UNKNOWN_ACTION,
     PLANTED_ACTION,
     SHOWN_AT_PLACE,
     SHOWN_FOR_PATTERN,
-    UNKNOWN_ACTION,
-    UNKNOWN_SAYS,
-    VERDICT_ACTIONS,
 )
-from babregen.review.runs import failing_evaluations
 from babregen.spec import RegenSpec, SpecError
 from babregen.studyfacts import (
     DEVIATIONS,
@@ -436,7 +438,7 @@ class Recommendation:
 
     Attributes:
         place (str): Where the change is due: ``specification``, ``generator``,
-            ``harness`` (the words of `babregen.review.results.PLACES`), ``code`` for
+            ``harness`` (the words of `babregen.decide.words.PLACES`), ``code`` for
             the module of a unit, ``study`` for a step of the study that is left, or
             ``report`` for a statement that the written results need.
         finding (str): What the files show, with its counts.

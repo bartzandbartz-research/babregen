@@ -1,0 +1,12 @@
+{
+  "hash": "b56a53b3f0f0dabccf43893f7078f99b",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.runs.evaluation_failures\n---\n\n\n\n```python\ndecide.runs.evaluation_failures(run, n=None)\n```\n\nThe failing evaluations of an attempt of `run`.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                              | Description                                | Default    |\n|--------|-----------------------------------|--------------------------------------------|------------|\n| run    | [Run](`babregen.decide.runs.Run`) | The run.                                   | _required_ |\n| n      | [int](`int`) \\| None              | The attempt; the final attempt if omitted. | `None`     |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                                               | Description                                                                                                           |\n|--------|--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|\n|        | [tuple](`tuple`)\\[[Failure](`babregen.decide.runs.Failure`), ...\\] | tuple[Failure, ...]: What ``evaluations-<n>.txt`` lists; empty if the run has no such attempt or the file is missing. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#ba6b7f4b .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.decide.runs import read_run\n\nrecord = (\n    'unit = \"calc\"\\nprotocol = \"score\"\\nstatus = \"completed\"\\n'\n    '[base]\\ncommit = \"' + \"a\" * 40 + '\"\\n[final]\\nattempt = 1\\n'\n    \"[[attempt]]\\nn = 1\\nwrote_module = true\\n\"\n)\nfrom babregen.decide.runs import evaluation_failures\n\ntext = \"babregen: failing evaluations\\nFAILED t.py::a\\n    t.py:3: boom\\n\"\nwith TemporaryDirectory() as tmp:\n    (Path(tmp) / \"run.toml\").write_text(record)\n    (Path(tmp) / \"evaluations-1.txt\").write_text(text)\n    print(evaluation_failures(read_run(Path(tmp)))[0].nodeid)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nt.py::a\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.runs.evaluation_failures_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

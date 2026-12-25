@@ -38,6 +38,7 @@ from babregen._tools import (
     read_toml,
 )
 from babregen.commands.add_deviation import append
+from babregen.decide.words import ONE_BY_ONE
 from babregen.drivers import lms
 from babregen.drivers.local import rebuild
 from babregen.freeze import freeze, propose
@@ -47,7 +48,6 @@ from babregen.mutation import mutation_score, score_toml
 from babregen.spec import RegenSpec, SpecError, toml_string
 from babregen.state import (
     ANSWERS,
-    ONE_BY_ONE,
     Position,
     document,
     position,

@@ -1,0 +1,23 @@
+# decide.words.Term { #babregen.decide.words.Term }
+
+```python
+decide.words.Term(name, definition, hint='')
+```
+
+One word of a vocabulary with its definition and a reading hint.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name       | Type         | Description                                                 |
+|------------|--------------|-------------------------------------------------------------|
+| name       | [str](`str`) | The word as written in files.                               |
+| definition | [str](`str`) | What it means.                                              |
+| hint       | [str](`str`) | How to tell it from its neighbour; empty if none is needed. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.words import CATEGORIES
+
+print(CATEGORIES[0].name, "-", CATEGORIES[0].definition)
+```

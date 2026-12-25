@@ -1,6 +1,0 @@
-# review.runs.SUMMARY { #babregen.review.runs.SUMMARY }
-
-`review.runs.SUMMARY`
-
-The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text
-that the runner prints (a pinned part of the stability contract).

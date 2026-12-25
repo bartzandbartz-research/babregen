@@ -1,0 +1,12 @@
+{
+  "hash": "83c30793049b3437d2c3c22fa7e72390",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.runs.failure_kind\n---\n\n\n\n```python\ndecide.runs.failure_kind(run)\n```\n\nWhat failed in a run, as names: two failed runs with equal names are of one kind.\n\nThe names are taken from the final attempt, in four steps. A run without a final\nmodule has ``no module``. Else it has the node ids of the evaluations that failed or\ndid not run, each without the values of its parameters in ``[...]``. A run that no\nevaluation rejected has the failed dependents, each as ``dependent: <name>``. A run\nthat lists neither, such as one that ran out of time, has ``no failure is listed``.\nUnit tests are left out, since they do not decide the verdict.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                              | Description   | Default    |\n|--------|-----------------------------------|---------------|------------|\n| run    | [Run](`babregen.decide.runs.Run`) | The run.      | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                                  | Description                                   |\n|--------|---------------------------------------|-----------------------------------------------|\n|        | [tuple](`tuple`)\\[[str](`str`), ...\\] | tuple[str, ...]: The sorted names, each once. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#a803186e .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.decide.runs import failure_kind, read_run\n\nrecord = (\n    'unit = \"calc\"\\nprotocol = \"score\"\\nstatus = \"completed\"\\n'\n    '[base]\\ncommit = \"' + \"a\" * 40 + '\"\\n[final]\\nattempt = 1\\n'\n    \"[[attempt]]\\nn = 1\\nwrote_module = true\\n\"\n)\ntext = \"babregen: failing evaluations\\nFAILED t.py::a[1]\\nFAILED t.py::a[2]\\n\"\nwith TemporaryDirectory() as tmp:\n    (Path(tmp) / \"run.toml\").write_text(record)\n    (Path(tmp) / \"evaluations-1.txt\").write_text(text)\n    print(failure_kind(read_run(Path(tmp))))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n('t.py::a',)\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.runs.failure_kind_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

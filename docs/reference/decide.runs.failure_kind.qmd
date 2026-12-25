@@ -1,0 +1,46 @@
+# decide.runs.failure_kind { #babregen.decide.runs.failure_kind }
+
+```python
+decide.runs.failure_kind(run)
+```
+
+What failed in a run, as names: two failed runs with equal names are of one kind.
+
+The names are taken from the final attempt, in four steps. A run without a final
+module has ``no module``. Else it has the node ids of the evaluations that failed or
+did not run, each without the values of its parameters in ``[...]``. A run that no
+evaluation rejected has the failed dependents, each as ``dependent: <name>``. A run
+that lists neither, such as one that ran out of time, has ``no failure is listed``.
+Unit tests are left out, since they do not decide the verdict.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                              | Description   | Default    |
+|--------|-----------------------------------|---------------|------------|
+| run    | [Run](`babregen.decide.runs.Run`) | The run.      | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                  | Description                                   |
+|--------|---------------------------------------|-----------------------------------------------|
+|        | [tuple](`tuple`)\[[str](`str`), ...\] | tuple[str, ...]: The sorted names, each once. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.runs import failure_kind, read_run
+
+record = (
+    'unit = "calc"\nprotocol = "score"\nstatus = "completed"\n'
+    '[base]\ncommit = "' + "a" * 40 + '"\n[final]\nattempt = 1\n'
+    "[[attempt]]\nn = 1\nwrote_module = true\n"
+)
+text = "babregen: failing evaluations\nFAILED t.py::a[1]\nFAILED t.py::a[2]\n"
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "run.toml").write_text(record)
+    (Path(tmp) / "evaluations-1.txt").write_text(text)
+    print(failure_kind(read_run(Path(tmp))))
+```

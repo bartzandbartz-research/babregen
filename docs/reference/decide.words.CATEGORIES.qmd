@@ -1,0 +1,5 @@
+# decide.words.CATEGORIES { #babregen.decide.words.CATEGORIES }
+
+`decide.words.CATEGORIES`
+
+The categories of a failure pattern: what a suggestion can be.

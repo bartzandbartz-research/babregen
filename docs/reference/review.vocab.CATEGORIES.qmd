@@ -1,5 +1,0 @@
-# review.vocab.CATEGORIES { #babregen.review.vocab.CATEGORIES }
-
-`review.vocab.CATEGORIES`
-
-The categories of a failure pattern: what a suggestion can be.

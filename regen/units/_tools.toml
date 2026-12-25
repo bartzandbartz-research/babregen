@@ -215,7 +215,7 @@ kind = "code"
 note = "calls or imports `ConfigurationError`"
 
 [[consumers]]
-ref = "src/babregen/review/runs.py"
+ref = "src/babregen/decide/runs.py"
 kind = "code"
 note = "calls or imports `ConfigurationError`"
 
@@ -250,7 +250,7 @@ kind = "test"
 note = "calls or imports `ConfigurationError`"
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_runs.py"
+ref = "tests/test_regen_eval_decide_runs.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
 
@@ -446,3 +446,7 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_items.py"
+kind = "test"

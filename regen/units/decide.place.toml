@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The place of a line of a module, which is its statement with the statements that only it
+reads, and the numbered code that a person is shown of it. Both come from the syntax tree."""
+pace = "slow"
+public = ["excerpt", "place", "split_lines"]
+depends_on = []
+evaluations = ["tests/test_regen_eval_decide_place.py"]
+unit_tests = []
+
+[[intent]]
+id = "PLACE-1"
+scope = "place"
+invariant = """
+The place of a line is the innermost statement that holds it; the header of a compound
+statement counts as that statement, a handler of a try and a case of a match are statements of
+their own, and the decorators and the header of a definition are one statement. Inside a
+function, a statement that assigns exactly one name which exactly one other statement of the
+same function reads belongs to the place of that statement, and so does the statement that
+feeds it in the same way. An augmented assignment reads its name. A name that two statements
+read is merged into neither, and a name that a definition, a lambda or a comprehension inside
+the function binds itself is not read from the function. No statement of a module or of a class
+is joined to another one. A mutant has a line and no column, so the statements of one line share
+a place."""
+reason = """
+Mutants of one computation are judged on the same code, the same callers and the same
+evaluations, so one question holds them all. A rule that a reader computes again from the
+source needs no trust in a model."""
+evaluations = [
+    "test_survivors_on_one_statement_or_on_a_statement_that_only_it_reads_share_a_place",
+    "test_a_statement_is_joined_to_its_reader_inside_one_function_only",
+    "test_handlers_cases_decorators_and_shared_lines_have_their_places",
+]
+decisions = ["grouped-gate"]
+
+[[intent]]
+id = "PLACE-2"
+scope = "excerpt, split_lines"
+invariant = """
+excerpt shows the definition that holds the first marked line, for a method the method and not
+its class, and a window around a statement of a module or a class. Every marked line is in it
+and marked. The lines are numbered as an editor counts them, split at line feeds only."""
+reason = """
+A person judges a change on the code around it. A line number that differs from that of the
+editor or of the syntax tree shows the wrong code."""
+evaluations = [
+    "test_the_excerpt_shows_the_method_not_the_class_and_a_window_for_a_module_statement",
+    "test_the_excerpt_numbers_the_lines_of_a_module_with_a_form_feed_as_the_syntax_tree_does",
+]
+decisions = ["grouped-gate"]
+
+[[consumers]]
+ref = "src/babregen/decide/items.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/review/gate.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/review/coding.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/review/_engine.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_place.py"
+kind = "test"

@@ -1,0 +1,37 @@
+# decide.items.gate_items { #babregen.decide.items.gate_items }
+
+```python
+decide.items.gate_items(root, reports, answers)
+```
+
+One question for each place of a unit at which mutants survived.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name    | Type                                                                                                                           | Description                                                                                                              | Default    |
+|---------|--------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|------------|
+| root    | [Path](`pathlib.Path`)                                                                                                         | The project root, in whose history the reports were made.                                                                | _required_ |
+| reports | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The mutation report of each unit, by its name, in the order of the questions.                                            | _required_ |
+| answers | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The answers so far by the id of the question; a place that was answered "one by one" gives one question for each change. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                 | Description                                                                                                                                                      |
+|--------|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [list](`list`)\[[dict](`dict`)\[[str](`str`), [object](`object`)\]\] | list[dict[str, object]]: The items, each with ``id``, ``place``, ``unit``, ``names``, ``members``, ``question``, ``evidence``, ``options`` and ``needs_reason``. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                                |
+|--------|--------------------------------------------|--------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If git cannot give the module of a report. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.decide.items import gate_items
+
+print(gate_items(Path("."), {}, {}))
+```

@@ -1,0 +1,12 @@
+{
+  "hash": "8f495b8170c07f8dc8221eeb36cec0ae",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.runs.candidate_file\n---\n\n\n\n```python\ndecide.runs.candidate_file(run, n)\n```\n\nThe kept module of attempt `n` (``<stem>-<n>.py``), or ``None``.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                              | Description   | Default    |\n|--------|-----------------------------------|---------------|------------|\n| run    | [Run](`babregen.decide.runs.Run`) | The run.      | _required_ |\n| n      | [int](`int`)                      | The attempt.  | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type                           | Description                                                                  |\n|--------|--------------------------------|------------------------------------------------------------------------------|\n|        | [Path](`pathlib.Path`) \\| None | Path \\| None: The file, if exactly one ``*-<n>.py`` exists in the directory. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#7f580337 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.decide.runs import read_run\n\nrecord = (\n    'unit = \"calc\"\\nprotocol = \"score\"\\nstatus = \"completed\"\\n'\n    '[base]\\ncommit = \"' + \"a\" * 40 + '\"\\n[final]\\nattempt = 1\\n'\n    \"[[attempt]]\\nn = 1\\nwrote_module = true\\n\"\n)\nfrom babregen.decide.runs import candidate_file\n\nwith TemporaryDirectory() as tmp:\n    (Path(tmp) / \"run.toml\").write_text(record)\n    (Path(tmp) / \"calc-1.py\").write_text(\"X = 1\\n\")\n    print(candidate_file(read_run(Path(tmp)), 1).name)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\ncalc-1.py\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.runs.candidate_file_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

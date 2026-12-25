@@ -36,7 +36,7 @@ kind = "code"
 note = ""
 
 [[consumers]]
-ref = "src/babregen/review/runs.py"
+ref = "src/babregen/decide/runs.py"
 kind = "code"
 note = ""
 
@@ -51,7 +51,7 @@ kind = "code"
 note = ""
 
 [[consumers]]
-ref = "tests/test_regen_eval_review_runs.py"
+ref = "tests/test_regen_eval_decide_runs.py"
 kind = "test"
 note = ""
 

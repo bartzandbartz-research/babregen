@@ -1,5 +1,0 @@
-# review.results.CODING_UNKNOWN_ACTION { #babregen.review.results.CODING_UNKNOWN_ACTION }
-
-`review.results.CODING_UNKNOWN_ACTION`
-
-What follows from the answer ``unknown`` of a coding.

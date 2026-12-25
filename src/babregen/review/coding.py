@@ -39,13 +39,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from babregen._tools import ConfigurationError
-from babregen.judge import utc_now
-from babregen.review import _coding_view as _view
-from babregen.review import _engine, _sealed, formats, vocab
-from babregen.review._briefs_coding import BRIEF, SECTION
-from babregen.review._engine import ReviewStatus, esc
-from babregen.review.page import Column, Item, MetaField, PageSpec, Question, details
-from babregen.review.runs import (
+from babregen.decide.place import split_lines
+from babregen.decide.runs import (
     Run,
     candidate_file,
     dependents_failures,
@@ -54,6 +49,12 @@ from babregen.review.runs import (
     file_at,
     read_run,
 )
+from babregen.judge import utc_now
+from babregen.review import _coding_view as _view
+from babregen.review import _engine, _sealed, formats, vocab
+from babregen.review._briefs_coding import BRIEF, SECTION
+from babregen.review._engine import ReviewStatus, esc
+from babregen.review.page import Column, Item, MetaField, PageSpec, Question, details
 from babregen.spec import RegenSpec
 
 Checked = _sealed.Checked
@@ -169,7 +170,7 @@ def _lines(run: Run, name: str) -> list[str]:
     file = run.path / name
     if not file.is_file():
         return []
-    return _engine.split_lines(file.read_text(encoding="utf-8", errors="replace"))
+    return split_lines(file.read_text(encoding="utf-8", errors="replace"))
 
 
 def _module_lines(run: Run) -> list[str]:
@@ -232,7 +233,7 @@ def failure_pattern(run: Run) -> tuple[str, ...]:
         from tempfile import TemporaryDirectory
 
         from babregen.review.coding import failure_pattern
-        from babregen.review.runs import read_run
+        from babregen.decide.runs import read_run
 
         record = (
             'unit = "calc"\\nprotocol = "score"\\nstatus = "completed"\\n'

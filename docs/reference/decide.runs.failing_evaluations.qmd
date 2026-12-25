@@ -1,0 +1,31 @@
+# decide.runs.failing_evaluations { #babregen.decide.runs.failing_evaluations }
+
+```python
+decide.runs.failing_evaluations(text)
+```
+
+Parse the block of failing evaluations of an ``evaluations-<n>.txt``.
+
+The block opens with the line `SUMMARY` (the last one counts) and holds lines
+``FAILED <nodeid>`` or ``ERROR <nodeid>``, each followed by indented crash lines.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type         | Description                             | Default    |
+|--------|--------------|-----------------------------------------|------------|
+| text   | [str](`str`) | The content of ``evaluations-<n>.txt``. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                               | Description                                                                         |
+|--------|--------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+|        | [tuple](`tuple`)\[[Failure](`babregen.decide.runs.Failure`), ...\] | tuple[Failure, ...]: The failures in the order printed; empty if there is no block. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.runs import failing_evaluations
+
+text = "babregen: failing evaluations\nERROR t.py\n    ImportError: no module\n"
+print(failing_evaluations(text)[0].crash)
+```

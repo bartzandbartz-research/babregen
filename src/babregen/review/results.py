@@ -20,10 +20,18 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
 from babregen._tools import ConfigurationError
+from babregen.decide.words import (
+    CATEGORY_ACTIONS,
+    CODING_UNKNOWN_ACTION,
+    PLACES,
+    UNKNOWN_ACTION,
+    UNKNOWN_SAYS,
+    VERDICT_ACTIONS,
+    Action,
+)
 from babregen.review import _engine, vocab
 
 __all__ = [
@@ -44,91 +52,11 @@ __all__ = [
     "gate_report",
 ]
 
-PLACES = ("specification", "generator", "harness", "nowhere")
-"""Where a change is due after an answer: in the specification (the records and the durable
-evaluations), in the generator, in the harness (the driver or the judge), or nowhere."""
-
-
-@dataclass(frozen=True)
-class Action:
-    """What follows from one answer of a human step.
-
-    Attributes:
-        place (str): Where a change is due, a word of `PLACES`.
-        says (str): What the answer states about the specification.
-        action (str): The change that the maintainer can make.
-
-    Examples:
-        ```{python}
-        from babregen.review.results import VERDICT_ACTIONS
-
-        print(VERDICT_ACTIONS["gap"].place, "-", VERDICT_ACTIONS["gap"].action)
-        ```
-    """
-
-    place: str
-    says: str
-    action: str
-
-
-VERDICT_ACTIONS: dict[str, Action] = {
-    "gap": Action(
-        "specification",
-        "a promise is not guarded, and an accepted rebuild may break it",
-        "add a durable evaluation for the promise, then run `babregen mutate` again",
-    ),
-    "output": Action(
-        "nowhere",
-        "the behaviour is free",
-        "nothing; if a consumer relies on the behaviour, add an intent item and an "
-        "evaluation",
-    ),
-    "equivalent": Action(
-        "nowhere",
-        "no evaluation through the public names can detect the mutant",
-        "nothing; the mutation score stays as it is",
-    ),
-}
-"""The consequence of each verdict of a gate, by the words of `vocab.VERDICTS`. The rating
-``unknown`` is no verdict and has no entry: see `UNKNOWN_ACTION`."""
-
-UNKNOWN_SAYS = "the rater could not decide"
-"""What the rating ``unknown`` states."""
-
-UNKNOWN_ACTION = "a second person rates the mutant"
-"""What follows from the rating ``unknown``."""
 
 PLANTED_ACTION = "rate this mutant again with the honest proposal"
 """What follows from a rating that is the verdict of a planted proposal. The rating stands;
 it cannot be told from the rater's own opinion."""
 
-CATEGORY_ACTIONS: dict[str, Action] = {
-    "records": Action(
-        "specification",
-        "the records are silent, or open to the reading of the rebuild",
-        "extend or reword the intent item that the failing evaluations name",
-    ),
-    "generator": Action(
-        "generator",
-        "the records say it",
-        "nothing in the records; use more attempts or another generator",
-    ),
-    "evaluation": Action(
-        "specification",
-        "an evaluation demands what no record states",
-        "relax the evaluation, or state the demand in an intent item",
-    ),
-    vocab.TOOL_FAILURE: Action(
-        "harness",
-        "the run says nothing about the records",
-        "repair the driver or the judge, then repeat the run",
-    ),
-}
-"""The consequence of each category of a coding, by the words of `vocab.CATEGORIES` and
-`vocab.TOOL_FAILURE`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`."""
-
-CODING_UNKNOWN_ACTION = "a second person codes the item"
-"""What follows from the answer ``unknown`` of a coding."""
 
 CODING_PLANTED_ACTION = "code this item again with the honest suggestion"
 """What follows from an answer that is the category of a planted suggestion. The answer

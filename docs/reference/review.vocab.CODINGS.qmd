@@ -1,5 +1,0 @@
-# review.vocab.CODINGS { #babregen.review.vocab.CODINGS }
-
-`review.vocab.CODINGS`
-
-What a coder can answer for a failure pattern: a category, or ``unknown``.

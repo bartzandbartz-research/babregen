@@ -1,0 +1,12 @@
+{
+  "hash": "aa6ddb1e270895bd86198d75b681a354",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.words.Term\n---\n\n\n\n```python\ndecide.words.Term(name, definition, hint='')\n```\n\nOne word of a vocabulary with its definition and a reading hint.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name       | Type         | Description                                                 |\n|------------|--------------|-------------------------------------------------------------|\n| name       | [str](`str`) | The word as written in files.                               |\n| definition | [str](`str`) | What it means.                                              |\n| hint       | [str](`str`) | How to tell it from its neighbour; empty if none is needed. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#2541fe3c .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.words import CATEGORIES\n\nprint(CATEGORIES[0].name, \"-\", CATEGORIES[0].definition)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nrecords - the records are at fault: silent, or open to the reading of the rebuild.\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.words.Term_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}
