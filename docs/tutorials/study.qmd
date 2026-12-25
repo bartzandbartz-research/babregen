@@ -108,23 +108,11 @@ The code (src/samplepkg/core/calc.py):
          9  def _helper():
     >   10      return 1
 Change M003:
-    --- original
-    +++ M003
-    @@ -6,3 +6,3 @@
-
-     def _helper():
     -    return 1
     +    return None
-
 Change M004:
-    --- original
-    +++ M004
-    @@ -6,3 +6,3 @@
-
-     def _helper():
     -    return 1
     +    return 2
-
 The evaluations of core.calc did not notice these 2 changes of one place of the code.
 What is it?
 

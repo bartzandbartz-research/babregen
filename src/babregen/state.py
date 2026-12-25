@@ -190,6 +190,15 @@ def _window(source: str, first: int, code: str, marked: set[int]) -> str:
     return "\n".join(shown)
 
 
+def _changed(diff: str) -> str:
+    """Of a diff, the removed and the added lines alone: the code is shown above it."""
+    return "\n".join(
+        row
+        for row in diff.split("\n")
+        if row[:1] in "-+" and row[:3] not in ("---", "+++") and row
+    )
+
+
 def _gate_items(
     spec: RegenSpec, facts: StudyFacts, plan: StudyPlan, answers: Mapping[str, dict]
 ) -> list[dict[str, object]]:
@@ -234,7 +243,12 @@ def _gate_items(
                     + ". What is it?",
                     [here]
                     + [
-                        _shown(f"Change {m['id']}", "diff", str(m.get("diff", "")))
+                        _shown(
+                            f"Change {m['id']}",
+                            "diff",
+                            str(m.get("diff", "")),
+                            short=_changed(str(m.get("diff", ""))),
+                        )
                         for m in group
                     ],
                     vocab.RATINGS,

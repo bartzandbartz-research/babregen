@@ -82,7 +82,8 @@ invariant = """
 Each piece of evidence holds its full text, and a short form where the full text is long. Of
 the code the short form is the def line of the function and at most five lines before the
 first and after the last changed line, every changed line marked, without an unchanged
-docstring. Of the failures it is at most three, each with its name and one line. Of the
+docstring. Of a change it is its removed and added lines alone, since the code stands above
+it. Of the failures it is at most three, each with its name and one line. Of the
 difference to the original it is at most 30 lines, without blank lines and spaces at line
 ends."""
 reason = """
@@ -90,6 +91,7 @@ A question of a hundred lines hides the lines that decide it: a walked study cut
 changed lines of a function after its docstring."""
 evaluations = [
     "test_the_code_is_shown_around_the_changed_lines",
+    "test_a_change_is_shown_by_its_removed_and_added_lines",
     "test_a_long_failed_case_has_a_short_form",
 ]
 decisions = ["walk-to-the-next-decision"]

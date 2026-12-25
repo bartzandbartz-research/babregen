@@ -224,3 +224,8 @@ def test_a_long_failed_case_has_a_short_form(tmp_path):
     diff = shown["The rebuild against the original"]
     assert len(diff["short"].splitlines()) == 31 and "more lines" in diff["short"]
     assert "-def add" not in diff["short"] and len(diff["text"]) > len(diff["short"])
+
+
+def test_a_change_is_shown_by_its_removed_and_added_lines():
+    diff = "--- original\n+++ M001\n@@ -1,3 +1,3 @@\n a = 1\n\n-b = 2\n+b = 3\n c = 4"
+    assert state._changed(diff) == "-b = 2\n+b = 3"
