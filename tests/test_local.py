@@ -19,6 +19,7 @@ import time
 import tomllib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from conftest import BAD_CALC, GOOD_CALC, git, git_available
@@ -33,7 +34,7 @@ from babregen._tools import (
     require_executable,
 )
 from babregen.cli import main
-from babregen.drivers import local
+from babregen.drivers import lms, local
 from babregen.drivers.chat import LOCAL_HOSTS, Session, local_address, probe_endpoint
 from babregen.drivers.local import read_allowed
 from babregen.events import read_events
@@ -256,9 +257,6 @@ def session_of(endpoint, log, **settings) -> Session:
 
 def prompt_of(request: dict) -> str:
     return request["messages"][1]["content"]
-
-
-DEAD = "http://127.0.0.1:9"  # nothing listens there
 
 
 def test_session_posts_a_chat_request_and_logs_the_exchange(tmp_path, capsys):
@@ -714,20 +712,29 @@ SHA = "ab" * 32
 PROTOCOL = "why-add"  # the active decision record of the sample repository
 
 
-def run_local(
-    repo,
-    *extra,
-    unit="core.calc",
-    model="fake-model",
-    protocol=PROTOCOL,
-    sha=SHA,
-    context_length="65536",
-):
-    # An explicit dead endpoint: no test may ever reach a real model server.
-    argv = ["--root", str(repo), "run", unit, "--model", model]
-    argv += ["--model-sha256", sha, "--context-length", context_length]
-    argv += ["--protocol", protocol, "--endpoint", "http://127.0.0.1:9"]
-    return main([*argv, *extra])
+DEAD = "http://127.0.0.1:9"  # nothing listens there
+
+
+def loaded_as(model, sha=SHA, context_length=65536, endpoint=DEAD):
+    """`lms.ready`, replaced by a model that is loaded already at `endpoint`."""
+    wanted = lms.KNOWN[lms.DEFAULT_MODEL]
+    found = lms.Loaded(wanted, model, "", sha, context_length, endpoint, 1.0)
+    return patch.object(lms, "ready", lambda *args, **kwargs: found)
+
+
+def run_local(repo, *extra, unit="core.calc", model="fake-model", protocol=PROTOCOL):
+    """``babregen run``. No LM Studio is asked: the model counts as loaded at the
+    address after ``--endpoint``, a dead one without it, so that no test can reach a
+    real model server."""
+    extra = list(extra)
+    endpoint = DEAD
+    if "--endpoint" in extra:
+        at = extra.index("--endpoint")
+        endpoint = extra[at + 1]
+        del extra[at : at + 2]
+    with loaded_as(model, endpoint=endpoint):
+        argv = ["--root", str(repo), "run", unit, "--protocol", protocol]
+        return main([*argv, *extra])
 
 
 def handed(repo, monkeypatch, *options):
@@ -739,11 +746,9 @@ def handed(repo, monkeypatch, *options):
         seen.append(argparse.Namespace(generator=generator, **settings))
         return 0
 
-    with monkeypatch.context() as patch:
-        patch.setattr(local, "rebuild", rebuild)
-        argv = ["run", "core.calc", "--model", "m", "--model-sha256", SHA]
-        argv += ["--protocol", "p", "--context-length", "1"]
-        main(["--root", str(repo), *argv, *options])
+    with monkeypatch.context() as patch_, loaded_as("m"):
+        patch_.setattr(local, "rebuild", rebuild)
+        main(["--root", str(repo), "run", "core.calc", "--protocol", "p", *options])
     (args,) = seen
     return args
 
@@ -796,26 +801,12 @@ def test_an_endpoint_that_is_not_plainly_local_is_refused(repo, capsys, endpoint
         "http://[::1]:1234",
     ],
 )
-def test_a_plainly_local_endpoint_is_accepted(repo, monkeypatch, endpoint):
-    args = handed(repo, monkeypatch, "--endpoint", endpoint)
-    assert args.endpoint == endpoint
-    local._require_options(args.generator, args.endpoint, args.attempts, "full")
+def test_a_plainly_local_endpoint_is_accepted(endpoint):
+    local._require_options(
+        Generator(model="m", model_sha256=SHA, context_length=1), endpoint, 1, "full"
+    )
     host, port = local_address(endpoint)
     assert host in LOCAL_HOSTS and 0 < port < 65536
-
-
-@pytest.mark.parametrize(
-    ("kwargs", "message"),
-    [
-        ({"sha": "abc"}, "--model-sha256 must be the 64 hexadecimal digits"),
-        ({"sha": "g" * 64}, "--model-sha256 must be the 64 hexadecimal digits"),
-        ({"context_length": "0"}, "--context-length must be a positive integer"),
-        ({"context_length": "-5"}, "--context-length must be a positive integer"),
-    ],
-)
-def test_the_recorded_model_options_are_checked(repo, capsys, kwargs, message):
-    assert run_local(repo, **kwargs) == 2
-    assert message in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

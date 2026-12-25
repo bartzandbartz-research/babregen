@@ -411,5 +411,6 @@ Non-deterministic: never part of `make guard`.
 | --- | --- |
 | [drivers.local](drivers.local.qmd#babregen.drivers.local) | Regeneration with a local model in short sessions (``babregen run``). |
 | [drivers.chat](drivers.chat.qmd#babregen.drivers.chat) | The chat interface of the model server: the HTTP exchange and one chat request. |
+| [drivers.lms](drivers.lms.qmd#babregen.drivers.lms) | The model of a run: found in LM Studio, loaded, hashed and checked. |
 | [drivers.summary.summarise](drivers.summary.summarise.qmd#babregen.drivers.summary.summarise) | Ask a local model for the summary of `report` (``POST /v1/chat/completions``). |
 | [drivers.summary.INSTRUCTION](drivers.summary.INSTRUCTION.qmd#babregen.drivers.summary.INSTRUCTION) | The system message of the request: what the summary holds and what it must not do. |

@@ -26,6 +26,7 @@ from conftest import (
 
 from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.cli import USER_ERRORS, build_parser, main
+from babregen.drivers import lms
 from babregen.spec import PACES, SpecError
 
 
@@ -540,15 +541,11 @@ PARSED = [
         {"base": "abc", "timeout": 5.0, "python": Path("p"), "out": Path("o")},
     ),
     (
-        ["run", "u", "--model", "m", "--model-sha256", "ab" * 32]
-        + ["--context-length", "32768", "--protocol", "p"],
+        ["run", "u", "--protocol", "p"],
         {
             "unit": "u",
-            "model": "m",
-            "model_sha256": "ab" * 32,
-            "context_length": 32768,
+            "model": None,
             "protocol": "p",
-            "endpoint": "http://127.0.0.1:1234",
             "allow": [],
             "attempts": 3,
             "out": None,
@@ -560,25 +557,13 @@ PARSED = [
         },
     ),
     (
-        ["run", "u", "--model", "m", "--allow", "a", "--allow", "b"]
-        + ["--model-sha256", "x", "--context-length", "1", "--protocol", "p"],
-        {"allow": ["a", "b"]},
+        ["run", "u", "--model", "m", "--allow", "a", "--allow", "b", "--protocol", "p"],
+        {"model": "m", "allow": ["a", "b"]},
     ),
 ]
 
 
-LOCAL = [
-    "run",
-    "u",
-    "--model",
-    "m",
-    "--model-sha256",
-    "x",
-    "--context-length",
-    "1",
-    "--protocol",
-    "p",
-]
+LOCAL = ["run", "u", "--protocol", "p"]
 
 
 def subparsers(parser):
@@ -629,7 +614,9 @@ def test_every_subcommand_parses_the_options_the_command_line_reads():
             "--repair-seed",
             "step",
         ],  # removed: the repair of attempt n is seed + n
-        [*LOCAL, "--context-length", "many"],
+        [*LOCAL, "--attempts", "many"],
+        [*LOCAL, "--endpoint", "http://127.0.0.1:1234"],  # lms says where it is
+        [*LOCAL, "--model-sha256", "ab" * 32],  # the model is hashed by the tool
     ],
 )
 def test_bad_arguments_exit_with_code_2(argv, capsys):
@@ -638,18 +625,26 @@ def test_bad_arguments_exit_with_code_2(argv, capsys):
     assert exc.value.code == 2
 
 
-@pytest.mark.parametrize(
-    "option", ["--model", "--model-sha256", "--context-length", "--protocol"]
-)
-def test_a_run_without_a_required_option_is_an_argument_error(capsys, option):
-    at = LOCAL.index(option)
+def test_a_run_without_a_protocol_is_an_argument_error(capsys):
     with pytest.raises(SystemExit) as exc:
-        build_parser().parse_args(LOCAL[:at] + LOCAL[at + 2 :])
+        build_parser().parse_args(["run", "u"])
     assert exc.value.code == 2
-    assert f"required: {option}" in capsys.readouterr().err
+    assert "required: --protocol" in capsys.readouterr().err
 
 
-def test_the_handler_of_run_gives_the_driver_the_options(repo, monkeypatch):
+def loaded_model():
+    return lms.Loaded(
+        lms.KNOWN[lms.DEFAULT_MODEL],
+        "key",
+        "key@bf16",
+        "ab" * 32,
+        65536,
+        "http://127.0.0.1:4321",
+        1.0,
+    )
+
+
+def test_the_handler_of_run_gives_the_driver_the_loaded_model(repo, monkeypatch):
     seen = []
 
     def started(spec, unit, generator, **settings):
@@ -657,24 +652,63 @@ def test_the_handler_of_run_gives_the_driver_the_options(repo, monkeypatch):
         return 0
 
     monkeypatch.setattr("babregen.drivers.local.rebuild", started)
-    argv = ["run", "core.calc", "--model", "m", "--model-sha256", "AB" * 32]
-    argv += ["--context-length", "65536", "--protocol", "p", "--seed", "4"]
+    monkeypatch.setattr(lms, "ready", lambda model, **kwargs: loaded_model())
+    argv = ["run", "core.calc", "--protocol", "p", "--seed", "4"]
     assert run(repo, *argv, "--session-timeout", "9", "--score-timeout", "5") == 0
     ((name, generator, settings),) = seen
     assert name == "samplepkg.core.calc"
-    assert (generator.model, generator.model_sha256) == ("m", "ab" * 32)
-    assert generator.context_length == 65536
+    assert (generator.model, generator.model_variant) == ("key", "key@bf16")
+    assert (generator.model_sha256, generator.context_length) == ("ab" * 32, 65536)
     assert (generator.session_timeout, generator.score_timeout) == (9, 5)
     assert settings == {
         "seed": 4,
         "protocol": "p",
         "attempts": 3,
-        "endpoint": "http://127.0.0.1:1234",
+        "endpoint": "http://127.0.0.1:4321",
         "allow": [],
         "host": "",
         "out": None,
         "python": None,
     }
+
+
+@pytest.mark.parametrize(
+    ("terminal", "answer", "status", "said"),
+    [
+        (True, "1", 0, ""),
+        (True, "2", 2, "stopped, as you chose"),
+        (True, "", 2, "stopped, as you chose"),
+        (False, "1", 2, "run the command in a terminal"),
+    ],
+)
+def test_a_question_about_the_model_is_asked_only_in_a_terminal(
+    repo, capsys, monkeypatch, terminal, answer, status, said
+):
+    asked = lms.Question("unload", "Another model is loaded.", ("go on", "stop"))
+
+    def ready(model, *, agreed):
+        return loaded_model() if "unload" in agreed else asked
+
+    def reply(prompt):
+        assert terminal, "standard input is no terminal: nothing may be asked"
+        return answer
+
+    monkeypatch.setattr(lms, "ready", ready)
+    monkeypatch.setattr("babregen.drivers.local.rebuild", lambda *a, **k: 0)
+    monkeypatch.setattr("builtins.input", reply)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: terminal, raising=False)
+    assert run(repo, "run", "core.calc", "--protocol", "p") == status
+    out, err = capsys.readouterr()
+    assert "Another model is loaded.\n  1  go on\n  2  stop\n" in out
+    assert said in err
+
+
+def test_an_unknown_model_is_refused_before_lm_studio_is_asked(
+    repo, capsys, monkeypatch
+):
+    monkeypatch.setattr(lms, "ready", lambda *a, **k: pytest.fail("asked"))
+    assert run(repo, "run", "core.calc", "--protocol", "p", "--model", "m") == 2
+    assert "the known models are mistral-5-nano" in capsys.readouterr().err
 
 
 def test_a_module_that_does_not_parse_is_a_user_error_of_context(repo, capsys):
@@ -751,10 +785,7 @@ def test_local_help_lists_the_options_of_a_run(capsys):
     )
     assert listed == {
         "--model",
-        "--model-sha256",
-        "--context-length",
         "--protocol",
-        "--endpoint",
         "--allow",
         "--host",
         "--attempts",
@@ -782,7 +813,8 @@ def test_the_sizes_for_a_new_study_come_from_the_named_constants():
 
     run = build_parser().parse_args(LOCAL)
     assert run.session_timeout == _tools.SESSION_TIMEOUT
-    assert run.endpoint == _tools.ENDPOINT
+    report = build_parser().parse_args(["report", "d"])
+    assert report.endpoint == _tools.ENDPOINT
     report = build_parser().parse_args(["report", "d", "--summary-tokens", "7"])
     assert report.summary_tokens == 7
     assert build_parser().parse_args(["report", "d"]).summary_tokens == 32768

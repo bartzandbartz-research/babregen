@@ -999,14 +999,12 @@ machine ([Scoring and regeneration](../drivers.qmd) has every option). The model
 *memoryless*: it has no tools and sees nothing but a fixed instruction and the bundle,
 neither the deleted file, nor its unit tests, nor the history.
 
-The command wants to know what produced a run. Four options are required: the model, the
-SHA-256 of its files, which the command records and cannot verify, the context length it
-was loaded with, and `--protocol`, the id of an active decision record that fixes the
-procedure before the first session. A call has this form:
+The command finds, loads and checks the model in LM Studio itself, and records its name,
+the SHA-256 of its files and its context length. You name `--protocol`, the id of an
+active decision record that fixes the procedure before the first session:
 
 ```bash
-babregen run fibonacci --model <model> --model-sha256 <sha256> \
-    --context-length <length> --protocol <decision id>
+babregen run fibonacci --protocol <decision id>
 ```
 
 A language model is not deterministic, so a render of this page runs none. The repository

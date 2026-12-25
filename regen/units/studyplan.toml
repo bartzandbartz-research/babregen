@@ -253,11 +253,6 @@ evaluations = ["test_the_plan_may_name_the_study_that_it_follows"]
 decisions = ["report-to-records"]
 
 [[consumers]]
-ref = "src/babregen/cli.py"
-kind = "code"
-note = "builds the Generator of a run from the options"
-
-[[consumers]]
 ref = "src/babregen/drivers/chat.py"
 kind = "code"
 note = "takes the model and the settings of a session from Generator"
@@ -274,3 +269,8 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_drivers_chat.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/drivers/lms.py"
+kind = "code"
+note = "returns the Generator of a loaded model"

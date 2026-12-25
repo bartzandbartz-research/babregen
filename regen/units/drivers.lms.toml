@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The model of a run: found in LM Studio, loaded, hashed and checked, and the three questions that
+cost the person something. All reading of what the command lms and /api/v0/models print is in
+this module."""
+pace = "slow"
+public = ["DEFAULT_MODEL", "KNOWN", "Known", "Loaded", "Question", "ready"]
+depends_on = [
+    "babregen._tools",
+    "babregen.drivers.chat",
+    "babregen.studyplan",
+]
+evaluations = ["tests/test_regen_eval_drivers_lms.py"]
+unit_tests = []
+
+[[intent]]
+id = "LMS-1"
+scope = "ready, Loaded, KNOWN, DEFAULT_MODEL, Known"
+invariant = """
+ready leaves the model loaded with at least 65,536 tokens of context and returns its identifier,
+its build, the SHA-256 of its weights, the context length and the address of the server, which it
+starts if it does not run. A model that is loaded already is not loaded again. The hash of a model
+in one file is that of the file, else that of the manifest of its files."""
+reason = """
+A user had to find the model, load it with the right context length, hash files of 60 GB and type
+four values into the command. Each of them can be wrong without a sign."""
+evaluations = [
+    "test_the_model_is_loaded_hashed_and_checked",
+    "test_a_loaded_model_is_reused",
+]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[intent]]
+id = "LMS-2"
+scope = "ready, Question"
+invariant = """
+ready downloads no model, unloads no model and takes no weaker model on a machine with too little
+memory unless the key of its question is in agreed. It returns the question in place of doing
+it."""
+reason = """
+A download takes 63 GB of disk, a model that someone else loaded may be in use, and the weaker
+model gives far worse runs. Only the person at the machine can weigh that."""
+evaluations = [
+    "test_no_model_is_unloaded_without_a_yes",
+    "test_a_model_that_is_not_on_disk_is_downloaded_only_after_a_yes",
+    "test_a_small_machine_gets_the_weaker_model_only_after_a_yes",
+]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[intent]]
+id = "LMS-3"
+scope = "ready"
+invariant = """
+ready sends one short request before it returns. It raises ExternalToolError for a model that
+should reason and returns no reasoning tokens, and, with the address to get it from, when the
+command lms is not installed."""
+reason = """
+With reasoning switched off the model rebuilt 6 of 30 modules in place of 26 of 30, and nothing
+else would show it."""
+evaluations = [
+    "test_a_model_that_should_reason_and_does_not_is_refused",
+    "test_without_lms_the_message_says_where_to_get_it",
+]
+decisions = ["one-model-through-the-chat-interface"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+note = "asks the questions of ready in the terminal and runs with the loaded model"
+
+[[consumers]]
+ref = "tests/test_local.py"
+kind = "test"
+note = "replaces ready by a loaded model"
+
+[[consumers]]
+ref = "tests/test_cli.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_drivers_lms.py"
+kind = "test"
+note = ""
+
+[[consumers]]
+ref = "docs/drivers.qmd"
+kind = "doc"
+note = "says how the model is found and loaded"

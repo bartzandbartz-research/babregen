@@ -79,9 +79,8 @@ babregen stale [--order]             # the units that changed since their newest
 babregen graph [UNIT ...]            # the record graph, as JSON, DOT or Mermaid
 babregen mutate UNIT [--out FILE]    # mutation score: planted mutants
 babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, unit tests, dependents
-babregen run UNIT --model M --protocol ID
-                                     # regenerate a unit with a local model, with
-                                     # --model-sha256 and --context-length
+babregen run UNIT --protocol ID      # regenerate a unit with a local model, which is
+                                     # found and loaded in LM Studio
 babregen trace RUN                   # the steps of one run as a tree, with their seconds
 babregen coding prepare DIR RUN... -- ARGV...
                                      # code why rejected runs were rejected: steps prepare,

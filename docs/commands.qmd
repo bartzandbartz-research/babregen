@@ -1274,9 +1274,9 @@ babregen("improve", "prepare", "--help", head=6)
 
 ## run {#run}
 
-`babregen run UNIT --model M --model-sha256 HEX --context-length N --protocol ID`
-regenerates a unit with a model that LM Studio serves on this machine, from a clean
-working tree, and archives the run under `regen/runs/`. It is not deterministic and needs
+`babregen run UNIT --protocol ID` regenerates a unit with a model in LM Studio on this
+machine, which it finds, loads and checks itself, from a clean working tree, and archives
+the run under `regen/runs/`. It is not deterministic and needs
 a model server, so this page shows only its options; see
 [Scoring and regeneration](drivers.qmd).
 

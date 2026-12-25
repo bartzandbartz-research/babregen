@@ -438,3 +438,12 @@ note = "takes ENDPOINT and raises both exceptions"
 [[consumers]]
 ref = "tests/test_regen_eval_drivers_chat.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/drivers/lms.py"
+kind = "code"
+note = "takes CONTEXT_LENGTH and write_atomic and raises both exceptions"
+
+[[consumers]]
+ref = "tests/test_regen_eval_drivers_lms.py"
+kind = "test"

@@ -284,7 +284,7 @@ run "grep -E '^(accepted|rule|unit_tests_(passed|errors)) =' ../runs/primes_siev
 
 note "" "A candidate written by a model. The model run is not repeated here. It was made once," \
     "with commands of the form" \
-    "    babregen run UNIT --model M --model-sha256 H --context-length N --protocol ID ..." \
+    "    babregen run UNIT --protocol ID ..." \
     "The active protocol record, which the runs name:"
 run "sed -n '1,25p' regen/decisions/regen-protocol-qwen4-0-11.toml"
 note "The archive of the runs, in mathregen/regen/runs of the examples. It holds three sets:" \

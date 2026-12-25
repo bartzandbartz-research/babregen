@@ -31,7 +31,8 @@ What changed, and what a document has to do instead (the rest is unchanged):
   ``why UNIT --bundle [-o FILE]``, ``compact`` is ``check --compact`` and ``measures`` is
   ``check --measures`` (a section after the output of check, with the exit code of check).
 * babregen 4.0.0 asks one model through the chat interface: ``run`` has no ``--template``,
-  ``--reasoning``, ``--canary`` or ``--profile``, there is no ``babregen.profiles``, and a run
+  ``--reasoning``, ``--canary``, ``--profile``, ``--endpoint``, ``--model-sha256`` or
+  ``--context-length``, there is no ``babregen.profiles``, and a run
   archive holds no canary and no ``report.md``.
 """
 
@@ -102,12 +103,6 @@ COMMAND_LINES = [
     [
         "run",
         "fibonacci",
-        "--model",
-        "mistralai/mistral-5-nano-preview",
-        "--model-sha256",
-        "f471cd09" + "0" * 56,
-        "--context-length",
-        "65536",
         "--protocol",
         "regen-protocol",
         "--attempts",
@@ -338,14 +333,20 @@ def test_the_options_of_local_are_those_that_the_report_reads_from_the_source():
         for name, kw in option.items()
         if "required" in kw and ast.literal_eval(kw["required"])
     )
-    # the four options that name the generator and the protocol are required
-    assert required == ["--context-length", "--model", "--model-sha256", "--protocol"]
+    # the protocol alone has to be named: the model is found by the tool
+    assert required == ["--protocol"]
     assert default("--seed") == 1 and default("--attempts") == 3
-    assert default("--endpoint") == "http://127.0.0.1:1234"
     assert default("--session-timeout") == 3600.0
     assert default("--score-timeout") == 120.0
     assert {"--allow", "--host", "--out", "--attempts"} <= set(option)
-    for gone in ("--template", "--reasoning", "--canary", "--profile", "--max-tokens"):
+    for gone in (
+        "--template",
+        "--reasoning",
+        "--canary",
+        "--profile",
+        "--max-tokens",
+        "--endpoint",
+    ):
         assert gone not in option
     assert re.search(
         r"^DEFAULT_TIMEOUT = 120\.0$",

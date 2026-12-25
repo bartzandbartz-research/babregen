@@ -113,3 +113,8 @@ note = ""
 ref = "docs/drivers.qmd"
 kind = "doc"
 note = "says how a session asks the model"
+
+[[consumers]]
+ref = "src/babregen/drivers/lms.py"
+kind = "code"
+note = "asks /api/v0/models and sends the check request"

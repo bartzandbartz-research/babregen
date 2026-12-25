@@ -1,0 +1,190 @@
+# drivers.lms { #babregen.drivers.lms }
+
+`drivers.lms`
+
+The model of a run: found in LM Studio, loaded, hashed and checked.
+
+`ready` leaves the model loaded in the server of LM Studio on this machine and returns
+what a run records about it. It finds the command ``lms`` of LM Studio, starts its server
+if it does not run, compares the memory of the machine with what the model needs, finds
+the model on the disk, loads it unless it is loaded already, hashes its weights and sends
+one short request. All reading of what ``lms`` and ``/api/v0/models`` print is in this
+module.
+
+Three things cost the person at the machine something, so `ready` returns a `Question`
+for them in place of doing them: to download the model, to unload a model that was loaded
+by someone else, and to use the weaker model on a machine with too little memory. The
+caller asks it and calls `ready` again with the key of the question in `agreed`.
+
+## Attributes
+
+| Name | Description |
+| --- | --- |
+| [DEFAULT_MODEL](#babregen.drivers.lms.DEFAULT_MODEL) | The model that the tool works with. |
+| [KNOWN](#babregen.drivers.lms.KNOWN) | The models that the tool knows, by name. |
+
+## Classes
+
+| Name | Description |
+| --- | --- |
+| [Known](#babregen.drivers.lms.Known) | A model that the tool can find, load and check. |
+| [Loaded](#babregen.drivers.lms.Loaded) | A model that is loaded and checked: what a run records about it. |
+| [Question](#babregen.drivers.lms.Question) | What `ready` does not do without a yes. |
+
+### Known { #babregen.drivers.lms.Known }
+
+```python
+drivers.lms.Known(name, prefix, variant, needs_gb, reasons, size_gb)
+```
+
+A model that the tool can find, load and check.
+
+#### Attributes {.doc-section .doc-section-attributes}
+
+| Name     | Type           | Description                                                      |
+|----------|----------------|------------------------------------------------------------------|
+| name     | [str](`str`)   | The name of the model, the value of ``run --model``.             |
+| prefix   | [str](`str`)   | The start of the ``modelKey`` that ``lms ls`` gives.             |
+| variant  | [str](`str`)   | The build, such as ``@bf16``; ``""`` for a model with one build. |
+| needs_gb | [int](`int`)   | The memory in GB that a machine needs for it.                    |
+| reasons  | [bool](`bool`) | Whether the model reasons before it answers.                     |
+| size_gb  | [int](`int`)   | The size of the download in GB.                                  |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.drivers.lms import DEFAULT_MODEL, KNOWN
+
+model = KNOWN[DEFAULT_MODEL]
+print(model.prefix, model.variant, model.needs_gb)
+```
+
+### Loaded { #babregen.drivers.lms.Loaded }
+
+```python
+drivers.lms.Loaded(
+    model,
+    key,
+    variant,
+    sha256,
+    context_length,
+    endpoint,
+    tokens_per_second,
+)
+```
+
+A model that is loaded and checked: what a run records about it.
+
+#### Attributes {.doc-section .doc-section-attributes}
+
+| Name              | Type                                  | Description                                                    |
+|-------------------|---------------------------------------|----------------------------------------------------------------|
+| model             | [Known](`babregen.drivers.lms.Known`) | The model, which is the weaker one if the person agreed to it. |
+| key               | [str](`str`)                          | The identifier under which the server answers.                 |
+| variant           | [str](`str`)                          | The key with the build, such as ``publisher/name@bf16``.       |
+| sha256            | [str](`str`)                          | The SHA-256 of the weights, see `ready`.                       |
+| context_length    | [int](`int`)                          | The context length the model is loaded with.                   |
+| endpoint          | [str](`str`)                          | The URL of the server.                                         |
+| tokens_per_second | [float](`float`)                      | The speed of the check request.                                |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.drivers.lms import KNOWN, Loaded
+
+loaded = Loaded(KNOWN["mistral-5-nano"], "k", "k@bf16", "0" * 64, 65536,
+                "http://127.0.0.1:1234", 12.0)
+print(loaded.generator().model, loaded.generator().context_length)
+```
+
+#### Methods
+
+| Name | Description |
+| --- | --- |
+| [generator](#babregen.drivers.lms.Loaded.generator) | The generator of a run with this model; `settings` are further values. |
+
+##### generator { #babregen.drivers.lms.Loaded.generator }
+
+```python
+drivers.lms.Loaded.generator(**settings)
+```
+
+The generator of a run with this model; `settings` are further values.
+
+### Question { #babregen.drivers.lms.Question }
+
+```python
+drivers.lms.Question(key, text, choices)
+```
+
+What `ready` does not do without a yes.
+
+#### Attributes {.doc-section .doc-section-attributes}
+
+| Name    | Type                                           | Description                                                             |
+|---------|------------------------------------------------|-------------------------------------------------------------------------|
+| key     | [str](`str`)                                   | ``download``, ``unload`` or ``small``: put it into ``agreed`` to go on. |
+| text    | [str](`str`)                                   | What would happen and what it costs.                                    |
+| choices | [tuple](`tuple`)\[[str](`str`), [str](`str`)\] | The two answers: to go on, and to stop.                                 |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.drivers.lms import Question
+
+asked = Question("unload", "Another model is loaded.", ("unload it", "stop"))
+print([f"{n} {choice}" for n, choice in enumerate(asked.choices, 1)])
+```
+
+## Functions
+
+| Name | Description |
+| --- | --- |
+| [ready](#babregen.drivers.lms.ready) | Find, load, hash and check the model. |
+
+### ready { #babregen.drivers.lms.ready }
+
+```python
+drivers.lms.ready(model, *, agreed=(), say=print)
+```
+
+Find, load, hash and check the model.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                                             | Description                                            | Default    |
+|--------|------------------------------------------------------------------|--------------------------------------------------------|------------|
+| model  | [Known](`babregen.drivers.lms.Known`)                            | The model that is wanted, one of `KNOWN`.              | _required_ |
+| agreed | [Collection](`collections.abc.Collection`)\[[str](`str`)\]       | The keys of the questions that were answered with yes. | `()`       |
+| say    | [Callable](`collections.abc.Callable`)\[\[[str](`str`)\], None\] | What takes the lines about what is done.               | `print`    |
+
+#### Returns {.doc-section .doc-section-returns}
+
+| Name   | Type                                                                                   | Description                                                                                                                                                                                                       |
+|--------|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [Loaded](`babregen.drivers.lms.Loaded`) \| [Question](`babregen.drivers.lms.Question`) | Loaded \| Question: The loaded model, or the question that has to be answered first. The hash is that of the model file; for a model in a folder or in several parts it is the hash of the manifest of its files. |
+
+#### Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                                       | Description                                                                                                                                                      |
+|--------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|        | [ExternalToolError](`babregen._tools.ExternalToolError`)   | If ``lms`` is not installed or fails, the server does not start, a model file cannot be read, the model does not answer, or a model that should reason does not. |
+|        | [ConfigurationError](`babregen._tools.ConfigurationError`) | If the machine has too little memory for every known model.                                                                                                      |
+
+#### Examples {.doc-section .doc-section-examples}
+
+```{python}
+import os
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from babregen._tools import ExternalToolError
+from babregen.drivers.lms import DEFAULT_MODEL, KNOWN, ready
+
+# a home directory and a PATH without LM Studio: nothing is asked or loaded
+with TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, PATH=tmp):
+    try:
+        ready(KNOWN[DEFAULT_MODEL])
+    except ExternalToolError as exc:
+        print(str(exc).split(";")[0])
+```

@@ -268,9 +268,9 @@ The job takes about a second on the sample. Both survivors sit in the private fu
 * An editor that reads a JSON Schema completes the keys of a record and marks a wrong one while
   you type: [Editor support](https://advm1.gm.fh-koeln.de/~bartz/babregen/docs/editor.html).
 * `babregen score` judges a candidate module, and `babregen run` regenerates a unit with a
-  model that LM Studio serves on this machine. `local` starts from a clean working tree,
-  needs the options `--model-sha256`, `--context-length` and `--protocol` (an active decision
-  record), and archives the run under `regen/runs/`; every archived candidate can be scored
+  model in LM Studio on this machine, which it finds and loads itself. `run` starts from a
+  clean working tree, needs `--protocol` (an active decision record), and archives the run
+  under `regen/runs/`; every archived candidate can be scored
   again with `babregen score` (see the page on scoring and regeneration).
 * The graphical interface of the package babregen-slm (`babregen-slm start`) shows the same
   steps as pages in a browser, with an overview of what is done and what comes next for

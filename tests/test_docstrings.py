@@ -37,6 +37,7 @@ MODULES = [
     "babregen._tools",
     "babregen.judge",
     "babregen.drivers.chat",
+    "babregen.drivers.lms",
     "babregen.drivers.local",
     "babregen.review",
     "babregen.review.vocab",

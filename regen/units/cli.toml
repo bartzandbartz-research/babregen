@@ -11,6 +11,7 @@ depends_on = [
     "babregen._tools",
     "babregen.commands",
     "babregen.commands._output",
+    "babregen.drivers.lms",
     "babregen.drivers.local",
     "babregen.drivers.summary",
     "babregen.figures",
@@ -18,7 +19,6 @@ depends_on = [
     "babregen.mutation",
     "babregen.spec",
     "babregen.study",
-    "babregen.studyplan",
 ]
 evaluations = ["tests/test_regen_eval_cli.py"]
 unit_tests = ["tests/test_cli.py"]

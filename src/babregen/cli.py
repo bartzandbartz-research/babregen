@@ -59,7 +59,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import traceback
 from collections.abc import Sequence
@@ -86,9 +85,9 @@ from babregen.spec import (
     load_spec,
     resolve_unit,
 )
-from babregen.studyplan import Generator
 
 if TYPE_CHECKING:
+    from babregen.drivers.lms import Loaded
     from babregen.mutation import MutantResult
 
 __all__ = ["CRASH_CODE", "USER_ERRORS", "build_parser", "main", "run"]
@@ -130,20 +129,11 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         "bundle and the scoring are those of HEAD.",
     )
     local.add_argument("unit", help="unit name or unique suffix, e.g. core.calc")
-    local.add_argument("--model", required=True, help="model identifier in LM Studio")
     local.add_argument(
-        "--model-sha256",
-        required=True,
-        metavar="HEX",
-        help="SHA-256 of the model file (of the manifest of a model folder, see "
-        "docs/drivers.qmd), 64 hexadecimal digits; recorded in run.toml, not verified",
-    )
-    local.add_argument(
-        "--context-length",
-        required=True,
-        type=int,
-        metavar="N",
-        help="context length the server loaded the model with; recorded in run.toml",
+        "--model",
+        metavar="NAME",
+        help="mistral-5-nano (default) or devstral-small-2-24b; the model is found, "
+        "loaded and checked in LM Studio",
     )
     local.add_argument(
         "--protocol",
@@ -151,12 +141,6 @@ def _add_local(sub: argparse._SubParsersAction) -> None:
         metavar="ID",
         help="id of the active decision record in regen/decisions/ that fixes the "
         "protocol of the run",
-    )
-    local.add_argument(
-        "--endpoint",
-        default=ENDPOINT,
-        help="URL of the LM Studio server; only a local address is accepted "
-        "(default: %(default)s)",
     )
     local.add_argument(
         "--allow",
@@ -272,37 +256,56 @@ def _register_mutate(sub: argparse._SubParsersAction) -> None:
     )
 
 
+def _loaded(name: str | None) -> Loaded:
+    """The model `name`, loaded and checked; asks what `lms.ready` does not do unasked.
+
+    Raises:
+        ConfigurationError: If `name` is no known model, the answer is not to go on, or
+            a question comes up and standard input is no terminal.
+    """
+    from babregen.drivers.lms import DEFAULT_MODEL, KNOWN, Question, ready
+
+    model = KNOWN.get(name or DEFAULT_MODEL)
+    if model is None:
+        raise ConfigurationError(
+            f"--model {name}: the known models are {', '.join(KNOWN)}"
+        )
+    agreed: set[str] = set()
+    while isinstance(found := ready(model, agreed=agreed), Question):
+        print(found.text)
+        for number, choice in enumerate(found.choices, 1):
+            print(f"  {number}  {choice}")
+        if not sys.stdin.isatty():
+            raise ConfigurationError(
+                "this needs your answer: run the command in a terminal"
+            )
+        if input("Your choice: ").strip() != "1":
+            raise ConfigurationError("stopped, as you chose")
+        agreed.add(found.key)
+    return found
+
+
 def _local(args: argparse.Namespace, spec: RegenSpec) -> int:
-    """Run ``babregen run``; the driver module is imported only here."""
+    """Run ``babregen run``; the driver modules are imported only here."""
     # Imported here: lazy for the user, static for `babregen check`
     # (regen/architecture.toml lets only cli import the drivers).
     from babregen.drivers.local import rebuild
 
     require_timeout(args.session_timeout, "--session-timeout")
     require_timeout(args.score_timeout, "--score-timeout")
-    sha256 = args.model_sha256.lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", sha256):
-        raise ConfigurationError(
-            "--model-sha256 must be the 64 hexadecimal digits of the SHA-256 of the "
-            "model file or, for a model folder, of its manifest"
-        )
-    if args.context_length < 1:
-        raise ConfigurationError("--context-length must be a positive integer")
-    generator = Generator(
-        model=args.model,
-        model_sha256=sha256,
-        context_length=args.context_length,
-        session_timeout=args.session_timeout,
-        score_timeout=args.score_timeout,
+    unit = resolve_unit(spec, args.unit)
+    loaded = _loaded(args.model)
+    generator = loaded.generator(
+        session_timeout=args.session_timeout, score_timeout=args.score_timeout
     )
     return rebuild(
         spec,
-        resolve_unit(spec, args.unit),
+        unit,
         generator,
         seed=args.seed,
         protocol=args.protocol,
         attempts=args.attempts,
-        endpoint=args.endpoint,
+        endpoint=loaded.endpoint,
         allow=args.allow,
         host=args.host,
         out=args.out,

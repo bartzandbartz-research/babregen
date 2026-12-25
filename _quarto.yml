@@ -690,6 +690,8 @@ website:
                 file: docs/reference/drivers.local.qmd
               - text: "drivers.chat"
                 file: docs/reference/drivers.chat.qmd
+              - text: "drivers.lms"
+                file: docs/reference/drivers.lms.qmd
               - text: "summarise"
                 file: docs/reference/drivers.summary.summarise.qmd
               - text: "INSTRUCTION"
@@ -1077,5 +1079,6 @@ quartodoc:
       contents:
         - drivers.local
         - drivers.chat
+        - drivers.lms
         - drivers.summary.summarise
         - drivers.summary.INSTRUCTION

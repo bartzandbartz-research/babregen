@@ -135,46 +135,49 @@ dependents, and `accept` decides. Failing evaluations are handed back for up to
 `--attempts` tries.
 
 ```bash
-babregen run core.calc --model my-model --model-sha256 <64 hex digits> \
-    --context-length 65536 --protocol my-protocol
+babregen run core.calc --protocol my-protocol
 ```
 
-Four options are required, because the archive has to say what produced a run:
+One option is required: `--protocol ID`, the id of an *active* decision record in
+`regen/decisions/` that fixes the protocol of the run (model, seeds, what counts as
+accepted). An unknown or superseded record is refused before the first session. It is
+recorded as `protocol_record`.
+
+### Finding and loading the model {#sec-model}
+
+The command finds, loads and checks the model itself (`babregen.drivers.lms.ready`). It
+needs LM Studio, and asks nothing when all is in place:
+
+1. It finds the command `lms` of LM Studio and starts its server if it does not run.
+2. It compares the memory of the machine with what the model needs (96 GB for
+   `mistral-5-nano`, the model that the tool works with).
+3. It finds the model on the disk and loads it with a context of 65,536 tokens, unless it
+   is loaded already.
+4. It hashes the weights, once for each file (`~/.cache/babregen/models.json`): the
+   SHA-256 of the file for a model in one file, else that of the manifest, one line
+   `<sha256 of the file>  <file name>` for each file or part, sorted by name. Hidden
+   files and `README.md` are no part of the model.
+5. It sends one short request, which measures the tokens per second and checks that a
+   model that reasons did reason.
+
+It asks a numbered question in three cases, because each costs something: the model is not
+on the disk (download it), a model that someone else loaded is in the way (unload it), or
+the machine has less than 96 GB (use the weaker `devstral-small-2-24b`). It asks only in
+a terminal; elsewhere the command stops and says so.
 
 | option | meaning |
 |:--|:--|
-| `--model ID` | the model identifier that the server lists; the endpoint must list it |
-| `--model-sha256 HEX` | the SHA-256 of the model, 64 hexadecimal digits: of the file for a model in one file, for a model in a folder (MLX) of the manifest described below. It is recorded and not verified: the server does not show the files to the driver |
-| `--context-length N` | the context length that the server loaded the model with; recorded, not verified |
-| `--protocol ID` | the id of an *active* decision record in `regen/decisions/` that fixes the protocol of the run (models, seeds, what counts as accepted). An unknown or superseded record is refused before the first session. It is recorded as `protocol_record` |
-
-: Required options of `run`. {#tbl-local-required}
-
-The manifest of a model folder has one line `<sha256 of the file>  <file name>` per file,
-sorted by file name, and the option takes the SHA-256 of the manifest. Hidden files and
-`README.md` are left out: a download may or may not keep them, and they are no part of the
-model. The command reads the regular files of the folder itself; a model with files in
-subfolders or behind symbolic links needs its own rule, stated with the hash.
-
-```bash
-(cd MODEL_DIR && find . -maxdepth 1 -type f ! -name '.*' ! -name README.md \
-    | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256) > manifest.txt
-shasum -a 256 manifest.txt
-```
-
-| option | meaning |
-|:--|:--|
+| `--model NAME` | `mistral-5-nano` (default) or `devstral-small-2-24b` |
 | `--allow FILE` | a repository file the generator may see, repeatable. It is read from the base commit, not from the working tree, and its SHA-256 is recorded; a path outside the repository, or a file that is not in the base commit, is refused |
 | `--out DIR` | the run directory; it must not exist or be empty (default `regen/runs/<YYYY-MM-DD>-<unit>-<model>-seed<seed>[-<host>][-r<k>]/`; every character of the model and host name outside `[A-Za-z0-9._-]` becomes `-`, and `-r<k>`, `k` from 2, is the first repeat that is free) |
 | `--host LABEL` | a label of the machine, for example `bartz11`. It is added to the default directory name, so that the archives of two machines never collide, and recorded as `host`; without it `host` is the short host name of the machine |
 | `--python PATH` | the interpreter that scores candidates |
-| `--endpoint URL` | server, default `http://127.0.0.1:1234`; the text must be exactly `http://localhost`, `http://127.0.0.1` or `http://[::1]`, with an optional `:PORT`; user information, a path, a query, another scheme or any other host is refused |
 | `--attempts N` | the first attempt and its repairs, at least 1, default 3 |
 | `--session-timeout S` | the wall clock of one whole answer, default 3600 s, positive and finite |
 | `--score-timeout S` | limits every scoring call, default 120 s, positive and finite; a timeout counts as one evaluation error |
 | `--seed N` | the session of attempt n, generate or repair, uses `--seed` plus n minus 1, so that a repair does not replay its input under the same seed |
 
-: Other options of `run`. {#tbl-local-options}
+: Options of `run`. {#tbl-local-options}
 
 A session has an output budget of 32,768 tokens, the reasoning included, and samples with
 temperature 0.7, top-p 0.8 and top-k 20. A repair prompt shows at most 12,000 characters
@@ -183,13 +186,12 @@ of failures.
 The command refuses to run, before the first session, when the working tree is dirty (a
 tracked file has a change, or an untracked file lies outside `regen/runs/`, in the
 project's folder; an untracked earlier run under `regen/runs/` is fine), when `--out` exists and is not empty, when the
-endpoint is not local or does not answer `GET /v1/models` or does not list `--model`,
-when `lsof` or `git` is missing, when `--protocol` is not an active decision record, and
+model cannot be found, loaded or checked, when `lsof` or `git` is missing, when `--protocol` is not an active decision record, and
 for an invalid option. It refuses as well when the scoring interpreter cannot be probed
 for its Python and pytest versions (there is no "unknown"), when the evaluations do not
 all pass or a dependent fails on the original module at the base commit. The driver does
 not estimate the prompt's size: a prompt that does not fit is caught by the server's
-error and by the check of `prompt_tokens` against `--context-length` after every reply.
+error and by the check of `prompt_tokens` against the context length of the loaded model after every reply.
 A run is judged against the commit it started from: the bundle, the evaluations, the unit tests, the dependents and the original's
 docstring examples all come from `HEAD`, never from the working tree, and `[base] commit`
 of `run.toml` is its full SHA.

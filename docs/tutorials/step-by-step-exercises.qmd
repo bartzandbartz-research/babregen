@@ -892,20 +892,18 @@ sb.reset()
 
 Tutorial: [A candidate written by a model](step-by-step.qmd#sec-local).
 
-This exercise needs a model server on your machine, for example LM Studio with a coding
-model, and a clean working tree. Read the decision record
+This exercise needs LM Studio on your machine and a clean working tree. Read the decision record
 `regen/decisions/regen-protocol-qwen4-0-11.toml` first: it fixes the procedure, and its
 id is a required option. It is the active record. The two records beside it,
 `regen-protocol-qwen4.toml` and `regen-protocol.toml`, are superseded, and
 `babregen run` refuses a superseded record. The page [Scoring and regeneration](../drivers.qmd) describes the
 driver and its options.
 
-Replace the three values in angle brackets. The hash is the SHA-256 that identifies the
-files of your model; the command records it and cannot verify it.
+The command finds and loads the model itself; `--model devstral-small-2-24b` names the
+smaller one.
 
 ```bash
-uv run babregen run fibonacci --model <model> --model-sha256 <sha256> \
-    --context-length <length> --protocol regen-protocol-qwen4-0-11 \
+uv run babregen run fibonacci --protocol regen-protocol-qwen4-0-11 \
     --attempts 3 --seed 1
 ```
 
