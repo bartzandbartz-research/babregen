@@ -12,7 +12,6 @@ public = [
     "FORMAT",
     "Generator",
     "RESERVED",
-    "SETUP_FILES",
     "SOURCES",
     "VERDICTS",
     "Change",
@@ -33,6 +32,8 @@ public = [
 ]
 depends_on = [
     "babregen._tools.ConfigurationError",
+    "babregen.context.BUNDLES",
+    "babregen.limits.Limits",
     "babregen._tools.sampling_problem",
     "babregen.spec.toml_string",
 ]
@@ -80,35 +81,32 @@ id = "PLAN-3"
 scope = "StudyPlan, Control, UiConfig.plan"
 invariant = """
 The table [plan] of regen/ui.toml holds the plan of a study as data: the controls with the unit
-and the verdict that each must give, the units, the seeds, and the limits that the protocol
-fixes (the time limit of mutate, the attempts of a run, the tries of one unit and seed). It is
-read as strictly as the rest of the file: an unknown key, a wrong type, a control without one of
-its three keys, a name twice or a number below its bound is refused with the key. A control may
-also name the source of its candidate, the module of its unit or the docstring of that module
-alone, and another word is refused. The key setup lists the
-names of the files that the study wants below its directory setup/, each a plain file name
-and none twice. A plan needs
-the study directory. A file without the table has no plan, and a limit may be left open. The
-interface keeps the table when it writes the file. The tables [[plan.repetitions]] name the
-completed runs that the protocol repeats once, each with unit and seed: a repetition must
-repeat a run of the plan, none is named twice, and `planned` counts the runs and the
-repetitions."""
+and the verdict that each must give, the units, the bundles, the attempts of a run, the tries of
+one seed after an aborted run and the time limit of mutate, and the table [plan.limits] with the
+stopping rule: failures, runs, hours and first_seed. A plan names no seeds: every arm, a unit
+with a bundle (`StudyPlan.arms`), runs seed after seed until the rule stops it. It is read as
+strictly as the rest of the file: an unknown key, a wrong type, a control without one of its
+three keys, a name twice, a bundle that is none or is named twice, a number below its bound and
+hours that are not positive and finite are refused with the key. A control may also name the
+source of its candidate, the module of its unit or the docstring of that module alone, and
+another word is refused. A plan needs the study directory. A file without the table has no plan;
+the attempts, the tries and the time limit of mutate may be left open, the bundles default to
+full and each limit to 5 failures, 30 runs, 8 hours and first seed 1. The interface keeps the
+table when it writes the file."""
 reason = """
-The plan of a study was prose in the protocol record, so no page could count "2 of 7", fill a
-form or refuse a value that the protocol does not name: a time limit of 120 seconds where the
-protocol says 10 went into a study without a word (deep check of 2026-12-05, decision D1). The protocol record stays
-the authority in words. The table repeats what the interface must count and compare, in the
-tracked file that is frozen with the tag."""
+A number of seeds fixed in advance spends the same machine time on an arm whose answer is clear
+after five runs as on one that is open after thirty (decision stopping-rule). The plan was prose
+in the protocol record, so no tool could count or refuse anything (decision D1 of 2026-12-05).
+The protocol record stays the authority in words; the table holds what a tool counts and
+compares, in the tracked file that is frozen with the tag."""
 evaluations = [
     "test_a_control_may_name_what_its_candidate_is_made_from",
-    "test_the_plan_may_name_the_files_of_the_setup",
+    "test_the_plan_names_the_bundles_and_the_limits_of_the_stopping_rule",
     "test_the_plan_of_a_study_is_a_table_of_the_tracked_file",
     "test_a_plan_with_an_odd_value_is_refused_with_its_key",
     "test_a_plan_without_a_study_directory_is_refused",
-    "test_the_plan_may_name_a_completed_run_that_is_repeated",
-    "test_a_repetition_with_an_odd_value_is_refused_with_its_key",
 ]
-decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+decisions = ["stopping-rule", "two-bundles"]
 
 [[intent]]
 id = "PLAN-4"
@@ -118,9 +116,9 @@ load_plan reads a plan file: TOML with the one table [plan], as it stands in reg
 It gives the plan that load_ui gives for the same table, and it refuses invalid TOML, another
 top-level key, a file without the table and every odd value of the table with the name of
 the file. plan_words says a plan in lines that a person compares with the protocol record:
-each control with its unit, its verdict and its source, the units, the seeds, the number of
-runs with the repetitions, the three limits (a limit that is left out is "open") and the
-files of the setup. When the plan sets the sampling of the generator, plan_words adds it to the line."""
+each control with its unit, its verdict and its source, the units, the bundles, the stopping
+rule with its numbers, and the time limit of mutate, the attempts and the tries (one that is
+left out is "open"). When the plan sets the sampling of the generator, plan_words adds it to the line."""
 reason = """
 The reader of the tutorial typed the table into regen/ui.toml in an editor, about 45 lines,
 where ADR 0002 says that no person writes the file (review of the setup page of 2026-12-06).

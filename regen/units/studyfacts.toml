@@ -9,14 +9,16 @@ Nothing below sealed/ is opened. The graphical interface of the package
 babregen-slm builds its pages on the same functions."""
 pace = "slow"
 public = [
-    "AGAIN",
     "DEVIATIONS",
     "NOT_MACHINE",
     "Results",
     "StudyFacts",
     "expected_verdict",
     "find_results",
+    "hours_used",
     "in_order",
+    "left_out_id",
+    "outcomes",
     "read_deviations",
     "read_found",
     "reproduction",
@@ -99,7 +101,7 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/commands/improve.py"
 kind = "code"
-note = "tells a planned repetition from a planned run by AGAIN"
+note = "asks which arms of the plan the stopping rule has stopped"
 
 [[consumers]]
 ref = "src/babregen/commands/add_deviation.py"
@@ -128,3 +130,28 @@ or refuse one that the command appends."""
 evaluations = [
     "test_the_deviations_file_is_read_as_the_command_writes_it_and_a_bad_one_is_refused"
 ]
+
+[[intent]]
+id = "FACTS-4"
+scope = "study_facts, StudyFacts.arms, outcomes, left_out_id, hours_used"
+invariant = """
+study_facts counts the runs of a study by arm, a unit with a bundle, and then by seed; a record
+without a bundle is one of the full bundle. outcomes gives what the runs of one arm say to the
+stopping rule: whether the completed run of each seed was accepted, and None for a seed that
+deviations.toml leaves out with a block whose id is left_out_id of the arm and the seed. A seed
+with neither is missing, so the rule does not count past it. The machine hours of a study are the
+times from started to finished of all its runs, aborted ones included."""
+reason = """
+The stopping rule reads the seeds of an arm in order and ends at the first seed without a
+verdict. A seed that stays aborted would stop its arm for good unless a person leaves it out,
+and the report and the walk must then skip the same seed."""
+evaluations = ["test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours"]
+decisions = ["stopping-rule", "two-bundles"]
+
+[[consumers]]
+ref = "tests/test_regen_eval_improve.py"
+kind = "test"
+
+[[consumers]]
+ref = "docs/commands.qmd"
+kind = "doc"

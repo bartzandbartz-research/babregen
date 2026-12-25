@@ -512,7 +512,7 @@ and tests nothing.
 | 3 | Limits | what the counts do not say |
 | 4 | RQ1: Drafts of the unit records | the drafts against the records at the base commit |
 | 5 | RQ2: Mutation analysis and gate | the mutants, the survivors and their verdicts |
-| 6 | RQ3: Controls, runs and reproduction | the controls, the sums of the runs by unit, the repetitions, the reproduction, the regenerated modules to read |
+| 6 | RQ3: Controls, runs and reproduction | the controls, the sums of the runs by unit, the reproduction, the regenerated modules to read |
 | 7 | RQ4: Coding of the rejected runs | the categories of the rejected runs |
 | 8 | RQ5: Changes and regeneration | the changes of the records after the runs |
 | 9 | The archive | the deviations, the integrity, the order in time, the protocol and the freeze |
@@ -573,16 +573,15 @@ The mutation analysis adds the evaluations that pass on the unchanged module and
 that the time limit killed, and lists each surviving mutant with its line, operator, original
 and changed code. A value that a record does not hold is shown as `-`, never as 0.
 
-If `regen/ui.toml` holds the plan of the study with units and seeds, the part on the
-deviations compares the completed runs with it. A planned run without a completed run, a
-seed with more completed runs than the plan names, and a completed run that the plan does
-not name are deviations. A second completed run of a seed that the plan names as a
-repetition is no deviation and gives no recommendation. The section on the runs says
-that the plan names it. Without a plan the section says that the runs were not compared
-with one, and a unit and seed with two completed runs stays a deviation. For each run and
-each completed run after the first of its unit and seed (the one that started first) the section on
-the runs has a row against that first run that says whether the first prompt, the first reply, the final module and the verdict
-are the same (`yes`, `no`, or `-` if a record does not hold the value).
+If `regen/ui.toml` holds the plan of the study with units, the part on the deviations
+compares the completed runs with its stopping rule. An arm, a unit with a bundle, that the
+rule has not stopped, a seed with two completed runs, and a completed run of no arm of the
+plan or of a seed before the first are deviations. A seed that a deviation of
+`deviations.toml` leaves out is skipped: the id of its block is
+`left-out-<bundle>-<unit with _ for .>-seed<n>`, which
+`babregen.studyfacts.left_out_id` gives. Without a plan the section says that the runs
+were not compared with one, and a unit and seed with two completed runs stays a
+deviation.
 
 The section on the coding of the rejected runs has one row for each coded run: its item, the
 category of the suggestion that the page showed, and its category (`coding/categories.toml`).
@@ -1255,8 +1254,8 @@ function or the patch can be edited there. `intake` checks an edited text again,
 writes nothing outside `DIR`. It refuses answers whose patches do not apply one after the
 other and takes nothing in then. Answers from a page that was built again are refused with the
 advice to reload the page. Then commit `DIR`. `apply` refuses a tree that is not clean,
-anything staged in the repository, a study that is not complete (a planned run or repetition
-is neither completed nor out of the tries of the plan) and a file that the
+anything staged in the repository, a study that is not complete (the stopping rule has not
+stopped every arm of the plan) and a file that the
 suggestions were made from that changed since. Otherwise it applies each patch and commits
 it alone, the sentences first with a subject that starts with `docs:` and then
 the evaluations with `test:`, and prints what `babregen check` and `babregen stale` say.
@@ -1305,21 +1304,22 @@ study = "study"           # the directory regen/runs/study
 
 [plan]
 units = ["mathregen.fibonacci", "mathregen.primes"]
-seeds = [1, 2, 3, 4, 5]
+bundles = ["full"]
 mutate_timeout = 10
 attempts = 3
 tries = 3
-setup = ["model-sha256.txt", "pytest.log"]
+
+[plan.limits]
+failures = 5
+runs = 30
+hours = 8.0
+first_seed = 1
 
 [[plan.controls]]
 name = "fibonacci-positive"
 unit = "mathregen.fibonacci"
 expected = "accepted"
 source = "module"
-
-[[plan.repetitions]]
-unit = "mathregen.fibonacci"
-seed = 1
 ```
 
 The key `study` is the name of one directory directly below `regen/runs/`. A path is
@@ -1329,13 +1329,12 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 | key | holds |
 |:--|:--|
 | `units` | the units of the mutation analysis and of the runs |
-| `seeds` | the seeds; each unit runs once with each seed |
+| `bundles` | what the generator sees of a unit, `full`, `contract` or both; by default `full` |
 | `mutate_timeout` | the time limit of one evaluation run of `mutate`, in seconds |
 | `attempts` | the attempts of one run |
 | `tries` | the most tries of one unit and seed, counting the aborted ones |
-| `setup` | the files that the study wants below `<study>/setup/` before its first run |
+| `[plan.limits]` | the stopping rule: `failures`, `runs`, `hours` and `first_seed` |
 | `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
-| `[[plan.repetitions]]` | one completed run that the protocol repeats once, with its `unit` and its `seed` |
 | `[plan.generator]` | the generator of the runs: `model`, `model_variant`, `model_sha256`, `context_length`, `max_tokens`, `session_timeout`, `temperature`, `top_p`, `top_k` and `score_timeout` |
 | `[plan.follows]` | the study before this one: `study`, the name of its directory below `regen/runs/`, and optionally `improve`, the name of the directory of `babregen improve` whose accepted suggestions were applied between the two |
 
@@ -1344,7 +1343,12 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 The key `source` of a control is optional and says what the candidate is made from:
 `module` is the module of the unit as HEAD holds it, and `docstring` is the docstring of
 that module alone. A control without a source is a file that the user writes or a tracked
-file of the project. The repetitions come after the runs and are counted with them.
+file of the project.
+
+A plan names no seeds. Each unit with each bundle is one arm, and an arm runs seed after
+seed, from `first_seed` upwards, until `failures` runs failed or `runs` runs are done; no
+run of the study starts after `hours` machine hours. A limit that is left out is 5
+failures, 30 runs, 8 hours and first seed 1. `babregen.limits` holds the rule.
 
 The table `[plan.generator]` names the generator that the protocol record fixes in words:
 
@@ -1382,7 +1386,7 @@ given is kept. The file is written through the function
 both write the same text.
 
 The plan is read strictly: an unknown key, a wrong type, a control without its verdict or
-a repetition that repeats no run of the plan is refused with the key, and so is a unit
+a bundle that does not exist is refused with the key, and so is a unit
 that has no unit record. A refusal writes nothing and ends with exit code 2.
 
 After the write the command prints the plan in words. The protocol record states the same
@@ -1394,7 +1398,6 @@ the lines with the clauses of the record before the commit. `--dry-run` prints t
 (root / "plan.toml").write_text(
     """[plan]
 units = ["samplepkg.core.calc"]
-seeds = [1, 2]
 attempts = 3
 
 [[plan.controls]]
@@ -1403,9 +1406,8 @@ unit = "samplepkg.core.calc"
 expected = "accepted"
 source = "module"
 
-[[plan.repetitions]]
-unit = "samplepkg.core.calc"
-seed = 1
+[plan.limits]
+runs = 10
 """
 )
 babregen("plan")

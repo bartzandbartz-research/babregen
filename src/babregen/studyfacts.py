@@ -19,8 +19,9 @@ from __future__ import annotations
 import os
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
@@ -28,14 +29,16 @@ from babregen._tools import ConfigurationError
 from babregen.studyplan import StudyPlan, strict_keys
 
 __all__ = [
-    "AGAIN",
     "DEVIATIONS",
     "NOT_MACHINE",
     "Results",
     "StudyFacts",
     "expected_verdict",
     "find_results",
+    "hours_used",
     "in_order",
+    "left_out_id",
+    "outcomes",
     "read_deviations",
     "read_found",
     "reproduction",
@@ -171,12 +174,10 @@ class StudyFacts:
         mutated (dict[str, int]): The survivors of each unit, from its newest report.
         reports (dict[str, str]): That report of each unit, as a path below the root.
         protocols (tuple[str, ...]): The protocol records that the runs name, sorted.
-        tries (dict[tuple[str, str], list[tuple[str, dict]]]): The run directories with a
-            record, by unit and seed, each list in the order of its tries.
-        done (set[tuple[str, str]]): The unit and seed of every completed run that is no
-            repetition.
-        repeated (set[tuple[str, str]]): The unit and seed of every completed
-            repetition: a run whose directory is named ``-again-try<k>``.
+        arms (dict[tuple[str, str], dict[int, list[tuple[str, dict]]]]): The run
+            directories with a record, by arm (unit and bundle) and then by seed,
+            each list in the order of its tries.
+        hours (float): The machine hours of all these runs (`hours_used`).
         verdicts (tuple[str, ...]): The runs that have a verdict to reproduce.
         kept (tuple[str, ...]): Those of them that have a rescored copy.
         differ (tuple[str, ...]): Those whose rescored copy gives another result.
@@ -192,9 +193,8 @@ class StudyFacts:
     mutated: dict[str, int]
     reports: dict[str, str]
     protocols: tuple[str, ...]
-    tries: dict[tuple[str, str], list[tuple[str, dict]]]
-    done: set[tuple[str, str]]
-    repeated: set[tuple[str, str]]
+    arms: dict[tuple[str, str], dict[int, list[tuple[str, dict]]]]
+    hours: float
     verdicts: tuple[str, ...]
     kept: tuple[str, ...]
     differ: tuple[str, ...]
@@ -205,22 +205,100 @@ class StudyFacts:
     bases: tuple[str, ...]
 
 
-AGAIN = "-again-try"
-"""What the name of a run directory holds if the run repeats a completed run."""
+def left_out_id(unit: str, bundle: str, seed: int | str) -> str:
+    """The id of the deviation that leaves a seed of an arm out of the study.
+
+    Args:
+        unit: The unit of the arm.
+        bundle: The bundle of the arm.
+        seed: The seed that is left out.
+
+    Returns:
+        str: An id that ``babregen add deviation --id`` accepts.
+
+    Examples:
+        ```{python}
+        from babregen.studyfacts import left_out_id
+
+        print(left_out_id("calc.core", "full", 3))
+        ```
+    """
+    return f"left-out-{bundle}-{unit.replace('.', '_')}-seed{seed}"
 
 
-def _completed(
-    tries: dict[tuple[str, str], list[tuple[str, dict]]], again: bool
-) -> set[tuple[str, str]]:
-    """The unit and seed of the completed runs, or of the completed repetitions."""
-    return {
-        key
-        for key, found_ in tries.items()
-        if any(
-            d.get("status") == "completed" and (AGAIN in name) == again
-            for name, d in found_
-        )
-    }
+def outcomes(
+    seeds: Mapping[int, Sequence[object]],
+    deviations: Sequence[Mapping[str, object]],
+    unit: str,
+    bundle: str,
+) -> dict[int, bool | None]:
+    """What the runs of one arm give to the stopping rule (`babregen.limits.course`).
+
+    Args:
+        seeds: The runs of the arm by seed: each run a record, or a pair of its
+            directory name and its record.
+        deviations: The blocks of ``deviations.toml`` (`read_deviations`).
+        unit: The unit of the arm.
+        bundle: The bundle of the arm.
+
+    Returns:
+        dict[int, bool | None]: Whether the completed run of each seed was accepted, and
+            None for a seed that a deviation leaves out (`left_out_id`). A seed with
+            neither is missing.
+
+    Examples:
+        ```{python}
+        from babregen.studyfacts import left_out_id, outcomes
+
+        seeds = {1: [{"status": "completed", "accepted": True}]}
+        left = [{"id": left_out_id("calc.core", "full", 2)}]
+        print(outcomes(seeds, left, "calc.core", "full"))
+        ```
+    """
+    head = left_out_id(unit, bundle, "")
+    found: dict[int, bool | None] = {}
+    for block in deviations:
+        identifier = str(block.get("id", ""))
+        tail = identifier.removeprefix(head)
+        if tail != identifier and tail.isdigit():
+            found[int(tail)] = None
+    for seed, runs in seeds.items():
+        for run in runs:
+            record = run[1] if isinstance(run, tuple) else run
+            assert isinstance(record, Mapping)
+            accepted = record.get("accepted")
+            if record.get("status") == "completed" and isinstance(accepted, bool):
+                found[seed] = accepted
+                break
+    return found
+
+
+def hours_used(records: Iterable[Mapping[str, object]]) -> float:
+    """The machine hours of the runs of these records, from ``started`` to ``finished``.
+
+    Args:
+        records: The run records; one without both times counts nothing.
+
+    Returns:
+        float: The hours.
+
+    Examples:
+        ```{python}
+        from babregen.studyfacts import hours_used
+
+        run = {"started": "2026-01-01T10:00:00Z", "finished": "2026-01-01T11:30:00Z"}
+        print(hours_used([run, {}]))
+        ```
+    """
+    seconds = 0.0
+    for record in records:
+        try:
+            start = datetime.fromisoformat(str(record.get("started", "")))
+            end = datetime.fromisoformat(str(record.get("finished", "")))
+            seconds += max((end - start).total_seconds(), 0.0)
+        except (TypeError, ValueError):
+            continue
+    return seconds / 3600
 
 
 def _has_verdict(run: Mapping[str, object]) -> bool:
@@ -346,15 +424,19 @@ def study_facts(
             mutated[str(data.get("unit", ""))] = count
             reports[str(data.get("unit", ""))] = rel
         bases.append(str(data.get("base", "")))
-    tries: dict[tuple[str, str], list[tuple[str, dict]]] = {}
+    arms: dict[tuple[str, str], dict[int, list[tuple[str, dict]]]] = {}
+    runs: dict[str, dict] = {}
     for name, data in sorted(here["run"].items()):
-        if data.get("protocol") != "score":
-            generator = data.get("generator")
-            seed = generator.get("seed", "") if isinstance(generator, dict) else ""
-            tries.setdefault((str(data.get("unit", "")), str(seed)), []).append(
-                (name, data)
-            )
-    runs = {name: data for found_ in tries.values() for name, data in found_}
+        if data.get("protocol") == "score":
+            continue  # a candidate scored by hand is no run of the generator
+        runs[name] = data
+        generator, inputs = data.get("generator"), data.get("inputs")
+        seed = generator.get("seed") if isinstance(generator, dict) else None
+        if type(seed) is not int:
+            continue
+        bundle = inputs.get("bundle", "full") if isinstance(inputs, dict) else "full"
+        arm = (str(data.get("unit", "")), str(bundle))
+        arms.setdefault(arm, {}).setdefault(seed, []).append((name, data))
     for data in (*here["control"].values(), *runs.values()):
         base = data.get("base")
         bases.append(str(base.get("commit", "")) if isinstance(base, dict) else "")
@@ -383,9 +465,8 @@ def study_facts(
                 }
             )
         ),
-        tries=tries,
-        done=_completed(tries, False),
-        repeated=_completed(tries, True),
+        arms=arms,
+        hours=hours_used(runs.values()),
         verdicts=verdicts,
         kept=kept,
         differ=tuple(

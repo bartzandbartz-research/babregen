@@ -36,13 +36,20 @@ from babregen.commands.gate import Parser, print_checked
 from babregen.context import build_context
 from babregen.graph import recorded_nodes, stale_units
 from babregen.judge import sha256
+from babregen.limits import course
 from babregen.review import formats, improve
 from babregen.review._coding_view import error_line
 from babregen.review.runs import failing_evaluations
 from babregen.spec import RegenSpec, SpecError, load_spec, resolve_unit
 from babregen.study import Study, read_study
-from babregen.studyfacts import AGAIN
-from babregen.studyplan import load_ui
+from babregen.studyfacts import (
+    DEVIATIONS,
+    find_results,
+    outcomes,
+    read_deviations,
+    study_facts,
+)
+from babregen.studyplan import StudyPlan, load_ui
 
 __all__ = ["register"]
 
@@ -465,32 +472,30 @@ def _incomplete(spec: RegenSpec, directory: Path) -> str:
         return f"the gate is {study.gate}"
     ui = load_ui(spec.root)
     if ui.plan and ui.study_dir == study.path:
-        ended = sum(
-            _ended(study, ui.plan.tries, run, again)
-            for planned, again in ((ui.plan.runs, False), (ui.plan.repetitions, True))
-            for run in planned
-        )
-        if ended < ui.plan.planned:
-            return (
-                f"{ended} of the {ui.plan.planned} runs of the plan are completed or "
-                "have used their tries"
-            )
+        return _open_arms(spec.root, ui.study_dir, ui.plan)
     return ""
 
 
-def _ended(
-    study: Study, tries: int | None, planned: tuple[str, int], again: bool
-) -> bool:
-    """Whether a planned run, or with `again` a planned repetition, can give nothing
-    more: it is completed, or all its tries are used."""
-    mine = [
-        run
-        for run in study.runs
-        if (run["unit"], str(run["seed"])) == (planned[0], str(planned[1]))
-        and (AGAIN in str(run["name"])) == again
+def _open_arms(root: Path, study: str, plan: StudyPlan) -> str:
+    """The arms of the plan that the stopping rule has not stopped, or ``""``."""
+    facts = study_facts(find_results(root, study), study, root, plan)
+    blocks = read_deviations(root / study / DEVIATIONS)
+    time_up = facts.hours >= plan.limits.hours
+    left = [
+        (unit, bundle)
+        for unit, bundle in plan.arms
+        if course(
+            outcomes(facts.arms.get((unit, bundle), {}), blocks, unit, bundle),
+            plan.limits,
+            time_up,
+        ).stop
+        == "open"
     ]
-    return any(run["status"] == "completed" for run in mine) or (
-        tries is not None and len(mine) >= tries
+    if not left:
+        return ""
+    names = ", ".join(f"{unit} ({bundle})" for unit, bundle in left)
+    return (
+        f"{len(left)} of the {len(plan.arms)} arms of the plan are still open: {names}"
     )
 
 

@@ -25,10 +25,12 @@ from gate_project import page_facts, sha
 
 from babregen import load_spec, make_sample_repo
 from babregen.cli import main
+from babregen.commands.add_deviation import append
 from babregen.judge import utc_now
 from babregen.mutation import kills, mutation_score, score_toml
 from babregen.review import formats
 from babregen.review.improve import patched, sentence_fault
+from babregen.studyfacts import left_out_id
 
 pytestmark = pytest.mark.regen
 
@@ -477,36 +479,44 @@ def test_apply_refuses_a_study_with_runs_of_the_plan_missing(tmp_path, capsys):
     file = answers(root, tmp_path, ("accept", DOUBLES), ("accept", LOWERS))
     assert improve(root, "intake", str(root / DIR), file) == 0
     (root / "regen" / "ui.toml").write_text(
-        f'format = 1\nstudy = "study"\n[plan]\nunits = ["{UNIT}"]\nseeds = [1, 2, 3]\n'
+        f'format = 1\nstudy = "study"\n[plan]\nunits = ["{UNIT}"]\n[plan.limits]\nruns = 3\n'
     )
     git(root, "add", ".")
     git(root, "commit", "-q", "-m", "answers and a plan")
     head = git(root, "rev-parse", "HEAD")
     assert improve(root, "apply", str(root / DIR)) == 2
-    assert "2 of the 3 runs of the plan are completed" in capsys.readouterr().err
+    assert "1 of the 1 arms of the plan are still open" in capsys.readouterr().err
     assert git(root, "rev-parse", "HEAD") == head
 
 
-def test_apply_counts_a_seed_whose_tries_are_all_used_as_ended(tmp_path, capfd):
+def test_apply_waits_for_a_stuck_seed_until_a_deviation_leaves_it_out(tmp_path, capfd):
     root = make_study(tmp_path)
     taken_in(root, tmp_path, GOOD)
     (root / "regen" / "ui.toml").write_text(
-        f'format = 1\nstudy = "study"\n[plan]\nunits = ["{UNIT}"]\nseeds = [1, 2, 3]\n'
-        "tries = 2\n"
+        f'format = 1\nstudy = "study"\n[plan]\nunits = ["{UNIT}"]\n[plan.limits]\nruns = 2\n'
+        "first_seed = 3\n"
     )
-    for number in (1, 2):
-        run = root / STUDY / f"calc-seed3-try{number}"
-        run.mkdir()
-        (run / "run.toml").write_text(
-            f'unit = "{UNIT}"\nprotocol = "regeneration"\nstatus = "aborted"\n'
-            "[generator]\nseed = 3\n"
+    run = root / STUDY / "calc-seed3-try1"
+    run.mkdir()
+    (run / "run.toml").write_text(
+        f'unit = "{UNIT}"\nprotocol = "regeneration"\nstatus = "aborted"\n'
+        "[generator]\nseed = 3\n"
+    )
+    for seed in (4, 5):
+        other = root / STUDY / f"calc-seed{seed}-try1"
+        other.mkdir()
+        (other / "run.toml").write_text(
+            f'unit = "{UNIT}"\nprotocol = "regeneration"\nstatus = "completed"\n'
+            f"accepted = true\n[generator]\nseed = {seed}\n"
         )
-        git(root, "add", ".")
-        git(root, "commit", "-q", "-m", f"try {number}")
-        capfd.readouterr()
-        if number == 1:
-            assert improve(root, "apply", str(root / DIR)) == 2
-            assert "2 of the 3 runs of the plan" in capfd.readouterr().err
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "a seed that stays aborted")
+    capfd.readouterr()
+    assert improve(root, "apply", str(root / DIR)) == 2
+    assert "1 of the 1 arms of the plan are still open" in capfd.readouterr().err
+    append(root / STUDY, 3, "Seed 3 stayed aborted.", left_out_id(UNIT, "full", 3))
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "seed 3 is left out")
     assert improve(root, "apply", str(root / DIR)) == 0
     assert "I2: committed as" in capfd.readouterr().out
 

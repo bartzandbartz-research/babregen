@@ -36,6 +36,7 @@ depends_on = [
     "babregen._tools",
     "babregen.checks",
     "babregen.figures",
+    "babregen.limits",
     "babregen.redraft",
     "babregen.review",
     "babregen.review._engine",
@@ -178,9 +179,9 @@ id = "STU-4"
 scope = "Study.deviations"
 invariant = """
 The deviations are what the files show against a protocol: more than one protocol record, base
-commit, babregen version or generator; a unit and seed with more than one completed run (an
-aborted run does not count) where the plan of regen/ui.toml does not name that repetition, or
-all differences from that plan (STU-18); a control against its expectation; a
+commit, babregen version or generator; an arm and seed with more than one completed run (an
+aborted run does not count), and where the plan of regen/ui.toml names units, the differences
+from its stopping rule (STU-18); a control against its expectation; a
 run that is not reproduced; a survivor without a verdict after a complete gate; a rejected run
 without a category after a complete coding; a mutation analysis on a dirty tree. The protocol
 record must exist, must have an approver that is no placeholder in angle brackets, and must be
@@ -439,50 +440,26 @@ decisions = ["study-report"]
 
 [[intent]]
 id = "STU-18"
-scope = "_deviations, Study.plan_note, Study.repetition_note"
+scope = "_deviations, Study.plan_note"
 invariant = """
-If regen/ui.toml holds a plan with units and seeds for the study directory, the report
-compares the completed runs with it. A planned run (unit and seed) with fewer completed runs
-than the plan names is a deviation, and so is a unit and seed with more, and a completed run
-whose unit and seed the plan does not name. The plan names two completed runs for a seed that
-it lists as a repetition, so the second one is no deviation, gives no recommendation of the
-place report and is said in one sentence of the section on the runs. An aborted run counts
-nowhere. Without a plan, or with a plan that names no run, a unit and seed with more than one
-completed run stays a deviation. One sentence of the part Deviations says whether the runs
-were compared with a plan."""
+If regen/ui.toml holds a plan with units for the study directory, the report compares the
+completed runs with its stopping rule. An arm, a unit with a bundle, that the rule has not
+stopped is a deviation that names the next seed without a completed run; an arm that the time
+limit stopped is none. A seed that deviations.toml leaves out is skipped. An arm and seed with
+more than one completed run is a deviation, and so is a completed run of no arm of the plan or
+of a seed before the first. An aborted run counts nowhere. Without a plan, or with a plan that
+names no unit, a unit and seed with more than one completed run stays a deviation. One sentence
+of the part Deviations says whether the runs were compared with a plan."""
 reason = """
-The protocol repeats one seed on purpose, and a report that lists this repetition as a
-deviation sends the author to explain what the plan states. A planned run that was never made
-is a deviation that no count of the runs shows."""
+A plan names limits and no seeds, so what is missing from a study is an arm without its stop
+and no longer a run of a list. A run that was never made is a deviation that no count of the runs
+shows."""
 evaluations = [
-    "test_a_planned_run_without_a_completed_run_is_a_deviation",
+    "test_an_arm_that_the_rule_has_not_stopped_is_a_deviation",
+    "test_a_seed_that_a_deviation_leaves_out_is_skipped",
     "test_a_completed_run_that_the_plan_does_not_name_is_a_deviation",
-    "test_a_repetition_that_the_plan_names_is_no_deviation_and_no_recommendation",
-    "test_the_deviations_say_whether_the_runs_were_compared_with_a_plan",
-]
-decisions = ["study-report"]
-
-[[intent]]
-id = "STU-19"
-scope = "Study.repeats, the section on the runs"
-invariant = """
-Each completed run after the first completed run of its unit and seed (the one that started first,
-by name on equal times, whatever the names are; a seed without a record is shown as not recorded) has one row in the
-section on the runs against that first run, so every repeated seed that the plan comparison
-accepts has a row. A row holds the unit, the seed, the two run names, and whether the hash of the first prompt, the text of the
-first reply in sessions.jsonl, the hash of the final module and the verdict are the same, as
-yes, no, or a dash if one of the two records does not hold the value. Without a pair there is
-no table."""
-reason = """
-A repeated seed states whether the seed fixes the reply on the server. The answer is in the
-first prompt, the first reply and the final module, and a reader should not compare the files
-by hand."""
-evaluations = [
-    "test_a_run_and_its_repetition_are_compared_by_prompt_reply_module_and_verdict",
-    "test_the_repetition_table_pairs_the_completed_runs_of_a_seed_by_any_name",
-    "test_the_first_run_of_a_repeated_seed_is_the_one_that_started_first",
     "test_a_completed_run_without_a_seed_is_shown_as_not_recorded",
-    "test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_html_and_document",
+    "test_the_deviations_say_whether_the_runs_were_compared_with_a_plan",
 ]
 decisions = ["study-report"]
 
@@ -512,6 +489,7 @@ run on another environment, would have passed into the numbers unseen. The hashe
 in the records, and the files are in the archive, so the report can check them without a
 model or a run."""
 evaluations = [
+    "test_the_integrity_order_tables_and_recorded_deviations_are_in_html_and_document",
     "test_an_archive_whose_hashes_and_environment_agree_has_no_difference",
     "test_each_kind_of_difference_is_counted_named_with_its_file_and_a_deviation",
     "test_a_record_without_a_value_is_not_recorded_and_no_difference",

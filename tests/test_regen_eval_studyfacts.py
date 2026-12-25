@@ -79,10 +79,28 @@ def test_the_facts_count_the_controls_the_runs_and_their_copies(sub):
     assert facts.rejected == (rejected.rsplit("/", 1)[1],)
     assert set(facts.verdicts) == set(facts.kept) and len(facts.verdicts) == 2
     assert not facts.wrong and not facts.differ and not facts.empty
-    # a repetition is counted as one, not as the first run of its unit and seed
-    run(sub, f"core.calc-seed1{studyfacts.AGAIN}2", 1, accepted=True)
-    again = studyfacts.study_facts(studyfacts.find_results(sub, STUDY), STUDY, sub)
-    assert again.repeated == {("core.calc", "1")} and not again.closed
+
+
+def test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours(sub):
+    closed_machine_part(sub, commit=False)
+    times = {"started": "2026-01-01T10:00:00Z", "finished": "2026-01-01T10:30:00Z"}
+    run(sub, "core.calc-seed3-try1", 3, status="aborted", **times)
+    run(sub, "core.calc-contract-seed1-try1", 1, accepted=False,
+        inputs={"bundle": "contract"}, **times)  # fmt: skip
+    facts = studyfacts.study_facts(studyfacts.find_results(sub, STUDY), STUDY, sub)
+    ((unit, _),) = {arm for arm in facts.arms if arm[1] == "full"}
+    assert set(facts.arms) == {(unit, "full"), (unit, "contract")}
+    assert list(facts.arms[(unit, "full")]) == [1, 2, 3]
+    assert facts.hours == 1.0
+    block = {"id": studyfacts.left_out_id(unit, "full", 3)}
+    other = {"id": studyfacts.left_out_id(unit, "contract", 2)}
+    full = facts.arms[(unit, "full")]
+    assert studyfacts.outcomes(full, [], unit, "full") == {1: True, 2: False}
+    assert studyfacts.outcomes(full, [block, other, {"id": "D1"}], unit, "full") == {
+        1: True,
+        2: False,
+        3: None,
+    }
 
 
 def test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named(sub):

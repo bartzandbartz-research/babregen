@@ -396,3 +396,8 @@ note = "the check of a suggested sentence reads the findings, the bundle and the
 ref = "src/babregen/drivers/local.py"
 kind = "code"
 note = "takes the names of the bundles from BUNDLES"
+
+[[consumers]]
+ref = "src/babregen/studyplan.py"
+kind = "code"
+note = "checks the bundles of a plan"

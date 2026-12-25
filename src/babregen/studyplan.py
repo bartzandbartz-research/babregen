@@ -15,10 +15,11 @@ them too.
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -30,13 +31,14 @@ from babregen._tools import (
     sampling_problem,
     write_atomic,
 )
+from babregen.context import BUNDLES
+from babregen.limits import Limits
 from babregen.spec import toml_string
 
 __all__ = [
     "DEFAULT_PROTOCOL",
     "FORMAT",
     "RESERVED",
-    "SETUP_FILES",
     "SOURCES",
     "VERDICTS",
     "Change",
@@ -73,10 +75,6 @@ _PROTOCOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 VERDICTS = ("accepted", "rejected")
 """The verdicts that a control of the plan can be expected to give."""
-
-SETUP_FILES = ("model-sha256.txt", "pytest.log")
-"""The files of the setup that the interface knows a command for: the hash of the model
-file, and the log of the test suite."""
 
 SOURCES = ("module", "docstring")
 """What the interface can make the candidate of a control from: the module of the unit
@@ -312,16 +310,14 @@ class StudyPlan:
     Attributes:
         controls (tuple[Control, ...]): The controls, in the order they are scored.
         units (tuple[str, ...]): The units of the mutation analysis and of the runs.
-        seeds (tuple[int, ...]): The seeds; each unit runs once with each seed.
+        bundles (tuple[str, ...]): The bundles that each unit is rebuilt with, of
+            `babregen.context.BUNDLES`. A unit with a bundle is one arm.
         mutate_timeout (int | None): The time limit of one evaluation run of ``mutate``,
             in seconds; ``None`` if the plan leaves it open.
         attempts (int | None): The attempts of one run; ``None`` if left open.
         tries (int | None): The most tries of one unit and seed, counting the aborted
             ones; ``None`` if left open.
-        setup (tuple[str, ...]): The names of the files that the study wants below
-            ``<study>/setup/`` before its first run, such as `SETUP_FILES`.
-        repetitions (tuple[tuple[str, int], ...]): The completed runs that the protocol
-            repeats once, each as unit and seed. They come after the runs.
+        limits (Limits): The stopping rule: how many seeds an arm runs.
         generator (Generator | None): The generator of the runs; ``None`` if the plan
             leaves it open.
         changes (tuple[Change, ...]): The changes of the records that the study makes
@@ -333,12 +329,11 @@ class StudyPlan:
 
     controls: tuple[Control, ...] = ()
     units: tuple[str, ...] = ()
-    seeds: tuple[int, ...] = ()
+    bundles: tuple[str, ...] = ("full",)
     mutate_timeout: int | None = None
     attempts: int | None = None
     tries: int | None = None
-    setup: tuple[str, ...] = ()
-    repetitions: tuple[tuple[str, int], ...] = ()
+    limits: Limits = field(default_factory=Limits)
     generator: Generator | None = None
     changes: tuple[Change, ...] = ()
     follows: Follows | None = None
@@ -353,11 +348,6 @@ class StudyPlan:
                     raise ValueError(
                         f"plan: change {change.name}: {unit} is no unit of the plan"
                     )
-        for name in self.setup:
-            if not isinstance(name, str) or not _PROTOCOL.fullmatch(name):
-                raise ValueError(f"plan: setup: {name!r} is not the name of a file")
-        if len(set(self.setup)) != len(self.setup):
-            raise ValueError("plan: setup lists a file twice")
         names = [c.name for c in self.controls]
         if len(set(names)) != len(names):
             raise ValueError("plan: controls names a control twice")
@@ -366,32 +356,26 @@ class StudyPlan:
                 raise ValueError(f"plan: unit {unit!r} is not a dotted name")
         if len(set(self.units)) != len(self.units):
             raise ValueError("plan: units lists a unit twice")
-        for seed in self.seeds:
-            _count("a seed", seed, 0)
-        if len(set(self.seeds)) != len(self.seeds):
-            raise ValueError("plan: seeds lists a seed twice")
+        if not self.bundles or set(self.bundles) - set(BUNDLES):
+            raise ValueError(
+                f"plan: bundles must name one or more of: {', '.join(BUNDLES)}"
+            )
+        if len(set(self.bundles)) != len(self.bundles):
+            raise ValueError("plan: bundles lists a bundle twice")
+        _count("limits: failures", self.limits.failures)
+        _count("limits: runs", self.limits.runs)
+        _count("limits: first_seed", self.limits.first_seed, 0)
+        hours = self.limits.hours
+        if isinstance(hours, bool) or not 0 < hours < math.inf:
+            raise ValueError("plan: limits: hours must be positive and finite")
         _count("mutate_timeout", self.mutate_timeout)
         _count("attempts", self.attempts)
         _count("tries", self.tries)
-        for again in self.repetitions:
-            if again not in self.runs:
-                raise ValueError(
-                    f"plan: the repetition of {again[0]}, seed {again[1]} repeats no "
-                    "run of the plan (its unit must be one of units and its seed one "
-                    "of seeds)"
-                )
-        if len(set(self.repetitions)) != len(self.repetitions):
-            raise ValueError("plan: repetitions names a run twice")
 
     @property
-    def runs(self) -> tuple[tuple[str, int], ...]:
-        """The planned runs as (unit, seed), unit by unit, without the repetitions."""
-        return tuple((unit, seed) for unit in self.units for seed in self.seeds)
-
-    @property
-    def planned(self) -> int:
-        """How many completed runs the plan asks for: the runs and the repetitions."""
-        return len(self.runs) + len(self.repetitions)
+    def arms(self) -> tuple[tuple[str, str], ...]:
+        """The arms of the study as (unit, bundle), unit by unit."""
+        return tuple((unit, b) for unit in self.units for b in self.bundles)
 
     def control(self, name: str) -> Control | None:
         """The control with this name, or ``None``."""
@@ -552,13 +536,9 @@ def plan_words(plan: StudyPlan) -> list[str]:
     """The plan in words, one line for each thing that the protocol record states too.
 
     The lines are for a person who compares the table with the clauses of the record:
-    the controls with their verdicts, the units, the seeds and the number of runs, the
-    repetitions, the limits and the files of the setup. A value that the plan leaves
-    open is said to be open.
+    the controls with their verdicts, the units, the bundles, the stopping rule and the
+    other limits. A value that the plan leaves open is said to be open.
     """
-
-    def some(n: int, one: str, many: str) -> str:
-        return f"{n} {one if n == 1 else many}"
 
     lines = [
         f"controls: {len(plan.controls)}"
@@ -568,13 +548,11 @@ def plan_words(plan: StudyPlan) -> list[str]:
             for c in plan.controls
         ),
         f"units: {', '.join(plan.units) or 'none'}",
-        f"seeds: {', '.join(str(x) for x in plan.seeds) or 'none'}",
-        f"runs: {some(len(plan.runs), 'run', 'runs')}, one for each unit and seed"
-        + (
-            f", and {some(len(plan.repetitions), 'repetition', 'repetitions')}: "
-            + "; ".join(f"{unit}, seed {seed}" for unit, seed in plan.repetitions)
-            if plan.repetitions
-            else ", no repetition"
+        f"bundles: {', '.join(plan.bundles)}",
+        (
+            "stopping rule: each unit with each bundle runs seed after seed from seed "
+            f"{plan.limits.first_seed} until {plan.limits.failures} runs failed, "
+            f"{plan.limits.runs} runs are done or {plan.limits.hours:g} hours are used"
         ),
     ]
     for key, label, unit in (
@@ -584,7 +562,6 @@ def plan_words(plan: StudyPlan) -> list[str]:
     ):
         value = getattr(plan, key)
         lines.append(f"{label}: {'open' if value is None else f'{value}{unit}'}")
-    lines.append(f"files of the setup: {', '.join(plan.setup) or 'none'}")
     made = plan.generator
     if made is None:
         lines.append("generator: open")
@@ -634,12 +611,11 @@ _SAMPLING_WORDS = (
 _PLAN_KEYS: dict[str, type] = {
     "controls": list,
     "units": list,
-    "seeds": list,
+    "bundles": list,
+    "limits": dict,
     "mutate_timeout": int,
     "attempts": int,
     "tries": int,
-    "setup": list,
-    "repetitions": list,
     "generator": dict,
     "changes": list,
     "follows": dict,
@@ -658,7 +634,12 @@ _GENERATOR_KEYS: dict[str, type] = {
     "top_k": int,
     "score_timeout": float,
 }
-_REPETITION_KEYS: dict[str, type] = {"unit": str, "seed": int}
+_LIMIT_KEYS: dict[str, type] = {
+    "failures": int,
+    "runs": int,
+    "hours": float,
+    "first_seed": int,
+}
 _CONTROL_KEYS: dict[str, type] = {"name": str, "unit": str, "expected": str}
 _CONTROL_OPTIONAL: dict[str, type] = {"source": str}
 
@@ -686,19 +667,6 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
                 entry.get("source", ""),
             )
         )
-    repetitions = []
-    for entry in table.get("repetitions", []):
-        if not isinstance(entry, dict):
-            raise ConfigurationError(
-                f"{path}: plan.repetitions must be an array of tables"
-            )
-        strict_keys(path, entry, _REPETITION_KEYS, "plan.repetitions.")
-        missing = [key for key in _REPETITION_KEYS if key not in entry]
-        if missing:
-            raise ConfigurationError(
-                f"{path}: a repetition of plan.repetitions lacks {', '.join(missing)}"
-            )
-        repetitions.append((entry["unit"], entry["seed"]))
     changes = []
     for entry in table.get("changes", []):
         if not isinstance(entry, dict):
@@ -710,6 +678,8 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
                 f"{path}: a change of plan.changes lacks {', '.join(missing)}"
             )
         changes.append(Change(entry["name"], tuple(entry["stale"])))
+    limits = table.get("limits", {})
+    strict_keys(path, limits, _LIMIT_KEYS, "plan.limits.")
     follows = None
     if "follows" in table:
         strict_keys(path, table["follows"], _FOLLOWS_KEYS, "plan.follows.")
@@ -717,17 +687,18 @@ def _plan(path: Path, table: Mapping[str, Any]) -> StudyPlan:
             raise ConfigurationError(f"{path}: plan.follows lacks study")
         follows = Follows(**table["follows"])
     return StudyPlan(
-        tuple(controls),
-        tuple(table.get("units", [])),
-        tuple(table.get("seeds", [])),
-        table.get("mutate_timeout"),
-        table.get("attempts"),
-        table.get("tries"),
-        tuple(table.get("setup", [])),
-        tuple(repetitions),
-        _generator(path, table["generator"]) if "generator" in table else None,
-        tuple(changes),
-        follows,
+        controls=tuple(controls),
+        units=tuple(table.get("units", [])),
+        bundles=tuple(table.get("bundles", ["full"])),
+        mutate_timeout=table.get("mutate_timeout"),
+        attempts=table.get("attempts"),
+        tries=table.get("tries"),
+        limits=Limits(**limits),
+        generator=(
+            _generator(path, table["generator"]) if "generator" in table else None
+        ),
+        changes=tuple(changes),
+        follows=follows,
     )
 
 
@@ -761,13 +732,11 @@ def _dump_plan(plan: StudyPlan) -> str:
         "# The plan of the study as data. The protocol record states it in words.",
         "[plan]",
         f"units = [{', '.join(toml_string(u) for u in plan.units)}]",
-        f"seeds = [{', '.join(str(s) for s in plan.seeds)}]",
+        f"bundles = [{', '.join(toml_string(b) for b in plan.bundles)}]",
     ]
     for key in ("mutate_timeout", "attempts", "tries"):
         if (value := getattr(plan, key)) is not None:
             lines.append(f"{key} = {value}")
-    if plan.setup:
-        lines.append(f"setup = [{', '.join(toml_string(n) for n in plan.setup)}]")
     for control in plan.controls:
         lines += [
             "",
@@ -790,6 +759,12 @@ def _dump_plan(plan: StudyPlan) -> str:
                 shown = toml_string(value) if isinstance(value, str) else repr(value)
                 table.append(f"{key} = {shown}")
         lines[at:at] = table
+    at = next(
+        (n - 1 for n, line in enumerate(lines) if line.startswith("[[")), len(lines)
+    )
+    lines[at:at] = ["", "[plan.limits]"] + [
+        f"{key} = {getattr(plan.limits, key)!r}" for key in _LIMIT_KEYS
+    ]
     if plan.follows is not None:
         # a table of its own: before the arrays of tables, as the generator
         at = next(
@@ -800,13 +775,6 @@ def _dump_plan(plan: StudyPlan) -> str:
         if plan.follows.improve:
             table.append(f"improve = {toml_string(plan.follows.improve)}")
         lines[at:at] = table
-    for unit, seed in plan.repetitions:
-        lines += [
-            "",
-            "[[plan.repetitions]]",
-            f"unit = {toml_string(unit)}",
-            f"seed = {seed}",
-        ]
     for change in plan.changes:
         lines += [
             "",

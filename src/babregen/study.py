@@ -72,6 +72,7 @@ import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen i
 from babregen._tools import ConfigurationError, ExternalToolError
 from babregen.checks import CHECKS
 from babregen.figures import Chart, Figure, Grid, Series, Spans, Strip, chart_svg
+from babregen.limits import course
 from babregen.redraft import (
     DraftComparison,
     redraft,
@@ -95,7 +96,9 @@ from babregen.spec import RegenSpec, SpecError
 from babregen.studyfacts import (
     DEVIATIONS,
     expected_verdict,
+    hours_used,
     in_order,
+    outcomes,
     read_deviations,
     reproduction,
     survivor_count,
@@ -126,7 +129,7 @@ __all__ = [
     "study_charts",
 ]
 
-REPORT_FORMAT = 2
+REPORT_FORMAT = 3
 """The number of the JSON format of `report_document`."""
 
 RESEARCH_QUESTIONS = {
@@ -319,6 +322,7 @@ class _MutationRow(TypedDict):
 class _RunRow(TypedDict):
     name: str
     unit: str
+    bundle: object
     seed: object
     status: object
     accepted: object
@@ -338,17 +342,6 @@ class _RunRow(TypedDict):
     dependents: tuple[int, int] | None
     control_evaluations: str
     control_dependents: tuple[int, int] | None
-
-
-class _RepeatRow(TypedDict):
-    unit: str
-    seed: str
-    run: str
-    again: str
-    prompt: str
-    reply: str
-    module: str
-    verdict: str
 
 
 class _CheckRow(TypedDict):
@@ -578,13 +571,6 @@ class Study:
             when it is not.
         plan_note (str): One sentence that says whether the runs were compared with the
             plan of ``regen/ui.toml``.
-        repetition_note (str): One sentence that names the repetitions of the plan; ``""``
-            if the runs were not compared with a plan or the plan names none.
-        repeats (tuple[Mapping[str, object], ...]): One row for each run and its
-            repetition (a run whose directory name holds ``-again-try``): ``unit``,
-            ``seed``, ``run``, ``again`` and the cells ``prompt`` (the first prompt),
-            ``reply`` (the first reply), ``module`` (the final module) and ``verdict``,
-            each ``yes``, ``no`` or ``-`` if a record does not hold the value.
         integrity (tuple[Mapping[str, object], ...]): One row for each check of the
             archive that the report makes by reading and hashing files: ``check``,
             ``checked``, ``agree``, ``differ`` and ``not_recorded``.
@@ -669,8 +655,6 @@ class Study:
     drafts: tuple[DraftComparison, ...] = ()
     drafts_note: str = ""
     plan_note: str = ""
-    repetition_note: str = ""
-    repeats: tuple[_RepeatRow, ...] = ()
     integrity: tuple[_CheckRow, ...] = ()
     differences: tuple[str, ...] = ()
     order: tuple[_StageRow, ...] = ()
@@ -981,7 +965,7 @@ def _intent(
     return rows
 
 
-# ------------------------------------------------- the plan, repetitions and the archive
+# -------------------------------------------------------------- the plan and the archive
 
 
 def _n(count: int, one: str, many: str) -> str:
@@ -995,65 +979,83 @@ def _series(items: Sequence[str]) -> str:
     return ", ".join(items[:-1]) + ", and " + items[-1]
 
 
-def _plan_deviations(plan: StudyPlan, completed: Sequence[_RunRow]) -> list[str]:
-    """What the completed runs show against the plan: a run that is missing, one more than
-    the plan names, and a run that the plan does not name."""
-    found: dict[tuple[str, str], list[str]] = {}
+def _arm(unit: object, bundle: object) -> str:
+    """The name of an arm in a sentence: the unit, and the bundle if it is not full."""
+    return str(unit) if bundle == "full" else f"{unit} ({bundle} bundle)"
+
+
+def _completed_by_seed(
+    completed: Sequence[_RunRow],
+) -> dict[tuple[str, str], dict[object, list[_RunRow]]]:
+    """The completed runs by arm and seed."""
+    found: dict[tuple[str, str], dict[object, list[_RunRow]]] = {}
     for run in completed:
-        found.setdefault((str(run["unit"]), str(run["seed"])), []).append(
-            str(run["name"])
-        )
-    repeated = {(unit, str(seed)) for unit, seed in plan.repetitions}
-    planned = [(unit, str(seed)) for unit, seed in plan.runs]
+        arm = (str(run["unit"]), str(run["bundle"]))
+        found.setdefault(arm, {}).setdefault(run["seed"], []).append(run)
+    return found
+
+
+def _plan_deviations(
+    plan: StudyPlan,
+    completed: Sequence[_RunRow],
+    recorded: Sequence[_RecordedRow],
+    time_up: bool,
+) -> list[str]:
+    """What the completed runs show against the stopping rule of the plan: an arm that
+    has not reached a stop, a seed with more than one run, and a run of no arm or of a
+    seed before the first."""
+    found = _completed_by_seed(completed)
+    first = plan.limits.first_seed
     deviations: list[str] = []
-    for key in planned:
-        unit, seed = key
-        names = sorted(found.get(key, []))
-        wanted = 2 if key in repeated else 1
-        what = "a run and its repetition" if wanted == 2 else "a run"
-        if len(names) < wanted:
+    for unit, bundle in plan.arms:
+        seeds = {
+            seed: runs
+            for seed, runs in found.get((unit, bundle), {}).items()
+            if type(seed) is int
+        }
+        results = outcomes(seeds, recorded, unit, bundle)
+        reached = course(results, plan.limits, time_up)
+        if reached.stop == "open":
+            missing = first
+            while missing in results:
+                missing += 1
             deviations.append(
-                f"{unit}, seed {_seed(seed)}: the plan names {what}, but the study holds "
-                f"{_n(len(names), 'completed run', 'completed runs')}"
+                f"{_arm(unit, bundle)}: the stopping rule has not stopped this arm, "
+                f"with {reached.failed} of {reached.runs} runs failed; no completed "
+                f"run has the seed {missing}"
             )
-        elif len(names) > wanted:
-            deviations.append(
-                f"{unit}, seed {_seed(seed)}: {len(names)} completed runs "
-                f"({', '.join(names)}), but the plan names {what}"
-            )
-    for (unit, seed), names in sorted(found.items()):
-        if (unit, seed) not in planned:
-            deviations += [
-                f"{name} ({unit}, seed {_seed(seed)}) is a completed run that the plan does "
-                "not name"
-                for name in sorted(names)
-            ]
+    for (unit, bundle), seeds in sorted(found.items()):
+        for seed, runs in sorted(seeds.items(), key=lambda item: str(item[0])):
+            names = sorted(str(r["name"]) for r in runs)
+            said = f"{_arm(unit, bundle)}, seed {_seed(str(seed))}"
+            planned = (unit, bundle) in plan.arms and type(seed) is int
+            if not planned or seed < first:
+                deviations += [
+                    f"{name} ({said}) is a completed run that the plan does not name"
+                    for name in names
+                ]
+            elif len(names) > 1:
+                deviations.append(
+                    f"{said}: {len(names)} completed runs ({', '.join(names)}), but the "
+                    "rule asks for one"
+                )
     return deviations
 
 
-def _plan_sentences(plan: StudyPlan | None, completed: int) -> tuple[str, str]:
-    """The sentence of the part Deviations about the plan, and the sentence of the
-    part Runs and reproduction about its repetitions (``""`` if there are none)."""
-    if plan is None or not plan.runs:
+def _plan_sentence(plan: StudyPlan | None, completed: int) -> str:
+    """The sentence of the part Deviations about the plan."""
+    if plan is None or not plan.units:
         return (
-            (
-                "The runs were not compared with a plan: `regen/ui.toml` holds no plan "
-                "with units and seeds for this study directory."
-            ),
-            "",
+            "The runs were not compared with a plan: `regen/ui.toml` holds no plan "
+            "with units for this study directory."
         )
-    said = (
-        f"The runs were compared with the plan of `regen/ui.toml`: it names "
-        f"{_n(len(plan.runs), 'run', 'runs')} and "
-        f"{_n(len(plan.repetitions), 'repetition', 'repetitions')}. The study holds "
+    limits = plan.limits
+    return (
+        "The runs were compared with the stopping rule of the plan of `regen/ui.toml`: "
+        f"{_n(len(plan.arms), 'arm', 'arms')} of a unit with a bundle, each until "
+        f"{limits.failures} runs failed, {limits.runs} runs are done or "
+        f"{limits.hours:g} hours are used. The study holds "
         f"{_n(completed, 'completed run', 'completed runs')}."
-    )
-    if not plan.repetitions:
-        return said, ""
-    names = _series([f"{unit} seed {seed}" for unit, seed in plan.repetitions])
-    return said, (
-        f"The plan names {_n(len(plan.repetitions), 'repetition', 'repetitions')}: "
-        f"{names}. A second completed run of such a seed is no deviation."
     )
 
 
@@ -1082,45 +1084,6 @@ def _first_session(directory: Path, record: Row) -> tuple[str | None, str | None
     number = sessions[0].get("n")
     reply = _replies(directory).get(number) if isinstance(number, int) else None
     return _text(sessions[0].get("prompt_sha256")), reply
-
-
-def _repeats(path: Path, records: Sequence[tuple[str, str, Row]]) -> list[_RepeatRow]:
-    """Each completed run after the first of its unit and seed compared with that first
-    run: the first prompt, the first reply, the final module and the verdict. The first
-    run is the one that started first, by name on equal times, whatever the names are.
-    """
-    groups: dict[tuple[str, str], list[tuple[str, Row]]] = {}
-    for name, unit, record in records:
-        if record.get("status") == "completed":
-            seed = str(_table(record, "generator").get("seed", ""))
-            groups.setdefault((unit, seed), []).append((name, record))
-    rows: list[_RepeatRow] = []
-    for (unit, seed), members in groups.items():
-        ordered = sorted(members, key=lambda m: (str(m[1].get("started", "")), m[0]))
-        name, record = ordered[0]
-        prompt, reply = _first_session(path / name, record)
-        for other, again in ordered[1:]:
-            prompt2, reply2 = _first_session(path / other, again)
-            verdict, verdict2 = record.get("accepted"), again.get("accepted")
-            rows.append(
-                {
-                    "unit": unit,
-                    "seed": _seed(seed),
-                    "run": name,
-                    "again": other,
-                    "prompt": _same(prompt, prompt2),
-                    "reply": _same(reply, reply2),
-                    "module": _same(
-                        _text(_table(record, "final").get("sha256")),
-                        _text(_table(again, "final").get("sha256")),
-                    ),
-                    "verdict": _same(
-                        verdict if isinstance(verdict, bool) else None,
-                        verdict2 if isinstance(verdict2, bool) else None,
-                    ),
-                }
-            )
-    return rows
 
 
 @dataclass
@@ -1583,7 +1546,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     a mutation report are the rules of `babregen.studyfacts`, which the commands and the
     pages of babregen-slm count with. If `directory` is the study of ``regen/ui.toml``,
     the plan of that file states the expectation of a control before its name does, and
-    the completed runs are compared with its runs and repetitions.
+    the completed runs are compared with its stopping rule.
 
     The function also hashes the files of the run directories (never one below a directory
     named ``sealed`` or ``proposals``), reads ``deviations.toml`` and the times of the
@@ -1663,6 +1626,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
                 "name": name,
                 "unit": unit,
                 "seed": _table(record, "generator").get("seed", ""),
+                "bundle": _table(record, "inputs").get("bundle", "full"),
                 "status": record.get("status", ""),
                 "accepted": record.get("accepted"),
                 "attempts": len(_tables(record, "attempt")),
@@ -1870,7 +1834,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         sorted({_full_unit(spec, u) for u in units}),
     )
     completed = [r for r in runs if r["status"] == "completed"]
-    plan_note, repetition_note = _plan_sentences(plan, len(completed))
+    plan_note = _plan_sentence(plan, len(completed))
     integrity, differences = _integrity(
         path, rel, generated, scored, again, mutation_records
     )
@@ -1904,8 +1868,6 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         drafts=drafts,
         drafts_note=drafts_note,
         plan_note=plan_note,
-        repetition_note=repetition_note,
-        repeats=tuple(_repeats(path, generated)),
         integrity=tuple(integrity),
         differences=tuple(differences),
         order=tuple(order),
@@ -1920,7 +1882,13 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         follows=_follows(spec, root, plan, runs, attempts, mutation),
     )
     deviations = _deviations(
-        study, records, decision is not None, cited, cited_now, plan
+        study,
+        records,
+        decision is not None,
+        cited,
+        cited_now,
+        plan,
+        plan is not None and hours_used(raw) >= plan.limits.hours,
     )
     deviations += differences
     deviations += out_of_order
@@ -2305,6 +2273,7 @@ def _deviations(
     cited: bool | None,
     cited_now: bool,
     plan: StudyPlan | None,
+    time_up: bool,
 ) -> list[str]:
     found: list[str] = []
     protocol = study.protocol
@@ -2350,21 +2319,20 @@ def _deviations(
                 v[:12] if isinstance(v, str) else " ".join(v)[:60] for v in values
             )
             found.append(f"the files name {len(values)} {what}: {shown}")
-    if plan is not None and plan.runs:
-        found += _plan_deviations(plan, _verdict_runs(study))
+    if plan is not None and plan.units:
+        found += _plan_deviations(plan, _verdict_runs(study), study.recorded, time_up)
     else:
-        seeds: dict[tuple[str, str], list[str]] = {}
-        for run in _verdict_runs(study):
-            seeds.setdefault((str(run["unit"]), str(run["seed"])), []).append(
-                str(run["name"])
-            )
-        for (unit, seed), names in sorted(seeds.items()):
-            if len(names) > 1:
-                found.append(
-                    f"{unit}, seed {seed}: {len(names)} completed runs "
-                    f"({', '.join(names)}). A protocol that repeats only aborted runs "
-                    "must name this repetition"
-                )
+        for (unit, bundle), seeds in sorted(
+            _completed_by_seed(_verdict_runs(study)).items()
+        ):
+            for seed, runs in sorted(seeds.items(), key=lambda item: str(item[0])):
+                if len(runs) > 1:
+                    names = ", ".join(str(r["name"]) for r in runs)
+                    found.append(
+                        f"{_arm(unit, bundle)}, seed {seed}: {len(runs)} completed runs "
+                        f"({names}). A protocol that repeats only aborted runs does "
+                        "not allow this"
+                    )
     for control in study.controls:
         expected = control["expected"]
         if expected is not None and control["accepted"] is not expected:
@@ -4232,46 +4200,6 @@ def _freeze_blocks(study: Study) -> list[_Block]:
     return blocks
 
 
-def _repeat_blocks(study: Study) -> list[_Block]:
-    """The sentence about the repetitions of the plan and the table of each repeated run."""
-    blocks: list[_Block] = [study.repetition_note] if study.repetition_note else []
-    if study.repeats:
-        blocks += [
-            (
-                "Each completed run after the first completed run of its unit and seed "
-                "is compared with that first run, the one that started first. `yes` says that the two records "
-                "agree and `no` that they differ. `-` says that a record does not hold "
-                "the value."
-            ),
-            [
-                [
-                    "unit",
-                    "seed",
-                    "run",
-                    "repetition",
-                    "same first prompt",
-                    "same first reply",
-                    "same final module",
-                    "same verdict",
-                ]
-            ]
-            + [
-                [
-                    r["unit"],
-                    r["seed"],
-                    r["run"],
-                    r["again"],
-                    r["prompt"],
-                    r["reply"],
-                    r["module"],
-                    r["verdict"],
-                ]
-                for r in study.repeats
-            ],
-        ]
-    return blocks
-
-
 def _integrity_blocks(study: Study) -> list[_Block]:
     """The checks of the archive, the differences with their files, and the order in time."""
     return [
@@ -4484,7 +4412,6 @@ def _sections(study: Study, links: str | None = None) -> list[_Section]:
             "Reproduction of the runs with a verdict: "
             + f"{reproduced['reproduced']} reproduced, {reproduced['differs']} differ, "
             + f"{reproduced['not done']} not scored again.",
-            *_repeat_blocks(study),
             *opinions[2:],
             *_module_blocks(study, links),
             "The appendix holds the tables with one row for each run.",

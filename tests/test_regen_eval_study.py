@@ -18,6 +18,7 @@ from conftest import edit, git, write
 from babregen import load_spec, studyfacts, studyplan
 from babregen._tools import ConfigurationError
 from babregen.checks import CHECKS
+from babregen.limits import Limits
 from babregen.redraft import redraft, redraft_cells, redraft_lines
 from babregen.study import (
     DROPPED_CHARTS,
@@ -31,6 +32,7 @@ from babregen.study import (
     report_markdown,
     study_charts,
 )
+from babregen.studyfacts import left_out_id
 
 pytestmark = pytest.mark.regen
 
@@ -793,8 +795,8 @@ def test_the_charts_count_what_the_tables_count(repo):
 
 def test_a_second_run_of_a_seed_is_a_second_mark_and_the_seconds_are_ticks(repo):
     study_dir = make_study(repo)
-    shutil.copytree(study_dir / "calc-seed1-try1", study_dir / "calc-seed1-again-try1")
-    for name, seconds in (("calc-seed1-try1", 12.5), ("calc-seed1-again-try1", 20.0)):
+    shutil.copytree(study_dir / "calc-seed1-try1", study_dir / "calc-seed1-try2")
+    for name, seconds in (("calc-seed1-try1", 12.5), ("calc-seed1-try2", 20.0)):
         with (study_dir / name / "run.toml").open("a", encoding="utf-8") as file:
             file.write(f"\n[[session]]\nseconds = {seconds}\n")
     charts = study_charts(read(repo))
@@ -1269,7 +1271,7 @@ def test_the_document_holds_the_sections_of_the_markdown_as_data(git_repo):
     study = read(repo)
     document = report_document(study)
     assert list(document) == ["format", "study", "research_questions", "sections"]
-    assert document["format"] == REPORT_FORMAT == 2 and document["study"] == STUDY
+    assert document["format"] == REPORT_FORMAT == 3 and document["study"] == STUDY
     assert document["research_questions"] == RESEARCH_QUESTIONS
     sections = document["sections"]
     assert [list(s) for s in sections] == [["title", "question", "blocks"]] * 10
@@ -1678,132 +1680,68 @@ def test_a_mutation_file_without_the_new_keys_shows_a_dash_and_no_survivors_a_se
 # ----------------------------------------------------- the plan, repetitions, integrity
 
 
-def planned(root: Path, seeds, repetitions=()) -> None:
-    """Write the plan of the study into ``regen/ui.toml``: one unit, these seeds."""
-    plan = studyplan.StudyPlan(
-        units=(UNIT,),
-        seeds=tuple(seeds),
-        repetitions=tuple((UNIT, seed) for seed in repetitions),
-    )
+def planned(root: Path, **limits) -> None:
+    """Write the plan of the study into ``regen/ui.toml``: one unit, these limits."""
+    plan = studyplan.StudyPlan(units=(UNIT,), limits=Limits(**limits))
     studyplan.write_ui(root, studyplan.UiConfig(study="study", plan=plan))
 
 
-def again_run(root: Path, seed: int = 1, **kw) -> None:
-    """A completed second run of a seed, named as a repetition."""
-    put_run(root, f"calc-seed{seed}-again-try1", run_toml("c0ffee", seed=seed, **kw))
-
-
-def test_a_planned_run_without_a_completed_run_is_a_deviation(repo):
-    make_study(repo)
-    planned(repo, (1, 2, 3, 4, 5))
-    found = read(repo).deviations
-    assert found == (
-        f"{UNIT}, seed 4: the plan names a run, but the study holds 0 completed runs",
-        f"{UNIT}, seed 5: the plan names a run, but the study holds 0 completed runs",
-    )  # seed 4 has an aborted run only
-    planned(repo, (1, 2, 3), (1,))
+def test_an_arm_that_the_rule_has_not_stopped_is_a_deviation(repo):
+    make_study(repo)  # seeds 1 and 2 accepted, 3 rejected, 4 aborted
+    for limits in ({"runs": 3}, {"failures": 1}, {"runs": 9, "hours": 0.05}):
+        planned(repo, **limits)
+        assert read(repo).deviations == (), limits
+    planned(repo, runs=5)
     assert read(repo).deviations == (
         (
-            f"{UNIT}, seed 1: the plan names a run and its repetition, but the study "
-            "holds 1 completed run"
+            f"{UNIT}: the stopping rule has not stopped this arm, with 1 of 3 runs "
+            "failed; no completed run has the seed 4"
         ),
     )
+
+
+def test_a_seed_that_a_deviation_leaves_out_is_skipped(repo):
+    from babregen.commands.add_deviation import append
+
+    make_study(repo)
+    planned(repo, runs=4)
+    put_run(repo, "calc-seed5-try1", run_toml("c0ffee", seed=5, sha="a1"))
+    assert any("has the seed 4" in d for d in read(repo).deviations)
+    append(repo / STUDY, 3, "Seed 4 stayed aborted.", left_out_id(UNIT, "full", 4))
+    found = read(repo).deviations
+    assert not any("stopping rule" in d for d in found), found
 
 
 def test_a_completed_run_that_the_plan_does_not_name_is_a_deviation(repo):
     make_study(repo)
-    planned(repo, (1, 2))
+    planned(repo, runs=2, first_seed=2)
     assert read(repo).deviations == (
         (
-            f"calc-seed3-try1 ({UNIT}, seed 3) is a completed run that the plan does "
+            f"calc-seed1-try1 ({UNIT}, seed 1) is a completed run that the plan does "
             "not name"
         ),
     )  # the aborted run of seed 4 is no completed run
-    again_run(repo, 2)
-    planned(repo, (1, 2, 3))
-    assert "no deviation" not in "\n".join(read(repo).deviations)
+    put_run(repo, "calc-seed2-try2", run_toml("c0ffee", seed=2, sha="a2"))
     assert any(
-        f"{UNIT}, seed 2: 2 completed runs (calc-seed2-again-try1, calc-seed2-try1), "
-        "but the plan names a run" in d
+        f"{UNIT}, seed 2: 2 completed runs (calc-seed2-try1, calc-seed2-try2), but the "
+        "rule asks for one" in d
         for d in read(repo).deviations
     )
-
-
-def test_a_repetition_that_the_plan_names_is_no_deviation_and_no_recommendation(repo):
-    make_study(repo)
-    again_run(repo, 1, sha="a1")
-    put_run(  # the copy that the reproduction of the repetition needs
-        repo,
-        "rescore/calc-seed1-again-try1",
-        run_toml("c0ffee", protocol="score", sha="a1", hour=11),
-    )
-    study = read(repo)
-    assert any("seed 1: 2 completed runs" in d for d in study.deviations)
-    assert any(r.place == "report" for r in study.recommendations)
-    planned(repo, (1, 2, 3), (1,))
-    study = read(repo)
-    assert not [d for d in study.deviations if "seed 1" in d or "plan" in d]
-    assert not any(r.place == "report" for r in study.recommendations)
-    text = report_markdown(study)
-    assert (
-        "A second completed run of such a seed is no deviation"
-        in sections_of(text)["Runs and reproduction"]
-    )
-    assert "seed 1: 2 completed runs" not in text
 
 
 def test_the_deviations_say_whether_the_runs_were_compared_with_a_plan(repo):
     make_study(repo)
     section = sections_of(report_markdown(read(repo)))["Deviations"]
     assert "The runs were not compared with a plan" in section
-    planned(repo, (1, 2, 3, 4))
+    planned(repo, runs=3)
     section = sections_of(report_markdown(read(repo)))["Deviations"]
-    assert "The runs were compared with the plan of `regen/ui.toml`" in section
+    assert "compared with the stopping rule of the plan of `regen/ui.toml`" in section
+    assert "1 arm of a unit with a bundle" in section
     studyplan.write_ui(
         repo, studyplan.UiConfig(study="study", plan=studyplan.StudyPlan())
     )
     section = sections_of(report_markdown(read(repo)))["Deviations"]
     assert "The runs were not compared with a plan" in section
-
-
-REPEAT_HEADER = "unit | seed | run | repetition | same first prompt"
-
-
-def add_session(root: Path, name: str, prompt: str, reply: str | None) -> None:
-    path = root / STUDY / name / "run.toml"
-    path.write_text(
-        path.read_text() + f'[[session]]\nn = 1\nprompt_sha256 = "{prompt}"\n'
-    )
-    if reply is not None:
-        entry = {
-            "session": {"n": 1},
-            "reply": {"choices": [{"message": {"content": reply}}]},
-        }
-        (path.parent / "sessions.jsonl").write_text(json.dumps(entry) + "\n")
-
-
-def test_a_run_and_its_repetition_are_compared_by_prompt_reply_module_and_verdict(repo):
-    make_study(repo)
-    assert REPEAT_HEADER not in report_markdown(read(repo))
-    again_run(repo, 1, sha="a1")
-    add_session(repo, "calc-seed1-try1", "p1", "reply")
-    add_session(repo, "calc-seed1-again-try1", "p1", "reply")
-    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
-    # the first run of the seed is the first by name, whatever the names are
-    assert row == [UNIT, "1", "calc-seed1-again-try1", "calc-seed1-try1"] + ["yes"] * 4
-    again_run(repo, 1, sha="b1", accepted=False)
-    add_session(repo, "calc-seed1-again-try1", "p2", "other")
-    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
-    assert row[4:] == ["no"] * 4
-    again_run(repo, 1, sha="a1")
-    (repo / STUDY / "calc-seed1-again-try1" / "sessions.jsonl").unlink()
-    add_session(repo, "calc-seed1-again-try1", "p1", None)
-    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
-    assert row[4:] == ["yes", "-", "yes", "yes"]
-    put_run(repo, "calc-seed1-again-try1", run_toml("c0ffee", seed=1, sha="a1"))
-    (row,) = table_of(report_markdown(read(repo)), REPEAT_HEADER)[1:]
-    assert row[4:] == ["-", "-", "yes", "yes"]
-    assert read(repo).repeats[0]["again"] == "calc-seed1-try1"
 
 
 CODE_ONE = "x = 1\n"
@@ -2275,46 +2213,11 @@ def test_a_tie_for_the_most_common_value_names_no_reference_value(repo):
     assert read(repo).differences == study.differences
 
 
-def test_the_first_run_of_a_repeated_seed_is_the_one_that_started_first(repo):
-    make_study(repo)
-    name = "calc-seed1-again-try1"  # before calc-seed1-try1 by name, after it in time
-    put_run(repo, name, run_toml("c0ffee", seed=1, sha="a1", hour=12))
-    (row,) = read(repo).repeats
-    assert (row["run"], row["again"]) == ("calc-seed1-try1", name)
-
-
-def test_the_repetition_table_pairs_the_completed_runs_of_a_seed_by_any_name(repo):
-    make_study(repo)
-    put_run(repo, "calc-seed1-try2", run_toml("c0ffee", seed=1, sha="a1"))
-    put_run(repo, "calc-seed1-try3", run_toml("c0ffee", seed=1, sha="b1"))
-    study = read(repo)
-    assert [(r["run"], r["again"]) for r in study.repeats] == [
-        ("calc-seed1-try1", "calc-seed1-try2"),
-        ("calc-seed1-try1", "calc-seed1-try3"),
-    ]
-    assert [r["module"] for r in study.repeats] == ["yes", "no"]
-    planned(repo, (1, 2, 3), (1,))
-    again_run(repo, 1)  # three completed runs of the seed and a second repetition
-    study = read(repo)
-    assert len(study.repeats) == 3
-    # a repeated seed that the plan accepts has a row, whatever the names
-    for name in ("calc-seed1-try3", "calc-seed1-again-try1"):
-        (repo / STUDY / name / "run.toml").unlink()
-    study = read(repo)
-    assert not [d for d in study.deviations if "seed 1" in d]
-    assert [(r["run"], r["again"]) for r in study.repeats] == [
-        ("calc-seed1-try1", "calc-seed1-try2")
-    ]
-    text = sections_of(report_markdown(study))["Runs and reproduction"]
-    assert "completed run after the first" in text
-    assert "first completed run of its unit and seed" in text
-
-
 def test_a_completed_run_without_a_seed_is_shown_as_not_recorded(repo):
     make_study(repo)
     path = repo / STUDY / "calc-seed3-try1" / "run.toml"
     path.write_text(path.read_text().replace("seed = 3\n", ""))
-    planned(repo, (1, 2))
+    planned(repo, runs=2)
     study = read(repo)
     assert study.deviations == (
         (
@@ -2322,8 +2225,8 @@ def test_a_completed_run_without_a_seed_is_shown_as_not_recorded(repo):
             "plan does not name"
         ),
     )
-    planned(repo, (1, 2, 3))
-    assert any("seed 3: the plan names" in d for d in read(repo).deviations)
+    planned(repo, runs=3)
+    assert any("has the seed 3" in d for d in read(repo).deviations)
 
 
 def test_a_study_directory_outside_the_project_prints_no_path_of_the_machine(
@@ -2348,7 +2251,7 @@ def test_a_study_directory_outside_the_project_prints_no_path_of_the_machine(
     assert study.freeze_note in report_markdown(study)
 
 
-def test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_html_and_document(
+def test_the_integrity_order_tables_and_recorded_deviations_are_in_html_and_document(
     repo,
 ):
     from babregen.commands.add_deviation import append
@@ -2356,17 +2259,15 @@ def test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_ht
     sound_study(repo)
     put_run(
         repo,
-        "calc-seed1-again-try1",
+        "calc-seed1-try2",
         (repo / STUDY / "calc-seed1-try1" / "run.toml").read_text(),
     )
     append(repo / STUDY, 3, "The model server was down for an hour.")
     study = read(repo)
-    assert study.repeats and study.integrity and study.order and study.recorded
+    assert study.integrity and study.order and study.recorded
     page = report_html(study)
     cells = re.findall(r"<t[dh]>(.*?)</t[dh]>", page)
     for cell in (
-        "same first prompt",
-        "calc-seed1-again-try1",
         "not recorded",
         "earliest started",
         "controls",
@@ -2377,17 +2278,6 @@ def test_the_repetition_integrity_order_tables_and_recorded_deviations_are_in_ht
     assert "<li>D1 (clause 3): The model server was down for an hour.</li>" in page
     sections = report_document(study)["sections"]
     tables = [b for s in sections for b in s["blocks"] if b["type"] == "table"]
-    headers = [b["header"] for b in tables]
-    assert headers.count(
-        [
-            "unit", "seed", "run", "repetition", "same first prompt",
-            "same first reply", "same final module", "same verdict",
-        ]
-    ) == 1  # fmt: skip
-    repeat = next(
-        b for b in tables if b["header"][:4] == ["unit", "seed", "run", "repetition"]
-    )
-    assert repeat["rows"][0][2:4] == ["calc-seed1-again-try1", "calc-seed1-try1"]
     integrity = next(b for b in tables if b["header"][0] == "check")
     assert len(integrity["rows"]) == len(study.integrity)
     order = next(b for b in tables if b["header"][0] == "stage")
@@ -2458,7 +2348,6 @@ def change(root: Path, name: str, stale=(), runs=None, nodes=("conventions",)) -
 def planned_changes(root: Path, **expected) -> None:
     plan = studyplan.StudyPlan(
         units=(UNIT,),
-        seeds=(1, 2, 3),
         changes=tuple(
             studyplan.Change(name.replace("_", "-"), tuple(units))
             for name, units in expected.items()
@@ -3126,7 +3015,7 @@ def followed(
     write(
         repo,
         "regen/ui.toml",
-        f'format = 1\nstudy = "study2"\n[plan]\nunits = ["{UNIT}"]\nseeds = [11]\n'
+        f'format = 1\nstudy = "study2"\n[plan]\nunits = ["{UNIT}"]\n'
         '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n',
     )
     return read_study(load_spec(repo), repo / second)
@@ -3222,7 +3111,7 @@ def test_a_study_that_follows_another_compares_its_counts_with_it(repo):
         + row % ("I3", "sentence", "test_add", "change"),
     )
     applied_suggestions(repo, "test_new")
-    plan = f'units = ["{UNIT}"]\nseeds = [11, 12, 13, 14]\n'
+    plan = f'units = ["{UNIT}"]\n'
     follows = '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n'
     ui = 'format = 1\nstudy = "study2"\n[plan]\n' + plan
     write(repo, "regen/ui.toml", ui + follows)
@@ -3281,7 +3170,7 @@ def test_a_study_with_the_seeds_of_the_study_before_says_so(repo):
     text = run_toml("c0ffee", seed=int(seeds[0])) + "wrote_module = true\n"
     write(repo, f"{second}/calc-seed{seeds[0]}-try1/run.toml", text)
     follows = '[plan.follows]\nstudy = "study"\n'
-    plan = f'units = ["{UNIT}"]\nseeds = [{seeds[0]}]\n'
+    plan = f'units = ["{UNIT}"]\n'
     write(
         repo, "regen/ui.toml", 'format = 1\nstudy = "study2"\n[plan]\n' + plan + follows
     )

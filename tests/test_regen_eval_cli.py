@@ -771,7 +771,6 @@ def test_building_the_parser_and_a_plain_report_import_no_driver(tmp_path):
 PLAN_FILE = """
 [plan]
 units = ["samplepkg.core.calc"]
-seeds = [1, 2]
 mutate_timeout = 10
 attempts = 3
 
@@ -780,10 +779,6 @@ name = "calc-positive"
 unit = "samplepkg.core.calc"
 expected = "accepted"
 source = "module"
-
-[[plan.repetitions]]
-unit = "samplepkg.core.calc"
-seed = 1
 """
 
 

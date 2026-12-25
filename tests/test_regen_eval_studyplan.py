@@ -15,6 +15,7 @@ import pytest
 
 from babregen import studyplan as config
 from babregen._tools import ConfigurationError
+from babregen.limits import Limits
 
 pytestmark = pytest.mark.regen
 
@@ -81,7 +82,6 @@ def test_the_study_is_a_name_below_regen_runs_and_is_left_out_if_not_set(tmp_pat
 PLAN = """
 [plan]
 units = ["samplepkg.core.calc"]
-seeds = [1, 2, 3]
 mutate_timeout = 10
 attempts = 3
 tries = 2
@@ -116,7 +116,8 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
     ]
     assert plan.control("calc_minus").expected == "rejected"
     assert plan.control("nope") is None
-    assert plan.runs == tuple(("samplepkg.core.calc", seed) for seed in (1, 2, 3))
+    assert plan.arms == (("samplepkg.core.calc", "full"),)
+    assert plan.limits == Limits()
     assert (plan.mutate_timeout, plan.attempts, plan.tries) == (10, 3, 2)
     # the interface writes the file when the protocol changes: the plan is kept
     config.write_ui(
@@ -129,34 +130,46 @@ def test_the_plan_of_a_study_is_a_table_of_the_tracked_file(tmp_path):
     assert config.load_ui(tmp_path).plan is None
     _ui(tmp_path, head + '[plan]\nunits = ["a.b"]\n')
     open_ = config.load_ui(tmp_path).plan
-    assert (open_.mutate_timeout, open_.attempts, open_.tries, open_.runs) == (
-        None,
-        None,
-        None,
-        (),
-    )
+    assert (open_.mutate_timeout, open_.attempts, open_.tries) == (None, None, None)
+    assert (open_.bundles, open_.limits) == (("full",), Limits())
 
 
-def test_the_plan_may_name_the_files_of_the_setup(tmp_path):
-    """The key ``setup`` lists file names below ``<study>/setup/``, and a write keeps it."""
+LIMITS = """
+[plan.limits]
+failures = 15
+runs = 40
+hours = 2.5
+first_seed = 100
+"""
+
+
+def test_the_plan_names_the_bundles_and_the_limits_of_the_stopping_rule(tmp_path):
+    """Decision stopping-rule: a plan holds limits in place of seeds."""
     head = 'format = 1\nstudy = "study"\n'
-    text = head + PLAN.replace(
-        "mutate_timeout = 10",
-        'mutate_timeout = 10\nsetup = ["model-sha256.txt", "pytest.log"]',
-    )
-    _ui(tmp_path, text)
+    two = PLAN.replace("tries = 2", 'tries = 2\nbundles = ["full", "contract"]')
+    _ui(tmp_path, head + two + LIMITS)
     ui = config.load_ui(tmp_path)
-    assert ui.plan.setup == config.SETUP_FILES
-    config.write_ui(tmp_path, ui)
-    assert config.load_ui(tmp_path) == ui
-    for odd, said in (
-        ('["a/b.txt"]', "is not the name of a file"),
-        ('["x.log", "x.log"]', "setup lists a file twice"),
-        ('"pytest.log"', "plan.setup must be an array"),
-    ):
-        _ui(tmp_path, text.replace('["model-sha256.txt", "pytest.log"]', odd))
-        with pytest.raises(ConfigurationError, match=said):
-            config.load_ui(tmp_path)
+    assert ui.plan.limits == Limits(15, 40, 2.5, 100)
+    assert ui.plan.arms == (
+        ("samplepkg.core.calc", "full"),
+        ("samplepkg.core.calc", "contract"),
+    )
+    config.write_ui(
+        tmp_path, config.UiConfig(protocol="p", study="study", plan=ui.plan)
+    )
+    assert config.load_ui(tmp_path).plan == ui.plan
+    written = (tmp_path / "regen" / "ui.toml").read_text()
+    assert "[plan.limits]\nfailures = 15\nruns = 40\nhours = 2.5\n" in written
+    # a limit that is left out has its default, and hours may be a whole number
+    _ui(tmp_path, head + PLAN + "[plan.limits]\nhours = 3\n")
+    assert config.load_ui(tmp_path).plan.limits == Limits(hours=3)
+    assert config.plan_words(ui.plan)[2:4] == [
+        "bundles: full, contract",
+        (
+            "stopping rule: each unit with each bundle runs seed after seed from seed 100 "
+            "until 15 runs failed, 40 runs are done or 2.5 hours are used"
+        ),
+    ]
 
 
 def test_a_control_may_name_what_its_candidate_is_made_from(tmp_path):
@@ -177,8 +190,20 @@ def test_a_control_may_name_what_its_candidate_is_made_from(tmp_path):
     ("text", "said"),
     [
         (PLAN.replace("tries = 2", "trys = 2"), "unknown key plan.'trys'"),
-        (PLAN.replace("seeds = [1, 2, 3]", 'seeds = "1"'), "plan.seeds must be an array"),
-        (PLAN.replace("seeds = [1, 2, 3]", "seeds = [1, 1]"), "seeds lists a seed twice"),
+        (PLAN.replace("tries = 2", 'bundles = "full"'), "plan.bundles must be an array"),
+        (PLAN.replace("tries = 2", 'bundles = ["lean"]'), "bundles must name one or more"),
+        (PLAN.replace("tries = 2", "bundles = []"), "bundles must name one or more"),
+        (PLAN.replace("tries = 2", 'bundles = ["full", "full"]'), "a bundle twice"),
+        (PLAN.replace("tries = 2", "seeds = [1]"), "unknown key plan.'seeds'"),
+        (PLAN.replace("tries = 2", "repetitions = []"), "unknown key plan.'repetitions'"),
+        (PLAN.replace("tries = 2", "setup = []"), "unknown key plan.'setup'"),
+        (PLAN + "[plan.limits]\nfailures = 0\n", "limits: failures must be a whole number"),
+        (PLAN + "[plan.limits]\nruns = 0\n", "limits: runs must be a whole number"),
+        (PLAN + "[plan.limits]\nfirst_seed = -1\n", "limits: first_seed must be"),
+        (PLAN + "[plan.limits]\nhours = 0\n", "hours must be positive and finite"),
+        (PLAN + "[plan.limits]\nhours = inf\n", "hours must be positive and finite"),
+        (PLAN + "[plan.limits]\nruns = 1.5\n", "plan.limits.runs must be an integer"),
+        (PLAN + "[plan.limits]\nseeds = 3\n", "unknown key plan.limits.'seeds'"),
         (PLAN.replace("mutate_timeout = 10", "mutate_timeout = 0"), "at least 1"),
         (PLAN.replace('"rejected"', '"failed"'), "expected must be one of"),
         (PLAN.replace('name = "calc_minus"', 'name = "calc-positive"'), "a control twice"),
@@ -203,58 +228,12 @@ def test_a_plan_without_a_study_directory_is_refused(tmp_path):
         config.load_ui(tmp_path)
 
 
-REPEAT = PLAN + """
-[[plan.repetitions]]
-unit = "samplepkg.core.calc"
-seed = 1
-"""
 HEAD = 'format = 1\nstudy = "study"\n'
 
 
-def test_the_plan_may_name_a_completed_run_that_is_repeated(tmp_path):
-    """A protocol can plan one seed a second time. Without the key no page could lead to
-    that run, and the plan counted one run too few."""
-    _ui(tmp_path, HEAD + REPEAT)
-    plan = config.load_ui(tmp_path).plan
-    assert plan.repetitions == (("samplepkg.core.calc", 1),)
-    assert len(plan.runs) == 3 and plan.planned == 4
-    # the interface keeps the key when it writes the file
-    config.write_ui(tmp_path, config.UiConfig(study="study", plan=plan))
-    assert config.load_ui(tmp_path).plan == plan
-    assert "[[plan.repetitions]]" in (tmp_path / "regen/ui.toml").read_text()
-    # a plan without the key repeats nothing
-    _ui(tmp_path, HEAD + PLAN)
-    again = config.load_ui(tmp_path).plan
-    assert again.repetitions == () and again.planned == 3
-
-
-@pytest.mark.parametrize(
-    ("text", "said"),
-    [
-        (REPEAT.replace("seed = 1\n", "seed = 9\n"), "repeats no run of the plan"),
-        (REPEAT.replace('unit = "samplepkg.core.calc"\nseed = 1', 'unit = "a.b"\nseed = 1'),
-         "repeats no run of the plan"),
-        (REPEAT + '\n[[plan.repetitions]]\nunit = "samplepkg.core.calc"\nseed = 1\n',
-         "repetitions names a run twice"),
-        (REPEAT.replace("seed = 1\n", 'seed = "1"\n'),
-         "plan.repetitions.seed must be an integer"),
-        (REPEAT.replace("seed = 1\n", ""), "a repetition of plan.repetitions lacks seed"),
-        (REPEAT.replace("seed = 1\n", "seed = 1\ntry = 2\n"),
-         "unknown key plan.repetitions.'try'"),
-        (PLAN.replace("tries = 2\n", "tries = 2\nrepetitions = [1]\n"),
-         "plan.repetitions must be an array of tables"),
-    ],
-)  # fmt: skip
-def test_a_repetition_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said):
-    _ui(tmp_path, HEAD + text)
-    with pytest.raises(ConfigurationError) as caught:
-        config.load_ui(tmp_path)
-    assert said in str(caught.value)
-
-
 def test_a_plan_file_holds_the_one_table_and_is_read_as_strictly(tmp_path):
-    plan = config.load_plan(REPEAT, "plan.toml")
-    _ui(tmp_path, HEAD + REPEAT)
+    plan = config.load_plan(PLAN, "plan.toml")
+    _ui(tmp_path, HEAD + PLAN)
     assert plan == config.load_ui(tmp_path).plan
     for text, said in (
         ("[plan", "plan.toml: invalid TOML"),
@@ -270,7 +249,7 @@ def test_a_plan_file_holds_the_one_table_and_is_read_as_strictly(tmp_path):
 
 
 def test_the_words_of_a_plan_say_what_the_protocol_record_states(tmp_path):
-    words = config.plan_words(config.load_plan(REPEAT, "plan.toml"))
+    words = config.plan_words(config.load_plan(PLAN, "plan.toml"))
     assert words == [
         (
             "controls: 2\n"
@@ -278,32 +257,29 @@ def test_the_words_of_a_plan_say_what_the_protocol_record_states(tmp_path):
             "  calc_minus (samplepkg.core.calc): must be rejected"
         ),
         "units: samplepkg.core.calc",
-        "seeds: 1, 2, 3",
+        "bundles: full",
         (
-            "runs: 3 runs, one for each unit and seed, and 1 repetition: "
-            "samplepkg.core.calc, seed 1"
+            "stopping rule: each unit with each bundle runs seed after seed from seed "
+            "1 until 5 runs failed, 30 runs are done or 8 hours are used"
         ),
         "time limit of the mutation analysis: 10 seconds",
         "attempts of a run: 3",
         "tries of one unit and seed after an aborted run: 2",
-        "files of the setup: none",
         "generator: open",
     ]
     open_ = config.plan_words(
         config.load_plan(
-            '[plan]\nunits = ["a.b"]\nseeds = [4]\nsetup = ["pytest.log"]\n'
+            '[plan]\nunits = ["a.b"]\n'
             '[[plan.controls]]\nname = "c"\nunit = "a.b"\nexpected = "rejected"\n'
             'source = "docstring"\n',
             "p",
         )
     )
     assert open_[0].endswith("must be rejected, made from the docstring of the unit")
-    assert open_[3] == "runs: 1 run, one for each unit and seed, no repetition"
     assert open_[4:] == [
         "time limit of the mutation analysis: open",
         "attempts of a run: open",
         "tries of one unit and seed after an aborted run: open",
-        "files of the setup: pytest.log",
         "generator: open",
     ]
 
@@ -498,7 +474,7 @@ def test_the_plan_may_name_the_changes_after_the_runs(tmp_path):
         config.Change("1-outside", ()),
         config.Change("2-unit", ("samplepkg.core.calc",)),
     )
-    assert plan.planned == 3  # a regeneration after a change is no run of the plan
+    assert len(plan.arms) == 1  # a regeneration after a change is no run of the plan
     assert config.plan_words(plan)[-1] == (
         "changes after the runs: 2: 1-outside makes no unit stale; 2-unit makes "
         "samplepkg.core.calc stale"

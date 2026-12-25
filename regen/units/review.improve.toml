@@ -109,8 +109,8 @@ decisions = ["report-to-records", "suggestions-are-accepted-by-a-person"]
 id = "IMP-3"
 scope = "apply"
 invariant = """
-apply refuses a study that is not complete: a planned run or repetition is neither completed
-nor out of tries. It refuses a tree that is not clean, anything staged in the whole repository, also outside
+apply refuses a study that is not complete: the stopping rule of its plan has not stopped every
+arm. It refuses a tree that is not clean, anything staged in the whole repository, also outside
 the project, and a file that the suggestions were made from that is neither as it was then nor
 as the first patches leave it, and then changes nothing. Otherwise it commits each accepted
 patch that is not applied alone, with the item in the message, and the finished study stays as
@@ -123,7 +123,7 @@ study that changed after it ran would no longer say what happened."""
 evaluations = [
     "test_the_intake_writes_patches_only_and_apply_commits_each_one_alone",
     "test_apply_refuses_a_study_with_runs_of_the_plan_missing",
-    "test_apply_counts_a_seed_whose_tries_are_all_used_as_ended",
+    "test_apply_waits_for_a_stuck_seed_until_a_deviation_leaves_it_out",
     "test_apply_refuses_anything_staged_elsewhere_in_the_repository",
     "test_a_failed_commit_is_undone_and_a_second_apply_commits_the_rest",
     "test_apply_refuses_an_input_that_changed_after_the_intake",
