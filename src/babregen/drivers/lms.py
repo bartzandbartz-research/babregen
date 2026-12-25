@@ -243,7 +243,8 @@ def _on_disk(lms: str, model: Known) -> tuple[dict, str] | None:
                 continue
             return entry, str(entry["indexedModelIdentifier"])
         wanted = str(entry["modelKey"]) + model.variant
-        if wanted not in entry["variants"]:
+        # ``lms load`` takes the key without the build and loads the selected one
+        if wanted not in entry["variants"] or entry.get("selectedVariant") != wanted:
             continue
         for build in _json(lms, "ls", str(entry["modelKey"])):  # type: ignore[attr-defined]
             if build.get("modelKey") == wanted:
@@ -466,7 +467,7 @@ def ready(
         _call(
             lms,
             "load",
-            key + model.variant,
+            key,
             "--context-length",
             str(CONTEXT_LENGTH),
             "--parallel",

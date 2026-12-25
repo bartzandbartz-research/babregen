@@ -70,6 +70,7 @@ class Machine:
             "modelKey": KEY,
             "indexedModelIdentifier": KEY,
             "variants": [KEY + "@bf16"],
+            "selectedVariant": KEY + "@bf16",
             "sizeBytes": 63 * 10**9,
         }
         small = {
@@ -196,7 +197,7 @@ def test_the_model_is_loaded_hashed_and_checked(machine):
     assert loaded.sha256 == manifest(*PARTS)
     assert machine.calls("server")[1] == ["server", "start"]
     assert machine.calls("load") == [
-        ["load", KEY + "@bf16", "--context-length", "65536", "--parallel", "1"]
+        ["load", KEY, "--context-length", "65536", "--parallel", "1"]
         + ["--identifier", KEY, "--yes"]
     ]
     generator = loaded.generator()
