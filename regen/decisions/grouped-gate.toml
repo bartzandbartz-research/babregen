@@ -6,7 +6,8 @@
 
 title = "The gate asks one question for each group of survivors at one place, with an exception for each member"
 date = 2026-12-23
-status = "active"
+# Superseded on 2026-12-26 by one-mechanism-for-judgements: the review pages were deleted.
+status = "superseded"
 driver = """
 The gate asked one question for each surviving mutant (decision one-step-gate). In the study on
 cmaregen of December 2026 the unit cmaregen.update had 14 survivors. Eleven of them change one
@@ -71,9 +72,6 @@ and say how many were left out and why. The same holds in the coding for three i
 suggestion in one failure pattern. The draw and its probability are not changed."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-24"
 evidence = [
-    "file:src/babregen/review/gate.py",
-    "file:src/babregen/review/_sealed.py",
-    "file:src/babregen/review/results.py",
     "file:regen/decisions/one-step-gate.toml",
     "file:regen/decisions/one-step-coding.toml",
     "file:regen/decisions/no-backward-compatibility.toml",

@@ -347,19 +347,3 @@ def test_a_repository_that_is_not_under_git_cannot_be_scored_for_its_base(tmp_pa
     root = make_sample_repo(tmp_path / "plain")
     with pytest.raises(ConfigurationError, match="not inside a git repository"):
         mutation_score(load_spec(root), "core.calc", python=PY, timeout=60)
-
-
-def test_the_file_of_mutate_is_read_by_the_review_formats_and_written_back_byte_for_byte(
-    git_repo, tmp_path
-):
-    from babregen.review import dump, load
-
-    out = tmp_path / "mutants.toml"
-    argv = ["--root", str(git_repo), "mutate", "core.calc", "--python", str(PY)]
-    assert main([*argv, "--timeout", "90", "--out", str(out)]) == 1
-    data = load(out, "mutation")
-    assert dump("mutation", data) == out.read_text(encoding="utf-8")
-    assert list(data["mutant"][0]) == [
-        "id", "line", "end_line", "operator", "original", "mutated", "diff", "killed",
-        "detail",
-    ]  # fmt: skip

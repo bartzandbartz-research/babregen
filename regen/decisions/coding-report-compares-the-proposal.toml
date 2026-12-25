@@ -27,7 +27,6 @@ decision protects this: the comparison can be read again at any time after a cod
 rater sees a proposal through this command before the final answer."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
 evidence = [
-    "file:tests/test_regen_eval_review_coding.py",
 ]
 
 [[alternatives]]

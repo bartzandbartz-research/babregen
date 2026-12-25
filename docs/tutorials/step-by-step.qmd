@@ -1313,23 +1313,19 @@ stage it names the commands and the section of this page that introduces them.
 | setup | `shasum`, `pytest` | not shown |
 | runs | `babregen run` | @sec-local |
 | reproduction | `babregen rescore` | one candidate, with `score`, in @exm-rescore |
-| gate on the surviving mutants | `babregen gate` | not shown |
-| coding of the rejected runs | `babregen coding` | not shown |
-| results | `babregen gate report`, `babregen coding report`, `babregen report`, `babregen check` | the check in @sec-faults |
+| gate on the surviving mutants | `babregen` | not shown |
+| coding of the rejected runs | `babregen` | not shown |
+| results | `babregen report`, `babregen check` | the check in @sec-faults |
 
 : The stages of a study and the sections of this page that introduce their commands. {#tbl-study-stages}
 
-Four commands belong to a study and are run nowhere on this page: `rescore`, `gate`,
-`coding` and `report`. The page [Commands](../commands.qmd) shows each of them with
+Two commands belong to a study and are run nowhere on this page: `rescore` and
+`report`. The page [Commands](../commands.qmd) shows each of them with
 an example.
 
-A study fixes two things that you choose. The first is the generator.
-[Scoring and regeneration](../drivers.qmd) lists the options of `babregen run` and
-defines the hash of a model that is a folder. The second is the
-agents of the gate and of the coding. `gate prepare` and `coding prepare` write a brief
-for the agent, so a script or a program that starts an agent session with the brief can
-take that role. [The two human steps](../review.qmd) has the flow of commands, with the
-files that each step writes.
+A study fixes the generator. [Scoring and regeneration](../drivers.qmd) lists the options of
+`babregen run` and defines the hash of a model that is a folder. The gate and the coding are
+questions that `babregen` asks a person; the answers go to `decisions.toml`.
 
 ## Summary {#sec-summary}
 

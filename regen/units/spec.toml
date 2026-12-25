@@ -504,36 +504,6 @@ kind = "test"
 note = "loads the records of this repository to build the bundles of three units"
 
 [[consumers]]
-ref = "src/babregen/commands/coding.py"
-kind = "code"
-note = "calls or imports `RegenSpec`"
-
-[[consumers]]
-ref = "src/babregen/commands/gate.py"
-kind = "code"
-note = "calls or imports `RegenSpec`"
-
-[[consumers]]
-ref = "src/babregen/review/formats.py"
-kind = "code"
-note = "calls or imports `toml_string`"
-
-[[consumers]]
-ref = "src/babregen/review/gate.py"
-kind = "code"
-note = "calls or imports `RegenSpec`"
-
-[[consumers]]
-ref = "tests/gate_project.py"
-kind = "test"
-note = "imports the module"
-
-[[consumers]]
-ref = "src/babregen/review/coding.py"
-kind = "code"
-note = "calls or imports `RegenSpec`"
-
-[[consumers]]
 ref = "src/babregen/commands/rescore.py"
 kind = "code"
 note = "takes the loaded spec as the argument of its handler"
@@ -545,12 +515,6 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_study.py"
 kind = "test"
-
-[[consumers]]
-ref = "src/babregen/commands/_study.py"
-kind = "code"
-note = """
-gate prepare and coding prepare ask whether the machine part of the study is closed and committed"""
 
 [[consumers]]
 ref = "src/babregen/studyplan.py"
@@ -734,11 +698,6 @@ kind = "test"
 note = "loads the evidence records that a run wrote and expects SpecError for an unknown unit"
 
 [[consumers]]
-ref = "tests/coding_project.py"
-kind = "test"
-note = ""
-
-[[consumers]]
 ref = "src/babregen/state.py"
 kind = "code"
 
@@ -765,3 +724,11 @@ kind = "test"
 [[consumers]]
 ref = "src/babregen/decide/items.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/decide/answers.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/study_help.py"
+kind = "test"

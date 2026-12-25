@@ -24,7 +24,6 @@ from babregen.spec import SpecError, similar
 __all__ = [
     "EXAMPLES",
     "EXPLANATIONS",
-    "TEMPLATES",
     "Explanation",
     "example_text",
     "explain_text",
@@ -789,38 +788,6 @@ the entry. Each loads with the strict loader.
 """
 
 
-TEMPLATES: dict[str, str] = {
-    "agents": """\
-# regen/agents.toml: the proposers that the graphical interface runs for the gate and for
-# the coding (`babregen-slm start`, package babregen-slm). Only a person writes this file, in
-# an editor; the browser has no form for a command line. A command runs only after you
-# approved it once in a terminal: `babregen-slm start` asks for it and shows every
-# argument in full, the working directory, the resolved program and the time limit, and a
-# changed command, role or project needs a new approval.
-#
-# The command is a list of arguments: the program after `--` of `babregen gate prepare` or
-# of `babregen coding prepare`. No shell is involved and nothing is expanded except the words
-# {pass} and {dir}, which babregen replaces: {pass} is honest or planted, and {dir} is the
-# review directory. The proposer starts in the project root, without standard input. It runs
-# with the pass honest and, if an item was drawn, once more with the pass planted. Its output
-# is kept in sealed/propose.log, which the rater does not open.
-
-format = 1
-
-[[agent]]
-role = "gate-propose"                  # writes a proposal for each surviving mutant
-argv = ["<program>", "<script>", "{pass}", "{dir}"]
-timeout_s = 900
-
-[[agent]]
-role = "coding-propose"                # writes a suggestion for each rejected run
-argv = ["<program>", "<script>", "{pass}", "{dir}"]
-timeout_s = 900
-""",
-}
-"""Templates of files that are no record: what ``babregen help example`` prints for them."""
-
-
 def example_text(kind: str) -> str:
     """The example record of a kind, as ``babregen help example`` prints it.
 
@@ -843,10 +810,9 @@ def example_text(kind: str) -> str:
         print(example_text("decision"))
         ```
     """
-    kinds = {**EXAMPLES, **TEMPLATES}
-    if kind not in kinds:
+    if kind not in EXAMPLES:
         raise SpecError(
-            f"unknown record kind '{kind}'; the kinds are {', '.join(kinds)}",
-            suggestion=similar(kind, kinds),
+            f"unknown record kind '{kind}'; the kinds are {', '.join(EXAMPLES)}",
+            suggestion=similar(kind, EXAMPLES),
         )
-    return kinds[kind]
+    return EXAMPLES[kind]

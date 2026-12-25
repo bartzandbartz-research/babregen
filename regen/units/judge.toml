@@ -449,34 +449,9 @@ evaluations = [
 ]
 
 [[consumers]]
-ref = "src/babregen/review/coding.py"
-kind = "code"
-note = "calls or imports `sha256`, `utc_now`"
-
-[[consumers]]
-ref = "src/babregen/review/gate.py"
-kind = "code"
-note = "calls or imports `utc_now`"
-
-[[consumers]]
 ref = "src/babregen/decide/runs.py"
 kind = "code"
 note = "calls or imports `sha256`"
-
-[[consumers]]
-ref = "tests/gate_project.py"
-kind = "test"
-note = "calls or imports `utc_now`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_gate.py"
-kind = "test"
-note = "calls or imports `utc_now`"
-
-[[consumers]]
-ref = "tests/coding_project.py"
-kind = "test"
-note = "hashes the proposal and the own answers files, as the commands do"
 
 [[intent]]
 id = "JDG-13"
@@ -572,11 +547,6 @@ note = "runs the evaluation files with evaluate and its options, and holds the c
 ref = "tests/test_regen_eval_observe.py"
 kind = "test"
 note = "compares the counts of a run with Tally"
-
-[[consumers]]
-ref = "src/babregen/review/_sealed.py"
-kind = "code"
-note = ""
 
 [[consumers]]
 ref = "src/babregen/walk.py"

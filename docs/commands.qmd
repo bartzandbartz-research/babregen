@@ -31,8 +31,6 @@ refused).
 | [`redraft`](#redraft) | compare the draft of `unit` with the unit records of a commit | yes | no |
 | [`help`](#help) | explain a check ID, or print an example or the JSON Schema of a record kind | no | with `-o` |
 | [`add`](#add) | add a decision record, an intent item, a consumer, a deviation, an observation or a suggestion | yes | the record |
-| [`coding`](#coding) | code the failures of rejected runs: one offline page, one question for each cause, a sealed draw | yes | a review directory |
-| [`gate`](#gate) | rate the surviving mutants on one offline page, with sealed planted proposals | yes | a review directory |
 | [`run`](#run) | regenerate a unit with a local model | yes | a run directory |
 
 : The commands. {#tbl-commands}
@@ -576,10 +574,9 @@ plan or of a seed before the first are deviations. A seed that a deviation of
 were not compared with one, and a unit and seed with two completed runs stays a
 deviation.
 
-The section on the coding of the rejected runs has one row for each coded run: its item, the
-category of the suggestion that the page showed, and its category (`coding/categories.toml`).
-It counts by item how many planted and how many honest suggestions were followed and lists the
-drawn items. A coding directory of an earlier babregen is named as not read.
+The sections on the gate and on the coding come from the answers in `decisions.toml`: one
+row for each survivor and for each rejected run that a person answered. A run that was made
+under the contract bundle is not asked.
 
 The section on the changes reads the directory `change/` below the study directory. Each
 change of a record after the runs has one directory there, `change/<name>/`. It holds
@@ -615,7 +612,7 @@ ambiguous, a symbolic link or outside the run directory is a difference, and suc
 not opened. Where two values tie for the most common one, every record of the group differs.
 A line for each difference names the file or the run. Each difference is also a deviation. A table of the
 order in time gives the earliest start and the latest end of the controls, the
-runs, the reproduction, the ratings of the gate and of the coding (their `rating.toml`) and the runs of the changes, and a stage that begins before the previous one has ended is a deviation. The report opens nothing below a
+runs, the reproduction, the answers of the gate and of the coding (`decided_at` in `decisions.toml`) and the runs of the changes, and a stage that begins before the previous one has ended is a deviation. The report opens nothing below a
 directory named `sealed` or `proposals`.
 
 The part on the deviations lists the blocks of `deviations.toml` (see
@@ -648,10 +645,8 @@ The command finds the files by their place:
 | `mutation/<file>.toml` | the mutants of one unit | `babregen mutate --out` |
 | `<run>/bundle.md` | the bundle that the run was given | `babregen run` |
 | `rescore/<run>/run.toml` | a run scored again | `babregen rescore --out` |
-| `gate/rating.toml` | only the times `rated_at` of the ratings | `babregen gate intake` |
 | `deviations.toml` | the deviations that a person recorded | `babregen add deviation` |
-| `gate/verdicts.toml` | the ratings of the surviving mutants, each with its item, the answer to its item and the shown and the honest proposal | `babregen gate intake` |
-| `coding/categories.toml` | the categories of the rejected runs, each with the shown and the honest suggestion | `babregen coding intake` |
+| `decisions.toml` | the answers of a person on the surviving mutants and on the rejected runs | [`babregen`](#walk) |
 
 : Where `babregen report` reads. {#tbl-report-places}
 
@@ -661,8 +656,7 @@ whether a case was planned: a unit and seed with two completed runs, more than o
 commit or generator, a protocol record without an approver or without a citation at the
 base commit. A report is no check of the study: it recomputes the hashes of
 the part on the integrity of the archive and trusts the other numbers of the files.
-`gate check`, `coding check` and `rescore` verify the gate, the coding and the
-reproduction.
+`rescore` verifies the reproduction; the answers are the judgement of a person.
 
 The recommendations come from fixed rules (@tbl-report-rules), and the tool acts on none.
 Each one has a number (R1, R2, ...), a priority, the finding with its counts, the evidence
@@ -679,7 +673,7 @@ no change.
 | harness | a control against its expectation; a run that is not reproduced | the control or the runs |
 | study | runs not scored again; survivors without a verdict; rejected runs without a category | the command of the step |
 | specification | a survivor with the verdict `gap` | the line and the change of the mutant, the reason of the rater |
-| specification, generator, harness | a category of the coding, with the change of [`coding report`](review.qmd) | what each attempt of the run gave |
+| specification, generator, harness | a category of the coding | what each attempt of the run gave |
 | specification | an evaluation that the first scored candidate fails in two or more runs of a unit and in at least half of them | the failure text, the intent item, the lines that the passing repair changes, the categories of the rejected runs |
 | generator | attempts without a candidate, by their class (`no_module`, `unchanged`, ...) | the runs, and for `no_module` whether the fences of the reply match |
 | generator | attempts with `fence_lengths`: the module was read from a reply that ends with a fence of another length | the pairs of lengths and the runs; nothing is required |
@@ -811,9 +805,8 @@ babregen("help", "eval3", rooted=False)
 
 ### An example of a record {#help-example}
 
-`babregen help example {agents,architecture,decision,unit}` prints one complete, valid, commented record
-that uses the names of the sample repository, with folded prose; `agents` prints the template of
-`regen/agents.toml`, which is no record. It needs no `regen/` tree.
+`babregen help example {architecture,decision,unit}` prints one complete, valid, commented record
+that uses the names of the sample repository, with folded prose. It needs no `regen/` tree.
 
 ```{python}
 babregen("help", "example", "decision", head=14, rooted=False)
@@ -1033,165 +1026,6 @@ suggestion that is accepted or rejected are refused with exit code 2.
 A person rejects a suggestion by appending `status = "rejected"` to the record in an editor.
 Since version 0.28.0.
 
-## coding {#coding}
-
-`babregen coding prepare DIR RUN... [--rater NAME] -- ARGV...`,
-`babregen coding intake DIR FILE`, `babregen coding check DIR` and `babregen coding report DIR`
-are the first of the two human steps: a person codes why rejected runs were rejected (records,
-generator, evaluation or unknown) on one page, one question for each item, with the suggestion
-of an agent, and a sealed draw plants a suggestion for another category with probability 0.1.
-`DIR` is a new directory below `regen/runs/` that holds no `run.toml`, and each `RUN` is the
-directory of a rejected or aborted run (`babregen score --out`).
-
-`prepare` writes `coding.toml` and `BRIEF.md`, runs the proposer `ARGV` for the honest
-suggestions, forms the items, draws, runs the proposer again if an item was drawn, seals and
-writes the page `coding.html`. In each word of `ARGV`, `{pass}` is replaced by `honest` or
-`planted` and `{dir}` by `DIR`. A step whose file exists is not repeated. The command prints
-counts, the size of the largest request to a model and the page, never a category, a reason or
-whether an item was drawn; the output of the proposer is in `DIR/sealed/propose.log`. `intake`
-takes the downloaded file in as `rating.toml`, writes `categories.toml` with the answer to an
-item as the category of each of its runs, prints which items were drawn and whether the answer
-followed, and removes `DIR/.gitignore`. `check` can run at any time and says how far the coding
-has come. Exit 0 is success; exit 1 means that content which was checked fails (a number, a
-hash, a file that breaks its format, a proposer that did not deliver); exit 2 means a wrong
-argument, a missing file, a step taken out of order or a target that exists. A page is built,
-taken in and verified by the babregen that started the session: with another version `check`
-compares no page hash and prints a note that names the version, and `prepare` and `intake`
-refuse. [The two human steps](review.qmd#sec-coding-protocol) gives the items, the files and
-the contract of the proposer.
-
-In a study, which is the directory that `regen/ui.toml` names ([`plan`](#plan)), `coding
-prepare` and `gate prepare` come after the machine part. A `DIR` inside the study directory is
-refused with exit 2 until every run with a verdict is reproduced (`babregen rescore`) and
-no file of the controls, the mutation analysis, the runs and the reproduction
-is new or changed against the last commit. The message names the command to type. The
-reason is that a gate and a coding commit only their own files: an archive that is not
-committed when they start stays out of the history of the study. A directory outside the
-study directory is not asked, and neither is a project without a study.
-
-`babregen coding report DIR` prints what a finished coding says: the categories per unit, every
-run with its item, the suggestion shown and its category, how many planted and how many honest
-suggestions were followed, and for each category the change that is due and the runs it
-concerns. It reads `coding.toml`, `seal.toml`, `rating.toml` and `categories.toml` only, writes
-nothing and is no check. Before `categories.toml` exists it exits with 2.
-
-```{python}
-#| echo: false
-bad = Path(tmp.name) / "bad.py"
-bad.write_text('"""Calculator."""\n\n\ndef add(a: int, b: int) -> int:\n    return a - b\n')
-_ = subprocess.run(
-    [sys.executable, "-m", "babregen", "--root", str(root), "score", "core.calc", str(bad),
-     "--out", "regen/runs/study/run-1"],
-    cwd=root, capture_output=True, text=True, check=False,
-)
-# A proposer for the example: it writes the same suggestion for every run that it is asked for.
-coder = Path(tmp.name) / "suggest.py"
-_ = coder.write_text('''import pathlib, sys, tomllib
-
-name, directory = sys.argv[1:3]
-sealed = pathlib.Path(directory) / "sealed"
-if name == "honest":
-    asked = tomllib.loads((pathlib.Path(directory) / "coding.toml").read_text())["run"]
-    rows, target = [(r["name"], "generator") for r in asked if r["pattern"]], "proposals"
-else:
-    asked = tomllib.loads((sealed / "draw.toml").read_text())["drawn"]
-    rows, target = [(d["run"], d["category"]) for d in asked], "planted"
-text = 'format = 1\\nproposed_by = "example"\\n'
-for run, category in rows:
-    text += f'\\n[[proposal]]\\nrun = "{run}"\\ncategory = "{category}"\\n'
-    text += 'cause = "The rebuild subtracts."\\nreason = "The contract says that add adds."\\n'
-(sealed / f"{target}.toml").write_text(text)
-''')
-```
-
-```{python}
-babregen("coding", "prepare", "regen/runs/study/coding", "regen/runs/study/run-1",
-         "--", "python3", str(coder), "{pass}", "{dir}",
-         keep=lambda x: x.startswith(("sealed", "largest", "next")))
-babregen("coding", "check", "regen/runs/study/coding")
-```
-
-## gate {#gate}
-
-`babregen gate prepare DIR REPORT... [--rater NAME] -- ARGV...`,
-`babregen gate intake DIR FILE`, `babregen gate check DIR` and `babregen gate report DIR` are
-the second human step: a person rates the surviving mutants (gap, output, equivalent or
-unknown) on one page. The page asks one question for each item, the survivors of one place for
-which the agent proposes the same verdict
-([Places and items of a gate](review.qmd#sec-gate-items)), and the person can give one
-survivor of an item another verdict. A sealed draw plants the proposal of an item for another
-verdict with probability 0.1. `REPORT` is a file of
-`babregen mutate --out`. The exit codes are those of [`coding`](#coding), and so is the rule
-that `prepare` comes after the machine part of a study.
-
-`prepare` writes `gate.toml` with the place of every survivor and `BRIEF.md`, runs the
-proposer `ARGV` for the honest proposals, forms the items, draws, runs the proposer again for
-the planted proposals if an item was drawn,
-seals and writes the page `gate.html`. In each word of `ARGV`, `{pass}` is replaced by
-`honest` or `planted` and `{dir}` by `DIR`. A step whose file exists is not repeated. The
-command prints the number of questions and of survivors and the page, never a verdict, a
-reason or whether an item was drawn;
-the output of the proposer is in `DIR/sealed/propose.log`. `--rater NAME` writes the name as
-the initial value of the field "Your name" of the page, as `coding prepare --rater NAME` does. An
-existing page file is left as it is. `intake` takes the downloaded file in as `rating.toml`,
-writes `verdicts.toml` with one verdict for each survivor (the answer to its item, or its
-exception), prints which items were drawn and whether the answer followed, and
-removes `DIR/.gitignore`, so that `sealed/` is committed with the rating. `check` can run at
-any time and says how far the gate has come. The contract of the proposer, the draw and what
-`check` proves are in [The two human steps](review.qmd#sec-proposer).
-
-`babregen gate report DIR` prints what a finished gate says: how many questions were asked for
-how many survivors and how many exceptions were made, the ratings per unit, every
-survivor with its item, the proposal shown, the rating and whether it followed, how many
-planted and how many honest proposals were followed, counted by item, and for each verdict the
-change that is due and the
-survivors it concerns. It reads `gate.toml`, `seal.toml`, `rating.toml` and `verdicts.toml`
-only, nothing below `sealed/`, writes nothing and is no check. Before `verdicts.toml` exists
-it exits with 2.
-
-With `--format json` both `gate report` and `coding report` print the step as one JSON
-document, at every stage and with exit code 0. The document says whether the manifest
-exists and which result files are missing. A started gate adds its manifest and its
-survivors, a sealed one the seal. A finished gate adds the rater, one row per survivor
-with its item, the rating, the answer to its item (`group`), the verdict of the shown and of
-the honest proposal, whether the proposal was planted and whether the rating followed it, one
-entry per item, the number of exceptions, and the counts of the planted and the honest
-proposals by item. The document of a coding has the same parts, with one row per run and one
-entry per item. A report on a study reads these documents in place of the
-files. Result files that do not fit each other are refused with exit code 2.
-
-```{python}
-#| echo: false
-# A proposer for the example: it writes the same proposal for every survivor that it is asked for.
-proposer = Path(tmp.name) / "propose.py"
-_ = proposer.write_text('''import pathlib, sys, tomllib
-
-name, directory = sys.argv[1:3]
-sealed = pathlib.Path(directory) / "sealed"
-if name == "honest":
-    asked = tomllib.loads((pathlib.Path(directory) / "gate.toml").read_text())["survivor"]
-    rows, target = [(s["unit"], s["id"], "gap") for s in asked], "proposals"
-else:
-    asked = tomllib.loads((sealed / "draw.toml").read_text())["drawn"]
-    rows, target = [(d["unit"], d["id"], d["verdict"]) for d in asked], "planted"
-text = 'format = 1\\nproposed_by = "example"\\n'
-for unit, mutant, verdict in rows:
-    text += f'\\n[[proposal]]\\nunit = "{unit}"\\nid = "{mutant}"\\nverdict = "{verdict}"\\n'
-    text += 'reason = "No evaluation calls the function with this input."\\n'
-(sealed / f"{target}.toml").write_text(text)
-''')
-```
-
-```{python}
-babregen("mutate", "core.calc", "--max", "3", "--out", "regen/runs/study/mutants.toml",
-         keep=lambda x: x.startswith(("Mutation score", "wrote")))
-babregen("gate", "prepare", "regen/runs/study/gate", "regen/runs/study/mutants.toml",
-         "--", "python3", str(proposer), "{pass}", "{dir}",
-         keep=lambda x: x.startswith(("sealed", "next")))
-babregen("gate", "check", "regen/runs/study/gate")
-babregen("gate", "report", "regen/runs/study/gate", "--format", "json", head=6)
-```
-
 ## run {#run}
 
 `babregen run UNIT --protocol ID` regenerates a unit with a model in LM Studio on this
@@ -1212,8 +1046,7 @@ the editor" and change the file before the study starts.
 
 The protocol record states the plan of a study in words. The table `[plan]` of
 `regen/ui.toml` repeats what a program must count and compare. It is read by
-[`gate prepare`](#gate) and [`coding prepare`](#coding), which ask whether the machine
-part of the study is complete before they open a directory of the study, and by the graphical
+[`babregen report`](#report), by [`babregen`](#walk) and by the graphical
 interface of the package babregen-slm (`babregen-slm start`), which counts the stages of a
 study against it. The file looks like this:
 

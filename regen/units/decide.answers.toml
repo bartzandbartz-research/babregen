@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-26. The maintainer reads the intent item and rewrites what he
+# sees differently.
+
+summary = """
+The only reader and writer of decisions.toml, the answers of a study: what a person answered on
+a question, and the advice that a model gave before."""
+pace = "slow"
+public = ["FILE", "Answers", "add_decision", "read"]
+depends_on = [
+    "babregen._tools",
+    "babregen.decide.words",
+    "babregen.spec",
+]
+evaluations = ["tests/test_regen_eval_decide_answers.py"]
+unit_tests = []
+
+[[intent]]
+id = "ANS-1"
+scope = "read, add_decision"
+invariant = """
+decisions.toml lies directly below the study directory and starts with format = 1. add_decision
+appends one [[decision]] block with id, place, unit, names, members, answer, reason,
+decided_by and decided_at of the question, the reason on one line, and changes no byte of what
+the file held. read gives the decisions and the first advice (n = 1) by the id of the question,
+both empty without a file. A file that is not TOML is a ConfigurationError and is not appended
+to. A block holds followed, whether the answer is that of the first advice, only if that advice
+has an answer and the person neither answered unknown nor one by one."""
+reason = """
+The walk writes the answers and the state and the report read them. One module for the format
+keeps them from drifting apart. followed is set when the answer is given, so that a later
+advice cannot change what counts as followed."""
+evaluations = [
+    "test_an_answer_is_read_back_as_it_was_given",
+    "test_a_second_answer_is_appended_and_changes_no_byte_of_the_first",
+    "test_followed_compares_the_answer_with_the_first_advice",
+    "test_an_advice_without_an_answer_is_followed_by_nothing",
+    "test_a_file_that_is_no_toml_is_refused_and_not_appended_to",
+]
+decisions = ["one-mechanism-for-judgements"]
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/study.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_answers.py"
+kind = "test"

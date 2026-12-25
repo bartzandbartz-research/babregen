@@ -38,6 +38,9 @@ from babregen._tools import (
     read_toml,
 )
 from babregen.commands.add_deviation import append
+from babregen.decide.answers import FILE as ANSWERS
+from babregen.decide.answers import add_decision
+from babregen.decide.answers import read as read_answers
 from babregen.decide.words import ONE_BY_ONE
 from babregen.drivers import lms
 from babregen.drivers.local import rebuild
@@ -45,9 +48,8 @@ from babregen.freeze import freeze, propose
 from babregen.judge import base_commit, rescore, score, utc_now
 from babregen.limits import TIME_NOTE, course, sentence
 from babregen.mutation import mutation_score, score_toml
-from babregen.spec import RegenSpec, SpecError, toml_string
+from babregen.spec import RegenSpec, SpecError
 from babregen.state import (
-    ANSWERS,
     Position,
     document,
     position,
@@ -628,11 +630,10 @@ class _Walk:
         ui = self.found.ui
         assert ui is not None
         item = self.found.items[0]
-        path = self.root / ui.study_dir / ANSWERS
-        blocks = read_toml(path).get("decision", []) if path.is_file() else []
+        study = self.root / ui.study_dir
         done = sum(
             b.get("place") == item["place"] and b.get("answer") != ONE_BY_ONE
-            for b in blocks
+            for b in read_answers(study).decisions.values()
         )
         whole = {"key": "case", "label": "show the whole case in the editor"}
         asked = item | {
@@ -651,29 +652,14 @@ class _Walk:
             self.open(case, f"The whole case is in {case.relative_to(self.root)}.")
         if answer is None:
             return False
-        name = _git.run(self.root, "config", "user.name").stdout.strip()
-        block = "[[decision]]\n" + "".join(
-            f"{key} = "
-            + (
-                f"[{', '.join(toml_string(str(x)) for x in value)}]"
-                if isinstance(value, list)
-                else toml_string(str(value))
-            )
-            + "\n"
-            for key, value in (
-                ("id", item["id"]),
-                ("place", item["place"]),
-                ("unit", item["unit"]),
-                ("names", item["names"]),
-                ("members", item["members"]),
-                ("answer", answer.choice),
-                ("reason", " ".join(answer.reason.split())),
-                ("decided_by", name),
-                ("decided_at", utc_now()),
-            )
+        add_decision(
+            study,
+            item,
+            answer.choice,
+            answer.reason,
+            decided_by=_git.run(self.root, "config", "user.name").stdout.strip(),
+            decided_at=utc_now(),
         )
-        old = path.read_text(encoding="utf-8") if path.is_file() else "format = 1\n"
-        path.write_text(old + block, encoding="utf-8")
         if len(self.found.items) == 1 and answer.choice != ONE_BY_ONE:
             self.commit_answers()
         return True

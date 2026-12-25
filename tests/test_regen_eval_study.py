@@ -92,6 +92,26 @@ def put_record(root: Path, rel: str, text: str) -> None:
     write(root, f"{STUDY}/{rel}", text)
 
 
+def answered(
+    place: str,
+    item: str,
+    members: tuple[str, ...],
+    answer: str,
+    reason: str,
+    at: str = "",
+) -> str:
+    """One block of ``decisions.toml``, as the walk writes it."""
+    when = at or f"2026-01-01T{12 if place == 'gate' else 13}:00:00Z"
+    return (
+        f'[[decision]]\nid = "{item}"\nplace = "{place}"\nunit = "{UNIT}"\n'
+        f'members = [{", ".join(json.dumps(m) for m in members)}]\n'
+        f'answer = "{answer}"\nreason = "{reason}"\ndecided_at = "{when}"\n'
+    )
+
+
+DECISIONS = f"{STUDY}/decisions.toml"
+
+
 def make_study(root: Path, base: str = "c0ffee") -> Path:
     """A finished study of the sample unit: 2 controls, 3 mutants, 4 runs."""
     put = lambda rel, text: put_record(root, rel, text)
@@ -134,20 +154,18 @@ def make_study(root: Path, base: str = "c0ffee") -> Path:
         run_toml(base, protocol="score", accepted=False, sha="a3", hour=11),
     )
     put(
-        "gate/verdicts.toml",
-        f'[[verdict]]\nunit = "{UNIT}"\nid = "M002"\nverdict = "gap"\n'
-        'reason = "no evaluation adds"\nproposal = "gap"\nhonest = "gap"\n'
-        'item = "I1"\ngroup = "gap"\n'
-        f'[[verdict]]\nunit = "{UNIT}"\nid = "M003"\nverdict = "equivalent"\n'
-        'reason = "_helper is never called"\nproposal = "output"\nhonest = "output"\n'
-        'item = "I2"\ngroup = "equivalent"\n',
-    )
-    put(
-        "coding/categories.toml",
-        '[[category]]\nrun = "calc-seed3-try1"\ncategory = "records"\n'
-        'item = "I1"\nreason = "no item names the case"\n'
-        'cause = "The records name no rule for it."\n'
-        'proposal = "records"\nhonest = "records"\n',
+        "decisions.toml",
+        answered("gate", "gate-I1", ("M002",), "gap", "no evaluation adds")
+        + answered(
+            "gate", "gate-I2", ("M003",), "equivalent", "_helper is never called"
+        )
+        + answered(
+            "coding",
+            "coding-I1",
+            ("calc-seed3-try1",),
+            "records",
+            "no item names the case",
+        ),
     )
     return root / STUDY
 
@@ -290,26 +308,46 @@ def test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended(rep
     assert "![" not in report_markdown(empty, "figures")  # no chart without data
 
     make_study(repo)
-    for rel in ("gate/verdicts.toml", "coding/categories.toml"):
-        (study_dir / rel).unlink()
+    (study_dir / "decisions.toml").unlink()
     for name in ("calc-seed1-try1", "calc-seed2-try1", "calc-seed3-try1"):
         (study_dir / "rescore" / name / "run.toml").unlink()
-    open_ = read(repo)
-    assert (open_.gate, open_.coding) == ("open", "open")
-    left = [(r.place, r.where) for r in open_.recommendations]
-    assert left == [
+    left = read(repo)
+    assert (left.gate, left.coding) == ("not done", "not done")
+    assert [(r.place, r.where) for r in left.recommendations] == [
         ("study", f"babregen rescore {STUDY} --out {STUDY}/rescore"),
-        ("study", f"babregen gate check {STUDY}/gate"),
-        ("study", f"babregen coding check {STUDY}/coding"),
+        ("study", "babregen"),
+        ("study", "babregen"),
     ]
-    assert "2 surviving mutants have no verdict" in open_.recommendations[1].finding
-    assert "1 rejected runs have no category" in open_.recommendations[2].finding
-    (study_dir / "gate").rmdir()
-    (study_dir / "coding").rmdir()
-    assert [r.where for r in read(repo).recommendations][1:] == [
-        f"babregen gate prepare {STUDY}/gate {STUDY}/mutation/*.toml -- ARGV...",
-        f"babregen coding prepare {STUDY}/coding RUN... -- ARGV...",
-    ]
+    assert "2 surviving mutants have no verdict" in left.recommendations[1].finding
+    assert "1 rejected runs have no category" in left.recommendations[2].finding
+    # one answer opens the gate, and only the survivor without one is left
+    (study_dir / "decisions.toml").write_text(
+        answered("gate", "gate-I1", ("M002",), "gap", "no evaluation adds")
+    )
+    open_ = read(repo)
+    assert (open_.gate, open_.coding) == ("open", "not done")
+    (left_open,) = [r for r in open_.recommendations if r.rule == "gate-open"]
+    assert left_open.finding.startswith("1 surviving mutants have no verdict")
+
+
+def test_an_answer_one_by_one_is_no_verdict(repo):
+    make_study(repo)
+    (repo / DECISIONS).write_text(
+        answered("gate", "gate-I1", ("M002", "M003"), "one by one", "two causes")
+    )
+    study = read(repo)
+    assert (study.gate, study.verdicts) == ("not done", ())
+
+
+def test_a_run_of_the_contract_bundle_is_not_asked_and_leaves_no_coding_open(repo):
+    study_dir = make_study(repo)
+    (study_dir / "decisions.toml").unlink()
+    path = study_dir / "calc-seed3-try1" / "run.toml"
+    path.write_text(path.read_text() + '[inputs]\nbundle = "contract"\n')
+    study = read(repo)
+    assert not [r for r in study.recommendations if r.rule == "coding-open"]
+    section = sections_of(report_markdown(study))["RQ4: Coding of the rejected runs"]
+    assert "Not needed: every rejected run was made under the contract" in section
 
 
 def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
@@ -343,12 +381,10 @@ def test_a_recommendation_names_its_finding_and_the_files_of_the_unit(repo):
     assert code.action.startswith("Nothing is required")
     assert "_helper is never called" in code.evidence[0]
     # output asks for nothing; a generator error points at the generator
-    edit(repo, f"{STUDY}/gate/verdicts.toml", '"gap"', '"output"')
-    edit(repo, f"{STUDY}/coding/categories.toml", '"records"', '"generator"')
+    edit(repo, DECISIONS, 'answer = "gap"', 'answer = "output"')
+    edit(repo, DECISIONS, 'answer = "records"', 'answer = "generator"')
     only, _ = read(repo).recommendations
     assert only.place == "generator" and "protocol record" in only.where
-    edit(repo, f"{STUDY}/coding/categories.toml", '"generator"', '"tool failure"')
-    assert read(repo).recommendations[0].place == "harness"
 
 
 def test_a_control_or_a_reproduction_that_fails_is_a_deviation_of_the_harness(repo):
@@ -564,7 +600,7 @@ def test_the_results_confirm_what_needs_no_change(repo):
         "accepted = true",
         "accepted = false",
     )
-    (repo / STUDY / "gate" / "verdicts.toml").unlink()
+    (repo / DECISIONS).unlink()
     left = read(repo).confirmed
     assert not [line for line in left if "controls" in line or "mutants" in line]
 
@@ -579,10 +615,7 @@ def test_the_deviations_that_the_run_files_show_are_named(repo):
     edit(repo, f"{STUDY}/calc-seed2-try1/run.toml", '"0.6.0"', '"0.7.0"')
     edit(repo, f"{STUDY}/calc-seed2-try1/run.toml", '"f00d"', '"beef"')
     edit(repo, f"{STUDY}/mutation/calc.toml", "dirty = false", "dirty = true")
-    (repo / STUDY / "gate" / "verdicts.toml").write_text(
-        f'[[verdict]]\nunit = "{UNIT}"\nid = "M002"\nverdict = "output"\n'
-    )
-    (repo / STUDY / "coding" / "categories.toml").write_text("")
+    (repo / DECISIONS).unlink()
     found = "\n".join(read(repo).deviations)
     for wanted in (
         "the runs name 2 protocol records: other, why-add",
@@ -590,8 +623,6 @@ def test_the_deviations_that_the_run_files_show_are_named(repo):
         "the files name 2 versions of babregen: 0.6.0, 0.7.0",
         "the files name 2 generators (model and hash)",
         f"{UNIT}, seed 1: 2 completed runs (calc-seed1-try1, calc-seed1-try2)",
-        f"survivors of the mutation files have no verdict: {UNIT} M003",
-        "rejected runs have no category: calc-seed3-try1",
         "the mutation analysis of calc.toml ran on a working tree with changes",
     ):
         assert wanted in found
@@ -652,7 +683,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
     assert text == report_markdown(read(repo)) and text.endswith("|\n")
     assert [line[3:] for line in text.splitlines() if line.startswith("## ")] == TITLES
     assert str(repo) not in text and not re.search(
-        r"20\d\d-\d\d-\d\dT(?!(?:08|09|10|11):0)", text
+        r"20\d\d-\d\d-\d\dT(?!(?:08|09|10|11|12|13):0)", text
     )
     for wanted in (
         f"| {UNIT} | 3 | 1 | 2 | 33.3% | M002, M003 |",
@@ -662,7 +693,7 @@ def test_the_report_is_deterministic_and_holds_every_section_and_number(repo):
         "| calc_other | samplepkg.core.calc | no expectation in the name | rejected | - |",
         "3 reproduced, 0 differ, 0 not scored again",
         f"| {UNIT} | 1 | 0 | 1 |",
-        "| calc-seed3-try1 | samplepkg.core.calc | I1 | records | records |",
+        "| calc-seed3-try1 | samplepkg.core.calc | coding-I1 | records |",
         "The rules of this report found no deviation in the files.",
         "The study has 3 completed runs of 1 unit with 1 generator.",
     ):
@@ -785,10 +816,16 @@ def test_the_charts_count_what_the_tables_count(repo):
         "survived: no verdict": (0,),
     }
     timeline = charts["timeline"]
-    assert timeline.rows == ("controls", "runs", "reproduction")
+    assert timeline.rows == (
+        "controls",
+        "runs",
+        "reproduction",
+        "rating of the gate",
+        "rating of the coding",
+    )
     assert timeline.spans[0] == (0.0, 1.0) and timeline.notes[0] == "60 s"
     assert charts["categories"].categories[0] == "records"
-    assert values("categories") == {"calc": (1, 0, 0, 0, 0)}
+    assert values("categories") == {"calc": (1, 0, 0, 0)}
     assert DROPPED_CHARTS == ("runs", "attempts", "verdicts")
 
 
@@ -906,9 +943,9 @@ def test_a_repeated_result_a_partial_reproduction_and_other_limits_are_deviation
             "[generator]",
             f"[generator]\nattempts = {limit}",
         )
-    (repo / STUDY / "coding" / "categories.toml").write_text(
-        '[[category]]\nrun = "calc-seed3-try1"\ncategory = "records"\n'
-        '[[category]]\nrun = "calc-negative"\ncategory = "generator"\n'
+    (repo / DECISIONS).write_text(
+        answered("coding", "coding-I1", ("calc-seed3-try1",), "records", "r")
+        + answered("coding", "coding-I2", ("calc-negative",), "generator", "r")
     )
     study = read(repo)
     found = "\n".join(study.deviations)
@@ -978,7 +1015,7 @@ def test_a_mutation_file_that_counts_other_survivors_than_it_lists_is_a_deviatio
     assert study.mutation[0]["survivors"] == ("M002", "M003")
     assert (
         "the mutation file calc.toml counts 1 survivors (planted minus killed) and "
-        "lists 2; the gate and this report read the list"
+        "lists 2; the walk and this report read the list"
     ) in study.deviations
 
 
@@ -1270,7 +1307,7 @@ def test_the_document_holds_the_sections_of_the_markdown_as_data(git_repo):
     study = read(repo)
     document = report_document(study)
     assert list(document) == ["format", "study", "research_questions", "sections"]
-    assert document["format"] == REPORT_FORMAT == 3 and document["study"] == STUDY
+    assert document["format"] == REPORT_FORMAT == 4 and document["study"] == STUDY
     assert document["research_questions"] == RESEARCH_QUESTIONS
     sections = document["sections"]
     assert [list(s) for s in sections] == [["title", "question", "blocks"]] * 10
@@ -1938,7 +1975,7 @@ def test_the_report_reads_nothing_below_sealed_or_proposals(repo, monkeypatch):
     clean = report_markdown(read(repo))
     poison = {
         "gate/sealed/run.toml": b"\xff\xfe this is [not toml\n",
-        "gate/sealed/rating.toml": b'[[rating]]\nrated_at = "2000-01-01T00:00:00Z"\n',
+        "gate/sealed/decisions.toml": b"\xff\xfe this is [not toml\n",
         "coding/sealed/run.toml": b"\xff\xfe this is [not toml\n",
         "coding/sealed/proposals.toml": b"poisoned",
     }
@@ -1999,11 +2036,9 @@ def test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_devia
     repo,
 ):
     make_study(repo)
-    write(
-        repo,
-        f"{STUDY}/gate/rating.toml",
-        '[[rating]]\nrated_at = "2026-01-01T12:30:00Z"\n'
-        '[[rating]]\nrated_at = "2026-01-01T12:10:00Z"\n',
+    (repo / DECISIONS).write_text(
+        answered("gate", "gate-I1", ("M002",), "gap", "r", at="2026-01-01T12:30:00Z")
+        + answered("gate", "gate-I2", ("M003",), "gap", "r", at="2026-01-01T12:10:00Z")
     )
     study = read(repo)
     rows = order_rows(report_markdown(study))
@@ -2037,6 +2072,7 @@ def test_the_stages_are_in_order_in_time_and_one_that_is_out_of_order_is_a_devia
 
 def test_a_missing_time_is_a_dash_and_decides_nothing(repo):
     make_study(repo)
+    (repo / DECISIONS).unlink()
     study = read(repo)
     rows = order_rows(report_markdown(study))
     assert rows["rating of the gate"] == ["0", "-", "-"]
@@ -2288,33 +2324,14 @@ def test_the_integrity_order_tables_and_recorded_deviations_are_in_html_and_docu
     )
 
 
-def test_the_coding_section_shows_the_suggestion_and_the_category_of_each_run(repo):
-    study_dir = make_study(repo)
+def test_the_coding_section_shows_the_item_and_the_category_of_each_run(repo):
+    make_study(repo)
     study = read(repo)
     (row,) = study.categories
-    assert (row["item"], row["proposal"], row["honest"]) == ("I1", "records", "records")
+    assert (row["item"], row["advice"], row["followed"]) == ("coding-I1", "", None)
     text = report_markdown(study)
-    assert "| run | unit | item | suggestion shown | category | what it says |" in text
-    assert "| calc-seed3-try1 | samplepkg.core.calc | I1 | records | records |" in text
-    assert "No suggestion was planted in this study, and 1 of 1 honest" in text
-    edit(
-        repo,
-        f"{STUDY}/coding/categories.toml",
-        'honest = "records"',
-        'honest = "generator"',
-    )
-    study = read(repo)
-    text = report_markdown(study)
-    assert "1 of 1 planted suggestions were followed" in text
-    assert "| I1 | calc-seed3-try1 | records | generator | records | yes |" in text
-    (second,) = [r for r in study.recommendations if "planted" in r.finding]
-    assert (second.priority, second.place) == ("high", "study")
-    assert second.action.startswith("code this item again with the honest suggestion")
-    # a directory of an earlier babregen is named and not counted
-    (study_dir / "coding" / "answers-own.toml").write_text("format = 1\n")
-    old = read(repo)
-    assert (old.coding, old.categories) == ("not read", ())
-    assert "babregen 1.0.1 is the last version that reads it" in report_markdown(old)
+    assert "| run | unit | question | category | what it says |" in text
+    assert "| calc-seed3-try1 | samplepkg.core.calc | coding-I1 | records |" in text
 
 
 # ------------------------------------------------------------ changes after the runs
@@ -2547,14 +2564,17 @@ def test_a_unit_of_which_no_module_repeats_has_no_row_written_most_often(repo):
 def test_the_rating_of_the_gate_is_a_stage_whose_label_says_what_is_counted(repo):
     make_study(repo)
     times = ("12:10", "12:20", "12:30")
-    write(
-        repo,
-        f"{STUDY}/gate/rating.toml",
-        "".join(f'[[rating]]\nrated_at = "2026-01-01T{time}:00Z"\n' for time in times),
+    (repo / DECISIONS).write_text(
+        "".join(
+            answered(
+                "gate", f"gate-I{n}", ("M002",), "gap", "r", at=f"2026-01-01T{time}:00Z"
+            )
+            for n, time in enumerate(times)
+        )
     )
     study = read(repo)
     text = report_markdown(study)
-    # the rated mutants are counted, and the label says so
+    # the answers are counted, and the label says so
     assert order_rows(text)["rating of the gate"] == [
         "3",
         "2026-01-01T12:10:00Z",
@@ -2564,11 +2584,10 @@ def test_the_rating_of_the_gate_is_a_stage_whose_label_says_what_is_counted(repo
     assert "For a rating, the records are the answers" in section
     assert study_charts(study)["timeline"].rows[-1] == "rating of the gate"
     # the coding and the changes have a bar where their files hold times
-    write(
-        repo,
-        f"{STUDY}/coding/rating.toml",
-        '[[rating]]\nrated_at = "2026-01-01T13:00:00Z"\n',
-    )
+    with (repo / DECISIONS).open("a", encoding="utf-8") as file:
+        file.write(
+            answered("coding", "coding-I1", ("calc-seed3-try1",), "records", "r")
+        )
     write(
         repo,
         f"{STUDY}/change/b/calc/run.toml",
@@ -2578,11 +2597,9 @@ def test_the_rating_of_the_gate_is_a_stage_whose_label_says_what_is_counted(repo
         "rating of the coding",
         "changes",
     )
-    # a rating before the end of the reproduction is named with the same words
-    write(
-        repo,
-        f"{STUDY}/gate/rating.toml",
-        '[[rating]]\nrated_at = "2026-01-01T10:30:00Z"\n',
+    # an answer before the end of the reproduction is named with the same words
+    (repo / DECISIONS).write_text(
+        answered("gate", "gate-I1", ("M002",), "gap", "r", at="2026-01-01T10:30:00Z")
     )
     assert read(repo).deviations == (
         (
@@ -2592,204 +2609,47 @@ def test_the_rating_of_the_gate_is_a_stage_whose_label_says_what_is_counted(repo
     )
 
 
-def test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_ratings(
-    repo,
-):
+def test_the_gate_section_counts_the_answers_and_asks_for_second_ratings(repo):
     make_study(repo)
     study = read(repo)
     section = sections_of(report_markdown(study))["RQ2: Mutation analysis and gate"]
-    # no planted proposal: the counts say so, and there is no table of drawn mutants
-    assert "No proposal was planted in this study, and" in section
-    assert "1 of 2 honest proposals were followed" in section
-    assert "drawn mutant" not in section and "| unknown |" in section
-    assert not [r for r in study.recommendations if "planted" in r.finding]
-    # M002 followed a planted proposal, M003 is rated unknown
-    verdicts = f"{STUDY}/gate/verdicts.toml"
-    edit(
-        repo,
-        verdicts,
-        'proposal = "gap"\nhonest = "gap"',
-        'proposal = "gap"\nhonest = "output"',
-    )
-    edit(repo, verdicts, 'verdict = "equivalent"', 'verdict = "unknown"')
-    edit(repo, verdicts, 'group = "equivalent"', 'group = "unknown"')
+    assert "The person answered 2 questions for 2 survivors." in section
+    assert "| survivor | question | verdict | what it says |" in section
+    assert "planted" not in section and "| unknown |" in section
+    edit(repo, DECISIONS, 'answer = "equivalent"', 'answer = "unknown"')
     study = read(repo)
     text = report_markdown(study)
     section = sections_of(text)["RQ2: Mutation analysis and gate"]
-    assert "The rater answered 2 questions for 2 survivors." in section
-    assert "No survivor got a verdict of its own (an exception)." in section
-    assert "Each item was planted with probability 0.1" in section
-    assert "1 of 1 planted proposals were followed" in section
-    assert "0 of 1 honest proposals were followed, counted by item" in section
-    assert "support no estimate" in section and "pooled over studies" in section
     assert (
-        "| drawn item | survivors | planted | honest | answer | followed |" in section
+        f"| {UNIT} M003 | gate-I2 | unknown | the rater could not decide |" in section
     )
-    assert "| I1 | M002 | gap | output | gap | yes |" in section
-    assert (
-        f"| {UNIT} M003 | I2 | output | unknown | the rater could not decide |"
-        in section
-    )
-    high, medium = (
-        next(r for r in study.recommendations if word in r.finding)
-        for word in ("planted proposal", "rating unknown")
-    )
-    assert (high.place, high.priority, high.where) == ("study", "high", f"{STUDY}/gate")
-    assert high.finding.startswith(
-        f"the rating of 1 mutant of {UNIT} (M002) is the verdict"
-    )
-    assert high.action.startswith("rate this mutant again with the honest proposal")
-    assert high.evidence == (
-        (
-            "M002: the page showed a proposal for gap, the honest proposal is output, "
-            "the rating is gap"
-        ),
-    )
-    assert (medium.place, medium.priority) == ("study", "medium")
-    assert medium.finding.startswith(f"rating unknown for 1 mutant of {UNIT} (M003)")
-    assert medium.action.startswith("a second person rates the mutant")
-    # the summary counts both, and the chart has a series for unknown
+    (second,) = [r for r in study.recommendations if "rating unknown" in r.finding]
+    assert (second.place, second.priority) == ("study", "medium")
+    assert second.where == f"{STUDY}/decisions.toml"
+    assert second.finding.startswith(f"rating unknown for 1 mutant of {UNIT} (M003)")
+    assert second.action.startswith("a second person rates the mutant")
     (row,) = [
         line for line in sections_of(text)["Summary"].splitlines() if "| RQ2:" in line
     ]
-    assert "1 gap, 1 unknown. 1 of 1 planted proposals were followed." in row
-    assert "| look at this |" in row
+    assert "1 gap, 1 unknown." in row and "| look at this |" in row
     chart = study_charts(study)["mutation"]
     assert {s.name: s.values for s in chart.series}["survived: unknown"] == (1,)
-    assert not [c for c in study.confirmed if "kill" in c]
-    # two survivors of one item are one question, and a verdict of its own is an exception
-    edit(repo, verdicts, 'item = "I2"\ngroup = "unknown"', 'item = "I1"\ngroup = "gap"')
-    section = sections_of(report_markdown(read(repo)))[
-        "RQ2: Mutation analysis and gate"
-    ]
-    assert "The rater answered 1 question for 2 survivors." in section
-    assert "1 survivor got a verdict of its own (an exception)." in section
+    assert not [c for c in study.confirmed if "gap was given to 0" in c]
 
 
-def test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothing(
-    repo,
-):
+def test_a_rating_that_is_unknown_confirms_nothing(repo):
     make_study(repo)
-    verdicts = f"{STUDY}/gate/verdicts.toml"
-    row = (
-        'verdict = "{0}"\nreason = "no evaluation adds"\nproposal = "{1}"\n'
-        'honest = "gap"\nitem = "I1"\ngroup = "{0}"'
-    )
     kills = lambda study: [c for c in study.confirmed if "kill" in c]
     assert kills(read(repo))
     # M002 is rated unknown and no survivor has the verdict gap
-    edit(repo, verdicts, row.format("gap", "gap"), row.format("unknown", "gap"))
+    edit(repo, DECISIONS, 'answer = "gap"', 'answer = "unknown"')
     assert not kills(read(repo))
-    # the page showed a planted proposal for M002, and the rating did not follow it
-    edit(
-        repo, verdicts, row.format("unknown", "gap"), row.format("output", "equivalent")
-    )
+    edit(repo, DECISIONS, 'answer = "unknown"', 'answer = "output"')
     (line,) = kills(read(repo))
     assert line.endswith(
         "None of the 2 survivors has the verdict gap: no survivor names a promise "
         "without an evaluation."
     )
-    # the rating follows the planted proposal: the report asks for a new rating of the
-    # mutant, so it does not confirm in the same breath that the unit has no gap
-    edit(
-        repo,
-        verdicts,
-        row.format("output", "equivalent"),
-        row.format("equivalent", "equivalent"),
-    )
-    study = read(repo)
-    assert not kills(study)
-    (again,) = [r for r in study.recommendations if "planted proposal" in r.finding]
-    assert again.priority == "high" and "(M002)" in again.finding
-
-
-def test_a_proposal_is_followed_by_item_and_what_no_draw_could_plant_is_counted_apart(
-    repo,
-):
-    make_study(repo)
-    row = (
-        f'[[verdict]]\nunit = "{UNIT}"\nid = "{{}}"\nverdict = "{{}}"\nreason = "r"\n'
-        'proposal = "equivalent"\nhonest = "gap"\nitem = "I1"\ngroup = "gap"\n'
-    )
-    # one drawn item that was not followed; M003 has the planted verdict as an exception
-    write(
-        repo,
-        f"{STUDY}/gate/verdicts.toml",
-        row.format("M002", "gap") + row.format("M003", "equivalent"),
-    )
-    study = read(repo)
-    text = report_markdown(study)
-    assert "0 of 1 planted proposals were followed, and 0 of 0 honest" in text
-    assert "| I1 | M002, M003 | equivalent | gap | gap | no |" in text
-    assert "1 gap, 1 equivalent. 0 of 1 planted proposals were followed." in text
-    assert not [r for r in study.recommendations if "planted" in r.finding]
-    assert "in neither count" not in text
-    # three items at one place, and three with a suggestion in one failure pattern
-    item = '[[item]]\nid = "I{0}"\nplace = "P1"\npattern = "P1"\nsuggested = true\n'
-    for name, words in (("gate/gate", "gate/3"), ("coding/coding", "coding/2")):
-        head = f'vocabulary = "{words}"\n'
-        write(
-            repo,
-            f"{STUDY}/{name}.toml",
-            head + "".join(item.format(n) for n in (1, 2, 3)),
-        )
-    study = read(repo)
-    assert not any(v["plantable"] for v in (*study.verdicts, *study.categories))
-    text = report_markdown(study)
-    said = (
-        "No {0} was planted in this study, and 0 of 0 honest {0}s were followed, "
-        "counted by item. 1 item is in neither count: every {1}, so no draw could "
-        "plant a {0} there, and the page said so."
-    )
-    assert said.format("proposal", "verdict was already shown at the place") in text
-    assert (
-        said.format("suggestion", "category was already shown for the failure pattern")
-        in text
-    )
-    assert "planted proposals were followed" not in text
-
-
-@pytest.mark.parametrize(
-    ("mark", "vocabulary", "last"),
-    [
-        ("rating-blind.toml", "gate/1", "0.36.0"),
-        ("gate.toml", "gate/1", "0.36.0"),
-        ("gate.toml", "gate/2", "2.0.1"),  # one question for each survivor
-    ],
-)
-def test_a_gate_directory_of_an_earlier_babregen_is_not_read_and_counts_no_verdict(
-    repo, mark, vocabulary, last
-):
-    make_study(repo)
-    write(
-        repo,
-        f"{STUDY}/gate/rating.toml",
-        '[[rating]]\nrated_at = "2026-01-01T12:00:00Z"\n',
-    )
-    assert read(repo).gate == "complete" and len(read(repo).verdicts) == 2
-    write(repo, f"{STUDY}/gate/{mark}", f'format = 1\nvocabulary = "{vocabulary}"\n')
-    study = read(repo)
-    assert (study.gate, study.verdicts) == ("not read", ())
-    section = sections_of(report_markdown(study))["RQ2: Mutation analysis and gate"]
-    assert (
-        f"Not read: `{STUDY}/gate/`: this gate directory was written by an earlier "
-        f"babregen; babregen {last} is the last version that reads it. No verdict is "
-        "counted from it."
-    ) in " ".join(section.split())
-    assert "proposals were followed" not in section
-    (open_,) = [r for r in study.recommendations if "have no verdict" in r.finding]
-    assert open_.finding == (
-        "2 surviving mutants have no verdict (the gate directory is of an earlier "
-        "babregen and is not read)"
-    )
-    assert open_.where == f"{STUDY}/gate"
-    # its ratings are no stage of the timeline, and nothing is confirmed from it
-    assert not [
-        row
-        for row in study.order
-        if row["stage"] == "rating of the gate" and row["records"]
-    ]
-    assert not [c for c in study.confirmed if "kill" in c]
 
 
 def test_the_check_ids_of_the_drafts_are_explained_from_the_table_of_the_checks(
@@ -2926,26 +2786,14 @@ def test_a_long_list_is_folded_and_an_undecided_coder_is_named(repo):
     runs = [f"calc-seed{n}-try1" for n in range(5, 10)]
     for n, run in enumerate(runs, start=5):
         put_record(repo, f"{run}/run.toml", run_toml("c0ffee", seed=n, accepted=False))
-    path = repo / STUDY / "coding/categories.toml"
-    path.write_text(
-        path.read_text()
-        + "".join(
-            f'[[category]]\nrun = "{run}"\ncategory = "unknown"\nitem = "I2"\n'
-            'reason = "unclear"\ncause = "c"\nproposal = "records"\n'
-            'honest = "records"\n'
-            for run in runs
-        )
-    )
+    with (repo / DECISIONS).open("a", encoding="utf-8") as file:
+        file.write(answered("coding", "coding-I2", tuple(runs), "unknown", "unclear"))
     study = read(repo)
     text = report_markdown(study)
     assert "category unknown for 5 runs (5 runs, listed below)" in text
     assert f"The 5 runs: {', '.join(runs)}" in text
     page = report_html(study, links=".")
     assert "<summary>The 5 runs</summary><p><a href=" in page.replace("\n", "")
-    assert (
-        "1 of the 2 honest suggestions met the answer `unknown`: the person could not "
-        "decide" in sections_of(text)["RQ4: Coding of the rejected runs"]
-    )
 
 
 def test_the_summary_says_why_the_changes_need_a_look(repo):

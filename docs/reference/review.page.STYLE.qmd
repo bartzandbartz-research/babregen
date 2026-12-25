@@ -1,6 +1,0 @@
-# review.page.STYLE { #babregen.review.page.STYLE }
-
-`review.page.STYLE`
-
-The style sheet of a review page. The graphical interface of the package babregen-slm uses it
-too, so that its control pages look like the pages to answer on.

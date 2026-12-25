@@ -1,0 +1,12 @@
+{
+  "hash": "189cfdf86d8b310e785d1f0a84317709",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.answers.read\n---\n\n\n\n```python\ndecide.answers.read(study)\n```\n\nThe answers of the study in the directory `study`.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                   | Description          | Default    |\n|--------|------------------------|----------------------|------------|\n| study  | [Path](`pathlib.Path`) | The study directory. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name    | Type                                         | Description                       |\n|---------|----------------------------------------------|-----------------------------------|\n| Answers | [Answers](`babregen.decide.answers.Answers`) | Empty if the study holds no file. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                       | Description                                       |\n|--------|--------------------------------------------|---------------------------------------------------|\n|        | [ConfigurationError](`ConfigurationError`) | If the file cannot be read or is not a TOML file. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#568c30b7 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.decide.answers import read\n\nprint(read(Path(\"no-study\")))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nAnswers(decisions={}, advice={})\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.answers.read_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

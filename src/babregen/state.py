@@ -26,6 +26,7 @@ from pathlib import Path
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen import __version__
 from babregen._tools import ConfigurationError, read_toml, write_atomic
+from babregen.decide.answers import read
 from babregen.decide.items import coding_items, gate_items
 from babregen.limits import Course, course, estimate, next_run, sentence
 from babregen.spec import RegenSpec, SpecError, load_spec
@@ -43,7 +44,6 @@ from babregen.studyfacts import (
 from babregen.studyplan import StudyPlan, UiConfig, load_ui
 
 __all__ = [
-    "ANSWERS",
     "PLACES",
     "Position",
     "document",
@@ -66,9 +66,6 @@ PLACES = (
 )
 """The places of the walk in their order. `position` never gives ``model``: whether a model
 is loaded is not held by a file, and the walk loads it where it needs it."""
-
-ANSWERS = "decisions.toml"
-"""The file of the answers of a person, directly below the study directory."""
 
 _STATE = "regen/runs/state.json"
 _TRIES = 3
@@ -108,14 +105,6 @@ class Position:
     names: tuple[str, ...] = ()
     run: tuple[str, str, int] | None = None
     items: tuple[dict[str, object], ...] = ()
-
-
-def _answers(study: Path) -> dict[str, dict]:
-    """The answers of the person by the id of the question."""
-    path = study / ANSWERS
-    if not path.is_file():
-        return {}
-    return {str(b.get("id")): b for b in read_toml(path).get("decision", [])}
 
 
 def _items(
@@ -260,7 +249,7 @@ def position(root: Path) -> Position:
         return at("rescore", "Next: score every final module again.", names=left)
     if changed := tuple(study_changes(root, ui.study_dir)):
         return at("archive", "Next: commit the results.", names=changed)
-    answers = _answers(study)
+    answers = read(study).decisions
     for place, items in _items(spec, study, facts, plan, answers):
         if waiting := tuple(i for i in items if i["id"] not in answers):
             return at(place, f"{len(waiting)} questions wait for you.", items=waiting)

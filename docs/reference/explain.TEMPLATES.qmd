@@ -1,5 +1,0 @@
-# explain.TEMPLATES { #babregen.explain.TEMPLATES }
-
-`explain.TEMPLATES`
-
-Templates of files that are no record: what ``babregen help example`` prints for them.

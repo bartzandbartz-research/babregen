@@ -224,11 +224,6 @@ note = """
 pins that every command line of the tutorial and the report parses, the help listing that the
 report parses, and the source text of the local options that the report reads"""
 
-[[consumers]]
-ref = "tests/test_review_results.py"
-kind = "test"
-note = "calls `main` with `gate report` and `coding report`"
-
 [[intent]]
 id = "CLI-9"
 scope = "main, babregen without a command"
@@ -240,33 +235,6 @@ reason = """
 A person new to the method knows one word, the name of the tool, and no command."""
 evaluations = ["test_babregen_without_a_command_walks_and_exits_by_the_place"]
 decisions = ["walk-to-the-next-decision"]
-
-[[intent]]
-id = "CLI-10"
-scope = "main, babregen gate prepare, babregen coding prepare"
-invariant = """
-In a project whose regen/ui.toml names a study, gate prepare and coding prepare refuse a directory
-inside the study directory while the machine part of the study is open, by the rule
-studyfacts.reviews_wait, which the graphical interface of the package babregen-slm asks too. While a run with a verdict has no rescored copy, or no
-run has a verdict, the message names the command babregen rescore with the study directory.
-While a file of the machine part is not committed, the message says how many files are new or
-changed, names the first, and gives the command that commits them: git add with the study
-directory and git commit with the message of the tutorial. Both are `babregen: <message>` on
-stderr with exit code 2, and no directory is opened. A practice coding below the study is
-asked as well. A directory outside the study directory, and a project without a study, are
-not asked."""
-reason = """
-On 2026-12-06 the maintainer followed the terminal page with 0.10.0 and left out the commit of
-the machine part. The gate and the coding commit only their own files, so the controls, the
-runs and the reproduction stayed out of the history to the end, and only the last check of the
-page showed it. The interface refused the two steps in this state from 0.9.0 on; the commands
-did not, so the terminal path was the less safe one (ADR 0002 section 18)."""
-evaluations = [
-    "test_gate_prepare_and_coding_prepare_refuse_while_the_machine_part_is_not_committed",
-    "test_gate_prepare_and_coding_prepare_refuse_before_the_runs_are_reproduced",
-    "test_the_order_of_a_study_is_asked_only_inside_the_study_directory",
-]
-decisions = ["browser-interface"]
 
 [[intent]]
 id = "CLI-8"
@@ -352,24 +320,6 @@ evaluations = [
 ]
 decisions = ["study-report"]
 
-[[intent]]
-id = "CLI-13"
-scope = "gate report --format, coding report --format"
-invariant = """
-babregen gate report DIR --format json prints the document of review.results.gate_document with
-an indent of 2, and babregen coding report DIR --format json that of coding_document. Both exit
-with 0 at every stage of the step, also where the text format exits with 2 because the step is
-not finished or not started. Without the option or with text the report is printed as before."""
-reason = """
-A report on a study is rendered while a gate is open and when no run was rejected. A document
-that needed a finished step would force the report to read the files of the step itself, with
-rules that the tool already has (decision review-documents)."""
-evaluations = [
-    "test_gate_report_with_format_json_prints_the_document_at_every_stage",
-    "test_coding_report_with_format_json_prints_the_document_of_a_coding_that_was_not_started",
-]
-decisions = ["review-documents"]
-
 [[consumers]]
 ref = "tests/test_graph_cli.py"
 kind = "test"
@@ -388,8 +338,3 @@ kind = "test"
 ref = "tests/test_observe.py"
 kind = "test"
 note = "runs the command observe and add intent with an observation through main"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_coding.py"
-kind = "test"
-note = "calls `main` with `coding prepare`"

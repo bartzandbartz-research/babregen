@@ -1,0 +1,87 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Durable evaluations of the unit babregen.decide.answers (regen/units/decide.answers.toml)."""
+
+from __future__ import annotations
+
+import tomllib
+
+import pytest
+
+from babregen._tools import ConfigurationError
+from babregen.decide.answers import FILE, Answers, add_decision, read
+
+pytestmark = pytest.mark.regen
+
+ITEM = {
+    "id": "gate-calc-6",
+    "place": "gate",
+    "unit": "samplepkg.core.calc",
+    "names": ["M002", "M003"],
+    "members": ["M002", "M003"],
+}
+ADVICE = '[[advice]]\nid = "gate-calc-6"\nn = {n}\nanswer = "{answer}"\n'
+
+
+def decide(study, answer="gap", item=ITEM, reason="no test adds"):
+    add_decision(
+        study,
+        item,
+        answer,
+        reason,
+        decided_by='A "Q" Person',
+        decided_at="2026-12-26T10:00:00Z",
+    )
+
+
+def test_an_answer_is_read_back_as_it_was_given(tmp_path):
+    assert read(tmp_path) == Answers({}, {})
+    decide(tmp_path, reason="no test\nadds  one")
+    answers = read(tmp_path)
+    assert answers.decisions["gate-calc-6"] == ITEM | {
+        "answer": "gap",
+        "reason": "no test adds one",
+        "decided_by": 'A "Q" Person',
+        "decided_at": "2026-12-26T10:00:00Z",
+    }
+    assert answers.advice == {}
+    assert tomllib.loads((tmp_path / FILE).read_text())["format"] == 1
+
+
+def test_a_second_answer_is_appended_and_changes_no_byte_of_the_first(tmp_path):
+    decide(tmp_path)
+    before = (tmp_path / FILE).read_bytes()
+    decide(tmp_path, item=ITEM | {"id": "gate-calc-9"})
+    assert (tmp_path / FILE).read_bytes().startswith(before)
+    assert list(read(tmp_path).decisions) == ["gate-calc-6", "gate-calc-9"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "followed"),
+    [("gap", True), ("output", False), ("unknown", None), ("one by one", None)],
+)
+def test_followed_compares_the_answer_with_the_first_advice(tmp_path, answer, followed):
+    (tmp_path / FILE).write_text(
+        "format = 1\n"
+        + ADVICE.format(n=1, answer="gap")
+        + ADVICE.format(n=2, answer="output")
+    )
+    decide(tmp_path, answer)
+    assert read(tmp_path).advice["gate-calc-6"]["answer"] == "gap"
+    assert read(tmp_path).decisions["gate-calc-6"].get("followed") is followed
+
+
+def test_an_advice_without_an_answer_is_followed_by_nothing(tmp_path):
+    (tmp_path / FILE).write_text("format = 1\n" + ADVICE.format(n=1, answer=""))
+    decide(tmp_path)
+    assert "followed" not in read(tmp_path).decisions["gate-calc-6"]
+
+
+def test_a_file_that_is_no_toml_is_refused_and_not_appended_to(tmp_path):
+    (tmp_path / FILE).write_text("this is [not toml\n")
+    with pytest.raises(ConfigurationError, match=FILE):
+        read(tmp_path)
+    with pytest.raises(ConfigurationError, match=FILE):
+        decide(tmp_path)
+    assert (tmp_path / FILE).read_text() == "this is [not toml\n"

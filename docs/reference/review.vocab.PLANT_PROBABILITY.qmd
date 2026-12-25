@@ -1,8 +1,0 @@
-# review.vocab.PLANT_PROBABILITY { #babregen.review.vocab.PLANT_PROBABILITY }
-
-`review.vocab.PLANT_PROBABILITY`
-
-The probability with which the proposal of a surviving mutant or of a failure pattern is
-planted: written for an answer that is not the honest one. Each item is drawn on its own, so
-a review may hold no planted proposal or several. Recorded as ``probability`` in
-``sealed/draw.toml``.

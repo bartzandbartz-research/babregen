@@ -5,7 +5,7 @@
 
 The words are fixed here and not per project, so that counts from different projects stay
 comparable: "the records" means ``bundle.md``, "output" means text that no intent item
-pins, "tool failure" means that the driver or the judge failed.
+pins.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ __all__ = [
     "GATE",
     "ONE_BY_ONE",
     "PLACES",
-    "TOOL_FAILURE",
     "UNKNOWN_ACTION",
     "UNKNOWN_SAYS",
     "VERDICTS",
@@ -82,10 +81,6 @@ CODING: tuple[Term, ...] = (
     ),
 )
 """What a coder can answer for a failure pattern: a category, or ``unknown``."""
-
-TOOL_FAILURE = "tool failure"
-"""The category of a run that the driver or the judge failed (``status = "aborted"``). The
-tool decides it from ``run.toml``; nobody is asked, and no suggestion is written."""
 
 VERDICTS: tuple[Term, ...] = (
     Term(
@@ -193,14 +188,8 @@ CATEGORY_ACTIONS: dict[str, Action] = {
         "an evaluation demands what no record states",
         "relax the evaluation, or state the demand in an intent item",
     ),
-    TOOL_FAILURE: Action(
-        "harness",
-        "the run says nothing about the records",
-        "repair the driver or the judge, then repeat the run",
-    ),
 }
-"""The consequence of each category of a coding, by the words of `CATEGORIES` and
-`TOOL_FAILURE`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`."""
+"""The consequence of each category of a coding, by the words of `CATEGORIES`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`."""
 
 CODING_UNKNOWN_ACTION = "a second person codes the item"
 """What follows from the answer ``unknown`` of a coding."""

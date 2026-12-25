@@ -8,7 +8,8 @@ title = """
 A gate and a coding are printed as JSON documents, so that a report on a study reads the two
 human steps from the tool"""
 date = 2026-12-20
-status = "active"
+# Superseded on 2026-12-26 by one-mechanism-for-judgements: the review pages were deleted.
+status = "superseded"
 driver = """
 After release 0.30.0 the article on babregen still held a helper module with two readers of
 the review directories. They loaded the manifest, the seal, the rating files and the answer
@@ -28,7 +29,4 @@ gate check and coding check. (4) Neither document reads a file below sealed/. (5
 report."""
 approved_by = "the maintainer approved the audit and asked for the release on 2026-12-20, in the session that built it"
 evidence = [
-    "file:src/babregen/review/results.py",
-    "file:src/babregen/commands/gate.py",
-    "file:src/babregen/commands/coding.py",
 ]

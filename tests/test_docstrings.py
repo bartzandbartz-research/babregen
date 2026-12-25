@@ -39,16 +39,11 @@ MODULES = [
     "babregen.drivers.chat",
     "babregen.drivers.lms",
     "babregen.drivers.local",
-    "babregen.review",
+    "babregen.decide.answers",
     "babregen.decide.words",
     "babregen.decide.runs",
     "babregen.decide.place",
     "babregen.decide.items",
-    "babregen.review.vocab",
-    "babregen.review.formats",
-    "babregen.review.page",
-    "babregen.review.coding",
-    "babregen.review.gate",
 ]
 SECTION_ORDER = ["Args", "Returns", "Attributes", "Raises", "Note", "Examples"]
 CELL = re.compile(r"^```\{python\}\n(.*?)^```$", re.DOTALL | re.MULTILINE)

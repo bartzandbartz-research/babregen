@@ -2,5 +2,4 @@
 
 `decide.words.CATEGORY_ACTIONS`
 
-The consequence of each category of a coding, by the words of `CATEGORIES` and
-`TOOL_FAILURE`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`.
+The consequence of each category of a coding, by the words of `CATEGORIES`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`.

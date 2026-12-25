@@ -1,5 +1,0 @@
-# review.vocab.GATE_VOCABULARY { #babregen.review.vocab.GATE_VOCABULARY }
-
-`review.vocab.GATE_VOCABULARY`
-
-Version of the gate vocabulary, recorded in ``gate.toml``.

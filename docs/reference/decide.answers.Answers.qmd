@@ -1,0 +1,22 @@
+# decide.answers.Answers { #babregen.decide.answers.Answers }
+
+```python
+decide.answers.Answers(decisions, advice)
+```
+
+What ``decisions.toml`` of a study holds.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name      | Type                                                                                                                           | Description                                                                  |
+|-----------|--------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| decisions | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The answers of a person by the id of the question, in the order of the file. |
+| advice    | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\]\] | The first advice (``n = 1``) by the id of the question.                      |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.decide.answers import Answers
+
+print(Answers({}, {}).decisions)
+```

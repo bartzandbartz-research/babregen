@@ -107,10 +107,6 @@ evaluations = [
 decisions = ["stopping-rule", "two-bundles"]
 
 [[consumers]]
-ref = "src/babregen/commands/_study.py"
-kind = "code"
-
-[[consumers]]
 ref = "src/babregen/studyfacts.py"
 kind = "code"
 
@@ -120,10 +116,6 @@ kind = "test"
 
 [[consumers]]
 ref = "tests/study_help.py"
-kind = "test"
-
-[[consumers]]
-ref = "tests/test_regen_eval_cli.py"
 kind = "test"
 
 [[consumers]]

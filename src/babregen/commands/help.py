@@ -16,7 +16,7 @@ from pathlib import Path
 from babregen._tools import ConfigurationError
 from babregen.commands import add_command, position
 from babregen.commands._output import write_file
-from babregen.explain import EXAMPLES, TEMPLATES, example_text, explain_text
+from babregen.explain import EXAMPLES, example_text, explain_text
 from babregen.schema import schema_text
 from babregen.spec import FIELDS
 
@@ -38,7 +38,7 @@ def _kind(args: argparse.Namespace, kinds: list[str]) -> str:
 
 
 def _run(args: argparse.Namespace, spec: object) -> int:
-    examples = sorted([*EXAMPLES, *TEMPLATES])
+    examples = sorted(EXAMPLES)
     schemas = sorted(FIELDS)
     if not args.topic:
         print("babregen help ID            explain a check ID, for example EVAL03")

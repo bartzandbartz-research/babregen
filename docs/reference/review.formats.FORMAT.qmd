@@ -1,5 +1,0 @@
-# review.formats.FORMAT { #babregen.review.formats.FORMAT }
-
-`review.formats.FORMAT`
-
-The number of the format every review file starts with, as ``format = 1``.

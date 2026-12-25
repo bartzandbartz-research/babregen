@@ -35,14 +35,13 @@ depends_on = [
     "babregen._git",
     "babregen._tools",
     "babregen.checks",
+    "babregen.decide.answers",
+    "babregen.decide.place",
     "babregen.decide.runs",
     "babregen.decide.words",
     "babregen.figures",
     "babregen.limits",
     "babregen.redraft",
-    "babregen.review",
-    "babregen.review._engine",
-    "babregen.review.results",
     "babregen.spec",
     "babregen.studyfacts",
     "babregen.studyplan",
@@ -54,6 +53,11 @@ unit_tests = []
 ref = "src/babregen/cli.py"
 kind = "code"
 note = ""
+
+[[consumers]]
+ref = "tests/test_regen_eval_walk.py"
+kind = "test"
+note = "reads the report of a finished walk"
 
 [[consumers]]
 ref = "CHANGELOG.md"
@@ -69,13 +73,13 @@ id = "STU-1"
 scope = "read_study"
 invariant = """
 read_study reads a study directory by the places of its files: DIR/<run>/run.toml for the runs,
-DIR/controls/, DIR/mutation/, DIR/rescore/, DIR/gate/verdicts.toml and
-DIR/coding/categories.toml. The numbers of the Study are those of the files. A run names its
+DIR/controls/, DIR/mutation/, DIR/rescore/ and DIR/decisions.toml. The numbers of the Study are those of the files. A run names its
 unit by a suffix and is counted under the dotted name. A control whose name ends in -positive is
 expected to be accepted, one that ends in -negative to be rejected, and another name carries no
 expectation. A run is reproduced if its rescored copy has the same verdict and the same hash of
 the final candidate. A survivor carries its line and its change, and a verdict and a category
-their reason. The intent items of the units are those of the unit records at the base commit;
+their reason. An answer of the gate is one verdict for each mutant that it covers, an answer of
+the coding one category for each run, and an answer "one by one" is neither. The intent items of the units are those of the unit records at the base commit;
 without git they are those of the working tree, and the row says which. A directory that does
 not exist, or a file that is not TOML, is a ConfigurationError."""
 reason = """
@@ -92,17 +96,21 @@ id = "STU-2"
 scope = "read_study, report_markdown"
 invariant = """
 A part that is missing is not done and never an error: an empty directory gives a report with
-five parts that are not done. A gate or a coding directory without its result file is open. For
+five parts that are not done. The gate and the coding are not done without an answer, open
+while a survivor or a rejected run of the full bundle has none, and complete after that. For
 every step that is left the Study holds a recommendation of the place study that names the
-command: rescore for runs that were not scored again, gate for survivors without a verdict,
-coding for rejected runs without a category. A study whose runs have verdicts and none of
-them rejected has no coding directory by design: its section says not needed, not not done."""
+command: rescore for runs that were not scored again, `babregen` for survivors without a
+verdict and for rejected runs without a category. A run under the contract bundle is not
+asked. A study whose runs have verdicts and none of them rejected has nothing to code: its
+section says not needed, not not done."""
 reason = """
 A reader asks for the report in the middle of a study too, and then needs to know what is left
 and not a traceback."""
 evaluations = [
     "test_a_missing_part_is_not_done_and_the_step_that_is_left_is_recommended",
     "test_a_study_without_a_rejected_run_needs_no_coding",
+    "test_a_run_of_the_contract_bundle_is_not_asked_and_leaves_no_coding_open",
+    "test_an_answer_one_by_one_is_no_verdict",
 ]
 decisions = ["study-report"]
 
@@ -111,7 +119,7 @@ id = "STU-3"
 scope = "Study.recommendations"
 invariant = """
 The recommendations come from fixed rules and call no model. A verdict or a category gives the
-action and the place of review.results (VERDICT_ACTIONS, CATEGORY_ACTIONS). Each recommendation
+action and the place of decide.words (VERDICT_ACTIONS, CATEGORY_ACTIONS). Each recommendation
 names its finding with the mutants or the runs, and for the specification the unit record and
 the evaluation files of the unit. It has a priority, the evidence behind it and a check: a gap
 names the line and the change of each mutant with the reason of the rater, and is high. The
@@ -183,8 +191,7 @@ The deviations are what the files show against a protocol: more than one protoco
 commit, babregen version or generator; an arm and seed with more than one completed run (an
 aborted run does not count), and where the plan of regen/ui.toml names units, the differences
 from its stopping rule (STU-18); a control against its expectation; a
-run that is not reproduced; a survivor without a verdict after a complete gate; a rejected run
-without a category after a complete coding; a mutation analysis on a dirty tree. The protocol
+run that is not reproduced; a mutation analysis on a dirty tree. The protocol
 record must exist, must have an approver that is no placeholder in angle brackets, and must be
 named by a record at the base commit; if it is named now and was not then, the text says that
 the citation was added later. Without git the last test is left out."""
@@ -482,8 +489,7 @@ recorded (only a record that holds no hash or no value; a recorded hash whose ke
 missing, whose files are several, or which is a symbolic link or lies outside the run
 directory is a difference, and such a file is not opened). One line for each difference names
 the file or the run, and each difference is also a deviation. Nothing below a directory named sealed or proposals is opened. The section Limits
-says which hashes the report recomputes and that gate check, coding check and rescore verify
-the rest."""
+says which hashes the report recomputes and that rescore verifies the reproduction."""
 reason = """
 The report said that it trusted the files, and a hand edit of a kept module or a bundle, or a
 run on another environment, would have passed into the numbers unseen. The hashes are already
@@ -511,8 +517,8 @@ If the study directory holds deviations.toml, the part Deviations lists its bloc
 clause, text) under a line that says a person recorded them, apart from the deviations that
 the files show, and they are no part of Study.deviations. A file that cannot be read gives one
 sentence and no error. The section Integrity of the archive gives for the controls, the
-runs, the reproduction, the ratings of the gate and of the coding (rated_at in
-their rating.toml, never in sealed/) and the runs of the changes the earliest started and the
+runs, the reproduction, the ratings of the gate and of the coding (decided_at of the answers
+in decisions.toml) and the runs of the changes the earliest started and the
 latest finished, and says
 whether the stages are in the order controls before the first run, runs before the
 reproduction, reproduction before the first rating. A stage that begins before the previous
@@ -576,20 +582,15 @@ note = "documents the report, its sections and the research questions"
 id = "STU-23"
 scope = "read_study, report_markdown, report_html, report_document"
 invariant = """
-For a complete coding each row of Study.categories holds, from categories.toml, the run, its
-category, the reason, the item, the cause that the page showed, the category of the suggestion
-shown and the honest category. The section \"Coding of the rejected runs\" shows one row for each
-run with the columns run, unit, item, suggestion shown, category and what it says. It counts by
-item how many planted and how many honest suggestions were followed, lists the drawn items, and
-says that no answer was given without a suggestion. A row says in `plantable` whether a draw
-could plant its item, and the items that none could plant are in neither count (STU-28). A
-followed planted suggestion is a recommendation of priority high. A coding directory of an
-earlier babregen is named as not read, and no category of it is counted."""
+Each row of Study.categories holds the run, its unit, the category, the reason and the question
+that held the run, with the advice of a model and whether the person followed it where the
+answers hold them. The section "Coding of the rejected runs" shows one row for each run with
+the columns run, unit, question, category and what it says, and says how many runs still wait."""
 reason = """
-Whether a person followed a planted suggestion is a finding of a study. A reader of the report
-must see it without a second command, and must not take a count of one study for a rate."""
-evaluations = ["test_the_coding_section_shows_the_suggestion_and_the_category_of_each_run"]
-decisions = ["one-step-coding"]
+The category of a run is a judgement of a person. A reader must see which runs one answer
+covers."""
+evaluations = ["test_the_coding_section_shows_the_item_and_the_category_of_each_run"]
+decisions = ["one-mechanism-for-judgements"]
 
 [[intent]]
 id = "STU-24"
@@ -691,43 +692,22 @@ decisions = ["report-names-what-needs-a-decision"]
 id = "STU-28"
 scope = "Study.verdicts, Study.recommendations, the section RQ2: Mutation analysis and gate"
 invariant = """
-A verdict of the gate carries the rating (gap, output, equivalent or unknown), the verdict of
-the proposal that the page showed, the verdict of the honest proposal, its item and the answer
-to that item; a proposal was planted if the two proposals differ, and a verdict that is not the
-answer to its item is an exception. The section of the gate says how many questions the rater
-answered for how many survivors and how many exceptions were made, counts the ratings of each
-unit with a column for unknown, lists each survivor with its item, the proposal shown and the
-rating, and says how many planted and how many honest proposals were followed, as counts by
-item, with the sentence that the
-counts of one study support no estimate. A study without a planted proposal says that no
-proposal was planted, not 0 of 0. If an item was drawn, a table gives its survivors, its planted
-proposal, its honest proposal, its answer and whether the answer followed. A proposal is
-followed if the answer to its item is its verdict, by the one rule of
-`babregen.review._engine` that the gate, the gate report and this report share: a survivor
-whose exception equals a planted verdict is an exception and follows nothing. An item that no
-draw could plant, because its place or its failure pattern already showed every answer
-(read from gate.toml and coding.toml), is in neither count, and the section says how many
-these are and why. A rating that follows a
-planted proposal gives a recommendation of the place study with the priority high:
-rate this mutant again with the honest proposal. A rating unknown gives one with the priority
-medium: a second person rates the mutant. The row of the summary counts unknown and the followed
-planted proposals and is not clear with either. The chart of the mutants has a series for
-unknown. A unit with an unknown rating is not confirmed to have no gap, and a unit with a rating
-that followed a planted proposal gets no confirmation about its survivors. A gate directory of
-an earlier babregen (the test of `babregen.review`) is not read: Study.gate is `not read`, no
-verdict and no rating time is counted from it, and the section says so in one sentence that
-names the last version that reads the directory (Study.gate_note)."""
+A verdict carries the rating (gap, output, equivalent or unknown), its reason and the question
+that held the mutant. The section of the gate says how many questions the person answered for
+how many survivors, counts the verdicts of each unit with a column for unknown, lists each
+survivor with its question and verdict, and says how many survivors still wait. A rating
+unknown gives a recommendation of the place study with the priority medium: a second person
+rates the mutant. The row of the summary counts unknown and is not clear with it. The chart of
+the mutants has a series for unknown. A unit with an unknown rating is not confirmed to have no
+gap."""
 reason = """
-The gate has no rating without a proposal, so a rating that follows a planted proposal cannot
-be told from the rater's own opinion. The report must name these mutants, and it must not let a
-count of one study read like a rate."""
+The score counts survivors and says nothing about which of them name a promise without an
+evaluation. A mutant that nobody could rate must not read like one that was found harmless."""
 evaluations = [
-    "test_the_gate_section_counts_the_followed_proposals_and_asks_for_second_ratings",
-    "test_a_rating_that_is_unknown_or_followed_a_planted_proposal_confirms_nothing",
-    "test_a_proposal_is_followed_by_item_and_what_no_draw_could_plant_is_counted_apart",
-    "test_a_gate_directory_of_an_earlier_babregen_is_not_read_and_counts_no_verdict",
+    "test_the_gate_section_counts_the_answers_and_asks_for_second_ratings",
+    "test_a_rating_that_is_unknown_confirms_nothing",
 ]
-decisions = ["one-step-gate", "grouped-gate", "study-report"]
+decisions = ["one-mechanism-for-judgements", "study-report"]
 
 
 [[intent]]

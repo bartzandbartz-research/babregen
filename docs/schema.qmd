@@ -619,95 +619,26 @@ so it tells two mutants on one line apart. Its line numbers refer to the unparse
 to the file; `line` and `end_line` refer to the file.
 `mutate` needs a git repository with a commit, because it records the base.
 
-## The files of the two human steps {#sec-review-files}
+## The answers of a study: `decisions.toml` {#sec-decisions-toml}
 
-`babregen coding` and `babregen gate` (see [The two human steps](review.qmd)) read and write
-files of thirteen kinds, and the file of `babregen mutate --out` is one of them. Every file
-is TOML and starts with `format = 1`. The reader of `babregen.review.formats` refuses a file
-without `format`, another format number, a key that the table does not hold, a missing
-required key, a value of the wrong type, a word outside its vocabulary, an empty text where
-the table does not allow it, a text of white space only, a time stamp that is no date of the
-calendar and, where a table is required, a table without an entry. The
-writer writes `format` first, then the keys in the order of the table, then the arrays of
-tables, so the same data give the same bytes. A file holds no value that can be computed from
-the same file or from a rule alone. A value that sums up another file is kept only where
-`check` compares it with its source: `items` of `seal.toml`, the items of `gate.toml`, and
-`proposal`, `honest` and `group` of `verdicts.toml` and `categories.toml`.
+The walk ([`babregen`](commands.qmd#walk)) keeps what a person answered on surviving
+mutants and on rejected runs in the file `decisions.toml`, directly below the study
+directory. The file starts with `format = 1` and holds one `[[decision]]` block for each
+answer. Blocks are only appended.
 
-```{python}
-#| label: tbl-review-files
-#| tbl-cap: "The file kinds of the two human steps, the file each is written to and who writes it. `<hash8>` is the first eight characters of `page_sha256`."
-#| echo: false
-from IPython.display import Markdown
+| key | holds |
+|:--|:--|
+| `id` | the question |
+| `place` | `gate` or `coding` |
+| `unit` | the unit that the question is about |
+| `names` | what the question shows: mutants at the gate, runs at the coding |
+| `members` | what the answer covers: the ids of the mutants or the names of the runs |
+| `answer` | a verdict, a category, `unknown` or `one by one` |
+| `reason` | why, in the words of the person |
+| `followed` | whether the answer is that of the advice; only where there was an advice and the person could decide |
+| `decided_by`, `decided_at` | who answered, and when in UTC |
 
-from babregen.review.formats import FIELDS as REVIEW_FIELDS
-
-FILES = {
-    "coding": ("`coding.toml`", "`coding prepare`"),
-    "coding-proposals": ("`sealed/proposals.toml` (the honest suggestions), `sealed/planted.toml` (the planted ones)", "the proposer; `coding prepare` adds a salt"),
-    "coding-draw": ("`sealed/draw.toml`", "`coding prepare`"),
-    "coding-seal": ("`seal.toml`", "`coding prepare`"),
-    "coding-rating": ("`coding-<hash8>.toml` (downloaded), `rating.toml` (taken in)", "the page; `coding intake` copies the bytes"),
-    "coding-categories": ("`categories.toml`", "`coding intake`"),
-    "mutation": ("the file of `mutate --out`", "`babregen mutate`"),
-    "gate": ("`gate.toml`", "`gate prepare`"),
-    "gate-proposals": ("`sealed/proposals.toml` (the honest proposals), `sealed/planted.toml` (the planted ones)", "the proposer; `gate prepare` adds a salt"),
-    "gate-draw": ("`sealed/draw.toml`", "`gate prepare`"),
-    "gate-seal": ("`seal.toml`", "`gate prepare`"),
-    "gate-rating": ("`gate-<hash8>.toml` (downloaded), `rating.toml` (taken in)", "the page; `gate intake` copies the bytes"),
-    "gate-verdicts": ("`verdicts.toml`", "`gate intake`"),
-    "improve": ("`improve.toml`", "`improve prepare`"),
-    "improve-proposals": ("`sealed/proposals.toml` (the suggestions)", "the proposer; `improve prepare` adds a salt"),
-    "improve-draw": ("`sealed/draw.toml` (no item is drawn)", "`improve prepare`"),
-    "improve-seal": ("`seal.toml`", "`improve prepare`"),
-    "improve-rating": ("`improve-<hash8>.toml` (downloaded), `rating.toml` (taken in)", "the page; `improve intake` copies the bytes"),
-    "improve-decisions": ("`decisions.toml`", "`improve intake`"),
-}
-assert set(FILES) == set(REVIEW_FIELDS), "a file kind has no row"
-rows = ["| kind | file | written by |", "|:--|:--|:--|"]
-rows += [f"| `{kind}` | {file} | {who} |" for kind, (file, who) in FILES.items()]
-Markdown("\n".join(rows))
-```
-
-The fields of every kind follow, rendered from `babregen.review.formats.FIELDS`. The column
-*values* shows the vocabulary of a word or the pattern that a text must match; *blank*
-says that the empty string is allowed. An array of tables is shown as `[[name]]` with its keys
-below it, and a table inside a table as `[[outer.inner]]`: the exceptions of a gate rating are
-`[[rating.except]]`. The vocabularies are the coding `coding/2` and the gate `gate/3`: three categories of
-a failure, three verdicts, the answer `unknown` of a rater and the category `tool failure` of a
-run that nobody is asked about. The manifests record the vocabulary they were written with.
-
-```{python}
-#| echo: false
-#| output: asis
-def review_rows(fields, prefix=""):
-    rows = []
-    for field in fields:
-        values = []
-        if field.vocab:
-            values.append("one of " + ", ".join(f"`{w}`" for w in field.vocab))
-        if field.pattern:
-            values.append(f"matches `{field.pattern}`")
-        if field.oneline:
-            values.append("one line")
-        if field.blank:
-            values.append("may be blank")
-        kind = {"table": "array of tables", "texts": "list of text", "text": "text"}.get(field.type, field.type)
-        name = f"`{prefix}{field.key}`"
-        rows.append(f"| {name} | {'yes' if field.required else 'no'} | {kind} | {'; '.join(values)} |")
-        if field.items:
-            outer = prefix[2:-3] + "." if prefix else ""  # a table inside a table
-            rows += review_rows(field.items, f"[[{outer}{field.key}]] ")
-    return rows
-
-
-for kind, fields in REVIEW_FIELDS.items():
-    print(f"### `{kind}`\n")
-    print("| key | required | type | values |\n|:--|:-:|:--|:--|")
-    print("\n".join(review_rows(fields)), "\n")
-```
-
-### The failing evaluations of `evaluations-<n>.txt` {#sec-failing-evaluations}
+## The failing evaluations of `evaluations-<n>.txt` {#sec-failing-evaluations}
 
 The text file of an evaluation run (`evaluations-<n>.txt` in a run directory) ends with a
 block that lists what failed, because `run.toml` holds only the counts. The block opens
@@ -784,10 +715,8 @@ test suite pins the list below, so that a change is made on purpose:
   `requires` and `requires_sha256` of the table `tool`;
 * the file of `babregen mutate --out` as `format = 1` ([score.toml](#sec-score-toml)): the keys
   and their order, and the form of `diff`;
-* the commands `babregen coding` and `babregen gate` with their steps and exit codes, and the
-  files of the two human steps as `format = 1` ([the files of the two human
-  steps](#sec-review-files)): the file kinds, their keys, types and vocabularies, and the
-  order of the keys;
+* `decisions.toml` as `format = 1` ([the answers of a study](#sec-decisions-toml)): the
+  keys of its blocks;
 * the block of failing evaluations of `evaluations-<n>.txt`
   ([its form](#sec-failing-evaluations));
 * the rule that a command that writes records only creates a file or appends one complete
@@ -797,12 +726,6 @@ test suite pins the list below, so that a change is made on purpose:
 * that `babregen help` has an explanation for every check ID and `babregen help example` an
   example record for each record kind.
 
-* that a page is verifiable with the babregen that built it: `page_sha256` covers the wording
-  and the markup of the page. `gate.toml` and `coding.toml` record `babregen_version`; with
-  another version `check` verifies everything that does not depend on the rendering and
-  prints a note that names the version needed for the page comparison, and `gate prepare`,
-  `coding prepare` and `intake` refuse (exit 2).
-
 Not part of the contract: message texts, the texts of `help`, line
-numbers and the look of the pages of the two human steps (their markup, style and script).
+numbers.
 A new key needs a release of its own, because the schema is strict.

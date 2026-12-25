@@ -6,7 +6,8 @@
 
 title = "The gate on surviving mutants is one step: one page, one question for each survivor, one submission"
 date = 2026-12-22
-status = "active"
+# Superseded on 2026-12-26 by one-mechanism-for-judgements: the review pages were deleted.
+status = "superseded"
 driver = """
 The gate asked a person to rate each surviving mutant more than once, on several pages, each
 with its own submission and its own commit, after four machine steps. In the two studies that were
@@ -57,8 +58,6 @@ longer of each survivor; the vocabulary of clause (6) is gate/3, and babregen 2.
 version that reads a directory with one question for each survivor."""
 approved_by = "the owner decided clauses (1), (2), (4) and (6) on 2026-12-22 and approved the plan of the change; he has not yet read the text of this record"
 evidence = [
-    "file:src/babregen/review/gate.py",
-    "file:src/babregen/review/results.py",
     "file:regen/decisions/no-backward-compatibility.toml",
 ]
 assumes = [

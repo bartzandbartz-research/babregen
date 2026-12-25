@@ -1,6 +1,0 @@
-# review.gate.Checked { #babregen.review.gate.Checked }
-
-`review.gate.Checked`
-
-What `check` found: ``problems``, ``notes`` and ``reached`` (``started``, ``sealed`` or
-``complete``). The class is the same for the gate and the coding.

@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 import pytest
-import study_help
 
 from babregen import make_sample_repo
 from babregen.cli import build_parser, main
@@ -348,7 +347,7 @@ def test_the_example_command_prints_the_record_without_a_tree(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.startswith(
-        "babregen: no example of 'nothing'; the kinds are: agents, architecture, "
+        "babregen: no example of 'nothing'; the kinds are: architecture, "
     )
 
 
@@ -588,8 +587,6 @@ def test_the_commands_are_listed_in_a_deliberate_order():
         "run",
         "help",
         "add",
-        "coding",
-        "gate",
         "rescore",
         "report",
         "redraft",
@@ -783,129 +780,6 @@ def test_babregen_without_a_command_walks_and_exits_by_the_place(
     assert "Type babregen to continue" in capsys.readouterr().out
 
 
-# --- CLI-10: the gate and the coding of a study start after its machine part ------------
-
-
-def _proposer(tmp_path_factory) -> tuple[str, ...]:
-    """The words after `--` of `gate prepare`: the proposer of the gate tests."""
-    import sys
-
-    from gate_project import PROPOSER
-
-    script = tmp_path_factory.mktemp("proposer") / "propose.py"
-    script.write_text(PROPOSER, encoding="utf-8")
-    return ("--", sys.executable, str(script), "{pass}", "{dir}", "gap")
-
-
-def _coder(tmp_path_factory) -> tuple[str, ...]:
-    """The words after `--` of `coding prepare`: the proposer of the coding tests."""
-    import sys
-
-    from coding_project import PROPOSER
-
-    folder = tmp_path_factory.mktemp("coder")
-    (folder / "propose.py").write_text(PROPOSER, encoding="utf-8")
-    plan = {"honest": {}, "omit": [], "place": {}, "fail": []}
-    (folder / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
-    script, plan_file = str(folder / "propose.py"), str(folder / "plan.json")
-    return ("--", sys.executable, script, "{pass}", "{dir}", plan_file)
-
-
-def test_gate_prepare_and_coding_prepare_refuse_while_the_machine_part_is_not_committed(
-    sub, capsys, monkeypatch, tmp_path_factory
-):
-    proposer, coder = _proposer(tmp_path_factory), _coder(tmp_path_factory)
-    monkeypatch.chdir(sub)  # the commands are typed in the project root
-    from conftest import git
-    from study_help import STUDY
-
-    from babregen.commands._study import MACHINE_COMMIT
-
-    report, rejected = study_help.closed_machine_part(sub, commit=False)
-    changed = sorted(
-        path.relative_to(sub).as_posix()
-        for path in (sub / STUDY).rglob("*")
-        if path.is_file()
-    )
-    for what, argv in (
-        ("gate", ("gate", "prepare", f"{STUDY}/gate", report, *proposer)),
-        ("coding", ("coding", "prepare", f"{STUDY}/coding", rejected, *coder)),
-        ("coding", ("coding", "prepare", f"{STUDY}/practice/coding", rejected, *coder)),
-    ):
-        code, out, err = run_main(sub, capsys, *argv)
-        assert (code, out) == (2, ""), (argv, out, err)
-        assert err.startswith(f"babregen: {argv[2]} lies in the study {STUDY}, whose ")
-        assert "machine part is not committed" in err
-        assert (
-            f"{len(changed)} files are new or changed, the first is {changed[0]}" in err
-        )
-        assert f"The {what} commits only its own files" in err
-        assert f'`git add {STUDY} && git commit -m "{MACHINE_COMMIT}"`' in err
-        assert err.endswith("Nothing was written.\n")
-        assert not (sub / argv[2]).exists()
-    # the command of the message is what opens the way
-    git(sub, "add", STUDY)
-    git(sub, "commit", "-q", "-m", MACHINE_COMMIT)
-    code, out, err = run_main(
-        sub, capsys, "gate", "prepare", f"{STUDY}/gate", report, *proposer
-    )
-    assert (code, err) == (0, ""), (out, err)
-    assert out.startswith("sealed: 1 question for 2 survivors"), out
-    code, out, err = run_main(
-        sub, capsys, "coding", "prepare", f"{STUDY}/coding", rejected, *coder
-    )
-    assert (code, err) == (0, "") and out.startswith("sealed: 1 run in 1 item"), out
-
-
-def test_gate_prepare_and_coding_prepare_refuse_before_the_runs_are_reproduced(
-    sub, capsys, monkeypatch
-):
-    monkeypatch.chdir(sub)
-    import shutil
-
-    from study_help import STUDY
-
-    report, rejected = study_help.closed_machine_part(sub, commit=True)
-    shutil.rmtree(sub / STUDY / "rescore" / "core.calc-seed2-try1")
-    for what, argv in (
-        ("gate", ("gate", "prepare", f"{STUDY}/gate", report, "--", "true")),
-        ("coding", ("coding", "prepare", f"{STUDY}/coding", rejected, "--", "true")),
-    ):
-        code, out, err = run_main(sub, capsys, *argv)
-        assert (code, out) == (2, ""), (argv, out, err)
-        assert f"the {what} of a study starts after its machine part" in err
-        assert "The runs of the study are not all reproduced" in err
-        assert f"`babregen rescore {STUDY} --out {STUDY}/rescore`" in err
-        assert not (sub / argv[2]).exists()
-
-
-def test_the_order_of_a_study_is_asked_only_inside_the_study_directory(
-    sub, capsys, monkeypatch, tmp_path_factory
-):
-    proposer, coder = _proposer(tmp_path_factory), _coder(tmp_path_factory)
-    monkeypatch.chdir(sub)
-    from study_help import STUDY
-
-    from babregen import studyplan as config
-
-    report, rejected = study_help.closed_machine_part(sub, commit=False)
-    # a review directory beside the study: no rule of the study holds for it
-    code, out, err = run_main(
-        sub, capsys, "gate", "prepare", "regen/runs/gate-x", report, *proposer
-    )
-    assert (code, err) == (0, "") and out.startswith("sealed: "), (out, err)
-    code, out, err = run_main(
-        sub, capsys, "coding", "prepare", "regen/runs/coding-x", rejected, *coder
-    )
-    assert (code, err) == (0, ""), (out, err)
-    # a project without a study: the same directory is opened
-    config.write_ui(sub, config.UiConfig())
-    code, out, err = run_main(
-        sub, capsys, "gate", "prepare", f"{STUDY}/gate", report, *proposer
-    )
-    assert (code, err) == (0, "") and out.startswith("sealed: "), (out, err)
-
-
 # --- CLI-11: a crash has a code of its own, from every entry ----------------------------
 
 
@@ -1045,45 +919,3 @@ def test_report_with_format_json_names_every_refused_option(tmp_path, capsys):
     )
     message = json.loads(capsys.readouterr().out)["error"]["message"]
     assert "--out, --html, --figures" in message
-
-
-def test_gate_report_with_format_json_prints_the_document_at_every_stage(
-    tmp_path, capsys
-):
-    from gate_project import Flow
-
-    from babregen.review import results
-
-    flow = Flow(tmp_path)
-    argv = ["--root", str(flow.root), "gate", "report", str(flow.dir)]
-    assert main([*argv, "--format", "json"]) == 0
-    out = capsys.readouterr().out
-    assert json.loads(out) == results.gate_document(flow.root, flow.dir)
-    assert out.startswith('{\n  "directory"')  # an indent of 2
-    assert main(argv) == 2  # the text format needs a started gate
-    capsys.readouterr()
-    flow.complete()
-    assert main([*argv, "--format", "json"]) == 0
-    document = json.loads(capsys.readouterr().out)
-    assert document == results.gate_document(flow.root, flow.dir)
-    assert document["missing"] == [] and len(document["rows"]) == 3
-    assert main([*argv, "--format", "text"]) == 0
-    assert capsys.readouterr().out.startswith("gate regen/runs/")
-
-
-def test_coding_report_with_format_json_prints_the_document_of_a_coding_that_was_not_started(
-    tmp_path, capsys
-):
-    from coding_project import DIR, make_project
-
-    from babregen.review import results
-
-    root = make_project(tmp_path)
-    argv = ["--root", str(root), "coding", "report", str(root / DIR)]
-    assert main(argv) == 2
-    capsys.readouterr()
-    assert main([*argv, "--format", "json"]) == 0
-    document = json.loads(capsys.readouterr().out)
-    assert document == results.coding_document(root, root / DIR)
-    assert document["exists"] is False
-    assert document["missing"] == list(results.CODING_RESULTS)

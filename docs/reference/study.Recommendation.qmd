@@ -41,7 +41,7 @@ One thing to do after a study, and the finding it rests on.
 ```{python}
 from babregen.study import Recommendation
 
-item = Recommendation("study", "3 survivors have no verdict", "run the gate",
-                      "babregen gate prepare")
+item = Recommendation("study", "3 survivors have no verdict", "answer",
+                      "babregen")
 print(item.place, item.priority, item.evidence)
 ```

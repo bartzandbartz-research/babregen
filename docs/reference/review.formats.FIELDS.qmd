@@ -1,6 +1,0 @@
-# review.formats.FIELDS { #babregen.review.formats.FIELDS }
-
-`review.formats.FIELDS`
-
-The file kinds and their keys, in the order `dump` writes them. A key outside the
-table is an error. There are 19 kinds.

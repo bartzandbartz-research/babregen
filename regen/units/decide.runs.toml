@@ -70,18 +70,8 @@ evaluations = [
 decisions = ["stopping-rule"]
 
 [[consumers]]
-ref = "src/babregen/review/coding.py"
-kind = "code"
-note = ""
-
-[[consumers]]
 ref = "tests/test_regen_eval_decide_runs.py"
 kind = "test"
-note = ""
-
-[[consumers]]
-ref = "src/babregen/review/gate.py"
-kind = "code"
 note = ""
 
 [[intent]]
@@ -102,7 +92,7 @@ evaluations = [
     "test_errors_and_missing_blocks",
     "test_the_dependents_that_failed_are_listed",
 ]
-decisions = ["review-pages"]
+decisions = ["one-mechanism-for-judgements"]
 
 [[intent]]
 id = "RUN-2"
@@ -119,7 +109,7 @@ evaluations = [
     "test_an_unwritten_attempt_is_read",
     "test_a_directory_without_a_run_record_is_refused",
 ]
-decisions = ["review-pages"]
+decisions = ["one-mechanism-for-judgements"]
 
 [[intent]]
 id = "RUN-3"
@@ -136,7 +126,7 @@ evaluations = [
     "test_not_a_repository_is_a_configuration_error",
     "test_git_text_is_read_as_utf_8_and_other_bytes_are_a_configuration_error",
 ]
-decisions = ["review-pages"]
+decisions = ["one-mechanism-for-judgements"]
 
 [[consumers]]
 ref = "src/babregen/study.py"
@@ -161,19 +151,9 @@ evaluations = ["test_the_evaluations_that_did_not_run_are_counted_and_listed"]
 decisions = ["acceptance-counts-skips"]
 
 [[consumers]]
-ref = "src/babregen/review/_coding_view.py"
-kind = "code"
-note = "the outcomes and the failures of each attempt, and the kept modules"
-
-[[consumers]]
 ref = "src/babregen/commands/runs.py"
 kind = "code"
 note = "prints runs_document for `babregen runs`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_coding.py"
-kind = "test"
-note = ""
 
 [[consumers]]
 ref = "src/babregen/decide/items.py"

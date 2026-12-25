@@ -41,7 +41,6 @@ sees what failed, in which attempt and where, without opening a file, and nothin
 before the answer is an interpretation."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
 evidence = [
-    "file:tests/test_regen_eval_review_coding.py",
     "file:tests/test_regen_eval_decide_runs.py",
 ]
 assumes = [

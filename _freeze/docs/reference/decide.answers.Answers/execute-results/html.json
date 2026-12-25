@@ -1,0 +1,12 @@
+{
+  "hash": "f5cd0c7451b705cc7ef057e904875a1a",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: decide.answers.Answers\n---\n\n\n\n```python\ndecide.answers.Answers(decisions, advice)\n```\n\nWhat ``decisions.toml`` of a study holds.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name      | Type                                                                                                                           | Description                                                                  |\n|-----------|--------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|\n| decisions | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [object](`object`)\\]\\] | The answers of a person by the id of the question, in the order of the file. |\n| advice    | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [object](`object`)\\]\\] | The first advice (``n = 1``) by the id of the question.                      |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#3c5f8523 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.decide.answers import Answers\n\nprint(Answers({}, {}).decisions)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "decide.answers.Answers_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,6 +1,0 @@
-# review.results.PLANTED_ACTION { #babregen.review.results.PLANTED_ACTION }
-
-`review.results.PLANTED_ACTION`
-
-What follows from a rating that is the verdict of a planted proposal. The rating stands;
-it cannot be told from the rater's own opinion.

@@ -1,0 +1,51 @@
+# decide.answers.add_decision { #babregen.decide.answers.add_decision }
+
+```python
+decide.answers.add_decision(
+    study,
+    item,
+    answer,
+    reason,
+    *,
+    decided_by,
+    decided_at,
+)
+```
+
+Append the answer of a person to the question `item`.
+
+The block holds ``followed`` if there is a usable first advice for the question and the
+person could decide: whether the answer is that of the advice.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name       | Type                                                                     | Description                                                 | Default    |
+|------------|--------------------------------------------------------------------------|-------------------------------------------------------------|------------|
+| study      | [Path](`pathlib.Path`)                                                   | The study directory.                                        | _required_ |
+| item       | [Mapping](`collections.abc.Mapping`)\[[str](`str`), [object](`object`)\] | The question, as `babregen.decide.items` gives it.          | _required_ |
+| answer     | [str](`str`)                                                             | The key of the chosen answer.                               | _required_ |
+| reason     | [str](`str`)                                                             | Why, in the words of the person; line breaks become spaces. | _required_ |
+| decided_by | [str](`str`)                                                             | Who answered.                                               | _required_ |
+| decided_at | [str](`str`)                                                             | When, in UTC.                                               | _required_ |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                              |
+|--------|--------------------------------------------|------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the file is there and cannot be read. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from babregen.decide.answers import add_decision, read
+
+item = {"id": "gate-calc-6", "place": "gate", "unit": "calc",
+        "names": ["M002"], "members": ["M002"]}
+with TemporaryDirectory() as tmp:
+    add_decision(Path(tmp), item, "gap", "no test adds",
+                 decided_by="me", decided_at="2026-12-26T10:00:00Z")
+    print(read(Path(tmp)).decisions["gate-calc-6"]["answer"])
+```

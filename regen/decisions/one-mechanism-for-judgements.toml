@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# DRAFT by an agent on 2026-12-26, with the build of stage 2 of babregen 4.0. The owner reads
+# the record, rewrites what he sees differently and sets approved_by; nobody else does.
+
+title = "A judgement of a person is a question with evidence, numbered answers and a reason, kept in decisions.toml"
+date = 2026-12-26
+status = "active"
+driver = """
+The gate and the coding each had their own commands, files, offline page, sealed directory and
+planted proposals, beside the walk that asks a person every other question. A walk of the study
+with a person on 2026-12-25 asked the same judgements in the terminal."""
+decision = """
+Gate, coding and later the suggestions are items with evidence, numbered answers and a reason,
+kept in `decisions.toml`; there are no review pages, no planting and no sealing."""
+approved_by = "not approved yet: drafted by an agent on 2026-12-26, waits for the owner"
+evidence = [
+    "file:src/babregen/decide/answers.py",
+    "file:src/babregen/decide/items.py",
+    "file:src/babregen/study.py",
+    "file:regen/decisions/no-backward-compatibility.toml",
+]
+assumes = [
+    "a person answers in the terminal with the evidence that an item shows",
+    "a person who cannot decide says so if unknown is one of the answers",
+]
+review_after = 2027-06-30
+
+[[alternatives]]
+option = "keep the offline pages beside the walk"
+rejected_because = "two ways to give one answer need two readers in the report and two sets of records, and the pages were the heaviest part of a walked study"
+
+[[alternatives]]
+option = "keep the planted proposals in the walk"
+rejected_because = "a study with a few questions supports no estimate of how often a proposal is followed, and the sealed files are what made the two steps long"

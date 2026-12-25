@@ -16,7 +16,8 @@
 
 title = "The two human steps of the study, the coding of failures and the gate on surviving mutants, are the command groups coding and gate, with offline pages and numbered file formats"
 date = 2026-11-29
-status = "active"
+# Superseded on 2026-12-26 by one-mechanism-for-judgements: the review pages were deleted.
+status = "superseded"
 driver = """
 The human steps of the study on 0.1.0 were done with one-off scripts kept outside the
 tool: a page that a person codes failed runs on, and a gate on the surviving mutants with a
@@ -99,7 +100,6 @@ evidence = [
     "file:regen/decisions/study-protocol.toml",
     "file:src/babregen/mutation.py",
     "file:tests/test_mutation.py",
-    "file:src/babregen/review/formats.py",
 ]
 assumes = [
     "the stability contract of docs/schema.qmd is the place where file formats are fixed",

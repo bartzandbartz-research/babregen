@@ -6,7 +6,8 @@
 
 title = "The coding of the rejected runs is one step: one page, one question for each cause, one submission"
 date = 2026-12-23
-status = "active"
+# Superseded on 2026-12-26 by one-mechanism-for-judgements: the review pages were deleted.
+status = "superseded"
 driver = """
 The coding asked a person to code each rejected run twice, on two pages, with a commit between
 them, after an agent had written a proposal with quotes for each run and a second agent had
@@ -96,9 +97,6 @@ says how many there are of each kind. The vocabulary stays coding/2: the fields 
 and no answer and no category changes."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-24"
 evidence = [
-    "file:src/babregen/review/coding.py",
-    "file:src/babregen/review/_sealed.py",
-    "file:src/babregen/review/results.py",
     "file:regen/decisions/one-step-gate.toml",
     "file:regen/decisions/no-backward-compatibility.toml",
 ]

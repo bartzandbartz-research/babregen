@@ -6,11 +6,12 @@ Where a study stands: the place of the walk and what is left to do there, derive
 records, regen/ui.toml, the study directory and git, and the one document
 regen/runs/state.json that shows it."""
 pace = "slow"
-public = ["ANSWERS", "PLACES", "Position", "document", "position", "write"]
+public = ["PLACES", "Position", "document", "position", "write"]
 depends_on = [
     "babregen",
     "babregen._git",
     "babregen._tools",
+    "babregen.decide.answers",
     "babregen.decide.items",
     "babregen.limits",
     "babregen.spec",

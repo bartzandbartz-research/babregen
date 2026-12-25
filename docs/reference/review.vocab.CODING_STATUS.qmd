@@ -1,5 +1,0 @@
-# review.vocab.CODING_STATUS { #babregen.review.vocab.CODING_STATUS }
-
-`review.vocab.CODING_STATUS`
-
-The stages that `babregen.review.coding.status` reports, in the order of the coding.

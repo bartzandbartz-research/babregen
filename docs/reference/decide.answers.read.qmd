@@ -1,0 +1,35 @@
+# decide.answers.read { #babregen.decide.answers.read }
+
+```python
+decide.answers.read(study)
+```
+
+The answers of the study in the directory `study`.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                   | Description          | Default    |
+|--------|------------------------|----------------------|------------|
+| study  | [Path](`pathlib.Path`) | The study directory. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name    | Type                                         | Description                       |
+|---------|----------------------------------------------|-----------------------------------|
+| Answers | [Answers](`babregen.decide.answers.Answers`) | Empty if the study holds no file. |
+
+## Raises {.doc-section .doc-section-raises}
+
+| Name   | Type                                       | Description                                       |
+|--------|--------------------------------------------|---------------------------------------------------|
+|        | [ConfigurationError](`ConfigurationError`) | If the file cannot be read or is not a TOML file. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.decide.answers import read
+
+print(read(Path("no-study")))
+```

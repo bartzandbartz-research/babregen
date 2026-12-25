@@ -27,7 +27,6 @@ command, and the report stays a reading of the archive."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-17"
 evidence = [
     "file:tests/test_regen_eval_study.py",
-    "file:tests/test_regen_eval_review_formats.py",
 ]
 assumes = [
     """

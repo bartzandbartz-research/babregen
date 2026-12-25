@@ -3,18 +3,14 @@
 
 """Durable evaluations of the unit babregen.studyfacts (regen/units/studyfacts.toml).
 
-What a study directory holds, which files of its machine part are not committed, and what
-the gate and the coding wait for. Every study is built from fixture files in a project in a
+What a study directory holds and which files of its machine part are not committed. Every study is built from fixture files in a project in a
 subdirectory of its repository.
 """
 
 from __future__ import annotations
 
-import shutil
-
 import pytest
-from conftest import git
-from study_help import STUDY, closed_machine_part, name_the_study, run
+from study_help import STUDY, closed_machine_part, run
 
 from babregen import studyfacts
 from babregen._tools import ConfigurationError
@@ -22,34 +18,13 @@ from babregen._tools import ConfigurationError
 pytestmark = pytest.mark.regen
 
 
-def test_the_gate_and_the_coding_wait_for_the_runs_then_for_the_commit(sub):
-    name_the_study(sub)
-    assert studyfacts.reviews_wait(sub, STUDY) == ("runs", [])  # no run has a verdict
-    closed_machine_part(sub, commit=False)
-    on_disk = sorted(
-        path.relative_to(sub).as_posix()
-        for path in (sub / STUDY).rglob("*")
-        if path.is_file()
-    )
-    assert studyfacts.reviews_wait(sub, STUDY) == ("commit", on_disk)
-    git(sub, "add", STUDY)
-    git(sub, "commit", "-q", "-m", "the machine part")
-    assert studyfacts.reviews_wait(sub, STUDY) == ("", [])
-    # a run with a verdict and without its rescored copy opens the machine part again
-    shutil.rmtree(sub / STUDY / "rescore" / "core.calc-seed2-try1")
-    assert studyfacts.reviews_wait(sub, STUDY) == ("runs", [])
-
-
-def test_the_machine_part_leaves_out_what_commits_by_itself_and_what_is_no_result(sub):
+def test_the_machine_part_leaves_out_the_answers_and_what_is_no_result(sub):
     closed_machine_part(sub, commit=True)
     assert studyfacts.study_changes(sub, STUDY) == []
     study = sub / STUDY
     for rel in (
-        "gate/gate.toml",
+        "decisions.toml",
         "gate/sealed/proposal-a.toml",
-        "coding/coding.toml",
-        "coding/proposals/first.toml",
-        "practice/coding/coding.toml",
         "figures/runs.svg",
         "REPORT.md",
         "core.calc-seed3-try1/candidate.py",  # a stopped command: no run.toml
@@ -106,14 +81,12 @@ def test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours(sub):
 def test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named(sub):
     closed_machine_part(sub, commit=False)
     study = sub / STUDY
-    for folder in ("gate/sealed/x", "coding/sealed/x"):
+    for folder in ("sealed/x", "old/sealed/x"):
         (study / folder).mkdir(parents=True)
         (study / folder / "run.toml").write_text("this is [not toml\n")
-    (study / "gate" / "gate.toml").write_text("")
     (study / "core.calc-seed9-try1").mkdir()
     (study / "core.calc-seed9-try1" / "run.toml").write_text("this is [not toml\n")
     found = studyfacts.find_results(sub, STUDY)
-    assert found.gates == [f"{STUDY}/gate"]
     assert [name for name, _ in found.unreadable] == [
         f"{STUDY}/core.calc-seed9-try1/run.toml"
     ]

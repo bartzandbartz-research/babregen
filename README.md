@@ -89,16 +89,6 @@ babregen score UNIT FILE [--base REV] # judge a candidate module: evaluations, u
 babregen run UNIT --protocol ID      # regenerate a unit with a local model, which is
                                      # found and loaded in LM Studio
 babregen trace RUN                   # the steps of one run as a tree, with their seconds
-babregen coding prepare DIR RUN... -- ARGV...
-                                     # code why rejected runs were rejected: steps prepare,
-babregen coding intake DIR FILE      #   intake, check and report; the rater answers on one
-babregen coding check DIR            #   offline page, one question for each cause, with the
-babregen coding report DIR           #   suggestion of the proposer ARGV
-babregen gate prepare DIR REPORT... -- ARGV...
-                                     # rate the surviving mutants: steps prepare, intake, check
-babregen gate intake DIR FILE        #   and report; one offline page, one question for each
-babregen gate check DIR              #   group of mutants at one place; ARGV is the proposer
-babregen gate report DIR             #   what the ratings say and the change each verdict asks for
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen report DIR [--format json] [--html] [--figures DIR] [--summary-model M]
                                      # what a study directory holds, with recommendations
@@ -117,8 +107,8 @@ babregen redraft [UNIT ...] [--at COMMIT] [--format json]
   consumers. The unit is `<package>.<stem>` and the module path follows from the name.
 * `regen/decisions/<id>.toml`: provenance records.
 
-`coding` and `gate` are the two human steps of a study; see [The two human
-steps](docs/review.qmd).
+The walk asks a person about surviving mutants and rejected runs and keeps the answers in
+`decisions.toml` of the study.
 
 babregen is a command line tool. The graphical interface is the separate package
 babregen-slm (`babregen-slm start`), which shows the same steps as pages in a browser and

@@ -1,6 +1,0 @@
-# review.gate.Failed { #babregen.review.gate.Failed }
-
-`review.gate.Failed`
-
-The exception of a gate whose content was checked and fails; the exit code is 1. Its
-``problems`` hold one line each, ``{path}: {message}``.

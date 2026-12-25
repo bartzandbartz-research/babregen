@@ -7,9 +7,8 @@
 ``regen/ui.toml``: the controls, the mutation analyses, the runs and their
 reproduction. `expected_verdict`, `reproduction`, `survivors` and `survivor_count` are the
 rules of one record, which ``babregen report`` (`babregen.study`) applies as well, so that
-the report and the pages cannot count differently. `reviews_wait` is the rule that ``babregen gate prepare`` and ``babregen coding
-start`` ask before they open a directory of the study, and `study_changes` lists the files of
-the machine part that are not committed. Nothing below ``sealed/`` is
+the report and the walk cannot count differently. `study_changes` lists the files of the
+machine part that are not committed. Nothing below ``sealed/`` is
 opened. The graphical interface of the package babregen-slm builds its pages on the same
 functions, so that it counts as the commands do.
 """
@@ -44,7 +43,6 @@ __all__ = [
     "read_deviations",
     "read_found",
     "reproduction",
-    "reviews_wait",
     "study_changes",
     "study_facts",
     "survivor_count",
@@ -59,8 +57,6 @@ class Results:
 
     mutations: list[tuple[str, dict]] = field(default_factory=list)
     runs: list[tuple[str, dict]] = field(default_factory=list)
-    gates: list[str] = field(default_factory=list)
-    codings: list[str] = field(default_factory=list)
     unreadable: list[tuple[str, str]] = field(default_factory=list)
 
 
@@ -94,7 +90,7 @@ a text or a list there is listed with the files that cannot be read."""
 
 
 def find_results(root: Path, study: str = "") -> Results:
-    """Walk ``regen/runs/`` once: mutation reports, run records and review directories.
+    """Walk ``regen/runs/`` once: mutation reports and run records.
 
     A mutation report is a file of ``regen/runs/mutate/`` or, for the study directory
     `study` (a path below the project root), of its directory ``mutation/``. What lies in
@@ -108,10 +104,6 @@ def find_results(root: Path, study: str = "") -> Results:
     for here, dirs, files in os.walk(base):
         dirs[:] = sorted(d for d in dirs if d != "sealed")
         rel = Path(here).relative_to(root).as_posix()
-        if "gate.toml" in files:
-            found.gates.append(rel)
-        if "coding.toml" in files:
-            found.codings.append(rel)
         if "run.toml" in files and (
             run := read_found(found, root, Path(here) / "run.toml")
         ):
@@ -129,8 +121,6 @@ def find_results(root: Path, study: str = "") -> Results:
                     found.mutations.append((f"{rel}/{name}", report))
     if study:
         prefix = study + "/"
-        found.gates.sort(key=lambda rel: rel.startswith(prefix))
-        found.codings.sort(key=lambda rel: rel.startswith(prefix))
         found.mutations.sort(key=lambda entry: entry[0].startswith(prefix))
     return found
 
@@ -144,9 +134,8 @@ def verdict_of(run: dict) -> str:
     return "rejected" if accepted is False else str(run.get("status", "found"))
 
 
-NOT_MACHINE = ("gate", "coding", "practice", "figures")
-"""The directories of a study that are no part of its machine part: the gate and the
-coding commit by themselves, a practice coding is no result, and the figures belong to
+NOT_MACHINE = ("figures",)
+"""The directories of a study that are no part of its machine part: the figures belong to
 the report."""
 
 _RUN_NAME = re.compile(r"-try[0-9]+$")
@@ -530,8 +519,7 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
     """The files of the machine part of the study that are not committed as they are.
 
     The machine part is everything below the study directory but what `NOT_MACHINE`
-    names (the gate and the coding, which commit by themselves in the order that their
-    checks ask for, a practice coding and the figures), the report ``REPORT.*`` and a run
+    names (the figures of the report), the answers of a person, the report ``REPORT.*`` and a run
     directory that a stopped command left without a ``run.toml``, which is no result. A
     file counts if it is on disk and new or changed against ``HEAD``; a file that git
     ignores does not.
@@ -573,35 +561,3 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
                 rel
             )  # a committed file that was removed: the commit removes it
     return sorted(names)
-
-
-def reviews_wait(
-    root: Path, study: str, plan: StudyPlan | None = None
-) -> tuple[str, list[str]]:
-    """What the gate and the coding of the study `study` wait for.
-
-    Both commit by themselves, and only their own files. A commit before the last run
-    gives the runs another base commit than the controls, and a machine part that is not
-    committed when they start stays out of the history of the study. The interface and
-    the commands ``babregen gate prepare`` and ``babregen coding prepare`` ask this one
-    function.
-
-    Args:
-        root: The project root.
-        study: The study directory below the project root.
-        plan: The plan of the study, if ``regen/ui.toml`` has one.
-
-    Returns:
-        tuple[str, list[str]]: ``("", [])`` if they can start; ``("runs", [])`` if no run
-            has a verdict or a run with a verdict has no rescored copy; ``("commit",
-            files)`` with the files of the machine part that are not committed as they
-            are (`study_changes`).
-
-    Raises:
-        ConfigurationError: If git fails.
-    """
-    facts = study_facts(find_results(root, study), study, root, plan)
-    if not facts.closed:
-        return "runs", []
-    changed = study_changes(root, study)
-    return ("commit", changed) if changed else ("", [])

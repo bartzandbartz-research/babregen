@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 from conftest import git
-from review_data import FIXTURES, with_skips
 
 from babregen import _git, make_sample_repo
 from babregen._pytest_runner import SKIPPED as RUNNER_SKIPPED
@@ -35,7 +34,31 @@ from babregen.decide.runs import (
 
 pytestmark = pytest.mark.regen
 
-RUN = FIXTURES / "fibonacci-score-binet"
+RUN = Path(__file__).parent / "fixtures" / "runs" / "fibonacci-score-binet"
+
+
+def with_skips(run: Path) -> None:
+    """Give a copied fixture run two evaluations that did not run, as babregen 0.17.0 records them."""
+    record = run / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    assert "evaluations_failed = 5\n" in text
+    record.write_text(
+        text.replace(
+            "evaluations_failed = 5\n",
+            "evaluations_failed = 5\nevaluations_skipped = 2\n",
+        ),
+        encoding="utf-8",
+    )
+    file = run / "evaluations-1.txt"
+    text = file.read_text(encoding="utf-8")
+    at = text.index("babregen: failing evaluations")
+    block = (
+        "babregen: skipped evaluations\n"
+        "SKIPPED tests/test_regen_eval_page.py::test_the_export\n"
+        "    skipped: node is not on PATH\n"
+        "SKIPPED tests/test_regen_eval_page.py::test_the_import\n"
+    )
+    file.write_text(text[:at] + block + text[at:], encoding="utf-8")
 
 
 def test_the_summary_line_is_the_one_the_runner_prints():

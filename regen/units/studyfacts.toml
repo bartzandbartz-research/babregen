@@ -3,8 +3,7 @@
 
 summary = """
 The facts of a study: what its directory below regen/runs/ holds, found by name and counted
-against the plan of regen/ui.toml, the files of its machine part that are not committed, and
-the rule that gate prepare and coding prepare ask before they open a directory of the study.
+against the plan of regen/ui.toml, and the files of its machine part that are not committed.
 Nothing below sealed/ is opened. The graphical interface of the package
 babregen-slm builds its pages on the same functions."""
 pace = "slow"
@@ -23,7 +22,6 @@ public = [
     "read_deviations",
     "read_found",
     "reproduction",
-    "reviews_wait",
     "study_changes",
     "study_facts",
     "survivor_count",
@@ -41,33 +39,27 @@ unit_tests = []
 
 [[intent]]
 id = "FACTS-1"
-scope = "reviews_wait, study_changes, study_facts, find_results"
+scope = "study_changes, study_facts, find_results"
 invariant = """
-reviews_wait says what the gate and the coding of a study wait for: "runs" until a run has a
-verdict and every run with a verdict has its rescored copy, then "commit" with the files of
-study_changes while one is listed, and nothing after that. study_changes lists the files of the
-machine part that are new, changed or removed against HEAD: everything below the study
-directory but its gate, its coding, a practice coding, the figures, the report REPORT.* and a
-run directory without a run.toml, and without a file that git ignores, a symbolic link or
-anything below sealed/. The commands gate prepare and coding prepare and the
-interface of babregen-slm ask this one function."""
+study_changes lists the files of the machine part that are new, changed or removed against
+HEAD: everything below the study directory but the figures, the answers in decisions.toml, the
+report REPORT.* and a run directory without a run.toml, and without a file that git ignores, a
+symbolic link or anything below sealed/."""
 reason = """
-The gate and the coding commit only their own files, and a commit between two runs gives them
-different base commits. On 2026-12-06 the maintainer left out the commit of the machine part
-on the terminal page, and only the last check showed it. One function for the commands and the
-interface keeps the two ways from drifting apart. The pages of the interface test the counting
-in detail; those tests moved with the interface to the package babregen-slm."""
+The machine part of a study is committed in one commit after the last run, so that a commit
+between two runs does not give them different base commits. On 2026-12-06 the maintainer left
+out that commit, and only the last check showed it."""
 evaluations = [
-    "test_the_gate_and_the_coding_wait_for_the_runs_then_for_the_commit",
-    "test_the_machine_part_leaves_out_what_commits_by_itself_and_what_is_no_result",
+    "test_the_machine_part_leaves_out_the_answers_and_what_is_no_result",
     "test_the_facts_count_the_controls_the_runs_and_their_copies",
     "test_nothing_below_sealed_is_opened_and_a_corrupt_file_is_named",
 ]
-decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
+decisions = ["interface-moves-to-babregen-slm"]
 
 [[consumers]]
-ref = "src/babregen/commands/_study.py"
+ref = "src/babregen/walk.py"
 kind = "code"
+note = "find_results, study_facts and study_changes"
 
 [[consumers]]
 ref = "CONTRIBUTING.md"

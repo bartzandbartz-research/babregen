@@ -31,11 +31,6 @@ evaluations = ["tests/test_regen_eval__git.py"]
 unit_tests = []
 
 [[consumers]]
-ref = "src/babregen/review/_engine.py"
-kind = "code"
-note = ""
-
-[[consumers]]
 ref = "src/babregen/decide/runs.py"
 kind = "code"
 note = ""
@@ -223,11 +218,6 @@ decisions = ["git-calls-have-a-time-limit"]
 ref = "src/babregen/redraft.py"
 kind = "code"
 note = "resolves the commit with commit_of and reads the architecture of it with blob"
-
-[[consumers]]
-ref = "src/babregen/review/_sealed.py"
-kind = "code"
-note = ""
 
 [[consumers]]
 ref = "src/babregen/state.py"

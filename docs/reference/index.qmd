@@ -59,7 +59,6 @@ Where a study stands and what comes next.
 | | |
 | --- | --- |
 | [state.PLACES](state.PLACES.qmd#babregen.state.PLACES) | The places of the walk in their order. `position` never gives ``model``: whether a model |
-| [state.ANSWERS](state.ANSWERS.qmd#babregen.state.ANSWERS) | The file of the answers of a person, directly below the study directory. |
 | [state.Position, state.position](state.place_of.qmd) | The place of the walk and what is left to do there. |
 | [state.document](state.document.qmd#babregen.state.document) | The state of a study as one object, which JSON can hold. |
 | [state.write](state.write.qmd#babregen.state.write) | Store the document `made` as ``regen/runs/state.json`` of the project at `root`. |
@@ -272,53 +271,34 @@ A minimal consistent repository for tests, examples and tutorials.
 | [explain.Explanation](explain.Explanation.qmd#babregen.explain.Explanation) | The explanation of one check ID: a wrong fragment, the corrected one and the fix. |
 | [explain.EXPLANATIONS](explain.EXPLANATIONS.qmd#babregen.explain.EXPLANATIONS) | One `Explanation` per check ID of `babregen.checks.CHECKS`, in the order of that table. |
 | [explain.EXAMPLES](explain.EXAMPLES.qmd#babregen.explain.EXAMPLES) | One complete, commented, valid record for each record kind. |
-| [explain.TEMPLATES](explain.TEMPLATES.qmd#babregen.explain.TEMPLATES) | Templates of files that are no record: what ``babregen help example`` prints for them. |
 
-## Review
+## Judgements of a person
 
-The two human steps of a study (`babregen coding` and `babregen gate`): the file
-formats, the vocabularies, the offline page engine, the reader of a run directory
-and the steps of the coding and of the gate.
+The one mechanism for the judgements of a person: the answers in `decisions.toml`,
+the words of the answers, the reader of a run directory, the place of a mutant and
+the questions of a study.
 
 
 | | |
 | --- | --- |
-| [review.formats.FIELDS](review.formats.FIELDS.qmd#babregen.review.formats.FIELDS) | The file kinds and their keys, in the order `dump` writes them. A key outside the |
-| [review.formats.FORMAT](review.formats.FORMAT.qmd#babregen.review.formats.FORMAT) | The number of the format every review file starts with, as ``format = 1``. |
-| [review.formats.KINDS](review.formats.KINDS.qmd#babregen.review.formats.KINDS) | The names of the 19 file kinds. |
-| [review.formats.Field](review.formats.Field.qmd#babregen.review.formats.Field) | One key of a file kind. |
-| [review.formats.dump](review.formats.dump.qmd#babregen.review.formats.dump) | Write a file of `kind` as TOML text: the one writer of all review files. |
-| [review.formats.load](review.formats.load.qmd#babregen.review.formats.load) | Read a review file strictly. |
-| [review.formats.parse_time](review.formats.parse_time.qmd#babregen.review.formats.parse_time) | The moment a time stamp of the files names, in UTC; ``None`` if it names none. |
-| [review.formats.validate](review.formats.validate.qmd#babregen.review.formats.validate) | Check `data` against the table of `kind`. |
+| [decide.answers.FILE](decide.answers.FILE.qmd#babregen.decide.answers.FILE) | The name of the file of the answers, directly below the study directory. |
+| [decide.answers.Answers](decide.answers.Answers.qmd#babregen.decide.answers.Answers) | What ``decisions.toml`` of a study holds. |
+| [decide.answers.read](decide.answers.read.qmd#babregen.decide.answers.read) | The answers of the study in the directory `study`. |
+| [decide.answers.add_decision](decide.answers.add_decision.qmd#babregen.decide.answers.add_decision) | Append the answer of a person to the question `item`. |
 | [decide.words.Term](decide.words.Term.qmd#babregen.decide.words.Term) | One word of a vocabulary with its definition and a reading hint. |
 | [decide.words.names](decide.words.names.qmd#babregen.decide.words.names) | The words of a vocabulary. |
 | [decide.words.ONE_BY_ONE](decide.words.ONE_BY_ONE.qmd#babregen.decide.words.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
 | [decide.words.CATEGORIES](decide.words.CATEGORIES.qmd#babregen.decide.words.CATEGORIES) | The categories of a failure pattern: what a suggestion can be. |
 | [decide.words.CODING](decide.words.CODING.qmd#babregen.decide.words.CODING) | What a coder can answer for a failure pattern: a category, or ``unknown``. |
-| [decide.words.TOOL_FAILURE](decide.words.TOOL_FAILURE.qmd#babregen.decide.words.TOOL_FAILURE) | The category of a run that the driver or the judge failed (``status = "aborted"``). The |
 | [decide.words.VERDICTS](decide.words.VERDICTS.qmd#babregen.decide.words.VERDICTS) | The verdicts on a surviving mutant: what a proposal can be. |
 | [decide.words.GATE](decide.words.GATE.qmd#babregen.decide.words.GATE) | What a rater can answer for a surviving mutant: a verdict, or ``unknown``. |
-| [review.vocab.GATE_STATUS](review.vocab.GATE_STATUS.qmd#babregen.review.vocab.GATE_STATUS) | The stages that `babregen.review.gate.status` reports, in the order of the gate. |
-| [review.vocab.GATE_STEPS](review.vocab.GATE_STEPS.qmd#babregen.review.vocab.GATE_STEPS) | The next steps that `babregen.review.gate.status` reports. |
-| [review.vocab.CODING_STATUS](review.vocab.CODING_STATUS.qmd#babregen.review.vocab.CODING_STATUS) | The stages that `babregen.review.coding.status` reports, in the order of the coding. |
-| [review.vocab.CODING_STEPS](review.vocab.CODING_STEPS.qmd#babregen.review.vocab.CODING_STEPS) | The next steps that `babregen.review.coding.status` reports. |
-| [review.vocab.PROTOCOLS](review.vocab.PROTOCOLS.qmd#babregen.review.vocab.PROTOCOLS) | The protocols of the runs that can be coded. |
-| [review.vocab.CODING_VOCABULARY](review.vocab.CODING_VOCABULARY.qmd#babregen.review.vocab.CODING_VOCABULARY) | Version of the coding vocabulary, recorded in ``coding.toml``. |
-| [review.vocab.GATE_VOCABULARY](review.vocab.GATE_VOCABULARY.qmd#babregen.review.vocab.GATE_VOCABULARY) | Version of the gate vocabulary, recorded in ``gate.toml``. |
-| [review.vocab.PLANT_PROBABILITY](review.vocab.PLANT_PROBABILITY.qmd#babregen.review.vocab.PLANT_PROBABILITY) | The probability with which the proposal of a surviving mutant or of a failure pattern is |
-| [review.page.PageSpec](review.page.PageSpec.qmd#babregen.review.page.PageSpec) | Everything a page shows and exports. |
-| [review.page.Item](review.page.Item.qmd#babregen.review.page.Item) | One thing to answer on a page. |
-| [review.page.Question](review.page.Question.qmd#babregen.review.page.Question) | One field of a field set. |
-| [review.page.MetaField](review.page.MetaField.qmd#babregen.review.page.MetaField) | A text the person types once for the whole page, such as the rater's name. |
-| [review.page.Column](review.page.Column.qmd#babregen.review.page.Column) | One column of the export table: where the value of a key of the file comes from. |
-| [review.page.build_page](review.page.build_page.qmd#babregen.review.page.build_page) | Build the page as one HTML text. |
-| [review.page.page_sha256](review.page.page_sha256.qmd#babregen.review.page.page_sha256) | The hash of a page: SHA-256 of the canonical JSON of its data. |
-| [review.page.strip_rater](review.page.strip_rater.qmd#babregen.review.page.strip_rater) | The page without the name that `build_page` put into its fields. |
-| [review.page.page_file_matches](review.page.page_file_matches.qmd#babregen.review.page.page_file_matches) | Whether a page file is one of the pages that the files give. |
-| [review.page.keep_or_write_page](review.page.keep_or_write_page.qmd#babregen.review.page.keep_or_write_page) | Keep a page file that is the page the files give, or write the page that is missing. |
-| [review.page.details](review.page.details.qmd#babregen.review.page.details) | A ``<details>`` element for long material. |
-| [review.page.STYLE](review.page.STYLE.qmd#babregen.review.page.STYLE) | The style sheet of a review page. The graphical interface of the package babregen-slm uses it |
+| [decide.words.Action](decide.words.Action.qmd#babregen.decide.words.Action) | What follows from one answer of a human step. |
+| [decide.words.VERDICT_ACTIONS](decide.words.VERDICT_ACTIONS.qmd#babregen.decide.words.VERDICT_ACTIONS) | The consequence of each verdict of a gate, by the words of `VERDICTS`. The rating |
+| [decide.words.CATEGORY_ACTIONS](decide.words.CATEGORY_ACTIONS.qmd#babregen.decide.words.CATEGORY_ACTIONS) | The consequence of each category of a coding, by the words of `CATEGORIES`. The answer ``unknown`` has no entry: see `CODING_UNKNOWN_ACTION`. |
+| [decide.words.PLACES](decide.words.PLACES.qmd#babregen.decide.words.PLACES) | Where a change is due after an answer: in the specification (the records and the durable |
+| [decide.words.UNKNOWN_SAYS](decide.words.UNKNOWN_SAYS.qmd#babregen.decide.words.UNKNOWN_SAYS) | What the rating ``unknown`` states. |
+| [decide.words.UNKNOWN_ACTION](decide.words.UNKNOWN_ACTION.qmd#babregen.decide.words.UNKNOWN_ACTION) | What follows from the rating ``unknown``. |
+| [decide.words.CODING_UNKNOWN_ACTION](decide.words.CODING_UNKNOWN_ACTION.qmd#babregen.decide.words.CODING_UNKNOWN_ACTION) | What follows from the answer ``unknown`` of a coding. |
 | [decide.runs.SUMMARY](decide.runs.SUMMARY.qmd#babregen.decide.runs.SUMMARY) | The line after which ``evaluations-<n>.txt`` lists the failing evaluations: the text |
 | [decide.runs.Run](decide.runs.Run.qmd#babregen.decide.runs.Run) | A run directory, read. |
 | [decide.runs.Attempt](decide.runs.Attempt.qmd#babregen.decide.runs.Attempt) | One ``[[attempt]]`` of ``run.toml``. |
@@ -333,47 +313,11 @@ and the steps of the coding and of the gate.
 | [decide.runs.file_at](decide.runs.file_at.qmd#babregen.decide.runs.file_at) | The text of a project file at `commit`, wherever the project lies in its repository. |
 | [decide.runs.runs_document](decide.runs.runs_document.qmd#babregen.decide.runs.runs_document) | The run directories below `directory` as the document of ``babregen runs``. |
 | [decide.runs.session_replies](decide.runs.session_replies.qmd#babregen.decide.runs.session_replies) | The replies of the model in the sessions of a run, in the order of the log. |
-| [review.coding.prepare](review.coding.prepare.qmd#babregen.review.coding.prepare) | Take a coding from the run directories to its page, in one call. |
-| [review.coding.failure_pattern](review.coding.failure_pattern.qmd#babregen.review.coding.failure_pattern) | The failure pattern of a run, from the files of its final attempt and no model. |
-| [review.coding.draw](review.coding.draw.qmd#babregen.review.coding.draw) | The drawn items of a coding and the category that is planted for each. |
-| [review.coding.intake](review.coding.intake.qmd#babregen.review.coding.intake) | Take in the file of the page, and open the draw. |
-| [review.coding.check](review.coding.check.qmd#babregen.review.coding.check) | Verify a coding directory as far as it has come. |
-| [review.coding.Prepared](review.coding.Prepared.qmd#babregen.review.coding.Prepared) | What `prepare` did. It names no drawn item and not their number. |
-| [review.coding.Intaken](review.coding.Intaken.qmd#babregen.review.coding.Intaken) | What `intake` did. |
-| [review.coding.Checked](review.coding.Checked.qmd#babregen.review.coding.Checked) | What `check` found: ``problems``, ``notes`` and ``reached`` (``started``, ``sealed`` or |
-| [review.coding.Failed](review.coding.Failed.qmd#babregen.review.coding.Failed) | The exception of a coding whose content was checked and fails; the exit code is 1. Its |
-| [review.coding.status](review.coding.status.qmd#babregen.review.coding.status) | Where a coding directory stands, and what moves it on. |
-| [review.coding.page_problem](review.coding.page_problem.qmd#babregen.review.coding.page_problem) | Why ``coding.html`` of a sealed coding is not the page that the files give. |
-| [review.gate.prepare](review.gate.prepare.qmd#babregen.review.gate.prepare) | Take a gate from the mutation files to its page, in one call. |
-| [review.gate.draw](review.gate.draw.qmd#babregen.review.gate.draw) | The drawn items of a gate and the verdict that is planted for each. |
-| [review.gate.intake](review.gate.intake.qmd#babregen.review.gate.intake) | Take in the rating file of the page, and open the draw. |
-| [review.gate.check](review.gate.check.qmd#babregen.review.gate.check) | Verify a gate directory as far as it has come. |
 | [decide.place.excerpt](decide.place.excerpt.qmd#babregen.decide.place.excerpt) | The definition that holds the lines `marked`, numbered, these lines marked ``>``. |
 | [decide.place.place](decide.place.place.qmd#babregen.decide.place.place) | The place of a line of a module: the lines of its statement and of its feeders. |
 | [decide.place.split_lines](decide.place.split_lines.qmd#babregen.decide.place.split_lines) | The lines of `text` as ``grep`` and an editor count them: split at ``\n`` only. |
 | [decide.items.gate_items](decide.items.gate_items.qmd#babregen.decide.items.gate_items) | One question for each place of a unit at which mutants survived. |
 | [decide.items.coding_items](decide.items.coding_items.qmd#babregen.decide.items.coding_items) | One question for each kind of failure of a unit. |
-| [review.gate.reached_from](review.gate.reached_from.qmd#babregen.review.gate.reached_from) | The public names through which a line of a module is reached, each with its calls. |
-| [review.gate.Prepared](review.gate.Prepared.qmd#babregen.review.gate.Prepared) | What `prepare` did. |
-| [review.gate.Intaken](review.gate.Intaken.qmd#babregen.review.gate.Intaken) | What `intake` did. |
-| [review.gate.Checked](review.gate.Checked.qmd#babregen.review.gate.Checked) | What `check` found: ``problems``, ``notes`` and ``reached`` (``started``, ``sealed`` or |
-| [review.gate.Failed](review.gate.Failed.qmd#babregen.review.gate.Failed) | The exception of a gate whose content was checked and fails; the exit code is 1. Its |
-| [review.gate.status](review.gate.status.qmd#babregen.review.gate.status) | Where a gate directory stands, and what moves it on. |
-| [review.gate.page_problem](review.gate.page_problem.qmd#babregen.review.gate.page_problem) | Why ``gate.html`` of a sealed gate is not the page that the files give. |
-| [review.gate.ReviewStatus](review.gate.ReviewStatus.qmd#babregen.review.gate.ReviewStatus) | Where a gate or a coding directory stands, from files with fixed names and git only. |
-| [review.results.gate_report](review.results.gate_report.qmd#babregen.review.results.gate_report) | The results of a finished gate as text. |
-| [review.results.coding_report](review.results.coding_report.qmd#babregen.review.results.coding_report) | The results of a finished coding as text. |
-| [review.results.gate_document](review.results.gate_document.qmd#babregen.review.results.gate_document) | A gate as data, from its manifest, its seal and its result files. |
-| [review.results.coding_document](review.results.coding_document.qmd#babregen.review.results.coding_document) | A coding as data, from its manifest, its seal and its result files. |
-| [decide.words.Action](decide.words.Action.qmd#babregen.decide.words.Action) | What follows from one answer of a human step. |
-| [decide.words.VERDICT_ACTIONS](decide.words.VERDICT_ACTIONS.qmd#babregen.decide.words.VERDICT_ACTIONS) | The consequence of each verdict of a gate, by the words of `VERDICTS`. The rating |
-| [decide.words.CATEGORY_ACTIONS](decide.words.CATEGORY_ACTIONS.qmd#babregen.decide.words.CATEGORY_ACTIONS) | The consequence of each category of a coding, by the words of `CATEGORIES` and |
-| [decide.words.PLACES](decide.words.PLACES.qmd#babregen.decide.words.PLACES) | Where a change is due after an answer: in the specification (the records and the durable |
-| [decide.words.UNKNOWN_SAYS](decide.words.UNKNOWN_SAYS.qmd#babregen.decide.words.UNKNOWN_SAYS) | What the rating ``unknown`` states. |
-| [decide.words.UNKNOWN_ACTION](decide.words.UNKNOWN_ACTION.qmd#babregen.decide.words.UNKNOWN_ACTION) | What follows from the rating ``unknown``. |
-| [review.results.PLANTED_ACTION](review.results.PLANTED_ACTION.qmd#babregen.review.results.PLANTED_ACTION) | What follows from a rating that is the verdict of a planted proposal. The rating stands; |
-| [decide.words.CODING_UNKNOWN_ACTION](decide.words.CODING_UNKNOWN_ACTION.qmd#babregen.decide.words.CODING_UNKNOWN_ACTION) | What follows from the answer ``unknown`` of a coding. |
-| [review.results.CODING_PLANTED_ACTION](review.results.CODING_PLANTED_ACTION.qmd#babregen.review.results.CODING_PLANTED_ACTION) | What follows from an answer that is the category of a planted suggestion. The answer |
 
 ## Study report
 

@@ -10,6 +10,7 @@ depends_on = [
     "babregen._git",
     "babregen._tools",
     "babregen.commands.add_deviation",
+    "babregen.decide.answers",
     "babregen.decide.words",
     "babregen.drivers.lms",
     "babregen.drivers.local",

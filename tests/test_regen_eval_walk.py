@@ -19,6 +19,7 @@ from walk_project import UNIT, controls, git, mutation, planned, project, run
 
 from babregen import load_spec, run_checks
 from babregen.limits import Limits
+from babregen.study import read_study
 from babregen.studyplan import Control, StudyPlan, UiConfig, write_ui
 from babregen.walk import Answer, walk
 
@@ -111,6 +112,9 @@ def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model)
     assert git(root, "tag").split() == ["babregen-study-protocol"]
     assert git(remote, "for-each-ref") == ""
     assert "1 of 2 runs failed, stopped by the rule" in person.lines[-1]
+    report = read_study(load_spec(root), root / "regen/runs/study")
+    assert (report.gate, report.coding) == ("complete", "complete")
+    assert not [r for r in report.recommendations if r.rule.endswith("-open")]
     again = Person()
     assert walk(root, again) == "done" and not again.asked
 

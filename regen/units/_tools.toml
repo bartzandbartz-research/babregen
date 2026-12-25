@@ -177,14 +177,6 @@ kind = "test"
 note = "imports both exceptions to judge the behaviour of score"
 
 [[consumers]]
-ref = "src/babregen/review/_engine.py"
-kind = "code"
-note = ""
-
-# Add what the tree cannot show as kind = "external": downstream files
-# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
-
-[[consumers]]
 ref = "src/babregen/commands/score.py"
 kind = "code"
 note = "takes the default of --timeout from DEFAULT_TIMEOUT"
@@ -195,84 +187,14 @@ kind = "code"
 note = "calls or imports `ConfigurationError`, `require_executable`"
 
 [[consumers]]
-ref = "src/babregen/review/coding.py"
-kind = "code"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/review/formats.py"
-kind = "code"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/review/gate.py"
-kind = "code"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/review/page.py"
-kind = "code"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
 ref = "src/babregen/decide/runs.py"
 kind = "code"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_cli_gate.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_coding.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_formats.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_gate.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_gate_check.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_page.py"
-kind = "test"
 note = "calls or imports `ConfigurationError`"
 
 [[consumers]]
 ref = "tests/test_regen_eval_decide_runs.py"
 kind = "test"
 note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_gate_status.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_review_gate_prepare.py"
-kind = "test"
-note = "calls or imports `ConfigurationError`"
-
-[[consumers]]
-ref = "src/babregen/review/results.py"
-kind = "code"
-note = "raises `ConfigurationError`"
-
-[[consumers]]
-ref = "tests/test_review_results.py"
-kind = "test"
-note = "expects `ConfigurationError`"
 
 [[consumers]]
 ref = "src/babregen/study.py"
@@ -289,12 +211,6 @@ kind = "test"
 [[consumers]]
 ref = "tests/test_regen_eval_study.py"
 kind = "test"
-
-[[consumers]]
-ref = "src/babregen/commands/_study.py"
-kind = "code"
-note = """
-gate prepare and coding prepare ask whether the machine part of the study is closed and committed"""
 
 [[consumers]]
 ref = "src/babregen/studyplan.py"
@@ -413,11 +329,6 @@ kind = "test"
 note = "expects ConfigurationError from the run against a package that is not observed"
 
 [[consumers]]
-ref = "src/babregen/review/_sealed.py"
-kind = "code"
-note = ""
-
-[[consumers]]
 ref = "src/babregen/drivers/chat.py"
 kind = "code"
 note = "takes ENDPOINT and raises both exceptions"
@@ -449,4 +360,12 @@ kind = "code"
 
 [[consumers]]
 ref = "tests/test_regen_eval_decide_items.py"
+kind = "test"
+
+[[consumers]]
+ref = "src/babregen/decide/answers.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_decide_answers.py"
 kind = "test"

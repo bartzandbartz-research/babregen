@@ -1,0 +1,5 @@
+# decide.answers.FILE { #babregen.decide.answers.FILE }
+
+`decide.answers.FILE`
+
+The name of the file of the answers, directly below the study directory.

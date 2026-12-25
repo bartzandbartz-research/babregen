@@ -1,5 +1,0 @@
-# review.vocab.CODING_VOCABULARY { #babregen.review.vocab.CODING_VOCABULARY }
-
-`review.vocab.CODING_VOCABULARY`
-
-Version of the coding vocabulary, recorded in ``coding.toml``.

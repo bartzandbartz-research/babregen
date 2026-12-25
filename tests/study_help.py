@@ -6,16 +6,76 @@ and runs, in a project that names the study in ``regen/ui.toml``."""
 
 from __future__ import annotations
 
+import hashlib
+from dataclasses import replace
 from pathlib import Path
 
 from conftest import git
-from gate_project import mutation_report
 
 from babregen import studyplan
-from babregen.review import dump
+from babregen.mutation import generate_mutants
+from babregen.spec import toml_string
 
 STUDY = "regen/runs/study"
 UNIT = "samplepkg.core.calc"
+MODULE = "src/samplepkg/core/calc.py"
+
+
+def mutation_report(root: Path, survivors: int = 3) -> dict:
+    """The data of a mutation file in which the last `survivors` of 4 mutants survived.
+    With 5 survivors the last mutant stands twice, as M004 and as M005."""
+    source = (root / MODULE).read_text(encoding="utf-8")
+    mutants = generate_mutants(source)
+    mutants += [replace(mutants[-1], id="M005")] * (survivors > len(mutants))
+    rows = [
+        {
+            "id": m.id,
+            "line": m.line,
+            "end_line": m.end_line,
+            "operator": m.operator,
+            "original": m.original,
+            "mutated": m.mutated,
+            "diff": m.diff,
+            "killed": index < len(mutants) - survivors,
+            "detail": "1 failed" if index < len(mutants) - survivors else "survived",
+        }
+        for index, m in enumerate(mutants)
+    ]
+    return {
+        "unit": UNIT,
+        "module": MODULE,
+        "module_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        "babregen_version": "0.2.0",
+        "base": (
+            git(root, "rev-parse", "HEAD") if (root / ".git").exists() else "0" * 40
+        ),
+        "dirty": False,
+        "python": "3.14.0",
+        "pytest": "9.0.0",
+        "packages_sha256": "0" * 64,
+        "timeout_s": 120.0,
+        "evaluations": ["tests/test_regen_eval_calc.py"],
+        "baseline_passed": 1,
+        "planted": len(mutants),
+        "killed": len(mutants) - survivors,
+        "mutant": rows,
+    }
+
+
+def _toml(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, list):
+        return f"[{', '.join(map(_toml, value))}]"
+    return str(value) if isinstance(value, int | float) else toml_string(str(value))
+
+
+def _mutation_toml(data: dict) -> str:
+    head = ["format = 1"]
+    head += [f"{k} = {_toml(v)}" for k, v in data.items() if k != "mutant"]
+    for row in data["mutant"]:
+        head += ["", "[[mutant]]", *(f"{k} = {_toml(v)}" for k, v in row.items())]
+    return "\n".join(head) + "\n"
 
 
 def fixture_report(
@@ -31,7 +91,7 @@ def fixture_report(
     )
     path = sub / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dump("mutation", data), encoding="utf-8")
+    path.write_text(_mutation_toml(data), encoding="utf-8")
     return path
 
 
