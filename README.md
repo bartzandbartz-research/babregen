@@ -99,10 +99,6 @@ babregen gate prepare DIR REPORT... -- ARGV...
 babregen gate intake DIR FILE        #   and report; one offline page, one question for each
 babregen gate check DIR              #   group of mutants at one place; ARGV is the proposer
 babregen gate report DIR             #   what the ratings say and the change each verdict asks for
-babregen improve prepare DIR STUDY -- ARGV...
-                                     # suggested evaluations for the gaps of a study and
-babregen improve intake DIR FILE     #   sentences for evaluations that fail early, each checked
-babregen improve apply DIR           #   before a person reads it; one commit for each accepted one
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
 babregen report DIR [--format json] [--html] [--figures DIR] [--summary-model M]
                                      # what a study directory holds, with recommendations

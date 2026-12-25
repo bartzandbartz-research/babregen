@@ -107,11 +107,6 @@ decisions = ["stopping-rule"]
 # `babregen add consumer` appends a consumer; say in its note what it relies on.
 
 [[consumers]]
-ref = "src/babregen/commands/improve.py"
-kind = "code"
-note = "asks which arms the rule has stopped"
-
-[[consumers]]
 ref = "src/babregen/study.py"
 kind = "code"
 note = "compares the runs with the rule"

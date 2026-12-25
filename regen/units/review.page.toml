@@ -231,7 +231,3 @@ decisions = ["review-pages"]
 ref = "src/babregen/review/_sealed.py"
 kind = "code"
 note = ""
-
-[[consumers]]
-ref = "src/babregen/review/improve.py"
-kind = "code"

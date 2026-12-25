@@ -4,9 +4,12 @@
 # Drafted by an agent on 2026-12-23 from the plan that the owner approved on that day. The owner
 # read the record and approved it on 2026-12-24.
 
+# Superseded on 2026-12-25: babregen improve is removed until the account of stage 4 asks the
+# suggestions again (babregen 4.0). The code that this record describes no longer exists.
+
 title = "What a study report recommends comes back to the records as suggestions that a person accepts one by one"
 date = 2026-12-23
-status = "active"
+status = "superseded"
 driver = """
 The report of the study on cmaregen of December 2026 ended with recommendations and said that
 the tool acts on none of them. A surviving mutant with the verdict gap asks for a new
@@ -63,7 +66,6 @@ only check. The cause of the failures that a sentence is meant for is not coded 
 sentence is a trial whose effect only new runs show."""
 approved_by = "Thomas Bartz-Beielstein, 2026-12-24"
 evidence = [
-    "file:src/babregen/review/improve.py",
     "file:src/babregen/mutation.py",
     "file:regen/decisions/suggestions-are-accepted-by-a-person.toml",
     "file:regen/decisions/writers-only-append.toml",

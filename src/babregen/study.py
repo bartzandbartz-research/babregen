@@ -603,20 +603,10 @@ class Study:
             ``babregen stale`` named them), ``nodes`` (the changed nodes) and ``runs``
             (pairs of the unit and the verdict of each regeneration).
         follows (Mapping[str, object] | None): For a study whose plan names the study
-            before it (``[plan.follows]``): ``study`` and ``improve`` (the two
-            directories, ``improve`` may be ``""``), ``note`` (why nothing is compared,
-            or ``""``, and which accepted suggestions were not applied), ``counts``
-            (rows of unit, what is counted, the value of the study before and the value
-            of this study), ``evaluations`` (for each evaluation that came from an
-            accepted suggestion and is in an evaluation file of its unit: ``function``, ``unit``,
-            ``intent``, ``item``, ``candidates`` and ``failing`` (the scored candidates
-            of this study and those that fail it), ``rejected`` (the rejected runs whose
-            final candidate fails it) and ``alone`` (those of them that nothing else
-            rejects: each evaluation that the candidate fails came from a suggestion
-            for this unit, none was skipped and no dependent failed)) and ``sentences``
-            (for each accepted sentence whose patch is in the files: ``unit``,
-            ``intent``, ``item`` and ``path``). ``None`` for a study that follows
-            none.
+            before it (``[plan.follows]``): ``study`` (its directory), ``note`` (why
+            nothing is compared, or ``""``), ``same_seeds`` and ``counts`` (rows of unit,
+            what is counted, the value of the study before and the value of this study).
+            ``None`` for a study that follows none.
         targets (tuple[tuple[str, str], ...]): What a name of the report links to: pairs
             of the name (a run, a control, an evaluation, an intent item or a file) and
             a path below the project root, with ``#L<line>`` for an evaluation and an
@@ -1904,7 +1894,7 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
         recorded_note=recorded_note,
         changes=changes,
         gate_note=gate_note,
-        follows=_follows(spec, root, plan, runs, attempts, mutation),
+        follows=_follows(spec, root, plan, runs, mutation),
     )
     deviations = _deviations(
         study,
@@ -1956,55 +1946,22 @@ def _score(rows: Sequence[Row], unit: str) -> tuple[str, str, Counter]:
     return f"{killed} of {planted}", str(planted - killed), kept
 
 
-def _applied(spec: RegenSpec, root: Path, improve: str, row: Row) -> bool:
-    """Whether the files of the project hold what an accepted suggestion added: its
-    function in an evaluation file of the unit, or for a sentence the lines that its
-    patch adds."""
-    if row.get("kind") != "sentence":
-        unit = _full_unit(spec, str(row.get("unit", "")))
-        found = spec.units.get(unit)
-        define = rf"(?m)^def {re.escape(str(row.get('function')))}\("
-        return found is not None and any(
-            (root / path).is_file()
-            and re.search(define, (root / path).read_text(encoding="utf-8"))
-            for path in found.evaluations
-        )
-    patch = root / improve / str(row.get("patch", ""))
-    target = root / str(row.get("path", ""))
-    if not patch.is_file() or not target.is_file():
-        return False
-    # the context of a hunk may have changed since, so only the added blocks are sought
-    added = re.findall(
-        r"(?m)(?:^\+(?!\+\+ b/).*\n)+", patch.read_text(encoding="utf-8")
-    )
-    text = "\n" + target.read_text(encoding="utf-8")
-    return bool(added) and all(
-        "\n" + re.sub(r"(?m)^\+", "", block) in text for block in added
-    )
-
-
 def _follows(
     spec: RegenSpec,
     root: Path,
     plan: StudyPlan | None,
     runs: Sequence[_RunRow],
-    attempts: Sequence[_AttemptRow],
     mutation: Sequence[_MutationRow],
 ) -> dict[str, object] | None:
-    """What a study and the study before it count, and what the evaluations that came
-    from accepted suggestions decided in this study (see `Study.follows`)."""
+    """What a study and the study before it count (see `Study.follows`)."""
     if plan is None or plan.follows is None:
         return None
     before = root / "regen" / "runs" / plan.follows.study
-    improve = f"regen/runs/{plan.follows.improve}" if plan.follows.improve else ""
     out: dict[str, object] = {
         "study": f"regen/runs/{plan.follows.study}",
-        "improve": improve,
         "note": "",
         "same_seeds": False,
         "counts": [],
-        "evaluations": [],
-        "sentences": [],
     }
     if not before.is_dir():
         out["note"] = f"`{out['study']}` is no directory, so nothing is compared."
@@ -2053,65 +2010,6 @@ def _follows(
             [unit, "survivors of the study before that survive again", "-", again],
         ]  # fmt: skip
     out["counts"] = counts
-    decisions = root / improve / "decisions.toml"
-    if not improve or not decisions.is_file():
-        out["note"] = (
-            "The plan names no directory of suggestions."
-            if not improve
-            else f"`{improve}/decisions.toml` does not exist, so no evaluation is "
-            "known to come from a suggestion."
-        )
-        return out
-    accepted = [
-        row
-        for row in _tables(_toml(decisions), "suggestion")
-        if row.get("decision") in ("accept", "change")
-    ]
-    applied = [row for row in accepted if _applied(spec, root, improve, row)]
-    if missing := [row for row in accepted if row not in applied]:
-        out["note"] = (
-            "Accepted but not applied, so not counted: "
-            + _series([f"{r.get('item')} (`{r.get('function')}`)" for r in missing])
-            + "."
-        )
-    out["sentences"] = [
-        {k: str(row.get(k, "")) for k in ("unit", "intent", "item", "path")}
-        for row in applied
-        if row.get("kind") == "sentence"
-    ]
-    added = {
-        (str(row.get("unit")), str(row.get("function")))
-        for row in applied
-        if row.get("kind") != "sentence"
-    }
-    final = {(str(r["name"]), r["final_attempt"]): r for r in runs}
-    for row in applied:
-        if row.get("kind") == "sentence":
-            continue
-        name, unit = str(row.get("function")), str(row.get("unit"))
-        mine = [a for a in attempts if a["unit"] == unit and a["scored"]]
-        fail = [a for a in mine if name in [entry[1] for entry in a["failing"]]]
-        ends = [
-            (a, run)
-            for a in fail
-            if (run := final.get((str(a["run"]), a["n"]))) and run["accepted"] is False
-        ]
-        out["evaluations"].append(  # type: ignore[attr-defined]
-            {
-                **{k: str(row.get(k, "")) for k in ("function", "unit", "intent")},
-                "item": str(row.get("item", "")),
-                "candidates": len(mine),
-                "failing": len(fail),
-                "rejected": len(ends),
-                "alone": sum(
-                    1
-                    for a, run in ends
-                    if {(a["unit"], entry[1]) for entry in a["failing"]} <= added
-                    and not a["skipped"]
-                    and not (run["dependents"] or (0, 0))[1]
-                ),
-            }
-        )
     return out
 
 
@@ -2120,17 +2018,15 @@ def _follows_blocks(study: Study) -> list[_Block]:
     found = study.follows
     if found is None:
         return []
-    improve = found["improve"]
     blocks: list[_Block] = [
         f"The plan says that this study follows `{found['study']}`"
-        + (f", after the suggestions of `{improve}` were applied" if improve else "")
         + (
             ". Every run of this study has the unit and the seed of a run of the study "
-            "before, so the two studies differ in what was applied between them and not "
+            "before, so the two studies differ in what was changed between them and not "
             "in their seeds. The counts are compared by unit and not run by run, and a "
             "difference of the counts is described and not tested."
             if found["same_seeds"]
-            else ". The two studies differ in their seeds and in what was applied "
+            else ". The two studies differ in their seeds and in what was changed "
             "between them, so a difference of the counts is described and not tested."
         )
     ]
@@ -2139,49 +2035,6 @@ def _follows_blocks(study: Study) -> list[_Block]:
         blocks.append([header, *found["counts"]])  # type: ignore[list-item]
     if found["note"]:
         blocks.append(str(found["note"]))
-    if rows := found["evaluations"]:
-        blocks.append(
-            [
-                [
-                    "evaluation from an accepted suggestion",
-                    "unit",
-                    "intent item",
-                    "scored candidates that fail it",
-                    "rejected rebuilds that fail it",
-                    "of these, accepted by the older evaluations",
-                ]
-            ]
-            + [
-                [
-                    f"`{row['function']}` ({row['item']})",
-                    row["unit"],
-                    row["intent"],
-                    f"{row['failing']} of {row['candidates']}",
-                    str(row["rejected"]),
-                    str(row["alone"]),
-                ]
-                for row in rows  # type: ignore[attr-defined]
-            ]
-        )
-        blocks.append(
-            "A rejected rebuild is the final candidate of a rejected run. It counts in "
-            "the last column if nothing else rejects it: each evaluation that it fails "
-            "came from a suggestion, none was skipped and no dependent failed. "
-            "These evaluations were written from the mutants that they kill, so the "
-            "mutants killed say nothing about other gaps."
-        )
-    if rows := found["sentences"]:
-        blocks.append(
-            "Sentences of the records that came from accepted suggestions: "
-            + "; ".join(
-                f"{row['item']} for {row['intent']} of {row['unit']} in `{row['path']}`"
-                for row in rows  # type: ignore[attr-defined]
-            )
-            + ". The check of a sentence finds a copied line of the module and cannot "
-            "find a paraphrase, and the cause of the failures that a sentence is meant "
-            "for is not known. The accepted runs of this study are counted with this "
-            "limit."
-        )
     return blocks
 
 

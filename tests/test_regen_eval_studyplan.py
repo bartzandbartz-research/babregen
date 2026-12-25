@@ -438,24 +438,21 @@ def test_a_change_with_an_odd_value_is_refused_with_its_key(tmp_path, text, said
     assert said in str(caught.value)
 
 
-FOLLOWS = '\n[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n'
+FOLLOWS = '\n[plan.follows]\nstudy = "study"\n'
 
 
 def test_the_plan_may_name_the_study_that_it_follows(tmp_path):
     _ui(tmp_path, HEAD.replace('"study"', '"study2"') + PLAN + GENERATOR + FOLLOWS)
     ui = config.load_ui(tmp_path)
-    assert ui.plan.follows == config.Follows("study", "study-improve")
+    assert ui.plan.follows == config.Follows("study")
     text = config.dump_ui(ui)
-    assert '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n' in text
+    assert FOLLOWS in text
     assert text.index("[plan.follows]") < text.index("[[plan.controls]]")
     (tmp_path / "regen" / "ui.toml").write_text(text)
     assert config.load_ui(tmp_path) == ui and config.dump_ui(ui) == text
-    alone = read_plan(PLAN + '[plan.follows]\nstudy = "study"\n')
-    assert alone.follows == config.Follows("study")
-    assert "improve" not in config.dump_ui(config.UiConfig(study="s2", plan=alone))
     assert read_plan(PLAN).follows is None
     for table, why in (
-        ('improve = "x"', "plan.follows lacks study"),
+        ("", "plan.follows lacks study"),
         ('study = "../x"', "is not the name of a directory below regen/runs/"),
         ('study = "s"\nrun = "x"', "unknown key plan.follows.'run'"),
     ):

@@ -393,7 +393,3 @@ note = "runs the command observe and add intent with an observation through main
 ref = "tests/test_regen_eval_review_coding.py"
 kind = "test"
 note = "calls `main` with `coding prepare`"
-
-[[consumers]]
-ref = "tests/test_regen_eval_improve.py"
-kind = "test"

@@ -33,7 +33,6 @@ refused).
 | [`add`](#add) | add a decision record, an intent item, a consumer, a deviation, an observation or a suggestion | yes | the record |
 | [`coding`](#coding) | code the failures of rejected runs: one offline page, one question for each cause, a sealed draw | yes | a review directory |
 | [`gate`](#gate) | rate the surviving mutants on one offline page, with sealed planted proposals | yes | a review directory |
-| [`improve`](#improve) | accept suggested evaluations for the gaps of a study one by one and commit them | yes | a review directory, then tests and records |
 | [`run`](#run) | regenerate a unit with a local model | yes | a run directory |
 
 : The commands. {#tbl-commands}
@@ -1193,78 +1192,6 @@ babregen("gate", "check", "regen/runs/study/gate")
 babregen("gate", "report", "regen/runs/study/gate", "--format", "json", head=6)
 ```
 
-## improve {#improve}
-
-`babregen improve prepare DIR STUDY [--rater NAME] [--timeout S] -- ARGV...`,
-`babregen improve intake DIR FILE`, `babregen improve check DIR`,
-`babregen improve report DIR` and `babregen improve apply DIR` bring what a study report
-recommends back to the records. `STUDY` is the study directory, and `DIR` a directory beside
-it that does not exist yet, for example `regen/runs/study-improve`. The study and the records
-must be committed. The study is only read, and a `DIR` inside it is refused. There are two kinds of suggestion
-(@tbl-improve-kinds).
-
-| kind | for | a suggestion is | checked before a person reads it |
-|:--|:--|:--|:--|
-| `evaluation` | a surviving mutant that the gate rated `gap` | one new test function for the evaluation file of an intent item, and its name in the list `evaluations` of that item | it parses, imports nothing and uses no private name, passes twice with the original module and fails with every mutant that it claims |
-| `sentence` | an evaluation that the first scored candidate fails in at least half the runs of a unit | a patch of one file that changes prose: the summary of the unit record, the invariant or the reason of an intent item, or docstring lines of the module | it applies; the record is the same without these fields and the module the same without its docstring lines; `babregen check` in a copy reports nothing new but PROV08 and PROV09; the bundle changes; the leak rule holds |
-
-: The kinds of a suggestion. {#tbl-improve-kinds}
-
-`prepare` writes `DIR/improve.toml` (the mutants with their reasons, the failing evaluations
-with their runs, the intent items, the accepted rebuilds, the candidates and the hashes of
-every file it used) and `BRIEF.md`, and runs the proposer `ARGV` once with `{pass}` replaced
-by `honest` and `{dir}` by `DIR`. The proposer reads the brief and writes
-`DIR/sealed/proposals.toml`. Each `[[proposal]]` has `unit`, `id`, `kind`, `intent`, `code`
-and `reason`. For an evaluation `id` is the first mutant that it kills, `code` the function
-and `kills` the mutants that it claims. For a sentence `id` is the name of the failing
-evaluation and `code` a unified diff with paths relative to the project root. A suggestion
-that fails a check, or whose patch cannot be built and applied, is not shown, and the page
-names the check. No suggestion is planted. A
-run of a suggested evaluation is stopped after `--timeout` seconds (120). A directory that is
-sealed is not built again: `prepare` says so and leaves the page. For new suggestions give a
-new directory. A directory that is not sealed, since no suggestion passed, asks the proposer
-again only if the files that it was started with are unchanged.
-
-The leak rule keeps code out of the records. A sentence is not shown if what it adds
-holds a line of four or more tokens of the module or of a candidate of the study, read
-without docstrings, or six tokens in a row of a longer line, or a number with five or more
-significant digits, unless the bundle of the unit held it before. A record is read with its
-values decoded, as the bundle shows them. The rule finds a copy. It does not find a paraphrase: a sentence
-that says in words what a line of the module does passes. The page says so beside each
-sentence. It also says that the cause of the failures is not known, so a sentence is a trial
-whose effect only new runs show.
-
-The page `improve.html` says for each evaluation which mutants it kills and on how many
-accepted rebuilds of the study it passes. For a rebuild on which it fails, the page links
-the rebuild and shows the line that fails: an evaluation that is accepted rejects such a
-rebuild from then on. The page lists the gaps that no shown suggestion kills as still without
-an evaluation. For a sentence it shows the patch, the failing evaluation with its count and
-its failure, links to the runs, and the units that `babregen stale` names once the sentence
-is applied.
-
-On the page the person accepts, changes or refuses each suggestion and gives a reason. The
-function or the patch can be edited there. `intake` checks an edited text again, writes
-`decisions.toml` and one file `patches/<n>-<name>.patch` for each accepted suggestion, and
-writes nothing outside `DIR`. It refuses answers whose patches do not apply one after the
-other and takes nothing in then. Answers from a page that was built again are refused with the
-advice to reload the page. Then commit `DIR`. `apply` refuses a tree that is not clean,
-anything staged in the repository, a study that is not complete (the stopping rule has not
-stopped every arm of the plan) and a file that the
-suggestions were made from that changed since. Otherwise it applies each patch and commits
-it alone, the sentences first with a subject that starts with `docs:` and then
-the evaluations with `test:`, and prints what `babregen check` and `babregen stale` say.
-If a commit fails (a hook, no identity, a time limit), `apply` undoes that patch and says
-which suggestions are committed. Call it again: it reads from the files what is applied and
-commits the rest. `check` verifies the files at any stage. `report` prints what became of each suggestion and
-which gaps are still without an evaluation.
-
-A study that comes after the suggestions names the study before it in its plan
-(`[plan.follows]`, see [plan](#plan)), and its report compares the two.
-
-```{python}
-babregen("improve", "prepare", "--help", head=6)
-```
-
 ## run {#run}
 
 `babregen run UNIT --protocol ID` regenerates a unit with a model in LM Studio on this
@@ -1329,7 +1256,7 @@ table `[plan]` needs the key `study`. Each of its keys may be left out:
 | `[plan.limits]` | the stopping rule: `failures`, `runs`, `hours` and `first_seed` |
 | `[[plan.controls]]` | one control: its `name`, the `unit` that its candidate is scored for and the verdict `expected`, `accepted` or `rejected` |
 | `[plan.generator]` | the generator of the runs: `model`, `model_variant`, `model_sha256`, `context_length`, `max_tokens`, `session_timeout`, `temperature`, `top_p`, `top_k` and `score_timeout` |
-| `[plan.follows]` | the study before this one: `study`, the name of its directory below `regen/runs/`, and optionally `improve`, the name of the directory of `babregen improve` whose accepted suggestions were applied between the two |
+| `[plan.follows]` | the study before this one: `study`, the name of its directory below `regen/runs/` |
 
 : The keys of the table `[plan]`. {#tbl-plan-keys}
 

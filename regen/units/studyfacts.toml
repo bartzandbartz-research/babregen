@@ -101,11 +101,6 @@ ref = "src/babregen/study.py"
 kind = "code"
 
 [[consumers]]
-ref = "src/babregen/commands/improve.py"
-kind = "code"
-note = "asks which arms of the plan the stopping rule has stopped"
-
-[[consumers]]
 ref = "src/babregen/commands/add_deviation.py"
 kind = "code"
 note = "reads the file that it appends to with read_deviations"
@@ -149,10 +144,6 @@ verdict. A seed that stays aborted would stop its arm for good unless a person l
 and the report and the walk must then skip the same seed."""
 evaluations = ["test_the_facts_count_the_arms_their_outcomes_and_the_machine_hours"]
 decisions = ["stopping-rule", "two-bundles"]
-
-[[consumers]]
-ref = "tests/test_regen_eval_improve.py"
-kind = "test"
 
 [[consumers]]
 ref = "docs/commands.qmd"

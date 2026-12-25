@@ -191,11 +191,3 @@ note = ""
 ref = "src/babregen/review/_sealed.py"
 kind = "code"
 note = ""
-
-[[consumers]]
-ref = "src/babregen/commands/improve.py"
-kind = "code"
-
-[[consumers]]
-ref = "tests/test_regen_eval_improve.py"
-kind = "test"

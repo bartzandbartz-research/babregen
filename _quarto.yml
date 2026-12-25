@@ -624,30 +624,6 @@ website:
                     file: docs/reference/review.gate.page_problem.qmd
                   - text: "ReviewStatus"
                     file: docs/reference/review.gate.ReviewStatus.qmd
-              - section: "review.improve"
-                contents:
-                  - text: "prepare"
-                    file: docs/reference/review.improve.prepare.qmd
-                  - text: "intake"
-                    file: docs/reference/review.improve.intake.qmd
-                  - text: "check"
-                    file: docs/reference/review.improve.check.qmd
-                  - text: "apply"
-                    file: docs/reference/review.improve.apply.qmd
-                  - text: "report"
-                    file: docs/reference/review.improve.report.qmd
-                  - text: "patched"
-                    file: docs/reference/review.improve.patched.qmd
-                  - text: "sentence_fault"
-                    file: docs/reference/review.improve.sentence_fault.qmd
-                  - text: "Result"
-                    file: docs/reference/review.improve.Result.qmd
-                  - text: "Checker"
-                    file: docs/reference/review.improve.Checker.qmd
-                  - text: "Checked"
-                    file: docs/reference/review.improve.Checked.qmd
-                  - text: "Failed"
-                    file: docs/reference/review.improve.Failed.qmd
               - section: "review.results"
                 contents:
                   - text: "gate_report"
@@ -914,7 +890,6 @@ quartodoc:
         - measures.UnitMeasures
         - mutation.mutation_score
         - mutation.generate_mutants
-        - mutation.kills
         - mutation.score_markdown
         - mutation.score_toml
         - mutation.ScoreReport
@@ -933,23 +908,6 @@ quartodoc:
         - redraft.redraft_lines
         - redraft.redraft_document
         - redraft.DraftComparison
-    - title: "Suggestions"
-      desc: |
-        The review of the suggestions that follow from a study (`babregen improve`): each
-        suggestion is checked without a model, a person accepts them one by one, and each
-        accepted patch is committed alone.
-      contents:
-        - review.improve.prepare
-        - review.improve.intake
-        - review.improve.check
-        - review.improve.apply
-        - review.improve.report
-        - review.improve.patched
-        - review.improve.sentence_fault
-        - review.improve.Result
-        - review.improve.Checker
-        - review.improve.Checked
-        - review.improve.Failed
     - title: "Judge"
       desc: |
         Judge a candidate module by the acceptance rule `accept/1` and record the run

@@ -49,10 +49,8 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # (the call without a command, which talk shows in the terminal) imports the drivers too; every other command is a module of `commands`, which each add one command and
 # need no change of cli;
 # review (the human steps, ADR review-pages) builds on spec, judge and _tools and is
-# imported by the modules `coding`, `gate` and `improve` of `commands`; it imports no driver
-# and no mutation module. `commands.improve` (decision report-to-records) reads the study and
-# runs each suggested evaluation through mutation, so commands may import study and mutation;
-# it imports mutation inside its functions;
+# imported by the modules `coding` and `gate` of `commands`; it imports no driver
+# and no mutation module;
 # _git alone starts git (ADR git-has-one-starter); the judge, checks, the drivers, review, study
 # and studyfacts build on it.
 # study (ADR study-report) reads a study directory and builds the report of `babregen report`;
@@ -103,7 +101,7 @@ walk = ["_git", "_tools", "commands", "drivers", "freeze", "judge", "limits", "m
 talk = ["walk"]
 figures = []
 study = ["_git", "_tools", "checks", "figures", "limits", "redraft", "review", "spec", "studyfacts", "studyplan"]
-commands = ["_git", "_tools", "checks", "compact", "context", "events", "explain", "graph", "jsonout", "judge", "limits", "measures", "mutation", "observe", "redraft", "reports", "review", "schema", "spec", "start", "study", "studyfacts", "studyplan", "write"]
+commands = ["_tools", "checks", "compact", "context", "events", "explain", "graph", "jsonout", "judge", "measures", "observe", "redraft", "reports", "review", "schema", "spec", "start", "studyfacts", "studyplan", "write"]
 schema = ["spec"]
 jsonout = ["checks", "spec"]
 drivers = ["__init__", "_git", "_pytest_runner", "_tools", "context", "events", "judge", "spec", "studyplan"]

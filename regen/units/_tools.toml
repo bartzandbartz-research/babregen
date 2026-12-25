@@ -418,14 +418,6 @@ kind = "code"
 note = ""
 
 [[consumers]]
-ref = "src/babregen/review/improve.py"
-kind = "code"
-
-[[consumers]]
-ref = "src/babregen/commands/improve.py"
-kind = "code"
-
-[[consumers]]
 ref = "src/babregen/drivers/chat.py"
 kind = "code"
 note = "takes ENDPOINT and raises both exceptions"

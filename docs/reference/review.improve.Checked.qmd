@@ -1,5 +1,0 @@
-# review.improve.Checked { #babregen.review.improve.Checked }
-
-`review.improve.Checked`
-
-What `check` found (see `babregen.review.gate.Checked`).

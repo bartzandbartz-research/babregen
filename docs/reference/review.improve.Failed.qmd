@@ -1,5 +1,0 @@
-# review.improve.Failed { #babregen.review.improve.Failed }
-
-`review.improve.Failed`
-
-Checked content fails: one line for each problem (see `babregen.review.gate.Failed`).

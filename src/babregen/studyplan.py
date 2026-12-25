@@ -272,27 +272,23 @@ class Follows:
 
     Attributes:
         study (str): The name of the earlier study directory below ``regen/runs/``.
-        improve (str): The name of the directory of `babregen improve` whose accepted
-            suggestions were applied between the two studies; ``""`` for none.
 
     Examples:
         ```{python}
         from babregen.studyplan import Follows
 
-        print(Follows("study", "study-improve"))
+        print(Follows("study"))
         ```
     """
 
     study: str
-    improve: str = ""
 
     def __post_init__(self) -> None:
-        for key, name in (("study", self.study), ("improve", self.improve)):
-            if (name or key == "study") and not _PROTOCOL.fullmatch(str(name)):
-                raise ValueError(
-                    f"plan: follows: {key} {name!r} is not the name of a directory "
-                    "below regen/runs/"
-                )
+        if not _PROTOCOL.fullmatch(str(self.study)):
+            raise ValueError(
+                f"plan: follows: study {self.study!r} is not the name of a directory "
+                "below regen/runs/"
+            )
 
 
 @dataclass(frozen=True)
@@ -509,7 +505,7 @@ _PLAN_KEYS: dict[str, type] = {
     "changes": list,
     "follows": dict,
 }
-_FOLLOWS_KEYS: dict[str, type] = {"study": str, "improve": str}
+_FOLLOWS_KEYS: dict[str, type] = {"study": str}
 _CHANGE_KEYS: dict[str, type] = {"name": str, "stale": list}
 _GENERATOR_KEYS: dict[str, type] = {
     "model": str,
@@ -661,8 +657,6 @@ def _dump_plan(plan: StudyPlan) -> str:
             len(lines),
         )
         table = ["", "[plan.follows]", f"study = {toml_string(plan.follows.study)}"]
-        if plan.follows.improve:
-            table.append(f"improve = {toml_string(plan.follows.improve)}")
         lines[at:at] = table
     for change in plan.changes:
         lines += [

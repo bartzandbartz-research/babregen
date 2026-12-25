@@ -548,11 +548,6 @@ evaluations = ["test_a_record_whose_status_and_keys_disagree_is_prov16"]
 decisions = ["observations-are-settled-by-a-person"]
 
 [[consumers]]
-ref = "src/babregen/commands/improve.py"
-kind = "code"
-note = "the check of a suggested sentence reads the findings, the bundle and the stale units in a copy"
-
-[[consumers]]
 ref = "src/babregen/freeze.py"
 kind = "code"
 

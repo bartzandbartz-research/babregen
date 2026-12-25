@@ -85,17 +85,6 @@ ref = "src/babregen/review/gate.py"
 kind = "code"
 note = ""
 
-[[consumers]]
-ref = "src/babregen/commands/improve.py"
-kind = "code"
-note = """
-failing_evaluations gives the crash lines of an evaluation in the first scored candidate of a
-run, for the page of a suggested sentence."""
-
-# Add what the tree cannot show as kind = "external": downstream files
-# (ref = "<repo>:<path>"), scheduled runs and people (a free-text ref).
-# `babregen add consumer` appends a consumer; say in its note what it relies on.
-
 [[intent]]
 id = "RUN-1"
 scope = "SUMMARY, failing_evaluations, evaluation_failures, dependents_failures"

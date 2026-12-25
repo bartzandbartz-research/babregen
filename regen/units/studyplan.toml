@@ -199,24 +199,19 @@ ref = "tests/test_regen_eval_study.py"
 kind = "test"
 note = "writes the plan that the report reads"
 
-[[consumers]]
-ref = "src/babregen/commands/improve.py"
-kind = "code"
-
 [[intent]]
 id = "PLAN-7"
 scope = "Follows, the table plan.follows"
 invariant = """
-A plan may name the study before it in the table plan.follows: the key study is the name of
-the earlier study directory below regen/runs/, and the optional key improve the name of the
-directory of babregen improve whose suggestions were applied between the two. The table is
-read as strictly as the rest of the plan, is written back to the same text before the arrays of
-tables. A plan without the table follows no study."""
+A plan may name the study before it in the table plan.follows: the one key study is the name
+of the earlier study directory below regen/runs/. The table is read as strictly as the rest of
+the plan and is written back to the same text before the arrays of tables. A plan without the
+table follows no study."""
 reason = """
-The loop of decision report-to-records ends in a next study. Only a plan that names the study
-before lets the report set the counts of the two side by side without a guess from names."""
+Only a plan that names the study before lets the report set the counts of the two side by side
+without a guess from names."""
 evaluations = ["test_the_plan_may_name_the_study_that_it_follows"]
-decisions = ["report-to-records"]
+decisions = ["study-report"]
 
 [[consumers]]
 ref = "src/babregen/drivers/chat.py"
