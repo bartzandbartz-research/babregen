@@ -26,6 +26,7 @@ from pathlib import Path
 
 import babregen._git as _git  # noqa: PLR0402 - the check reads "from babregen import" as the root package
 from babregen._tools import ConfigurationError
+from babregen.limits import Limits, course
 from babregen.studyplan import StudyPlan, strict_keys
 
 __all__ = [
@@ -39,6 +40,7 @@ __all__ = [
     "in_order",
     "left_out_id",
     "outcomes",
+    "past_stop",
     "read_deviations",
     "read_found",
     "reproduction",
@@ -273,6 +275,37 @@ def outcomes(
     return found
 
 
+def past_stop(results: Mapping[int, bool | None], limits: Limits) -> frozenset[int]:
+    """The seeds after the stop of an arm: their runs are archived and not counted.
+
+    Args:
+        results: The outcomes of the arm, as `outcomes` gives them.
+        limits: The limits of the rule.
+
+    Returns:
+        frozenset[int]: The seeds after the one at which the number of failures or of
+            runs stopped the arm; none for an arm that neither stopped.
+
+    Examples:
+        ```{python}
+        from babregen.limits import Limits
+        from babregen.studyfacts import past_stop
+
+        print(sorted(past_stop({1: False, 2: False, 3: True}, Limits(failures=2))))
+        ```
+    """
+    seen: dict[int, bool | None] = {}
+    last = None
+    for seed in sorted(results):
+        if seed < limits.first_seed:
+            continue
+        seen[seed] = results[seed]
+        if course(seen, limits).stop != "open":
+            last = seed
+            break
+    return frozenset(seed for seed in results if last is not None and seed > last)
+
+
 def hours_used(records: Iterable[Mapping[str, object]]) -> float:
     """The machine hours of the runs of these records, from ``started`` to ``finished``.
 
@@ -392,6 +425,13 @@ def survivor_count(report: Mapping[str, object]) -> int | None:
     return None
 
 
+def _planned(unit: str, plan: StudyPlan | None) -> str:
+    """The unit of the plan that a run record means: a record names a unit without the
+    package, a plan with it."""
+    found = [u for u in (plan.units if plan else ()) if u.split(".", 1)[-1] == unit]
+    return found[0] if len(found) == 1 else unit
+
+
 def study_facts(
     found: Results, study: str, root: Path | None = None, plan: StudyPlan | None = None
 ) -> StudyFacts:
@@ -435,7 +475,7 @@ def study_facts(
         if type(seed) is not int:
             continue
         bundle = inputs.get("bundle", "full") if isinstance(inputs, dict) else "full"
-        arm = (str(data.get("unit", "")), str(bundle))
+        arm = (_planned(str(data.get("unit", "")), plan), str(bundle))
         arms.setdefault(arm, {}).setdefault(seed, []).append((name, data))
     for data in (*here["control"].values(), *runs.values()):
         base = data.get("base")
@@ -517,8 +557,10 @@ def study_changes(root: Path, study: str, inside: str | None = None) -> list[str
         parts = Path(rel).relative_to(study).parts
         if {"sealed", "proposals"} & set(parts) or parts[0] in NOT_MACHINE:
             continue
-        if len(parts) == 1 and parts[0].startswith("REPORT."):
-            continue  # the report is written after the study and commits by itself
+        if len(parts) == 1 and (
+            parts[0].startswith("REPORT.") or parts[0] == "decisions.toml"
+        ):
+            continue  # written after the runs, and committed by themselves
         if (
             _RUN_NAME.search(parts[0])
             and not (root / study / parts[0] / "run.toml").is_file()

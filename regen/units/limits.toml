@@ -132,3 +132,15 @@ kind = "test"
 [[consumers]]
 ref = "docs/commands.qmd"
 kind = "doc"
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/studyfacts.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/walk_project.py"
+kind = "test"

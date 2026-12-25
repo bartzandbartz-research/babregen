@@ -186,6 +186,22 @@ website:
                 file: docs/reference/limits.sentence.qmd
               - text: "TIME_NOTE"
                 file: docs/reference/limits.TIME_NOTE.qmd
+          - section: "Walk"
+            contents:
+              - text: "PLACES"
+                file: docs/reference/state.PLACES.qmd
+              - text: "ANSWERS"
+                file: docs/reference/state.ANSWERS.qmd
+              - text: "ONE_BY_ONE"
+                file: docs/reference/state.ONE_BY_ONE.qmd
+              - text: "Position, position"
+                file: docs/reference/state.place_of.qmd
+              - text: "frozen"
+                file: docs/reference/state.frozen.qmd
+              - text: "document"
+                file: docs/reference/state.document.qmd
+              - text: "write"
+                file: docs/reference/state.write.qmd
           - section: "Checks"
             contents:
               - text: "run_checks"
@@ -765,6 +781,24 @@ quartodoc:
         - limits.next_run
         - limits.sentence
         - limits.TIME_NOTE
+    - title: "Walk"
+      desc: |
+        Where a study stands and what comes next.
+      contents:
+        - state.PLACES
+        - state.ANSWERS
+        - state.ONE_BY_ONE
+        - kind: page
+          path: state.place_of
+          summary:
+            name: state.Position, state.position
+            desc: The place of the walk and what is left to do there.
+          contents:
+            - state.Position
+            - state.position
+        - state.frozen
+        - state.document
+        - state.write
     - title: "Checks"
       desc: |
         The static check: architecture, units and decisions against the source tree.

@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+Where a study stands: the place of the walk and what is left to do there, derived from the
+records, regen/ui.toml, the study directory and git, and the one document
+regen/runs/state.json that shows it."""
+pace = "slow"
+public = ["ANSWERS", "ONE_BY_ONE", "PLACES", "Position", "document", "frozen", "position", "write"]
+depends_on = [
+    "babregen",
+    "babregen._git",
+    "babregen._tools",
+    "babregen.limits",
+    "babregen.review",
+    "babregen.spec",
+    "babregen.start",
+    "babregen.studyfacts",
+    "babregen.studyplan",
+]
+evaluations = ["tests/test_regen_eval_state.py"]
+unit_tests = []
+
+[[intent]]
+id = "STATE-1"
+scope = "position, Position, PLACES, frozen"
+invariant = """
+The place is derived from the files and git alone, in the order of PLACES: setup while the
+records need a command, plan until plan and protocol record are committed, then controls,
+mutation, rebuilds under the stopping rule, rescore, archive, gate, coding and done. A control
+with the wrong verdict, another result after scoring again and a seed that was aborted as
+often as the plan allows tries, not counting interrupted runs, are the place fault. A deleted
+state document changes nothing."""
+reason = """
+A study that was interrupted, moved or repaired by hand must go on from what it holds. A
+stored place would disagree with the files after the first of these."""
+evaluations = [
+    "test_a_project_without_records_is_at_setup",
+    "test_the_place_follows_from_the_files_alone",
+    "test_a_control_with_the_wrong_verdict_is_a_fault",
+    "test_a_seed_that_stays_aborted_is_a_fault_until_it_is_left_out",
+    "test_the_document_holds_the_fields_and_is_never_read_for_the_place",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "STATE-2"
+scope = "position, ANSWERS, ONE_BY_ONE"
+invariant = """
+The gate asks one question for each place of a unit at which mutants survived. The coding asks
+one question for each unit and kind of failure under the full bundle, shows the run with the
+smallest seed with its failing evaluations, the intent items that name them and the difference
+to the original, and says how many runs the case stands for. Runs past the stop of an arm are
+not asked. A question with an answer in decisions.toml is closed."""
+reason = """
+Failed runs repeat themselves. One answer for each kind asks the person for what only a person
+can decide, and the count keeps the others in sight."""
+evaluations = [
+    "test_the_place_follows_from_the_files_alone",
+    "test_failures_of_one_kind_are_one_question_and_later_runs_are_not_asked",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "STATE-3"
+scope = "document, write"
+invariant = """
+The document has the fields format, written_at, babregen, project, study, place, headline,
+pid, steps, model, running, decision and results, and JSON holds it. write replaces
+regen/runs/state.json in one step and writes nothing in a folder without an architecture
+file."""
+reason = """
+The terminal, and later a page, show a study from one object. A half written file would be
+read as a broken study."""
+evaluations = ["test_the_document_holds_the_fields_and_is_never_read_for_the_place"]
+decisions = ["walk-to-the-next-decision"]

@@ -241,3 +241,7 @@ kind = "code"
 [[consumers]]
 ref = "src/babregen/commands/improve.py"
 kind = "code"
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"

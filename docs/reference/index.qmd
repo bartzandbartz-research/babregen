@@ -51,6 +51,21 @@ Which run of a study comes next, when an arm stops and what its runs say.
 | [limits.sentence](limits.sentence.qmd#babregen.limits.sentence) | One sentence that says what the runs of an arm show. |
 | [limits.TIME_NOTE](limits.TIME_NOTE.qmd#babregen.limits.TIME_NOTE) | The note below a table that has a row which the time limit stopped. |
 
+## Walk
+
+Where a study stands and what comes next.
+
+
+| | |
+| --- | --- |
+| [state.PLACES](state.PLACES.qmd#babregen.state.PLACES) | The places of the walk in their order. `position` never gives ``model``: whether a model |
+| [state.ANSWERS](state.ANSWERS.qmd#babregen.state.ANSWERS) | The file of the answers of a person, directly below the study directory. |
+| [state.ONE_BY_ONE](state.ONE_BY_ONE.qmd#babregen.state.ONE_BY_ONE) | The answer at the gate that asks the changes of a place singly. |
+| [state.Position, state.position](state.place_of.qmd) | The place of the walk and what is left to do there. |
+| [state.frozen](state.frozen.qmd#babregen.state.frozen) | Whether the plan and its protocol record are committed as they are. |
+| [state.document](state.document.qmd#babregen.state.document) | The state of a study as one object, which JSON can hold. |
+| [state.write](state.write.qmd#babregen.state.write) | Store the document `made` as ``regen/runs/state.json`` of the project at `root`. |
+
 ## Checks
 
 The static check: architecture, units and decisions against the source tree.
@@ -115,7 +130,7 @@ unit drafts and the writers of records.
 | [start.draft_evaluations](start.draft_evaluations.qmd#babregen.start.draft_evaluations) | The path and the text of a first evaluation file for `module`. |
 | [start.write_evaluations](start.write_evaluations.qmd#babregen.start.write_evaluations) | Write the draft of `draft_evaluations` unless the file exists. |
 | [start.unrecorded_modules](start.unrecorded_modules.qmd#babregen.start.unrecorded_modules) | The modules of the package that have no unit record, as dotted names. |
-| [start.next_step](start.next_step.qmd#babregen.start.next_step) | Read the state of the project at `root` and name the next step. |
+| [start.next_step](start.next_step.qmd#babregen.start.next_step) | What the project at `root` still needs before a study can be planned. |
 | [start.Step](start.Step.qmd#babregen.start.Step) | The next step of a project. |
 | [compact.compaction_report](compact.compaction_report.qmd#babregen.compact.compaction_report) | The sediment of the spec: what could be removed, merged or has to be re-examined. |
 | [compact.compaction_summary](compact.compaction_summary.qmd#babregen.compact.compaction_summary) | The summary line of ``babregen check --compact``. |

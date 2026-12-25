@@ -431,3 +431,7 @@ note = "writes the record of a failed run with add_evidence and returns its Writ
 ref = "tests/test_regen_eval_observe.py"
 kind = "test"
 note = "writes and settles evidence records before it reads the queue"
+
+[[consumers]]
+ref = "tests/walk_project.py"
+kind = "test"

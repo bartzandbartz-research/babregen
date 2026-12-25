@@ -1,0 +1,12 @@
+{
+  "hash": "830fcb86d7d0b8cd1d1fb5a6ed0c58c1",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: state.frozen\n---\n\n\n\n```python\nstate.frozen(root, ui)\n```\n\nWhether the plan and its protocol record are committed as they are.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                      | Description                       | Default    |\n|--------|-------------------------------------------|-----------------------------------|------------|\n| root   | [Path](`pathlib.Path`)                    | The project root.                 | _required_ |\n| ui     | [UiConfig](`babregen.studyplan.UiConfig`) | ``regen/ui.toml`` of the project. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type           | Description                                                          |\n|--------|----------------|----------------------------------------------------------------------|\n| bool   | [bool](`bool`) | True if the plan has units and both files are in ``HEAD`` unchanged. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#93e660b0 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\n\nfrom babregen.state import frozen\nfrom babregen.studyplan import UiConfig\n\nprint(frozen(Path(\".\"), UiConfig()))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nFalse\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "state.frozen_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

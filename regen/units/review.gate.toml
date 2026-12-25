@@ -388,3 +388,7 @@ evaluations = [
     "test_an_item_is_the_survivors_of_one_place_with_one_honest_verdict",
 ]
 decisions = ["grouped-gate"]
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"

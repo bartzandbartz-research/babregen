@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -140,10 +139,7 @@ def test_next_step_follows_the_order_of_the_work(root, tmp_path):
     assert next_step(tmp_path / "empty") == Step(
         "There is no regen/architecture.toml.", "babregen init"
     )
-    # the sample repository is clean and its unit has no run
-    assert next_step(root).command == "babregen run samplepkg.core.calc"
-    files = sorted(p for p in root.rglob("*") if p.is_file())
-    state = [p.read_bytes() for p in files]
+    assert next_step(root) == Step("The check has no error.", "")
     (root / "regen/units/core.calc.toml").unlink()
     (root / ARCHITECTURE).unlink()
     write_architecture(root)
@@ -152,46 +148,9 @@ def test_next_step_follows_the_order_of_the_work(root, tmp_path):
     step = next_step(root)
     assert step.command == "babregen unit samplepkg.app.main" and "2" in step.why
     # reading the state wrote nothing
-    del files, state
     before = sorted(p for p in root.rglob("*") if p.is_file())
     next_step(root)
     assert sorted(p for p in root.rglob("*") if p.is_file()) == before
-
-
-def test_next_step_names_the_observations_that_wait_when_nothing_else_is_due(root):
-    from babregen.graph import unit_nodes
-
-    name = "samplepkg.core.calc"
-    nodes = unit_nodes(load_spec(root), name)
-    out = root / "regen/runs/2026-12-01-calc"
-    out.mkdir(parents=True)
-    (out / "run.toml").write_text(
-        'unit = "core.calc"\nstarted = "2026-12-01T00:00:00Z"\nstatus = "completed"\n'
-        f"\n[inputs]\nnodes = {json.dumps(list(nodes))}\n"
-        f"nodes_sha256 = {json.dumps(list(nodes.values()))}\n",
-        encoding="utf-8",
-    )
-    assert next_step(root) == Step("The check is clean and every unit is current.", "")
-    seen = (
-        'unit = "samplepkg.core.calc"\ndate = {day}\norigin = "a report"\n'
-        'statement = "add(2, True) returned 3."\n'
-    )
-    (root / "regen/evidence").mkdir()
-    for key, day in (("late", "2026-12-09"), ("early", "2026-12-02")):
-        record = root / f"regen/evidence/{key}.toml"
-        record.write_text(seen.format(day=day), encoding="utf-8")
-    step = next_step(root)
-    assert step.command == "babregen observe list"
-    assert "2" in step.why and "early" in step.why
-    # an observation is no node: the unit stays current
-    for key in ("late", "early"):
-        record = root / f"regen/evidence/{key}.toml"
-        record.write_text(
-            record.read_text(encoding="utf-8")
-            + 'status = "dismissed"\nsettled = 2026-12-10\nreason = "no promise"\n',
-            encoding="utf-8",
-        )
-    assert next_step(root).command == ""
 
 
 def test_next_step_names_the_first_error_of_the_check(root):

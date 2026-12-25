@@ -4,11 +4,10 @@
 start.next_step(root)
 ```
 
-Read the state of the project at `root` and name the next step.
+What the project at `root` still needs before a study can be planned.
 
-The order is that of the work: the architecture file, a first unit record, a clean
-check, then the units whose records changed since their newest run, and last the
-observations that wait for a person.
+The order is that of the work: the architecture file, a first unit record and a check
+without an error.
 
 ## Parameters {.doc-section .doc-section-parameters}
 
@@ -18,10 +17,10 @@ observations that wait for a person.
 
 ## Returns {.doc-section .doc-section-returns}
 
-| Name   | Type                          | Description                                                               |
-|--------|-------------------------------|---------------------------------------------------------------------------|
-| Step   | [Step](`babregen.start.Step`) | The reason and the command. The command is empty when the check is clean, |
-|        | [Step](`babregen.start.Step`) | no unit is stale and no observation waits.                                |
+| Name   | Type                          | Description                                                                |
+|--------|-------------------------------|----------------------------------------------------------------------------|
+| Step   | [Step](`babregen.start.Step`) | The reason and the command. The command is empty when the records load and |
+|        | [Step](`babregen.start.Step`) | the check has no error.                                                    |
 
 ## Examples {.doc-section .doc-section-examples}
 
@@ -34,5 +33,5 @@ from babregen.start import next_step
 
 with TemporaryDirectory() as tmp:
     print(next_step(Path(tmp)).command)
-    print(next_step(make_sample_repo(Path(tmp) / "demo")).command)
+    print(next_step(make_sample_repo(Path(tmp) / "demo")).why)
 ```

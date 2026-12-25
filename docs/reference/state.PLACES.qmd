@@ -1,0 +1,6 @@
+# state.PLACES { #babregen.state.PLACES }
+
+`state.PLACES`
+
+The places of the walk in their order. `position` never gives ``model``: whether a model
+is loaded is not held by a file, and the walk loads it where it needs it.

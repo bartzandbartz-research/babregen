@@ -5,7 +5,7 @@
 
 `draft_architecture` drafts ``regen/architecture.toml`` from the source tree,
 `draft_evaluations` a file of evaluations with one failing test for each public name of a
-module, and `next_step` reads the state of a project and names the next command. A draft
+module, and `next_step` names what a project still needs before a study. A draft
 is a start that a person reviews: the tests of a drafted evaluation file fail until they
 are written, so a draft can never accept a candidate.
 """
@@ -17,7 +17,6 @@ from pathlib import Path
 
 from babregen._tools import ConfigurationError
 from babregen.checks import run_checks
-from babregen.graph import recorded_nodes, stale_units
 from babregen.scan import imports_of, module_name, parse_file, public_names
 from babregen.spec import RegenSpec, SpecError, load_spec
 
@@ -216,7 +215,7 @@ def write_architecture(
     target = root / _ARCHITECTURE
     if target.exists():
         raise ConfigurationError(
-            f"{target} exists and is not overwritten; babregen next names the next step"
+            f"{target} exists and is not overwritten; babregen without a command names the next step"
         )
     text = draft_architecture(root, package, source_dir)
     for part in ("units", "decisions"):
@@ -394,18 +393,17 @@ class Step:
 
 
 def next_step(root: Path) -> Step:
-    """Read the state of the project at `root` and name the next step.
+    """What the project at `root` still needs before a study can be planned.
 
-    The order is that of the work: the architecture file, a first unit record, a clean
-    check, then the units whose records changed since their newest run, and last the
-    observations that wait for a person.
+    The order is that of the work: the architecture file, a first unit record and a check
+    without an error.
 
     Args:
         root: The root of the project.
 
     Returns:
-        Step: The reason and the command. The command is empty when the check is clean,
-        no unit is stale and no observation waits.
+        Step: The reason and the command. The command is empty when the records load and
+        the check has no error.
 
     Examples:
         ```{python}
@@ -417,7 +415,7 @@ def next_step(root: Path) -> Step:
 
         with TemporaryDirectory() as tmp:
             print(next_step(Path(tmp)).command)
-            print(next_step(make_sample_repo(Path(tmp) / "demo")).command)
+            print(next_step(make_sample_repo(Path(tmp) / "demo")).why)
         ```
     """
     if not (root / _ARCHITECTURE).is_file():
@@ -429,13 +427,14 @@ def next_step(root: Path) -> Step:
     if not spec.units:
         modules = unrecorded_modules(spec)
         if not modules:
-            return Step("The package has no module with a public name.", "")
+            return Step(
+                "The package has no module with a public name.", "babregen check"
+            )
         return Step(
             f"No unit is recorded yet. Modules with a public name: {len(modules)}.",
             f"babregen unit {modules[0]}",
         )
-    findings = run_checks(spec)
-    errors = [f for f in findings if f.level == "error"]
+    errors = [f for f in run_checks(spec) if f.level == "error"]
     if errors:
         first = errors[0]
         return Step(
@@ -443,30 +442,4 @@ def next_step(root: Path) -> Step:
             f"({first.message}).",
             f"babregen help {first.id}",
         )
-    recorded = recorded_nodes(spec)
-    stale = stale_units(spec, {name: nodes for name, (_, nodes) in recorded.items()})
-    if stale:
-        return Step(
-            f"Units that changed since their newest run: {len(stale)}; the first is "
-            f"{stale[0].unit}.",
-            f"babregen run {stale[0].unit}",
-        )
-    without = [name for name in spec.units if name not in recorded]
-    if without:
-        return Step(
-            f"The check is clean. Units without a run that recorded node hashes: "
-            f"{len(without)}; the first is {without[0]}.",
-            f"babregen run {without[0]}",
-        )
-    waiting = sorted(
-        (seen.date, key)
-        for key, seen in spec.evidence.items()
-        if seen.status == "observed"
-    )
-    if waiting:
-        return Step(
-            f"The check is clean and every unit is current. Observations that wait for "
-            f"a person: {len(waiting)}; the oldest is {waiting[0][1]}.",
-            "babregen observe list",
-        )
-    return Step("The check is clean and every unit is current.", "")
+    return Step("The check has no error.", "")

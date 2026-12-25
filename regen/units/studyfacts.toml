@@ -19,6 +19,7 @@ public = [
     "in_order",
     "left_out_id",
     "outcomes",
+    "past_stop",
     "read_deviations",
     "read_found",
     "reproduction",
@@ -32,6 +33,7 @@ public = [
 depends_on = [
     "babregen._git",
     "babregen._tools",
+    "babregen.limits",
     "babregen.studyplan.StudyPlan",
 ]
 evaluations = ["tests/test_regen_eval_studyfacts.py"]
@@ -155,3 +157,12 @@ kind = "test"
 [[consumers]]
 ref = "docs/commands.qmd"
 kind = "doc"
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+note = "derives the place of the walk from the facts of the study"
+
+[[consumers]]
+ref = "tests/test_regen_eval_state.py"
+kind = "test"

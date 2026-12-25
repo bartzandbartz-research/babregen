@@ -203,3 +203,7 @@ note = "prints runs_document for `babregen runs`"
 ref = "tests/test_regen_eval_review_coding.py"
 kind = "test"
 note = ""
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"

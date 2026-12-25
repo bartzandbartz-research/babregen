@@ -447,3 +447,7 @@ note = "takes CONTEXT_LENGTH and write_atomic and raises both exceptions"
 [[consumers]]
 ref = "tests/test_regen_eval_drivers_lms.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"

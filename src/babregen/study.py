@@ -99,6 +99,7 @@ from babregen.studyfacts import (
     hours_used,
     in_order,
     outcomes,
+    past_stop,
     read_deviations,
     reproduction,
     survivor_count,
@@ -735,6 +736,30 @@ def _full_unit(spec: RegenSpec, name: str) -> str:
     """The dotted name of the unit that a run names by a suffix; `name` if none fits."""
     found = [u for u in spec.units if u == name or u.endswith("." + name)]
     return found[0] if len(found) == 1 else name
+
+
+def _beyond(spec: RegenSpec, directory: Path, plan: StudyPlan | None) -> list[str]:
+    """The completed runs of an arm of the plan whose seed lies past its stop."""
+    if plan is None:
+        return []
+    arms: dict[tuple[str, str], dict[int, list[tuple[str, Row]]]] = {}
+    for name, record in _records(directory):
+        seed = _table(record, "generator").get("seed")
+        if type(seed) is not int or record.get("protocol") == "score":
+            continue
+        unit = _full_unit(spec, str(record.get("unit", "")))
+        bundle = str(_table(record, "inputs").get("bundle", "full"))
+        arms.setdefault((unit, bundle), {}).setdefault(seed, []).append((name, record))
+    try:
+        recorded = read_deviations(directory / DEVIATIONS)
+    except ConfigurationError:  # the report names the file that cannot be read
+        recorded = []
+    found: list[str] = []
+    for unit, bundle in plan.arms:
+        seeds = arms.get((unit, bundle), {})
+        past = past_stop(outcomes(seeds, recorded, unit, bundle), plan.limits)
+        found += [name for seed in sorted(past) for name, _ in seeds.get(seed, [])]
+    return found
 
 
 def _records(directory: Path) -> list[tuple[str, dict[str, object]]]:
@@ -1608,7 +1633,12 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     attempts: list[_AttemptRow] = []
     repairs: list[_RepairRow] = []
     generated: list[tuple[str, str, Row]] = []
+    beyond = _beyond(spec, path, plan)
+    for name in beyond:
+        again.pop(name, None)
     for name, record in sorted(_records(path), key=lambda r: _run_key(spec, *r)):
+        if name in beyond:
+            continue
         if record.get("protocol") == "score":
             continue  # a candidate scored by hand is no run of the generator
         raw.append(record)
@@ -1835,6 +1865,11 @@ def read_study(spec: RegenSpec, directory: Path | str) -> Study:
     )
     completed = [r for r in runs if r["status"] == "completed"]
     plan_note = _plan_sentence(plan, len(completed))
+    if beyond:
+        plan_note += (
+            f" Not counted, because the rule had stopped their arm before their seed: "
+            f"{', '.join(beyond)}."
+        )
     integrity, differences = _integrity(
         path, rel, generated, scored, again, mutation_records
     )

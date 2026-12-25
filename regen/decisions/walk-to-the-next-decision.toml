@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Drafted by an agent on 2026-12-25 from the plan of babregen 4.0 that the owner approved on that
+# day. The owner was asked for this record by its subject and approved it with his name; he has
+# not read this text.
+
+title = "babregen without a command walks a study to the next decision of the person"
+date = 2026-12-25
+status = "active"
+driver = """
+A study of version 3 asked a person for 17 button presses and 8 terminal actions, and the person
+never knew the next action. The order of the steps stood in a tutorial and in the graphical
+interface, not in the tool."""
+decision = """
+(1) babregen without a command reads where the study stands, does the next thing and repeats
+until a person is needed. Called again, it goes on. (2) The place is derived from the files of
+the project and from git at every turn. The state document regen/runs/state.json is written for
+whoever shows the study, is never read to decide what to do and is never committed. (3) The walk
+stops at the plan of the study, at the surviving mutants, at the failed runs and at a fault.
+Each stop is one question with its evidence and numbered answers; the answers stand in
+decisions.toml of the study. (4) The walk commits the frozen plan, the machine results and the
+answers, with named paths only, on a branch of its own when the project is on main or master,
+and pushes nothing. (5) Failed runs under the contract bundle are counted and not asked, since
+records that the model never saw cannot be blamed."""
+approved_by = "Thomas Bartz-Beielstein, 2026-12-25"
+evidence = ["file:src/babregen/state.py"]
+
+[[alternatives]]
+option = "a command for each step, with a command that names the next one"
+rejected_because = "the person still types every step, waits for it and compares what it wrote"

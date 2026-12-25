@@ -1,0 +1,5 @@
+# state.ANSWERS { #babregen.state.ANSWERS }
+
+`state.ANSWERS`
+
+The file of the answers of a person, directly below the study directory.

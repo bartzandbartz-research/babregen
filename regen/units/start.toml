@@ -3,8 +3,8 @@
 
 summary = """
 The first steps of a project: a draft of regen/architecture.toml from the source tree, a
-first evaluation file with one failing test for each public name of a module, and the step
-that comes next in a project with its command. A draft is a start that a person reviews."""
+first evaluation file with one failing test for each public name of a module, and what a
+project still needs before a study, with its command. A draft is a start that a person reviews."""
 pace = "slow"
 public = [
     "Step",
@@ -18,7 +18,6 @@ public = [
 depends_on = [
     "babregen._tools",
     "babregen.checks.run_checks",
-    "babregen.graph",
     "babregen.scan",
     "babregen.spec",
 ]
@@ -83,9 +82,9 @@ scope = "next_step, unrecorded_modules"
 invariant = """
 next_step names one step and its command, in the order of the work: babregen init without an
 architecture file, babregen unit for the first module without a record while no unit is
-recorded, babregen help with the id of the first error while the check has errors, and
-babregen run for the first unit that is stale or has no run. With a clean check, current
-units and no observation that waits, the command is empty. The function writes nothing."""
+recorded, and babregen help with the id of the first error while the check has errors. With a
+check without an error the command is empty, whatever runs the project holds. The function
+writes nothing."""
 reason = """
 A new user does not know which of the commands comes next, and a wrong first command ends in
 an error about a file that does not exist yet. One answer that is always a command that
@@ -94,18 +93,10 @@ evaluations = [
     "test_next_step_follows_the_order_of_the_work",
     "test_next_step_names_the_first_error_of_the_check",
 ]
+decisions = ["walk-to-the-next-decision"]
 
-[[intent]]
-id = "STA-4"
-scope = "next_step"
-invariant = """
-With a clean check and current units, next_step names the observations that wait for a person:
-their number, the id of the oldest and the command babregen observe list. An observation is no
-node of the record graph, so it makes no unit stale, and when every observation is settled the
-command is empty again."""
-reason = """
-An observation that nobody is told about is forgotten. The step comes last, because a failing
-check and a stale unit are the state of the records, and an observation is only a note about
-them."""
-evaluations = ["test_next_step_names_the_observations_that_wait_when_nothing_else_is_due"]
-decisions = ["observations-are-settled-by-a-person"]
+
+[[consumers]]
+ref = "src/babregen/state.py"
+kind = "code"
+note = "the place setup is the step that next_step names"

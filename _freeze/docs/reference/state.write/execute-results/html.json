@@ -1,0 +1,12 @@
+{
+  "hash": "6ba35224ff39dae4cf09c86766a1cedd",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: state.write\n---\n\n\n\n```python\nstate.write(root, made)\n```\n\nStore the document `made` as ``regen/runs/state.json`` of the project at `root`.\n\nA project without ``regen/architecture.toml`` gets no file.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                                                                     | Description                           | Default    |\n|--------|--------------------------------------------------------------------------|---------------------------------------|------------|\n| root   | [Path](`pathlib.Path`)                                                   | The project root.                     | _required_ |\n| made   | [Mapping](`collections.abc.Mapping`)\\[[str](`str`), [object](`object`)\\] | The document, as `document` gives it. | _required_ |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#48aaf5bd .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen import make_sample_repo\nfrom babregen.state import write\n\nwith TemporaryDirectory() as tmp:\n    root = make_sample_repo(Path(tmp) / \"demo\")\n    write(root, {\"place\": \"plan\"})\n    print((root / \"regen/runs/state.json\").read_text().strip())\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n{\"place\": \"plan\"}\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "state.write_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

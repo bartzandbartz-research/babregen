@@ -1,0 +1,31 @@
+# state.frozen { #babregen.state.frozen }
+
+```python
+state.frozen(root, ui)
+```
+
+Whether the plan and its protocol record are committed as they are.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name   | Type                                      | Description                       | Default    |
+|--------|-------------------------------------------|-----------------------------------|------------|
+| root   | [Path](`pathlib.Path`)                    | The project root.                 | _required_ |
+| ui     | [UiConfig](`babregen.studyplan.UiConfig`) | ``regen/ui.toml`` of the project. | _required_ |
+
+## Returns {.doc-section .doc-section-returns}
+
+| Name   | Type           | Description                                                          |
+|--------|----------------|----------------------------------------------------------------------|
+| bool   | [bool](`bool`) | True if the plan has units and both files are in ``HEAD`` unchanged. |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from pathlib import Path
+
+from babregen.state import frozen
+from babregen.studyplan import UiConfig
+
+print(frozen(Path("."), UiConfig()))
+```

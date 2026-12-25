@@ -187,15 +187,6 @@ kind = "doc"
 note = "the section of 0.24.0 names the module and its commands"
 
 [[consumers]]
-ref = "src/babregen/start.py"
-kind = "code"
-
-[[consumers]]
-ref = "tests/test_regen_eval_start.py"
-kind = "test"
-note = "writes a run record with the node hashes of unit_nodes, so that the unit is current"
-
-[[consumers]]
 ref = "src/babregen/commands/improve.py"
 kind = "code"
 note = "the check of a suggested sentence reads the findings, the bundle and the stale units in a copy"
