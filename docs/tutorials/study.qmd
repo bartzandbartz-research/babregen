@@ -1,0 +1,192 @@
+---
+title: "A study in the terminal"
+subtitle: "One command leads from the records of a project to the results of a study"
+---
+
+A *study* asks one question: can a model write the units of your project anew from their
+records alone? You answer it with one command. Type `babregen` in the project. It reads
+where the study stands, does the next thing and stops when it needs you. Type it again and
+it goes on.
+
+## Before the first call
+
+* The project is a git repository with at least one commit, and git knows your name
+  (`git config user.name`), which the protocol of the study records as the approver.
+* The project has records with evaluations: `babregen init`, then `babregen unit MODULE`
+  for each module, then the intent and the tests that you write. The
+  [quickstart](../../QUICKSTART.md) shows each step. As long as something is missing,
+  `babregen` names the command that is needed.
+* [LM Studio](https://lmstudio.ai) is installed on this machine, with its command `lms`.
+  A rebuild runs a model here; nothing is sent to another machine.
+
+You change nothing else by hand, and no option is needed.
+
+## What happens
+
+| step | what `babregen` does | do you act? |
+|:--|:--|:--|
+| model | finds, loads and checks the model in LM Studio | only if it has to download a model or unload another one |
+| plan | proposes the units, the number of runs and the time | yes: start, change or not now |
+| controls | checks that each module passes its evaluations and its docstring alone does not | only if a control gives the wrong verdict |
+| mutation | plants small faults into each unit and sees whether the evaluations notice | no |
+| rebuilds | rebuilds each unit, seed after seed, until a stopping rule is met | only if a run cannot be completed |
+| rescore and archive | scores each rebuilt module again and commits the results | no |
+| gate | shows each change of the code that no evaluation noticed | yes: say what it is |
+| coding | shows one failed rebuild of each kind | yes: say why it failed |
+
+The plan stops before anything is written. It says how long a study may take and how many
+seeds fit into that time. If you start, `babregen` writes the plan to `regen/ui.toml` and
+the protocol record to `regen/decisions/`, commits both, tags the commit
+`babregen-<study>-protocol` and, if you are on `main` or `master`, works on a new branch
+`babregen/<study>`. It never pushes. The change of branch, the commits and the tag are all
+it does to your history.
+
+A rebuild takes minutes, and a study can take hours. Leave the terminal open; on macOS
+`babregen` keeps the machine awake. You may stop at any time with Ctrl-C. The next
+`babregen` goes on from the files, and an interrupted run is repeated with its seed.
+
+## A walk from start to end
+
+The text below is a walk of a project with one unit. A stand-in took the place of the
+model, so that every run takes less than a minute; the answers after `>` and after
+`Why? One line:` are what the person typed.
+
+```text
+$ babregen
+samplepkg, 1 unit.
+Getting the model mistral-5-nano ready in LM Studio. The first time, this takes a few
+minutes.
+Loading mistralai/mistral-5-nano-preview@bf16
+Model loaded: mistral-5-nano.
+
+I propose a study of 1 unit: core.calc.
+A rebuild writes a unit anew from its records alone. Each unit is rebuilt with seeds 1,
+2, 3, ... until 5 runs failed or 30 runs are done.
+The study takes at most 8 hours. How many seeds fit into 8 hours I cannot say yet: no
+rebuild of this project has been timed. One rebuild took 3 to 30 minutes with this
+model, so expect between 16 and 30 seeds for each unit.
+Before the rebuilds I test your evaluations, which takes some minutes. Keep this machine
+on and this terminal open.
+Afterwards I ask you about changes of the code that the evaluations did not notice, and
+about failed rebuilds, one case of each kind.
+If you start, I write the plan and the protocol record study-protocol, put your name
+(Ada) on it as the approver and commit both on a new branch babregen/study. Nothing is
+pushed.
+
+  1  start this study
+  2  choose the units
+  3  open the plan in the editor
+  4  not now
+> 1
+The study is frozen and committed (git tag babregen-study-protocol).
+First a test of your evaluations: each module as it is must pass, and its docstring
+alone must fail.
+  core.calc-positive: accepted, as it must be.
+  core.calc-negative: rejected, as it must be.
+Testing the evaluations of core.calc: I plant small faults into a copy of the module,
+one at a time.
+core.calc: the evaluations noticed 2 of 4 planted faults.
+core.calc, seed 1: rebuilding. So far 0 runs, 0 failed.
+core.calc, seed 1: accepted after less than a minute. 0 of 1 runs failed so far.
+core.calc, seed 2: rebuilding. So far 1 run, 0 failed.
+core.calc, seed 2: failed after less than a minute. 1 of 2 runs failed so far.
+core.calc, seed 3: rebuilding. So far 2 runs, 1 failed.
+core.calc, seed 3: failed after less than a minute. 2 of 3 runs failed so far.
+core.calc, seed 4: rebuilding. So far 3 runs, 2 failed.
+core.calc, seed 4: failed after less than a minute. 3 of 4 runs failed so far.
+core.calc, seed 5: rebuilding. So far 4 runs, 3 failed.
+core.calc, seed 5: failed after less than a minute. 4 of 5 runs failed so far.
+core.calc, seed 6: rebuilding. So far 5 runs, 4 failed.
+core.calc, seed 6: failed after less than a minute. 5 of 6 runs failed, stopped by the
+rule; failure rate about 0.80 (0.36 to 1.00).
+Scoring every rebuilt module again, to see that each verdict holds.
+The results are committed (regen/runs/study). Nothing is pushed.
+Now I need you. First the changes of the code that no evaluation noticed.
+
+The code (src/samplepkg/core/calc.py):
+         9  def _helper():
+    >   10      return 1
+Change M003:
+    --- original
+    +++ M003
+    @@ -6,3 +6,3 @@
+
+     def _helper():
+    -    return 1
+    +    return None
+
+Change M004:
+    --- original
+    +++ M004
+    @@ -6,3 +6,3 @@
+
+     def _helper():
+    -    return 1
+    +    return 2
+
+The evaluations of core.calc did not notice these 2 changes of one place of the code.
+What is it?
+
+  1  gap: an evaluation is missing.
+  2  output: the mutant changes only text that no intent item pins.
+  3  equivalent: no behaviour changes.
+  4  unknown: I cannot decide.
+  5  answer one by one: the changes are not of one kind
+> 1
+Why? One line: No test calls the helper.
+Your answers are committed.
+Now the failed rebuilds, one case of each kind.
+
+What failed:
+    tests/test_regen_eval_calc.py::test_add
+        tests/test_regen_eval_calc.py:9: assert -1 == 5
+         +  where -1 = add(2, 3)
+What the records demand:
+    C-1: add(a, b) == a + b
+The rebuild against the original:
+    --- original
+    +++ rebuild
+    @@ -3,8 +3,4 @@
+
+     def add(a: int, b: int) -> int:
+         """Add two numbers."""
+    -    return a + b
+    -
+    -
+    -def _helper():
+    -    return 1
+    +    return a - b
+Why did this rebuild of core.calc fail? This case stands for 5 of 5 failed runs (seeds
+2, 3, 4, 5, 6).
+
+  1  records: the records are at fault: silent, or open to the reading of the rebuild.
+  2  generator: the records say it, the rebuild does not do it.
+  3  evaluation: an evaluation demands what no record states.
+  4  unknown: I cannot decide.
+> 2
+Why? One line: The module subtracts; the record says a + b.
+Your answers are committed.
+The study is complete.
+  core.calc: 5 of 6 runs failed, stopped by the rule; failure rate about 0.80 (0.36 to
+     1.00).
+The results are in regen/runs/study. The written account of a study comes in a later
+version of babregen.
+```
+
+## Your answers
+
+Every question has numbered answers. You type the number; the two kinds of judgement also
+ask for one line that says why. Press Ctrl-C to leave a question open. Without a terminal
+(in a script) `babregen` asks nothing and leaves the question open.
+
+The answers are kept in `decisions.toml` in the directory of the study and are committed
+with it.
+
+## What you find afterwards
+
+The study directory `regen/runs/<study>/` holds one directory for each run
+(`<unit>-<bundle>-seed<n>-try<k>/`), the controls, the mutation reports and your answers.
+The file `regen/runs/state.json` says where the study stands, for a program that watches
+it; `babregen` writes it and never reads it to decide anything.
+
+The written account of a study is not yet part of this command.

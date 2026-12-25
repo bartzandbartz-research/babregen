@@ -78,3 +78,7 @@ decisions = ["walk-to-the-next-decision"]
 [[consumers]]
 ref = "src/babregen/walk.py"
 kind = "code"
+
+[[consumers]]
+ref = "docs/schema.qmd"
+kind = "doc"

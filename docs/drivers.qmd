@@ -138,6 +138,10 @@ dependents, and `accept` decides. Failing evaluations are handed back for up to
 babregen run core.calc --protocol my-protocol
 ```
 
+A study needs no call of this command: [`babregen` without a
+command](tutorials/study.qmd) runs the rebuilds of its plan itself, one after the other,
+until the stopping rule of the plan is met.
+
 One option is required: `--protocol ID`, the id of an *active* decision record in
 `regen/decisions/` that fixes the protocol of the run (model, seeds, what counts as
 accepted). An unknown or superseded record is refused before the first session. It is

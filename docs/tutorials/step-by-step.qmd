@@ -16,6 +16,9 @@ command and show what it prints.
 The reader is expected to know Python packaging and pytest. Nothing about babregen or
 about regenerative software is assumed.
 
+Once a project has its records, one command leads through a study of them:
+[A study in the terminal](study.qmd).
+
 ```{python}
 #| label: setup
 #| echo: false

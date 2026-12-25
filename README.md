@@ -55,6 +55,13 @@ and needs no backslash. The complete walk-through, with a project that you build
 sample repository that you break and repair, is the
 [Quickstart](https://github.com/bartzandbartz-research/babregen/blob/main/QUICKSTART.md).
 
+## A study in the terminal
+
+A study asks whether a model can write the units of your project anew from their records
+alone. Type `babregen` in the project: it does the next step and stops when it needs you,
+to approve the plan and to judge what the machine cannot. Type it again and it goes on.
+See [A study in the terminal](docs/tutorials/study.qmd).
+
 ## Commands
 
 ```bash

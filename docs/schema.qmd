@@ -717,6 +717,27 @@ are indented by four spaces. A reader takes the last such line in the file as th
 of the block, and a file without the line has no failures to read. The coding forms the failure
 pattern of a run from this block.
 
+## The files of a study {#sec-study-files}
+
+`babregen` without a command ([A study in the terminal](tutorials/study.qmd)) keeps a
+study in these files. The study directory is `regen/runs/<study>/`.
+
+| file | holds |
+|:--|:--|
+| `regen/ui.toml` and `regen/decisions/<study>-protocol.toml` | the plan and the protocol record, committed and tagged `babregen-<study>-protocol` |
+| `<study>/controls/<name>/` | the scoring of one control |
+| `<study>/mutation/<unit>.toml` | the mutation report of one unit |
+| `<study>/<unit>-<bundle>-seed<n>-try<k>/` | one run, with `driver.log` |
+| `<study>/rescore/` | the second scoring of every rebuilt module |
+| `<study>/decisions.toml` | the answers of a person: `[[decision]]` with `id`, `place`, `unit`, `names`, `members`, `answer`, `reason`, `decided_by`, `decided_at` |
+| `<study>/deviations.toml` | what differs from the protocol, also a seed that was left out |
+| `regen/runs/state.json` and `walk.lock` | where the study stands and the lock of the running walk; not committed |
+
+The document `state.json` is for a program that watches a walk. babregen writes it and
+never reads it to decide anything. It is one JSON object with `format`, `written_at`,
+`babregen`, `project`, `study`, `place`, `headline`, `pid`, `steps`, `model`, `running`,
+`decision` and `results` (`babregen.state.document`).
+
 ## What the tests pin {#sec-stability}
 
 babregen promises no backward compatibility (decision record `no-backward-compatibility` of

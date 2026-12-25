@@ -261,6 +261,9 @@ The job takes about a second on the sample. Both survivors sit in the private fu
 
 ## Where to go next
 
+* Type `babregen` and follow it: it leads through a study of the units, in which a model
+  writes each one anew from its records
+  ([A study in the terminal](docs/tutorials/study.qmd)).
 * `babregen check --compact` lists compaction candidates (the stale consumer of step 4 showed up
   there before the fix), and `babregen check --measures` shows pace, intent coverage and specification
   size per unit, slow units first.

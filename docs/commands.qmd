@@ -161,7 +161,8 @@ babregen("check", "--measures", "--format", "json", keep=lambda x: x.startswith(
 `babregen`, typed in the project, reads where the study stands, does the next thing and
 stops where a person is needed: the approval of the plan, the changes of the code that no
 evaluation noticed, the failed rebuilds and a fault. Typed again, it goes on. Before a study
-is possible it names the command that the project still needs, such as `babregen init`.
+is possible it names the command that the project still needs, such as `babregen init`. The page [A study in the terminal](tutorials/study.qmd) shows a
+whole walk.
 
 ## deletion-test {#deletion-test}
 
