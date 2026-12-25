@@ -46,7 +46,7 @@ def _run(args: argparse.Namespace, spec: object) -> int:
         print("                            " + ", ".join(examples))
         print("babregen help schema KIND   the JSON Schema of a record kind:")
         print("                            " + ", ".join(schemas))
-        print("babregen next               what to do next in this project")
+        print("babregen                    walk a study to your next decision")
         return 0
     if args.topic[0] == "example":
         kind = _kind(args, examples)

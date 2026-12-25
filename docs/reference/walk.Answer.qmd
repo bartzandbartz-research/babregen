@@ -1,0 +1,23 @@
+# walk.Answer { #babregen.walk.Answer }
+
+```python
+walk.Answer(choice, reason='', picked=())
+```
+
+What a person answered to a question of the walk.
+
+## Attributes {.doc-section .doc-section-attributes}
+
+| Name   | Type                                  | Description                                              |
+|--------|---------------------------------------|----------------------------------------------------------|
+| choice | [str](`str`)                          | The key of the chosen option.                            |
+| reason | [str](`str`)                          | The reason in one line, for a question that asks for it. |
+| picked | [tuple](`tuple`)\[[str](`str`), ...\] | The keys, for a question that takes several.             |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import Answer
+
+print(Answer("gap", "no test calls it with zero"))
+```

@@ -44,9 +44,9 @@ slow = "durable evaluations (pytest -m regen), golden tests, and a decision reco
 # compact and write also use the findings of checks; checks hashes the bundle of
 # context to compare it with archived runs); measures reads spec and scan; judge (ADR 0003 of the predecessor spotregen)
 # judges a candidate module and writes run.toml, and mutation runs pytest through it;
-# neither imports a driver. cli builds the parser and is the only module that imports the drivers (the
-# driver inside the `local` command, never to build the parser), so it registers `mutate` and
-# `local` itself; every other command is a module of `commands`, which each add one command and
+# neither imports a driver. cli builds the parser and imports a driver only inside the command
+# that needs it, never to build the parser, so it registers `mutate` and `local` itself; walk
+# (the call without a command, which talk shows in the terminal) imports the drivers too; every other command is a module of `commands`, which each add one command and
 # need no change of cli;
 # review (the human steps, ADR review-pages) builds on spec, judge and _tools and is
 # imported by the modules `coding`, `gate` and `improve` of `commands`; it imports no driver
@@ -98,7 +98,9 @@ mutation = ["__init__", "_tools", "judge", "spec"]
 reports = ["checks", "scan", "spec"]
 write = ["checks", "scan", "spec"]
 explain = ["checks", "spec"]
-cli = ["_tools", "commands", "drivers", "figures", "jsonout", "mutation", "spec", "study"]
+cli = ["_tools", "commands", "drivers", "figures", "jsonout", "mutation", "spec", "study", "talk", "walk"]
+walk = ["_git", "_tools", "commands", "drivers", "freeze", "judge", "limits", "mutation", "spec", "state", "studyfacts", "studyplan"]
+talk = ["walk"]
 figures = []
 study = ["_git", "_tools", "checks", "figures", "limits", "redraft", "review", "spec", "studyfacts", "studyplan"]
 commands = ["_git", "_tools", "checks", "compact", "context", "events", "explain", "graph", "jsonout", "judge", "limits", "measures", "mutation", "observe", "redraft", "reports", "review", "schema", "spec", "start", "study", "studyfacts", "studyplan", "write"]

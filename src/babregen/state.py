@@ -213,7 +213,7 @@ def _gate_items(
                     unit,
                     names,
                     names,
-                    f"The evaluations of {unit} did not notice "
+                    f"The evaluations of {unit.split('.', 1)[-1]} did not notice "
                     + (
                         "this change of the code"
                         if len(group) == 1
@@ -306,7 +306,7 @@ def _coding_items(
                     unit,
                     list(kind),
                     [name for _, name in members],
-                    f"Why did this rebuild of {unit} fail? This case stands for "
+                    f"Why did this rebuild of {unit.split('.', 1)[-1]} fail? This case stands for "
                     f"{len(members)} of {len(failed)} failed runs (seeds {listed}).",
                     _evidence(spec, unit, case),
                     vocab.CODINGS,

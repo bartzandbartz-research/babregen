@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The terminal conversation: what the walk says as lines, one redrawn line while something runs,
+and numbered choices."""
+pace = "slow"
+public = ["Terminal"]
+depends_on = ["babregen.walk"]
+evaluations = ["tests/test_regen_eval_talk.py"]
+unit_tests = []
+
+[[intent]]
+id = "TALK-1"
+scope = "Terminal"
+invariant = """
+A question is asked with its evidence and numbered choices, and another answer is asked again.
+A question that needs a reason asks for one line. End of input, Ctrl-C and a standard input
+that is no terminal leave the question open. A headline is printed once."""
+reason = """
+The terminal is the basic interface. A free text that is read as a command, or an answer taken
+from a pipe, would decide for the person."""
+evaluations = [
+    "test_the_answers_are_numbered_and_anything_else_is_asked_again",
+    "test_a_judgement_asks_for_a_reason_in_one_line",
+    "test_several_numbers_answer_a_question_that_takes_several",
+    "test_end_of_input_leaves_the_question_open",
+    "test_without_a_terminal_nothing_is_read",
+    "test_a_headline_is_printed_once",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"

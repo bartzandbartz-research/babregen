@@ -589,3 +589,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_improve.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"

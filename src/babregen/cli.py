@@ -5,12 +5,12 @@
 
 Subcommands, in the order of ``--help``::
 
+    babregen                             # walk the study to the next decision that is yours
     babregen --version                   # print the installed version
     babregen init [--package NAME] [--source-dir DIR] [--dry-run]
                                           # draft regen/architecture.toml from the tree
     babregen check [--strict] [--compact] [--measures] [--format {text,json}]
                                           # the static check, with two optional sections
-    babregen next                        # what to do next, with the command for it
     babregen deletion-test UNIT          # blast radius and knowledge gaps
     babregen mutate UNIT [...]           # mutation score (planted mutants)
     babregen score UNIT FILE [...]       # judge a candidate module (accept/2)
@@ -29,7 +29,6 @@ Subcommands, in the order of ``--help``::
     babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
     babregen report DIR [--format {text,json}] [--html] [--figures DIR] [--summary-model M]
                                           # what a study directory holds, with recommendations
-    babregen plan [FILE]                 # show the plan of a study in regen/ui.toml, or write it
     babregen redraft [UNIT ...] [--at COMMIT] [--format {text,json}]
                                           # the draft of unit against the records of a commit
     babregen graph [UNIT ...] [--format {json,dot,mermaid}] [-o FILE]
@@ -41,7 +40,7 @@ Subcommands, in the order of ``--help``::
     babregen runs DIR [--replies]        # the run records below DIR, as JSON
 
 Every command is one module of `babregen.commands` with a ``register`` function, except
-three that this module registers itself: ``mutate`` and ``run`` import `babregen.mutation`
+three that this module registers itself (the call without a command is its own too): ``mutate`` and ``run`` import `babregen.mutation`
 and `babregen.drivers`, which the architecture lets only ``cli`` import, and ``run`` keeps its
 options here so that building the parser and printing ``babregen run --help`` import no
 driver. ``report`` is the third: its report is deterministic (`babregen.study`), and only its
@@ -105,6 +104,25 @@ USER_ERRORS = (
 """Exceptions that report a problem of the input, not of the tool: `main` prints them
 as ``babregen: <message>`` and exits with code 2. Any other exception is a bug and
 propagates with its traceback."""
+
+
+def _walk(args: argparse.Namespace, spec: None) -> int:
+    """Run ``babregen`` without a command: the walk, shown in the terminal."""
+    from babregen.talk import Terminal
+    from babregen.walk import walk
+
+    root = args.root
+    if root is None:
+        try:
+            root = find_repo_root()
+        except (SpecError, FileNotFoundError):
+            root = Path.cwd()
+    try:
+        place = walk(root, Terminal())
+    except KeyboardInterrupt:
+        print("\nStopped. Type babregen to continue.")
+        return 130
+    return 2 if place == "fault" else 0
 
 
 @position(9)
@@ -211,7 +229,9 @@ def build_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="babregen",
-        description="Regenerative-software tooling: intent, evaluations, provenance, deletion.",
+        description="Regenerative-software tooling: intent, evaluations, provenance, "
+        "deletion. Without a command, babregen walks the study of the project to the "
+        "next decision that is yours.",
     )
     try:  # package metadata, not babregen.__version__: cli may not import the root
         installed = version("babregen")
@@ -224,7 +244,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="repository root (default: search upwards)",
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser.set_defaults(handler=_walk, needs_spec=False)
+    sub = parser.add_subparsers(dest="command")
     for register in order([*_BUILTIN, *registrars()]):
         register(sub)
     return parser

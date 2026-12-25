@@ -74,3 +74,7 @@ The terminal, and later a page, show a study from one object. A half written fil
 read as a broken study."""
 evaluations = ["test_the_document_holds_the_fields_and_is_never_read_for_the_place"]
 decisions = ["walk-to-the-next-decision"]
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"

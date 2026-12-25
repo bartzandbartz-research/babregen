@@ -264,3 +264,7 @@ decisions = ["walk-to-the-next-decision"]
 ref = "src/babregen/freeze.py"
 kind = "code"
 note = "commits the frozen plan"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"

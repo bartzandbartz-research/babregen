@@ -166,3 +166,7 @@ note = "derives the place of the walk from the facts of the study"
 [[consumers]]
 ref = "tests/test_regen_eval_state.py"
 kind = "test"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"

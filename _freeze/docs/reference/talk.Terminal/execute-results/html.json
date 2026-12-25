@@ -1,0 +1,12 @@
+{
+  "hash": "6f95e75630fd2e63efe486c8b8916e6b",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: talk.Terminal\n---\n\n\n\n```python\ntalk.Terminal(read=input, out=None, interactive=None)\n```\n\nThe view of a walk in a terminal.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name        | Type                                                                     | Description                                                                | Default   |\n|-------------|--------------------------------------------------------------------------|----------------------------------------------------------------------------|-----------|\n| read        | [Callable](`collections.abc.Callable`)\\[\\[[str](`str`)\\], [str](`str`)\\] | What reads one line after a prompt.                                        | `input`   |\n| out         | [TextIO](`typing.TextIO`) \\| None                                        | Where the lines go; standard output if None.                               | `None`    |\n| interactive | [bool](`bool`) \\| None                                                   | Whether a person can answer; whether standard input is a terminal if None. | `None`    |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#4aad5c05 .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.talk import Terminal\n\nview = Terminal(read=lambda prompt: \"1\", interactive=True)\noptions = [{\"key\": \"1\", \"label\": \"go on\", \"hint\": \"\"}]\nprint(view.ask({\"question\": \"Ready?\", \"options\": options}).choice)\n```\n\n::: {.cell-output .cell-output-stdout}\n```\n\nReady?\n\n  1  go on\n1\n```\n:::\n:::\n\n\n## Methods\n\n| Name | Description |\n| --- | --- |\n| [ask](#babregen.talk.Terminal.ask) | Print the question with its evidence and read the numbered answer. |\n| [show](#babregen.talk.Terminal.show) | Print the headline if it is new, and keep the running line current. |\n\n### ask { #babregen.talk.Terminal.ask }\n\n```python\ntalk.Terminal.ask(decision)\n```\n\nPrint the question with its evidence and read the numbered answer.\n\n### show { #babregen.talk.Terminal.show }\n\n```python\ntalk.Terminal.show(state)\n```\n\nPrint the headline if it is new, and keep the running line current.\n\n",
+    "supporting": [
+      "talk.Terminal_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "hash": "201242981c91333dec4b580999620cbd",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.walk\n---\n\n\n\n```python\nwalk.walk(root, view)\n```\n\nWalk the study of the project at `root` until a person is needed or it is complete.\n\nOnly one walk works on a project at a time: a second one shows the state and ends.\n\n## Parameters {.doc-section .doc-section-parameters}\n\n| Name   | Type                         | Description                                  | Default    |\n|--------|------------------------------|----------------------------------------------|------------|\n| root   | [Path](`pathlib.Path`)       | The project root.                            | _required_ |\n| view   | [View](`babregen.walk.View`) | What shows the study and asks the questions. | _required_ |\n\n## Returns {.doc-section .doc-section-returns}\n\n| Name   | Type         | Description                                                                |\n|--------|--------------|----------------------------------------------------------------------------|\n| str    | [str](`str`) | The place where the walk stopped, of `babregen.state.PLACES` or ``fault``. |\n\n## Raises {.doc-section .doc-section-raises}\n\n| Name   | Type                                     | Description                                                                                            |\n|--------|------------------------------------------|--------------------------------------------------------------------------------------------------------|\n|        | [KeyboardInterrupt](`KeyboardInterrupt`) | If the person stops it; a run that was going is recorded as interrupted and repeated by the next walk. |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#195d8138 .cell execution_count=1}\n``` {.python .cell-code}\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom babregen.walk import walk\n\nclass Printed:\n    def show(self, state):\n        print(state[\"headline\"])\n\n    def ask(self, decision):\n        return None\n\nwith TemporaryDirectory() as tmp:\n    print(walk(Path(tmp), Printed()))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nThere is no regen/architecture.toml. Run: babregen init\nThen type babregen again.\nsetup\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.walk_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

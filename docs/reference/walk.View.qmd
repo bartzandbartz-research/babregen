@@ -1,0 +1,43 @@
+# walk.View { #babregen.walk.View }
+
+```python
+walk.View()
+```
+
+What shows a study and asks its questions.
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.walk import Answer, View
+
+class Silent:
+    def show(self, state: dict[str, object]) -> None: ...
+    def ask(self, decision: dict[str, object]) -> Answer | None: ...
+
+view: View = Silent()
+print(view.ask({}))
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [ask](#babregen.walk.View.ask) | Ask a question; None leaves it open. |
+| [show](#babregen.walk.View.show) | Show the state document (`babregen.state.document`). |
+
+### ask { #babregen.walk.View.ask }
+
+```python
+walk.View.ask(decision)
+```
+
+Ask a question; None leaves it open.
+
+### show { #babregen.walk.View.show }
+
+```python
+walk.View.show(state)
+```
+
+Show the state document (`babregen.state.document`).

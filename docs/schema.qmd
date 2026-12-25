@@ -505,7 +505,7 @@ stability contract below.
 |:--|:--|:--|:--|
 | `check` | no error (with `--strict`: no finding) | an error, or a warning with `--strict` | spec or argument error |
 | `deletion-test` | the report says `Verdict: regenerable` | any other verdict | spec, unit or argument error |
-| `why`, `unit`, `init`, `next`, `help` | success | | spec, unit or argument error |
+| `why`, `unit`, `init`, `help` | success | | spec, unit or argument error |
 | `report` | the report was written, or with `--format json` printed | | the directory does not exist, a file in it is not TOML, an argument error, or `--format json` with an option that writes a file or asks a model |
 | `redraft` | the comparison was made | | unknown unit, a commit that does not exist, no git repository, or a spec or argument error |
 | `mutate` | every mutant killed | a mutant survived | spec, unit or argument error, no evaluation file, or evaluations that fail on the unchanged module |

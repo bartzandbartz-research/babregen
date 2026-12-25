@@ -3,13 +3,15 @@
 
 """Durable evaluations of the unit babregen.studyplan (regen/units/studyplan.toml).
 
-The strict loading and writing of regen/ui.toml and of a plan file. They bind to the
+The strict loading and writing of regen/ui.toml and of the plan in it. They bind to the
 public contract and build every file below a temporary directory.
 """
 
 from __future__ import annotations
 
 import re
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -163,13 +165,6 @@ def test_the_plan_names_the_bundles_and_the_limits_of_the_stopping_rule(tmp_path
     # a limit that is left out has its default, and hours may be a whole number
     _ui(tmp_path, head + PLAN + "[plan.limits]\nhours = 3\n")
     assert config.load_ui(tmp_path).plan.limits == Limits(hours=3)
-    assert config.plan_words(ui.plan)[2:4] == [
-        "bundles: full, contract",
-        (
-            "stopping rule: each unit with each bundle runs seed after seed from seed 100 "
-            "until 15 runs failed, 40 runs are done or 2.5 hours are used"
-        ),
-    ]
 
 
 def test_a_control_may_name_what_its_candidate_is_made_from(tmp_path):
@@ -231,57 +226,11 @@ def test_a_plan_without_a_study_directory_is_refused(tmp_path):
 HEAD = 'format = 1\nstudy = "study"\n'
 
 
-def test_a_plan_file_holds_the_one_table_and_is_read_as_strictly(tmp_path):
-    plan = config.load_plan(PLAN, "plan.toml")
-    _ui(tmp_path, HEAD + PLAN)
-    assert plan == config.load_ui(tmp_path).plan
-    for text, said in (
-        ("[plan", "plan.toml: invalid TOML"),
-        ('study = "x"\n' + PLAN, "plan.toml: unknown key 'study'"),
-        ("", "plan.toml: the file holds no table [plan]"),
-        (PLAN.replace("tries = 2", "trys = 2"), "plan.toml: unknown key plan.'trys'"),
-        (PLAN.replace('expected = "rejected"', 'expected = "no"'),
-         "plan.toml: plan: control calc_minus: expected must be one of"),
-    ):  # fmt: skip
-        with pytest.raises(ConfigurationError) as caught:
-            config.load_plan(text, "plan.toml")
-        assert said in str(caught.value)
-
-
-def test_the_words_of_a_plan_say_what_the_protocol_record_states(tmp_path):
-    words = config.plan_words(config.load_plan(PLAN, "plan.toml"))
-    assert words == [
-        (
-            "controls: 2\n"
-            "  calc-positive (samplepkg.core.calc): must be accepted\n"
-            "  calc_minus (samplepkg.core.calc): must be rejected"
-        ),
-        "units: samplepkg.core.calc",
-        "bundles: full",
-        (
-            "stopping rule: each unit with each bundle runs seed after seed from seed "
-            "1 until 5 runs failed, 30 runs are done or 8 hours are used"
-        ),
-        "time limit of the mutation analysis: 10 seconds",
-        "attempts of a run: 3",
-        "tries of one unit and seed after an aborted run: 2",
-        "generator: open",
-    ]
-    open_ = config.plan_words(
-        config.load_plan(
-            '[plan]\nunits = ["a.b"]\n'
-            '[[plan.controls]]\nname = "c"\nunit = "a.b"\nexpected = "rejected"\n'
-            'source = "docstring"\n',
-            "p",
-        )
-    )
-    assert open_[0].endswith("must be rejected, made from the docstring of the unit")
-    assert open_[4:] == [
-        "time limit of the mutation analysis: open",
-        "attempts of a run: open",
-        "tries of one unit and seed after an aborted run: open",
-        "generator: open",
-    ]
+def read_plan(text: str) -> config.StudyPlan:
+    """The plan of a ui.toml that holds the table `text`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        _ui(Path(tmp), HEAD + text)
+        return config.load_ui(Path(tmp)).plan
 
 
 GENERATOR = """
@@ -305,20 +254,11 @@ def test_the_plan_may_name_the_generator_of_the_runs(tmp_path):
     )
     config.write_ui(tmp_path, ui)
     assert config.load_ui(tmp_path) == ui
-    assert config.load_plan(PLAN + GENERATOR, "p").generator == ui.plan.generator
-    assert config.plan_words(ui.plan)[-1] == (
-        "generator: model org/model, SHA-256 of the model file "
-        + "ab" * 32
-        + ", context length 65536, build org/model@bf16, output budget of a session "
-        "4096 tokens, time limit of a session 60 seconds"
-    )
     # a plan without the table leaves the generator open, and so does a table with one key
-    assert config.load_plan(PLAN, "p").generator is None
-    part = config.load_plan(PLAN + '[plan.generator]\nmodel = "m"\n', "p")
-    assert part.generator == config.Generator(model="m")
-    assert config.plan_words(part)[-1] == (
-        "generator: model m, SHA-256 of the model file open, context length open"
-    )
+    _ui(tmp_path, HEAD + PLAN)
+    assert config.load_ui(tmp_path).plan.generator is None
+    _ui(tmp_path, HEAD + PLAN + '[plan.generator]\nmodel = "m"\n')
+    assert config.load_ui(tmp_path).plan.generator == config.Generator(model="m")
 
 
 @pytest.mark.parametrize(
@@ -338,7 +278,7 @@ def test_the_plan_may_name_the_generator_of_the_runs(tmp_path):
 )
 def test_a_generator_with_an_odd_value_is_refused_with_its_key(line, said):
     with pytest.raises(ConfigurationError) as caught:
-        config.load_plan(PLAN + f"[plan.generator]\n{line}\n", "p")
+        read_plan(PLAN + f"[plan.generator]\n{line}\n")
     assert said in str(caught.value)
 
 
@@ -376,9 +316,8 @@ def test_the_generator_may_name_the_sampling_and_the_scoring_time_limit(tmp_path
 
 
 def test_a_generator_without_the_sampling_is_written_back_alike(tmp_path):
-    text = config.dump_ui(
-        config.UiConfig(study="study", plan=config.load_plan(PLAN + GENERATOR, "p"))
-    )
+    _ui(tmp_path, HEAD + PLAN + GENERATOR)
+    text = config.dump_ui(config.load_ui(tmp_path))
     for key in ("temperature", "top_p", "top_k", "score_timeout"):
         assert key not in text
     _ui(tmp_path, text)
@@ -387,7 +326,6 @@ def test_a_generator_without_the_sampling_is_written_back_alike(tmp_path):
     assert (generator.temperature, generator.top_p) == (None, None)
     assert (generator.top_k, generator.score_timeout) == (None, None)
     assert config.dump_ui(ui) == text
-    assert "temperature" not in " ".join(config.plan_words(ui.plan))
 
 
 @pytest.mark.parametrize(
@@ -425,25 +363,11 @@ def test_a_sampling_value_out_of_range_or_of_a_wrong_type_is_refused_with_its_ke
     message = str(caught.value)
     assert str(tmp_path / "regen" / "ui.toml") in message
     assert key in message
-    with pytest.raises(ConfigurationError) as caught:
-        config.load_plan(PLAN + f"[plan.generator]\n{line}\n", "p")
-    assert key in str(caught.value)
 
 
 def test_the_boundaries_of_the_sampling_are_accepted():
     made = config.Generator(temperature=0, top_p=1, top_k=0, score_timeout=0.5)
     assert (made.temperature, made.top_p, made.top_k) == (0, 1, 0)
-
-
-def test_the_words_of_a_plan_say_the_sampling_that_is_set():
-    plan = config.load_plan(PLAN + SAMPLING, "p")
-    assert config.plan_words(plan)[-1] == (
-        "generator: model org/model, SHA-256 of the model file open, context length "
-        "open, temperature 0.7, top-p 0.8, top-k 20, time limit of a scoring call 120 "
-        "seconds"
-    )
-    part = config.load_plan(PLAN + "[plan.generator]\ntop_k = 0\n", "p")
-    assert config.plan_words(part)[-1].endswith("context length open, top-k 0")
 
 
 def test_a_filled_generator_has_the_defaults_of_a_run():
@@ -475,18 +399,14 @@ def test_the_plan_may_name_the_changes_after_the_runs(tmp_path):
         config.Change("2-unit", ("samplepkg.core.calc",)),
     )
     assert len(plan.arms) == 1  # a regeneration after a change is no run of the plan
-    assert config.plan_words(plan)[-1] == (
-        "changes after the runs: 2: 1-outside makes no unit stale; 2-unit makes "
-        "samplepkg.core.calc stale"
-    )
     # the file keeps the key when it is written again
     config.write_ui(tmp_path, config.UiConfig(study="study", plan=plan))
     assert config.load_ui(tmp_path).plan == plan
     assert "[[plan.changes]]" in (tmp_path / "regen/ui.toml").read_text()
-    # a plan without the key names no change and says nothing about one
+    # a plan without the key names no change
     _ui(tmp_path, HEAD + PLAN)
     bare = config.load_ui(tmp_path).plan
-    assert bare.changes == () and not config.plan_words(bare)[-1].startswith("changes")
+    assert bare.changes == ()
 
 
 @pytest.mark.parametrize(
@@ -525,23 +445,19 @@ def test_the_plan_may_name_the_study_that_it_follows(tmp_path):
     _ui(tmp_path, HEAD.replace('"study"', '"study2"') + PLAN + GENERATOR + FOLLOWS)
     ui = config.load_ui(tmp_path)
     assert ui.plan.follows == config.Follows("study", "study-improve")
-    assert (
-        "follows: the study regen/runs/study, after the suggestions of "
-        "regen/runs/study-improve"
-    ) in config.plan_words(ui.plan)
     text = config.dump_ui(ui)
     assert '[plan.follows]\nstudy = "study"\nimprove = "study-improve"\n' in text
     assert text.index("[plan.follows]") < text.index("[[plan.controls]]")
     (tmp_path / "regen" / "ui.toml").write_text(text)
     assert config.load_ui(tmp_path) == ui and config.dump_ui(ui) == text
-    alone = config.load_plan(PLAN + '[plan.follows]\nstudy = "study"\n', "p")
+    alone = read_plan(PLAN + '[plan.follows]\nstudy = "study"\n')
     assert alone.follows == config.Follows("study")
     assert "improve" not in config.dump_ui(config.UiConfig(study="s2", plan=alone))
-    assert config.load_plan(PLAN, "p").follows is None
+    assert read_plan(PLAN).follows is None
     for table, why in (
         ('improve = "x"', "plan.follows lacks study"),
         ('study = "../x"', "is not the name of a directory below regen/runs/"),
         ('study = "s"\nrun = "x"', "unknown key plan.follows.'run'"),
     ):
         with pytest.raises(ConfigurationError, match=why):
-            config.load_plan(PLAN + f"[plan.follows]\n{table}\n", "p")
+            read_plan(PLAN + f"[plan.follows]\n{table}\n")

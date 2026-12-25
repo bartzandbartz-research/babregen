@@ -1,0 +1,48 @@
+# talk.Terminal { #babregen.talk.Terminal }
+
+```python
+talk.Terminal(read=input, out=None, interactive=None)
+```
+
+The view of a walk in a terminal.
+
+## Parameters {.doc-section .doc-section-parameters}
+
+| Name        | Type                                                                     | Description                                                                | Default   |
+|-------------|--------------------------------------------------------------------------|----------------------------------------------------------------------------|-----------|
+| read        | [Callable](`collections.abc.Callable`)\[\[[str](`str`)\], [str](`str`)\] | What reads one line after a prompt.                                        | `input`   |
+| out         | [TextIO](`typing.TextIO`) \| None                                        | Where the lines go; standard output if None.                               | `None`    |
+| interactive | [bool](`bool`) \| None                                                   | Whether a person can answer; whether standard input is a terminal if None. | `None`    |
+
+## Examples {.doc-section .doc-section-examples}
+
+```{python}
+from babregen.talk import Terminal
+
+view = Terminal(read=lambda prompt: "1", interactive=True)
+options = [{"key": "1", "label": "go on", "hint": ""}]
+print(view.ask({"question": "Ready?", "options": options}).choice)
+```
+
+## Methods
+
+| Name | Description |
+| --- | --- |
+| [ask](#babregen.talk.Terminal.ask) | Print the question with its evidence and read the numbered answer. |
+| [show](#babregen.talk.Terminal.show) | Print the headline if it is new, and keep the running line current. |
+
+### ask { #babregen.talk.Terminal.ask }
+
+```python
+talk.Terminal.ask(decision)
+```
+
+Print the question with its evidence and read the numbered answer.
+
+### show { #babregen.talk.Terminal.show }
+
+```python
+talk.Terminal.show(state)
+```
+
+Print the headline if it is new, and keep the running line current.

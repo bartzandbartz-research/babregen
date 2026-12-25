@@ -59,7 +59,7 @@ sample repository that you break and repair, is the
 
 ```bash
 babregen init [--package NAME] [--dry-run]   # draft regen/architecture.toml from the source tree
-babregen next                        # what to do next in this project, with the command for it
+babregen                             # walk a study to the next decision that is yours
 babregen check [--strict] [--compact] [--measures] [--format json]
                                      # the static check: exit 1 on errors; on request the
                                      # compaction candidates and the measures of every unit
@@ -97,8 +97,6 @@ babregen improve prepare DIR STUDY -- ARGV...
 babregen improve intake DIR FILE     #   sentences for evaluations that fail early, each checked
 babregen improve apply DIR           #   before a person reads it; one commit for each accepted one
 babregen rescore DIR [--out DIR]     # score the final candidate of archived runs again
-babregen plan [FILE] [--protocol ID] [--study NAME]
-                                     # the plan of a study in regen/ui.toml: show it, or write it
 babregen report DIR [--format json] [--html] [--figures DIR] [--summary-model M]
                                      # what a study directory holds, with recommendations
 babregen add deviation DIR --clause N --text T [--id ID]

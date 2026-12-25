@@ -176,7 +176,7 @@ def test_root_defaults_to_searching_upwards(repo, monkeypatch, capsys):
 
 def test_argparse_errors_exit_2(repo, capsys):
     # `unit x` is no argument error any more: --pace is optional (see the next test)
-    for argv in ([], ["bogus"], ["deletion-test"], ["unit"]):
+    for argv in (["bogus"], ["deletion-test"], ["unit"]):
         with pytest.raises(SystemExit) as exc:
             main(argv)
         assert exc.value.code == 2
@@ -254,10 +254,6 @@ def test_python_dash_m_and_the_console_script_agree(repo):
         check=False,
     )
     assert bad.returncode == 2 and bad.stderr.startswith("babregen: ")
-    usage = subprocess.run(
-        [sys.executable, "-m", "babregen"], capture_output=True, text=True, check=False
-    )
-    assert usage.returncode == 2 and "usage: babregen" in usage.stderr
 
 
 def test_importing_the_core_does_not_load_urllib_or_the_drivers():
@@ -326,16 +322,15 @@ def test_measures_has_no_options_and_reads_files_only(repo, capsys, option):
     assert "unrecognized arguments" in capsys.readouterr().err
 
 
-def test_help_lists_the_nine_commands_first_and_no_removed_one(capsys):
+def test_help_lists_the_eight_commands_first_and_no_removed_one(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--help"])
     assert exc.value.code == 0
     text = capsys.readouterr().out
     commands = text[text.index("{") + 1 : text.index("}")].split(",")
-    assert commands[:9] == [
+    assert commands[:8] == [
         "init",
         "check",
-        "next",
         "deletion-test",
         "mutate",
         "score",
@@ -487,7 +482,6 @@ def test_every_option_and_argument_of_every_command_has_a_help_text():
 SUBCOMMANDS = {
     "init",
     "check",
-    "next",
     "deletion-test",
     "help",
     "mutate",
@@ -590,7 +584,6 @@ def test_every_subcommand_parses_the_options_the_command_line_reads():
 @pytest.mark.parametrize(
     "argv",
     [
-        [],
         ["bogus"],
         ["check", "--nope"],
         ["check", "--root", "r"],  # --root belongs before the command

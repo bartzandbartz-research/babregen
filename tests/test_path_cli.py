@@ -36,10 +36,8 @@ def fresh(tmp_path: Path) -> Path:
     return root
 
 
-def test_init_unit_and_next_lead_from_a_tree_to_a_drafted_unit(tmp_path, capsys):
+def test_init_and_unit_lead_from_a_tree_to_a_drafted_unit(tmp_path, capsys):
     root = fresh(tmp_path)
-    assert run(root, "next") == 0
-    assert capsys.readouterr().out.endswith("next: babregen init\n")
     assert run(root, "init", "--dry-run") == 0
     assert 'package = "shop"' in capsys.readouterr().out
     assert not (root / "regen").exists()
@@ -62,8 +60,6 @@ def test_init_unit_and_next_lead_from_a_tree_to_a_drafted_unit(tmp_path, capsys)
     assert unit.pace == "slow" and list(unit.evaluations) == [
         "tests/test_regen_eval_prices.py"
     ]
-    assert run(root, "next") == 0
-    assert capsys.readouterr().out.endswith("next: babregen help INTENT01\n")
     # a second call refuses before it writes anything
     (root / "tests/test_regen_eval_prices.py").unlink()
     assert run(root, "unit", "prices") == 2

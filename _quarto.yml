@@ -208,6 +208,14 @@ website:
                 file: docs/reference/freeze.protocol_text.qmd
               - text: "freeze"
                 file: docs/reference/freeze.freeze.qmd
+              - text: "walk"
+                file: docs/reference/walk.walk.qmd
+              - text: "View"
+                file: docs/reference/walk.View.qmd
+              - text: "Answer"
+                file: docs/reference/walk.Answer.qmd
+              - text: "Terminal"
+                file: docs/reference/talk.Terminal.qmd
           - section: "Checks"
             contents:
               - text: "run_checks"
@@ -808,6 +816,10 @@ quartodoc:
         - freeze.propose
         - freeze.protocol_text
         - freeze.freeze
+        - walk.walk
+        - walk.View
+        - walk.Answer
+        - talk.Terminal
     - title: "Checks"
       desc: |
         The static check: architecture, units and decisions against the source tree.

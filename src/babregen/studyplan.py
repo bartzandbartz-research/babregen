@@ -4,9 +4,8 @@
 """The plan of a study: the tracked file ``regen/ui.toml``, loaded strictly.
 
 ``regen/ui.toml`` belongs to the project and is committed: the default
-protocol of ``run``, the study directory and the plan of a study. The command
-``babregen plan`` writes it, through `write_ui`, and so does the graphical interface of the
-package babregen-slm. It is not a record. It is read against a fixed table of keys: an
+protocol of ``run``, the study directory and the plan of a study. ``babregen`` without a
+command writes it, through `write_ui`, when a study is frozen. It is not a record. It is read against a fixed table of keys: an
 unknown key, a wrong type or a value out of range is a `ConfigurationError` that names the
 file. `read_strict`, `strict_keys` and `write_file` are the reader and the writer of such a
 file; the settings of one machine, which babregen-slm keeps below the git directory, use
@@ -48,9 +47,7 @@ __all__ = [
     "StudyPlan",
     "UiConfig",
     "dump_ui",
-    "load_plan",
     "load_ui",
-    "plan_words",
     "read_strict",
     "strict_keys",
     "ui_path",
@@ -501,113 +498,6 @@ def load_ui(root: Path) -> UiConfig:
         raise ConfigurationError(f"{path}: {exc}") from exc
 
 
-def load_plan(text: str, name: str) -> StudyPlan:
-    """Read the plan of a study from the text of a plan file.
-
-    A plan file is TOML with the one table ``[plan]``, written as it stands in
-    ``regen/ui.toml``. It is read as strictly as that file.
-
-    Args:
-        text: The text of the file.
-        name: How a message names the file.
-
-    Returns:
-        StudyPlan: The plan.
-
-    Raises:
-        ConfigurationError: If the text is not valid TOML, holds another key than
-            ``plan``, or the table holds an unknown key or an odd value.
-
-    """
-    try:
-        data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as exc:
-        raise ConfigurationError(f"{name}: invalid TOML ({exc})") from exc
-    strict_keys(Path(name), data, {"plan": dict}, "")
-    if "plan" not in data:
-        raise ConfigurationError(f"{name}: the file holds no table [plan]")
-    try:
-        return _plan(Path(name), data["plan"])
-    except ValueError as exc:
-        raise ConfigurationError(f"{name}: {exc}") from exc
-
-
-def plan_words(plan: StudyPlan) -> list[str]:
-    """The plan in words, one line for each thing that the protocol record states too.
-
-    The lines are for a person who compares the table with the clauses of the record:
-    the controls with their verdicts, the units, the bundles, the stopping rule and the
-    other limits. A value that the plan leaves open is said to be open.
-    """
-
-    lines = [
-        f"controls: {len(plan.controls)}"
-        + "".join(
-            f"\n  {c.name} ({c.unit}): must be {c.expected}"
-            + (f", made from the {c.source} of the unit" if c.source else "")
-            for c in plan.controls
-        ),
-        f"units: {', '.join(plan.units) or 'none'}",
-        f"bundles: {', '.join(plan.bundles)}",
-        (
-            "stopping rule: each unit with each bundle runs seed after seed from seed "
-            f"{plan.limits.first_seed} until {plan.limits.failures} runs failed, "
-            f"{plan.limits.runs} runs are done or {plan.limits.hours:g} hours are used"
-        ),
-    ]
-    for key, label, unit in (
-        ("mutate_timeout", "time limit of the mutation analysis", " seconds"),
-        ("attempts", "attempts of a run", ""),
-        ("tries", "tries of one unit and seed after an aborted run", ""),
-    ):
-        value = getattr(plan, key)
-        lines.append(f"{label}: {'open' if value is None else f'{value}{unit}'}")
-    made = plan.generator
-    if made is None:
-        lines.append("generator: open")
-    else:
-        lines.append(
-            f"generator: model {made.model or 'open'}, SHA-256 of the model file "
-            f"{made.model_sha256 or 'open'}, context length "
-            f"{made.context_length or 'open'}"
-            + (f", build {made.model_variant}" if made.model_variant else "")
-            + "".join(
-                f", {label} {getattr(made, key)}{unit}"
-                for key, label, unit in _SAMPLING_WORDS
-                if getattr(made, key) is not None
-            )
-        )
-    if plan.follows is not None:
-        lines.append(
-            f"follows: the study regen/runs/{plan.follows.study}"
-            + (
-                f", after the suggestions of regen/runs/{plan.follows.improve}"
-                if plan.follows.improve
-                else ""
-            )
-        )
-    if plan.changes:
-        lines.append(
-            f"changes after the runs: {len(plan.changes)}: "
-            + "; ".join(
-                f"{change.name} makes "
-                + (", ".join(change.stale) if change.stale else "no unit")
-                + " stale"
-                for change in plan.changes
-            )
-        )
-    return lines
-
-
-_SAMPLING_WORDS = (
-    ("temperature", "temperature", ""),
-    ("top_p", "top-p", ""),
-    ("top_k", "top-k", ""),
-    ("score_timeout", "time limit of a scoring call", " seconds"),
-    ("max_tokens", "output budget of a session", " tokens"),
-    ("session_timeout", "time limit of a session", " seconds"),
-)
-
 _PLAN_KEYS: dict[str, type] = {
     "controls": list,
     "units": list,
@@ -718,7 +608,7 @@ def dump_ui(config: UiConfig) -> str:
     left out if not set."""
     study = f"study = {toml_string(config.study)}\n" if config.study else ""
     return (
-        "# Written by `babregen plan` and by `babregen-slm start`; no line is typed by hand.\n"
+        "# Written by `babregen`; a plan that is not frozen yet may be changed by hand.\n"
         f"format = {FORMAT}\n"
         f"protocol = {toml_string(config.protocol)}\n"
         f"{study}"

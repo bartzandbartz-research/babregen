@@ -291,11 +291,6 @@ ref = "tests/test_regen_eval_study.py"
 kind = "test"
 
 [[consumers]]
-ref = "src/babregen/commands/plan.py"
-kind = "code"
-note = "raises ConfigurationError for a value that regen/ui.toml does not take"
-
-[[consumers]]
 ref = "src/babregen/commands/_study.py"
 kind = "code"
 note = """
@@ -454,4 +449,8 @@ kind = "code"
 
 [[consumers]]
 ref = "src/babregen/freeze.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
 kind = "code"

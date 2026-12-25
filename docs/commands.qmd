@@ -14,7 +14,7 @@ refused).
 |:--|:--|:--|:--|
 | [`init`](#init) | draft `regen/architecture.toml` from the source tree | no | the file |
 | [`check`](#check) | validate `regen/` against the source tree, with the compaction candidates and the measures on request | yes | no |
-| [`next`](#next) | what to do next in this project, with the command for it | no | no |
+| [`babregen` alone](#walk) | walk a study to the next decision of the person | no | the study |
 | [`deletion-test`](#deletion-test) | blast radius and knowledge gaps of one unit | yes | no |
 | [`graph`](#graph) | the record graph: the nodes behind the bundles, with their hashes | yes | with `-o` |
 | [`why`](#why) | the nodes behind the bundle of one unit, and which changed since a run; with `--bundle` the bundle | yes | with `-o` |
@@ -35,7 +35,6 @@ refused).
 | [`gate`](#gate) | rate the surviving mutants on one offline page, with sealed planted proposals | yes | a review directory |
 | [`improve`](#improve) | accept suggested evaluations for the gaps of a study one by one and commit them | yes | a review directory, then tests and records |
 | [`run`](#run) | regenerate a unit with a local model | yes | a run directory |
-| [`plan`](#plan) | the plan of a study in `regen/ui.toml`: show it, or write it from a plan file | yes | `regen/ui.toml` |
 
 : The commands. {#tbl-commands}
 
@@ -157,18 +156,12 @@ babregen("check", "--measures")
 babregen("check", "--measures", "--format", "json", keep=lambda x: x.startswith(("  \"measures\"", "    \"format\"", "    \"total\"")))
 ```
 
-## next {#next}
+## babregen without a command {#walk}
 
-`babregen next` reads the state of the project and names the next step with its command.
-The order is that of the work. Without an architecture file the step is `babregen init`.
-While no unit is recorded it is `babregen unit` for the first module that has a public
-name. While the check has errors it is `babregen help` with the id of the first error.
-After that it is `babregen run` for the first unit whose records changed since its newest
-run, or that has no run. The command needs no `regen/` tree, writes nothing, and exits 0.
-
-```{python}
-babregen("next")
-```
+`babregen`, typed in the project, reads where the study stands, does the next thing and
+stops where a person is needed: the approval of the plan, the changes of the code that no
+evaluation noticed, the failed rebuilds and a fault. Typed again, it goes on. Before a study
+is possible it names the command that the project still needs, such as `babregen init`.
 
 ## deletion-test {#deletion-test}
 
@@ -1283,19 +1276,18 @@ a model server, so this page shows only its options; see
 babregen("run", "--help", head=8)
 ```
 
-## plan {#plan}
+## The plan of a study {#plan}
 
-`babregen plan [FILE] [--protocol ID] [--study NAME] [--dry-run]` reads or writes the three
-values of a study in `regen/ui.toml`: the protocol record, the study directory and the
-plan. The command is for the terminal, so that a study is prepared without an editor and
-without a server.
+[`babregen`](#walk) proposes the plan of a study and, after your approval, writes it to
+`regen/ui.toml` with the protocol record. To change a proposed plan, choose "open the plan in
+the editor" and change the file before the study starts.
 
 The protocol record states the plan of a study in words. The table `[plan]` of
 `regen/ui.toml` repeats what a program must count and compare. It is read by
 [`gate prepare`](#gate) and [`coding prepare`](#coding), which ask whether the machine
 part of the study is complete before they open a directory of the study, and by the graphical
 interface of the package babregen-slm (`babregen-slm start`), which counts the stages of a
-study against it. The file with the three values looks like this:
+study against it. The file looks like this:
 
 ```toml
 format = 1
@@ -1373,46 +1365,4 @@ negative, `max_tokens` at least 1, and a time limit in seconds positive and fini
 is no number. A value that is open has the default of a run, which
 `babregen.studyplan.Generator.filled` gives. The command `run` does not read the table:
 its options decide what a run uses.
-
-Without an argument the command prints the three values, the plan in words, and writes
-nothing.
-
-`FILE` is a plan file: TOML with the one table `[plan]`, written as it stands in
-`regen/ui.toml`. `-` reads it from standard input. The plan of the file replaces the plan
-of `regen/ui.toml`. `--protocol` names the decision record of the protocol, which must
-exist, and `--study` names the study directory below `regen/runs/`. A value that is not
-given is kept. The file is written through the function
-`babregen.studyplan.write_ui`, which the graphical interface of babregen-slm uses too, so
-both write the same text.
-
-The plan is read strictly: an unknown key, a wrong type, a control without its verdict or
-a bundle that does not exist is refused with the key, and so is a unit
-that has no unit record. A refusal writes nothing and ends with exit code 2.
-
-After the write the command prints the plan in words. The protocol record states the same
-plan in prose and stays the authority, and no tool can compare prose with a table. Compare
-the lines with the clauses of the record before the commit. `--dry-run` prints the text of
-`regen/ui.toml` that would be written.
-
-```{python}
-(root / "plan.toml").write_text(
-    """[plan]
-units = ["samplepkg.core.calc"]
-attempts = 3
-
-[[plan.controls]]
-name = "calc-positive"
-unit = "samplepkg.core.calc"
-expected = "accepted"
-source = "module"
-
-[plan.limits]
-runs = 10
-"""
-)
-babregen("plan")
-babregen("plan", "plan.toml", "--protocol", "why-add", "--study", "study")
-(root / "plan.toml").unlink()
-(root / "regen" / "ui.toml").unlink()
-```
 

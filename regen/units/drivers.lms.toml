@@ -89,3 +89,11 @@ note = ""
 ref = "docs/drivers.qmd"
 kind = "doc"
 note = "says how the model is found and loaded"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/studio.py"
+kind = "test"

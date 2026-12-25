@@ -62,3 +62,7 @@ evaluations = [
     "test_a_stop_between_commit_and_tag_is_repaired_by_the_next_call",
 ]
 decisions = ["walk-to-the-next-decision"]
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"

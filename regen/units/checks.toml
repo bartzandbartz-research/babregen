@@ -559,3 +559,7 @@ kind = "code"
 [[consumers]]
 ref = "tests/test_regen_eval_freeze.py"
 kind = "test"
+
+[[consumers]]
+ref = "tests/test_regen_eval_walk.py"
+kind = "test"

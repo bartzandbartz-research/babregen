@@ -8,6 +8,8 @@ loaded. The commands of the babregen.commands package are found without a list."
 pace = "slow"
 public = ["CRASH_CODE", "USER_ERRORS", "build_parser", "main", "run"]
 depends_on = [
+    "babregen.talk",
+    "babregen.walk",
     "babregen._tools",
     "babregen.commands",
     "babregen.commands._output",
@@ -229,34 +231,15 @@ note = "calls `main` with `gate report` and `coding report`"
 
 [[intent]]
 id = "CLI-9"
-scope = "main, babregen plan"
+scope = "main, babregen without a command"
 invariant = """
-babregen plan without an argument prints the protocol record, the study directory and the
-plan of regen/ui.toml in words and writes nothing. With a plan file (or - for standard
-input), --protocol or --study it writes these values through studyplan.write_ui and keeps
-what it is not given, so the file is the text that the graphical interface
-of the package babregen-slm writes for the same values. It then prints `wrote regen/ui.toml`, the three values with the plan
-in words, with the sampling values of the generator when the plan sets them, and a `next:` line that names the protocol record as the authority. A call that
-changes nothing says so and leaves the file. --dry-run prints the text of the file and
-writes nothing. A plan without a study directory, a protocol record that does not exist
-(with a similar id), a name that is no study directory, a file that cannot be read, an odd
-value of the plan and a unit without a unit record (with a similar name) are `babregen:
-<message>` on stderr with exit code 2, and nothing is written."""
+babregen without a command walks the project of --root, else of the folder above, else the
+working directory, and shows it in the terminal. It needs no records. It exits 0 when the
+walk stops for a person or is done, 2 when it stops at a fault and 130 after Ctrl-C."""
 reason = """
-The reader of the tutorial edited regen/ui.toml by hand in three places and typed the plan,
-where ADR 0002 says that no person writes this file; the terminal path had no command for it
-(review of the setup page of 2026-12-06, ADR 0002 section 17). The protocol record is prose,
-so the command cannot check the plan against it: it prints the plan in words for the person
-who must."""
-evaluations = [
-    "test_plan_writes_the_three_values_of_a_study_and_says_the_plan_in_words",
-    "test_plan_keeps_what_it_is_not_given_and_writes_what_the_start_page_writes",
-    "test_plan_shows_the_sampling_of_the_generator_when_the_plan_names_it",
-    "test_plan_refuses_a_ui_toml_of_babregen_0_13_that_still_has_pilots",
-    "test_plan_reads_the_plan_from_standard_input_and_previews_with_dry_run",
-    "test_a_refusal_of_plan_exits_2_and_writes_nothing",
-]
-decisions = ["browser-interface"]
+A person new to the method knows one word, the name of the tool, and no command."""
+evaluations = ["test_babregen_without_a_command_walks_and_exits_by_the_place"]
+decisions = ["walk-to-the-next-decision"]
 
 [[intent]]
 id = "CLI-10"

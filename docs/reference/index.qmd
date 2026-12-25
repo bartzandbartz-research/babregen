@@ -68,6 +68,10 @@ Where a study stands and what comes next.
 | [freeze.propose](freeze.propose.qmd#babregen.freeze.propose) | The study that the tool proposes, as the content of ``regen/ui.toml``. |
 | [freeze.protocol_text](freeze.protocol_text.qmd#babregen.freeze.protocol_text) | The clauses of the protocol of a study, written from its plan. |
 | [freeze.freeze](freeze.freeze.qmd#babregen.freeze.freeze) | Write plan and protocol record, commit them and tag the commit. |
+| [walk.walk](walk.walk.qmd#babregen.walk.walk) | Walk the study of the project at `root` until a person is needed or it is complete. |
+| [walk.View](walk.View.qmd#babregen.walk.View) | What shows a study and asks its questions. |
+| [walk.Answer](walk.Answer.qmd#babregen.walk.Answer) | What a person answered to a question of the walk. |
+| [talk.Terminal](talk.Terminal.qmd#babregen.talk.Terminal) | The view of a walk in a terminal. |
 
 ## Checks
 

@@ -1,0 +1,12 @@
+{
+  "hash": "5c50bdc668cc2ddfef57a9d1e3dce48d",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.Answer\n---\n\n\n\n```python\nwalk.Answer(choice, reason='', picked=())\n```\n\nWhat a person answered to a question of the walk.\n\n## Attributes {.doc-section .doc-section-attributes}\n\n| Name   | Type                                  | Description                                              |\n|--------|---------------------------------------|----------------------------------------------------------|\n| choice | [str](`str`)                          | The key of the chosen option.                            |\n| reason | [str](`str`)                          | The reason in one line, for a question that asks for it. |\n| picked | [tuple](`tuple`)\\[[str](`str`), ...\\] | The keys, for a question that takes several.             |\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#7d67ebbf .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import Answer\n\nprint(Answer(\"gap\", \"no test calls it with zero\"))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nAnswer(choice='gap', reason='no test calls it with zero', picked=())\n```\n:::\n:::\n\n\n",
+    "supporting": [
+      "walk.Answer_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

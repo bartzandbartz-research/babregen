@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 summary = """
-The tracked file of a study, regen/ui.toml: the default protocol of local, the study directory and the plan of a study as data. The command babregen plan writes it, and
+The tracked file of a study, regen/ui.toml: the default protocol of local, the study directory and the plan of a study as data. babregen without a command writes it, and
 so does the graphical interface of the package babregen-slm. The file is loaded strictly and
 written in one step. The strict reader and the writer are public, because the settings of one
 machine, which babregen-slm keeps below the git directory, are read by the same rules."""
@@ -20,9 +20,7 @@ public = [
     "StudyPlan",
     "UiConfig",
     "dump_ui",
-    "load_plan",
     "load_ui",
-    "plan_words",
     "read_strict",
     "strict_keys",
     "ui_path",
@@ -108,36 +106,8 @@ evaluations = [
 ]
 decisions = ["stopping-rule", "two-bundles"]
 
-[[intent]]
-id = "PLAN-4"
-scope = "load_plan, plan_words"
-invariant = """
-load_plan reads a plan file: TOML with the one table [plan], as it stands in regen/ui.toml.
-It gives the plan that load_ui gives for the same table, and it refuses invalid TOML, another
-top-level key, a file without the table and every odd value of the table with the name of
-the file. plan_words says a plan in lines that a person compares with the protocol record:
-each control with its unit, its verdict and its source, the units, the bundles, the stopping
-rule with its numbers, and the time limit of mutate, the attempts and the tries (one that is
-left out is "open"). When the plan sets the sampling of the generator, plan_words adds it to the line."""
-reason = """
-The reader of the tutorial typed the table into regen/ui.toml in an editor, about 45 lines,
-where ADR 0002 says that no person writes the file (review of the setup page of 2026-12-06).
-A plan file is read by the command babregen plan, which writes the file through write_ui.
-The protocol record is prose and stays the authority, so no tool can compare the two: the
-words are what the command can offer for the comparison."""
-evaluations = [
-    "test_a_plan_file_holds_the_one_table_and_is_read_as_strictly",
-    "test_the_words_of_a_plan_say_what_the_protocol_record_states",
-    "test_the_words_of_a_plan_say_the_sampling_that_is_set",
-]
-decisions = ["browser-interface", "interface-moves-to-babregen-slm"]
-
 [[consumers]]
 ref = "src/babregen/commands/_study.py"
-kind = "code"
-
-[[consumers]]
-ref = "src/babregen/commands/plan.py"
 kind = "code"
 
 [[consumers]]
@@ -183,8 +153,7 @@ and the sampling: temperature, top_p, top_k and score_timeout. Every key is opti
 that is left out leaves the generator open. A key that is there holds a value: a hash that is not
 64 hexadecimal digits, a context length or an output budget below 1, a value outside the range of
 sampling_problem, a bool in the place of a number and an unknown key are refused with the name of
-the key. The table survives a write, a plan file gives the same generator, and plan_words says it
-in one line, with open for a value that is left out. Generator.filled gives the generator as a
+the key. The table survives a write, and a write gives the same text. Generator.filled gives the generator as a
 run uses it: every value that has a default is filled in."""
 reason = """
 The sampling of clause (6) of a protocol record could not be named, so a tool that starts runs
@@ -210,8 +179,7 @@ each has the name of its directory below DIR/change/ and the list stale of the u
 change is expected to make stale, which may be empty. A change without stale, a name that is no
 name of a directory, a name that occurs twice, a unit that is no unit of the plan and an
 unknown key are refused with the name of the key. The changes are no runs of the plan. They
-survive a write, and plan_words says them in one line, which a plan without a change does not
-have."""
+survive a write."""
 reason = """
 The expectation of a change stood only in the prose of clause (14) of a protocol record, so the
 report could state what `babregen stale` named and not whether that was expected (mathregen
@@ -243,7 +211,7 @@ A plan may name the study before it in the table plan.follows: the key study is 
 the earlier study directory below regen/runs/, and the optional key improve the name of the
 directory of babregen improve whose suggestions were applied between the two. The table is
 read as strictly as the rest of the plan, is written back to the same text before the arrays of
-tables, and plan_words says it in one line. A plan without the table follows no study."""
+tables. A plan without the table follows no study."""
 reason = """
 The loop of decision report-to-records ends in a next study. Only a plan that names the study
 before lets the report set the counts of the two side by side without a guess from names."""
@@ -287,4 +255,12 @@ kind = "code"
 
 [[consumers]]
 ref = "tests/test_regen_eval_freeze.py"
+kind = "test"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_walk.py"
 kind = "test"

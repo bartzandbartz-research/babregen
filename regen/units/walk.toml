@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+summary = """
+The driver of babregen without a command: it takes the next step of a study until a person is
+needed, asks the questions through a view and keeps every result in the files of the study."""
+pace = "slow"
+public = ["Answer", "View", "walk"]
+depends_on = [
+    "babregen._git",
+    "babregen._tools",
+    "babregen.commands.add_deviation",
+    "babregen.drivers.lms",
+    "babregen.drivers.local",
+    "babregen.freeze",
+    "babregen.judge",
+    "babregen.limits",
+    "babregen.mutation",
+    "babregen.spec",
+    "babregen.state",
+    "babregen.studyfacts",
+    "babregen.studyplan",
+]
+evaluations = ["tests/test_regen_eval_walk.py"]
+unit_tests = []
+
+[[intent]]
+id = "WALK-1"
+scope = "walk, Answer, View"
+invariant = """
+walk takes the next step of the place until a question stays open, a fault is met or the study
+is complete, and returns that place. A second call goes on from the files. An interrupted run
+is repeated with its seed. A complete walk leaves a clean working tree whose check has no
+finding, commits on a branch of the study and pushes nothing."""
+reason = """
+A person who starts a study of hours must be able to close the terminal and come back, and must
+never have to know which step comes next."""
+evaluations = [
+    "test_the_walk_goes_to_the_first_question_and_a_second_call_goes_on",
+    "test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing",
+    "test_an_interrupted_run_is_repeated_with_its_seed",
+]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "WALK-2"
+scope = "walk"
+invariant = """
+No rebuild starts when a control has the wrong verdict. Changed files stop the walk before the
+model is loaded. A seed that was aborted as often as the plan allows tries asks whether to
+leave it out, and writes a deviation if so. Only one walk works on a project at a time."""
+reason = """
+A study that goes on after a broken control or on changed files gives numbers that cannot be
+used, and two walks would write into the same directories."""
+evaluations = [
+    "test_a_control_with_the_wrong_verdict_stops_before_any_rebuild",
+    "test_changed_files_stop_the_walk_before_the_model_is_loaded",
+    "test_a_seed_aborted_three_times_asks_and_can_be_left_out",
+    "test_only_one_walk_works_on_a_project",
+]
+decisions = ["walk-to-the-next-decision", "stopping-rule"]
+
+[[consumers]]
+ref = "src/babregen/cli.py"
+kind = "code"
+
+[[consumers]]
+ref = "src/babregen/talk.py"
+kind = "code"

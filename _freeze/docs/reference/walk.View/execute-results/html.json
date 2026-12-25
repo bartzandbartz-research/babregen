@@ -1,0 +1,12 @@
+{
+  "hash": "ab5b540fae351eb99f42f5c4f02c6aeb",
+  "result": {
+    "engine": "jupyter",
+    "markdown": "---\ntitle: walk.View\n---\n\n\n\n```python\nwalk.View()\n```\n\nWhat shows a study and asks its questions.\n\n## Examples {.doc-section .doc-section-examples}\n\n\n::: {#23033e6b .cell execution_count=1}\n``` {.python .cell-code}\nfrom babregen.walk import Answer, View\n\nclass Silent:\n    def show(self, state: dict[str, object]) -> None: ...\n    def ask(self, decision: dict[str, object]) -> Answer | None: ...\n\nview: View = Silent()\nprint(view.ask({}))\n```\n\n::: {.cell-output .cell-output-stdout}\n```\nNone\n```\n:::\n:::\n\n\n## Methods\n\n| Name | Description |\n| --- | --- |\n| [ask](#babregen.walk.View.ask) | Ask a question; None leaves it open. |\n| [show](#babregen.walk.View.show) | Show the state document (`babregen.state.document`). |\n\n### ask { #babregen.walk.View.ask }\n\n```python\nwalk.View.ask(decision)\n```\n\nAsk a question; None leaves it open.\n\n### show { #babregen.walk.View.show }\n\n```python\nwalk.View.show(state)\n```\n\nShow the state document (`babregen.state.document`).\n\n",
+    "supporting": [
+      "walk.View_files"
+    ],
+    "filters": [],
+    "includes": {}
+  }
+}

@@ -68,7 +68,8 @@ next: babregen unit acme.util
 regen check: 0 units, 0 errors, 0 warnings
 ```
 
-At any time `babregen next` names the next step and its command.
+At any time `babregen` without a command leads on: it names the command that the project
+still needs, and when a study is possible it walks the study.
 
 Nothing is recorded yet. `unit` drafts the record of a module from the tree: the
 summary from its docstring, the public names, the imports and the files that use it. The

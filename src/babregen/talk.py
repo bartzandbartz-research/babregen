@@ -1,0 +1,184 @@
+# SPDX-FileCopyrightText: 2026 bartzbeielstein
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""The terminal conversation: the view of a walk (`babregen.walk`) with print and input.
+
+It shows one sentence for what happens, redraws one line while something runs, and asks
+numbered choices and nothing else. End of input or Ctrl-C at a question leaves it open.
+"""
+
+from __future__ import annotations
+
+import sys
+import textwrap
+import threading
+import time
+from collections.abc import Callable
+from datetime import datetime
+from typing import TextIO
+
+from babregen.walk import Answer
+
+__all__ = ["Terminal"]
+
+_WIDTH = 88
+_EVIDENCE_LINES = 60
+
+
+def _span(seconds: float) -> str:
+    minutes = round(seconds / 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
+
+
+def _wrapped(text: str, indent: str = "") -> str:
+    """`text` filled to the width of a terminal, its line breaks and indents kept."""
+    filled = []
+    for line in text.split("\n"):
+        own = indent + line[: len(line) - len(line.lstrip())]
+        filled.append(
+            textwrap.fill(
+                line.lstrip(),
+                _WIDTH,
+                initial_indent=own,
+                subsequent_indent=own + ("   " if own else ""),
+            )
+        )
+    return "\n".join(filled)
+
+
+def _progress(running: dict) -> str:
+    if running["what"] == "mutation":
+        return f"  {running['done']} faults tried."
+    elapsed = max(
+        time.time() - datetime.fromisoformat(running["started"]).timestamp(), 0
+    )
+    total = running["hours_used"] * 3600 + elapsed
+    left = max(running["left_seconds"] - elapsed, 0)
+    return (
+        f"  This rebuild: {_span(elapsed)}. The study: {_span(total)} so far, "
+        f"at most {_span(left)} left."
+    )
+
+
+class Terminal:
+    """The view of a walk in a terminal.
+
+    Args:
+        read: What reads one line after a prompt.
+        out: Where the lines go; standard output if None.
+        interactive: Whether a person can answer; whether standard input is a terminal
+            if None.
+
+    Examples:
+        ```{python}
+        from babregen.talk import Terminal
+
+        view = Terminal(read=lambda prompt: "1", interactive=True)
+        options = [{"key": "1", "label": "go on", "hint": ""}]
+        print(view.ask({"question": "Ready?", "options": options}).choice)
+        ```
+    """
+
+    def __init__(
+        self,
+        read: Callable[[str], str] = input,
+        out: TextIO | None = None,
+        interactive: bool | None = None,
+    ) -> None:
+        self.read = read
+        self.out = out or sys.stdout  # kept: the walk redirects stdout while it scores
+        self.interactive = sys.stdin.isatty() if interactive is None else interactive
+        self.headline = ""
+        self.running: dict | None = None
+        self.drawn = 0
+        self.lock = threading.Lock()
+        self.ticker: threading.Thread | None = None
+
+    def _print(self, text: str = "") -> None:
+        with self.lock:
+            if self.drawn:  # the running line goes before anything else is printed
+                self.out.write("\r" + " " * self.drawn + "\r")
+                self.drawn = 0
+            self.out.write(text + "\n")
+            self.out.flush()
+
+    def _draw(self) -> None:
+        with self.lock:
+            if self.running is None:
+                return
+            line = _progress(self.running)
+            self.out.write("\r" + line.ljust(self.drawn))
+            self.out.flush()
+            self.drawn = len(line)
+
+    def _tick(self) -> None:
+        while self.running is not None:
+            self._draw()
+            time.sleep(1)
+
+    def show(self, state: dict[str, object]) -> None:
+        """Print the headline if it is new, and keep the running line current."""
+        headline = str(state["headline"])
+        running = state.get("running")
+        if running is None:
+            self.running = None
+        if headline != self.headline:
+            self.headline = headline
+            self._print(_wrapped(headline))
+        if running is not None and self.out.isatty():
+            self.running = dict(running)  # type: ignore[call-overload]
+            if self.ticker is None or not self.ticker.is_alive():
+                self.ticker = threading.Thread(target=self._tick, daemon=True)
+                self.ticker.start()
+
+    def ask(self, decision: dict[str, object]) -> Answer | None:
+        """Print the question with its evidence and read the numbered answer."""
+        self.running = None
+        options: list[dict] = decision["options"]  # type: ignore[assignment]
+        total = int(decision.get("total", 1))  # type: ignore[call-overload]
+        self._print()
+        if total > 1:
+            self._print(f"Question {decision['position']} of {total}.")
+        for piece in decision.get("evidence", []):  # type: ignore[attr-defined]
+            lines = str(piece["text"]).split("\n")
+            where = f" ({piece['file']})" if piece.get("file") else ""
+            self._print(f"{piece['title']}{where}:")
+            for line in lines[:_EVIDENCE_LINES]:
+                self._print(f"    {line}")
+            if len(lines) > _EVIDENCE_LINES:
+                self._print(f"    ... {len(lines) - _EVIDENCE_LINES} more lines")
+        self._print(_wrapped(str(decision["question"])))
+        self._print()
+        for number, option in enumerate(options, 1):
+            hint = f": {option['hint']}" if option.get("hint") else ""
+            self._print(_wrapped(f"  {number}  {option['label']}{hint}"))
+        if not self.interactive:
+            self._print(
+                "This needs your answer, and there is no terminal to type it into. "
+                "Type babregen in a terminal."
+            )
+            return None
+        try:
+            return self._answer(decision, options)
+        except (EOFError, KeyboardInterrupt):
+            self._print("\nThe question stays open. Type babregen to be asked again.")
+            return None
+
+    def _answer(self, decision: dict[str, object], options: list[dict]) -> Answer:
+        multiple = bool(decision.get("multiple"))
+        while True:
+            typed = self.read("> ").split()
+            if (
+                typed
+                and (multiple or len(typed) == 1)
+                and all(t.isdigit() and 1 <= int(t) <= len(options) for t in typed)
+            ):
+                break
+            self._print("Type a number from the list above, then press return.")
+        keys = tuple(dict.fromkeys(options[int(t) - 1]["key"] for t in typed))
+        reason = ""
+        if decision.get("needs_reason"):
+            while not reason:
+                reason = self.read("Why? One line: ").strip()
+        return Answer(keys[0], reason, keys)

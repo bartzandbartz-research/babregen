@@ -34,11 +34,6 @@ ref = "src/babregen/commands/unit.py"
 kind = "code"
 note = "babregen unit writes the first evaluation file of a module"
 
-[[consumers]]
-ref = "src/babregen/commands/next.py"
-kind = "code"
-note = "babregen next prints the next step"
-
 [[intent]]
 id = "STA-1"
 scope = "draft_architecture, write_architecture"

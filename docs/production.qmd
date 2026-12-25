@@ -146,8 +146,7 @@ babregen("observe", "list", "--today", "2026-12-18")
 ```
 
 [`babregen why UNIT`](commands.qmd#why) lists the open observations of one unit below its
-nodes, and [`babregen next`](commands.qmd#next) names the queue when the check is clean and
-every unit is current.
+nodes.
 
 ## Settle an observation {#sec-settle}
 

@@ -117,8 +117,7 @@ def test_every_babregen_command_and_option_in_a_shell_example_exists(page: str):
         tokens = line.replace("uv run ", "", 1).split()[1:]
         while tokens and (tokens[0] in ("--root",) or tokens[0].startswith("-")):
             tokens = tokens[2:] if tokens[0] == "--root" else tokens[1:]
-        if not tokens:  # `babregen --version`
-            assert "--version" in line, line
+        if not tokens:  # `babregen` alone, or with `--root` or `--version` only
             continue
         name = tokens[0].rstrip(";")
         assert name in commands, line

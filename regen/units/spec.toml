@@ -547,11 +547,6 @@ ref = "tests/test_regen_eval_study.py"
 kind = "test"
 
 [[consumers]]
-ref = "src/babregen/commands/plan.py"
-kind = "code"
-note = "checks the units and the protocol record of a plan against the loaded spec"
-
-[[consumers]]
 ref = "src/babregen/commands/_study.py"
 kind = "code"
 note = """
@@ -618,10 +613,6 @@ note = "loads the sample repository"
 
 [[consumers]]
 ref = "src/babregen/commands/help.py"
-kind = "code"
-
-[[consumers]]
-ref = "src/babregen/commands/next.py"
 kind = "code"
 
 [[consumers]]
@@ -773,4 +764,12 @@ kind = "code"
 
 [[consumers]]
 ref = "tests/test_regen_eval_freeze.py"
+kind = "test"
+
+[[consumers]]
+ref = "src/babregen/walk.py"
+kind = "code"
+
+[[consumers]]
+ref = "tests/test_regen_eval_walk.py"
 kind = "test"
