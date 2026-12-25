@@ -60,6 +60,29 @@ evaluations = [
 ]
 decisions = ["walk-to-the-next-decision", "stopping-rule"]
 
+[[intent]]
+id = "WALK-3"
+scope = "walk"
+invariant = """
+A question of the gate or of the coding offers to show the whole case. The walk writes the
+full text to case.txt in the study directory, which git ignores, opens it in the editor if
+there is one, names the file and asks the same question again."""
+reason = """
+The terminal shows a case cut to what decides it in most cases. A person who needs the rest
+must reach it without leaving the question."""
+evaluations = ["test_the_whole_case_is_written_and_the_question_asked_again"]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "WALK-4"
+scope = "walk"
+invariant = """
+The text of the plan says in one sentence what a seed is, and writes one hour in the singular."""
+reason = """
+The person approves the plan from this text and need not know the method."""
+evaluations = ["test_the_plan_explains_the_seed_and_counts_one_hour"]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

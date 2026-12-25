@@ -61,7 +61,8 @@ Model loaded: mistral-5-nano.
 
 I propose a study of 1 unit: core.calc.
 A rebuild writes a unit anew from its records alone. Each unit is rebuilt with seeds 1,
-2, 3, ... until 5 runs failed or 30 runs are done.
+2, 3, ... until 5 runs failed or 30 runs are done. A seed is the number that fixes the
+random choices of the model; another seed gives another rebuild.
 The study takes at most 8 hours. How many seeds fit into 8 hours I cannot say yet: no
 rebuild of this project has been timed. One rebuild took 3 to 30 minutes with this
 model, so expect between 16 and 30 seeds for each unit.
@@ -128,10 +129,11 @@ The evaluations of core.calc did not notice these 2 changes of one place of the 
 What is it?
 
   1  gap: an evaluation is missing.
-  2  output: the mutant changes only text that no intent item pins.
+  2  output: the change alters only text that no record states.
   3  equivalent: no behaviour changes.
   4  unknown: I cannot decide.
   5  answer one by one: the changes are not of one kind
+  6  show the whole case in the editor
 > 1
 Why? One line: No test calls the helper.
 Your answers are committed.
@@ -140,19 +142,16 @@ Now the failed rebuilds, one case of each kind.
 What failed:
     tests/test_regen_eval_calc.py::test_add
         tests/test_regen_eval_calc.py:9: assert -1 == 5
-         +  where -1 = add(2, 3)
 What the records demand:
     C-1: add(a, b) == a + b
 The rebuild against the original:
     --- original
     +++ rebuild
-    @@ -3,8 +3,4 @@
-
+    @@
+     """Calculator."""
      def add(a: int, b: int) -> int:
          """Add two numbers."""
     -    return a + b
-    -
-    -
     -def _helper():
     -    return 1
     +    return a - b
@@ -163,6 +162,7 @@ Why did this rebuild of core.calc fail? This case stands for 5 of 5 failed runs 
   2  generator: the records say it, the rebuild does not do it.
   3  evaluation: an evaluation demands what no record states.
   4  unknown: I cannot decide.
+  5  show the whole case in the editor
 > 2
 Why? One line: The module subtracts; the record says a + b.
 Your answers are committed.
@@ -178,6 +178,13 @@ version of babregen.
 Every question has numbered answers. You type the number; the two kinds of judgement also
 ask for one line that says why. Press Ctrl-C to leave a question open. Without a terminal
 (in a script) `babregen` asks nothing and leaves the question open.
+
+A question at the gate or at the coding shows only the part of its case that usually
+decides it: the changed lines of a function with five lines around them, the first three
+failed evaluations, each record in two lines and at most 30 lines of the difference. Lines
+that are wider than the terminal are cut with `…`. The last answer, *show the whole case in
+the editor*, writes everything to `case.txt` in the directory of the study, opens it with
+`code` if that command exists, and asks the question again. git ignores the file.
 
 The answers are kept in `decisions.toml` in the directory of the study and are committed
 with it.

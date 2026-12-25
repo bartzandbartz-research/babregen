@@ -145,7 +145,6 @@ against, not with the working tree, which may have moved on."""
 evaluations = [
     "test_file_at_reads_a_project_in_a_subfolder_at_a_commit",
     "test_the_git_questions_of_the_gate",
-    "test_upstream_contains_follows_a_bare_remote",
     "test_not_a_repository_is_a_configuration_error",
     "test_git_text_is_read_as_utf_8_and_other_bytes_are_a_configuration_error",
 ]

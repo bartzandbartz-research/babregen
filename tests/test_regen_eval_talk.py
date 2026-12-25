@@ -72,3 +72,25 @@ def test_a_headline_is_printed_once():
     for _ in range(2):
         view.show({"headline": "Testing.", "running": None})
     assert out.getvalue() == "Testing.\n"
+
+
+def test_evidence_is_cut_to_the_width_of_the_terminal(monkeypatch):
+    monkeypatch.setenv("COLUMNS", "30")
+    shown = [
+        {"title": "Code", "text": "the whole function", "short": "x = " + "1" * 40},
+        {"title": "Records", "text": "", "short": "C-1: " + "word " * 40, "wrap": 2},
+    ]
+    view, out = terminal("1")
+    view.ask(QUESTION | {"evidence": shown})
+    said = out.getvalue()
+    assert "    x = " + "1" * 21 + "…\n" in said and "the whole function" not in said
+    records = said.split("Records:\n")[1].split("What is it?")[0].splitlines()
+    assert len(records) == 2 and records[1].endswith("…")
+    assert all(len(line) <= 30 for line in records)
+
+
+def test_an_option_that_needs_no_reason_is_not_asked_why():
+    view, _ = terminal("2")
+    options = [*QUESTION["options"][:1], {"key": "case", "label": "x", "reason": False}]
+    answer = view.ask(QUESTION | {"needs_reason": True, "options": options})
+    assert (answer.choice, answer.reason) == ("case", "")

@@ -198,16 +198,12 @@ website:
                 file: docs/reference/state.ONE_BY_ONE.qmd
               - text: "Position, position"
                 file: docs/reference/state.place_of.qmd
-              - text: "frozen"
-                file: docs/reference/state.frozen.qmd
               - text: "document"
                 file: docs/reference/state.document.qmd
               - text: "write"
                 file: docs/reference/state.write.qmd
               - text: "propose"
                 file: docs/reference/freeze.propose.qmd
-              - text: "protocol_text"
-                file: docs/reference/freeze.protocol_text.qmd
               - text: "freeze"
                 file: docs/reference/freeze.freeze.qmd
               - text: "walk"
@@ -812,11 +808,9 @@ quartodoc:
           contents:
             - state.Position
             - state.position
-        - state.frozen
         - state.document
         - state.write
         - freeze.propose
-        - freeze.protocol_text
         - freeze.freeze
         - walk.walk
         - walk.View

@@ -22,13 +22,15 @@ invariant = """
 ready leaves the model loaded with at least 65,536 tokens of context and returns its identifier,
 its build, the SHA-256 of its weights, the context length and the address of the server, which it
 starts if it does not run. A model that is loaded already is not loaded again. The hash of a model
-in one file is that of the file, else that of the manifest of its files."""
+in one file is that of the file, else that of the manifest of its files. A line is said for the
+hashing of a file of 0.1 GB or more only."""
 reason = """
 A user had to find the model, load it with the right context length, hash files of 60 GB and type
 four values into the command. Each of them can be wrong without a sign."""
 evaluations = [
     "test_the_model_is_loaded_hashed_and_checked",
     "test_a_loaded_model_is_reused",
+    "test_only_the_hashing_of_a_large_file_is_said",
 ]
 decisions = ["one-model-through-the-chat-interface"]
 

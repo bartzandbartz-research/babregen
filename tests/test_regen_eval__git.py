@@ -51,7 +51,6 @@ def test_the_public_names_are_pinned():
         "blob",
         "commit",
         "commit_of",
-        "commit_time",
         "commits_of",
         "is_ancestor",
         "is_committed_clean",
@@ -61,8 +60,6 @@ def test_the_public_names_are_pinned():
         "state",
         "states",
         "status_entries",
-        "upstream_contains",
-        "upstream_named",
     ]
 
 
@@ -189,21 +186,6 @@ def test_the_questions_about_commits(project: Path):
     assert _git.is_ancestor(project, first) and not _git.is_ancestor(
         project, second, first
     )
-    assert _git.commit_time(project, second) >= _git.commit_time(project, first) > 0
-
-
-def test_a_branch_without_upstream_has_none(project: Path):
-    assert _git.upstream_contains(project, _git.commit_of(project)) is None
-    assert _git.upstream_named(project) == ""
-    remote = project.parent.parent / "remote.git"
-    git(project.parent, "init", "-q", "--bare", str(remote))
-    git(project, "remote", "add", "origin", str(remote))
-    git(project, "push", "-q", "-u", "origin", "main")
-    assert _git.upstream_named(project) == "origin/main"
-    assert _git.upstream_contains(project, _git.commit_of(project)) is True
-    (project / "a.txt").write_text("two\n", encoding="utf-8")
-    git(project, "commit", "-q", "-a", "-m", "two")
-    assert _git.upstream_contains(project, _git.commit_of(project)) is False
 
 
 def _a_git_that_hangs(directory: Path, monkeypatch) -> None:

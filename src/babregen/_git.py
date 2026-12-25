@@ -23,7 +23,6 @@ __all__ = [
     "blob",
     "commit",
     "commit_of",
-    "commit_time",
     "commits_of",
     "is_ancestor",
     "is_committed_clean",
@@ -33,8 +32,6 @@ __all__ = [
     "state",
     "states",
     "status_entries",
-    "upstream_contains",
-    "upstream_named",
 ]
 
 
@@ -310,38 +307,6 @@ def is_ancestor(root: Path, ancestor: str, descendant: str = "HEAD") -> bool:
     return done.returncode == 0
 
 
-def upstream_contains(root: Path, commit: str) -> bool | None:
-    """Whether the upstream of the current branch contains `commit`.
-
-    ``None`` if the branch has no upstream; otherwise whether `commit` is on it, as far
-    as the last fetch knows.
-    """
-    upstream = run(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
-    if upstream.returncode != 0:
-        return None
-    return is_ancestor(root, commit, upstream.stdout.strip())
-
-
-def upstream_named(root: Path) -> str:
-    """The upstream that the configuration of the current branch names, as ``remote/branch``;
-    ``""`` if it names none or the head is detached.
-
-    The configuration can name an upstream that git cannot read, because the
-    remote-tracking ref is gone (a pruned fetch, a renamed branch of the remote).
-    `upstream_contains` answers ``None`` then, as for a branch without an upstream, and this
-    function tells the two apart.
-    """
-    branch = run(root, "symbolic-ref", "-q", "--short", "HEAD")
-    if branch.returncode != 0:
-        return ""
-    name = branch.stdout.strip()
-    remote = run(root, "config", "--get", f"branch.{name}.remote")
-    merge = run(root, "config", "--get", f"branch.{name}.merge")
-    if remote.returncode != 0 or merge.returncode != 0:
-        return ""
-    return f"{remote.stdout.strip()}/{merge.stdout.strip().removeprefix('refs/heads/')}"
-
-
 def added_in(root: Path, path: str) -> str:
     """The oldest commit in which a project file appears at its path; ``""`` if none.
 
@@ -378,15 +343,6 @@ def commits_of(root: Path, path: str) -> list[str]:
         path,
     )
     return seen.splitlines()
-
-
-def commit_time(root: Path, commit: str) -> int:
-    """The committer time of `commit`, in seconds since the epoch.
-
-    Raises:
-        ConfigurationError: If `commit` is not a commit.
-    """
-    return int(out(root, "show", "-s", "--format=%ct", commit))
 
 
 _CHUNK = 500

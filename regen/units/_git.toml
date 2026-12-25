@@ -4,7 +4,7 @@
 summary = """
 The git calls of babregen: the one function that starts git (UTF-8, no optional lock),
 the output of a call as text or as a refusal in one wording, the bytes of a file at a
-commit, and the questions that the judge, the review steps, the study and the interface
+commit, and the questions that the judge, the review steps and the study
 ask about a project file and its commits. A project may be a subfolder of its repository;
 every path is relative to the project root. commit is the one function that commits, the
 files that it is given and nothing else; no function pushes."""
@@ -16,7 +16,6 @@ public = [
     "blob",
     "commit",
     "commit_of",
-    "commit_time",
     "commits_of",
     "is_ancestor",
     "is_committed_clean",
@@ -26,8 +25,6 @@ public = [
     "state",
     "states",
     "status_entries",
-    "upstream_contains",
-    "upstream_named",
 ]
 depends_on = ["babregen._tools"]
 evaluations = ["tests/test_regen_eval__git.py"]
@@ -86,7 +83,7 @@ decisions = ["git-has-one-starter"]
 
 [[intent]]
 id = "GIT-2"
-scope = "out, status_entries, is_ancestor, commit_of, prefix, commits_of, commit_time"
+scope = "out, status_entries, is_ancestor, commit_of, prefix, commits_of"
 invariant = """
 out returns what git printed without the last newline and keeps leading blanks. A git that ends
 with another status than 0 is a ConfigurationError with the message 'git COMMAND failed in ROOT:
@@ -142,28 +139,25 @@ decisions = ["git-has-one-starter"]
 [[intent]]
 id = "GIT-5"
 scope = """
-prefix, commit_of, commits_of, added_in, is_ancestor, commit_time, upstream_contains,
-upstream_named"""
+prefix, commit_of, commits_of, added_in, is_ancestor"""
 invariant = """
 prefix is the path of the project inside its repository with a trailing slash, and empty at the
 top. commit_of gives the 40 hex digits of a revision. commits_of lists the commits that changed
 a file at its path, the newest first, and added_in is the last of them or the empty string.
-is_ancestor is true for a commit in the history of the other. upstream_contains is None for a
-branch without upstream and otherwise says whether the commit is on it, and upstream_named is
-the remote and branch of the configuration or the empty string."""
+is_ancestor is true for a commit in the history of the other."""
 reason = """
 The gate and the coding step decide from these answers whether an evidence file was committed
 once and in the right order. A wrong answer opens a page too early or refuses a correct
 review."""
-evaluations = ["test_the_questions_about_commits", "test_a_branch_without_upstream_has_none"]
+evaluations = ["test_the_questions_about_commits"]
 decisions = ["git-has-one-starter"]
 
 [[intent]]
 id = "GIT-6"
 scope = "__all__"
 invariant = """
-The public names of the module are the seventeen names of its __all__: the two limits
-TIMEOUT and WORKTREE_TIMEOUT, and fifteen functions."""
+The public names of the module are the fifteen names of its __all__: the two limits
+TIMEOUT and WORKTREE_TIMEOUT, and thirteen functions."""
 reason = """
 babregen-slm imports the module and calls these functions for its page views. A name that goes
 away breaks the interface at import or at the first page."""

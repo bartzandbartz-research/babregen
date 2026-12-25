@@ -1101,16 +1101,6 @@ def _text(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def _first_session(directory: Path, record: Row) -> tuple[str | None, str | None]:
-    """The hash of the first prompt of a run and the text of the first reply."""
-    sessions = _tables(record, "session")
-    if not sessions:
-        return None, None
-    number = sessions[0].get("n")
-    reply = _replies(directory).get(number) if isinstance(number, int) else None
-    return _text(sessions[0].get("prompt_sha256")), reply
-
-
 @dataclass
 class _Tally:
     """The count of one check of the archive."""

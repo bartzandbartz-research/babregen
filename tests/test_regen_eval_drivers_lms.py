@@ -205,6 +205,18 @@ def test_the_model_is_loaded_hashed_and_checked(machine):
     assert generator.model_sha256 == loaded.sha256
 
 
+def test_only_the_hashing_of_a_large_file_is_said(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    weights = tmp_path / "model"
+    weights.mkdir()
+    (weights / "config.json").write_text("{}")
+    with (weights / "weights.safetensors").open("wb") as file:
+        file.truncate(100_000_000)
+    said: list[str] = []
+    lms._weights_hash(weights, said.append)
+    assert said == ["model: hashing weights.safetensors (0.1 GB), once"]
+
+
 def test_a_loaded_model_is_reused(machine):
     machine.write(loaded={KEY: 131072})
     loaded = model()

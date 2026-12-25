@@ -209,21 +209,6 @@ def test_the_git_questions_of_the_gate(nested: Path):
         _git.commit_of(nested, "no-such-rev")
 
 
-def test_upstream_contains_follows_a_bare_remote(nested: Path, tmp_path: Path):
-    assert _git.upstream_contains(nested, "HEAD") is None
-    bare = tmp_path / "remote.git"
-    git(tmp_path, "init", "-q", "--bare", str(bare))
-    git(nested, "remote", "add", "origin", str(bare))
-    git(nested, "push", "-q", "-u", "origin", "HEAD")
-    pushed = _git.commit_of(nested)
-    assert _git.upstream_contains(nested, pushed) is True
-    (nested / "new.txt").write_text("x\n", encoding="utf-8")
-    git(nested, "add", "new.txt")
-    git(nested, "commit", "-qm", "local only")
-    assert _git.upstream_contains(nested, "HEAD") is False
-    assert _git.upstream_contains(nested, pushed) is True
-
-
 def test_not_a_repository_is_a_configuration_error(tmp_path: Path):
     with pytest.raises(ConfigurationError):
         _git.prefix(tmp_path)

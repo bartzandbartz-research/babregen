@@ -4,8 +4,8 @@
 """A study proposed from the records, and frozen before its first result.
 
 `propose` fills a plan: the units with durable evaluations, the controls that the tool can
-make by itself, the limits of the stopping rule and the model. `protocol_text` writes the
-clauses of the protocol from that plan, so the two cannot differ. `freeze` writes plan and
+make by itself, the limits of the stopping rule and the model. The clauses of the protocol are
+written from that plan, so the two cannot differ. `freeze` writes plan and
 record, commits them with their paths named and tags the commit. Nothing is pushed.
 """
 
@@ -30,7 +30,7 @@ from babregen.studyplan import (
 )
 from babregen.write import new_decision
 
-__all__ = ["freeze", "propose", "protocol_text"]
+__all__ = ["freeze", "propose"]
 
 _IGNORE = "regen/runs/.gitignore"
 _ATTEMPTS = 3
@@ -123,24 +123,8 @@ def propose(
     )
 
 
-def protocol_text(plan: StudyPlan) -> str:
-    """The clauses of the protocol of a study, written from its plan.
-
-    Args:
-        plan: The plan, with a generator.
-
-    Returns:
-        str: Ten numbered clauses in one paragraph. A deviation names one of them.
-
-    Examples:
-        ```{python}
-        from babregen.freeze import protocol_text
-        from babregen.studyplan import Generator, StudyPlan
-
-        plan = StudyPlan(units=("pkg.a",), generator=Generator(model="m").filled())
-        print(protocol_text(plan)[:200])
-        ```
-    """
+def _protocol(plan: StudyPlan) -> str:
+    """Ten numbered clauses in one paragraph, from the plan; a deviation names one."""
     made, limits = plan.generator or Generator().filled(), plan.limits
     clauses = [
         (
@@ -256,12 +240,14 @@ def freeze(root: Path, ui: UiConfig, approved_by: str) -> str:
                 title=f"Protocol of the study {ui.study}",
                 driver="What a study does must be fixed before its first result, so "
                 "that no number can move the rules that count it.",
-                decision=protocol_text(ui.plan),
+                decision=_protocol(ui.plan),
                 approved_by=approved_by,
                 cite=True,
             )
         (root / _IGNORE).parent.mkdir(parents=True, exist_ok=True)
-        (root / _IGNORE).write_text("state.json\nwalk.lock\n", encoding="utf-8")
+        (root / _IGNORE).write_text(
+            "state.json\nwalk.lock\ncase.txt\n", encoding="utf-8"
+        )
         spec = load_spec(root)
         for unit in ui.plan.units:
             unit_nodes(spec, unit)  # a unit that the records do not know fails here

@@ -30,6 +30,21 @@ evaluations = [
 ]
 decisions = ["walk-to-the-next-decision"]
 
+[[intent]]
+id = "TALK-2"
+scope = "Terminal"
+invariant = """
+Of a piece of evidence the short form is printed if it has one. A line that is wider than the
+terminal is cut and marked, and an entry of the records takes at most two lines. An option
+that asks for no reason is taken without one."""
+reason = """
+Wrapped lines of a test or of a record push the question off the screen."""
+evaluations = [
+    "test_evidence_is_cut_to_the_width_of_the_terminal",
+    "test_an_option_that_needs_no_reason_is_not_asked_why",
+]
+decisions = ["walk-to-the-next-decision"]
+
 [[consumers]]
 ref = "src/babregen/cli.py"
 kind = "code"

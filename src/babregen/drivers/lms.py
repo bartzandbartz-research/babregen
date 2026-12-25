@@ -300,7 +300,8 @@ def _weights_hash(path: Path, say: Callable[[str], None]) -> str:
         seen = cache.get(str(file))
         if seen and seen[:2] == [stat.st_size, stat.st_mtime_ns]:
             return str(seen[2])
-        say(f"model: hashing {file.name} ({stat.st_size / 1e9:.1f} GB), once")
+        if stat.st_size >= 1e8:  # a smaller file takes no time that is noticed
+            say(f"model: hashing {file.name} ({stat.st_size / 1e9:.1f} GB), once")
         with file.open("rb") as fh:
             digest = hashlib.file_digest(fh, "sha256").hexdigest()
         cache[str(file)] = [stat.st_size, stat.st_mtime_ns, digest]

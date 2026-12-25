@@ -82,6 +82,16 @@ def test_the_walk_goes_to_the_first_question_and_a_second_call_goes_on(tmp_path,
     assert len(person.asked) == 2
 
 
+def test_the_plan_explains_the_seed_and_counts_one_hour(tmp_path, model):
+    root = project(tmp_path / "demo")
+    small(root, hours=1)
+    person = Person()
+    walk(root, person)
+    text = person.asked[0]["question"]
+    assert "A seed is the number that fixes the random choices of the model" in text
+    assert "at most 1 hour." in text and "fit into 1 hour I" in text
+
+
 def test_a_complete_walk_leaves_a_clean_tree_and_pushes_nothing(tmp_path, model):
     root = project(tmp_path / "demo")
     remote = tmp_path / "remote.git"
@@ -164,3 +174,34 @@ def test_only_one_walk_works_on_a_project(tmp_path, model):
         person = Person()
         walk(root, person)
     assert "Another babregen" in person.lines[0] and not person.asked
+
+
+def test_the_whole_case_is_written_and_the_question_asked_again(
+    tmp_path, model, monkeypatch
+):
+    root = project(tmp_path / "demo")
+    small(root, failures=1, runs=1)
+    model.modules = [BAD_CALC]
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name, which=shutil.which: (None if name == "code" else which(name)),
+    )
+
+    class Reader(Person):
+        def ask(self, decision):
+            first = not any(q["id"] == decision["id"] for q in self.asked)
+            answer = super().ask(decision)
+            if first and decision["id"].startswith(("gate", "coding")):
+                assert decision["options"][-1]["label"].startswith("show the whole")
+                return Answer("case")
+            return answer
+
+    person = Reader(plan="1", gate="gap", coding="generator")
+    assert walk(root, person) == "done"
+    ids = [q["id"].split("-")[0] for q in person.asked]
+    assert ids == ["plan", "gate", "gate", "coding", "coding"]
+    case = (root / "regen/runs/study/case.txt").read_text()
+    assert "What failed" in case and "Why did this rebuild" in case
+    assert "The whole case is in regen/runs/study/case.txt." in person.lines
+    assert git(root, "status", "--porcelain") == ""

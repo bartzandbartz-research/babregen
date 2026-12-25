@@ -129,7 +129,6 @@ def _question(
         "options": options,
         "needs_reason": False,
         "members": [],
-        "advice": None,
     }
 
 
@@ -163,6 +162,10 @@ def _candidate(root: Path, spec: RegenSpec, study: str, control: Control) -> Pat
     return own
 
 
+def _count(number: float, word: str) -> str:
+    return f"{number:g} {word}{'' if number == 1 else 's'}"
+
+
 def _time_hint(root: Path, plan: StudyPlan) -> str:
     """How many seeds the time limit allows, at the minutes that a rebuild took here."""
     assert plan.generator is not None
@@ -178,7 +181,7 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
     hours, arms = plan.limits.hours, len(plan.arms)
     if not seconds:
         return (
-            f"How many seeds fit into {hours:g} hours I cannot say yet: no rebuild of "
+            f"How many seeds fit into {_count(hours, 'hour')} I cannot say yet: no rebuild of "
             "this project has been timed. One rebuild took 3 to 30 minutes with this "
             f"model, so expect between {int(hours * 60 / (30 * arms))} and "
             f"{min(int(hours * 60 / (3 * arms)), plan.limits.runs)} seeds for each unit."
@@ -191,9 +194,10 @@ def _time_hint(root: Path, plan: StudyPlan) -> str:
         minutes += (sum(mine) / len(mine) if mine else mean) / 60
     seeds = int(hours * 60 / minutes)
     said = (
-        f"At the {mean / 60:.0f} minutes that a rebuild took here before, one seed of "
-        f"all units takes about {minutes:.0f} minutes, so {hours:g} hours allow about "
-        f"{min(seeds, plan.limits.runs)} seeds for each unit."
+        f"At the {_count(round(mean / 60), 'minute')} that a rebuild took here before, "
+        f"one seed of all units takes about {_count(round(minutes), 'minute')}, so about "
+        f"{_count(min(seeds, plan.limits.runs), 'seed')} for each unit fit into "
+        f"{_count(hours, 'hour')}."
     )
     if seeds < plan.limits.runs:
         said += (
@@ -354,8 +358,10 @@ class _Walk:
             "A rebuild writes a unit anew from its records alone. Each unit is "
             f"rebuilt with seeds {limits.first_seed}, {limits.first_seed + 1}, "
             f"{limits.first_seed + 2}, ... until {limits.failures} runs failed or "
-            f"{limits.runs} runs are done.\n"
-            f"The study takes at most {limits.hours:g} hours. {_time_hint(root, plan)}\n"
+            f"{limits.runs} runs are done. A seed is the number that fixes the random "
+            "choices of the model; another seed gives another rebuild.\n"
+            f"The study takes at most {_count(limits.hours, 'hour')}. "
+            f"{_time_hint(root, plan)}\n"
             "Before the rebuilds I test your evaluations, which takes some minutes. "
             "Keep this machine on and this terminal open.\n"
             "Afterwards I ask you about changes of the code that the evaluations did "
@@ -400,17 +406,22 @@ class _Walk:
             return True
         if answer.choice == "3":
             path = write_ui(root, proposed)
-            editor = shutil.which("code")
-            if editor:
-                subprocess.run([editor, "--goto", str(path)], check=False)
-            self.tell(
+            self.open(
+                path,
                 f"The plan is in {path.relative_to(root)}. Change it and save it, then "
-                "type babregen again. Nothing is frozen yet."
+                "type babregen again. Nothing is frozen yet.",
             )
             return False
         tag = freeze(root, proposed, f"{name}, {datetime.now(UTC):%Y-%m-%d}")
         self.tell(f"The study is frozen and committed (git tag {tag}).")
         return True
+
+    def open(self, path: Path, said: str) -> None:
+        """Open a file in the editor, if there is one, and say which file it is."""
+        editor = shutil.which("code")
+        if editor:
+            subprocess.run([editor, "--goto", str(path)], check=False)
+        self.tell(said)
 
     def controls(self) -> bool:
         ui, spec = self.found.ui, self.found.spec
@@ -623,9 +634,21 @@ class _Walk:
             b.get("place") == item["place"] and b.get("answer") != ONE_BY_ONE
             for b in blocks
         )
-        answer = self.ask(
-            item | {"position": done + 1, "total": done + len(self.found.items)}
-        )
+        whole = {"key": "case", "label": "show the whole case in the editor"}
+        asked = item | {
+            "position": done + 1,
+            "total": done + len(self.found.items),
+            "options": [*item["options"], whole | {"reason": False}],  # type: ignore[misc]
+        }
+        while (answer := self.ask(asked)) and answer.choice == "case":
+            case = self.root / ui.study_dir / "case.txt"  # git ignores it, see freeze
+            pieces = [
+                f"{p['title']} {p['file']}:\n{p['text']}"
+                for p in item["evidence"]  # type: ignore[attr-defined]
+            ]
+            text = "\n\n".join([*pieces, str(item["question"])])
+            case.write_text(text + "\n", encoding="utf-8")
+            self.open(case, f"The whole case is in {case.relative_to(self.root)}.")
         if answer is None:
             return False
         name = _git.run(self.root, "config", "user.name").stdout.strip()

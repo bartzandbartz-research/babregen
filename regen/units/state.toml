@@ -6,7 +6,7 @@ Where a study stands: the place of the walk and what is left to do there, derive
 records, regen/ui.toml, the study directory and git, and the one document
 regen/runs/state.json that shows it."""
 pace = "slow"
-public = ["ANSWERS", "ONE_BY_ONE", "PLACES", "Position", "document", "frozen", "position", "write"]
+public = ["ANSWERS", "ONE_BY_ONE", "PLACES", "Position", "document", "position", "write"]
 depends_on = [
     "babregen",
     "babregen._git",
@@ -23,7 +23,7 @@ unit_tests = []
 
 [[intent]]
 id = "STATE-1"
-scope = "position, Position, PLACES, frozen"
+scope = "position, Position, PLACES"
 invariant = """
 The place is derived from the files and git alone, in the order of PLACES: setup while the
 records need a command, plan until plan and protocol record are committed, then controls,
@@ -73,6 +73,25 @@ reason = """
 The terminal, and later a page, show a study from one object. A half written file would be
 read as a broken study."""
 evaluations = ["test_the_document_holds_the_fields_and_is_never_read_for_the_place"]
+decisions = ["walk-to-the-next-decision"]
+
+[[intent]]
+id = "STATE-4"
+scope = "position, Position"
+invariant = """
+Each piece of evidence holds its full text, and a short form where the full text is long. Of
+the code the short form is the def line of the function and at most five lines before the
+first and after the last changed line, every changed line marked, without an unchanged
+docstring. Of the failures it is at most three, each with its name and one line. Of the
+difference to the original it is at most 30 lines, without blank lines and spaces at line
+ends."""
+reason = """
+A question of a hundred lines hides the lines that decide it: a walked study cut off the
+changed lines of a function after its docstring."""
+evaluations = [
+    "test_the_code_is_shown_around_the_changed_lines",
+    "test_a_long_failed_case_has_a_short_form",
+]
 decisions = ["walk-to-the-next-decision"]
 
 [[consumers]]

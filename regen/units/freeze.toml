@@ -5,7 +5,7 @@ summary = """
 A study proposed from the records and frozen before its first result: the plan with its
 controls, the clauses of the protocol written from that plan, one commit and a tag."""
 pace = "slow"
-public = ["freeze", "propose", "protocol_text"]
+public = ["freeze", "propose"]
 depends_on = [
     "babregen._git",
     "babregen._tools",
@@ -35,7 +35,7 @@ decisions = ["walk-to-the-next-decision"]
 
 [[intent]]
 id = "FRZ-2"
-scope = "protocol_text"
+scope = "freeze"
 invariant = """
 The clauses of the protocol state the units, the controls, the model with its hash, the
 numbers of the stopping rule, the tries, the judgements, the estimator and the deviations,

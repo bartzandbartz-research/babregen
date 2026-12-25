@@ -9,6 +9,7 @@ numbered choices and nothing else. End of input or Ctrl-C at a question leaves i
 
 from __future__ import annotations
 
+import shutil
 import sys
 import textwrap
 import threading
@@ -22,7 +23,6 @@ from babregen.walk import Answer
 __all__ = ["Terminal"]
 
 _WIDTH = 88
-_EVIDENCE_LINES = 60
 
 
 def _span(seconds: float) -> str:
@@ -140,14 +140,18 @@ class Terminal:
         self._print()
         if total > 1:
             self._print(f"Question {decision['position']} of {total}.")
+        width = shutil.get_terminal_size().columns - 4
         for piece in decision.get("evidence", []):  # type: ignore[attr-defined]
-            lines = str(piece["text"]).split("\n")
             where = f" ({piece['file']})" if piece.get("file") else ""
             self._print(f"{piece['title']}{where}:")
-            for line in lines[:_EVIDENCE_LINES]:
-                self._print(f"    {line}")
-            if len(lines) > _EVIDENCE_LINES:
-                self._print(f"    ... {len(lines) - _EVIDENCE_LINES} more lines")
+            for line in str(piece.get("short", piece["text"])).split("\n"):
+                if most := piece.get("wrap"):
+                    cut = {"placeholder": " …", "subsequent_indent": "   "}
+                    rows = textwrap.wrap(line, width, max_lines=most, **cut)
+                else:
+                    rows = [line if len(line) <= width else line[: width - 1] + "…"]
+                for row in rows:
+                    self._print(f"    {row}")
         self._print(_wrapped(str(decision["question"])))
         self._print()
         for number, option in enumerate(options, 1):
@@ -178,7 +182,9 @@ class Terminal:
             self._print("Type a number from the list above, then press return.")
         keys = tuple(dict.fromkeys(options[int(t) - 1]["key"] for t in typed))
         reason = ""
-        if decision.get("needs_reason"):
+        if decision.get("needs_reason") and options[int(typed[0]) - 1].get(
+            "reason", True
+        ):
             while not reason:
                 reason = self.read("Why? One line: ").strip()
         return Answer(keys[0], reason, keys)

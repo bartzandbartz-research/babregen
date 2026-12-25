@@ -107,7 +107,7 @@ VERDICTS: tuple[Term, ...] = (
     ),
     Term(
         "output",
-        "the mutant changes only text that no intent item pins.",
+        "the change alters only text that no record states.",
         "Ask: does only a message, a format or a wording differ, and does no intent item "
         "state it?",
     ),

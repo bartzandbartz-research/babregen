@@ -12,7 +12,7 @@ from conftest import git_available
 from walk_project import UNIT, git, project, put
 
 from babregen import load_spec, run_checks
-from babregen.freeze import freeze, propose, protocol_text
+from babregen.freeze import freeze, propose
 from babregen.limits import Limits
 from babregen.studyplan import Generator, load_ui
 
@@ -40,8 +40,12 @@ def test_the_proposal_has_every_unit_its_controls_and_the_default_limits(tmp_pat
 
 
 def test_the_clauses_state_the_numbers_of_the_plan(tmp_path):
-    plan = proposed(project(tmp_path / "demo")).plan
-    text = protocol_text(replace(plan, limits=Limits(7, 40, 2.5, 11), tries=4))
+    root = project(tmp_path / "demo")
+    ui = proposed(root)
+    plan = replace(ui.plan, limits=Limits(7, 40, 2.5, 11), tries=4)
+    freeze(root, replace(ui, plan=plan), "Ada")
+    text = load_spec(root).decisions["study-protocol"].decision
+    text = " ".join(text.split())
     for said in ("7 failed runs", "40 runs", "2.5 machine hours", "from seed 11"):
         assert said in text
     assert "at most 4 tries" in text and UNIT in text and "0" * 64 in text

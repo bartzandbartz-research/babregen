@@ -16,6 +16,7 @@ has to repair or decide before the walk can go on.
 
 from __future__ import annotations
 
+import ast
 import difflib
 import json
 import os
@@ -50,7 +51,6 @@ __all__ = [
     "PLACES",
     "Position",
     "document",
-    "frozen",
     "position",
     "write",
 ]
@@ -116,34 +116,6 @@ class Position:
     items: tuple[dict[str, object], ...] = ()
 
 
-def frozen(root: Path, ui: UiConfig) -> bool:
-    """Whether the plan and its protocol record are committed as they are.
-
-    Args:
-        root: The project root.
-        ui: ``regen/ui.toml`` of the project.
-
-    Returns:
-        bool: True if the plan has units and both files are in ``HEAD`` unchanged.
-
-    Examples:
-        ```{python}
-        from pathlib import Path
-
-        from babregen.state import frozen
-        from babregen.studyplan import UiConfig
-
-        print(frozen(Path("."), UiConfig()))
-        ```
-    """
-    return (
-        ui.plan is not None
-        and bool(ui.plan.units)
-        and _git.is_committed_clean(root, "regen/ui.toml")
-        and _git.is_committed_clean(root, f"regen/decisions/{ui.protocol}.toml")
-    )
-
-
 def _answers(study: Path) -> dict[str, dict]:
     """The answers of the person by the id of the question."""
     path = study / ANSWERS
@@ -174,14 +146,48 @@ def _item(
             {"key": t.name, "label": t.name, "hint": t.definition} for t in terms
         ],
         "needs_reason": True,
-        "advice": None,
     }
 
 
 def _shown(
-    title: str, kind: str, text: str, file: str = "", line: int = 0
+    title: str, kind: str, text: str, file: str = "", line: int = 0, **more: object
 ) -> dict[str, object]:
-    return {"title": title, "kind": kind, "text": text, "file": file, "line": line}
+    """One piece of evidence: the full `text`; a view prints `short` in its place."""
+    return {
+        "title": title,
+        "kind": kind,
+        "text": text,
+        "file": file,
+        "line": line,
+    } | more
+
+
+def _window(source: str, first: int, code: str, marked: set[int]) -> str:
+    """Of the excerpt `code`, which starts at line `first`: the ``def`` line of the
+    function and five lines around the marked ones, without an unchanged docstring."""
+    low = min(marked)
+    keep = set(range(low - 5, max(marked) + 6))
+    inner = [
+        node
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.lineno <= low <= (node.end_lineno or low)
+    ]
+    if inner:
+        node = max(inner, key=lambda n: n.lineno)
+        if ast.get_docstring(node) is not None:
+            doc = set(range(node.body[0].lineno, (node.body[0].end_lineno or 0) + 1))
+            keep -= set() if doc & marked else doc
+        keep.add(node.lineno)
+    shown: list[str] = []
+    last = 0
+    for number, row in enumerate(code.split("\n"), first):
+        if number in keep:
+            if shown and number > last + 1:
+                shown.append("        ...")
+            shown.append(row)
+            last = number
+    return "\n".join(shown)
 
 
 def _gate_items(
@@ -205,8 +211,14 @@ def _gate_items(
             ident = f"gate-{unit}-{lines[0]}"
             one = answers.get(ident, {}).get("answer") == ONE_BY_ONE
             for group in [[m] for m in members] if one else [members]:
-                first, code = gate.excerpt(source, [int(m["line"]) for m in group])
+                marked: set[int] = set()
+                for m in group:  # of an ``if``, the condition changed, not the block
+                    last = "line" if m.get("operator") == "condition" else "end_line"
+                    marked.update(range(m["line"], m.get(last, m["line"]) + 1))
+                first, code = gate.excerpt(source, marked)
                 names = [str(m["id"]) for m in group]
+                here = _shown("The code", "code", code, module, first)
+                here["short"] = _window(source, first, code, marked)
                 item = _item(
                     f"gate-{unit}-{names[0]}" if one else ident,
                     "gate",
@@ -220,7 +232,7 @@ def _gate_items(
                         else f"these {len(group)} changes of one place of the code"
                     )
                     + ". What is it?",
-                    [_shown("The code", "code", code, module, first)]
+                    [here]
                     + [
                         _shown(f"Change {m['id']}", "diff", str(m.get("diff", "")))
                         for m in group
@@ -247,28 +259,49 @@ def _evidence(spec: RegenSpec, unit: str, run: runs.Run) -> list[dict[str, objec
     )
     if not said:
         said = "\n".join(runs.failure_kind(run))
-    shown = [_shown("What failed", "text", said)]
+    few = [
+        row
+        for f in failures[:3]
+        for row in [f.nodeid, *(f"    {line}" for line in f.crash[:1])]
+    ]
+    if more := max(len(failures) - 3, 0):
+        few.append(f"and {more} more failed evaluation{'s' if more > 1 else ''}")
+    shown = [_shown("What failed", "text", said, short="\n".join(few))]
     tests = {re.sub(r"\[.*\]$", "", f.nodeid).rsplit("::", 1)[-1] for f in failures}
-    demanded = "\n".join(
-        f"{intent.id}: {intent.invariant.strip()}"
-        for intent in spec.units[unit].intent
-        if tests & set(intent.evaluations)
-    )
-    if demanded:
-        shown.append(_shown("What the records demand", "text", demanded))
+    named = [i for i in spec.units[unit].intent if tests & set(i.evaluations)]
+    if named:
+        shown.append(
+            _shown(
+                "What the records demand",
+                "text",
+                "\n".join(f"{i.id}: {i.invariant.strip()}" for i in named),
+                short="\n".join(
+                    f"{i.id}: {' '.join(i.invariant.split())}" for i in named
+                ),
+                wrap=2,
+            )
+        )
     final = run.final
     candidate = runs.candidate_file(run, final.n) if final else None
     if candidate is not None:
-        path = spec.units[unit].path
-        diff = difflib.unified_diff(
-            runs.file_at(spec.root, run.base, path).splitlines(),
-            candidate.read_text(encoding="utf-8").splitlines(),
-            "original",
-            "rebuild",
-            lineterm="",
+        before = runs.file_at(spec.root, run.base, spec.units[unit].path)
+        texts = [before.splitlines(), candidate.read_text("utf-8").splitlines()]
+        near = [[x.rstrip() for x in text if x.strip()] for text in texts]
+        full, few = (
+            list(difflib.unified_diff(a, b, "original", "rebuild", lineterm=""))
+            for a, b in (texts, near)
         )
+        few = ["@@" if x.startswith("@@") else x for x in few]  # no true numbers
+        if len(few) > 30:
+            few[30:] = [f"... {len(few) - 30} more lines"]
         shown.append(
-            _shown("The rebuild against the original", "diff", "\n".join(diff))
+            _shown(
+                "The rebuild against the original",
+                "diff",
+                "\n".join(full),
+                short="\n".join(few)
+                or "Only blank lines and spaces at line ends differ.",
+            )
         )
     return shown
 
@@ -307,7 +340,9 @@ def _coding_items(
                     list(kind),
                     [name for _, name in members],
                     f"Why did this rebuild of {unit.split('.', 1)[-1]} fail? This case stands for "
-                    f"{len(members)} of {len(failed)} failed runs (seeds {listed}).",
+                    f"{len(members)} of {len(failed)} failed "
+                    f"run{'s' if len(failed) > 1 else ''} "
+                    f"(seed{'s' if len(members) > 1 else ''} {listed}).",
                     _evidence(spec, unit, case),
                     vocab.CODINGS,
                 )
@@ -396,7 +431,9 @@ def position(root: Path) -> Position:
             "then type babregen again."
         )
         return Position("fault", said, root, spec, ui)
-    if not frozen(root, ui):
+    files = ("regen/ui.toml", f"regen/decisions/{ui.protocol}.toml")
+    planned = ui.plan is not None and ui.plan.units
+    if not (planned and all(_git.is_committed_clean(root, f) for f in files)):
         return Position("plan", "Next: the plan of a study.", root, spec, ui)
     plan, study = ui.plan, root / ui.study_dir
     assert plan is not None
