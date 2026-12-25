@@ -27,6 +27,7 @@ from babregen.review.runs import (
     evaluation_failures,
     evaluation_outcomes,
     failing_evaluations,
+    failure_kind,
     file_at,
     read_run,
     runs_document,
@@ -324,3 +325,52 @@ def test_an_attempt_passes_if_it_wrote_a_module_and_no_evaluation_failed(
     ]
     assert found["final_attempt"] == 4
     assert all(a["failing"] == [] for a in found["attempts"])
+
+
+def kind_run(tmp_path, evaluations: str = "", dependents: str = "", final: bool = True):
+    """A rejected run with the given files of its final attempt, the second one."""
+    head = 'unit = "calc"\nprotocol = "regeneration"\nstatus = "completed"\n'
+    record = head + f'accepted = false\n[base]\ncommit = "{"a" * 40}"\n'
+    if final:
+        record += "[final]\nattempt = 2\n"
+    record += "[[attempt]]\nn = 1\nwrote_module = true\n"
+    record += f"[[attempt]]\nn = 2\nwrote_module = {str(final).lower()}\n"
+    (tmp_path / "run.toml").write_text(record)
+    (tmp_path / "evaluations-1.txt").write_text(
+        "babregen: failing evaluations\nFAILED t.py::of_the_first_attempt\n"
+    )
+    (tmp_path / "evaluations-2.txt").write_text(evaluations)
+    (tmp_path / "dependents.txt").write_text(dependents)
+    (tmp_path / "unit_tests.txt").write_text(
+        "babregen: failing evaluations\nFAILED t.py::a_unit_test\n"
+    )
+    return read_run(tmp_path)
+
+
+def test_a_run_without_a_final_module_is_of_the_kind_no_module(tmp_path):
+    assert failure_kind(kind_run(tmp_path, final=False)) == ("no module",)
+
+
+def test_the_kind_is_the_failing_and_skipped_evaluations_without_their_values(
+    tmp_path,
+):
+    text = (
+        "babregen: failing evaluations\n"
+        "FAILED t.py::b[2.5]\n    t.py:3: assert 1 == 2\n"
+        "FAILED t.py::b[[1]-x]\n    t.py:3: assert 1 == 3\n"
+        "ERROR t.py::a\n    ValueError: no\n"
+        "babregen: skipped evaluations\nSKIPPED t.py::c\n"
+    )
+    run = kind_run(tmp_path, text, "FAIL scripts/use.py\n")
+    assert failure_kind(run) == ("t.py::a", "t.py::b", "t.py::c")
+
+
+def test_a_run_that_only_a_dependent_rejects_is_named_by_the_dependent(tmp_path):
+    lines = "PASS a\nFAIL docs/b\n    Traceback\nFAIL a/use.py\n"
+    run = kind_run(tmp_path, "5 passed\n", lines)
+    assert failure_kind(run) == ("dependent: a/use.py", "dependent: docs/b")
+
+
+def test_a_run_that_lists_no_failure_says_so(tmp_path):
+    run = kind_run(tmp_path, "the evaluations did not end within 60 s\n", "PASS a\n")
+    assert failure_kind(run) == ("no failure is listed",)

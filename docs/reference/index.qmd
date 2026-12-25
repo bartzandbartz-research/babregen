@@ -335,6 +335,7 @@ and the steps of the coding and of the gate.
 | [review.runs.Failure](review.runs.Failure.qmd#babregen.review.runs.Failure) | One failing evaluation as the runner printed it. |
 | [review.runs.read_run](review.runs.read_run.qmd#babregen.review.runs.read_run) | Read the run directory `path`. |
 | [review.runs.failing_evaluations](review.runs.failing_evaluations.qmd#babregen.review.runs.failing_evaluations) | Parse the block of failing evaluations of an ``evaluations-<n>.txt``. |
+| [review.runs.failure_kind](review.runs.failure_kind.qmd#babregen.review.runs.failure_kind) | What failed in a run, as names: two failed runs with equal names are of one kind. |
 | [review.runs.evaluation_failures](review.runs.evaluation_failures.qmd#babregen.review.runs.evaluation_failures) | The failing evaluations of an attempt of `run`. |
 | [review.runs.evaluation_outcomes](review.runs.evaluation_outcomes.qmd#babregen.review.runs.evaluation_outcomes) | The outcome of every evaluation of an attempt of `run`, in the order pytest ran them. |
 | [review.runs.evaluation_skips](review.runs.evaluation_skips.qmd#babregen.review.runs.evaluation_skips) | The evaluations of an attempt of `run` that did not run to a verdict. |

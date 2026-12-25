@@ -540,6 +540,8 @@ website:
                     file: docs/reference/review.runs.read_run.qmd
                   - text: "failing_evaluations"
                     file: docs/reference/review.runs.failing_evaluations.qmd
+                  - text: "failure_kind"
+                    file: docs/reference/review.runs.failure_kind.qmd
                   - text: "evaluation_failures"
                     file: docs/reference/review.runs.evaluation_failures.qmd
                   - text: "evaluation_outcomes"
@@ -1021,6 +1023,7 @@ quartodoc:
         - review.runs.Failure
         - review.runs.read_run
         - review.runs.failing_evaluations
+        - review.runs.failure_kind
         - review.runs.evaluation_failures
         - review.runs.evaluation_outcomes
         - review.runs.evaluation_skips

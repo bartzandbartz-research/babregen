@@ -17,6 +17,7 @@ public = [
     "evaluation_outcomes",
     "evaluation_skips",
     "failing_evaluations",
+    "failure_kind",
     "file_at",
     "read_run",
     "runs_document",
@@ -48,6 +49,26 @@ evaluations = [
     "test_an_attempt_passes_if_it_wrote_a_module_and_no_evaluation_failed",
 ]
 decisions = ["records-and-runs-as-json"]
+
+[[intent]]
+id = "RUN-7"
+scope = "failure_kind"
+invariant = """
+failure_kind names a failed run by its final attempt, sorted and each name once: `no module`
+if there is no final module; else the node ids of the failing and of the skipped evaluations,
+without a trailing `[...]`; if there is none, the failed dependents as `dependent: <name>`; and
+`no failure is listed` if there is none of these. Unit tests are not read."""
+reason = """
+A person judges one run of each kind, and the count of the others stands beside it. Without the
+dependents, every run that a dependent alone rejected would look like one without a list. Unit
+tests do not decide a verdict."""
+evaluations = [
+    "test_a_run_without_a_final_module_is_of_the_kind_no_module",
+    "test_the_kind_is_the_failing_and_skipped_evaluations_without_their_values",
+    "test_a_run_that_only_a_dependent_rejects_is_named_by_the_dependent",
+    "test_a_run_that_lists_no_failure_says_so",
+]
+decisions = ["stopping-rule"]
 
 [[consumers]]
 ref = "src/babregen/review/coding.py"

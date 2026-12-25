@@ -32,6 +32,7 @@ __all__ = [
     "evaluation_outcomes",
     "evaluation_skips",
     "failing_evaluations",
+    "failure_kind",
     "file_at",
     "read_run",
     "runs_document",
@@ -460,6 +461,50 @@ def dependents_failures(run: Run) -> tuple[str, ...]:
         for line in file.read_text(encoding="utf-8").splitlines()
         if line.startswith("FAIL ")
     )
+
+
+def failure_kind(run: Run) -> tuple[str, ...]:
+    """What failed in a run, as names: two failed runs with equal names are of one kind.
+
+    The names are taken from the final attempt, in four steps. A run without a final
+    module has ``no module``. Else it has the node ids of the evaluations that failed or
+    did not run, each without the values of its parameters in ``[...]``. A run that no
+    evaluation rejected has the failed dependents, each as ``dependent: <name>``. A run
+    that lists neither, such as one that ran out of time, has ``no failure is listed``.
+    Unit tests are left out, since they do not decide the verdict.
+
+    Args:
+        run: The run.
+
+    Returns:
+        tuple[str, ...]: The sorted names, each once.
+
+    Examples:
+        ```{python}
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from babregen.review.runs import failure_kind, read_run
+
+        record = (
+            'unit = "calc"\\nprotocol = "score"\\nstatus = "completed"\\n'
+            '[base]\\ncommit = "' + "a" * 40 + '"\\n[final]\\nattempt = 1\\n'
+            "[[attempt]]\\nn = 1\\nwrote_module = true\\n"
+        )
+        text = "babregen: failing evaluations\\nFAILED t.py::a[1]\\nFAILED t.py::a[2]\\n"
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "run.toml").write_text(record)
+            (Path(tmp) / "evaluations-1.txt").write_text(text)
+            print(failure_kind(read_run(Path(tmp))))
+        ```
+    """
+    if run.final is None:
+        return ("no module",)
+    found = (*evaluation_failures(run), *evaluation_skips(run))
+    names = {re.sub(r"\[.*\]$", "", f.nodeid) for f in found}
+    if not names:
+        names = {f"dependent: {name}" for name in dependents_failures(run)}
+    return tuple(sorted(names)) or ("no failure is listed",)
 
 
 def candidate_file(run: Run, n: int) -> Path | None:
